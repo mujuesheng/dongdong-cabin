@@ -104,11 +104,19 @@ export function parsePositiveInt(raw) {
 }
 
 export function parseSafeSortOrder(raw) {
-  if (raw === null || raw === undefined || raw === '' || typeof raw === 'boolean') {
+  if (typeof raw !== 'number' && typeof raw !== 'string') {
     return 0;
   }
-  const n = Number(raw);
-  return Number.isFinite(n) ? Math.trunc(n) : 0;
+  let val = raw;
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed) return 0;
+    val = trimmed;
+  }
+  const n = Number(val);
+  if (!Number.isFinite(n)) return 0;
+  const clamped = Math.max(-2147483648, Math.min(2147483647, Math.trunc(n)));
+  return clamped === 0 ? 0 : clamped;
 }
 
 export function parseBooleanFlag(raw, fallback = false) {

@@ -532,6 +532,7 @@ export function MapleNightParadeGame({
   const rootRef = useRef<HTMLDivElement | null>(null);
   const headerRef = useRef<HTMLElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const elapsedSecRef = useRef<number>(0);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
   const liveRef = useRef<LiveMapleState>(createSceneLiveState(MAPLE_SCENES.torii_steps));
   const toastCounterRef = useRef(0);
@@ -1869,37 +1870,12 @@ export function MapleNightParadeGame({
     liveRef.current.keyRight = false;
   }, [exitConfirmOpen, showBacklog, showNotebook, mobileMenuOpen, activeMinigame, activeDeathId]);
 
-  // ---- Typewriter Effect ----
-  useEffect(() => {
-    if (phase !== 'playing' || stageMode !== 'cutscene' || !currentBeat) return;
-    const textLen = fullBeatText.length;
-    const initialChars = getInitialTypedChars(textLen);
-    const charMs = getTypewriterCharMs();
-    if (charMs <= 0 || initialChars >= textLen) {
-      setTypedChars(textLen);
-      return;
-    }
-    setTypedChars((prev) => (prev >= textLen ? textLen : Math.max(prev, initialChars)));
-    const beatStartMs = Date.now();
-    const id = window.setInterval(() => {
-      const target = Math.min(
-        textLen,
-        Math.max(initialChars, initialChars + Math.floor((Date.now() - beatStartMs) / charMs))
-      );
-      if (target >= textLen) {
-        window.clearInterval(id);
-      }
-      setTypedChars((prev) => (prev >= textLen ? textLen : Math.max(prev, target)));
-    }, 24);
-    return () => window.clearInterval(id);
-  }, [phase, stageMode, currentBeat, beatIndex, fullBeatText]);
-
   const hasCachedExternalDialog = useCallback(() => {
     const root = rootRef.current;
     const dialogs = getCachedVisibleDialogs(true);
     for (let i = 0; i < dialogs.length; i += 1) {
       const dialog = dialogs[i];
-      if (root && root.contains(dialog)) continue;
+      if (root && (root.contains(dialog) || dialog.contains(root))) continue;
       return true;
     }
     return false;
@@ -1910,11 +1886,84 @@ export function MapleNightParadeGame({
     const dialogs = getFreshVisibleDialogs(true);
     for (let i = 0; i < dialogs.length; i += 1) {
       const dialog = dialogs[i];
-      if (root && root.contains(dialog)) continue;
+      if (root && (root.contains(dialog) || dialog.contains(root))) continue;
       return true;
     }
     return false;
   }, []);
+
+  // ---- Typewriter Effect (pause-aware on hidden tab / external dialog occlusion) ----
+  useEffect(() => {
+    if (phase !== 'playing' || stageMode !== 'cutscene' || !currentBeat) return;
+    const textLen = fullBeatText.length;
+    const initialChars = getInitialTypedChars(textLen);
+    const charMs = getTypewriterCharMs();
+    if (charMs <= 0 || initialChars >= textLen) {
+      setTypedChars(textLen);
+      return;
+    }
+    setTypedChars((prev) => (prev >= textLen ? textLen : Math.max(prev, initialChars)));
+
+    let elapsedMs = 0;
+    let lastTickMs = performance.now();
+    let isOccluded = hasCachedExternalDialog();
+    let paused = document.hidden || isOccluded;
+    let reachedEnd = false;
+    let id: number | null = null;
+
+    const stopTimer = () => {
+      if (id !== null) {
+        window.clearInterval(id);
+        id = null;
+      }
+    };
+
+    const tickTypewriter = () => {
+      if (paused || reachedEnd) return;
+      const now = performance.now();
+      elapsedMs += Math.min(100, Math.max(0, now - lastTickMs));
+      lastTickMs = now;
+      const target = Math.min(
+        textLen,
+        Math.max(initialChars, initialChars + Math.floor(elapsedMs / charMs))
+      );
+      if (target >= textLen) {
+        reachedEnd = true;
+        stopTimer();
+      }
+      setTypedChars((prev) => (prev >= textLen ? textLen : Math.max(prev, target)));
+    };
+
+    const syncPause = () => {
+      isOccluded = hasCachedExternalDialog();
+      const nextPaused = document.hidden || isOccluded;
+      if (nextPaused) {
+        if (!paused) {
+          const now = performance.now();
+          elapsedMs += Math.min(100, Math.max(0, now - lastTickMs));
+          paused = true;
+        }
+        stopTimer();
+      } else {
+        paused = false;
+        lastTickMs = performance.now();
+        if (id === null && !reachedEnd) {
+          id = window.setInterval(tickTypewriter, 24);
+        }
+      }
+    };
+
+    const unsubDialogs = subscribeVisibleDialogs(syncPause);
+    document.addEventListener('visibilitychange', syncPause);
+    if (!paused) {
+      id = window.setInterval(tickTypewriter, 24);
+    }
+    return () => {
+      unsubDialogs();
+      document.removeEventListener('visibilitychange', syncPause);
+      stopTimer();
+    };
+  }, [phase, stageMode, currentBeat, beatIndex, fullBeatText, hasCachedExternalDialog]);
 
   useEffect(() => {
     return subscribeVisibleDialogs(() => {
@@ -1942,6 +1991,7 @@ export function MapleNightParadeGame({
         return;
       }
       if (e.key === 'Escape') {
+        if (e.altKey || e.ctrlKey || e.metaKey) return;
         if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (e.repeat || e.defaultPrevented) return;
         const fsModal = document.querySelector<HTMLElement>('.px-modal[data-px-fullscreen="true"]');
@@ -2214,21 +2264,24 @@ export function MapleNightParadeGame({
     if (phase !== 'playing') return;
     let rafId = 0;
     let lastTime = performance.now();
+    let elapsedSec = elapsedSecRef.current;
     let disposed = false;
+    let isOccluded = hasCachedExternalDialog();
 
     const tick = (now: number) => {
       rafId = 0;
-      if (disposed || document.hidden) return;
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+      if (disposed || document.hidden || isOccluded) return;
+      const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
       lastTime = now;
-      const tSec = now / 1000;
+      elapsedSec += dt;
+      elapsedSecRef.current = elapsedSec;
+      const tSec = elapsedSec;
       const s = liveRef.current;
       const sc = MAPLE_SCENES[s.sceneId];
-      const externalOccluded = hasCachedExternalDialog();
 
       // 1. Player movement & hop arc
       let moveDir = 0;
-      if (stageModeRef.current === 'explore' && !modalOpenRef.current && !externalOccluded) {
+      if (stageModeRef.current === 'explore' && !modalOpenRef.current) {
         if (s.keyLeft) moveDir -= 1;
         if (s.keyRight) moveDir += 1;
       }
@@ -2237,7 +2290,7 @@ export function MapleNightParadeGame({
         s.playerX = Math.max(58, Math.min(582, s.playerX + moveDir * 176 * dt));
         s.playerFacing = moveDir < 0 ? 'left' : 'right';
         s.playerWalking = true;
-      } else if (s.walkTargetX !== null && !modalOpenRef.current && !externalOccluded) {
+      } else if (s.walkTargetX !== null && !modalOpenRef.current) {
         const diff = s.walkTargetX - s.playerX;
         if (Math.abs(diff) <= 6) {
           s.playerX = s.walkTargetX;
@@ -2364,11 +2417,13 @@ export function MapleNightParadeGame({
       );
 
       // 5. Render crisp 1280x720 (640x360 @ 2x) Koi-Density autumn folklore canvas
-      const canvas = canvasRef.current;
-      if (canvas) {
+      const drawStage = () => {
+        const canvas = canvasRef.current;
+        if (!canvas || canvas.width <= 0 || canvas.height <= 0) return;
         const ctx = canvas.getContext('2d');
-        if (ctx) {
-          ctx.save();
+        if (!ctx) return;
+        ctx.save();
+        try {
           ctx.scale(2, 2);
           ctx.imageSmoothingEnabled = false;
 
@@ -2522,41 +2577,47 @@ export function MapleNightParadeGame({
             });
           }
 
+        } finally {
           ctx.restore();
         }
-      }
+      };
+      drawStage();
 
-      if (!disposed && !document.hidden) {
+      if (!disposed && !document.hidden && !isOccluded) {
         rafId = requestAnimationFrame(tick);
       }
     };
 
+    const pauseLoop = () => {
+      if (rafId !== 0) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
     const schedule = () => {
-      if (disposed || document.hidden || rafId !== 0) return;
+      if (disposed || document.hidden || isOccluded || rafId !== 0) return;
       lastTime = performance.now();
       rafId = requestAnimationFrame(tick);
     };
 
-    const onVisibilityChange = () => {
-      if (document.hidden) {
-        if (rafId !== 0) {
-          cancelAnimationFrame(rafId);
-          rafId = 0;
-        }
+    const syncOcclusion = () => {
+      isOccluded = hasCachedExternalDialog();
+      if (document.hidden || isOccluded) {
+        pauseLoop();
       } else {
         schedule();
       }
     };
 
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    schedule();
+    const unsubDialogs = subscribeVisibleDialogs(syncOcclusion);
+    document.addEventListener('visibilitychange', syncOcclusion);
+    syncOcclusion();
     return () => {
       disposed = true;
-      document.removeEventListener('visibilitychange', onVisibilityChange);
-      if (rafId !== 0) {
-        cancelAnimationFrame(rafId);
-        rafId = 0;
-      }
+      unsubDialogs();
+      document.removeEventListener('visibilitychange', syncOcclusion);
+      pauseLoop();
     };
   }, [
     character,
@@ -3770,6 +3831,7 @@ export function MapleNightParadeGame({
               liveRef.current.hoveredHotspotId = null;
             }}
             onClick={handleCanvasClick}
+            onContextMenu={(e) => e.preventDefault()}
             className="pixel-art h-full w-full cursor-pointer"
           />
 

@@ -357,21 +357,14 @@ app.post('/api/guestbook', guestbookPostLimiter, (req, res) => {
 
   const createdAt = formatLocalTimestamp();
 
-  const result = db
+  const created = db
     .prepare(
       `INSERT INTO guestbook_entries (
         nickname, species_emoji, title_badge, mood_sticker, card_color, message, likes, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, 0, ?)`
+      ) VALUES (?, ?, ?, ?, ?, ?, 0, ?)
+      RETURNING id, nickname, species_emoji, title_badge, mood_sticker, card_color, message, likes, created_at`
     )
-    .run(nickname, speciesEmoji, titleBadge, moodSticker, cardColor, message, createdAt);
-
-  const created = db
-    .prepare(
-      `SELECT id, nickname, species_emoji, title_badge, mood_sticker, card_color, message, likes, created_at
-       FROM guestbook_entries
-       WHERE id = ?`
-    )
-    .get(result.lastInsertRowid);
+    .get(nickname, speciesEmoji, titleBadge, moodSticker, cardColor, message, createdAt);
 
   res.status(201).json(created);
 });
@@ -382,21 +375,18 @@ app.post('/api/guestbook/:id/like', guestbookLikeLimiter, (req, res) => {
     return res.status(400).json({ error: '无效的明信片编号' });
   }
 
-  const result = db
-    .prepare('UPDATE guestbook_entries SET likes = likes + 1 WHERE id = ?')
-    .run(id);
-
-  if (result.changes === 0) {
-    return res.status(404).json({ error: '明信片不存在或已被移除' });
-  }
-
   const updated = db
     .prepare(
-      `SELECT id, nickname, species_emoji, title_badge, mood_sticker, card_color, message, likes, created_at
-       FROM guestbook_entries
-       WHERE id = ?`
+      `UPDATE guestbook_entries
+       SET likes = likes + 1
+       WHERE id = ?
+       RETURNING id, nickname, species_emoji, title_badge, mood_sticker, card_color, message, likes, created_at`
     )
     .get(id);
+
+  if (!updated) {
+    return res.status(404).json({ error: '明信片不存在或已被移除' });
+  }
 
   res.json(updated);
 });

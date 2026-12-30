@@ -811,6 +811,7 @@ export function drawBiomeSpikes(
   const pulse = 0.5 + 0.5 * Math.sin(now * 0.006);
 
   ctx.save();
+  try {
   if (sp.dir === 'down') {
     ctx.translate(0, y0 * 2 + h);
     ctx.scale(1, -1);
@@ -1070,8 +1071,9 @@ export function drawBiomeSpikes(
       ctx.globalAlpha = 1;
     }
   }
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 /**
@@ -1094,6 +1096,7 @@ export function drawBiomeSawblade(
   const pulse = 0.5 + 0.5 * Math.sin(now * 0.009);
 
   ctx.save();
+  try {
   ctx.translate(cx, cy);
 
   // Subtle non-rotating danger aura + crisp integer-pixel counter-rotating warning rim ticks
@@ -1143,10 +1146,13 @@ export function drawBiomeSawblade(
     const teeth = 10;
     for (let i = 0; i < teeth; i++) {
       ctx.save();
-      ctx.rotate((i / teeth) * Math.PI * 2);
-      rect(ctx, -3, -r - 1, 6, 5, OUTLINE);
-      rect(ctx, -2, -r, 4, 4, skin.metalHi);
-      ctx.restore();
+      try {
+        ctx.rotate((i / teeth) * Math.PI * 2);
+        rect(ctx, -3, -r - 1, 6, 5, OUTLINE);
+        rect(ctx, -2, -r, 4, 4, skin.metalHi);
+      } finally {
+        ctx.restore();
+      }
     }
     drawCircle(ctx, 0, 0, r * 0.78, OUTLINE);
     drawCircle(ctx, 0, 0, r * 0.7, skin.metalMid);
@@ -1162,12 +1168,15 @@ export function drawBiomeSawblade(
     const arms = 6;
     for (let i = 0; i < arms; i++) {
       ctx.save();
-      ctx.rotate((i / arms) * Math.PI * 2);
-      drawTriangle(ctx, -3, 0, 0, -r - 2, 3, 0, '#0c4a6e');
-      drawTriangle(ctx, -2, 0, 0, -r - 1, 2, 0, '#bae6fd');
-      // Snowflake branch barbs
-      rect(ctx, -4, -r * 0.62, 8, 2, '#e0f2fe');
-      ctx.restore();
+      try {
+        ctx.rotate((i / arms) * Math.PI * 2);
+        drawTriangle(ctx, -3, 0, 0, -r - 2, 3, 0, '#0c4a6e');
+        drawTriangle(ctx, -2, 0, 0, -r - 1, 2, 0, '#bae6fd');
+        // Snowflake branch barbs
+        rect(ctx, -4, -r * 0.62, 8, 2, '#e0f2fe');
+      } finally {
+        ctx.restore();
+      }
     }
     drawCircle(ctx, 0, 0, r * 0.46, '#0284c7');
     drawCircle(ctx, 0, 0, r * 0.3, '#e0f2fe');
@@ -1279,8 +1288,9 @@ export function drawBiomeSawblade(
     drawCircle(ctx, 0, 0, Math.max(3, r * 0.24), OUTLINE);
     drawCircle(ctx, 0, 0, Math.max(2, r * 0.16), skin.accent);
   }
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 // ----------------------------------------------------------------------------
@@ -1338,25 +1348,28 @@ function drawPendulumTrap(
 
   // 0. Subtle crisp integer-pixel swing arc trajectory & apex turnaround end-stop ticks
   ctx.save();
-  const arcSteps = 6;
-  for (let i = 0; i <= arcSteps; i++) {
-    const frac = i / arcSteps; // 0..1
-    const a = -trap.maxAngle + frac * (trap.maxAngle * 2);
-    const ax = Math.round(trap.pivotX + Math.sin(a) * trap.armLength);
-    const ay = Math.round(trap.pivotY + Math.cos(a) * trap.armLength);
-    const isEnd = i === 0 || i === arcSteps;
-    if (isEnd) {
-      const approachingThisEnd =
-        nearApex && ((i === 0 && pos.angle < 0) || (i === arcSteps && pos.angle > 0));
-      ctx.globalAlpha = approachingThisEnd ? 0.92 : 0.42;
-      rect(ctx, ax - 1, ay - 2, 2, 4, approachingThisEnd ? '#ffffff' : skin.glow);
-      rect(ctx, ax - 2, ay - 1, 4, 2, approachingThisEnd ? skin.glow : skin.accent);
-    } else {
-      ctx.globalAlpha = 0.24;
-      rect(ctx, ax - 1, ay - 1, 2, 2, skin.glow);
+  try {
+    const arcSteps = 6;
+    for (let i = 0; i <= arcSteps; i++) {
+      const frac = i / arcSteps; // 0..1
+      const a = -trap.maxAngle + frac * (trap.maxAngle * 2);
+      const ax = Math.round(trap.pivotX + Math.sin(a) * trap.armLength);
+      const ay = Math.round(trap.pivotY + Math.cos(a) * trap.armLength);
+      const isEnd = i === 0 || i === arcSteps;
+      if (isEnd) {
+        const approachingThisEnd =
+          nearApex && ((i === 0 && pos.angle < 0) || (i === arcSteps && pos.angle > 0));
+        ctx.globalAlpha = approachingThisEnd ? 0.92 : 0.42;
+        rect(ctx, ax - 1, ay - 2, 2, 4, approachingThisEnd ? '#ffffff' : skin.glow);
+        rect(ctx, ax - 2, ay - 1, 4, 2, approachingThisEnd ? skin.glow : skin.accent);
+      } else {
+        ctx.globalAlpha = 0.24;
+        rect(ctx, ax - 1, ay - 1, 2, 2, skin.glow);
+      }
     }
+  } finally {
+    ctx.restore();
   }
-  ctx.restore();
 
   // 1. Carved ceiling mount bracket + turnaround warning rim tick near apex
   bevelRect(ctx, trap.pivotX - 10, trap.pivotY - 5, 20, 10, skin.metalMid, OUTLINE);
@@ -1379,6 +1392,7 @@ function drawPendulumTrap(
 
   // 3. Spiked biome wrecking ball
   ctx.save();
+  try {
   ctx.translate(bx, by);
 
   // Danger aura + crisp integer-pixel outer warning rim ticks (brightens on fast downswing)
@@ -1420,20 +1434,23 @@ function drawPendulumTrap(
       drawCircle(ctx, 0, 0, r, '#fff1f2');
       // Diagonal peppermint bands
       ctx.save();
-      ctx.beginPath();
-      ctx.arc(0, 0, r - 1, 0, Math.PI * 2);
-      ctx.clip();
-      for (let s = -r * 2; s <= r * 2; s += 7) {
-        ctx.fillStyle = '#ec4899';
+      try {
         ctx.beginPath();
-        ctx.moveTo(s, -r);
-        ctx.lineTo(s + 3, -r);
-        ctx.lineTo(s - 5, r);
-        ctx.lineTo(s - 8, r);
-        ctx.closePath();
-        ctx.fill();
+        ctx.arc(0, 0, r - 1, 0, Math.PI * 2);
+        ctx.clip();
+        for (let s = -r * 2; s <= r * 2; s += 7) {
+          ctx.fillStyle = '#ec4899';
+          ctx.beginPath();
+          ctx.moveTo(s, -r);
+          ctx.lineTo(s + 3, -r);
+          ctx.lineTo(s - 5, r);
+          ctx.lineTo(s - 8, r);
+          ctx.closePath();
+          ctx.fill();
+        }
+      } finally {
+        ctx.restore();
       }
-      ctx.restore();
       drawCircle(ctx, -r * 0.32, -r * 0.32, Math.max(2, r * 0.2), '#ffffff');
       break;
     }
@@ -1538,10 +1555,13 @@ function drawPendulumTrap(
       const teeth = 10;
       for (let i = 0; i < teeth; i++) {
         ctx.save();
-        ctx.rotate((i / teeth) * Math.PI * 2 + now * 0.002);
-        rect(ctx, -3, -r - 4, 6, 6, OUTLINE);
-        rect(ctx, -2, -r - 3, 4, 4, skin.metalHi);
-        ctx.restore();
+        try {
+          ctx.rotate((i / teeth) * Math.PI * 2 + now * 0.002);
+          rect(ctx, -3, -r - 4, 6, 6, OUTLINE);
+          rect(ctx, -2, -r - 3, 4, 4, skin.metalHi);
+        } finally {
+          ctx.restore();
+        }
       }
       drawCircle(ctx, 0, 0, r + 1, OUTLINE);
       drawCircle(ctx, 0, 0, r - 1, skin.metalMid);
@@ -1724,8 +1744,9 @@ function drawPendulumTrap(
       break;
     }
   }
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 function drawFlameVentTrap(
@@ -1745,7 +1766,7 @@ function drawFlameVentTrap(
   const dirSign = trap.dir === 'up' ? -1 : 1;
 
   ctx.save();
-
+  try {
   // 1. Telegraph charge glow, full-width corridor rails & 3-beat lock-in ticks before eruption
   // Pure integer-pixel drawing — zero setLineDash array allocations, zero shadowBlur.
   if (st.telegraph) {
@@ -1879,8 +1900,9 @@ function drawFlameVentTrap(
   // Corner rivets
   rect(ctx, x - 1, nozzleY + 1, 1, 1, skin.metalHi);
   rect(ctx, x + w + 1, nozzleY + 1, 1, 1, skin.metalHi);
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 function drawLaserGateTrap(
@@ -1896,7 +1918,7 @@ function drawLaserGateTrap(
   const y2 = Math.round(trap.y2);
 
   ctx.save();
-
+  try {
   // 1. Crisp 600ms integer-pixel telegraph ticks & converging lock-in crosshairs
   // Zero setLineDash array allocations, zero shadowBlur.
   if (st.telegraph) {
@@ -2033,8 +2055,9 @@ function drawLaserGateTrap(
 
   drawEmitter(x1, y1);
   drawEmitter(x2, y2);
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 function drawCrusherTrap(
@@ -2059,7 +2082,7 @@ function drawCrusherTrap(
   const bh = Math.max(16, Math.round(cr.h));
 
   ctx.save();
-
+  try {
   // 1. Ceiling winch mount + twin retracting chains + 3-beat latch release ticks
   const mountX = Math.round(trap.x + bw * 0.5 - 12);
   const mountY = Math.round(trap.topY - 7);
@@ -2195,8 +2218,9 @@ function drawCrusherTrap(
   rect(ctx, bx + bw - 4, by + 2, 2, 2, skin.metalHi);
   rect(ctx, bx + 2, by + bh - 4, 2, 2, skin.metalHi);
   rect(ctx, bx + bw - 4, by + bh - 4, 2, 2, skin.metalHi);
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 /**

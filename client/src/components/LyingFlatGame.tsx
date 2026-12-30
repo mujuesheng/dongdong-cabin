@@ -79,6 +79,7 @@ import {
   type HoneyPuddle,
 } from '../lib/lyingFlatFurryVfx';
 import {
+  getCachedVisibleDialogs,
   getFreshVisibleDialogs,
   hasCachedVisibleDialog,
   isElementTopmostDialog,
@@ -3595,9 +3596,23 @@ export function LyingFlatGame({
     let raf = 0;
     let lastTime = performance.now();
     let hudSyncAccum = 0;
+    const computeOccluded = (): boolean => {
+      const root = dormRootRef.current;
+      const list = getCachedVisibleDialogs(true);
+      for (let i = 0; i < list.length; i++) {
+        const el = list[i];
+        if (root && (el.contains(root) || root.contains(el))) continue;
+        if (el.matches('[data-dorm-root="true"] *')) continue;
+        return true;
+      }
+      return false;
+    };
+    let occluded = computeOccluded();
+    let renderedOccludedFrame = false;
     const scheduleNextFrame = () => {
       if (disposed || isExitingRef.current) return;
       if (typeof document !== 'undefined' && document.hidden) return;
+      if (occluded && renderedOccludedFrame) return;
       if (raf) return;
       raf = requestAnimationFrame(tick);
       rafIdRef.current = raf;
@@ -4046,6 +4061,7 @@ export function LyingFlatGame({
       rafIdRef.current = 0;
       if (disposed || isExitingRef.current) return;
       if (typeof document !== 'undefined' && document.hidden) return;
+      if (occluded && renderedOccludedFrame) return;
       const dtMs = Math.min(48, Math.max(0, now - lastTime));
       const dtSec = dtMs / 1000;
       lastTime = now;
@@ -4058,11 +4074,12 @@ export function LyingFlatGame({
         topMenuOpenRef.current ||
         editingTouchLayoutRef.current ||
         buildModalPaused ||
-        hasExternalDialog();
+        occluded;
 
       if (isPausedByModal) {
         sim.keys.clear();
         clearTouchMovementKeys();
+        clearGamepadMovementKeys();
       }
 
       if (sim.hitstopMs > 0) {
@@ -5942,12 +5959,21 @@ export function LyingFlatGame({
         syncHudNow();
       }
 
+      if (occluded) {
+        renderedOccludedFrame = true;
+        return;
+      }
+
       scheduleNextFrame();
     };
 
-    const onVisibilityChange = () => {
+    const syncLoopSuspend = () => {
       if (disposed || isExitingRef.current) return;
-      if (document.hidden) {
+      const prevOccluded = occluded;
+      occluded = computeOccluded();
+      const hidden = typeof document !== 'undefined' && document.hidden;
+      if (hidden) {
+        renderedOccludedFrame = false;
         if (raf) {
           cancelAnimationFrame(raf);
           raf = 0;
@@ -5956,19 +5982,39 @@ export function LyingFlatGame({
         simRef.current.keys.clear();
         clearTouchMovementKeys();
         clearGamepadMovementKeys();
-      } else {
+        return;
+      }
+      if (occluded) {
+        simRef.current.keys.clear();
+        clearTouchMovementKeys();
+        clearGamepadMovementKeys();
+        if (!prevOccluded) {
+          renderedOccludedFrame = false;
+          lastTime = performance.now();
+          scheduleNextFrame();
+        } else if (renderedOccludedFrame && raf) {
+          cancelAnimationFrame(raf);
+          raf = 0;
+          rafIdRef.current = 0;
+        }
+        return;
+      }
+      renderedOccludedFrame = false;
+      if (!raf) {
         lastTime = performance.now();
         scheduleNextFrame();
       }
     };
-    document.addEventListener('visibilitychange', onVisibilityChange);
+    document.addEventListener('visibilitychange', syncLoopSuspend);
+    const unsubVisibleDialogs = subscribeVisibleDialogs(syncLoopSuspend);
 
     if (typeof document === 'undefined' || !document.hidden) {
       scheduleNextFrame();
     }
     return () => {
       disposed = true;
-      document.removeEventListener('visibilitychange', onVisibilityChange);
+      document.removeEventListener('visibilitychange', syncLoopSuspend);
+      unsubVisibleDialogs();
       if (raf) {
         cancelAnimationFrame(raf);
         raf = 0;
@@ -6738,7 +6784,31 @@ export function LyingFlatGame({
     } catch {
       // Ignore capture release error
     }
-    if (ds.activePointers.size === 0) {
+    if (ds.activePointers.size === 1) {
+      const [[remId, remPt]] = Array.from(ds.activePointers.entries());
+      ds.primaryPointerId = remId;
+      ds.lastClientX = remPt.clientX;
+      ds.lastClientY = remPt.clientY;
+    } else if (ds.activePointers.size === 0) {
+      ds.primaryPointerId = null;
+      ds.isDragging = false;
+      ds.wasPinching = false;
+      setIsPanningCanvas(false);
+    }
+  };
+
+  const handleCanvasLostPointerCapture = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const ds = dragStateRef.current;
+    if (!ds.activePointers.has(e.pointerId) && ds.primaryPointerId !== e.pointerId) {
+      return;
+    }
+    ds.activePointers.delete(e.pointerId);
+    if (ds.activePointers.size === 1) {
+      const [[remId, remPt]] = Array.from(ds.activePointers.entries());
+      ds.primaryPointerId = remId;
+      ds.lastClientX = remPt.clientX;
+      ds.lastClientY = remPt.clientY;
+    } else if (ds.activePointers.size === 0) {
       ds.primaryPointerId = null;
       ds.isDragging = false;
       ds.wasPinching = false;
@@ -6747,9 +6817,7 @@ export function LyingFlatGame({
   };
 
   const handleCanvasContextMenu = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    if (simRef.current.phase === 'playing') {
-      e.preventDefault();
-    }
+    e.preventDefault();
   };
 
   const nextBed = useMemo(() => getNextBedSpec(hud.bedLevel), [hud.bedLevel]);
@@ -7463,6 +7531,7 @@ export function LyingFlatGame({
           onPointerMove={handleCanvasPointerMove}
           onPointerUp={handleCanvasPointerUp}
           onPointerCancel={handleCanvasPointerCancel}
+          onLostPointerCapture={handleCanvasLostPointerCapture}
           onContextMenu={handleCanvasContextMenu}
           className={`pixel-art h-full w-full touch-none object-cover ${
             hud.phase !== 'playing'

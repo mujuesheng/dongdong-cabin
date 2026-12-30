@@ -23,6 +23,7 @@ import { loadGameSettings } from '../lib/gameSettings';
 import {
   getCachedVisibleDialogs,
   getFreshVisibleDialogs,
+  isElementTopmostDialog,
   subscribeVisibleDialogs,
 } from '../lib/externalDialogTracker';
 import { tryAddTownHoneyCoins } from '../lib/townEconomy';
@@ -232,6 +233,7 @@ interface GearSyncModalProps {
 }
 
 const ClockGearSyncModal: React.FC<GearSyncModalProps> = ({ muted, onSolve, onClose }) => {
+  const modalRef = useRef<HTMLDivElement | null>(null);
   const [rings, setRings] = useState<[number, number, number]>([
     GEAR_INITIAL[0],
     GEAR_INITIAL[1],
@@ -289,6 +291,17 @@ const ClockGearSyncModal: React.FC<GearSyncModalProps> = ({ muted, onSolve, onCl
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      if (!isElementTopmostDialog(modalRef.current)) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.repeat || solvedRef.current) return;
       if (e.key === '1') {
@@ -324,6 +337,7 @@ const ClockGearSyncModal: React.FC<GearSyncModalProps> = ({ muted, onSolve, onCl
 
   return (
     <div
+      ref={modalRef}
       role="dialog"
       aria-modal="true"
       aria-label="铜钟星盘齿轮调频锁"
@@ -512,6 +526,7 @@ const StarPrismAlignModal: React.FC<StarPrismAlignModalProps> = ({
   onSolve,
   onClose,
 }) => {
+  const modalRef = useRef<HTMLDivElement | null>(null);
   const [angles, setAngles] = useState<[number, number, number, number]>([
     PRISM_INITIAL[0],
     PRISM_INITIAL[1],
@@ -572,6 +587,17 @@ const StarPrismAlignModal: React.FC<StarPrismAlignModalProps> = ({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      if (!isElementTopmostDialog(modalRef.current)) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.repeat || solvedRef.current) return;
       if (e.key === '1') {
@@ -627,6 +653,7 @@ const StarPrismAlignModal: React.FC<StarPrismAlignModalProps> = ({
 
   return (
     <div
+      ref={modalRef}
       role="dialog"
       aria-modal="true"
       aria-label="昼夜星轨折射调校"
@@ -1071,6 +1098,27 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
     onExit();
   }, [clearTimers, onExit]);
 
+  const handleConfirmReturnToLobby = useCallback(() => {
+    clearTimers();
+    horrorAudio.stopAll();
+    liveRef.current.dawnAnimating = false;
+    liveRef.current.dawnProgress = 0;
+    liveRef.current.keyLeft = false;
+    liveRef.current.keyRight = false;
+    setActiveMinigame(null);
+    setActiveDeathId(null);
+    setTrapConfirm(null);
+    setShowNotebook(false);
+    setShowBacklog(false);
+    setMobileMenuOpen(false);
+    setExitConfirmOpen(false);
+    setStageMode('explore');
+    setActiveBeats([]);
+    setBeatIndex(0);
+    setActiveHotspot(null);
+    setPhase('lobby');
+  }, [clearTimers]);
+
   const playCueSfx = useCallback(
     (cue?: ObservatorySfxCue) => {
       if (mutedRef.current || !cue) return;
@@ -1237,18 +1285,69 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
   );
 
   useEffect(() => {
-    if (stageMode !== 'cutscene' || !currentBeat) return;
-    if (typedChars >= fullBeatText.length) return;
+    if (phase !== 'playing' || stageMode !== 'cutscene' || !currentBeat || isTypewriterDone) return;
+    const totalLen = fullBeatText.length;
+    const initialChars = getInitialTypedChars(totalLen);
     const ms = getTypewriterCharMs();
-    if (ms === 0) {
-      setTypedChars(fullBeatText.length);
+    if (ms <= 0 || initialChars >= totalLen) {
+      setTypedChars(totalLen);
       return;
     }
-    const t = window.setTimeout(() => {
-      setTypedChars((c) => Math.min(fullBeatText.length, c + 1));
-    }, ms);
-    return () => window.clearTimeout(t);
-  }, [stageMode, currentBeat, typedChars, fullBeatText]);
+    let disposed = false;
+    let timerId: number | null = null;
+    let elapsedMs = 0;
+    let lastTickAt = performance.now();
+    let isOccluded = hasCachedExternalDialog();
+
+    const stopTimer = () => {
+      if (timerId !== null) {
+        window.clearInterval(timerId);
+        timerId = null;
+      }
+    };
+
+    const step = () => {
+      if (disposed || document.hidden || isOccluded) return;
+      const now = performance.now();
+      const dtMs = Math.min(250, Math.max(0, now - lastTickAt));
+      lastTickAt = now;
+      elapsedMs += dtMs;
+      const nextChars = Math.min(
+        totalLen,
+        Math.max(initialChars, initialChars + Math.floor(elapsedMs / ms))
+      );
+      setTypedChars((prev) => (nextChars > prev ? nextChars : prev));
+      if (nextChars >= totalLen) {
+        stopTimer();
+      }
+    };
+
+    const startTimer = () => {
+      if (disposed || document.hidden || isOccluded || timerId !== null) return;
+      lastTickAt = performance.now();
+      timerId = window.setInterval(step, Math.max(16, Math.min(34, ms)));
+    };
+
+    const syncPause = () => {
+      isOccluded = hasCachedExternalDialog();
+      if (document.hidden || isOccluded) {
+        stopTimer();
+      } else {
+        startTimer();
+      }
+    };
+
+    document.addEventListener('visibilitychange', syncPause);
+    const unsubDialogs = subscribeVisibleDialogs(syncPause);
+    syncPause();
+
+    return () => {
+      disposed = true;
+      stopTimer();
+      document.removeEventListener('visibilitychange', syncPause);
+      unsubDialogs();
+    };
+  }, [phase, stageMode, currentBeat, beatIndex, fullBeatText, isTypewriterDone, hasCachedExternalDialog]);
 
   // ---- Persist-Before-Reward True Ending Completion ----
   const triggerFinaleCompletion = useCallback(() => {
@@ -1290,6 +1389,7 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
     }
 
     koiRef.current?.burst(0.5, 0.35, '#fde047', { count: 44, speed: 170 });
+    liveRef.current.dawnAnimating = false;
     setPhase('ending');
   }, [onCleared, pushToast]);
 
@@ -1543,6 +1643,17 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
       setSessionTestimonies(testimonies);
       setCompletedMinigames(minigames);
       setEarnedFirstClearCoins(0);
+      setActiveMinigame(null);
+      setActiveDeathId(null);
+      setTrapConfirm(null);
+      setShowNotebook(false);
+      setShowBacklog(false);
+      setMobileMenuOpen(false);
+      setExitConfirmOpen(false);
+      setActiveHotspot(null);
+      setBubbleAnchor(null);
+      setNearbyHotspotId(null);
+      setToast(null);
       setSkyMode('day');
       skyModeRef.current = 'day';
       const targetAct = computeObservatoryAct(clues, minigames);
@@ -1557,6 +1668,9 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
         backlog.clearEntries();
         launchCutscene(OBSERVATORY_INTRO_BEATS, 'intro');
       } else {
+        setActiveBeats([]);
+        setBeatIndex(0);
+        setTypedChars(0);
         setStageMode('explore');
       }
     },
@@ -1611,6 +1725,9 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
           return;
         }
         e.preventDefault();
+        if (finaleTimerRef.current !== null || (phaseRef.current === 'playing' && liveRef.current.dawnAnimating)) {
+          return;
+        }
         if (activeDeathId !== null) {
           handleRecoverFromDeath();
           return;
@@ -1651,12 +1768,25 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
 
       if (hasFreshExternalDialog()) return;
       if (phaseRef.current !== 'playing') return;
-      if (activeMinigame !== null || activeDeathId !== null || finaleTimerRef.current !== null) {
+      if (
+        activeMinigame !== null ||
+        activeDeathId !== null ||
+        finaleTimerRef.current !== null
+      ) {
         return;
       }
 
       const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (showBacklog) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const inBtn = Boolean(target?.closest('button, a[href], summary, [role="button"]'));
 
@@ -1674,7 +1804,7 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
         return;
       }
 
-      if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (!e.ctrlKey && !e.metaKey && !e.altKey && !liveRef.current.dawnAnimating) {
         if ((e.key === 't' || e.key === 'T') && !modalOpenRef.current) {
           if (e.repeat) return;
           e.preventDefault();
@@ -1713,6 +1843,8 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
         }
         return;
       }
+
+      if (liveRef.current.dawnAnimating) return;
 
       const s = liveRef.current;
       if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') {
@@ -1804,24 +1936,26 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
     if (phase !== 'playing') return;
     let rafId = 0;
     let lastTime = performance.now();
+    let elapsedSec = 0;
     let disposed = false;
+    let isOccluded = hasCachedExternalDialog();
 
     const tick = (now: number) => {
       rafId = 0;
-      if (disposed || document.hidden) return;
+      if (disposed || document.hidden || isOccluded) return;
       const s = liveRef.current;
-      const externalOccluded = externalDialogOccludedRef.current || hasCachedExternalDialog();
       const paused =
-        document.hidden || documentHiddenRef.current || windowBlurredRef.current || externalOccluded;
+        document.hidden || documentHiddenRef.current || windowBlurredRef.current || isOccluded;
       const rawDt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       const dt = paused ? 0 : rawDt;
       lastTime = now;
-      const tSec = now / 1000;
+      elapsedSec += dt;
+      const tSec = elapsedSec;
       const room = OBSERVATORY_ROOMS[s.roomId];
 
       // 1. Player walking
       let moveDir = 0;
-      if (stageModeRef.current === 'explore' && !modalOpenRef.current && !externalOccluded) {
+      if (stageModeRef.current === 'explore' && !modalOpenRef.current && !isOccluded) {
         if (s.keyLeft) moveDir -= 1;
         if (s.keyRight) moveDir += 1;
       }
@@ -1830,7 +1964,7 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
         s.playerX = Math.max(58, Math.min(582, s.playerX + moveDir * 178 * dt));
         s.playerFacing = moveDir < 0 ? 'left' : 'right';
         s.playerWalking = true;
-      } else if (s.walkTargetX !== null && !modalOpenRef.current && !externalOccluded) {
+      } else if (s.walkTargetX !== null && !modalOpenRef.current && !isOccluded) {
         const diff = s.walkTargetX - s.playerX;
         if (Math.abs(diff) <= 6) {
           s.playerX = s.walkTargetX;
@@ -1924,7 +2058,7 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
 
       // 5. Render 1280x720 (640x360 @ 2x) pixel canvas
       const canvas = canvasRef.current;
-      if (canvas) {
+      if (canvas && canvas.width > 0 && canvas.height > 0) {
         const ctx = canvas.getContext('2d');
         if (ctx) {
           ctx.save();
@@ -1993,37 +2127,50 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
         }
       }
 
-      if (!disposed && !document.hidden) {
+      if (!disposed && !document.hidden && !isOccluded) {
         rafId = requestAnimationFrame(tick);
       }
     };
 
+    const pauseLoop = () => {
+      if (rafId !== 0) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
     const schedule = () => {
-      if (disposed || document.hidden || rafId !== 0) return;
+      if (disposed || document.hidden || isOccluded || rafId !== 0) return;
       lastTime = performance.now();
       rafId = requestAnimationFrame(tick);
     };
 
     const onVisibility = () => {
       if (document.hidden) {
-        if (rafId !== 0) {
-          cancelAnimationFrame(rafId);
-          rafId = 0;
-        }
+        pauseLoop();
       } else {
         schedule();
       }
     };
+
+    const unsubDialogs = subscribeVisibleDialogs(() => {
+      const nextOccluded = hasCachedExternalDialog();
+      if (nextOccluded === isOccluded) return;
+      isOccluded = nextOccluded;
+      if (isOccluded) {
+        pauseLoop();
+      } else {
+        schedule();
+      }
+    });
 
     document.addEventListener('visibilitychange', onVisibility);
     schedule();
     return () => {
       disposed = true;
       document.removeEventListener('visibilitychange', onVisibility);
-      if (rafId !== 0) {
-        cancelAnimationFrame(rafId);
-        rafId = 0;
-      }
+      unsubDialogs();
+      pauseLoop();
     };
   }, [character, enterRoom, hasCachedExternalDialog, phase, playerDisplayName, startHotspotInteraction]);
 
@@ -2730,53 +2877,55 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
       </div>
 
       {/* COMPACT MOBILE / SHORT-LANDSCAPE FLOATING TOP BAR (568×320 & 375×460) */}
-      <div className="pointer-events-none fixed top-[max(0.35rem,var(--safe-top))] right-[max(0.4rem,var(--safe-right))] left-[max(0.4rem,var(--safe-left))] z-40 hidden items-center justify-between gap-1 max-md:flex [@media(max-height:540px)]:flex">
-        <div className="pointer-events-auto flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => setExitConfirmOpen(true)}
-            className="px-btn !min-h-[28px] !px-2 !py-0.5 !text-[10px]"
-          >
-            <ArrowLeft className="h-3 w-3" />
-            <span>返回</span>
-          </button>
-          <span className="rounded border border-amber-400/50 bg-[#0b1224]/90 px-2 py-1 text-[10px] font-black text-amber-100">
-            {currentRoom.name}
-          </span>
-        </div>
+      {!modalOpen && (
+        <div className="pointer-events-none fixed top-[max(0.35rem,var(--safe-top))] right-[max(0.4rem,var(--safe-right))] left-[max(0.4rem,var(--safe-left))] z-40 hidden items-center justify-between gap-1 max-md:flex [@media(max-height:540px)]:flex">
+          <div className="pointer-events-auto flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setExitConfirmOpen(true)}
+              className="px-btn !min-h-[28px] !px-2 !py-0.5 !text-[10px]"
+            >
+              <ArrowLeft className="h-3 w-3" />
+              <span>返回</span>
+            </button>
+            <span className="rounded border border-amber-400/50 bg-[#0b1224]/90 px-2 py-1 text-[10px] font-black text-amber-100">
+              {currentRoom.name}
+            </span>
+          </div>
 
-        <div className="pointer-events-auto flex items-center gap-1">
-          {/* Compact Live Sky Dial Toggle */}
-          <button
-            type="button"
-            onClick={() => handleToggleSkyMode()}
-            className={`px-btn !min-h-[28px] !px-2 !py-0.5 !text-[10px] font-black ${
-              skyMode === 'starlight'
-                ? '!border-sky-400 !bg-indigo-950/95 !text-sky-200'
-                : '!border-amber-400 !bg-amber-900/95 !text-amber-100'
-            }`}
-          >
-            {skyMode === 'starlight' ? '星夜 ✦' : '白昼 ☀'}
-          </button>
-          <button
-            type="button"
-            aria-label="打开调查卷宗"
-            title="打开调查卷宗"
-            onClick={() => setShowNotebook(true)}
-            className="px-btn !min-h-[28px] !px-2 !py-0.5 !text-[10px]"
-          >
-            <BookOpen className="h-3 w-3" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen((v) => !v)}
-            aria-label="更多菜单"
-            className="px-btn !min-h-[28px] !px-2 !py-0.5 !text-[10px]"
-          >
-            <Menu className="h-3 w-3" />
-          </button>
+          <div className="pointer-events-auto flex items-center gap-1">
+            {/* Compact Live Sky Dial Toggle */}
+            <button
+              type="button"
+              onClick={() => handleToggleSkyMode()}
+              className={`px-btn !min-h-[28px] !px-2 !py-0.5 !text-[10px] font-black ${
+                skyMode === 'starlight'
+                  ? '!border-sky-400 !bg-indigo-950/95 !text-sky-200'
+                  : '!border-amber-400 !bg-amber-900/95 !text-amber-100'
+              }`}
+            >
+              {skyMode === 'starlight' ? '星夜 ✦' : '白昼 ☀'}
+            </button>
+            <button
+              type="button"
+              aria-label="打开调查卷宗"
+              title="打开调查卷宗"
+              onClick={() => setShowNotebook(true)}
+              className="px-btn !min-h-[28px] !px-2 !py-0.5 !text-[10px]"
+            >
+              <BookOpen className="h-3 w-3" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              aria-label="更多菜单"
+              className="px-btn !min-h-[28px] !px-2 !py-0.5 !text-[10px]"
+            >
+              <Menu className="h-3 w-3" />
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* MAIN 16:9 PIXEL OBSERVATORY STAGE */}
       <main className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#050814] px-2 py-1.5 max-md:p-0 [@media(max-height:540px)]:p-0 max-md:portrait:flex-col max-md:portrait:justify-start max-md:portrait:gap-2 max-md:portrait:px-2 max-md:portrait:pt-[calc(max(0.45rem,var(--safe-top))+2.3rem)] max-md:portrait:pb-[calc(max(0.5rem,var(--safe-bottom))+0.4rem)]">
@@ -2791,6 +2940,7 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
                 liveRef.current.hoveredHotspotId = null;
               }}
               onClick={handleCanvasClick}
+              onContextMenu={(e) => e.preventDefault()}
               className="pixel-art h-full w-full cursor-pointer"
             />
 
@@ -3047,11 +3197,12 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
       </footer>
 
       {/* SHORT-LANDSCAPE TOUCH ACTION BAR (568×320) */}
-      {stageMode === 'explore' && (
+      {stageMode === 'explore' && !modalOpen && (
         <div className="pointer-events-none fixed right-[max(0.45rem,var(--safe-right))] bottom-[max(0.45rem,var(--safe-bottom))] left-[max(0.45rem,var(--safe-left))] z-30 hidden items-end justify-between gap-2 [@media(max-height:540px)_and_(orientation:landscape)]:flex">
           <div className="pointer-events-auto flex items-center gap-1">
             <button
               type="button"
+              onContextMenu={(e) => e.preventDefault()}
               onPointerDown={(e) => {
                 try {
                   e.currentTarget.setPointerCapture(e.pointerId);
@@ -3080,6 +3231,7 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
             </button>
             <button
               type="button"
+              onContextMenu={(e) => e.preventDefault()}
               onPointerDown={(e) => {
                 try {
                   e.currentTarget.setPointerCapture(e.pointerId);
@@ -3302,10 +3454,7 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  setExitConfirmOpen(false);
-                  setPhase('lobby');
-                }}
+                onClick={handleConfirmReturnToLobby}
                 className="px-btn !min-h-[34px] !text-xs"
               >
                 回大厅

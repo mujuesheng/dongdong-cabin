@@ -284,14 +284,17 @@ function drawBackProp(
       const gy = cy - 1;
       const ang = now * 0.005 + seed;
       ctx.save();
-      ctx.translate(gx, gy);
-      ctx.rotate(ang);
-      // 4 gear teeth + hub
-      oRect(ctx, -7, -2, 14, 4, accent);
-      oRect(ctx, -2, -7, 4, 14, accent);
-      pixelDisc(ctx, 0, 0, 5, primary);
-      pixelDisc(ctx, 0, 0, 2, secondary);
-      ctx.restore();
+      try {
+        ctx.translate(gx, gy);
+        ctx.rotate(ang);
+        // 4 gear teeth + hub
+        oRect(ctx, -7, -2, 14, 4, accent);
+        oRect(ctx, -2, -7, 4, 14, accent);
+        pixelDisc(ctx, 0, 0, 5, primary);
+        pixelDisc(ctx, 0, 0, 2, secondary);
+      } finally {
+        ctx.restore();
+      }
       break;
     }
 
@@ -393,9 +396,12 @@ function drawBackProp(
         const py = Math.round(cy - hh - 8 - puffPhase * 9);
         const pr = Math.max(1, Math.round(3 - puffPhase * 2));
         ctx.save();
-        ctx.globalAlpha = 0.7 * (1 - puffPhase);
-        rect(ctx, px + 1 - pr, py, pr * 2, pr * 2, WHITE);
-        ctx.restore();
+        try {
+          ctx.globalAlpha = 0.7 * (1 - puffPhase);
+          rect(ctx, px + 1 - pr, py, pr * 2, pr * 2, WHITE);
+        } finally {
+          ctx.restore();
+        }
       }
       break;
     }
@@ -475,17 +481,20 @@ function drawBackProp(
     case 'zodiacRing': {
       const r = Math.max(hw, hh) + 7;
       ctx.save();
-      ctx.strokeStyle = OUTLINE;
-      ctx.lineWidth = 3.2;
-      ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.strokeStyle = accent;
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
+      try {
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.stroke();
+      } finally {
+        ctx.restore();
+      }
       for (let i = 0; i < 6; i++) {
         const a = now * 0.0022 + seed + (i * Math.PI) / 3;
         const sx = Math.round(cx + Math.cos(a) * r);
@@ -535,10 +544,13 @@ function drawBackProp(
         const gy = cy - 6 + ((i * 5 + jitter * 3) % 10);
         const col = i === 1 ? '#22d3ee' : i === 2 ? '#f43f5e' : glow;
         ctx.save();
-        ctx.globalAlpha = 0.72 - i * 0.16;
-        rect(ctx, gx - 3, gy, 7, 3, col);
-        rect(ctx, gx - 1, gy + 4, 4, 2, accent);
-        ctx.restore();
+        try {
+          ctx.globalAlpha = 0.72 - i * 0.16;
+          rect(ctx, gx - 3, gy, 7, 3, col);
+          rect(ctx, gx - 1, gy + 4, 4, 2, accent);
+        } finally {
+          ctx.restore();
+        }
       }
       break;
     }
@@ -676,27 +688,33 @@ function drawBiomeAura(
 
     case 'chalkDust': {
       ctx.save();
-      for (let i = 0; i < 5; i++) {
-        const p = ((now * 0.0015 + seed * 0.12 + i * 0.2) % 1);
-        const px = Math.round(cx + Math.cos(now * 0.003 + i * 2.1) * rx * 0.9);
-        const py = Math.round(en.y - 4 - p * (en.h + 8));
-        ctx.globalAlpha = 0.75 * (1 - p);
-        rect(ctx, px, py, 2, 2, i % 2 === 0 ? WHITE : '#cbd5e1');
+      try {
+        for (let i = 0; i < 5; i++) {
+          const p = ((now * 0.0015 + seed * 0.12 + i * 0.2) % 1);
+          const px = Math.round(cx + Math.cos(now * 0.003 + i * 2.1) * rx * 0.9);
+          const py = Math.round(en.y - 4 - p * (en.h + 8));
+          ctx.globalAlpha = 0.75 * (1 - p);
+          rect(ctx, px, py, 2, 2, i % 2 === 0 ? WHITE : '#cbd5e1');
+        }
+      } finally {
+        ctx.restore();
       }
-      ctx.restore();
       break;
     }
 
     case 'coffeeSteam': {
       ctx.save();
-      for (let i = 0; i < 3; i++) {
-        const p = ((now * 0.0015 + seed * 0.09 + i * 0.33) % 1);
-        const px = Math.round(cx + (i - 1) * 6 + Math.sin(p * 6 + i) * 2.5);
-        const py = Math.round(en.y - en.h - 4 - p * 16);
-        ctx.globalAlpha = 0.68 * (1 - p);
-        rect(ctx, px - 1, py, 3, 2, '#f1f5f9');
+      try {
+        for (let i = 0; i < 3; i++) {
+          const p = ((now * 0.0015 + seed * 0.09 + i * 0.33) % 1);
+          const px = Math.round(cx + (i - 1) * 6 + Math.sin(p * 6 + i) * 2.5);
+          const py = Math.round(en.y - en.h - 4 - p * 16);
+          ctx.globalAlpha = 0.68 * (1 - p);
+          rect(ctx, px - 1, py, 3, 2, '#f1f5f9');
+        }
+      } finally {
+        ctx.restore();
       }
-      ctx.restore();
       break;
     }
 
@@ -724,14 +742,17 @@ function drawBiomeAura(
 
     case 'steamPuff': {
       ctx.save();
-      for (let i = 0; i < 4; i++) {
-        const p = ((now * 0.0018 + seed * 0.1 + i * 0.25) % 1);
-        const px = Math.round(cx + Math.sin(i * 2.3 + p * 3) * rx * 0.7);
-        const py = Math.round(en.y - en.h * 0.5 - p * 18);
-        ctx.globalAlpha = 0.65 * (1 - p);
-        rect(ctx, px - 2, py - 1, 4, 3, '#e2e8f0');
+      try {
+        for (let i = 0; i < 4; i++) {
+          const p = ((now * 0.0018 + seed * 0.1 + i * 0.25) % 1);
+          const px = Math.round(cx + Math.sin(i * 2.3 + p * 3) * rx * 0.7);
+          const py = Math.round(en.y - en.h * 0.5 - p * 18);
+          ctx.globalAlpha = 0.65 * (1 - p);
+          rect(ctx, px - 2, py - 1, 4, 3, '#e2e8f0');
+        }
+      } finally {
+        ctx.restore();
       }
-      ctx.restore();
       break;
     }
 
@@ -762,13 +783,16 @@ function drawBiomeAura(
     case 'plasmaRings': {
       const p = ((now * 0.0018 + seed * 0.1) % 1);
       ctx.save();
-      ctx.globalAlpha = 0.72 * (1 - p);
-      ctx.strokeStyle = glow;
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.ellipse(cx, cy, rx * (0.65 + p * 0.55), ry * (0.35 + p * 0.35), 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
+      try {
+        ctx.globalAlpha = 0.72 * (1 - p);
+        ctx.strokeStyle = glow;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, rx * (0.65 + p * 0.55), ry * (0.35 + p * 0.35), 0, 0, Math.PI * 2);
+        ctx.stroke();
+      } finally {
+        ctx.restore();
+      }
       break;
     }
 
@@ -820,13 +844,16 @@ function drawBiomeAura(
     case 'holyGlow': {
       const pulse = 0.45 + 0.35 * Math.sin(now * 0.006 + seed);
       ctx.save();
-      ctx.globalAlpha = pulse;
-      ctx.strokeStyle = '#fef08a';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.ellipse(cx, cy, rx * 0.95, ry * 0.95, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
+      try {
+        ctx.globalAlpha = pulse;
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, rx * 0.95, ry * 0.95, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      } finally {
+        ctx.restore();
+      }
       for (let i = 0; i < 3; i++) {
         const p = ((now * 0.0014 + i * 0.33 + seed * 0.07) % 1);
         const px = Math.round(cx + (i - 1) * (rx * 0.55));
@@ -1391,15 +1418,18 @@ function drawHeadgear(
       hiRect(ctx, cx - 10, topY - 3, 20, 3, '#64748b', '#cbd5e1');
       // Translucent glass dome
       ctx.save();
-      ctx.beginPath();
-      ctx.arc(cx, topY - 3, 7, Math.PI, 0);
-      ctx.closePath();
-      ctx.fillStyle = 'rgba(56, 189, 248, 0.62)';
-      ctx.fill();
-      ctx.strokeStyle = OUTLINE;
-      ctx.lineWidth = 1.4;
-      ctx.stroke();
-      ctx.restore();
+      try {
+        ctx.beginPath();
+        ctx.arc(cx, topY - 3, 7, Math.PI, 0);
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.62)';
+        ctx.fill();
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+      } finally {
+        ctx.restore();
+      }
       rect(ctx, cx - 3, topY - 8, 3, 2, WHITE);
       // Blinking saucer lights
       const phase = Math.floor(now / 140) % 3;
@@ -1458,17 +1488,20 @@ function drawHeadgear(
     case 'starHalo': {
       const hy = topY - 9 + bob;
       ctx.save();
-      ctx.strokeStyle = OUTLINE;
-      ctx.lineWidth = 3.2;
-      ctx.beginPath();
-      ctx.ellipse(cx, hy, 9, 3, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.strokeStyle = '#fde047';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.ellipse(cx, hy, 9, 3, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
+      try {
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.ellipse(cx, hy, 9, 3, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.ellipse(cx, hy, 9, 3, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      } finally {
+        ctx.restore();
+      }
       pixelDiamond(ctx, cx, hy - 3, 3, WHITE);
       break;
     }
@@ -1522,17 +1555,20 @@ function drawHeadgear(
     case 'angelHalo': {
       const hy = topY - 9 + bob;
       ctx.save();
-      ctx.strokeStyle = OUTLINE;
-      ctx.lineWidth = 3.5;
-      ctx.beginPath();
-      ctx.ellipse(cx, hy, 8, 2.8, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.strokeStyle = '#fef08a';
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.ellipse(cx, hy, 8, 2.8, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
+      try {
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.ellipse(cx, hy, 8, 2.8, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.ellipse(cx, hy, 8, 2.8, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      } finally {
+        ctx.restore();
+      }
       rect(ctx, cx - 4, hy - 2, 3, 1, WHITE);
       break;
     }
@@ -1547,25 +1583,28 @@ function drawHeadgear(
       const bx = cx - 3 + Math.round(dx * 0.3);
       const by = cyCube - 6 + Math.round(dz * 0.3);
       ctx.save();
-      ctx.fillStyle = glow;
-      // Front & back projected squares
-      ctx.fillRect(fx, fy, 8, 1);
-      ctx.fillRect(fx, fy + 7, 8, 1);
-      ctx.fillRect(fx, fy + 1, 1, 6);
-      ctx.fillRect(fx + 7, fy + 1, 1, 6);
-      ctx.fillRect(bx, by, 8, 1);
-      ctx.fillRect(bx, by + 7, 8, 1);
-      ctx.fillRect(bx, by + 1, 1, 6);
-      ctx.fillRect(bx + 7, by + 1, 1, 6);
-      ctx.strokeStyle = WHITE;
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.moveTo(fx, fy);
-      ctx.lineTo(bx, by);
-      ctx.moveTo(fx + 8, fy + 8);
-      ctx.lineTo(bx + 8, by + 8);
-      ctx.stroke();
-      ctx.restore();
+      try {
+        ctx.fillStyle = glow;
+        // Front & back projected squares
+        ctx.fillRect(fx, fy, 8, 1);
+        ctx.fillRect(fx, fy + 7, 8, 1);
+        ctx.fillRect(fx, fy + 1, 1, 6);
+        ctx.fillRect(fx + 7, fy + 1, 1, 6);
+        ctx.fillRect(bx, by, 8, 1);
+        ctx.fillRect(bx, by + 7, 8, 1);
+        ctx.fillRect(bx, by + 1, 1, 6);
+        ctx.fillRect(bx + 7, by + 1, 1, 6);
+        ctx.strokeStyle = WHITE;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(fx, fy);
+        ctx.lineTo(bx, by);
+        ctx.moveTo(fx + 8, fy + 8);
+        ctx.lineTo(bx + 8, by + 8);
+        ctx.stroke();
+      } finally {
+        ctx.restore();
+      }
       break;
     }
 
@@ -1621,6 +1660,7 @@ function drawWeaponProp(
   const energyCol = flash ? WHITE : glow;
 
   ctx.save();
+  try {
   ctx.translate(wx, wy);
   ctx.scale(dir, 1);
   if (en.aiState === 'telegraph') {
@@ -1839,8 +1879,9 @@ function drawWeaponProp(
     rect(ctx, -2, -14, 5, 1, WHITE);
     rect(ctx, 0, -16, 1, 5, energyCol);
   }
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 // ============================================================================

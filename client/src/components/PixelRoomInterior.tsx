@@ -2,7 +2,12 @@ import { usePhotoCapture, type TakePhoto } from '../lib/photoCapture';
 import { EDITION } from '../lib/editionConfig';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { subscribeGamepadFrame } from '../lib/gamepadEngine';
-import { getFreshVisibleDialogs, hasCachedVisibleDialog } from '../lib/externalDialogTracker';
+import {
+  getCachedVisibleDialogs,
+  getFreshVisibleDialogs,
+  hasCachedVisibleDialog,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 import { getActiveStoryCutscene } from '../lib/storyArcs/worldOverlayHelper';
 
 const ROOM_TEXT_WIDTH_CACHE_MAX = 256;
@@ -739,6 +744,7 @@ export function PixelRoomInterior({
   const activeEmoteRef = useRef<ActivePlayerEmote | null>(null);
   const [emotePickerOpen, setEmotePickerOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const roomRootRef = useRef<HTMLDivElement | null>(null);
   const stageScrollRef = useRef<HTMLDivElement | null>(null);
   const needsRoomCameraSnapRef = useRef<boolean>(true);
   const wasScrollableRef = useRef(false);
@@ -1501,6 +1507,10 @@ export function PixelRoomInterior({
   };
 
   const triggerHotspot = (id: string, walkFirst = true) => {
+    if (id !== 'bed' && (resting || stateRef.current.resting)) {
+      stateRef.current.resting = false;
+      setResting(false);
+    }
     const meta = currentBoxes.find((h) => h.id === id);
     const isCustomPoseHotspot =
       id === 'desk' ||
@@ -2432,10 +2442,34 @@ export function PixelRoomInterior({
     let lastTimeMs = 0;
     const petFollowMem = createCompanionFollowMemory(-1);
 
+    const computeDialogState = () => {
+      const root = roomRootRef.current;
+      const list = getCachedVisibleDialogs(true);
+      let isOccluded = false;
+      for (let i = 0; i < list.length; i++) {
+        const el = list[i];
+        if (root && el.contains(root)) continue;
+        if (
+          el.getAttribute('aria-modal') === 'false' ||
+          el.matches('[aria-label="小屋菜单"], [data-room-inline-dialog="dialogue"]')
+        ) {
+          continue;
+        }
+        isOccluded = true;
+        break;
+      }
+      return {
+        occluded: isOccluded,
+        anyDialog: getCachedVisibleDialogs(false).length > 0,
+      };
+    };
+    let { occluded, anyDialog } = computeDialogState();
+
     const isLoopPaused = () => {
       const flag = document.documentElement.dataset.titleScreenOpen;
       return (
         document.hidden ||
+        occluded ||
         flag === 'true' ||
         (flag === undefined && Boolean(document.querySelector('[data-title-screen="furry-town"]')))
       );
@@ -2474,8 +2508,7 @@ export function PixelRoomInterior({
         Boolean(kh.dialogue) ||
         kh.emotePickerOpen ||
         (typeof document !== 'undefined' &&
-          (document.documentElement.dataset.titleScreenOpen === 'true' ||
-            hasCachedVisibleDialog()));
+          (document.documentElement.dataset.titleScreenOpen === 'true' || anyDialog));
 
       if (overlayLocked) {
         if (keys.size > 0) keys.clear();
@@ -2821,14 +2854,14 @@ export function PixelRoomInterior({
           return;
         }
         const shot = photo.begin(canvas);
-        const baseCtx = shot?.ctx ?? canvas.getContext('2d');
-        if (!baseCtx || baseCtx.canvas.width <= 0 || baseCtx.canvas.height <= 0) {
-          shot?.finish();
-          scheduleNext();
-          return;
-        }
-        let ctx: CanvasRenderingContext2D = baseCtx;
-        ctx.setTransform(2, 0, 0, 2, 0, 0);
+        try {
+          const baseCtx = shot?.ctx ?? canvas.getContext('2d');
+          if (!baseCtx || baseCtx.canvas.width <= 0 || baseCtx.canvas.height <= 0) {
+            scheduleNext();
+            return;
+          }
+          let ctx: CanvasRenderingContext2D = baseCtx;
+          ctx.setTransform(2, 0, 0, 2, 0, 0);
         ctx.imageSmoothingEnabled = false;
         renderIndoorScene(ctx, {
           room: s.room,
@@ -3276,13 +3309,16 @@ export function PixelRoomInterior({
           windowTheme: s.room === 'living' ? s.decor.curtains : undefined,
           season: s.season,
         });
-        shot?.finish();
+        } finally {
+          shot?.finish();
+        }
       }
 
       scheduleNext();
     };
     const syncLoopPauseState = () => {
       if (!mounted) return;
+      ({ occluded, anyDialog } = computeDialogState());
       if (isLoopPaused()) {
         if (keysRef.current.size > 0) keysRef.current.clear();
         clearGamepadDirs();
@@ -3300,6 +3336,7 @@ export function PixelRoomInterior({
     };
     document.addEventListener('visibilitychange', syncLoopPauseState);
     window.addEventListener('furrytown:title-screen-changed', syncLoopPauseState);
+    const unsubVisibleDialogs = subscribeVisibleDialogs(syncLoopPauseState);
     if (!isLoopPaused()) {
       raf = requestAnimationFrame(loop);
     }
@@ -3307,6 +3344,7 @@ export function PixelRoomInterior({
       mounted = false;
       document.removeEventListener('visibilitychange', syncLoopPauseState);
       window.removeEventListener('furrytown:title-screen-changed', syncLoopPauseState);
+      unsubVisibleDialogs();
       if (raf) {
         cancelAnimationFrame(raf);
         raf = 0;
@@ -3467,7 +3505,7 @@ export function PixelRoomInterior({
   const hasMobileBadge = showAchBadge || showFortuneBadge;
 
   return (
-    <div data-px-theme="cabin" className="game-no-select relative h-full w-full overflow-hidden bg-[#1a1410]">
+    <div ref={roomRootRef} data-px-theme="cabin" className="game-no-select relative h-full w-full overflow-hidden bg-[#1a1410]">
       {/* Shared 16:9 stage: touch-pannable panorama on portrait phones, full zero-crop 16:9 contain on tablets/desktop/landscape (0px hitbox drift!) */}
       <div
         ref={stageScrollRef}
@@ -3479,6 +3517,7 @@ export function PixelRoomInterior({
           data-webgl2-scene="cozy_indoor"
           width={HIRES_W}
           height={HIRES_H}
+          onContextMenu={(e) => e.preventDefault()}
           className="pixel-art block h-full w-full"
           style={{ imageRendering: 'pixelated' }}
         />
@@ -3488,6 +3527,7 @@ export function PixelRoomInterior({
           preserveAspectRatio="none"
           className="absolute inset-0 h-full w-full"
           onClickCapture={handleStageSvgClickCapture}
+          onContextMenu={(e) => e.preventDefault()}
         >
           {/* Floor click-to-walk & click-to-pet */}
           <rect x="0" y="192" width="640" height="168" fill="transparent" onClick={handleFloorClick} className="cursor-pointer" />

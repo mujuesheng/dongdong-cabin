@@ -63,11 +63,23 @@ function fillPixelBoxBorder(
   color: string,
   t = 2
 ): void {
+  if (
+    !Number.isFinite(x) ||
+    !Number.isFinite(y) ||
+    !Number.isFinite(w) ||
+    !Number.isFinite(h) ||
+    !Number.isFinite(t) ||
+    w <= 0 ||
+    h <= 0
+  ) {
+    return;
+  }
+  const thickness = Math.max(1, Math.round(t));
   ctx.fillStyle = color;
-  ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), t);
-  ctx.fillRect(Math.round(x), Math.round(y + h - t), Math.round(w), t);
-  ctx.fillRect(Math.round(x), Math.round(y), t, Math.round(h));
-  ctx.fillRect(Math.round(x + w - t), Math.round(y), t, Math.round(h));
+  ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), thickness);
+  ctx.fillRect(Math.round(x), Math.round(y + h - thickness), Math.round(w), thickness);
+  ctx.fillRect(Math.round(x), Math.round(y), thickness, Math.round(h));
+  ctx.fillRect(Math.round(x + w - thickness), Math.round(y), thickness, Math.round(h));
 }
 
 /**
@@ -96,149 +108,165 @@ export function renderCanvasWayfinder(
   }
 ): void {
   if (!opts.enabled) return;
+  if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) return;
+  if (
+    ctx.canvas &&
+    (!Number.isFinite(ctx.canvas.width) ||
+      !Number.isFinite(ctx.canvas.height) ||
+      ctx.canvas.width <= 0 ||
+      ctx.canvas.height <= 0)
+  ) {
+    return;
+  }
 
-  const bob = Math.round(Math.sin(t * 5.2) * 3.5);
-  const pulse = 0.65 + 0.35 * Math.sin(t * 6.4);
+  const safeT = Number.isFinite(t) ? t : 0;
+  const bob = Math.round(Math.sin(safeT * 5.2) * 3.5);
+  const pulse = 0.65 + 0.35 * Math.sin(safeT * 6.4);
 
   ctx.save();
+  try {
+    // 1. Cross-Room Doorway Signpost Arrow (slim vertical edge plaque for left/right doors so it NEVER covers room hotspots!)
+    if (opts.doorTarget) {
+      const { side, targetRoomName } = opts.doorTarget;
+      const arrowChar =
+        side === 'left' ? '◄' : side === 'right' ? '►' : side === 'up' ? '▲' : '▼';
 
-  // 1. Cross-Room Doorway Signpost Arrow (slim vertical edge plaque for left/right doors so it NEVER covers room hotspots!)
-  if (opts.doorTarget) {
-    const { side, targetRoomName } = opts.doorTarget;
-    const arrowChar =
-      side === 'left' ? '◄' : side === 'right' ? '►' : side === 'up' ? '▲' : '▼';
+      if (side === 'left' || side === 'right') {
+        // Condense "下一节·02餐车" -> "02餐车" for ultra-clean vertical typography hugged tight to the outer door frame
+        const rawShort = targetRoomName.includes('·')
+          ? (targetRoomName.split('·').pop() ?? targetRoomName)
+          : targetRoomName;
+        const cleanName = rawShort.replace(/^[^\u4e00-\u9fffA-Za-z0-9]+/, '').trim() || '下一区';
+        // Group ASCII digits/letters into compact 2-char lines (e.g. "02") and put CJK chars 1 per line
+        const tokens: string[] = [];
+        for (const part of cleanName.match(/[A-Za-z0-9]{1,2}|./g) ?? []) {
+          if (tokens.length < 6) tokens.push(part);
+        }
+        const lineH = 11;
+        const pillW = 22;
+        const pillH = Math.max(46, tokens.length * lineH + 22);
+        const slideX = Math.round(Math.sin(safeT * 5.2) * 1.5);
+        const pxPos =
+          side === 'left'
+            ? 4 + Math.max(0, slideX)
+            : w - pillW - 4 - Math.max(0, slideX);
+        const pyPos = Math.max(36, Math.min(h - pillH - 28, Math.round(h * 0.44 - pillH / 2)));
 
-    if (side === 'left' || side === 'right') {
-      // Condense "下一节·02餐车" -> "02餐车" for ultra-clean vertical typography hugged tight to the outer door frame
-      const rawShort = targetRoomName.includes('·')
-        ? (targetRoomName.split('·').pop() ?? targetRoomName)
-        : targetRoomName;
-      const cleanName = rawShort.replace(/^[^\u4e00-\u9fffA-Za-z0-9]+/, '').trim() || '下一区';
-      // Group ASCII digits/letters into compact 2-char lines (e.g. "02") and put CJK chars 1 per line
-      const tokens: string[] = [];
-      for (const part of cleanName.match(/[A-Za-z0-9]{1,2}|./g) ?? []) {
-        if (tokens.length < 6) tokens.push(part);
-      }
-      const lineH = 11;
-      const pillW = 22;
-      const pillH = Math.max(46, tokens.length * lineH + 22);
-      const slideX = Math.round(Math.sin(t * 5.2) * 1.5);
-      const pxPos =
-        side === 'left'
-          ? 4 + Math.max(0, slideX)
-          : w - pillW - 4 - Math.max(0, slideX);
-      const pyPos = Math.max(36, Math.min(h - pillH - 28, Math.round(h * 0.44 - pillH / 2)));
+        // Slim vertical dark-amber pixel doorframe placard
+        ctx.fillStyle = 'rgba(20, 14, 6, 0.90)';
+        ctx.fillRect(pxPos, pyPos, pillW, pillH);
+        fillPixelBoxBorder(
+          ctx,
+          pxPos,
+          pyPos,
+          pillW,
+          pillH,
+          `rgba(251, 191, 36, ${pulse.toFixed(2)})`,
+          2
+        );
 
-      // Slim vertical dark-amber pixel doorframe placard
-      ctx.fillStyle = 'rgba(20, 14, 6, 0.90)';
-      ctx.fillRect(pxPos, pyPos, pillW, pillH);
-      fillPixelBoxBorder(
-        ctx,
-        pxPos,
-        pyPos,
-        pillW,
-        pillH,
-        `rgba(251, 191, 36, ${pulse.toFixed(2)})`,
-        2
-      );
+        // Gold accent strip along outer doorway edge
+        ctx.fillStyle = '#fde047';
+        if (side === 'left') {
+          ctx.fillRect(pxPos + 2, pyPos + 3, 2, pillH - 6);
+        } else {
+          ctx.fillRect(pxPos + pillW - 4, pyPos + 3, 2, pillH - 6);
+        }
 
-      // Gold accent strip along outer doorway edge
-      ctx.fillStyle = '#fde047';
-      if (side === 'left') {
-        ctx.fillRect(pxPos + 2, pyPos + 3, 2, pillH - 6);
+        // Top directional arrow inside vertical placard
+        ctx.font = 'bold 9px "Microsoft YaHei", monospace';
+        ctx.fillStyle = '#fde047';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(arrowChar, pxPos + pillW / 2, pyPos + 10);
+
+        // Vertical characters stacked crisply down the placard
+        ctx.font = 'bold 9.5px "Microsoft YaHei", monospace';
+        ctx.fillStyle = '#fef3c7';
+        tokens.forEach((tok, i) => {
+          ctx.fillText(tok, pxPos + pillW / 2, pyPos + 22 + i * lineH);
+        });
       } else {
-        ctx.fillRect(pxPos + pillW - 4, pyPos + 3, 2, pillH - 6);
+        const labelText =
+          side === 'up'
+            ? `${arrowChar} 上楼·${targetRoomName}`
+            : `${arrowChar} 下楼·${targetRoomName}`;
+        ctx.font = 'bold 10px "Microsoft YaHei", monospace';
+        const textW = Math.ceil(ctx.measureText(labelText).width);
+        const pillW = Math.min(168, textW + 16);
+        const pillH = 20;
+        const pxPos = Math.round(w / 2 - pillW / 2);
+        const pyPos = side === 'up' ? 38 + bob : h - 42 - Math.abs(bob);
+
+        ctx.fillStyle = 'rgba(20, 14, 6, 0.9)';
+        ctx.fillRect(pxPos, pyPos, pillW, pillH);
+        fillPixelBoxBorder(
+          ctx,
+          pxPos,
+          pyPos,
+          pillW,
+          pillH,
+          `rgba(251, 191, 36, ${pulse.toFixed(2)})`,
+          2
+        );
+        ctx.fillStyle = '#fef3c7';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(labelText, pxPos + pillW / 2, pyPos + pillH / 2 + 0.5);
       }
+    }
 
-      // Top directional arrow inside vertical placard
+    // 2. Same-Room Objective Floating Chevron Beacon (hovering cleanly above the target prop!)
+    if (
+      opts.propTarget &&
+      Number.isFinite(opts.propTarget.x) &&
+      Number.isFinite(opts.propTarget.y)
+    ) {
+      const { x, y, label, accentHex = '#fbbf24' } = opts.propTarget;
+      const cx = Math.max(54, Math.min(w - 54, Math.round(x)));
+      const topY = Math.max(36, Math.round(y) - 24 + bob);
+
+      // Compact label pill above chevron (zero OS emojis!)
       ctx.font = 'bold 9px "Microsoft YaHei", monospace';
-      ctx.fillStyle = '#fde047';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(arrowChar, pxPos + pillW / 2, pyPos + 10);
+      const text = `◆ ${label}`;
+      const tw = Math.ceil(ctx.measureText(text).width);
+      const bw = tw + 12;
+      const bh = 16;
+      const bx = Math.max(8, Math.min(w - bw - 8, Math.round(cx - bw / 2)));
+      const by = Math.max(12, topY - 18);
 
-      // Vertical characters stacked crisply down the placard
-      ctx.font = 'bold 9.5px "Microsoft YaHei", monospace';
-      ctx.fillStyle = '#fef3c7';
-      tokens.forEach((tok, i) => {
-        ctx.fillText(tok, pxPos + pillW / 2, pyPos + 22 + i * lineH);
-      });
-    } else {
-      const labelText =
-        side === 'up'
-          ? `${arrowChar} 上楼·${targetRoomName}`
-          : `${arrowChar} 下楼·${targetRoomName}`;
-      ctx.font = 'bold 10px "Microsoft YaHei", monospace';
-      const textW = Math.ceil(ctx.measureText(labelText).width);
-      const pillW = Math.min(168, textW + 16);
-      const pillH = 20;
-      const pxPos = Math.round(w / 2 - pillW / 2);
-      const pyPos = side === 'up' ? 38 + bob : h - 42 - Math.abs(bob);
+      ctx.fillStyle = 'rgba(15, 11, 24, 0.88)';
+      ctx.fillRect(bx, by, bw, bh);
+      fillPixelBoxBorder(ctx, bx, by, bw, bh, accentHex, 1);
 
-      ctx.fillStyle = 'rgba(20, 14, 6, 0.9)';
-      ctx.fillRect(pxPos, pyPos, pillW, pillH);
-      fillPixelBoxBorder(
-        ctx,
-        pxPos,
-        pyPos,
-        pillW,
-        pillH,
-        `rgba(251, 191, 36, ${pulse.toFixed(2)})`,
-        2
-      );
       ctx.fillStyle = '#fef3c7';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(labelText, pxPos + pillW / 2, pyPos + pillH / 2 + 0.5);
+      ctx.fillText(text, bx + bw / 2, by + bh / 2 + 0.5);
+
+      // Crisp 16-bit bouncing down-pointing pixel triangle chevron
+      ctx.fillStyle = accentHex;
+      ctx.fillRect(cx - 5, topY, 10, 2);
+      ctx.fillRect(cx - 3, topY + 2, 6, 2);
+      ctx.fillRect(cx - 1, topY + 4, 2, 2);
+
+      // Extra stepped bracket corners when player explicitly requested a strong hint pulse!
+      if (opts.strongPulse) {
+        const r = 18 + Math.round(Math.sin(safeT * 8) * 3);
+        const cy = Math.round(y) + 12;
+        ctx.fillStyle = `rgba(253, 224, 71, ${(0.75 * pulse).toFixed(2)})`;
+        // 4 crisp L-shaped pixel corner brackets (zero strokeRect!)
+        ctx.fillRect(cx - r, cy - r, 8, 2);
+        ctx.fillRect(cx - r, cy - r, 2, 8);
+        ctx.fillRect(cx + r - 8, cy - r, 8, 2);
+        ctx.fillRect(cx + r - 2, cy - r, 2, 8);
+        ctx.fillRect(cx - r, cy + r - 2, 8, 2);
+        ctx.fillRect(cx - r, cy + r - 8, 2, 8);
+        ctx.fillRect(cx + r - 8, cy + r - 2, 8, 2);
+        ctx.fillRect(cx + r - 2, cy + r - 8, 2, 8);
+      }
     }
+  } finally {
+    ctx.restore();
   }
-
-  // 2. Same-Room Objective Floating Chevron Beacon (hovering cleanly above the target prop!)
-  if (opts.propTarget) {
-    const { x, y, label, accentHex = '#fbbf24' } = opts.propTarget;
-    const cx = Math.max(54, Math.min(w - 54, Math.round(x)));
-    const topY = Math.max(36, Math.round(y) - 24 + bob);
-
-    // Compact label pill above chevron (zero OS emojis!)
-    ctx.font = 'bold 9px "Microsoft YaHei", monospace';
-    const text = `◆ ${label}`;
-    const tw = Math.ceil(ctx.measureText(text).width);
-    const bw = tw + 12;
-    const bh = 16;
-    const bx = Math.max(8, Math.min(w - bw - 8, Math.round(cx - bw / 2)));
-    const by = Math.max(12, topY - 18);
-
-    ctx.fillStyle = 'rgba(15, 11, 24, 0.88)';
-    ctx.fillRect(bx, by, bw, bh);
-    fillPixelBoxBorder(ctx, bx, by, bw, bh, accentHex, 1);
-
-    ctx.fillStyle = '#fef3c7';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(text, bx + bw / 2, by + bh / 2 + 0.5);
-
-    // Crisp 16-bit bouncing down-pointing pixel triangle chevron
-    ctx.fillStyle = accentHex;
-    ctx.fillRect(cx - 5, topY, 10, 2);
-    ctx.fillRect(cx - 3, topY + 2, 6, 2);
-    ctx.fillRect(cx - 1, topY + 4, 2, 2);
-
-    // Extra stepped bracket corners when player explicitly requested a strong hint pulse!
-    if (opts.strongPulse) {
-      const r = 18 + Math.round(Math.sin(t * 8) * 3);
-      const cy = Math.round(y) + 12;
-      ctx.fillStyle = `rgba(253, 224, 71, ${(0.75 * pulse).toFixed(2)})`;
-      // 4 crisp L-shaped pixel corner brackets (zero strokeRect!)
-      ctx.fillRect(cx - r, cy - r, 8, 2);
-      ctx.fillRect(cx - r, cy - r, 2, 8);
-      ctx.fillRect(cx + r - 8, cy - r, 8, 2);
-      ctx.fillRect(cx + r - 2, cy - r, 2, 8);
-      ctx.fillRect(cx - r, cy + r - 2, 8, 2);
-      ctx.fillRect(cx - r, cy + r - 8, 2, 8);
-      ctx.fillRect(cx + r - 8, cy + r - 2, 8, 2);
-      ctx.fillRect(cx + r - 2, cy + r - 8, 2, 8);
-    }
-  }
-
-  ctx.restore();
 }

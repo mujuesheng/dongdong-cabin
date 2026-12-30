@@ -1286,6 +1286,7 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
     if (!mutedRef.current) {
       soundEngine.playSecretUnlock();
     }
+    liveRef.current.finaleAnimating = false;
     setPhase('ending');
     if (persisted) {
       onCleared?.();
@@ -1548,9 +1549,31 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
     stageMode,
   ]);
 
-  // ---- Typewriter Timer ----
+  // ---- External Dialog Occlusion Tracking (0-reflow) ----
+  const isOccludedByExternalDialog = useCallback((dialogs: readonly HTMLElement[]): boolean => {
+    const root = rootRef.current;
+    if (!root) return false;
+    for (let i = 0; i < dialogs.length; i++) {
+      const el = dialogs[i];
+      if (el === root || root.contains(el) || el.contains(root)) continue;
+      return true;
+    }
+    return false;
+  }, []);
+
+  const hasCachedExternalDialog = useCallback(
+    () => isOccludedByExternalDialog(getCachedVisibleDialogs(true)),
+    [isOccludedByExternalDialog]
+  );
+
+  const hasFreshExternalDialog = useCallback(
+    () => isOccludedByExternalDialog(getFreshVisibleDialogs(true)),
+    [isOccludedByExternalDialog]
+  );
+
+  // ---- Typewriter Timer (Pause-Aware on Hidden / External Dialog Occlusion) ----
   useEffect(() => {
-    if (phase !== 'playing' || stageMode !== 'cutscene' || !currentBeat) return;
+    if (phase !== 'playing' || stageMode !== 'cutscene' || !currentBeat || isTypewriterDone) return;
     const textLen = fullBeatText.length;
     const initialChars = getInitialTypedChars(textLen);
     const charMs = getTypewriterCharMs();
@@ -1559,28 +1582,67 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
       return;
     }
     setTypedChars((prev) => (prev >= textLen ? textLen : Math.max(prev, initialChars)));
-    const startMs = Date.now();
-    const id = window.setInterval(() => {
+
+    let disposed = false;
+    let timerId: number | null = null;
+    let elapsedMs = 0;
+    let lastTickAt = performance.now();
+    let isOccluded = hasCachedExternalDialog();
+
+    const stopTimer = () => {
+      if (timerId !== null) {
+        window.clearInterval(timerId);
+        timerId = null;
+      }
+    };
+
+    const step = () => {
+      if (disposed || document.hidden || isOccluded) return;
+      const now = performance.now();
+      const dtMs = Math.min(250, Math.max(0, now - lastTickAt));
+      lastTickAt = now;
+      elapsedMs += dtMs;
       const target = Math.min(
         textLen,
-        Math.max(initialChars, initialChars + Math.floor((Date.now() - startMs) / charMs))
+        Math.max(initialChars, initialChars + Math.floor(elapsedMs / charMs))
       );
-      setTypedChars((prev) => {
-        if (prev >= textLen) {
-          window.clearInterval(id);
-          return textLen;
-        }
-        const next = Math.max(prev, target);
-        if (next >= textLen) window.clearInterval(id);
-        return next;
-      });
-    }, 24);
-    return () => window.clearInterval(id);
-  }, [beatIndex, currentBeat, fullBeatText, phase, stageMode]);
+      setTypedChars((prev) => (target > prev ? target : prev));
+      if (target >= textLen) {
+        stopTimer();
+      }
+    };
+
+    const startTimer = () => {
+      if (disposed || document.hidden || isOccluded || timerId !== null) return;
+      lastTickAt = performance.now();
+      timerId = window.setInterval(step, Math.max(16, Math.min(34, charMs)));
+    };
+
+    const syncPause = () => {
+      isOccluded = hasCachedExternalDialog();
+      if (document.hidden || isOccluded) {
+        stopTimer();
+      } else {
+        startTimer();
+      }
+    };
+
+    document.addEventListener('visibilitychange', syncPause);
+    const unsubDialogs = subscribeVisibleDialogs(syncPause);
+    syncPause();
+
+    return () => {
+      disposed = true;
+      stopTimer();
+      document.removeEventListener('visibilitychange', syncPause);
+      unsubDialogs();
+    };
+  }, [beatIndex, currentBeat, fullBeatText, hasCachedExternalDialog, isTypewriterDone, phase, stageMode]);
 
   // ---- Return to Lobby & Save-Slot Reset ----
   const handleConfirmReturnToLobby = useCallback(() => {
     clearTimers();
+    horrorAudio.stopAll();
     liveRef.current.finaleAnimating = false;
     liveRef.current.finaleProgress = 0;
     liveRef.current.keyLeft = false;
@@ -1623,17 +1685,6 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
     setToast(null);
     clearBacklogEntries();
   };
-
-  // ---- External Dialog Occlusion Tracking (0-reflow) ----
-  const hasCachedExternalDialog = useCallback(() => {
-    const root = rootRef.current;
-    return getCachedVisibleDialogs(true).some((el) => !root || !root.contains(el));
-  }, []);
-
-  const hasFreshExternalDialog = useCallback(() => {
-    const root = rootRef.current;
-    return getFreshVisibleDialogs(true).some((el) => !root || !root.contains(el));
-  }, []);
 
   useEffect(() => {
     return subscribeVisibleDialogs(() => {
@@ -1693,6 +1744,10 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
           }
           return;
         }
+        if (finaleTimerRef.current !== null || (phaseRef.current === 'playing' && liveRef.current.finaleAnimating)) {
+          e.preventDefault();
+          return;
+        }
         if (activeDeadEnd !== null) {
           e.preventDefault();
           handleRewindDeadEnd();
@@ -1724,7 +1779,6 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
           return;
         }
         if (phaseRef.current === 'playing') {
-          if (liveRef.current.finaleAnimating) return;
           e.preventDefault();
           liveRef.current.keyLeft = false;
           liveRef.current.keyRight = false;
@@ -1740,6 +1794,7 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
       }
 
       if (inInput || phaseRef.current !== 'playing') return;
+      if (finaleTimerRef.current !== null) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
 
       // Taboo prompt 1/2 choices
@@ -1761,7 +1816,7 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
       if (activeMinigame !== null || activeDeadEnd !== null || exitConfirmOpen) return;
 
       // Signature Live 3-Filter Hotkeys: 1 / 2 / 3 (work anytime during gameplay!)
-      if (!e.ctrlKey && !e.metaKey && !e.altKey && !showNotebook && !mobileMenuOpen) {
+      if (!e.ctrlKey && !e.metaKey && !e.altKey && !showNotebook && !mobileMenuOpen && !liveRef.current.finaleAnimating) {
         if (e.key === '1') {
           e.preventDefault();
           if (!e.repeat) switchFilter('silent_bw');
@@ -1804,6 +1859,8 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
         }
         return;
       }
+
+      if (liveRef.current.finaleAnimating) return;
 
       const s = liveRef.current;
       if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') {
@@ -1884,17 +1941,20 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
     let rafId = 0;
     let disposed = false;
     let lastTime = performance.now();
+    let elapsedSec = 0;
+    let isOccluded = hasCachedExternalDialog();
 
     const tick = (now: number) => {
       rafId = 0;
-      if (disposed || document.hidden) return;
+      if (disposed || document.hidden || isOccluded) return;
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
-      const tSec = now / 1000;
+      elapsedSec += dt;
+      const tSec = elapsedSec;
 
       const s = liveRef.current;
       const room = CINEMA_ROOMS[s.roomId];
-      const occluded = modalOpenRef.current || hasCachedExternalDialog();
+      const occluded = modalOpenRef.current || isOccluded;
 
       // 1. Decay filter flash
       if (s.filterFlashAlpha > 0) {
@@ -1997,7 +2057,7 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
 
       // 6. Render 640x360 canvas (at 2x 1280x720 pixel crispness)
       const canvas = canvasRef.current;
-      if (canvas) {
+      if (canvas && canvas.width > 0 && canvas.height > 0) {
         const ctx = canvas.getContext('2d');
         if (ctx) {
           ctx.save();
@@ -2091,13 +2151,20 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
         }
       }
 
-      if (!disposed && !document.hidden) {
+      if (!disposed && !document.hidden && !isOccluded) {
         rafId = requestAnimationFrame(tick);
       }
     };
 
+    const pauseLoop = () => {
+      if (rafId !== 0) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
     const schedule = () => {
-      if (disposed || document.hidden || rafId !== 0) return;
+      if (disposed || document.hidden || isOccluded || rafId !== 0) return;
       lastTime = performance.now();
       rafId = requestAnimationFrame(tick);
     };
@@ -2106,24 +2173,30 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
       if (document.hidden) {
         liveRef.current.keyLeft = false;
         liveRef.current.keyRight = false;
-        if (rafId !== 0) {
-          cancelAnimationFrame(rafId);
-          rafId = 0;
-        }
+        pauseLoop();
       } else {
         schedule();
       }
     };
+
+    const unsubDialogs = subscribeVisibleDialogs(() => {
+      const nextOccluded = hasCachedExternalDialog();
+      if (nextOccluded === isOccluded) return;
+      isOccluded = nextOccluded;
+      if (isOccluded) {
+        pauseLoop();
+      } else {
+        schedule();
+      }
+    });
 
     document.addEventListener('visibilitychange', onVisibilityChange);
     schedule();
     return () => {
       disposed = true;
       document.removeEventListener('visibilitychange', onVisibilityChange);
-      if (rafId !== 0) {
-        cancelAnimationFrame(rafId);
-        rafId = 0;
-      }
+      unsubDialogs();
+      pauseLoop();
     };
   }, [character, enterRoom, hasCachedExternalDialog, phase, playerDisplayName, triggerHotspotInteraction]);
 
@@ -2746,6 +2819,7 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
                 liveRef.current.hoveredHotspotId = null;
               }}
               onClick={handleCanvasClick}
+              onContextMenu={(e) => e.preventDefault()}
               className="pixel-art h-full w-full cursor-pointer"
             />
 
@@ -2995,6 +3069,7 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
               <button
                 type="button"
                 aria-label="向左走"
+                onContextMenu={(e) => e.preventDefault()}
                 onPointerDown={(e) => {
                   try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
                   liveRef.current.keyLeft = true;
@@ -3011,6 +3086,7 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
               <button
                 type="button"
                 aria-label="向右走"
+                onContextMenu={(e) => e.preventDefault()}
                 onPointerDown={(e) => {
                   try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
                   liveRef.current.keyRight = true;
@@ -3080,223 +3156,234 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
       </footer>
 
       {/* COMPACT / MOBILE FLOATING HUD (568×320 Landscape & 375×460 Portrait) */}
-      <div className="hidden max-md:block [@media(max-height:540px)]:block">
-        {/* Top-Left Exit + Room Badge */}
-        <div className="fixed top-[max(0.35rem,var(--safe-top))] left-[max(0.35rem,var(--safe-left))] z-30 flex max-w-[calc(100%-82px)] items-center gap-1">
+      {!(
+        activeDeadEnd !== null ||
+        pendingTabooPrompt !== null ||
+        exitConfirmOpen ||
+        showBacklog ||
+        showNotebook ||
+        activeMinigame !== null
+      ) && (
+        <div className="hidden max-md:block [@media(max-height:540px)]:block">
+          {/* Top-Left Exit + Room Badge */}
+          <div className="fixed top-[max(0.35rem,var(--safe-top))] left-[max(0.35rem,var(--safe-left))] z-30 flex max-w-[calc(100%-82px)] items-center gap-1">
+            <button
+              type="button"
+              onClick={handleExitCinema}
+              className="px-float-pill inline-flex shrink-0 items-center gap-0.5 px-2 py-1 text-[11px] font-black"
+            >
+              <ArrowLeft className="h-3 w-3" />
+              <span>返回</span>
+            </button>
+            <div className="px-plate truncate !py-1 !text-[10px]">
+              {currentRoom.name}
+            </div>
+            {/* Compact Landscape Filter Pills (Hidden on Portrait where Docked Bar sits below canvas) */}
+            <div className="flex items-center gap-0.5 max-md:portrait:hidden">
+              {CINEMA_FILTER_ORDER.map((fid) => {
+                const fm = CINEMA_FILTERS[fid];
+                const active = filterId === fid;
+                return (
+                  <button
+                    key={fid}
+                    type="button"
+                    onClick={() => switchFilter(fid)}
+                    className={`px-btn !min-h-[24px] !px-1.5 !py-0.5 !text-[10px] ${
+                      active ? 'px-btn-accent' : ''
+                    }`}
+                  >
+                    {fm.badgeEmoji} {fm.shortLabel.slice(0, 2)}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Top-Right Menu Button */}
           <button
             type="button"
-            onClick={handleExitCinema}
-            className="px-float-pill inline-flex shrink-0 items-center gap-0.5 px-2 py-1 text-[11px] font-black"
+            onClick={() => setMobileMenuOpen((v) => !v)}
+            className={`px-float-pill fixed top-[max(0.35rem,var(--safe-top))] right-[max(0.35rem,var(--safe-right))] inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-black ${
+              mobileMenuOpen ? 'z-[55]' : 'z-30'
+            }`}
           >
-            <ArrowLeft className="h-3 w-3" />
-            <span>返回</span>
+            <span>{mobileMenuOpen ? '收起' : '更多'}</span>
           </button>
-          <div className="px-plate truncate !py-1 !text-[10px]">
-            {currentRoom.name}
-          </div>
-          {/* Compact Landscape Filter Pills (Hidden on Portrait where Docked Bar sits below canvas) */}
-          <div className="flex items-center gap-0.5 max-md:portrait:hidden">
-            {CINEMA_FILTER_ORDER.map((fid) => {
-              const fm = CINEMA_FILTERS[fid];
-              const active = filterId === fid;
-              return (
+
+          {/* Mobile Drawer */}
+          {mobileMenuOpen && (
+            <>
+              <div
+                className="fixed inset-0 z-40 bg-[#06040a]/75"
+                onClick={() => setMobileMenuOpen(false)}
+              />
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-label="影院快捷菜单"
+                className="px-float-drawer fixed top-[calc(max(0.35rem,var(--safe-top))+2.1rem)] right-[max(0.5rem,var(--safe-right))] z-50 max-h-[calc(100%-48px)] w-[min(310px,calc(100%-16px))] space-y-2.5 overflow-y-auto p-2.5 text-xs"
+              >
+                <div className="px-card p-2 text-[11px] font-bold">
+                  <div className="text-[var(--px-accent)]">{currentActMeta.badge}</div>
+                  <div className="mt-1 leading-snug">{currentActMeta.cue}</div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-1">
+                  {CINEMA_FILTER_ORDER.map((fid) => {
+                    const fm = CINEMA_FILTERS[fid];
+                    return (
+                      <button
+                        key={fid}
+                        type="button"
+                        onClick={() => {
+                          switchFilter(fid);
+                          setMobileMenuOpen(false);
+                        }}
+                        className={`px-btn !px-1 !py-1 !text-[10px] ${
+                          filterId === fid ? 'px-btn-accent' : ''
+                        }`}
+                      >
+                        {fm.badgeEmoji} {fm.shortLabel}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="grid grid-cols-2 gap-1">
+                  {CINEMA_ROOM_ORDER.map((rid) => {
+                    const r = CINEMA_ROOMS[rid];
+                    const locked = Boolean(r.lockedUntilSync && !backstageUnlocked);
+                    return (
+                      <button
+                        key={rid}
+                        type="button"
+                        disabled={stageMode === 'cutscene'}
+                        onClick={() => {
+                          enterRoom(rid);
+                          setMobileMenuOpen(false);
+                        }}
+                        className={`px-btn !justify-start !text-[11px] ${
+                          rid === roomId ? 'px-btn-accent' : locked ? 'opacity-50' : ''
+                        }`}
+                      >
+                        {locked && <Lock className="h-3 w-3 shrink-0" />}
+                        <span className="truncate">{r.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="grid grid-cols-2 gap-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      setShowNotebook(true);
+                    }}
+                    className="px-btn !text-[11px]"
+                  >
+                    卷宗 {sessionClues.length}/{CINEMA_CLUES.length}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowHints((v) => !v)}
+                    className={`px-btn !text-[11px] ${showHints ? 'px-btn-accent' : ''}`}
+                  >
+                    提示框：{showHints ? '开' : '关'}
+                  </button>
+                  <button type="button" onClick={handleToggleMute} className="px-btn !text-[11px]">
+                    {muted ? '开启声音' : '静音'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleConfirmReturnToLobby}
+                    className="px-btn !text-[11px]"
+                  >
+                    返回大厅
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
+
+          {/* Mobile Bottom Floating D-Pad + Contextual CTA */}
+          {stageMode === 'explore' && !mobileMenuOpen && (
+            <>
+              <div className="fixed bottom-[max(0.4rem,var(--safe-bottom))] left-[max(0.4rem,var(--safe-left))] z-30 flex items-center gap-1">
                 <button
-                  key={fid}
                   type="button"
-                  onClick={() => switchFilter(fid)}
-                  className={`px-btn !min-h-[24px] !px-1.5 !py-0.5 !text-[10px] ${
-                    active ? 'px-btn-accent' : ''
-                  }`}
-                >
-                  {fm.badgeEmoji} {fm.shortLabel.slice(0, 2)}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Top-Right Menu Button */}
-        <button
-          type="button"
-          onClick={() => setMobileMenuOpen((v) => !v)}
-          className={`px-float-pill fixed top-[max(0.35rem,var(--safe-top))] right-[max(0.35rem,var(--safe-right))] inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-black ${
-            mobileMenuOpen ? 'z-[55]' : 'z-30'
-          }`}
-        >
-          <span>{mobileMenuOpen ? '收起' : '更多'}</span>
-        </button>
-
-        {/* Mobile Drawer */}
-        {mobileMenuOpen && (
-          <>
-            <div
-              className="fixed inset-0 z-40 bg-[#06040a]/75"
-              onClick={() => setMobileMenuOpen(false)}
-            />
-            <div
-              role="dialog"
-              aria-modal="true"
-              aria-label="影院快捷菜单"
-              className="px-float-drawer fixed top-[calc(max(0.35rem,var(--safe-top))+2.1rem)] right-[max(0.5rem,var(--safe-right))] z-50 max-h-[calc(100%-48px)] w-[min(310px,calc(100%-16px))] space-y-2.5 overflow-y-auto p-2.5 text-xs"
-            >
-              <div className="px-card p-2 text-[11px] font-bold">
-                <div className="text-[var(--px-accent)]">{currentActMeta.badge}</div>
-                <div className="mt-1 leading-snug">{currentActMeta.cue}</div>
-              </div>
-
-              <div className="grid grid-cols-3 gap-1">
-                {CINEMA_FILTER_ORDER.map((fid) => {
-                  const fm = CINEMA_FILTERS[fid];
-                  return (
-                    <button
-                      key={fid}
-                      type="button"
-                      onClick={() => {
-                        switchFilter(fid);
-                        setMobileMenuOpen(false);
-                      }}
-                      className={`px-btn !px-1 !py-1 !text-[10px] ${
-                        filterId === fid ? 'px-btn-accent' : ''
-                      }`}
-                    >
-                      {fm.badgeEmoji} {fm.shortLabel}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="grid grid-cols-2 gap-1">
-                {CINEMA_ROOM_ORDER.map((rid) => {
-                  const r = CINEMA_ROOMS[rid];
-                  const locked = Boolean(r.lockedUntilSync && !backstageUnlocked);
-                  return (
-                    <button
-                      key={rid}
-                      type="button"
-                      disabled={stageMode === 'cutscene'}
-                      onClick={() => {
-                        enterRoom(rid);
-                        setMobileMenuOpen(false);
-                      }}
-                      className={`px-btn !justify-start !text-[11px] ${
-                        rid === roomId ? 'px-btn-accent' : locked ? 'opacity-50' : ''
-                      }`}
-                    >
-                      {locked && <Lock className="h-3 w-3 shrink-0" />}
-                      <span className="truncate">{r.name}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="grid grid-cols-2 gap-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    setShowNotebook(true);
+                  aria-label="向左走"
+                  onContextMenu={(e) => e.preventDefault()}
+                  onPointerDown={(e) => {
+                    try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
+                    liveRef.current.keyLeft = true;
+                    liveRef.current.walkTargetX = null;
                   }}
-                  className="px-btn !text-[11px]"
+                  onPointerUp={() => { liveRef.current.keyLeft = false; }}
+                  onPointerLeave={() => { liveRef.current.keyLeft = false; }}
+                  onPointerCancel={() => { liveRef.current.keyLeft = false; }}
+                  onLostPointerCapture={() => { liveRef.current.keyLeft = false; }}
+                  className="px-btn px-btn-icon touch-none select-none !h-9 !w-9"
                 >
-                  卷宗 {sessionClues.length}/{CINEMA_CLUES.length}
+                  <ChevronLeft className="h-4 w-4" />
                 </button>
                 <button
                   type="button"
-                  onClick={() => setShowHints((v) => !v)}
-                  className={`px-btn !text-[11px] ${showHints ? 'px-btn-accent' : ''}`}
+                  aria-label="向右走"
+                  onContextMenu={(e) => e.preventDefault()}
+                  onPointerDown={(e) => {
+                    try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
+                    liveRef.current.keyRight = true;
+                    liveRef.current.walkTargetX = null;
+                  }}
+                  onPointerUp={() => { liveRef.current.keyRight = false; }}
+                  onPointerLeave={() => { liveRef.current.keyRight = false; }}
+                  onPointerCancel={() => { liveRef.current.keyRight = false; }}
+                  onLostPointerCapture={() => { liveRef.current.keyRight = false; }}
+                  className="px-btn px-btn-icon touch-none select-none !h-9 !w-9"
                 >
-                  提示框：{showHints ? '开' : '关'}
+                  <ChevronRight className="h-4 w-4" />
                 </button>
-                <button type="button" onClick={handleToggleMute} className="px-btn !text-[11px]">
-                  {muted ? '开启声音' : '静音'}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleConfirmReturnToLobby}
-                  className="px-btn !text-[11px]"
-                >
-                  返回大厅
-                </button>
+                {leftExit && (
+                  <button
+                    type="button"
+                    aria-label="向左切换房间"
+                    title="向左切换房间"
+                    onClick={() => enterRoom(leftExit.targetRoom, { fromSide: 'left' })}
+                    className="px-btn !h-8 !px-2 !text-[10px]"
+                  >
+                    ←
+                  </button>
+                )}
+                {rightExit && (
+                  <button
+                    type="button"
+                    aria-label="向右切换房间"
+                    title="向右切换房间"
+                    onClick={() => enterRoom(rightExit.targetRoom, { fromSide: 'right' })}
+                    className="px-btn !h-8 !px-2 !text-[10px]"
+                  >
+                    →
+                  </button>
+                )}
               </div>
-            </div>
-          </>
-        )}
 
-        {/* Mobile Bottom Floating D-Pad + Contextual CTA */}
-        {stageMode === 'explore' && (
-          <>
-            <div className="fixed bottom-[max(0.4rem,var(--safe-bottom))] left-[max(0.4rem,var(--safe-left))] z-30 flex items-center gap-1">
-              <button
-                type="button"
-                aria-label="向左走"
-                onPointerDown={(e) => {
-                  try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
-                  liveRef.current.keyLeft = true;
-                  liveRef.current.walkTargetX = null;
-                }}
-                onPointerUp={() => { liveRef.current.keyLeft = false; }}
-                onPointerLeave={() => { liveRef.current.keyLeft = false; }}
-                onPointerCancel={() => { liveRef.current.keyLeft = false; }}
-                onLostPointerCapture={() => { liveRef.current.keyLeft = false; }}
-                className="px-btn px-btn-icon touch-none select-none !h-9 !w-9"
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                aria-label="向右走"
-                onPointerDown={(e) => {
-                  try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
-                  liveRef.current.keyRight = true;
-                  liveRef.current.walkTargetX = null;
-                }}
-                onPointerUp={() => { liveRef.current.keyRight = false; }}
-                onPointerLeave={() => { liveRef.current.keyRight = false; }}
-                onPointerCancel={() => { liveRef.current.keyRight = false; }}
-                onLostPointerCapture={() => { liveRef.current.keyRight = false; }}
-                className="px-btn px-btn-icon touch-none select-none !h-9 !w-9"
-              >
-                <ChevronRight className="h-4 w-4" />
-              </button>
-              {leftExit && (
-                <button
-                  type="button"
-                  aria-label="向左切换房间"
-                  title="向左切换房间"
-                  onClick={() => enterRoom(leftExit.targetRoom, { fromSide: 'left' })}
-                  className="px-btn !h-8 !px-2 !text-[10px]"
-                >
-                  ←
-                </button>
+              {nearbyHotspot && (
+                <div className="fixed right-[max(0.4rem,var(--safe-right))] bottom-[max(0.4rem,var(--safe-bottom))] z-30">
+                  <button
+                    type="button"
+                    onClick={() => triggerHotspotInteraction(nearbyHotspot)}
+                    className="px-btn px-btn-accent !h-9 !px-2.5 !text-[11px]"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    <span className="max-w-[132px] truncate">{nearbyHotspot.label}</span>
+                  </button>
+                </div>
               )}
-              {rightExit && (
-                <button
-                  type="button"
-                  aria-label="向右切换房间"
-                  title="向右切换房间"
-                  onClick={() => enterRoom(rightExit.targetRoom, { fromSide: 'right' })}
-                  className="px-btn !h-8 !px-2 !text-[10px]"
-                >
-                  →
-                </button>
-              )}
-            </div>
-
-            {nearbyHotspot && (
-              <div className="fixed right-[max(0.4rem,var(--safe-right))] bottom-[max(0.4rem,var(--safe-bottom))] z-30">
-                <button
-                  type="button"
-                  onClick={() => triggerHotspotInteraction(nearbyHotspot)}
-                  className="px-btn px-btn-accent !h-9 !px-2.5 !text-[11px]"
-                >
-                  <Sparkles className="h-3.5 w-3.5" />
-                  <span className="max-w-[132px] truncate">{nearbyHotspot.label}</span>
-                </button>
-              </div>
-            )}
-          </>
-        )}
-      </div>
+            </>
+          )}
+        </div>
+      )}
 
       {/* EMBEDDED INTERACTIVE MINIGAME MODALS */}
       {activeMinigame === 'cinema_reel_splice' && (

@@ -564,6 +564,7 @@ export function MidnightZooGame({
   const rootRef = useRef<HTMLDivElement | null>(null);
   const windowBlurredRef = useRef(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const elapsedSecRef = useRef<number>(0);
   const headerRef = useRef<HTMLElement | null>(null);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
   const liveRef = useRef<LiveZooState>(createZoneLiveState(ZOO_ZONES.gate_plaza));
@@ -1963,7 +1964,29 @@ export function MidnightZooGame({
     liveRef.current.keyRight = false;
   }, [showBacklog]);
 
-  // ---- Typewriter Effect ----
+  const hasCachedExternalDialog = useCallback(() => {
+    const root = rootRef.current;
+    const dialogs = getCachedVisibleDialogs(true);
+    for (let i = 0; i < dialogs.length; i += 1) {
+      const dialog = dialogs[i];
+      if (root && (root.contains(dialog) || dialog.contains(root))) continue;
+      return true;
+    }
+    return false;
+  }, []);
+
+  const hasFreshExternalDialog = useCallback(() => {
+    const root = rootRef.current;
+    const dialogs = getFreshVisibleDialogs(true);
+    for (let i = 0; i < dialogs.length; i += 1) {
+      const dialog = dialogs[i];
+      if (root && (root.contains(dialog) || dialog.contains(root))) continue;
+      return true;
+    }
+    return false;
+  }, []);
+
+  // ---- Typewriter Effect (pause-aware on hidden tab / external dialog occlusion) ----
   useEffect(() => {
     if (phase !== 'playing' || stageMode !== 'cutscene' || !currentBeat) return;
     const textLen = fullBeatText.length;
@@ -1974,19 +1997,67 @@ export function MidnightZooGame({
       return;
     }
     setTypedChars((prev) => (prev >= textLen ? textLen : Math.max(prev, initialChars)));
-    const beatStartMs = Date.now();
-    const id = window.setInterval(() => {
+
+    let elapsedMs = 0;
+    let lastTickMs = performance.now();
+    let isOccluded = hasCachedExternalDialog();
+    let paused = document.hidden || isOccluded;
+    let reachedEnd = false;
+    let id: number | null = null;
+
+    const stopTimer = () => {
+      if (id !== null) {
+        window.clearInterval(id);
+        id = null;
+      }
+    };
+
+    const tickTypewriter = () => {
+      if (paused || reachedEnd) return;
+      const now = performance.now();
+      elapsedMs += Math.min(100, Math.max(0, now - lastTickMs));
+      lastTickMs = now;
       const target = Math.min(
         textLen,
-        Math.max(initialChars, initialChars + Math.floor((Date.now() - beatStartMs) / charMs))
+        Math.max(initialChars, initialChars + Math.floor(elapsedMs / charMs))
       );
       if (target >= textLen) {
-        window.clearInterval(id);
+        reachedEnd = true;
+        stopTimer();
       }
       setTypedChars((prev) => (prev >= textLen ? textLen : Math.max(prev, target)));
-    }, 24);
-    return () => window.clearInterval(id);
-  }, [phase, stageMode, currentBeat, beatIndex, fullBeatText]);
+    };
+
+    const syncPause = () => {
+      isOccluded = hasCachedExternalDialog();
+      const nextPaused = document.hidden || isOccluded;
+      if (nextPaused) {
+        if (!paused) {
+          const now = performance.now();
+          elapsedMs += Math.min(100, Math.max(0, now - lastTickMs));
+          paused = true;
+        }
+        stopTimer();
+      } else {
+        paused = false;
+        lastTickMs = performance.now();
+        if (id === null && !reachedEnd) {
+          id = window.setInterval(tickTypewriter, 24);
+        }
+      }
+    };
+
+    const unsubDialogs = subscribeVisibleDialogs(syncPause);
+    document.addEventListener('visibilitychange', syncPause);
+    if (!paused) {
+      id = window.setInterval(tickTypewriter, 24);
+    }
+    return () => {
+      unsubDialogs();
+      document.removeEventListener('visibilitychange', syncPause);
+      stopTimer();
+    };
+  }, [phase, stageMode, currentBeat, beatIndex, fullBeatText, hasCachedExternalDialog]);
 
   const closeHeaderDetails = useCallback(() => {
     headerRef.current?.querySelectorAll('details[open]').forEach((d) => {
@@ -2018,28 +2089,6 @@ export function MidnightZooGame({
     activeDeathId,
   ]);
 
-  const hasCachedExternalDialog = useCallback(() => {
-    const root = rootRef.current;
-    const dialogs = getCachedVisibleDialogs(true);
-    for (let i = 0; i < dialogs.length; i += 1) {
-      const dialog = dialogs[i];
-      if (root && root.contains(dialog)) continue;
-      return true;
-    }
-    return false;
-  }, []);
-
-  const hasFreshExternalDialog = useCallback(() => {
-    const root = rootRef.current;
-    const dialogs = getFreshVisibleDialogs(true);
-    for (let i = 0; i < dialogs.length; i += 1) {
-      const dialog = dialogs[i];
-      if (root && root.contains(dialog)) continue;
-      return true;
-    }
-    return false;
-  }, []);
-
   useEffect(() => {
     return subscribeVisibleDialogs(() => {
       if (hasCachedExternalDialog()) {
@@ -2068,6 +2117,7 @@ export function MidnightZooGame({
       }
 
       if (e.key === 'Escape') {
+        if (e.altKey || e.ctrlKey || e.metaKey) return;
         if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (e.repeat || e.defaultPrevented) return;
         const fsModal = document.querySelector<HTMLElement>('.px-modal[data-px-fullscreen="true"]');
@@ -2333,14 +2383,15 @@ export function MidnightZooGame({
     if (phase !== 'playing') return;
     let rafId = 0;
     let lastTime = performance.now();
+    let elapsedSec = elapsedSecRef.current;
     let chaseWasPaused = false;
     let disposed = false;
+    let isOccluded = hasCachedExternalDialog();
 
     const tick = (now: number) => {
       rafId = 0;
-      if (disposed || document.hidden) return;
+      if (disposed || document.hidden || isOccluded) return;
       const s = liveRef.current;
-      const externalOccluded = hasCachedExternalDialog();
       const chaseActive =
         s.chase.phase === 'emerging' || s.chase.phase === 'chasing';
       const chasePaused =
@@ -2348,13 +2399,11 @@ export function MidnightZooGame({
         windowBlurredRef.current ||
         (chaseActive &&
           (modalOpenRef.current ||
-            stageModeRef.current !== 'explore' ||
-            externalOccluded));
+            stageModeRef.current !== 'explore'));
       const worldPaused =
         document.hidden ||
-        windowBlurredRef.current ||
-        (chaseActive && externalOccluded);
-      const rawDt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+        windowBlurredRef.current;
+      const rawDt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
       const dt = worldPaused ? 0 : rawDt;
       let chaseDt = 0;
       if (chasePaused) {
@@ -2369,14 +2418,16 @@ export function MidnightZooGame({
         chaseDt = dt;
       }
       lastTime = now;
-      const tSec = now / 1000;
+      elapsedSec += dt;
+      elapsedSecRef.current = elapsedSec;
+      const tSec = elapsedSec;
       const zone = ZOO_ZONES[s.zoneId];
 
       // 1. Player movement & hop arc (panic sprint boost when fleeing Abyss Stalker!)
       const moveSpeed = chaseActive ? 215 : 176;
       const walkSpeed = chaseActive ? 225 : 192;
       let moveDir = 0;
-      if (stageModeRef.current === 'explore' && !modalOpenRef.current && !externalOccluded) {
+      if (stageModeRef.current === 'explore' && !modalOpenRef.current) {
         if (s.keyLeft) moveDir -= 1;
         if (s.keyRight) moveDir += 1;
       }
@@ -2387,7 +2438,7 @@ export function MidnightZooGame({
         s.playerFacing = moveDir < 0 ? 'left' : 'right';
         s.playerWalking = true;
         movedThisFrame = true;
-      } else if (s.walkTargetX !== null && !modalOpenRef.current && !externalOccluded) {
+      } else if (s.walkTargetX !== null && !modalOpenRef.current) {
         movedThisFrame = true;
         const diff = s.walkTargetX - s.playerX;
         if (Math.abs(diff) <= 6) {
@@ -2494,7 +2545,7 @@ export function MidnightZooGame({
       stepCinematicCamera(s.cinematicCam, dt);
       stepOtherworldState(s.otherworld, dt);
       const chaseTargetY = getZooFloorY(s.zoneId) - 46;
-      if (chaseDt > 0 && stageModeRef.current === 'explore' && !modalOpenRef.current && !externalOccluded) {
+      if (chaseDt > 0 && stageModeRef.current === 'explore' && !modalOpenRef.current) {
         const chaseRes = stepHorrorChase(s.chase, chaseDt, s.playerX, chaseTargetY, s.zoneId, {
           muted: mutedRef.current,
         });
@@ -2533,11 +2584,13 @@ export function MidnightZooGame({
       );
 
       // 5. Render crisp 1280x720 (640x360 @ 2x) midnight zoo canvas
-      const canvas = canvasRef.current;
-      if (canvas) {
+      const drawStage = () => {
+        const canvas = canvasRef.current;
+        if (!canvas || canvas.width <= 0 || canvas.height <= 0) return;
         const ctx = canvas.getContext('2d');
-        if (ctx) {
-          ctx.save();
+        if (!ctx) return;
+        ctx.save();
+        try {
           ctx.scale(2, 2);
           ctx.imageSmoothingEnabled = false;
 
@@ -2666,7 +2719,7 @@ export function MidnightZooGame({
 
           // Shared Diegetic 16-bit Canvas Wayfinder (Explore Mode only, hidden during chases & close-up shots)
           if (stageModeRef.current === 'explore' && !chaseActive && !s.cinematicCam.active) {
-            const strongPulse = tSec < hintPulseUntilRef.current;
+            const strongPulse = now / 1000 < hintPulseUntilRef.current;
             if (showWayfinderRef.current || strongPulse) {
               const nextObj = computeZooNextObjective(sessionCluesRef.current);
               if (nextObj) {
@@ -2694,45 +2747,51 @@ export function MidnightZooGame({
             }
           }
 
+        } finally {
           ctx.restore();
         }
-      }
+      };
+      drawStage();
 
-      if (!disposed && !document.hidden) {
+      if (!disposed && !document.hidden && !isOccluded) {
         rafId = requestAnimationFrame(tick);
       }
     };
 
+    const pauseLoop = () => {
+      if (rafId !== 0) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
     const schedule = () => {
-      if (disposed || document.hidden || rafId !== 0) return;
+      if (disposed || document.hidden || isOccluded || rafId !== 0) return;
       lastTime = performance.now();
       rafId = requestAnimationFrame(tick);
     };
 
-    const onVisibilityChange = () => {
-      if (document.hidden) {
+    const syncOcclusion = () => {
+      isOccluded = hasCachedExternalDialog();
+      if (document.hidden || isOccluded) {
         if (!chaseWasPaused) {
           stopActiveHorrorChaseVoices();
         }
         chaseWasPaused = true;
-        if (rafId !== 0) {
-          cancelAnimationFrame(rafId);
-          rafId = 0;
-        }
+        pauseLoop();
       } else {
         schedule();
       }
     };
 
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    schedule();
+    const unsubDialogs = subscribeVisibleDialogs(syncOcclusion);
+    document.addEventListener('visibilitychange', syncOcclusion);
+    syncOcclusion();
     return () => {
       disposed = true;
-      document.removeEventListener('visibilitychange', onVisibilityChange);
-      if (rafId !== 0) {
-        cancelAnimationFrame(rafId);
-        rafId = 0;
-      }
+      unsubDialogs();
+      document.removeEventListener('visibilitychange', syncOcclusion);
+      pauseLoop();
     };
   }, [character, enterZone, hasCachedExternalDialog, phase, playerDisplayName, pushBacklogEntry, startHotspotCutscene]);
 
@@ -3966,6 +4025,7 @@ export function MidnightZooGame({
               liveRef.current.hoveredHotspotId = null;
             }}
             onClick={handleCanvasClick}
+            onContextMenu={(e) => e.preventDefault()}
             className="pixel-art h-full w-full cursor-pointer"
           />
 

@@ -456,6 +456,7 @@ export function MidnightTrainGame({
   // Live animation & DOM refs
   const rootRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const elapsedSecRef = useRef<number>(0);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
   const toolsMenuRef = useRef<HTMLDetailsElement | null>(null);
   const liveRef = useRef<LiveTrainState>(createCarriageLiveState(getK404Chapter(0)));
@@ -1603,7 +1604,7 @@ export function MidnightTrainGame({
     const dialogs = getCachedVisibleDialogs(true);
     for (let i = 0; i < dialogs.length; i += 1) {
       const dialog = dialogs[i];
-      if (root && root.contains(dialog)) continue;
+      if (root && (root.contains(dialog) || dialog.contains(root))) continue;
       return true;
     }
     return false;
@@ -1614,7 +1615,7 @@ export function MidnightTrainGame({
     const dialogs = getFreshVisibleDialogs(true);
     for (let i = 0; i < dialogs.length; i += 1) {
       const dialog = dialogs[i];
-      if (root && root.contains(dialog)) continue;
+      if (root && (root.contains(dialog) || dialog.contains(root))) continue;
       return true;
     }
     return false;
@@ -1938,7 +1939,7 @@ export function MidnightTrainGame({
     }
   }, [muted, pushToast]);
 
-  // ---- Typewriter Effect ----
+  // ---- Typewriter Effect (pause-aware on hidden tab / external dialog occlusion) ----
   useEffect(() => {
     if (phase !== 'playing' || stageMode !== 'cutscene' || !currentBeat) return;
     const textLen = fullBeatText.length;
@@ -1949,19 +1950,67 @@ export function MidnightTrainGame({
       return;
     }
     setTypedChars((prev) => (prev >= textLen ? textLen : Math.max(prev, initialChars)));
-    const beatStartMs = Date.now();
-    const id = window.setInterval(() => {
+
+    let elapsedMs = 0;
+    let lastTickMs = performance.now();
+    let isOccluded = hasCachedExternalDialog();
+    let paused = document.hidden || isOccluded;
+    let reachedEnd = false;
+    let id: number | null = null;
+
+    const stopTimer = () => {
+      if (id !== null) {
+        window.clearInterval(id);
+        id = null;
+      }
+    };
+
+    const tickTypewriter = () => {
+      if (paused || reachedEnd) return;
+      const now = performance.now();
+      elapsedMs += Math.min(100, Math.max(0, now - lastTickMs));
+      lastTickMs = now;
       const target = Math.min(
         textLen,
-        Math.max(initialChars, initialChars + Math.floor((Date.now() - beatStartMs) / charMs))
+        Math.max(initialChars, initialChars + Math.floor(elapsedMs / charMs))
       );
       setTypedChars((prev) => (prev >= textLen ? textLen : Math.max(prev, target)));
       if (target >= textLen) {
-        window.clearInterval(id);
+        reachedEnd = true;
+        stopTimer();
       }
-    }, 24);
-    return () => window.clearInterval(id);
-  }, [phase, stageMode, currentBeat, beatIndex, fullBeatText]);
+    };
+
+    const syncPause = () => {
+      isOccluded = hasCachedExternalDialog();
+      const nextPaused = document.hidden || isOccluded;
+      if (nextPaused) {
+        if (!paused) {
+          const now = performance.now();
+          elapsedMs += Math.min(100, Math.max(0, now - lastTickMs));
+          paused = true;
+        }
+        stopTimer();
+      } else {
+        paused = false;
+        lastTickMs = performance.now();
+        if (id === null && !reachedEnd) {
+          id = window.setInterval(tickTypewriter, 24);
+        }
+      }
+    };
+
+    const unsubDialogs = subscribeVisibleDialogs(syncPause);
+    document.addEventListener('visibilitychange', syncPause);
+    if (!paused) {
+      id = window.setInterval(tickTypewriter, 24);
+    }
+    return () => {
+      unsubDialogs();
+      document.removeEventListener('visibilitychange', syncPause);
+      stopTimer();
+    };
+  }, [phase, stageMode, currentBeat, beatIndex, fullBeatText, hasCachedExternalDialog]);
 
   // ---- Auto-Record Active Dialogue Beats into Story Backlog ----
   useEffect(() => {
@@ -2035,6 +2084,7 @@ export function MidnightTrainGame({
         return;
       }
       if (e.key === 'Escape') {
+        if (e.altKey || e.ctrlKey || e.metaKey) return;
         if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (e.repeat || e.defaultPrevented) return;
         const fullscreenModal = document.querySelector<HTMLElement>(
@@ -2351,26 +2401,28 @@ export function MidnightTrainGame({
     if (phase !== 'playing') return;
     let rafId = 0;
     let lastTime = performance.now();
+    let elapsedSec = elapsedSecRef.current;
     let disposed = false;
+    let isOccluded = hasCachedExternalDialog();
 
     const tick = (now: number) => {
       rafId = 0;
-      if (disposed || document.hidden) return;
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+      if (disposed || document.hidden || isOccluded) return;
+      const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
       lastTime = now;
-      const tSec = now / 1000;
+      elapsedSec += dt;
+      elapsedSecRef.current = elapsedSec;
+      const tSec = elapsedSec;
       const s = liveRef.current;
       s.time = tSec;
       const chapter = getK404Chapter(s.carriageIndex);
-      const externalOccluded = hasCachedExternalDialog();
 
       // 1. Update player movement & hop
       let moveDir = 0;
       if (
         stageModeRef.current === 'explore' &&
         !modalOpenRef.current &&
-        !s.dawnAnimating &&
-        !externalOccluded
+        !s.dawnAnimating
       ) {
         if (s.keyLeft) moveDir -= 1;
         if (s.keyRight) moveDir += 1;
@@ -2380,7 +2432,7 @@ export function MidnightTrainGame({
         s.playerX = Math.max(56, Math.min(584, s.playerX + moveDir * 168 * dt));
         s.playerFacing = moveDir < 0 ? 'left' : 'right';
         s.playerWalking = true;
-      } else if (s.walkTargetX !== null && !modalOpenRef.current && !externalOccluded) {
+      } else if (s.walkTargetX !== null && !modalOpenRef.current) {
         const diff = s.walkTargetX - s.playerX;
         if (Math.abs(diff) <= 6) {
           s.playerX = s.walkTargetX;
@@ -2483,11 +2535,13 @@ export function MidnightTrainGame({
       }
 
       // 5. Render crisp 2× DPR 640×360 pixel carriage canvas
-      const canvas = canvasRef.current;
-      if (canvas) {
+      const drawStage = () => {
+        const canvas = canvasRef.current;
+        if (!canvas || canvas.width <= 0 || canvas.height <= 0) return;
         const ctx = canvas.getContext('2d');
-        if (ctx) {
-          ctx.save();
+        if (!ctx) return;
+        ctx.save();
+        try {
           ctx.scale(2, 2);
           ctx.imageSmoothingEnabled = false;
 
@@ -2582,7 +2636,7 @@ export function MidnightTrainGame({
 
           // Shared Canvas Wayfinder & Progressive Hint Beacon (Explore Mode only)
           if (stageModeRef.current === 'explore' && !s.dawnAnimating) {
-            const strongPulse = tSec < hintPulseUntilRef.current;
+            const strongPulse = now / 1000 < hintPulseUntilRef.current;
             let doorTarget: WayfinderDoorTarget | null = null;
             let propTarget: WayfinderPropTarget | null = null;
 
@@ -2623,41 +2677,47 @@ export function MidnightTrainGame({
             });
           }
 
+        } finally {
           ctx.restore();
         }
-      }
+      };
+      drawStage();
 
-      if (!disposed && !document.hidden) {
+      if (!disposed && !document.hidden && !isOccluded) {
         rafId = requestAnimationFrame(tick);
       }
     };
 
+    const pauseLoop = () => {
+      if (rafId !== 0) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
     const schedule = () => {
-      if (disposed || document.hidden || rafId !== 0) return;
+      if (disposed || document.hidden || isOccluded || rafId !== 0) return;
       lastTime = performance.now();
       rafId = requestAnimationFrame(tick);
     };
 
-    const onVisibilityChange = () => {
-      if (document.hidden) {
-        if (rafId !== 0) {
-          cancelAnimationFrame(rafId);
-          rafId = 0;
-        }
+    const syncOcclusion = () => {
+      isOccluded = hasCachedExternalDialog();
+      if (document.hidden || isOccluded) {
+        pauseLoop();
       } else {
         schedule();
       }
     };
 
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    schedule();
+    const unsubDialogs = subscribeVisibleDialogs(syncOcclusion);
+    document.addEventListener('visibilitychange', syncOcclusion);
+    syncOcclusion();
     return () => {
       disposed = true;
-      document.removeEventListener('visibilitychange', onVisibilityChange);
-      if (rafId !== 0) {
-        cancelAnimationFrame(rafId);
-        rafId = 0;
-      }
+      unsubDialogs();
+      document.removeEventListener('visibilitychange', syncOcclusion);
+      pauseLoop();
     };
   }, [
     character,
@@ -3989,6 +4049,7 @@ export function MidnightTrainGame({
                 liveRef.current.hoveredSpecialId = null;
               }}
               onClick={handleCanvasClick}
+              onContextMenu={(e) => e.preventDefault()}
               className="pixel-art h-full w-full cursor-pointer"
             />
 

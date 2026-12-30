@@ -194,6 +194,15 @@ function drawPixelFrame(
   thickness: number,
   color: string
 ): void {
+  if (
+    !Number.isFinite(x) ||
+    !Number.isFinite(y) ||
+    !Number.isFinite(w) ||
+    !Number.isFinite(h) ||
+    !Number.isFinite(thickness)
+  ) {
+    return;
+  }
   const rx = Math.round(x);
   const ry = Math.round(y);
   const rw = Math.round(w);
@@ -217,6 +226,17 @@ function drawSteppedGlow(
   peakAlpha: number,
   rings = 3
 ): void {
+  if (
+    !Number.isFinite(cx) ||
+    !Number.isFinite(cy) ||
+    !Number.isFinite(rx) ||
+    !Number.isFinite(ry) ||
+    !Number.isFinite(peakAlpha) ||
+    rx <= 0 ||
+    ry <= 0
+  ) {
+    return;
+  }
   const icx = Math.round(cx);
   const icy = Math.round(cy);
   for (let i = rings; i >= 1; i--) {
@@ -246,6 +266,15 @@ function drawCrystalSpire(
   tiltX: number,
   palette: { dark: string; mid: string; bright: string; edge: string }
 ): void {
+  if (
+    !Number.isFinite(baseX) ||
+    !Number.isFinite(baseY) ||
+    !Number.isFinite(width) ||
+    !Number.isFinite(height) ||
+    !Number.isFinite(tiltX)
+  ) {
+    return;
+  }
   const bx = Math.round(baseX);
   const by = Math.round(baseY);
   const w = Math.max(6, Math.round(width));
@@ -452,13 +481,15 @@ function drawPenguinCastSprite(
   speaking: boolean,
   highlight: boolean
 ): void {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+  const safeTimeMs = Number.isFinite(timeMs) ? timeMs : 0;
   const drawX = Math.round(x);
   const drawY = Math.round(y);
   const scale = 1.5;
   const shadowHalfW = Math.round(11 * scale);
 
   if (speaking) {
-    const pulse = Math.sin(timeMs / 180) * 0.5 + 0.5;
+    const pulse = Math.sin(safeTimeMs / 180) * 0.5 + 0.5;
     const outerW = shadowHalfW + 6 + Math.round(pulse * 2);
     ctx.fillStyle = `rgba(253, 224, 71, ${(0.18 + pulse * 0.1).toFixed(2)})`;
     ctx.fillRect(drawX - outerW, drawY - 4, outerW * 2, 8);
@@ -469,7 +500,7 @@ function drawPenguinCastSprite(
   ctx.fillRect(drawX - shadowHalfW + 3, drawY - 3, (shadowHalfW - 3) * 2, 6);
 
   if (highlight) {
-    const blinkCol = Math.floor(timeMs / 240) % 2 === 0 ? '#fde047' : '#38bdf8';
+    const blinkCol = Math.floor(safeTimeMs / 240) % 2 === 0 ? '#fde047' : '#38bdf8';
     ctx.fillStyle = blinkCol;
     const rx = shadowHalfW + 4;
     ctx.fillRect(drawX - rx, drawY - 4, 5, 1);
@@ -478,14 +509,14 @@ function drawPenguinCastSprite(
     ctx.fillRect(drawX + rx - 5, drawY + 3, 5, 1);
   }
 
-  const frame: 0 | 1 = Math.floor(timeMs / (speaking ? 320 : 680)) % 2 === 0 ? 0 : 1;
-  const blink = !speaking && timeMs % 3900 > 3740;
+  const frame: 0 | 1 = Math.floor(safeTimeMs / (speaking ? 320 : 680)) % 2 === 0 ? 0 : 1;
+  const blink = !speaking && safeTimeMs % 3900 > 3740;
   const sprite = getCachedPenguinSprite(frame, blink);
   if (!sprite || sprite.width <= 0 || sprite.height <= 0) return;
 
   const drawW = Math.round(36 * scale);
   const drawH = Math.round(48 * scale);
-  const speakBounce = speaking ? -Math.round(Math.abs(Math.sin(timeMs / 135)) * 2.2) : 0;
+  const speakBounce = speaking ? -Math.round(Math.abs(Math.sin(safeTimeMs / 135)) * 2.2) : 0;
   const topY = Math.round(drawY - drawH + Math.round(3 * scale) + speakBounce);
 
   ctx.save();
@@ -1034,19 +1065,27 @@ interface FlashlightGeometry {
 
 function computeFlashlightGeometry(state: AmberMuseumRenderState): FlashlightGeometry {
   const dir = state.facing === 'right' ? 1 : -1;
-  const ox = Math.round(state.playerX + dir * 13);
-  const oy = Math.round(MUSEUM_FLOOR_Y - state.playerHopY - 30);
+  const safePlayerX = Number.isFinite(state.playerX) ? state.playerX : MUSEUM_W / 2;
+  const safePlayerHopY = Number.isFinite(state.playerHopY) ? state.playerHopY : 0;
+  const ox = Math.round(safePlayerX + dir * 13);
+  const oy = Math.round(MUSEUM_FLOOR_Y - safePlayerHopY - 30);
 
   let targetX = ox + dir * 170;
   let targetY = oy - 12;
-  if (state.aimX !== null && state.aimY !== null) {
+  if (
+    state.aimX !== null &&
+    state.aimY !== null &&
+    Number.isFinite(state.aimX) &&
+    Number.isFinite(state.aimY)
+  ) {
     targetX = state.aimX;
     targetY = state.aimY;
   }
 
   const dx = targetX - ox;
   const dy = targetY - oy;
-  const angle = Math.atan2(dy, dx);
+  const rawAngle = Math.atan2(dy, dx);
+  const angle = Number.isFinite(rawAngle) ? rawAngle : dir > 0 ? 0 : Math.PI;
   const length = state.flashlightMode === 'uv' ? 235 : 255;
   const spread = state.flashlightMode === 'uv' ? 0.34 : 0.42;
 
@@ -1075,6 +1114,16 @@ function renderUvHiddenSecrets(
   reducedMotion: boolean
 ): void {
   if (state.flashlightMode !== 'uv') return;
+  if (
+    !Number.isFinite(beam.ox) ||
+    !Number.isFinite(beam.oy) ||
+    !Number.isFinite(beam.leftX) ||
+    !Number.isFinite(beam.leftY) ||
+    !Number.isFinite(beam.rightX) ||
+    !Number.isFinite(beam.rightY)
+  ) {
+    return;
+  }
 
   ctx.save();
   try {
@@ -1086,7 +1135,8 @@ function renderUvHiddenSecrets(
     ctx.closePath();
     ctx.clip();
 
-    const shimmer = reducedMotion ? 1 : 0.85 + 0.15 * Math.sin(state.time * 6);
+    const safeTime = Number.isFinite(state.time) ? state.time : 0;
+    const shimmer = reducedMotion ? 1 : 0.85 + 0.15 * Math.sin(safeTime * 6);
     ctx.fillStyle = `rgba(192, 132, 252, ${(0.92 * shimmer).toFixed(2)})`;
     ctx.font = 'bold 10px monospace';
 
@@ -1155,7 +1205,23 @@ function renderDarknessAndFlashlight(
   reducedMotion: boolean
 ): void {
   const maskCanvas = getDarknessMaskCanvas();
-  const darknessAlpha = Math.max(0.08, 0.56 * (1 - state.purifyProgress * 0.82));
+  const safePurify = Number.isFinite(state.purifyProgress)
+    ? Math.max(0, Math.min(1, state.purifyProgress))
+    : 0;
+  const safePlayerX = Number.isFinite(state.playerX) ? state.playerX : MUSEUM_W / 2;
+  const safeTime = Number.isFinite(state.time) ? state.time : 0;
+  const beamValid =
+    Number.isFinite(beam.ox) &&
+    Number.isFinite(beam.oy) &&
+    Number.isFinite(beam.angle) &&
+    Number.isFinite(beam.length) &&
+    beam.length > 8 &&
+    Number.isFinite(beam.spread) &&
+    Number.isFinite(beam.leftX) &&
+    Number.isFinite(beam.leftY) &&
+    Number.isFinite(beam.rightX) &&
+    Number.isFinite(beam.rightY);
+  const darknessAlpha = Math.max(0.08, 0.56 * (1 - safePurify * 0.82));
 
   if (maskCanvas && maskCanvas.width > 0 && maskCanvas.height > 0) {
     const mCtx = maskCanvas.getContext('2d');
@@ -1174,46 +1240,53 @@ function renderDarknessAndFlashlight(
         mCtx.globalCompositeOperation = 'destination-out';
 
         // Player close aura
-        const playerGrad = mCtx.createRadialGradient(
-          state.playerX,
-          MUSEUM_FLOOR_Y - 34,
-          12,
-          state.playerX,
-          MUSEUM_FLOOR_Y - 34,
-          72
-        );
-        playerGrad.addColorStop(0, 'rgba(0, 0, 0, 0.92)');
-        playerGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        mCtx.fillStyle = playerGrad;
-        mCtx.fillRect(state.playerX - 74, MUSEUM_FLOOR_Y - 108, 148, 148);
+        const playerAuraY = MUSEUM_FLOOR_Y - 34;
+        if (Number.isFinite(safePlayerX) && Number.isFinite(playerAuraY)) {
+          const playerGrad = mCtx.createRadialGradient(
+            safePlayerX,
+            playerAuraY,
+            12,
+            safePlayerX,
+            playerAuraY,
+            72
+          );
+          playerGrad.addColorStop(0, 'rgba(0, 0, 0, 0.92)');
+          playerGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          mCtx.fillStyle = playerGrad;
+          mCtx.fillRect(safePlayerX - 74, MUSEUM_FLOOR_Y - 108, 148, 148);
+        }
 
         // Directional Flashlight Cone Cutout
-        const coneGrad = mCtx.createRadialGradient(
-          beam.ox,
-          beam.oy,
-          8,
-          beam.ox,
-          beam.oy,
-          beam.length
-        );
-        coneGrad.addColorStop(0, 'rgba(0, 0, 0, 1)');
-        coneGrad.addColorStop(0.75, 'rgba(0, 0, 0, 0.85)');
-        coneGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        mCtx.fillStyle = coneGrad;
-        mCtx.beginPath();
-        mCtx.moveTo(beam.ox, beam.oy);
-        mCtx.lineTo(beam.leftX, beam.leftY);
-        mCtx.lineTo(beam.rightX, beam.rightY);
-        mCtx.closePath();
-        mCtx.fill();
+        if (beamValid) {
+          const coneGrad = mCtx.createRadialGradient(
+            beam.ox,
+            beam.oy,
+            8,
+            beam.ox,
+            beam.oy,
+            beam.length
+          );
+          coneGrad.addColorStop(0, 'rgba(0, 0, 0, 1)');
+          coneGrad.addColorStop(0.75, 'rgba(0, 0, 0, 0.85)');
+          coneGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          mCtx.fillStyle = coneGrad;
+          mCtx.beginPath();
+          mCtx.moveTo(beam.ox, beam.oy);
+          mCtx.lineTo(beam.leftX, beam.leftY);
+          mCtx.lineTo(beam.rightX, beam.rightY);
+          mCtx.closePath();
+          mCtx.fill();
+        }
 
         // Subtle cutout around focal room prop so stage stays legible
         const focalX = state.roomId === 'vault_zero' ? 320 : state.roomId === 'echo_archive' ? 248 : 312;
-        const focalGrad = mCtx.createRadialGradient(focalX, 190, 14, focalX, 190, 110);
-        focalGrad.addColorStop(0, 'rgba(0, 0, 0, 0.62)');
-        focalGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        mCtx.fillStyle = focalGrad;
-        mCtx.fillRect(focalX - 112, 78, 224, 224);
+        if (Number.isFinite(focalX)) {
+          const focalGrad = mCtx.createRadialGradient(focalX, 190, 14, focalX, 190, 110);
+          focalGrad.addColorStop(0, 'rgba(0, 0, 0, 0.62)');
+          focalGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          mCtx.fillStyle = focalGrad;
+          mCtx.fillRect(focalX - 112, 78, 224, 224);
+        }
       } finally {
         mCtx.restore();
       }
@@ -1227,11 +1300,13 @@ function renderDarknessAndFlashlight(
     }
   }
 
+  if (!beamValid) return;
+
   // Visible volumetric flashlight beam glaze on top
   ctx.save();
   try {
     const isUv = state.flashlightMode === 'uv';
-    const flicker = reducedMotion ? 1 : 0.94 + 0.06 * Math.sin(state.time * 11);
+    const flicker = reducedMotion ? 1 : 0.94 + 0.06 * Math.sin(safeTime * 11);
 
     ctx.beginPath();
     ctx.moveTo(beam.ox, beam.oy);
@@ -1264,9 +1339,10 @@ function renderDarknessAndFlashlight(
 
     // Drifting luminous dust / crystal motes inside beam
     const moteCount = reducedMotion ? 4 : 8;
+    const moteSpan = Math.max(1, beam.length - 48);
     for (let i = 0; i < moteCount; i++) {
-      const dist = 34 + ((i * 27 + (reducedMotion ? 0 : state.time * 18)) % (beam.length - 48));
-      const angOff = Math.sin(i * 2.1 + (reducedMotion ? 0 : state.time * 1.4)) * beam.spread * 0.65;
+      const dist = 34 + ((i * 27 + (reducedMotion ? 0 : safeTime * 18)) % moteSpan);
+      const angOff = Math.sin(i * 2.1 + (reducedMotion ? 0 : safeTime * 1.4)) * beam.spread * 0.65;
       const mx = Math.round(beam.ox + Math.cos(beam.angle + angOff) * dist);
       const my = Math.round(beam.oy + Math.sin(beam.angle + angOff) * dist);
       rect(ctx, mx, my, 2, 2, isUv ? '#e9d5ff' : '#fef08a');
@@ -1327,6 +1403,14 @@ function drawHotspotAndTrapIndicators(
   const pulse = reducedMotion ? 1 : 0.7 + 0.3 * Math.sin(state.time * 4.5);
 
   for (const hs of state.hotspots) {
+    if (
+      !Number.isFinite(hs.x) ||
+      !Number.isFinite(hs.y) ||
+      !Number.isFinite(hs.w) ||
+      !Number.isFinite(hs.h)
+    ) {
+      continue;
+    }
     const r = getMuseumHotspotRect(hs);
     const isFocused = state.hoveredHotspotId === hs.id || state.nearbyHotspotId === hs.id;
     const shouldShowBox = state.showHints || isFocused || (!hs.completed && hs.kind !== 'npc');
@@ -1372,6 +1456,14 @@ function drawHotspotAndTrapIndicators(
 
   // Subtle crimson hazard hover label on taboo traps
   for (const trap of state.traps) {
+    if (
+      !Number.isFinite(trap.x) ||
+      !Number.isFinite(trap.y) ||
+      !Number.isFinite(trap.w) ||
+      !Number.isFinite(trap.h)
+    ) {
+      continue;
+    }
     const r = getMuseumTrapRect(trap);
     const isFocused = state.hoveredHotspotId === `__trap_${trap.id}__`;
     if (isFocused || state.showHints) {
@@ -1413,8 +1505,9 @@ function drawEmoteBubble(
   time: number,
   reducedMotion: boolean
 ): void {
-  if (emote === 'none') return;
-  const bob = reducedMotion ? 0 : Math.round(Math.sin(time * 5) * 2);
+  if (emote === 'none' || !Number.isFinite(x) || !Number.isFinite(y)) return;
+  const safeTime = Number.isFinite(time) ? time : 0;
+  const bob = reducedMotion ? 0 : Math.round(Math.sin(safeTime * 5) * 2);
   const bx = Math.round(x - 10);
   const by = Math.round(y + bob);
   rect(ctx, bx, by, 20, 16, '#fffbeb');
@@ -1463,6 +1556,7 @@ function drawNameplates(ctx: CanvasRenderingContext2D, state: AmberMuseumRenderS
     ctx.font = 'bold 9px sans-serif';
     ctx.textAlign = 'center';
     for (const tag of tags) {
+      if (!Number.isFinite(tag.x) || !Number.isFinite(tag.y)) continue;
       const tw = Math.max(36, Math.round(ctx.measureText(tag.text).width + 12));
       const tx = Math.max(6, Math.min(MUSEUM_W - tw - 6, Math.round(tag.x - tw / 2)));
       const ty = Math.round(tag.y);
@@ -1644,13 +1738,51 @@ function drawAmberHdLiveProps(
 
 export function renderAmberMuseumRoom(
   ctx: CanvasRenderingContext2D,
-  state: AmberMuseumRenderState
+  rawState: AmberMuseumRenderState
 ): void {
-  if (ctx.canvas.width <= 0 || ctx.canvas.height <= 0) return;
+  if (
+    ctx.canvas &&
+    (!Number.isFinite(ctx.canvas.width) ||
+      !Number.isFinite(ctx.canvas.height) ||
+      ctx.canvas.width <= 0 ||
+      ctx.canvas.height <= 0)
+  ) {
+    return;
+  }
   if (!amberPreloaded) {
     amberPreloaded = true;
     preloadHdScenes(Object.values(AMBER_HD_SCENE_IDS));
   }
+  const safeTime = Number.isFinite(rawState.time) ? rawState.time : 0;
+  const safePlayerX = Number.isFinite(rawState.playerX) ? rawState.playerX : MUSEUM_W / 2;
+  const safePlayerHopY = Number.isFinite(rawState.playerHopY) ? rawState.playerHopY : 0;
+  const safePurifyProgress = Number.isFinite(rawState.purifyProgress)
+    ? Math.max(0, Math.min(1, rawState.purifyProgress))
+    : 0;
+  const safeWalkTargetX =
+    rawState.walkTargetX !== null && Number.isFinite(rawState.walkTargetX)
+      ? rawState.walkTargetX
+      : null;
+  const safeAimX =
+    rawState.aimX !== null && Number.isFinite(rawState.aimX) ? rawState.aimX : null;
+  const safeAimY =
+    rawState.aimY !== null && Number.isFinite(rawState.aimY) ? rawState.aimY : null;
+  const safeActors = rawState.storyActors
+    .filter((actor) => Number.isFinite(actor.x) && Number.isFinite(actor.y))
+    .map((actor) =>
+      Number.isFinite(actor.hopOffset) ? actor : { ...actor, hopOffset: 0 }
+    );
+  const state: AmberMuseumRenderState = {
+    ...rawState,
+    time: safeTime,
+    playerX: safePlayerX,
+    playerHopY: safePlayerHopY,
+    purifyProgress: safePurifyProgress,
+    walkTargetX: safeWalkTargetX,
+    aimX: safeAimX,
+    aimY: safeAimY,
+    storyActors: safeActors,
+  };
   const reducedMotion = isPixelcoreReducedMotion();
   const timeMs = Math.round(state.time * 1000);
 
@@ -1658,10 +1790,12 @@ export function renderAmberMuseumRoom(
   try {
     ctx.imageSmoothingEnabled = false;
     // Render into logical 640×360 space (canvas backing store is 1280×720 -> crisp 2× pixel art)
-    const scaleX = ctx.canvas.width / MUSEUM_W;
-    const scaleY = ctx.canvas.height / MUSEUM_H;
-    if (scaleX > 0 && scaleY > 0) {
-      ctx.scale(scaleX, scaleY);
+    if (ctx.canvas) {
+      const scaleX = ctx.canvas.width / MUSEUM_W;
+      const scaleY = ctx.canvas.height / MUSEUM_H;
+      if (Number.isFinite(scaleX) && Number.isFinite(scaleY) && scaleX > 0 && scaleY > 0) {
+        ctx.scale(scaleX, scaleY);
+      }
     }
 
     // 1. Paint current room environment (HD 1280×720 backdrop + live state cues, procedural fallback while loading)

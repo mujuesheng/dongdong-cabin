@@ -3646,26 +3646,29 @@ export function drawAimReticle(
   const spread = Math.round((isFiring ? 7 : 5) + Math.sin(now / 160) * 1.1);
 
   ctx.save();
-  ctx.strokeStyle = colorOuter;
-  ctx.globalAlpha = isFiring ? 0.85 : 0.55;
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.arc(rx, ry, spread + 2, 0, Math.PI * 2);
-  ctx.stroke();
+  try {
+    ctx.strokeStyle = colorOuter;
+    ctx.globalAlpha = isFiring ? 0.85 : 0.55;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(rx, ry, spread + 2, 0, Math.PI * 2);
+    ctx.stroke();
 
-  ctx.globalAlpha = 1;
-  rect(ctx, rx - 2, ry - spread - 5, 4, 5, '#090d16');
-  rect(ctx, rx - 1, ry - spread - 4, 2, 3, colorOuter);
-  rect(ctx, rx - 2, ry + spread, 4, 5, '#090d16');
-  rect(ctx, rx - 1, ry + spread + 1, 2, 3, colorOuter);
-  rect(ctx, rx - spread - 5, ry - 2, 5, 4, '#090d16');
-  rect(ctx, rx - spread - 4, ry - 1, 3, 2, colorOuter);
-  rect(ctx, rx + spread, ry - 2, 5, 4, '#090d16');
-  rect(ctx, rx + spread + 1, ry - 1, 3, 2, colorOuter);
+    ctx.globalAlpha = 1;
+    rect(ctx, rx - 2, ry - spread - 5, 4, 5, '#090d16');
+    rect(ctx, rx - 1, ry - spread - 4, 2, 3, colorOuter);
+    rect(ctx, rx - 2, ry + spread, 4, 5, '#090d16');
+    rect(ctx, rx - 1, ry + spread + 1, 2, 3, colorOuter);
+    rect(ctx, rx - spread - 5, ry - 2, 5, 4, '#090d16');
+    rect(ctx, rx - spread - 4, ry - 1, 3, 2, colorOuter);
+    rect(ctx, rx + spread, ry - 2, 5, 4, '#090d16');
+    rect(ctx, rx + spread + 1, ry - 1, 3, 2, colorOuter);
 
-  rect(ctx, rx - 2, ry - 2, 4, 4, '#090d16');
-  rect(ctx, rx - 1, ry - 1, 2, 2, colorCore);
-  ctx.restore();
+    rect(ctx, rx - 2, ry - 2, 4, 4, '#090d16');
+    rect(ctx, rx - 1, ry - 1, 2, 2, colorCore);
+  } finally {
+    ctx.restore();
+  }
 }
 
 // =============================================================================
@@ -3689,7 +3692,14 @@ export function drawWeaponSlashVfx(
   // Scale stroke thickness gracefully when Epic/Legendary Warrior weapons unleash 3x-4x giant slashes!
   const thickBoost = Math.min(2.15, Math.max(1, r / 68));
 
+  // ---- 5. SWORD FLUID 3-HIT BLADE DANCE (Pixelfx Left Slash -> Right Backhand -> Forward Lunge Thrust!) ----
+  if (style === 'sword') {
+    drawPixelfxSwordCombo(ctx, se, colOuter, colCore, now);
+    return;
+  }
+
   ctx.save();
+  try {
   ctx.lineCap = 'round';
 
   // ---- SPECIAL TECHNIQUE A: DASH-SLASH (Blazing Anime Phantom Streak!) ----
@@ -3740,7 +3750,6 @@ export function drawWeaponSlashVfx(
     const fs = 16 * thickBoost * t;
     rect(ctx, len * 0.56 - fs, -1.5, fs * 2, 3, '#ffffff');
     rect(ctx, len * 0.56 - 1.5, -fs, 3, fs * 2, colCore);
-    ctx.restore();
     return;
   }
 
@@ -3786,7 +3795,6 @@ export function drawWeaponSlashVfx(
     }
     // MEAC Vortex.fx Polar Spiral Accretion Vortex at crater epicenter!
     drawMeacPolarVortex(ctx, se.x, se.y + 4, slamR * 0.55 * expand, colOuter, colCore, Boolean(se.rainbow), t, now, 5);
-    ctx.restore();
     return;
   }
 
@@ -3816,7 +3824,6 @@ export function drawWeaponSlashVfx(
     ctx.beginPath();
     ctx.arc(se.x, se.y - h * 0.55, r * 0.65, -Math.PI * 0.85, -Math.PI * 0.15);
     ctx.stroke();
-    ctx.restore();
     return;
   }
 
@@ -3913,7 +3920,6 @@ export function drawWeaponSlashVfx(
       ctx.ellipse(lunge * 0.58, 0, 6, 18 * (0.7 + progress * 0.5), 0, 0, Math.PI * 2);
       ctx.stroke();
     }
-    ctx.restore();
     return;
   }
 
@@ -3936,19 +3942,22 @@ export function drawWeaponSlashVfx(
       const len = r * 1.25;
       for (const tilt of [-0.34, 0.34]) {
         ctx.save();
-        ctx.rotate(tilt);
-        ctx.strokeStyle = colOuter;
-        ctx.globalAlpha = Math.min(1, t * 0.85);
-        ctx.lineWidth = 8.5 * t;
-        ctx.beginPath();
-        ctx.moveTo(4, -6 * Math.sign(tilt));
-        ctx.quadraticCurveTo(len * 0.55, 8 * Math.sign(tilt), len, -2 * Math.sign(tilt));
-        ctx.stroke();
+        try {
+          ctx.rotate(tilt);
+          ctx.strokeStyle = colOuter;
+          ctx.globalAlpha = Math.min(1, t * 0.85);
+          ctx.lineWidth = 8.5 * t;
+          ctx.beginPath();
+          ctx.moveTo(4, -6 * Math.sign(tilt));
+          ctx.quadraticCurveTo(len * 0.55, 8 * Math.sign(tilt), len, -2 * Math.sign(tilt));
+          ctx.stroke();
 
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 2.4 * t;
-        ctx.stroke();
-        ctx.restore();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2.4 * t;
+          ctx.stroke();
+        } finally {
+          ctx.restore();
+        }
       }
     } else {
       // Dimensional Judgement Cut (4 intersecting anime/sakura space-slice beams ahead)!
@@ -3977,7 +3986,6 @@ export function drawWeaponSlashVfx(
         drawMeacDimensionCut(ctx, cx + c.ox, c.oy, c.a, rad * 2.35, 5.5 * thickBoost, lineCol, colCore, t, now);
       });
     }
-    ctx.restore();
     return;
   }
 
@@ -4011,7 +4019,6 @@ export function drawWeaponSlashVfx(
       // Secondary inner heavy energy wave
       drawCrescentArc(cx, cy, r * 0.82, sweepStart + 0.25, sweepEnd - 0.25, 7);
     }
-    ctx.restore();
     return;
   }
 
@@ -4057,20 +4064,11 @@ export function drawWeaponSlashVfx(
       const cy = se.y + Math.sin(se.angle) * 14;
       drawCrescentArc(cx, cy, r * 1.05, se.angle - 1.5, se.angle + 1.45, 17);
     }
-    ctx.restore();
     return;
   }
 
   // ---- 4.5 EXTRA HIGH-IMPACT MELEE MOVESETS (Spear / Scythe / Hammer / Fan!) ----
   if (drawExtraMeleeMovesetVfx(ctx, se, colOuter, colCore, now)) {
-    ctx.restore();
-    return;
-  }
-
-  // ---- 5. SWORD FLUID 3-HIT BLADE DANCE (Pixelfx Left Slash -> Right Backhand -> Forward Lunge Thrust!) ----
-  if (style === 'sword') {
-    ctx.restore();
-    drawPixelfxSwordCombo(ctx, se, colOuter, colCore, now);
     return;
   }
 
@@ -4090,8 +4088,9 @@ export function drawWeaponSlashVfx(
     rect(ctx, gx - 4, gy - 1, 8, 2, '#ffffff');
     rect(ctx, gx - 1, gy - 4, 2, 8, colCore);
   }
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 // =============================================================================
@@ -4100,6 +4099,7 @@ export function drawWeaponSlashVfx(
 
 export function drawProjectile(ctx: CanvasRenderingContext2D, p: ProjectileEntity, now: number) {
   ctx.save();
+  try {
   const rbOuter = p.rainbow
     ? RAINBOW_COLORS[Math.floor(now / 65 + (p.x + p.y) * 0.04) % RAINBOW_COLORS.length]
     : p.colorOuter;
@@ -4230,18 +4230,21 @@ export function drawProjectile(ctx: CanvasRenderingContext2D, p: ProjectileEntit
   if (p.charged) {
     // Luminous charged aura halo behind fully/partially charged arrows & mage spells!
     ctx.save();
-    ctx.fillStyle = rbOuter;
-    ctx.globalAlpha = 0.28 + Math.sin(now * 0.02) * 0.1;
-    ctx.beginPath();
-    ctx.arc(0, 0, Math.max(10, p.radius * 1.45), 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#fef08a';
-    ctx.globalAlpha = 0.72;
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.arc(0, 0, Math.max(8, p.radius * 1.15), 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
+    try {
+      ctx.fillStyle = rbOuter;
+      ctx.globalAlpha = 0.28 + Math.sin(now * 0.02) * 0.1;
+      ctx.beginPath();
+      ctx.arc(0, 0, Math.max(10, p.radius * 1.45), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#fef08a';
+      ctx.globalAlpha = 0.72;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(0, 0, Math.max(8, p.radius * 1.15), 0, Math.PI * 2);
+      ctx.stroke();
+    } finally {
+      ctx.restore();
+    }
   }
   if (vScale !== 1) {
     ctx.scale(vScale, vScale);
@@ -4273,96 +4276,114 @@ export function drawProjectile(ctx: CanvasRenderingContext2D, p: ProjectileEntit
     // Koi-fish 2x brass/elemental slug with dark rim, specular gleam & trailing flame spark!
     ctx.rotate(rot);
     ctx.save();
-    ctx.scale(0.5, 0.5);
-    rect(ctx, -10, -5, 19, 10, '#0b1120');
-    rect(ctx, -9, -4, 17, 8, rbOuter);
-    rect(ctx, -7, -3, 13, 4, rbCore);
-    rect(ctx, 2, -2, 6, 4, '#ffffff');
-    rect(ctx, -13, -2, 4, 4, rbCore);
-    ctx.restore();
+    try {
+      ctx.scale(0.5, 0.5);
+      rect(ctx, -10, -5, 19, 10, '#0b1120');
+      rect(ctx, -9, -4, 17, 8, rbOuter);
+      rect(ctx, -7, -3, 13, 4, rbCore);
+      rect(ctx, 2, -2, 6, 4, '#ffffff');
+      rect(ctx, -13, -2, 4, 4, rbCore);
+    } finally {
+      ctx.restore();
+    }
   } else if (p.kind === 'starArrow') {
     // Koi-fish 2x feathered energy war-arrow with barbed broadhead & fletching plumes!
     ctx.rotate(rot);
     ctx.save();
-    ctx.scale(0.5, 0.5);
-    ctx.fillStyle = rbOuter;
-    ctx.globalAlpha = 0.3;
-    ctx.fillRect(-22, -8, 44, 16);
-    ctx.globalAlpha = 1;
-    // Feathered fletching vanes
-    rect(ctx, -21, -8, 10, 5, '#0b1120');
-    rect(ctx, -20, -7, 8, 3, rbCore || '#fde047');
-    rect(ctx, -21, 3, 10, 5, '#0b1120');
-    rect(ctx, -20, 4, 8, 3, rbCore || '#fde047');
-    // Arrow shaft with highlight
-    rect(ctx, -18, -3, 32, 6, '#0b1120');
-    rect(ctx, -17, -2, 30, 4, rbOuter || '#38bdf8');
-    rect(ctx, -15, -1, 26, 2, '#ffffff');
-    // Barbed broadhead point
-    rect(ctx, 10, -7, 10, 14, '#0b1120');
-    rect(ctx, 11, -6, 8, 12, '#facc15');
-    rect(ctx, 17, -4, 7, 8, '#fef08a');
-    rect(ctx, 21, -2, 5, 4, '#ffffff');
-    ctx.restore();
+    try {
+      ctx.scale(0.5, 0.5);
+      ctx.fillStyle = rbOuter;
+      ctx.globalAlpha = 0.3;
+      ctx.fillRect(-22, -8, 44, 16);
+      ctx.globalAlpha = 1;
+      // Feathered fletching vanes
+      rect(ctx, -21, -8, 10, 5, '#0b1120');
+      rect(ctx, -20, -7, 8, 3, rbCore || '#fde047');
+      rect(ctx, -21, 3, 10, 5, '#0b1120');
+      rect(ctx, -20, 4, 8, 3, rbCore || '#fde047');
+      // Arrow shaft with highlight
+      rect(ctx, -18, -3, 32, 6, '#0b1120');
+      rect(ctx, -17, -2, 30, 4, rbOuter || '#38bdf8');
+      rect(ctx, -15, -1, 26, 2, '#ffffff');
+      // Barbed broadhead point
+      rect(ctx, 10, -7, 10, 14, '#0b1120');
+      rect(ctx, 11, -6, 8, 12, '#facc15');
+      rect(ctx, 17, -4, 7, 8, '#fef08a');
+      rect(ctx, 21, -2, 5, 4, '#ffffff');
+    } finally {
+      ctx.restore();
+    }
   } else if (p.kind === 'confetti') {
     ctx.rotate(now * 0.02 + p.x * 0.05);
     ctx.save();
-    ctx.scale(0.5, 0.5);
-    rect(ctx, -9, -7, 18, 14, '#0b1120');
-    rect(ctx, -8, -6, 16, 12, rbOuter);
-    rect(ctx, -5, -4, 10, 8, rbCore);
-    rect(ctx, -3, -2, 5, 4, '#ffffff');
-    ctx.restore();
+    try {
+      ctx.scale(0.5, 0.5);
+      rect(ctx, -9, -7, 18, 14, '#0b1120');
+      rect(ctx, -8, -6, 16, 12, rbOuter);
+      rect(ctx, -5, -4, 10, 8, rbCore);
+      rect(ctx, -3, -2, 5, 4, '#ffffff');
+    } finally {
+      ctx.restore();
+    }
   } else if (p.kind === 'railBolt') {
     // Koi-fish 2x hypersonic railgun plasma spear with trailing shock chevrons!
     ctx.rotate(rot);
     ctx.save();
-    ctx.scale(0.5, 0.5);
-    ctx.fillStyle = rbOuter;
-    ctx.globalAlpha = 0.34;
-    ctx.fillRect(-34, -10, 68, 20);
-    ctx.globalAlpha = 1;
-    rect(ctx, -28, -6, 56, 12, '#0b1120');
-    rect(ctx, -26, -5, 52, 10, rbOuter || '#38bdf8');
-    rect(ctx, -22, -3, 46, 6, rbCore || '#facc15');
-    rect(ctx, -18, -1, 42, 2, '#ffffff');
-    // Supersonic Mach shock cone chevrons
-    rect(ctx, -10, -10, 4, 4, rbCore);
-    rect(ctx, -10, 6, 4, 4, rbCore);
-    rect(ctx, 6, -9, 4, 3, '#ffffff');
-    rect(ctx, 6, 6, 4, 3, '#ffffff');
-    ctx.restore();
+    try {
+      ctx.scale(0.5, 0.5);
+      ctx.fillStyle = rbOuter;
+      ctx.globalAlpha = 0.34;
+      ctx.fillRect(-34, -10, 68, 20);
+      ctx.globalAlpha = 1;
+      rect(ctx, -28, -6, 56, 12, '#0b1120');
+      rect(ctx, -26, -5, 52, 10, rbOuter || '#38bdf8');
+      rect(ctx, -22, -3, 46, 6, rbCore || '#facc15');
+      rect(ctx, -18, -1, 42, 2, '#ffffff');
+      // Supersonic Mach shock cone chevrons
+      rect(ctx, -10, -10, 4, 4, rbCore);
+      rect(ctx, -10, 6, 4, 4, rbCore);
+      rect(ctx, 6, -9, 4, 3, '#ffffff');
+      rect(ctx, 6, 6, 4, 3, '#ffffff');
+    } finally {
+      ctx.restore();
+    }
   } else if (p.kind === 'gatling') {
     // Koi-fish 2x high-velocity tracer round with glowing nose & propellant tail!
     ctx.rotate(rot);
     ctx.save();
-    ctx.scale(0.5, 0.5);
-    ctx.globalAlpha = 0.55;
-    rect(ctx, -24, -3, 18, 6, rbOuter);
-    ctx.globalAlpha = 1;
-    rect(ctx, -8, -6, 20, 12, '#0b1120');
-    rect(ctx, -7, -5, 18, 10, rbOuter);
-    rect(ctx, -4, -3, 13, 6, rbCore);
-    rect(ctx, 6, -3, 7, 6, '#ffffff');
-    ctx.restore();
+    try {
+      ctx.scale(0.5, 0.5);
+      ctx.globalAlpha = 0.55;
+      rect(ctx, -24, -3, 18, 6, rbOuter);
+      ctx.globalAlpha = 1;
+      rect(ctx, -8, -6, 20, 12, '#0b1120');
+      rect(ctx, -7, -5, 18, 10, rbOuter);
+      rect(ctx, -4, -3, 13, 6, rbCore);
+      rect(ctx, 6, -3, 7, 6, '#ffffff');
+    } finally {
+      ctx.restore();
+    }
   } else if (p.kind === 'arcane') {
     // Koi-fish 2x rotating faceted arcane rune star-orb with polar orbit flecks!
     const pulse = 1 + Math.sin(now / 65) * 0.14;
     ctx.save();
-    ctx.fillStyle = rbOuter;
-    ctx.globalAlpha = 0.34;
-    ctx.beginPath();
-    ctx.arc(0, 0, p.radius * 1.6 * pulse, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.globalAlpha = 1;
-    ctx.scale(0.5, 0.5);
-    ctx.rotate(now * 0.014);
-    rect(ctx, -11, -11, 22, 22, '#0b1120');
-    rect(ctx, -9, -9, 18, 18, rbOuter);
-    rect(ctx, -13, -3, 26, 6, rbCore);
-    rect(ctx, -3, -13, 6, 26, rbCore);
-    rect(ctx, -5, -5, 10, 10, '#ffffff');
-    ctx.restore();
+    try {
+      ctx.fillStyle = rbOuter;
+      ctx.globalAlpha = 0.34;
+      ctx.beginPath();
+      ctx.arc(0, 0, p.radius * 1.6 * pulse, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.scale(0.5, 0.5);
+      ctx.rotate(now * 0.014);
+      rect(ctx, -11, -11, 22, 22, '#0b1120');
+      rect(ctx, -9, -9, 18, 18, rbOuter);
+      rect(ctx, -13, -3, 26, 6, rbCore);
+      rect(ctx, -3, -13, 6, 26, rbCore);
+      rect(ctx, -5, -5, 10, 10, '#ffffff');
+    } finally {
+      ctx.restore();
+    }
   } else if (p.kind === 'bubble') {
     // Iridescent translucent soap/water bubble with curved specular crescent & orbiting mini-bubble
     const r = Math.max(6.5, p.radius);
@@ -4439,26 +4460,29 @@ export function drawProjectile(ctx: CanvasRenderingContext2D, p: ProjectileEntit
     // Koi-fish 2x Terraria Terra-Blade flying sword-wave silhouette with emerald crossguard!
     ctx.rotate(rot);
     ctx.save();
-    ctx.fillStyle = rbOuter;
-    ctx.globalAlpha = 0.3;
-    ctx.beginPath();
-    ctx.ellipse(2, 0, 22, 11, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.globalAlpha = 1;
-    ctx.scale(0.5, 0.5);
-    // Dark outline flying sword beam
-    rect(ctx, -28, -9, 54, 18, '#052e16');
-    rect(ctx, -24, -18, 9, 36, '#052e16');
-    // Emerald crossguard & radiant core
-    rect(ctx, -23, -16, 7, 32, rbOuter || '#10b981');
-    rect(ctx, -21, -13, 3, 26, '#ecfdf5');
-    // Tapered Terra sword wave blade
-    rect(ctx, -26, -7, 48, 14, rbOuter || '#059669');
-    rect(ctx, -22, -5, 48, 10, rbCore || '#34d399');
-    rect(ctx, -16, -2, 46, 4, '#ffffff');
-    rect(ctx, 24, -4, 10, 8, rbCore || '#6ee7b7');
-    rect(ctx, 32, -2, 8, 4, '#ffffff');
-    ctx.restore();
+    try {
+      ctx.fillStyle = rbOuter;
+      ctx.globalAlpha = 0.3;
+      ctx.beginPath();
+      ctx.ellipse(2, 0, 22, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.scale(0.5, 0.5);
+      // Dark outline flying sword beam
+      rect(ctx, -28, -9, 54, 18, '#052e16');
+      rect(ctx, -24, -18, 9, 36, '#052e16');
+      // Emerald crossguard & radiant core
+      rect(ctx, -23, -16, 7, 32, rbOuter || '#10b981');
+      rect(ctx, -21, -13, 3, 26, '#ecfdf5');
+      // Tapered Terra sword wave blade
+      rect(ctx, -26, -7, 48, 14, rbOuter || '#059669');
+      rect(ctx, -22, -5, 48, 10, rbCore || '#34d399');
+      rect(ctx, -16, -2, 46, 4, '#ffffff');
+      rect(ctx, 24, -4, 10, 8, rbCore || '#6ee7b7');
+      rect(ctx, 32, -2, 8, 4, '#ffffff');
+    } finally {
+      ctx.restore();
+    }
   } else if (p.kind === 'flameWave') {
     // MEAC Tapered Elemental Flame Crescent Wave!
     ctx.rotate(rot);
@@ -4690,21 +4714,24 @@ export function drawProjectile(ctx: CanvasRenderingContext2D, p: ProjectileEntit
     // Draw 3 intersecting axes (6 crystal arms) at 0°, 60°, 120°
     for (let arm = 0; arm < 3; arm++) {
       ctx.save();
-      ctx.rotate((arm * Math.PI) / 3);
-      // Dark outline spine
-      rect(ctx, -10, -2, 20, 4, '#0c4a6e');
-      // Icy main arm
-      rect(ctx, -9, -1, 18, 2, p.colorOuter || '#38bdf8');
-      rect(ctx, -7, -1, 14, 1, p.colorCore || '#ecfeff');
-      // V-shaped crystal side branches near both tips
-      rect(ctx, -7, -3, 2, 2, '#e0f2fe');
-      rect(ctx, -7, 1, 2, 2, '#e0f2fe');
-      rect(ctx, 5, -3, 2, 2, '#e0f2fe');
-      rect(ctx, 5, 1, 2, 2, '#e0f2fe');
-      // Bright crystal tips
-      rect(ctx, -10, -1, 2, 2, '#ffffff');
-      rect(ctx, 8, -1, 2, 2, '#ffffff');
-      ctx.restore();
+      try {
+        ctx.rotate((arm * Math.PI) / 3);
+        // Dark outline spine
+        rect(ctx, -10, -2, 20, 4, '#0c4a6e');
+        // Icy main arm
+        rect(ctx, -9, -1, 18, 2, p.colorOuter || '#38bdf8');
+        rect(ctx, -7, -1, 14, 1, p.colorCore || '#ecfeff');
+        // V-shaped crystal side branches near both tips
+        rect(ctx, -7, -3, 2, 2, '#e0f2fe');
+        rect(ctx, -7, 1, 2, 2, '#e0f2fe');
+        rect(ctx, 5, -3, 2, 2, '#e0f2fe');
+        rect(ctx, 5, 1, 2, 2, '#e0f2fe');
+        // Bright crystal tips
+        rect(ctx, -10, -1, 2, 2, '#ffffff');
+        rect(ctx, 8, -1, 2, 2, '#ffffff');
+      } finally {
+        ctx.restore();
+      }
     }
     // Crisp white crystalline center diamond
     rect(ctx, -3, -3, 6, 6, p.colorOuter || '#0284c7');
@@ -5425,8 +5452,9 @@ export function drawProjectile(ctx: CanvasRenderingContext2D, p: ProjectileEntit
     p.radius,
     now
   );
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 // =============================================================================
@@ -5438,7 +5466,7 @@ export function drawMeowCat(ctx: CanvasRenderingContext2D, cat: MeowCatProjectil
     return;
   }
   ctx.save();
-
+  try {
   if (cat.trail.length > 1) {
     for (let c = 0; c < RAINBOW_COLORS.length; c++) {
       const yOff = (c - 2.5) * 2.2;
@@ -5486,8 +5514,9 @@ export function drawMeowCat(ctx: CanvasRenderingContext2D, cat: MeowCatProjectil
   rect(ctx, 3, -2, 1, 1, '#ffffff');
   rect(ctx, -1, 1, 2, 2, '#fb7185');
   rect(ctx, -2, 3, 4, 1, '#fda4af');
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 // =============================================================================
@@ -5503,6 +5532,7 @@ export function drawFallingStar(
     return;
   }
   ctx.save();
+  try {
   const style: MeteorStyle = star.meteorStyle || 'star';
   const rbIdx = Math.floor(now / 55) % RAINBOW_COLORS.length;
   const colOuter = star.rainbow ? RAINBOW_COLORS[rbIdx] : star.colorOuter || '#f472b6';
@@ -5627,20 +5657,23 @@ export function drawFallingStar(
     const flick = Math.floor(now / 50) % 2;
     // Roaring flame corona oriented opposite to fall direction
     ctx.save();
-    ctx.rotate(velAngle);
-    ctx.fillStyle = '#ef4444';
-    ctx.globalAlpha = 0.45;
-    ctx.beginPath();
-    ctx.ellipse(-4, 0, 18, 13, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.globalAlpha = 1;
-    // Sweeping pixel flame tongues licking behind the meteor
-    rect(ctx, -18 - flick * 2, -6, 12, 4, '#dc2626');
-    rect(ctx, -20 + flick * 2, -1, 14, 4, '#f97316');
-    rect(ctx, -16 - flick, 4, 11, 3, '#ef4444');
-    rect(ctx, -13, -3, 8, 6, '#fb923c');
-    rect(ctx, -10, -2, 6, 4, '#fef08a');
-    ctx.restore();
+    try {
+      ctx.rotate(velAngle);
+      ctx.fillStyle = '#ef4444';
+      ctx.globalAlpha = 0.45;
+      ctx.beginPath();
+      ctx.ellipse(-4, 0, 18, 13, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      // Sweeping pixel flame tongues licking behind the meteor
+      rect(ctx, -18 - flick * 2, -6, 12, 4, '#dc2626');
+      rect(ctx, -20 + flick * 2, -1, 14, 4, '#f97316');
+      rect(ctx, -16 - flick, 4, 11, 3, '#ef4444');
+      rect(ctx, -13, -3, 8, 6, '#fb923c');
+      rect(ctx, -10, -2, 6, 4, '#fef08a');
+    } finally {
+      ctx.restore();
+    }
 
     // Spinning craggy volcanic asteroid rock
     ctx.rotate(star.spin * 0.65);
@@ -5761,8 +5794,9 @@ export function drawFallingStar(
     rect(ctx, -5, -1, 10, 2, '#fef9c3');
     rect(ctx, -1, -5, 2, 10, '#fef9c3');
   }
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 // =============================================================================
@@ -5780,10 +5814,13 @@ export function drawPrismLaser(ctx: CanvasRenderingContext2D, laser: PrismLaserB
   const beamCore = laser.colorCore || '#ecfeff';
 
   ctx.save();
-  ctx.translate(laser.x1, laser.y1);
-  ctx.rotate(laser.angle);
-  drawMeacRainbowBeam(ctx, len, scaleW, beamOuter, beamCore, isRainbow, t, ws, now, laser.hitWall);
-  ctx.restore();
+  try {
+    ctx.translate(laser.x1, laser.y1);
+    ctx.rotate(laser.angle);
+    drawMeacRainbowBeam(ctx, len, scaleW, beamOuter, beamCore, isRainbow, t, ws, now, laser.hitWall);
+  } finally {
+    ctx.restore();
+  }
 }
 
 // =============================================================================
@@ -5799,36 +5836,37 @@ export function drawZenithSword(ctx: CanvasRenderingContext2D, sw: ZenithSword, 
     return;
   }
   ctx.save();
+  try {
+    // MEAC ZenithSwordTrail.fx Smooth Tapered Orbit Ribbon + Harmonic Core!
+    drawMeacZenithRibbon(ctx, sw.trail, sw.colorOuter, sw.colorCore, now);
 
-  // MEAC ZenithSwordTrail.fx Smooth Tapered Orbit Ribbon + Harmonic Core!
-  drawMeacZenithRibbon(ctx, sw.trail, sw.colorOuter, sw.colorCore, now);
+    ctx.globalAlpha = 1;
+    ctx.translate(Math.round(sw.x), Math.round(sw.y));
+    ctx.rotate(sw.angle);
 
-  ctx.globalAlpha = 1;
-  ctx.translate(Math.round(sw.x), Math.round(sw.y));
-  ctx.rotate(sw.angle);
+    ctx.fillStyle = sw.colorOuter;
+    ctx.globalAlpha = 0.28 + Math.sin(now / 50) * 0.1;
+    ctx.beginPath();
+    ctx.ellipse(2, 0, 19, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
 
-  ctx.fillStyle = sw.colorOuter;
-  ctx.globalAlpha = 0.28 + Math.sin(now / 50) * 0.1;
-  ctx.beginPath();
-  ctx.ellipse(2, 0, 19, 8, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.globalAlpha = 1;
-
-  // Koi-fish 2x faceted Zenith Sword silhouette with dark outline & fuller gleam!
-  ctx.scale(0.5, 0.5);
-  rect(ctx, -30, -5, 12, 10, '#0b1120');
-  rect(ctx, -28, -4, 10, 8, sw.colorHilt);
-  rect(ctx, -19, -13, 8, 26, '#0b1120');
-  rect(ctx, -18, -12, 6, 24, sw.colorHilt);
-  rect(ctx, -17, -10, 2, 20, '#ffffff');
-  rect(ctx, -12, -8, 38, 16, '#0b1120');
-  rect(ctx, -11, -7, 36, 14, sw.colorOuter);
-  rect(ctx, -9, -5, 36, 10, sw.colorBlade);
-  rect(ctx, -6, -2, 34, 4, sw.colorCore);
-  rect(ctx, 25, -5, 10, 10, sw.colorBlade);
-  rect(ctx, 32, -3, 9, 6, '#ffffff');
-
-  ctx.restore();
+    // Koi-fish 2x faceted Zenith Sword silhouette with dark outline & fuller gleam!
+    ctx.scale(0.5, 0.5);
+    rect(ctx, -30, -5, 12, 10, '#0b1120');
+    rect(ctx, -28, -4, 10, 8, sw.colorHilt);
+    rect(ctx, -19, -13, 8, 26, '#0b1120');
+    rect(ctx, -18, -12, 6, 24, sw.colorHilt);
+    rect(ctx, -17, -10, 2, 20, '#ffffff');
+    rect(ctx, -12, -8, 38, 16, '#0b1120');
+    rect(ctx, -11, -7, 36, 14, sw.colorOuter);
+    rect(ctx, -9, -5, 36, 10, sw.colorBlade);
+    rect(ctx, -6, -2, 34, 4, sw.colorCore);
+    rect(ctx, 25, -5, 10, 10, sw.colorBlade);
+    rect(ctx, 32, -3, 9, 6, '#ffffff');
+  } finally {
+    ctx.restore();
+  }
 }
 
 // =============================================================================
@@ -5844,6 +5882,7 @@ export function drawChainLightning(
   const t = Math.max(0, cl.life / cl.maxLife);
   const jitterSeed = now !== undefined ? Math.floor(now / 36) * 1.7 : cl.life * 0.08;
   ctx.save();
+  try {
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
 
@@ -5919,8 +5958,9 @@ export function drawChainLightning(
     rect(ctx, pt.x - sr, pt.y - 1, sr * 2, 2, '#ffffff');
     rect(ctx, pt.x - 1, pt.y - sr, 2, sr * 2, '#ffffff');
   }
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 // =============================================================================
@@ -5959,6 +5999,7 @@ export function drawBlackHole(ctx: CanvasRenderingContext2D, bh: BlackHoleOrb, n
   const arcCol2 = bh.rainbow ? RAINBOW_COLORS[(rbIdx + 2) % RAINBOW_COLORS.length] : bh.colorCore || '#38bdf8';
 
   ctx.save();
+  try {
   ctx.translate(Math.round(bh.x), Math.round(bh.y));
 
   ctx.strokeStyle = ringCol;
@@ -5970,13 +6011,16 @@ export function drawBlackHole(ctx: CanvasRenderingContext2D, bh: BlackHoleOrb, n
 
   if (r > 0.01) {
     ctx.save();
-    ctx.globalAlpha = fade;
-    ctx.scale(r, r);
-    ctx.fillStyle = getBlackHoleUnitGrad(ctx);
-    ctx.beginPath();
-    ctx.arc(0, 0, 1.45, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+    try {
+      ctx.globalAlpha = fade;
+      ctx.scale(r, r);
+      ctx.fillStyle = getBlackHoleUnitGrad(ctx);
+      ctx.beginPath();
+      ctx.arc(0, 0, 1.45, 0, Math.PI * 2);
+      ctx.fill();
+    } finally {
+      ctx.restore();
+    }
   }
 
   // MEAC Vortex.fx Polar Spiral Accretion Arms swirling into the singularity!
@@ -6020,8 +6064,9 @@ export function drawBlackHole(ctx: CanvasRenderingContext2D, bh: BlackHoleOrb, n
   ctx.strokeStyle = arcCol2;
   ctx.lineWidth = 1.6;
   ctx.stroke();
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 // =============================================================================
@@ -6031,34 +6076,36 @@ export function drawBlackHole(ctx: CanvasRenderingContext2D, bh: BlackHoleOrb, n
 export function drawWhipTagVfx(ctx: CanvasRenderingContext2D, w: WhipTagVfx) {
   const t = Math.max(0, w.life / w.maxLife);
   ctx.save();
-  ctx.lineCap = 'round';
+  try {
+    ctx.lineCap = 'round';
 
-  const mx = (w.x1 + w.x2) / 2;
-  const my = (w.y1 + w.y2) / 2 - 14 * t;
+    const mx = (w.x1 + w.x2) / 2;
+    const my = (w.y1 + w.y2) / 2 - 14 * t;
 
-  ctx.strokeStyle = w.color;
-  ctx.globalAlpha = 0.45 * t;
-  ctx.lineWidth = 6 * t;
-  ctx.beginPath();
-  ctx.moveTo(w.x1, w.y1);
-  ctx.quadraticCurveTo(mx, my, w.x2, w.y2);
-  ctx.stroke();
+    ctx.strokeStyle = w.color;
+    ctx.globalAlpha = 0.45 * t;
+    ctx.lineWidth = 6 * t;
+    ctx.beginPath();
+    ctx.moveTo(w.x1, w.y1);
+    ctx.quadraticCurveTo(mx, my, w.x2, w.y2);
+    ctx.stroke();
 
-  ctx.strokeStyle = '#ffffff';
-  ctx.globalAlpha = 0.95 * t;
-  ctx.lineWidth = 2 * t;
-  ctx.stroke();
+    ctx.strokeStyle = '#ffffff';
+    ctx.globalAlpha = 0.95 * t;
+    ctx.lineWidth = 2 * t;
+    ctx.stroke();
 
-  const r = 6 * t;
-  ctx.strokeStyle = w.color;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.arc(w.x2, w.y2, r + 3, 0, Math.PI * 2);
-  ctx.stroke();
-  rect(ctx, w.x2 - r, w.y2 - 1, r * 2, 2, '#ffffff');
-  rect(ctx, w.x2 - 1, w.y2 - r, 2, r * 2, '#ffffff');
-
-  ctx.restore();
+    const r = 6 * t;
+    ctx.strokeStyle = w.color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(w.x2, w.y2, r + 3, 0, Math.PI * 2);
+    ctx.stroke();
+    rect(ctx, w.x2 - r, w.y2 - 1, r * 2, 2, '#ffffff');
+    rect(ctx, w.x2 - 1, w.y2 - r, 2, r * 2, '#ffffff');
+  } finally {
+    ctx.restore();
+  }
 }
 
 export function drawWhipLashVfx(
@@ -6111,6 +6158,7 @@ export function drawWhipLashVfx(
   const isRainbow = Boolean(lash.rainbow || effect === 'kaleidoscope');
 
   ctx.save();
+  try {
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
@@ -6151,6 +6199,7 @@ export function drawWhipLashVfx(
     const thickness = Math.max(2, Math.round(5.8 * taper * (0.55 + 0.45 * t)));
 
     ctx.save();
+    try {
     ctx.translate(Math.round(mx), Math.round(my));
     ctx.rotate(segAngle);
     ctx.globalAlpha = 0.96 * alpha;
@@ -6290,8 +6339,9 @@ export function drawWhipLashVfx(
       ctx.fill();
       rect(ctx, -2, -1, 4, 2, '#ffffff');
     }
-
-    ctx.restore();
+    } finally {
+      ctx.restore();
+    }
   }
 
   // 3. Hot bright inner energy spine (subtle on heavy iron chain so links stay readable)
@@ -6316,81 +6366,91 @@ export function drawWhipLashVfx(
   // Persistent solid weapon heads for Morning Star (mace ball) & Dark Harvest (mini reaper scythe)
   if (effect === 'morningStar') {
     ctx.save();
-    ctx.translate(tx, ty);
-    ctx.rotate(tipAngle + progress * 2.4);
-    ctx.globalAlpha = alpha;
-    // Impact shockwave ring
-    if (crackPeak > 0.1) {
-      ctx.strokeStyle = '#f59e0b';
-      ctx.globalAlpha = 0.72 * crackPeak;
-      ctx.lineWidth = 2.6 * crackPeak;
-      ctx.beginPath();
-      ctx.arc(0, 0, 10 + (1 - t) * 14, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-    ctx.globalAlpha = alpha;
-    // 8 protruding steel/gold spikes around the mace ball
-    for (let s = 0; s < 8; s++) {
-      ctx.save();
-      ctx.rotate((s * Math.PI) / 4);
-      rect(ctx, 5, -2, 6, 4, '#0f172a');
-      rect(ctx, 6, -1, 5, 2, s % 2 === 0 ? '#facc15' : '#e2e8f0');
-      rect(ctx, 10, -1, 2, 2, '#ffffff');
+    try {
+      ctx.translate(tx, ty);
+      ctx.rotate(tipAngle + progress * 2.4);
+      ctx.globalAlpha = alpha;
+      // Impact shockwave ring
+      if (crackPeak > 0.1) {
+        ctx.strokeStyle = '#f59e0b';
+        ctx.globalAlpha = 0.72 * crackPeak;
+        ctx.lineWidth = 2.6 * crackPeak;
+        ctx.beginPath();
+        ctx.arc(0, 0, 10 + (1 - t) * 14, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = alpha;
+      // 8 protruding steel/gold spikes around the mace ball
+      for (let s = 0; s < 8; s++) {
+        ctx.save();
+        try {
+          ctx.rotate((s * Math.PI) / 4);
+          rect(ctx, 5, -2, 6, 4, '#0f172a');
+          rect(ctx, 6, -1, 5, 2, s % 2 === 0 ? '#facc15' : '#e2e8f0');
+          rect(ctx, 10, -1, 2, 2, '#ffffff');
+        } finally {
+          ctx.restore();
+        }
+      }
+      // Chunky spiked golden-iron morning-star mace sphere
+      rect(ctx, -7, -7, 14, 14, '#0f172a');
+      rect(ctx, -6, -6, 12, 12, '#475569');
+      rect(ctx, -5, -5, 10, 10, '#64748b');
+      // Golden equatorial trim bands
+      rect(ctx, -6, -2, 12, 4, '#d97706');
+      rect(ctx, -5, -1, 10, 2, '#fde047');
+      rect(ctx, -2, -6, 4, 12, '#d97706');
+      rect(ctx, -1, -5, 2, 10, '#fef08a');
+      rect(ctx, -3, -3, 3, 3, '#ffffff');
+    } finally {
       ctx.restore();
     }
-    // Chunky spiked golden-iron morning-star mace sphere
-    rect(ctx, -7, -7, 14, 14, '#0f172a');
-    rect(ctx, -6, -6, 12, 12, '#475569');
-    rect(ctx, -5, -5, 10, 10, '#64748b');
-    // Golden equatorial trim bands
-    rect(ctx, -6, -2, 12, 4, '#d97706');
-    rect(ctx, -5, -1, 10, 2, '#fde047');
-    rect(ctx, -2, -6, 4, 12, '#d97706');
-    rect(ctx, -1, -5, 2, 10, '#fef08a');
-    rect(ctx, -3, -3, 3, 3, '#ffffff');
-    ctx.restore();
   } else if (effect === 'darkHarvest') {
     // Curved glowing mini reaper scythe crescent slashing at the tip!
     ctx.save();
-    ctx.translate(tx, ty);
-    ctx.rotate(tipAngle + (progress - 0.35) * 1.1);
-    ctx.globalAlpha = alpha;
-    // Spectral dark-violet glow halo
-    ctx.fillStyle = '#9333ea';
-    ctx.globalAlpha = 0.42 * alpha;
-    ctx.beginPath();
-    ctx.arc(2, 0, 16, 0, Math.PI * 2);
-    ctx.fill();
-    // Dark iron scythe collar/haft
-    ctx.globalAlpha = alpha;
-    rect(ctx, -8, -2, 10, 4, '#0f172a');
-    rect(ctx, -6, -1, 8, 2, '#a855f7');
-    // Curved glowing reaper scythe crescent blade
-    ctx.strokeStyle = '#1e1b4b';
-    ctx.lineWidth = 9;
-    ctx.beginPath();
-    ctx.arc(-2, 0, 13, -1.25, 1.05);
-    ctx.stroke();
-    ctx.strokeStyle = '#9333ea';
-    ctx.lineWidth = 5.5;
-    ctx.beginPath();
-    ctx.arc(-1, 0, 13, -1.2, 1.0);
-    ctx.stroke();
-    ctx.strokeStyle = '#e9d5ff';
-    ctx.lineWidth = 2.6;
-    ctx.beginPath();
-    ctx.arc(0.5, 0, 13, -1.1, 0.92);
-    ctx.stroke();
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.arc(1.5, 0, 13, -0.95, 0.78);
-    ctx.stroke();
-    ctx.restore();
+    try {
+      ctx.translate(tx, ty);
+      ctx.rotate(tipAngle + (progress - 0.35) * 1.1);
+      ctx.globalAlpha = alpha;
+      // Spectral dark-violet glow halo
+      ctx.fillStyle = '#9333ea';
+      ctx.globalAlpha = 0.42 * alpha;
+      ctx.beginPath();
+      ctx.arc(2, 0, 16, 0, Math.PI * 2);
+      ctx.fill();
+      // Dark iron scythe collar/haft
+      ctx.globalAlpha = alpha;
+      rect(ctx, -8, -2, 10, 4, '#0f172a');
+      rect(ctx, -6, -1, 8, 2, '#a855f7');
+      // Curved glowing reaper scythe crescent blade
+      ctx.strokeStyle = '#1e1b4b';
+      ctx.lineWidth = 9;
+      ctx.beginPath();
+      ctx.arc(-2, 0, 13, -1.25, 1.05);
+      ctx.stroke();
+      ctx.strokeStyle = '#9333ea';
+      ctx.lineWidth = 5.5;
+      ctx.beginPath();
+      ctx.arc(-1, 0, 13, -1.2, 1.0);
+      ctx.stroke();
+      ctx.strokeStyle = '#e9d5ff';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(0.5, 0, 13, -1.1, 0.92);
+      ctx.stroke();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(1.5, 0, 13, -0.95, 0.78);
+      ctx.stroke();
+    } finally {
+      ctx.restore();
+    }
   } else if (crackPeak > 0.05) {
     // MEAC SCCut.fx Sonic Whip-Crack Flash Line at peak extension!
     drawMeacDimensionCut(ctx, tx, ty, tipAngle + Math.PI * 0.38, 28 * crackPeak, 3.6 * crackPeak, lash.colorOuter, lash.colorCore, crackPeak, now);
     ctx.save();
+    try {
     ctx.translate(tx, ty);
 
     if (effect === 'tag') {
@@ -6496,14 +6556,17 @@ export function drawWhipLashVfx(
       const armR = Math.round(8 + crackPeak * 6);
       for (let arm = 0; arm < 3; arm++) {
         ctx.save();
-        ctx.rotate((arm * Math.PI) / 3);
-        rect(ctx, -armR, -1, armR * 2, 2, '#38bdf8');
-        rect(ctx, -armR + 2, -1, (armR - 2) * 2, 1, '#ffffff');
-        rect(ctx, -armR + 3, -4, 2, 3, '#bae6fd');
-        rect(ctx, -armR + 3, 1, 2, 3, '#bae6fd');
-        rect(ctx, armR - 5, -4, 2, 3, '#bae6fd');
-        rect(ctx, armR - 5, 1, 2, 3, '#bae6fd');
-        ctx.restore();
+        try {
+          ctx.rotate((arm * Math.PI) / 3);
+          rect(ctx, -armR, -1, armR * 2, 2, '#38bdf8');
+          rect(ctx, -armR + 2, -1, (armR - 2) * 2, 1, '#ffffff');
+          rect(ctx, -armR + 3, -4, 2, 3, '#bae6fd');
+          rect(ctx, -armR + 3, 1, 2, 3, '#bae6fd');
+          rect(ctx, armR - 5, -4, 2, 3, '#bae6fd');
+          rect(ctx, armR - 5, 1, 2, 3, '#bae6fd');
+        } finally {
+          ctx.restore();
+        }
       }
       rect(ctx, -3, -3, 6, 6, '#ecfeff');
       rect(ctx, -2, -2, 4, 4, '#ffffff');
@@ -6562,32 +6625,37 @@ export function drawWhipLashVfx(
       rect(ctx, -4, -4, 8, 8, RAINBOW_COLORS[rbShift]);
       rect(ctx, -2, -2, 4, 4, '#ffffff');
     }
-
-    ctx.restore();
+    } finally {
+      ctx.restore();
+    }
   }
 
   if (lash.whipStyle && lash.whipStyle !== 'leather') {
     drawWhipStyleOrnament(ctx, lash.whipStyle, pts, lash.colorOuter, lash.colorCore, alpha, now);
   }
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 export function drawMuzzleFlash(ctx: CanvasRenderingContext2D, mf: MuzzleFlash) {
   const t = Math.max(0, mf.life / mf.maxLife);
   ctx.save();
-  ctx.globalAlpha = t;
-  ctx.translate(Math.round(mf.x), Math.round(mf.y));
-  ctx.rotate(mf.angle);
-  const r = mf.size * (0.6 + 0.5 * t);
-  ctx.fillStyle = mf.color;
-  ctx.beginPath();
-  ctx.arc(0, 0, r, 0, Math.PI * 2);
-  ctx.fill();
+  try {
+    ctx.globalAlpha = t;
+    ctx.translate(Math.round(mf.x), Math.round(mf.y));
+    ctx.rotate(mf.angle);
+    const r = mf.size * (0.6 + 0.5 * t);
+    ctx.fillStyle = mf.color;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
 
-  rect(ctx, -r * 1.4, -1.5, r * 2.8, 3, '#ffffff');
-  rect(ctx, -1.5, -r * 1.4, 3, r * 2.8, '#ffffff');
-  ctx.restore();
+    rect(ctx, -r * 1.4, -1.5, r * 2.8, 3, '#ffffff');
+    rect(ctx, -1.5, -r * 1.4, 3, r * 2.8, '#ffffff');
+  } finally {
+    ctx.restore();
+  }
 }
 
 // =============================================================================
@@ -6601,7 +6669,7 @@ export function drawMinion(ctx: CanvasRenderingContext2D, m: MinionEntity, now: 
   }
 
   ctx.save();
-
+  try {
   // ---- 1. STARDUST DRAGON (Multi-segment luminous furry dragon!) ----
   if (m.kind === 'stardustDragon') {
     const cBody = m.colorA || '#22d3ee';
@@ -6622,70 +6690,74 @@ export function drawMinion(ctx: CanvasRenderingContext2D, m: MinionEntity, now: 
       const shimmer = 0.78 + Math.sin(now / 90 - i * 0.7) * 0.22;
 
       ctx.save();
-      ctx.translate(Math.round(seg.x), Math.round(seg.y));
-      ctx.rotate(ang);
+      try {
+        ctx.translate(Math.round(seg.x), Math.round(seg.y));
+        ctx.rotate(ang);
 
-      ctx.fillStyle = cBody;
-      ctx.globalAlpha = 0.26 * shimmer;
-      ctx.beginPath();
-      ctx.arc(0, 0, isTail ? 9 : 11, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.globalAlpha = 1;
-
-      if (isTail) {
-        rect(ctx, -10, -3, 12, 6, '#0f172a');
-        rect(ctx, -8, -2, 10, 4, cBody);
-        rect(ctx, -13, -2, 6, 4, cAccent);
-        rect(ctx, -15, -1, 4, 2, '#ffffff');
-      } else {
-        rect(ctx, -7, -6, 14, 12, '#0f172a');
-        rect(ctx, -6, -5, 12, 10, cBody);
-        rect(ctx, -5, -3, 10, 4, '#ffffff');
-        ctx.globalAlpha = 0.55;
-        rect(ctx, -5, -3, 10, 4, cBody);
+        ctx.fillStyle = cBody;
+        ctx.globalAlpha = 0.26 * shimmer;
+        ctx.beginPath();
+        ctx.arc(0, 0, isTail ? 9 : 11, 0, Math.PI * 2);
+        ctx.fill();
         ctx.globalAlpha = 1;
-        // Dorsal spine & belly ridge
-        rect(ctx, -3, -8, 6, 3, cAccent);
-        rect(ctx, -1, -9, 3, 2, '#ffffff');
-        rect(ctx, -4, 4, 8, 2, cAccent);
+
+        if (isTail) {
+          rect(ctx, -10, -3, 12, 6, '#0f172a');
+          rect(ctx, -8, -2, 10, 4, cBody);
+          rect(ctx, -13, -2, 6, 4, cAccent);
+          rect(ctx, -15, -1, 4, 2, '#ffffff');
+        } else {
+          rect(ctx, -7, -6, 14, 12, '#0f172a');
+          rect(ctx, -6, -5, 12, 10, cBody);
+          rect(ctx, -5, -3, 10, 4, '#ffffff');
+          ctx.globalAlpha = 0.55;
+          rect(ctx, -5, -3, 10, 4, cBody);
+          ctx.globalAlpha = 1;
+          // Dorsal spine & belly ridge
+          rect(ctx, -3, -8, 6, 3, cAccent);
+          rect(ctx, -1, -9, 3, 2, '#ffffff');
+          rect(ctx, -4, 4, 8, 2, cAccent);
+        }
+      } finally {
+        ctx.restore();
       }
-      ctx.restore();
     }
 
     const head = segs[0] || { x: m.x, y: m.y };
     const headAng = m.angle;
     ctx.save();
-    ctx.translate(Math.round(head.x), Math.round(head.y));
-    ctx.rotate(headAng);
-    if (Math.cos(headAng) < 0) ctx.scale(1, -1);
+    try {
+      ctx.translate(Math.round(head.x), Math.round(head.y));
+      ctx.rotate(headAng);
+      if (Math.cos(headAng) < 0) ctx.scale(1, -1);
 
-    ctx.fillStyle = cBody;
-    ctx.globalAlpha = 0.34;
-    ctx.beginPath();
-    ctx.arc(1, 0, 14, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.globalAlpha = 1;
+      ctx.fillStyle = cBody;
+      ctx.globalAlpha = 0.34;
+      ctx.beginPath();
+      ctx.arc(1, 0, 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
 
-    rect(ctx, -9, -8, 5, 4, cAccent);
-    rect(ctx, -11, -9, 3, 2, '#ffffff');
-    rect(ctx, -8, -6, 7, 12, '#0f172a');
-    rect(ctx, -5, -6, 15, 12, '#0f172a');
-    rect(ctx, -4, -5, 14, 10, cBody);
-    rect(ctx, -2, -4, 11, 4, '#f8fafc');
-    ctx.globalAlpha = 0.45;
-    rect(ctx, -2, -4, 11, 4, cBody);
-    ctx.globalAlpha = 1;
-    rect(ctx, 8, -4, 5, 8, cBody);
-    rect(ctx, 10, -2, 3, 4, '#ffffff');
-    rect(ctx, 2, -4, 4, 3, '#1e1b4b');
-    rect(ctx, 3, -3, 2, 2, cAccent);
-    rect(ctx, 4, -3, 1, 1, '#ffffff');
-    const wag = Math.round(Math.sin(now / 90) * 1.5);
-    rect(ctx, 9, 4, 5, 2, cAccent);
-    rect(ctx, 12, 5 + wag, 4, 1, '#ffffff');
-
-    ctx.restore();
-    ctx.restore();
+      rect(ctx, -9, -8, 5, 4, cAccent);
+      rect(ctx, -11, -9, 3, 2, '#ffffff');
+      rect(ctx, -8, -6, 7, 12, '#0f172a');
+      rect(ctx, -5, -6, 15, 12, '#0f172a');
+      rect(ctx, -4, -5, 14, 10, cBody);
+      rect(ctx, -2, -4, 11, 4, '#f8fafc');
+      ctx.globalAlpha = 0.45;
+      rect(ctx, -2, -4, 11, 4, cBody);
+      ctx.globalAlpha = 1;
+      rect(ctx, 8, -4, 5, 8, cBody);
+      rect(ctx, 10, -2, 3, 4, '#ffffff');
+      rect(ctx, 2, -4, 4, 3, '#1e1b4b');
+      rect(ctx, 3, -3, 2, 2, cAccent);
+      rect(ctx, 4, -3, 1, 1, '#ffffff');
+      const wag = Math.round(Math.sin(now / 90) * 1.5);
+      rect(ctx, 9, 4, 5, 2, cAccent);
+      rect(ctx, 12, 5 + wag, 4, 1, '#ffffff');
+    } finally {
+      ctx.restore();
+    }
     return;
   }
 
@@ -6753,7 +6825,6 @@ export function drawMinion(ctx: CanvasRenderingContext2D, m: MinionEntity, now: 
     rect(ctx, 13, -2, 5, 4, c1);
     rect(ctx, 16, -1, 4, 2, '#ffffff');
 
-    ctx.restore();
     return;
   }
 
@@ -6886,6 +6957,7 @@ export function drawMinion(ctx: CanvasRenderingContext2D, m: MinionEntity, now: 
     rect(ctx, -3, 0, 2, 2, '#1e1b4b');
     rect(ctx, 1, 0, 2, 2, '#1e1b4b');
   }
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }

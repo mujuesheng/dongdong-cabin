@@ -14,9 +14,21 @@ interface PreviewModalProps {
   onClose: () => void;
 }
 
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), iframe, [tabindex]:not([tabindex="-1"])';
+
+function getFocusableElements(container: HTMLElement | null): HTMLElement[] {
+  if (!container) return [];
+  return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+    (el) => !el.hidden && el.getClientRects().length > 0 && el.tabIndex >= 0
+  );
+}
+
 export function PreviewModal({ resource, imageUrl, onClose }: PreviewModalProps) {
   const isOpen = Boolean(resource || imageUrl);
   const dialogRootRef = useRef<HTMLDivElement | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
   const backdropDownRef = useRef(false);
   const [imgError, setImgError] = useState(false);
   const [imgRetryKey, setImgRetryKey] = useState(0);
@@ -31,6 +43,30 @@ export function PreviewModal({ resource, imageUrl, onClose }: PreviewModalProps)
   }, [imageViewUrl]);
 
   useEffect(() => {
+    if (!isOpen) return;
+    const prevEl =
+      typeof document !== 'undefined' && document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    previousFocusRef.current = prevEl;
+
+    const focusInitial = () => {
+      const target = closeButtonRef.current ?? dialogRootRef.current;
+      target?.focus({ preventScroll: true });
+    };
+    const rafId = window.requestAnimationFrame(focusInitial);
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      const restoreTarget = previousFocusRef.current;
+      previousFocusRef.current = null;
+      if (restoreTarget && restoreTarget.isConnected) {
+        restoreTarget.focus({ preventScroll: true });
+      }
+    };
+  }, [isOpen]);
+
+  useEffect(() => {
     if (!isOpen) {
       backdropDownRef.current = false;
       return;
@@ -40,9 +76,36 @@ export function PreviewModal({ resource, imageUrl, onClose }: PreviewModalProps)
         e.defaultPrevented ||
         e.isComposing ||
         e.keyCode === 229 ||
-        e.repeat ||
         (typeof document !== 'undefined' && Boolean(document.fullscreenElement))
       ) {
+        return;
+      }
+      if (e.key === 'Tab') {
+        if (!isElementTopmostDialog(dialogRootRef.current)) return;
+        const focusables = getFocusableElements(dialogRootRef.current);
+        if (focusables.length === 0) {
+          e.preventDefault();
+          dialogRootRef.current?.focus({ preventScroll: true });
+          return;
+        }
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const active = document.activeElement as HTMLElement | null;
+        if (!active || !dialogRootRef.current?.contains(active)) {
+          e.preventDefault();
+          (e.shiftKey ? last : first).focus();
+          return;
+        }
+        if (e.shiftKey && (active === first || active === dialogRootRef.current)) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && active === last) {
+          e.preventDefault();
+          first.focus();
+        }
+        return;
+      }
+      if (e.repeat) {
         return;
       }
       if (e.key === 'Escape') {
@@ -71,7 +134,8 @@ export function PreviewModal({ resource, imageUrl, onClose }: PreviewModalProps)
   return (
     <div
       ref={dialogRootRef}
-      className="no-print safe-modal-pad fixed inset-0 z-[75] flex items-center justify-center bg-black/75 backdrop-blur-sm"
+      tabIndex={-1}
+      className="no-print safe-modal-pad fixed inset-0 z-[75] flex items-center justify-center bg-black/75 backdrop-blur-sm outline-none"
       role="dialog"
       aria-modal="true"
       aria-label={title}
@@ -124,6 +188,7 @@ export function PreviewModal({ resource, imageUrl, onClose }: PreviewModalProps)
               </a>
             )}
             <button
+              ref={closeButtonRef}
               type="button"
               onClick={onClose}
               aria-label="关闭预览"

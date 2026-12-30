@@ -403,6 +403,7 @@ function drawBrokenDestructible(
   const settle = d.breakAnimMs && d.breakAnimMs > 0 ? Math.min(1, d.breakAnimMs / 220) : 0;
 
   ctx.save();
+  try {
   // Grounded debris shadow
   ctx.fillStyle = 'rgba(2, 6, 23, 0.34)';
   ctx.fillRect(cx - Math.round(d.w * 0.55) - 2, by - 2, Math.round(d.w * 1.1) + 4, 3);
@@ -427,7 +428,6 @@ function drawBrokenDestructible(
 
   // Modular HD shattered rubble sprite (18 bespoke broken-state pixel-art pairs!)
   if (drawModularDestructible(ctx, d.variant, cx, by, d.h, true, dir, false)) {
-    ctx.restore();
     return;
   }
 
@@ -610,8 +610,9 @@ function drawBrokenDestructible(
       break;
     }
   }
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 /**
@@ -729,6 +730,7 @@ export function drawDestructible(
   }
 
   ctx.save();
+  try {
   // Grounded drop shadow (expands 1px on impact squash, stays planted on surface)
   const shPad = wobNorm > 0.4 ? 2 : 1;
   ctx.fillStyle = 'rgba(2, 6, 23, 0.42)';
@@ -750,7 +752,6 @@ export function drawDestructible(
     if (flash) {
       drawHitFlashImpactBurst(ctx, cx, by, d.w, d.h, peakFlash, hitNorm);
     }
-    ctx.restore();
     return;
   }
 
@@ -1040,6 +1041,7 @@ export function drawDestructible(
   if (flash) {
     drawHitFlashImpactBurst(ctx, cx, by, d.w, d.h, peakFlash, hitNorm);
   }
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }

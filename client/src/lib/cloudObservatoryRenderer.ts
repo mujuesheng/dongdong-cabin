@@ -201,6 +201,7 @@ export function disposeCloudObservatoryRendererCaches(): void {
 // ============================================================================
 
 function clamp01(v: number): number {
+  if (!Number.isFinite(v)) return 0;
   return Math.max(0, Math.min(1, v));
 }
 
@@ -213,6 +214,15 @@ function pixelFrame(
   color: string,
   thickness = 1
 ): void {
+  if (
+    !Number.isFinite(x) ||
+    !Number.isFinite(y) ||
+    !Number.isFinite(w) ||
+    !Number.isFinite(h) ||
+    !Number.isFinite(thickness)
+  ) {
+    return;
+  }
   const ix = Math.round(x);
   const iy = Math.round(y);
   const iw = Math.round(w);
@@ -235,6 +245,9 @@ function bevelPanel(
   base: string,
   ink = '#1b120b'
 ): void {
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(w) || !Number.isFinite(h)) {
+    return;
+  }
   rect(ctx, x, y, w, h, base);
   rect(ctx, x + 1, y + 1, Math.max(0, w - 2), 2, shadeHex(base, 26));
   rect(ctx, x + 1, y + Math.max(0, h - 3), Math.max(0, w - 2), 2, shadeHex(base, -26));
@@ -248,6 +261,7 @@ function fillPixelCircle(
   r: number,
   color: string
 ): void {
+  if (!Number.isFinite(cx) || !Number.isFinite(cy) || !Number.isFinite(r) || r <= 0) return;
   const icx = Math.round(cx);
   const icy = Math.round(cy);
   const ir = Math.max(1, Math.round(r));
@@ -269,6 +283,15 @@ function drawPixelRing(
   thickness: number,
   color: string
 ): void {
+  if (
+    !Number.isFinite(cx) ||
+    !Number.isFinite(cy) ||
+    !Number.isFinite(r) ||
+    !Number.isFinite(thickness) ||
+    r <= 0
+  ) {
+    return;
+  }
   const icx = Math.round(cx);
   const icy = Math.round(cy);
   const outer = Math.max(2, Math.round(r));
@@ -300,6 +323,17 @@ function drawSteppedGlow(
   alpha: number,
   steps = 3
 ): void {
+  if (
+    !Number.isFinite(cx) ||
+    !Number.isFinite(cy) ||
+    !Number.isFinite(rx) ||
+    !Number.isFinite(ry) ||
+    !Number.isFinite(alpha) ||
+    rx <= 0 ||
+    ry <= 0
+  ) {
+    return;
+  }
   const icx = Math.round(cx);
   const icy = Math.round(cy);
   for (let i = steps; i >= 1; i--) {
@@ -322,6 +356,15 @@ function drawPixelLine(
   color: string,
   thickness = 1
 ): void {
+  if (
+    !Number.isFinite(x0) ||
+    !Number.isFinite(y0) ||
+    !Number.isFinite(x1) ||
+    !Number.isFinite(y1) ||
+    !Number.isFinite(thickness)
+  ) {
+    return;
+  }
   let ix0 = Math.round(x0);
   let iy0 = Math.round(y0);
   const ix1 = Math.round(x1);
@@ -358,6 +401,17 @@ function drawBrassGear(
   baseColor: string,
   darkColor: string
 ): void {
+  if (
+    !Number.isFinite(cx) ||
+    !Number.isFinite(cy) ||
+    !Number.isFinite(radius) ||
+    !Number.isFinite(teeth) ||
+    !Number.isFinite(angle) ||
+    radius <= 0 ||
+    teeth <= 0
+  ) {
+    return;
+  }
   const icx = Math.round(cx);
   const icy = Math.round(cy);
   for (let i = 0; i < teeth; i++) {
@@ -1043,6 +1097,14 @@ function drawHotspotHints(ctx: CanvasRenderingContext2D, state: ObservatoryRende
       { x: h.x, y: h.y, w: h.w, h: h.h },
       state.actors
     );
+    if (
+      !Number.isFinite(r.x) ||
+      !Number.isFinite(r.y) ||
+      !Number.isFinite(r.w) ||
+      !Number.isFinite(r.h)
+    ) {
+      continue;
+    }
     const isHovered = state.hoveredHotspotId === h.id || state.nearbyHotspotId === h.id;
     const showBox = state.showHints || isHovered;
     if (!showBox) continue;
@@ -1096,14 +1158,17 @@ function drawObservatoryActor(
   timeMs: number,
   highlight: boolean
 ): void {
+  if (!Number.isFinite(actor.x) || !Number.isFinite(actor.y)) return;
+  const safeHop = Number.isFinite(actor.hopOffset) ? actor.hopOffset : 0;
+  const safeTimeMs = Number.isFinite(timeMs) ? timeMs : 0;
   const drawX = Math.round(actor.x);
-  const drawY = Math.round(actor.y - actor.hopOffset);
+  const drawY = Math.round(actor.y - safeHop);
 
   if (actor.def.mysterySpriteId) {
     drawMysteryCastSprite(ctx, actor.def.mysterySpriteId, drawX, drawY, {
       facing: actor.facing,
       scale: 1.48,
-      timeMs,
+      timeMs: safeTimeMs,
       speaking: actor.isSpeaking,
       highlight,
       bobPhase: drawX * 0.02,
@@ -1135,7 +1200,7 @@ function drawObservatoryActor(
       buildCastCharacterConfig(actor.def),
       actor.facing,
       actor.walking,
-      timeMs,
+      safeTimeMs,
       false
     );
   } finally {
@@ -1150,8 +1215,10 @@ function drawEmoteBubble(
   emote: StoryEmoteId,
   time: number
 ): void {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+  const safeTime = Number.isFinite(time) ? time : 0;
   const reduced = isPixelcoreReducedMotion();
-  const bob = reduced ? 0 : Math.round(Math.sin(time * 5.2) * 2);
+  const bob = reduced ? 0 : Math.round(Math.sin(safeTime * 5.2) * 2);
   const ix = Math.round(x);
   const iy = Math.round(y + bob);
   rect(ctx, ix - 9, iy - 9, 18, 16, '#fffbeb');
@@ -1454,13 +1521,42 @@ function drawObservatoryHdLiveProps(
 
 export function renderCloudObservatoryRoom(
   ctx: CanvasRenderingContext2D,
-  state: ObservatoryRenderState
+  rawState: ObservatoryRenderState
 ): void {
-  if (ctx.canvas && (ctx.canvas.width <= 0 || ctx.canvas.height <= 0)) return;
+  if (
+    ctx.canvas &&
+    (!Number.isFinite(ctx.canvas.width) ||
+      !Number.isFinite(ctx.canvas.height) ||
+      ctx.canvas.width <= 0 ||
+      ctx.canvas.height <= 0)
+  ) {
+    return;
+  }
   if (!obsPreloaded) {
     obsPreloaded = true;
     preloadHdScenes(Object.values(OBS_HD_SCENE_IDS));
   }
+
+  const safeTime = Number.isFinite(rawState.time) ? rawState.time : 0;
+  const safePlayerX = Number.isFinite(rawState.playerX) ? rawState.playerX : OBS_W / 2;
+  const safePlayerHopY = Number.isFinite(rawState.playerHopY) ? rawState.playerHopY : 0;
+  const safeDawnProgress = clamp01(rawState.dawnProgress);
+  const safeWalkTargetX =
+    rawState.walkTargetX !== null && Number.isFinite(rawState.walkTargetX)
+      ? rawState.walkTargetX
+      : null;
+  const safeActors = rawState.actors
+    .filter((a) => Number.isFinite(a.x) && Number.isFinite(a.y))
+    .map((a) => (Number.isFinite(a.hopOffset) ? a : { ...a, hopOffset: 0 }));
+  const state: ObservatoryRenderState = {
+    ...rawState,
+    time: safeTime,
+    playerX: safePlayerX,
+    playerHopY: safePlayerHopY,
+    dawnProgress: safeDawnProgress,
+    walkTargetX: safeWalkTargetX,
+    actors: safeActors,
+  };
 
   ctx.save();
   try {

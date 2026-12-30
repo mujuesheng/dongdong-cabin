@@ -18,7 +18,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
-import { api, formatBytes, formatDate, IS_STATIC_MODE, type GuestbookEntry } from '../lib/api';
+import { api, formatBytes, formatDate, isAbortError, IS_STATIC_MODE, type GuestbookEntry } from '../lib/api';
 import { AdminCheatPanel } from '../components/AdminCheatPanel';
 import { sanitizeSafeResourceUrl } from '../lib/safeUrl';
 import { useApp } from '../context/AppContext';
@@ -27,7 +27,7 @@ import type { Category, GameItem, NoteSummary, ResourceItem } from '../types';
 type AdminTab = 'cheats' | 'notes' | 'resources' | 'games' | 'categories' | 'guestbook' | 'settings';
 
 export function AdminPage() {
-  const { auth, settings, refreshAuth, refreshSettings, notify } = useApp();
+  const { auth, settings, refreshAuth, refreshSettings, notify, registerNavigationGuard } = useApp();
   const [password, setPassword] = useState('');
   const [loggingIn, setLoggingIn] = useState(false);
   const [staticUnlocked, setStaticUnlocked] = useState<boolean>(() => {
@@ -59,6 +59,8 @@ export function AdminPage() {
   const mountedRef = useRef(true);
   const loadAllSeqRef = useRef(0);
   const loadGuestbookSeqRef = useRef(0);
+  const loadAllAbortRef = useRef<AbortController | null>(null);
+  const loadGuestbookAbortRef = useRef<AbortController | null>(null);
   const busyActionsRef = useRef<Set<string>>(new Set());
 
   // Resource upload form
@@ -103,20 +105,37 @@ export function AdminPage() {
       mountedRef.current = false;
       loadAllSeqRef.current += 1;
       loadGuestbookSeqRef.current += 1;
+      loadAllAbortRef.current?.abort();
+      loadAllAbortRef.current = null;
+      loadGuestbookAbortRef.current?.abort();
+      loadGuestbookAbortRef.current = null;
     };
   }, []);
 
   const loadGuestbook = async () => {
     const seq = ++loadGuestbookSeqRef.current;
+    loadGuestbookAbortRef.current?.abort();
+    const controller = new AbortController();
+    loadGuestbookAbortRef.current = controller;
     setGuestbookLoading(true);
     try {
-      const entries = await api.getGuestbook();
-      if (!mountedRef.current || seq !== loadGuestbookSeqRef.current) return;
+      const entries = await api.getGuestbook({ signal: controller.signal });
+      if (!mountedRef.current || controller.signal.aborted || seq !== loadGuestbookSeqRef.current) return;
       setGuestbook(entries);
     } catch (err: unknown) {
-      if (!mountedRef.current || seq !== loadGuestbookSeqRef.current) return;
+      if (
+        !mountedRef.current ||
+        controller.signal.aborted ||
+        isAbortError(err) ||
+        seq !== loadGuestbookSeqRef.current
+      ) {
+        return;
+      }
       notify(err instanceof Error ? err.message : '加载访客留言失败', 'error');
     } finally {
+      if (loadGuestbookAbortRef.current === controller) {
+        loadGuestbookAbortRef.current = null;
+      }
       if (mountedRef.current && seq === loadGuestbookSeqRef.current) {
         setGuestbookLoading(false);
       }
@@ -126,34 +145,56 @@ export function AdminPage() {
   const loadAll = async () => {
     const seq = ++loadAllSeqRef.current;
     const gbSeq = ++loadGuestbookSeqRef.current;
+    loadAllAbortRef.current?.abort();
+    loadGuestbookAbortRef.current?.abort();
+    const allController = new AbortController();
+    const gbController = new AbortController();
+    loadAllAbortRef.current = allController;
+    loadGuestbookAbortRef.current = gbController;
     setLoadError(null);
     try {
       const [n, r, g, c] = await Promise.all([
-        api.getNotes({ status: 'all' }),
-        api.getResources(),
-        api.getGames(),
-        api.getCategories(),
+        api.getNotes({ status: 'all', signal: allController.signal }),
+        api.getResources({ signal: allController.signal }),
+        api.getGames({ signal: allController.signal }),
+        api.getCategories({ signal: allController.signal }),
       ]);
-      if (!mountedRef.current || seq !== loadAllSeqRef.current) return;
+      if (!mountedRef.current || allController.signal.aborted || seq !== loadAllSeqRef.current) return;
       setNotes(n);
       setResources(r);
       setGames(g);
       setCategories(c);
       setLoadError(null);
     } catch (err: unknown) {
-      if (!mountedRef.current || seq !== loadAllSeqRef.current) return;
+      if (
+        !mountedRef.current ||
+        allController.signal.aborted ||
+        isAbortError(err) ||
+        seq !== loadAllSeqRef.current
+      ) {
+        return;
+      }
       const message = err instanceof Error ? err.message : '加载后台数据失败';
       setLoadError(message);
       notify(message, 'error');
+    } finally {
+      if (loadAllAbortRef.current === allController) {
+        loadAllAbortRef.current = null;
+      }
     }
     api
-      .getGuestbook()
+      .getGuestbook({ signal: gbController.signal })
       .then((entries) => {
-        if (!mountedRef.current || gbSeq !== loadGuestbookSeqRef.current) return;
+        if (!mountedRef.current || gbController.signal.aborted || gbSeq !== loadGuestbookSeqRef.current) return;
         setGuestbook(entries);
       })
-      .catch(() => {})
+      .catch((err: unknown) => {
+        if (gbController.signal.aborted || isAbortError(err)) return;
+      })
       .finally(() => {
+        if (loadGuestbookAbortRef.current === gbController) {
+          loadGuestbookAbortRef.current = null;
+        }
         if (mountedRef.current && gbSeq === loadGuestbookSeqRef.current) {
           setGuestbookLoading(false);
         }
@@ -166,6 +207,10 @@ export function AdminPage() {
     } else {
       loadAllSeqRef.current += 1;
       loadGuestbookSeqRef.current += 1;
+      loadAllAbortRef.current?.abort();
+      loadAllAbortRef.current = null;
+      loadGuestbookAbortRef.current?.abort();
+      loadGuestbookAbortRef.current = null;
       setNotes([]);
       setResources([]);
       setGames([]);
@@ -190,6 +235,26 @@ export function AdminPage() {
       setFooterText(settings.footer_text);
     }
   }, [settings]);
+
+  useEffect(() => {
+    if (!settingsDirty) {
+      registerNavigationGuard(null);
+      return;
+    }
+    registerNavigationGuard(
+      () => !settingsDirtyRef.current || window.confirm('小屋设置有未保存的修改，确定要离开吗？')
+    );
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (!settingsDirtyRef.current) return;
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => {
+      registerNavigationGuard(null);
+      window.removeEventListener('beforeunload', onBeforeUnload);
+    };
+  }, [settingsDirty, registerNavigationGuard]);
 
   const handleResetSettings = () => {
     settingsDirtyRef.current = false;
@@ -234,6 +299,10 @@ export function AdminPage() {
     setLoggingOut(true);
     loadAllSeqRef.current += 1;
     loadGuestbookSeqRef.current += 1;
+    loadAllAbortRef.current?.abort();
+    loadAllAbortRef.current = null;
+    loadGuestbookAbortRef.current?.abort();
+    loadGuestbookAbortRef.current = null;
     try {
       await api.logout();
       if (mountedRef.current) {
@@ -587,7 +656,7 @@ export function AdminPage() {
           <h1 className="mt-2 text-xl font-black text-zinc-900 dark:text-zinc-50">
             登录东东的小屋后台
           </h1>
-          <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+          <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-300">
             登录后可在线写笔记、上传书架资料（PDF/Word/PPT/图片）以及添加游戏账号截图。
           </p>
 
@@ -650,7 +719,7 @@ export function AdminPage() {
           <h1 className="text-2xl font-black text-zinc-900 dark:text-zinc-50">
             🏡 东东的小屋 · 管理后台
           </h1>
-          <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+          <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-300">
             随时整理你的笔记、书架文档和游戏账号名片
           </p>
         </div>
@@ -721,7 +790,7 @@ export function AdminPage() {
         {tab === 'notes' && (
           <div className="pixel-panel overflow-hidden rounded-2xl bg-white dark:bg-zinc-900">
             {notes.length === 0 ? (
-              <div className="p-10 text-center text-sm text-zinc-500 dark:text-zinc-400">还没有笔记，点击右上角「写新笔记」开始创作！</div>
+              <div className="p-10 text-center text-sm text-zinc-500 dark:text-zinc-300">还没有笔记，点击右上角「写新笔记」开始创作！</div>
             ) : (
               <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
                 {notes.map((n) => (

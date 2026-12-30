@@ -144,6 +144,19 @@ function unlinkOrphanedFiles(filePaths) {
   }
 }
 
+function syncInlineGameScreenshotVisibility(resourceId) {
+  if (!resourceId) return;
+  const ref = db
+    .prepare(
+      'SELECT COUNT(*) AS total, COALESCE(SUM(CASE WHEN is_public = 1 THEN 1 ELSE 0 END), 0) AS public_count FROM games WHERE screenshot_resource_id = ?'
+    )
+    .get(resourceId);
+  if (!ref || ref.total === 0) return;
+  db.prepare(
+    'UPDATE resources SET is_public = ? WHERE id = ? AND is_inline_asset = 1 AND note_id IS NULL'
+  ).run(ref.public_count > 0 ? 1 : 0, resourceId);
+}
+
 function cleanupOrphanInlineGameScreenshot(resourceId) {
   const filesToUnlink = [];
   if (!resourceId) return filesToUnlink;
@@ -274,9 +287,10 @@ router.post('/', requireAdmin, (req, res) => {
     return res.status(400).json({ error: '关联的截图资源不存在' });
   }
 
-  let result;
+  let created;
+  db.exec('BEGIN IMMEDIATE');
   try {
-    result = db
+    const result = db
       .prepare(`
         INSERT INTO games (
           name, platform, account_id, server_info, description,
@@ -293,21 +307,30 @@ router.post('/', requireAdmin, (req, res) => {
         parseSafeSortOrder(sort_order),
         is_public ? 1 : 0
       );
+
+    syncInlineGameScreenshotVisibility(screenshotParsed.value);
+
+    created = db
+      .prepare(`
+        SELECT g.*, r.original_name AS screenshot_name
+        FROM games g
+        LEFT JOIN resources r ON r.id = g.screenshot_resource_id
+        WHERE g.id = ?
+      `)
+      .get(result.lastInsertRowid);
+
+    db.exec('COMMIT');
   } catch (err) {
+    try {
+      db.exec('ROLLBACK');
+    } catch {
+      // Ignore rollback failure if transaction is already closed
+    }
     if (isForeignKeyError(err)) {
       return res.status(400).json({ error: '关联的截图资源不存在' });
     }
     throw err;
   }
-
-  const created = db
-    .prepare(`
-      SELECT g.*, r.original_name AS screenshot_name
-      FROM games g
-      LEFT JOIN resources r ON r.id = g.screenshot_resource_id
-      WHERE g.id = ?
-    `)
-    .get(result.lastInsertRowid);
 
   res.status(201).json(formatGame(created));
 });
@@ -320,6 +343,7 @@ router.put('/:id', requireAdmin, (req, res) => {
 
   const body = req.body || {};
   let filesToUnlink = [];
+  let updated;
   db.exec('BEGIN IMMEDIATE');
   try {
     const existing = db.prepare('SELECT * FROM games WHERE id = ?').get(id);
@@ -396,12 +420,24 @@ router.put('/:id', requireAdmin, (req, res) => {
       id
     );
 
+    syncInlineGameScreenshotVisibility(screenshotParsed.value);
+
     if (
       existing.screenshot_resource_id &&
       existing.screenshot_resource_id !== screenshotParsed.value
     ) {
       filesToUnlink = cleanupOrphanInlineGameScreenshot(existing.screenshot_resource_id);
+      syncInlineGameScreenshotVisibility(existing.screenshot_resource_id);
     }
+
+    updated = db
+      .prepare(`
+        SELECT g.*, r.original_name AS screenshot_name
+        FROM games g
+        LEFT JOIN resources r ON r.id = g.screenshot_resource_id
+        WHERE g.id = ?
+      `)
+      .get(id);
 
     db.exec('COMMIT');
   } catch (err) {
@@ -417,15 +453,6 @@ router.put('/:id', requireAdmin, (req, res) => {
   }
 
   unlinkOrphanedFiles(filesToUnlink);
-
-  const updated = db
-    .prepare(`
-      SELECT g.*, r.original_name AS screenshot_name
-      FROM games g
-      LEFT JOIN resources r ON r.id = g.screenshot_resource_id
-      WHERE g.id = ?
-    `)
-    .get(id);
 
   res.json(formatGame(updated));
 });
@@ -447,6 +474,7 @@ router.delete('/:id', requireAdmin, (req, res) => {
 
     db.prepare('DELETE FROM games WHERE id = ?').run(id);
     filesToUnlink = cleanupOrphanInlineGameScreenshot(existing.screenshot_resource_id);
+    syncInlineGameScreenshotVisibility(existing.screenshot_resource_id);
     db.exec('COMMIT');
   } catch (err) {
     try {

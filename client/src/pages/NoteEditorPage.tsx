@@ -58,6 +58,8 @@ export function NoteEditorPage() {
   const contentRef = useRef(content);
   contentRef.current = content;
   const isDirtyRef = useRef(false);
+  const dirtyGuardPushedRef = useRef(false);
+  const allowPopstateRef = useRef(false);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -74,6 +76,13 @@ export function NoteEditorPage() {
     setUploadingInlineImage(false);
     uploadingAttachmentsRef.current = false;
     setUploadingAttachments(false);
+    allowPopstateRef.current = false;
+    try {
+      const st = window.history.state as Record<string, unknown> | null;
+      dirtyGuardPushedRef.current = Boolean(st?.__noteEditorDirtyGuard);
+    } catch {
+      dirtyGuardPushedRef.current = false;
+    }
     return () => {
       editorSessionRef.current += 1;
     };
@@ -81,12 +90,15 @@ export function NoteEditorPage() {
 
   useEffect(() => {
     let cancelled = false;
+    const controller = new AbortController();
     api
-      .getCategories()
+      .getCategories({ signal: controller.signal })
       .then((cats) => {
-        if (!cancelled) setCategories(cats);
+        if (!cancelled && !controller.signal.aborted) setCategories(cats);
       })
-      .catch(() => {});
+      .catch((err: unknown) => {
+        if (cancelled || controller.signal.aborted || isAbortError(err)) return;
+      });
 
     if (!isEdit) {
       setTitle('');
@@ -101,6 +113,7 @@ export function NoteEditorPage() {
       setLoadError(null);
       return () => {
         cancelled = true;
+        controller.abort();
       };
     }
 
@@ -122,7 +135,6 @@ export function NoteEditorPage() {
     });
     setLoadError(null);
 
-    const controller = new AbortController();
     if (id && auth.authenticated) {
       setLoadingNote(true);
       api
@@ -224,8 +236,10 @@ export function NoteEditorPage() {
         content,
       });
       isDirtyRef.current = false;
+      const shouldReplaceSentinel = dirtyGuardPushedRef.current;
+      dirtyGuardPushedRef.current = false;
       notify(isEdit ? '笔记已保存更新' : '新笔记已发布！');
-      navigate(`/notes/${saved.id}`);
+      navigate(`/notes/${saved.id}`, shouldReplaceSentinel ? { replace: true } : undefined);
     } catch (err: unknown) {
       if (mountedRef.current && editorSessionRef.current === session) {
         notify(err instanceof Error ? err.message : '保存失败', 'error');
@@ -290,15 +304,80 @@ export function NoteEditorPage() {
     };
   }, [registerNavigationGuard]);
 
+  const pushDirtySentinel = useCallback(() => {
+    try {
+      const curState =
+        window.history.state && typeof window.history.state === 'object'
+          ? (window.history.state as Record<string, unknown>)
+          : {};
+      if (curState.__noteEditorDirtyGuard) {
+        dirtyGuardPushedRef.current = true;
+        return;
+      }
+      window.history.pushState(
+        { ...curState, __noteEditorDirtyGuard: true },
+        '',
+        window.location.href
+      );
+      dirtyGuardPushedRef.current = true;
+    } catch {
+      // Ignore history push failures in restricted environments
+    }
+  }, []);
+
   useEffect(() => {
-    if (!isDirty) return;
+    const onPopState = () => {
+      if (allowPopstateRef.current) {
+        allowPopstateRef.current = false;
+        return;
+      }
+      if (!isDirtyRef.current) {
+        dirtyGuardPushedRef.current = false;
+        return;
+      }
+      if (window.confirm('当前笔记有未保存的修改，确定要离开吗？')) {
+        isDirtyRef.current = false;
+        dirtyGuardPushedRef.current = false;
+        allowPopstateRef.current = true;
+        window.history.back();
+      } else {
+        pushDirtySentinel();
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => {
+      window.removeEventListener('popstate', onPopState);
+    };
+  }, [pushDirtySentinel]);
+
+  useEffect(() => {
+    if (!isDirty) {
+      if (dirtyGuardPushedRef.current) {
+        dirtyGuardPushedRef.current = false;
+        try {
+          const st = window.history.state as Record<string, unknown> | null;
+          if (st?.__noteEditorDirtyGuard) {
+            allowPopstateRef.current = true;
+            window.history.back();
+          }
+        } catch {
+          // Ignore history access failures
+        }
+      }
+      return;
+    }
+    if (!dirtyGuardPushedRef.current) {
+      pushDirtySentinel();
+    }
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
       e.preventDefault();
       e.returnValue = '';
     };
     window.addEventListener('beforeunload', onBeforeUnload);
-    return () => window.removeEventListener('beforeunload', onBeforeUnload);
-  }, [isDirty]);
+    return () => {
+      window.removeEventListener('beforeunload', onBeforeUnload);
+    };
+  }, [isDirty, pushDirtySentinel]);
 
   const saveRef = useRef(performSave);
   saveRef.current = performSave;
@@ -418,6 +497,8 @@ export function NoteEditorPage() {
     }
   };
 
+  const formDisabled = loadingNote || Boolean(loadError);
+
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     void performSave();
@@ -433,8 +514,13 @@ export function NoteEditorPage() {
               if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
                 return;
               }
-              if (isDirty && !window.confirm('当前笔记有未保存的修改，确定要离开吗？')) {
-                e.preventDefault();
+              if (isDirty) {
+                if (!window.confirm('当前笔记有未保存的修改，确定要离开吗？')) {
+                  e.preventDefault();
+                  return;
+                }
+                isDirtyRef.current = false;
+                dirtyGuardPushedRef.current = false;
               }
             }}
             className="inline-flex items-center gap-1.5 text-sm font-bold text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
@@ -572,15 +658,17 @@ export function NoteEditorPage() {
             type="text"
             aria-label="笔记标题"
             value={title}
+            disabled={formDisabled}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="输入笔记标题..."
-            className="min-w-0 rounded-xl border border-zinc-200 px-3 py-2 text-sm font-bold sm:col-span-2 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+            className="min-w-0 rounded-xl border border-zinc-200 px-3 py-2 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-60 sm:col-span-2 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
           />
           <select
             aria-label="笔记分类"
             value={categoryId}
+            disabled={formDisabled}
             onChange={(e) => setCategoryId(e.target.value)}
-            className="min-w-0 rounded-xl border border-zinc-200 px-3 py-2 text-xs dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:[color-scheme:dark]"
+            className="min-w-0 rounded-xl border border-zinc-200 px-3 py-2 text-xs disabled:cursor-not-allowed disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:[color-scheme:dark]"
           >
             <option value="">选择分类</option>
             {categories.map((c) => (
@@ -593,32 +681,44 @@ export function NoteEditorPage() {
             type="text"
             aria-label="笔记标签"
             value={tagsText}
+            disabled={formDisabled}
             onChange={(e) => setTagsText(e.target.value)}
             placeholder="标签（逗号分隔）"
-            className="min-w-0 rounded-xl border border-zinc-200 px-3 py-2 text-xs dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+            className="min-w-0 rounded-xl border border-zinc-200 px-3 py-2 text-xs disabled:cursor-not-allowed disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
           />
           <input
             type="text"
             aria-label="笔记摘要"
             value={summary}
+            disabled={formDisabled}
             onChange={(e) => setSummary(e.target.value)}
             placeholder="一句话摘要（留空将自动从正文提取）"
-            className="min-w-0 rounded-xl border border-zinc-200 px-3 py-2 text-xs sm:col-span-2 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+            className="min-w-0 rounded-xl border border-zinc-200 px-3 py-2 text-xs disabled:cursor-not-allowed disabled:opacity-60 sm:col-span-2 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
           />
           <div className="flex flex-wrap items-center justify-between gap-3 text-xs sm:col-span-2">
             <div className="flex items-center gap-4">
-              <label className="inline-flex cursor-pointer items-center gap-1.5 font-semibold">
+              <label
+                className={`inline-flex items-center gap-1.5 font-semibold ${
+                  formDisabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
+                }`}
+              >
                 <input
                   type="checkbox"
                   checked={isPublished}
+                  disabled={formDisabled}
                   onChange={(e) => setIsPublished(e.target.checked)}
                 />
                 公开发布
               </label>
-              <label className="inline-flex cursor-pointer items-center gap-1.5 font-semibold">
+              <label
+                className={`inline-flex items-center gap-1.5 font-semibold ${
+                  formDisabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
+                }`}
+              >
                 <input
                   type="checkbox"
                   checked={isPinned}
+                  disabled={formDisabled}
                   onChange={(e) => setIsPinned(e.target.checked)}
                 />
                 置顶展示
@@ -646,9 +746,10 @@ export function NoteEditorPage() {
               ref={contentTextareaRef}
               aria-label="Markdown 笔记正文编辑区"
               value={content}
+              disabled={formDisabled}
               onChange={(e) => setContent(e.target.value)}
               onPaste={(e) => {
-                if (loadingNote || loadError) return;
+                if (formDisabled) return;
                 const img = Array.from(e.clipboardData.items).find((it) =>
                   it.type.startsWith('image/')
                 );
@@ -658,7 +759,7 @@ export function NoteEditorPage() {
                   void handleUploadInlineImage(file);
                 }
               }}
-              className="h-full min-h-0 w-full flex-1 resize-none overflow-y-auto bg-transparent p-4 font-mono text-sm leading-relaxed outline-none dark:text-zinc-100"
+              className="h-full min-h-0 w-full flex-1 resize-none overflow-y-auto bg-transparent p-4 font-mono text-sm leading-relaxed outline-none disabled:cursor-not-allowed disabled:opacity-60 dark:text-zinc-100"
             />
           </div>
 

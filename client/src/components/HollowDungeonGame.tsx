@@ -38,7 +38,11 @@ import {
   drawModularBiomeBgWall,
   drawModularBiomePlatform,
 } from '../lib/modularHdSprites';
-import { getFreshVisibleDialogs, hasCachedVisibleDialog } from '../lib/externalDialogTracker';
+import {
+  getFreshVisibleDialogs,
+  hasCachedVisibleDialog,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 import { resolvePlayerNb3ActionId } from '../lib/nb3Customization';
 import { soundEngine } from '../lib/sound';
 import { weaponSfx, playRelicSynergyProcSfx } from '../lib/weaponSfx';
@@ -1312,6 +1316,7 @@ function drawInteractionAnim(
   const cy = Math.round(ia.y);
 
   ctx.save();
+  try {
   if (ia.kind === 'benchSit' || ia.kind === 'chest' || ia.kind === 'pedestal') {
     // Ascending sanctuary / treasure light pillar + rising pixel diamonds
     const beamH = (ia.kind === 'benchSit' ? 78 : 88) * Math.sin(Math.min(1, p * 1.35) * Math.PI * 0.5);
@@ -1378,22 +1383,25 @@ function drawInteractionAnim(
         : 0.15 - ((cycle - 0.55) / 0.45) * 1.4;
 
     ctx.save();
-    ctx.translate(cx + 16, cy - 8);
-    ctx.rotate(swingAngle);
-    ctx.globalAlpha = fadeOut;
-    // Wooden handle
-    ctx.fillStyle = '#451a03';
-    ctx.fillRect(-20, -2, 20, 4);
-    ctx.fillStyle = '#b45309';
-    ctx.fillRect(-19, -1, 18, 2);
-    // Heavy forged iron hammer head
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(-25, -8, 10, 16);
-    ctx.fillStyle = '#64748b';
-    ctx.fillRect(-24, -7, 8, 14);
-    ctx.fillStyle = '#cbd5e1';
-    ctx.fillRect(-24, -7, 3, 12);
-    ctx.restore();
+    try {
+      ctx.translate(cx + 16, cy - 8);
+      ctx.rotate(swingAngle);
+      ctx.globalAlpha = fadeOut;
+      // Wooden handle
+      ctx.fillStyle = '#451a03';
+      ctx.fillRect(-20, -2, 20, 4);
+      ctx.fillStyle = '#b45309';
+      ctx.fillRect(-19, -1, 18, 2);
+      // Heavy forged iron hammer head
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(-25, -8, 10, 16);
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(-24, -7, 8, 14);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(-24, -7, 3, 12);
+    } finally {
+      ctx.restore();
+    }
 
     // Molten strike burst right after hammer impact!
     if (cycle >= 0.48 && cycle <= 0.92) {
@@ -1421,23 +1429,26 @@ function drawInteractionAnim(
 
     const drawMug = (mx: number, dir: -1 | 1) => {
       ctx.save();
-      ctx.translate(mx, mugY);
-      ctx.rotate(dir * tilt);
-      ctx.globalAlpha = fadeOut;
-      ctx.fillStyle = '#451a03';
-      ctx.fillRect(-6, -8, 12, 14);
-      ctx.fillStyle = '#f59e0b';
-      ctx.fillRect(-5, -6, 10, 11);
-      ctx.fillStyle = '#fde68a';
-      ctx.fillRect(-4, -5, 3, 9);
-      // Mug handle
-      ctx.fillStyle = '#78350f';
-      ctx.fillRect(dir === -1 ? -9 : 6, -4, 3, 7);
-      // Frothy cream foam cap
-      ctx.fillStyle = '#fffbeb';
-      ctx.fillRect(-6, -10, 12, 4);
-      ctx.fillRect(-4, -12, 8, 2);
-      ctx.restore();
+      try {
+        ctx.translate(mx, mugY);
+        ctx.rotate(dir * tilt);
+        ctx.globalAlpha = fadeOut;
+        ctx.fillStyle = '#451a03';
+        ctx.fillRect(-6, -8, 12, 14);
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillRect(-5, -6, 10, 11);
+        ctx.fillStyle = '#fde68a';
+        ctx.fillRect(-4, -5, 3, 9);
+        // Mug handle
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(dir === -1 ? -9 : 6, -4, 3, 7);
+        // Frothy cream foam cap
+        ctx.fillStyle = '#fffbeb';
+        ctx.fillRect(-6, -10, 12, 4);
+        ctx.fillRect(-4, -12, 8, 2);
+      } finally {
+        ctx.restore();
+      }
     };
     drawMug(Math.round(cx - sep), 1);
     drawMug(Math.round(cx + sep), -1);
@@ -1512,19 +1523,22 @@ function drawInteractionAnim(
       const capX = Math.round(cx + Math.sin(gp * Math.PI * 1.2) * 12);
       const capY = Math.round(cy - 14 - Math.sin(gp * Math.PI) * 34);
       ctx.save();
-      ctx.translate(capX, capY);
-      ctx.rotate(gp * Math.PI * 3.5);
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(-7, -7, 14, 14);
-      ctx.fillStyle = '#f43f5e';
-      ctx.fillRect(-6, -6, 12, 6);
-      ctx.fillStyle = '#f8fafc';
-      ctx.fillRect(-6, 0, 12, 6);
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(-6, -1, 12, 2);
-      ctx.fillStyle = '#fde047';
-      ctx.fillRect(-2, -2, 4, 4);
-      ctx.restore();
+      try {
+        ctx.translate(capX, capY);
+        ctx.rotate(gp * Math.PI * 3.5);
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(-7, -7, 14, 14);
+        ctx.fillStyle = '#f43f5e';
+        ctx.fillRect(-6, -6, 12, 6);
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(-6, 0, 12, 6);
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(-6, -1, 12, 2);
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(-2, -2, 4, 4);
+      } finally {
+        ctx.restore();
+      }
     } else {
       const bp = (p - 0.54) / 0.46;
       const popY = cy - 26;
@@ -1609,7 +1623,9 @@ function drawInteractionAnim(
     ctx.fillRect(cx - 2, chY, 4, 2);
     ctx.fillRect(cx + 1, chY + 2, 4, 2);
   }
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 // Cached 64x64 offscreen scratch canvas for crisp SpriteTrail character silhouette echoes!
@@ -1695,12 +1711,42 @@ function pickRoomTransitionPreset(
 const MAX_ENEMY_PROJECTILES = 140;
 const MAX_PLAYER_PROJECTILES = 120;
 const MAX_AFTERIMAGES = 28;
+const MAX_HIT_STARS = 24;
+const MAX_GOLD_COINS = 60;
+const MAX_CHAIN_LIGHTNINGS = 24;
+const MAX_BLACK_HOLES = 8;
+const MAX_FALLING_STARS = 24;
+const MAX_MEOW_CATS = 16;
+const MAX_ZENITH_SWORDS = 16;
+const MAX_DASH_BOMBS = 16;
+const MAX_SLASH_EFFECTS = 24;
+const MAX_MUZZLE_FLASHES = 24;
 
 type SimPlayerProjectile = ProjectileEntity & {
   isMinionShot?: boolean;
   poison?: boolean;
   frost?: boolean;
 };
+
+function pushBoundedDropOldest<T>(arr: T[], item: T, maxLen: number): T {
+  if (arr.length >= maxLen) {
+    arr.shift();
+  }
+  arr.push(item);
+  return item;
+}
+
+function pushGoldCoin(sim: { goldCoins: GoldCoinOrb[] }, coin: GoldCoinOrb): void {
+  if (sim.goldCoins.length >= MAX_GOLD_COINS) {
+    const tail = sim.goldCoins[sim.goldCoins.length - 1];
+    if (tail) {
+      tail.value += coin.value;
+      tail.life = Math.max(tail.life, coin.life);
+    }
+    return;
+  }
+  sim.goldCoins.push(coin);
+}
 
 function pushEnemyProjectile(
   sim: { enemyProjectiles: EnemyProjectile[] },
@@ -1718,12 +1764,17 @@ function pushEnemyProjectile(
 
 function pushPlayerProjectile(
   sim: { projectiles: SimPlayerProjectile[] },
-  p: SimPlayerProjectile
-): void {
+  p: SimPlayerProjectile,
+  collector?: SimPlayerProjectile[]
+): SimPlayerProjectile {
   if (sim.projectiles.length >= MAX_PLAYER_PROJECTILES) {
     sim.projectiles.shift();
   }
   sim.projectiles.push(p);
+  if (collector) {
+    collector.push(p);
+  }
+  return p;
 }
 
 function pushAfterimage(
@@ -2811,6 +2862,11 @@ export function HollowDungeonGame({
       setActiveBindings(nextBindings);
       setOwnedRelics([]);
       ownedRelicsRef.current = [];
+      activeSynergyProfilesRef.current = [];
+      setBossPostDraft(null);
+      bossPostDraftRef.current = null;
+      setPopup(null);
+      popupRef.current = null;
       phoenixUsedRef.current = false;
       parkourRewardClaimedFloorCodeRef.current = null;
       runVictoryClearedRef.current = false;
@@ -3081,10 +3137,11 @@ export function HollowDungeonGame({
   const hasExternalDialog = useCallback((): boolean => {
     return hasCachedVisibleDialog({
       excludeSelector: '[data-dungeon-internal-dialog="true"], [data-dungeon-root="true"] *',
+      includePxModal: true,
     });
   }, []);
   const hasFreshExternalDialog = useCallback((): boolean => {
-    return getFreshVisibleDialogs().some(
+    return getFreshVisibleDialogs(true).some(
       (el) => !el.matches('[data-dungeon-internal-dialog="true"], [data-dungeon-root="true"] *')
     );
   }, []);
@@ -3375,6 +3432,7 @@ export function HollowDungeonGame({
   useEffect(() => {
     if (!menuOpen) return;
     const handleOutside = (e: PointerEvent) => {
+      if (hasFreshExternalDialog()) return;
       if (menuContainerRef.current && !menuContainerRef.current.contains(e.target as Node)) {
         setMenuOpen(false);
       }
@@ -4872,6 +4930,27 @@ export function HollowDungeonGame({
     sim.whipSpeedBuffMs = 0;
     sim.whipCritBonusMs = 0;
     sim.whipCritBonus = 0;
+    sim.parrySurgeMs = 0;
+    sim.dashSlashWindowMs = 0;
+    sim.slashCooldownMs = 0;
+    sim.spellCooldownMs = 0;
+    sim.dashCooldownMs = 0;
+    sim.musicBoostMs = 0;
+    sim.musicBeatCount = 0;
+    sim.broomHoverMs = 0;
+    sim.sweetKillCount = 0;
+    sim.arcaneSoulAccumMs = 0;
+    sim.grazeCdMs = 0;
+    sim.meleeComboStep = 0;
+    sim.meleeComboResetMs = 0;
+    sim.grappleCooldownMs = 0;
+    sim.shieldThrowCount = 0;
+    sim.cameraShotCount = 0;
+    sim.gatlingIdx = 0;
+    sim.zenithIdx = 0;
+    sim.comboRankPopSeq = 0;
+    sim.lastFinisherCritAt = 0;
+    sim.trophyCelebrateMs = 0;
     sim.bossShockwaves = [];
     sim.perfectDodgeRings = [];
     sim.bossFightStartedAtMs = 0;
@@ -5708,11 +5787,13 @@ export function HollowDungeonGame({
       bossRushClearedRef.current = false;
       setBossRushInfo({ active: false, round: 0, totalRounds: 5, cleared: false, totalHoneyEarned: 0 });
       setBossPostDraft(null);
+      bossPostDraftRef.current = null;
       resetEndlessTower();
       savedRunRef.current = null;
       setSavedFloorCode(null);
       setRelicDraftChoices(null);
       relicDraftRef.current = null;
+      activeSynergyProfilesRef.current = [];
       phoenixUsedRef.current = hasOwnTrue(persisted, 'phoenixUsed');
       parkourRewardClaimedFloorCodeRef.current =
         typeof persisted.parkourRewardClaimedFloorCode === 'string' &&
@@ -5727,6 +5808,7 @@ export function HollowDungeonGame({
 
       setOwnedRelics(restoredBindRules.noRelics ? [] : restoredRelics);
       ownedRelicsRef.current = restoredBindRules.noRelics ? [] : restoredRelics;
+      activeSynergyProfilesRef.current = getActiveSynergyVisualProfiles(ownedRelicsRef.current);
       setTrialWeaponIds(restoredTrials);
       trialWeaponIdsRef.current = restoredTrials;
       setSelectedClass(clsId);
@@ -5746,6 +5828,7 @@ export function HollowDungeonGame({
       floorProgressRef.current = restoredProg;
       setShowInstructor(false);
       setPopup(null);
+      popupRef.current = null;
       setLootToast(null);
       setMapExpanded(false);
 
@@ -6079,9 +6162,11 @@ export function HollowDungeonGame({
     bossRushClearedRef.current = false;
     setBossRushInfo({ active: false, round: 0, totalRounds: 5, cleared: false, totalHoneyEarned: 0 });
     setBossPostDraft(null);
+    bossPostDraftRef.current = null;
     resetEndlessTower();
     setOwnedRelics([]);
     ownedRelicsRef.current = [];
+    activeSynergyProfilesRef.current = [];
     setRelicDraftChoices(null);
     relicDraftRef.current = null;
     phoenixUsedRef.current = false;
@@ -6104,6 +6189,7 @@ export function HollowDungeonGame({
     setActiveSlot(0);
     activeSlotRef.current = 0;
     setPopup(null);
+    popupRef.current = null;
     setLootToast(null);
     setMapExpanded(false);
 
@@ -6257,11 +6343,13 @@ export function HollowDungeonGame({
     bossRushClearedRef.current = false;
     setBossRushInfo({ active: false, round: 0, totalRounds: 5, cleared: false, totalHoneyEarned: 0 });
     setBossPostDraft(null);
+    bossPostDraftRef.current = null;
     resetEndlessTower();
     if (!preserveSavedRun) {
       parkourRewardClaimedFloorCodeRef.current = null;
       setOwnedRelics([]);
       ownedRelicsRef.current = [];
+      activeSynergyProfilesRef.current = [];
       setRelicDraftChoices(null);
       relicDraftRef.current = null;
       phoenixUsedRef.current = false;
@@ -6287,6 +6375,7 @@ export function HollowDungeonGame({
     setFloorProgress(freshProg);
     floorProgressRef.current = freshProg;
     setPopup(null);
+    popupRef.current = null;
     setLootToast(null);
     setMapExpanded(false);
 
@@ -6668,9 +6757,11 @@ export function HollowDungeonGame({
     trialWeaponIdsRef.current = [];
     setOwnedRelics([]);
     ownedRelicsRef.current = [];
+    activeSynergyProfilesRef.current = [];
     setRelicDraftChoices(null);
     relicDraftRef.current = null;
     setBossPostDraft(null);
+    bossPostDraftRef.current = null;
     phoenixUsedRef.current = false;
 
     // Pick 5 distinct biomes (2× Stage 1, 2× Stage 2, 1× Stage 3 Finale)
@@ -6696,6 +6787,7 @@ export function HollowDungeonGame({
     setActiveSlot(equipIdx);
     activeSlotRef.current = equipIdx;
     setPopup(null);
+    popupRef.current = null;
     setLootToast(null);
     setMapExpanded(false);
 
@@ -6844,9 +6936,11 @@ export function HollowDungeonGame({
     bossRushClearedRef.current = false;
     setBossRushInfo({ active: false, round: 0, totalRounds: 5, cleared: false, totalHoneyEarned: 0 });
     setBossPostDraft(null);
+    bossPostDraftRef.current = null;
     resetEndlessTower();
     setOwnedRelics([]);
     ownedRelicsRef.current = [];
+    activeSynergyProfilesRef.current = [];
     setRelicDraftChoices(null);
     relicDraftRef.current = null;
     phoenixUsedRef.current = false;
@@ -6908,6 +7002,7 @@ export function HollowDungeonGame({
     setFloorProgress(freshProg);
     floorProgressRef.current = freshProg;
     setPopup(null);
+    popupRef.current = null;
     setLootToast(null);
     setMapExpanded(false);
 
@@ -7259,12 +7354,14 @@ export function HollowDungeonGame({
     bossRushClearedRef.current = false;
     setBossRushInfo({ active: false, round: 0, totalRounds: 5, cleared: false, totalHoneyEarned: 0 });
     setBossPostDraft(null);
+    bossPostDraftRef.current = null;
     savedRunRef.current = null;
     setSavedFloorCode(null);
     setTrialWeaponIds([]);
     trialWeaponIdsRef.current = [];
     setOwnedRelics([]);
     ownedRelicsRef.current = [];
+    activeSynergyProfilesRef.current = [];
     setRelicDraftChoices(null);
     relicDraftRef.current = null;
     phoenixUsedRef.current = false;
@@ -7285,6 +7382,7 @@ export function HollowDungeonGame({
     setActiveSlot(equipIdx);
     activeSlotRef.current = equipIdx;
     setPopup(null);
+    popupRef.current = null;
     setLootToast(null);
     setMapExpanded(false);
 
@@ -7555,9 +7653,11 @@ export function HollowDungeonGame({
     bossRushClearedRef.current = false;
     setBossRushInfo({ active: false, round: 0, totalRounds: 5, cleared: false, totalHoneyEarned: 0 });
     setBossPostDraft(null);
+    bossPostDraftRef.current = null;
     resetEndlessTower();
     setOwnedRelics([]);
     ownedRelicsRef.current = [];
+    activeSynergyProfilesRef.current = [];
     setRelicDraftChoices(null);
     relicDraftRef.current = null;
     phoenixUsedRef.current = false;
@@ -7582,6 +7682,7 @@ export function HollowDungeonGame({
     setFloorProgress(freshProg);
     floorProgressRef.current = freshProg;
     setPopup(null);
+    popupRef.current = null;
     setLootToast(null);
     setMapExpanded(false);
     resetDpsStats();
@@ -8307,9 +8408,11 @@ export function HollowDungeonGame({
     let hudSyncTimer = 0;
     let pausedFrameRendered = false;
     let lastPausedRoomId = '';
+    let externalDialogOccluded = hasExternalDialog();
     const scheduleNextFrame = () => {
       if (disposed || isExitingRef.current) return;
       if (typeof document !== 'undefined' && document.hidden) return;
+      if (externalDialogOccluded) return;
       if (raf) return;
       raf = requestAnimationFrame(tick);
       rafIdRef.current = raf;
@@ -8443,7 +8546,11 @@ export function HollowDungeonGame({
         inventoryRef.current[0] ??
         getFurryClassDef(classRef.current).starterWeaponId;
       weaponSfx.playWeaponHit(getFurryWeaponDef(pogoWId), false);
-      sim.hitStars.push({ x: impactX, y: impactY, color: '#ffffff', life: 130, maxLife: 130 });
+      pushBoundedDropOldest(
+        sim.hitStars,
+        { x: impactX, y: impactY, color: '#ffffff', life: 130, maxLife: 130 },
+        MAX_HIT_STARS
+      );
       spawnRing(impactX, impactY, 26, color, 200);
       spawnImpactFlashRing(impactX, impactY, 34, color, '#fef08a', 'pogo', 195);
       spawnParticles(impactX, impactY, '#ffffff', 10, 3.0, 0.02);
@@ -8479,7 +8586,7 @@ export function HollowDungeonGame({
         if (share <= 0) continue;
         const a = -Math.PI * 0.2 - Math.random() * Math.PI * 0.6;
         const sp = 2.0 + Math.random() * 2.8;
-        sim.goldCoins.push({
+        pushGoldCoin(sim, {
           x: x + (Math.random() - 0.5) * 14,
           y: y - 8 + (Math.random() - 0.5) * 10,
           vx: Math.cos(a) * sp,
@@ -8744,16 +8851,20 @@ export function HollowDungeonGame({
           const tx = nearestOther.x;
           const ty = nearestOther.y - nearestOther.h * 0.5;
           const chainDmg = Math.max(0.5, Math.round(dmg * 0.55 * 10) / 10);
-          sim.chainLightnings.push({
-            points: [
-              { x: hitX, y: hitY },
-              { x: tx, y: ty },
-            ],
-            colorCore: '#ecfeff',
-            colorOuter: '#22d3ee',
-            life: 160,
-            maxLife: 160,
-          });
+          pushBoundedDropOldest(
+            sim.chainLightnings,
+            {
+              points: [
+                { x: hitX, y: hitY },
+                { x: tx, y: ty },
+              ],
+              colorCore: '#ecfeff',
+              colorOuter: '#22d3ee',
+              life: 160,
+              maxLife: 160,
+            },
+            MAX_CHAIN_LIGHTNINGS
+          );
           spawnParticles(tx, ty, '#22d3ee', 6, 2.8, 0.02, 'spark', '#ffffff');
           const nowZap = performance.now();
           if (nowZap - lastZapAtRef.current >= 60) {
@@ -8921,9 +9032,11 @@ export function HollowDungeonGame({
         });
       }
 
-      if (sim.hitStars.length < 24) {
-        sim.hitStars.push({ x: hitX, y: hitY, color: isCrit ? '#facc15' : weaponColor, life: 135, maxLife: 135 });
-      }
+      pushBoundedDropOldest(
+        sim.hitStars,
+        { x: hitX, y: hitY, color: isCrit ? '#facc15' : weaponColor, life: 135, maxLife: 135 },
+        MAX_HIT_STARS
+      );
       if (!quietHit || killed) {
         spawnRing(hitX, hitY, killed ? 52 : isCrit ? 38 : lightHit ? 18 : 28, isCrit ? '#facc15' : weaponColor, killed ? 310 : 195);
         if (isCrit) {
@@ -9421,10 +9534,9 @@ export function HollowDungeonGame({
         const scaledCoins = Math.max(1, Math.round(drop.coins * destrGoldMult));
         spawnRing(d.x, midY, 24, '#facc15', 200);
         for (let i = 0; i < scaledCoins; i++) {
-          if (sim.goldCoins.length >= 60) break;
           const a = -Math.PI * 0.25 - Math.random() * Math.PI * 0.5;
           const sp = 2.0 + Math.random() * 2.2;
-          sim.goldCoins.push({
+          pushGoldCoin(sim, {
             x: d.x + (Math.random() - 0.5) * 10,
             y: midY - 4,
             vx: Math.cos(a) * sp,
@@ -9679,7 +9791,11 @@ export function HollowDungeonGame({
           cleared += 1;
           lastX = pr.x;
           lastY = pr.y;
-          sim.hitStars.push({ x: pr.x, y: pr.y, color: '#ffffff', life: 115, maxLife: 115 });
+          pushBoundedDropOldest(
+            sim.hitStars,
+            { x: pr.x, y: pr.y, color: '#ffffff', life: 115, maxLife: 115 },
+            MAX_HIT_STARS
+          );
           spawnRing(pr.x, pr.y, canBatReflect ? 26 : 18, canBatReflect ? '#facc15' : slashColor, 185);
           spawnParticles(pr.x, pr.y, '#ffffff', 5, 2.8, 0.02);
           spawnParticles(pr.x, pr.y, pr.color || slashColor, 4, 2.4, 0.03);
@@ -10176,13 +10292,17 @@ export function HollowDungeonGame({
       const room: RoguelikeRoomDef = map.rooms[sim.roomId] ?? map.rooms[map.startRoomId];
       const prog = floorProgressRef.current;
 
-      const externalDialogPaused = hasExternalDialog();
-      if (externalDialogPaused) {
+      if (externalDialogOccluded) {
         clearAllInputsRef.current();
+        if (!pausedFrameRendered || lastPausedRoomId !== room.id) {
+          renderFrame(now);
+          pausedFrameRendered = true;
+          lastPausedRoomId = room.id;
+        }
+        return;
       }
 
       if (
-        externalDialogPaused ||
         showClassSelectRef.current ||
         showKeybindsRef.current ||
         editingTouchLayoutRef.current ||
@@ -10787,14 +10907,18 @@ export function HollowDungeonGame({
         sim.dashGhostsLeft = 2;
         sim.dashTrailCdMs = 52;
         if (moveRelic.hasDashBomb) {
-          sim.dashBombs.push({
-            x: dashOriginX,
-            y: dashOriginY,
-            fuseMs: 350,
-            maxFuseMs: 350,
-            radius: 78,
-            damage: Number((2.8 + floorMapRef.current.stage * 1.4).toFixed(1)),
-          });
+          pushBoundedDropOldest(
+            sim.dashBombs,
+            {
+              x: dashOriginX,
+              y: dashOriginY,
+              fuseMs: 350,
+              maxFuseMs: 350,
+              radius: 78,
+              damage: Number((2.8 + floorMapRef.current.stage * 1.4).toFixed(1)),
+            },
+            MAX_DASH_BOMBS
+          );
           spawnParticles(dashOriginX, dashOriginY, '#facc15', 6, 2.2, 0.04, 'star', '#fef08a');
         }
         if (curQuirk.kind === 'broomHover' && !sim.grounded) {
@@ -11009,22 +11133,26 @@ export function HollowDungeonGame({
         if (!skipEnemies) {
           weaponSfx.playWeaponAttack(curWeapon, 0, { isPogo: true });
         }
-        sim.slashEffects.push({
-          x: sim.px,
-          y: sim.py + 8,
-          angle: Math.PI / 2,
-          colorCore: '#ffffff',
-          colorOuter: pogoColor,
-          rainbow: Boolean(curWeapon.rainbow),
-          radius: Math.max(42, Math.round(curWeapon.range * 0.65 * pogoRarityMult)),
-          life: 170,
-          maxLife: 170,
-          style: 'pogo',
-          flipDir: sim.swingDir,
-          weaponId: curWeapon.id,
-          weaponName: curWeapon.name,
-          slashMotif: getWeaponVfxProfile(curWeapon.id).slashMotif,
-        });
+        pushBoundedDropOldest(
+          sim.slashEffects,
+          {
+            x: sim.px,
+            y: sim.py + 8,
+            angle: Math.PI / 2,
+            colorCore: '#ffffff',
+            colorOuter: pogoColor,
+            rainbow: Boolean(curWeapon.rainbow),
+            radius: Math.max(42, Math.round(curWeapon.range * 0.65 * pogoRarityMult)),
+            life: 170,
+            maxLife: 170,
+            style: 'pogo',
+            flipDir: sim.swingDir,
+            weaponId: curWeapon.id,
+            weaponName: curWeapon.name,
+            slashMotif: getWeaponVfxProfile(curWeapon.id).slashMotif,
+          },
+          MAX_SLASH_EFFECTS
+        );
 
         let bounced = false;
         for (const sp of room.spikes) {
@@ -11185,15 +11313,19 @@ export function HollowDungeonGame({
               Math.round((curWeapon.cooldown || 200) * chainClassCdMult * chainWhipCdMult)
             );
             sim.weaponRecoilMs = 45;
-            sim.muzzleFlashes.push({
-              x: barrelX,
-              y: barrelY,
-              angle: aimAng,
-              color: curWeapon.colorOuter,
-              size: 10,
-              life: 75,
-              maxLife: 75,
-            });
+            pushBoundedDropOldest(
+              sim.muzzleFlashes,
+              {
+                x: barrelX,
+                y: barrelY,
+                angle: aimAng,
+                color: curWeapon.colorOuter,
+                size: 10,
+                life: 75,
+                maxLife: 75,
+              },
+              MAX_MUZZLE_FLASHES
+            );
             soundEngine.playLampSwitch(true);
             addShake(sim.cam, 1.4, 55);
             linkedEnemies.forEach((en, idx) => {
@@ -11209,13 +11341,17 @@ export function HollowDungeonGame({
             });
             // Leave brief crackling residual flash on quick taps
             if (!attackHeld) {
-              sim.chainLightnings.push({
-                points: pts,
-                colorCore: curWeapon.colorCore,
-                colorOuter: curWeapon.colorOuter,
-                life: 140,
-                maxLife: 140,
-              });
+              pushBoundedDropOldest(
+                sim.chainLightnings,
+                {
+                  points: pts,
+                  colorCore: curWeapon.colorCore,
+                  colorOuter: curWeapon.colorOuter,
+                  life: 140,
+                  maxLife: 140,
+                },
+                MAX_CHAIN_LIGHTNINGS
+              );
             }
           }
         } else {
@@ -11265,16 +11401,20 @@ export function HollowDungeonGame({
             );
             if (hitsSecretWall || hitsProp) {
               damageDestructiblesAlongSegment(barrelX, barrelY, zapEndX, zapEndY, 18);
-              sim.chainLightnings.push({
-                points: [
-                  { x: barrelX, y: barrelY },
-                  { x: zapEndX, y: zapEndY },
-                ],
-                colorCore: curWeapon.colorCore,
-                colorOuter: curWeapon.colorOuter,
-                life: 130,
-                maxLife: 130,
-              });
+              pushBoundedDropOldest(
+                sim.chainLightnings,
+                {
+                  points: [
+                    { x: barrelX, y: barrelY },
+                    { x: zapEndX, y: zapEndY },
+                  ],
+                  colorCore: curWeapon.colorCore,
+                  colorOuter: curWeapon.colorOuter,
+                  life: 130,
+                  maxLife: 130,
+                },
+                MAX_CHAIN_LIGHTNINGS
+              );
             }
             if (sim.particles.length < 220) {
               const sa = Math.random() * Math.PI * 2;
@@ -11383,6 +11523,8 @@ export function HollowDungeonGame({
 
       if (shouldFireAttack) {
         sim.attackBufferMs = 0;
+        const spawnedProjs: SimPlayerProjectile[] = [];
+        const spawnedSlashes: WeaponSlashVfx[] = [];
         const aimAng = sim.aimAngle;
         const aimCos = Math.cos(aimAng);
         const aimSin = Math.sin(aimAng);
@@ -11469,7 +11611,7 @@ export function HollowDungeonGame({
               burn: curWeapon.burn,
               hitIds: new Set(),
               trail: [{ x: sim.px, y: sim.py - 18 }],
-            });
+            }, spawnedProjs);
           }
           const surgeMult = hasParrySurge ? 1.45 : 1;
 
@@ -11520,21 +11662,27 @@ export function HollowDungeonGame({
             );
             const endX = lungeStartX + dCos * dashReach;
             const endY = lungeStartY + dSin * dashReach;
-            sim.slashEffects.push({
-              x: lungeStartX + dCos * (dashReach * 0.45),
-              y: lungeStartY + dSin * (dashReach * 0.45),
-              angle: dashAng,
-              colorCore,
-              colorOuter,
-              rainbow,
-              radius: dashReach * 0.56,
-              life: 230,
-              maxLife: 230,
-              style: 'dashSlash',
-              flipDir: sim.swingDir,
-              weaponId: curWeapon.id,
-              weaponName: curWeapon.name,
-            });
+            spawnedSlashes.push(
+              pushBoundedDropOldest(
+                sim.slashEffects,
+                {
+                  x: lungeStartX + dCos * (dashReach * 0.45),
+                  y: lungeStartY + dSin * (dashReach * 0.45),
+                  angle: dashAng,
+                  colorCore,
+                  colorOuter,
+                  rainbow,
+                  radius: dashReach * 0.56,
+                  life: 230,
+                  maxLife: 230,
+                  style: 'dashSlash',
+                  flipDir: sim.swingDir,
+                  weaponId: curWeapon.id,
+                  weaponName: curWeapon.name,
+                },
+                MAX_SLASH_EFFECTS
+              )
+            );
             weaponSfx.playWeaponAttack(curWeapon, comboStep, { isDashSlash: true });
             addShake(sim.cam, 4.0, 125, dCos, dSin);
             // Visual slash & dash trail only — avoid spamming text on every dash-attack!
@@ -11676,22 +11824,28 @@ export function HollowDungeonGame({
               maxDuration: 0.56,
               sfx: false,
             });
-            sim.slashEffects.push({
-              x: sim.px,
-              y: sim.py - 18,
-              angle: -Math.PI / 2,
-              colorCore,
-              colorOuter,
-              rainbow,
-              radius: Math.max(54, Math.round(upRange * 0.75)),
-              life: 225,
-              maxLife: 225,
-              style: 'uppercut',
-              flipDir: sim.swingDir,
-              weaponId: curWeapon.id,
-              weaponName: curWeapon.name,
-              slashMotif: getWeaponVfxProfile(curWeapon.id).slashMotif,
-            });
+            spawnedSlashes.push(
+              pushBoundedDropOldest(
+                sim.slashEffects,
+                {
+                  x: sim.px,
+                  y: sim.py - 18,
+                  angle: -Math.PI / 2,
+                  colorCore,
+                  colorOuter,
+                  rainbow,
+                  radius: Math.max(54, Math.round(upRange * 0.75)),
+                  life: 225,
+                  maxLife: 225,
+                  style: 'uppercut',
+                  flipDir: sim.swingDir,
+                  weaponId: curWeapon.id,
+                  weaponName: curWeapon.name,
+                  slashMotif: getWeaponVfxProfile(curWeapon.id).slashMotif,
+                },
+                MAX_SLASH_EFFECTS
+              )
+            );
             // Visual rising-slash arc only — keep player clearly visible!
             const upDmg = Math.round(dmg * 1.28 * surgeMult * 10) / 10;
             for (const en of sim.enemies) {
@@ -11799,7 +11953,7 @@ export function HollowDungeonGame({
                   gravity: 0,
                   hitIds: new Set(),
                   trail: [],
-                });
+                }, spawnedProjs);
               }
             }
           } else if (style === 'spear' && comboStep === 2) {
@@ -11859,23 +12013,29 @@ export function HollowDungeonGame({
           ) / 10;
 
           // Unified single-style wide sweeping slash VFX (always preserve our epic rarity-scaled slashEffects, never double-stack small pixelfx arcs!)
-          sim.slashEffects.push({
-            x: sim.px,
-            y: sim.py - 18,
-            angle: slashAngle,
-            colorCore: isFinisher ? '#fef08a' : colorCore,
-            colorOuter,
-            rainbow,
-            radius: Math.max(isFinisher ? 42 : 36, totalRange * (isFinisher ? 0.78 : 0.72)),
-            life: isFinisher ? 235 : 180,
-            maxLife: isFinisher ? 235 : 180,
-            style,
-            comboStep,
-            flipDir: sim.swingDir,
-            weaponId: curWeapon.id,
-            weaponName: curWeapon.name,
-            slashMotif: getWeaponVfxProfile(curWeapon.id).slashMotif,
-          });
+          spawnedSlashes.push(
+            pushBoundedDropOldest(
+              sim.slashEffects,
+              {
+                x: sim.px,
+                y: sim.py - 18,
+                angle: slashAngle,
+                colorCore: isFinisher ? '#fef08a' : colorCore,
+                colorOuter,
+                rainbow,
+                radius: Math.max(isFinisher ? 42 : 36, totalRange * (isFinisher ? 0.78 : 0.72)),
+                life: isFinisher ? 235 : 180,
+                maxLife: isFinisher ? 235 : 180,
+                style,
+                comboStep,
+                flipDir: sim.swingDir,
+                weaponId: curWeapon.id,
+                weaponName: curWeapon.name,
+                slashMotif: getWeaponVfxProfile(curWeapon.id).slashMotif,
+              },
+              MAX_SLASH_EFFECTS
+            )
+          );
 
           if (isSpinMove) {
             spawnParticles(sim.px, sim.py - 18, colorCore, 8, 3.0, 0.01);
@@ -12077,8 +12237,6 @@ export function HollowDungeonGame({
         const safeMuzzle = getSafeMuzzle(handOriginX, handOriginY, aimCos, aimSin, 12, room);
         const barrelX = safeMuzzle.x;
         const barrelY = safeMuzzle.y;
-        const projStartIdx = sim.projectiles.length;
-        const slashStartIdx = sim.slashEffects.length;
         const wVfx = getWeaponVfxProfile(curWeapon.id);
 
         // ---------- WARRIOR BEHAVIORS ----------
@@ -12130,7 +12288,7 @@ export function HollowDungeonGame({
               burn: curWeapon.burn,
               hitIds: new Set(),
               trail: [{ x: sim.px, y: sim.py - 18 }],
-            });
+            }, spawnedProjs);
           }
           const yoyoEffDmg = hasYoyoParrySurge ? Math.round(effDmg * 1.45 * 10) / 10 : effDmg;
           const yoyoCount = Math.max(1, curWeapon.projectileCount ?? 1);
@@ -12338,7 +12496,7 @@ export function HollowDungeonGame({
               homing: curWeapon.homing,
               hitIds: new Set(),
               trail: [{ x: handOriginX, y: handOriginY }],
-            });
+            }, spawnedProjs);
           }
         } else if (beh === 'meleeSlam') {
           const isThirdSlam = sim.meleeComboStep === 2;
@@ -12385,7 +12543,7 @@ export function HollowDungeonGame({
                 burn: curWeapon.burn,
                 hitIds: new Set(),
                 trail: [{ x: handOriginX, y: sim.py - 14 }],
-              });
+              }, spawnedProjs);
             }
           }
         } else if (beh === 'meleeWave') {
@@ -12417,7 +12575,7 @@ export function HollowDungeonGame({
               homing: curWeapon.homing,
               hitIds: new Set(),
               trail: [{ x: handOriginX, y: handOriginY }],
-            });
+            }, spawnedProjs);
           }
         } else if (beh === 'meleeBounceCat') {
           const bounceKind = resolveBounceVisualKind(curWeapon);
@@ -12429,19 +12587,23 @@ export function HollowDungeonGame({
           for (let i = 0; i < count; i++) {
             const ang = aimAng + (i - (count - 1) / 2) * 0.16;
             const loft = Math.abs(Math.sin(ang)) < 0.25 ? -1.1 : 0;
-            sim.meowCats.push({
-              x: barrelX,
-              y: barrelY,
-              vx: Math.cos(ang) * catSp,
-              vy: Math.sin(ang) * catSp + loft,
-              damage: effDmg,
-              bouncesLeft: curWeapon.bounces ?? 3,
-              life: 2500,
-              spin: 0,
-              bounceKind,
-              hitCooldowns: new Map(),
-              trail: [],
-            });
+            pushBoundedDropOldest(
+              sim.meowCats,
+              {
+                x: barrelX,
+                y: barrelY,
+                vx: Math.cos(ang) * catSp,
+                vy: Math.sin(ang) * catSp + loft,
+                damage: effDmg,
+                bouncesLeft: curWeapon.bounces ?? 3,
+                life: 2500,
+                spin: 0,
+                bounceKind,
+                hitCooldowns: new Map(),
+                trail: [],
+              },
+              MAX_MEOW_CATS
+            );
           }
         } else if (beh === 'meleeZenith') {
           performMeleeSlash(effDmg, curWeapon.colorOuter, curWeapon.colorCore, Boolean(curWeapon.rainbow));
@@ -12455,28 +12617,32 @@ export function HollowDungeonGame({
           const count = curWeapon.projectileCount ?? 3;
           for (let i = 0; i < count; i++) {
             const pal = ZENITH_BLADE_PALETTES[(sim.zenithIdx + i) % ZENITH_BLADE_PALETTES.length];
-            sim.zenithSwords.push({
-              facing: knockDir,
-              aimAngle: aimAng,
-              rx: cursorDist + (i - 1) * 18,
-              ry: 40 + i * 14,
-              tilt: (i - 1) * 0.22,
-              dirSign: i % 2 === 0 ? -1 : 1,
-              elapsed: 0,
-              duration: 440 + i * 55,
-              damage: effDmg,
-              x: sim.px,
-              y: sim.py - 18,
-              angle: aimAng,
-              colorOuter: pal.outer,
-              colorBlade: pal.blade,
-              colorCore: pal.core,
-              colorHilt: pal.hilt,
-              zenithTheme,
-              variantIdx: sim.zenithIdx + i,
-              hitCooldowns: new Map(),
-              trail: [],
-            });
+            pushBoundedDropOldest(
+              sim.zenithSwords,
+              {
+                facing: knockDir,
+                aimAngle: aimAng,
+                rx: cursorDist + (i - 1) * 18,
+                ry: 40 + i * 14,
+                tilt: (i - 1) * 0.22,
+                dirSign: i % 2 === 0 ? -1 : 1,
+                elapsed: 0,
+                duration: 440 + i * 55,
+                damage: effDmg,
+                x: sim.px,
+                y: sim.py - 18,
+                angle: aimAng,
+                colorOuter: pal.outer,
+                colorBlade: pal.blade,
+                colorCore: pal.core,
+                colorHilt: pal.hilt,
+                zenithTheme,
+                variantIdx: sim.zenithIdx + i,
+                hitCooldowns: new Map(),
+                trail: [],
+              },
+              MAX_ZENITH_SWORDS
+            );
           }
           sim.zenithIdx = (sim.zenithIdx + count) % 30;
         }
@@ -12499,15 +12665,19 @@ export function HollowDungeonGame({
               // Full-charge bow ring & SFX only — no text spam!
             }
           }
-          sim.muzzleFlashes.push({
-            x: barrelX,
-            y: barrelY,
-            angle: aimAng,
-            color: bowChargeT >= 0.85 ? '#fef08a' : curWeapon.colorOuter,
-            size: Math.round((beh === 'rangedRail' ? 13 : 8) * (1 + bowChargeT * 0.85)),
-            life: 75 + Math.round(bowChargeT * 45),
-            maxLife: 75 + Math.round(bowChargeT * 45),
-          });
+          pushBoundedDropOldest(
+            sim.muzzleFlashes,
+            {
+              x: barrelX,
+              y: barrelY,
+              angle: aimAng,
+              color: bowChargeT >= 0.85 ? '#fef08a' : curWeapon.colorOuter,
+              size: Math.round((beh === 'rangedRail' ? 13 : 8) * (1 + bowChargeT * 0.85)),
+              life: 75 + Math.round(bowChargeT * 45),
+              maxLife: 75 + Math.round(bowChargeT * 45),
+            },
+            MAX_MUZZLE_FLASHES
+          );
           const count = curWeapon.projectileCount ?? 1;
           const spread = curWeapon.spreadAngle ?? 0.08;
           const baseSp = toFrameSpeed(
@@ -12562,21 +12732,25 @@ export function HollowDungeonGame({
               homing: curWeapon.homing,
               hitIds: new Set(),
               trail: [{ x: handOriginX, y: handOriginY }],
-            });
+            }, spawnedProjs);
           }
         } else if (beh === 'rangedSpread') {
           sim.weaponRecoilMs = 110;
           weaponSfx.playWeaponAttack(curWeapon, 0, { chargeRatio: bowChargeT });
           addShake(sim.cam, 2.5 + bowChargeT * 1.5, 85, -aimCos, -aimSin);
-          sim.muzzleFlashes.push({
-            x: barrelX,
-            y: barrelY,
-            angle: aimAng,
-            color: bowChargeT >= 0.85 ? '#fef08a' : curWeapon.colorOuter,
-            size: Math.round(11 * (1 + bowChargeT * 0.7)),
-            life: 75,
-            maxLife: 75,
-          });
+          pushBoundedDropOldest(
+            sim.muzzleFlashes,
+            {
+              x: barrelX,
+              y: barrelY,
+              angle: aimAng,
+              color: bowChargeT >= 0.85 ? '#fef08a' : curWeapon.colorOuter,
+              size: Math.round(11 * (1 + bowChargeT * 0.7)),
+              life: 75,
+              maxLife: 75,
+            },
+            MAX_MUZZLE_FLASHES
+          );
           const count = (curWeapon.projectileCount ?? 4) + (bowChargeT >= 0.88 ? 2 : 0);
           const spread = (curWeapon.spreadAngle ?? 0.11) * (1 - bowChargeT * 0.25);
           const sp = toFrameSpeed(curWeapon.projectileSpeed, 9.2) * bowSpeedMult;
@@ -12607,7 +12781,7 @@ export function HollowDungeonGame({
               homing: curWeapon.homing,
               hitIds: new Set(),
               trail: [{ x: handOriginX, y: handOriginY }],
-            });
+            }, spawnedProjs);
           }
         } else if (beh === 'rangedRapid') {
           sim.gatlingIdx += 1;
@@ -12646,16 +12820,20 @@ export function HollowDungeonGame({
               homing: curWeapon.homing,
               hitIds: new Set(),
               trail: [{ x: handOriginX, y: handOriginY }],
-            });
-            sim.muzzleFlashes.push({
-              x: mx,
-              y: my,
-              angle: ang,
-              color: el ? el.outer : curWeapon.colorOuter,
-              size: 8,
-              life: 58,
-              maxLife: 58,
-            });
+            }, spawnedProjs);
+            pushBoundedDropOldest(
+              sim.muzzleFlashes,
+              {
+                x: mx,
+                y: my,
+                angle: ang,
+                color: el ? el.outer : curWeapon.colorOuter,
+                size: 8,
+                life: 58,
+                maxLife: 58,
+              },
+              MAX_MUZZLE_FLASHES
+            );
           }
           addShake(sim.cam, 1.1, 38, -aimCos, -aimSin);
         } else if (beh === 'rangedLaser' || beh === 'mageMultiLaser') {
@@ -12726,15 +12904,19 @@ export function HollowDungeonGame({
             }
             spawnRing(hit.x2, hit.y2, Math.round(30 * laserWidthBoost), curWeapon.colorOuter, 200);
           }
-          sim.muzzleFlashes.push({
-            x: barrelX,
-            y: barrelY,
-            angle: aimAng,
-            color: curWeapon.colorOuter,
-            size: Math.round(15 * (1 + laserChargeT * 0.7)),
-            life: 120,
-            maxLife: 120,
-          });
+          pushBoundedDropOldest(
+            sim.muzzleFlashes,
+            {
+              x: barrelX,
+              y: barrelY,
+              angle: aimAng,
+              color: curWeapon.colorOuter,
+              size: Math.round(15 * (1 + laserChargeT * 0.7)),
+              life: 120,
+              maxLife: 120,
+            },
+            MAX_MUZZLE_FLASHES
+          );
         }
         // ---------- MAGE BEHAVIORS (ALL SUPPORT HOLD-TO-CHARGE!) ----------
         else if (
@@ -12752,15 +12934,19 @@ export function HollowDungeonGame({
             spawnRing(barrelX, barrelY, 38, curWeapon.colorOuter, 220);
             // Full-charge orb burst ring & SFX only — no text spam!
           }
-          sim.muzzleFlashes.push({
-            x: barrelX,
-            y: barrelY,
-            angle: aimAng,
-            color: mageChargeT >= 0.85 ? '#fef08a' : curWeapon.colorOuter,
-            size: Math.round((beh === 'mageFan' ? 11 : 9) * (1 + mageChargeT * 0.85)),
-            life: 85 + Math.round(mageChargeT * 45),
-            maxLife: 85 + Math.round(mageChargeT * 45),
-          });
+          pushBoundedDropOldest(
+            sim.muzzleFlashes,
+            {
+              x: barrelX,
+              y: barrelY,
+              angle: aimAng,
+              color: mageChargeT >= 0.85 ? '#fef08a' : curWeapon.colorOuter,
+              size: Math.round((beh === 'mageFan' ? 11 : 9) * (1 + mageChargeT * 0.85)),
+              life: 85 + Math.round(mageChargeT * 45),
+              maxLife: 85 + Math.round(mageChargeT * 45),
+            },
+            MAX_MUZZLE_FLASHES
+          );
           spawnParticles(barrelX, barrelY, curWeapon.colorCore, 4 + Math.round(mageChargeT * 8), 1.8 + mageChargeT * 1.4, 0);
           const count =
             curWeapon.projectileCount ?? (beh === 'mageFan' ? 3 : beh === 'mageBounce' ? 1 : 1);
@@ -12805,7 +12991,7 @@ export function HollowDungeonGame({
                 : undefined,
               hitIds: new Set(),
               trail: [{ x: handOriginX, y: handOriginY }],
-            });
+            }, spawnedProjs);
           }
         } else if (beh === 'mageMeteor') {
           sim.weaponRecoilMs = 85;
@@ -12816,15 +13002,19 @@ export function HollowDungeonGame({
             addShake(sim.cam, 4.2, 130);
             // Full-charge meteor shake & SFX only — no text spam!
           }
-          sim.muzzleFlashes.push({
-            x: barrelX,
-            y: barrelY,
-            angle: -Math.PI / 2,
-            color: curWeapon.colorOuter,
-            size: Math.round(12 * (1 + mageChargeT * 0.7)),
-            life: 100,
-            maxLife: 100,
-          });
+          pushBoundedDropOldest(
+            sim.muzzleFlashes,
+            {
+              x: barrelX,
+              y: barrelY,
+              angle: -Math.PI / 2,
+              color: curWeapon.colorOuter,
+              size: Math.round(12 * (1 + mageChargeT * 0.7)),
+              life: 100,
+              maxLife: 100,
+            },
+            MAX_MUZZLE_FLASHES
+          );
           spawnRing(barrelX, barrelY, Math.round(22 * (1 + mageChargeT * 0.9)), curWeapon.colorOuter, 180);
           const tx0 = sim.mouseActive ? sim.mouseWorldX : sim.px + sim.facing * 140;
           const ty0 = sim.mouseActive ? sim.mouseWorldY : sim.py - 12;
@@ -12850,25 +13040,29 @@ export function HollowDungeonGame({
                 : curWeapon.id === 'cometKitsuneStaff'
                 ? 'kitsuneComet'
                 : 'star');
-            sim.fallingStars.push({
-              x: startX,
-              y: startY,
-              vx: ((tx - startX) / dist) * starSp,
-              vy: ((ty - startY) / dist) * starSp,
-              targetY: ty,
-              damage: meteorDmg,
-              life: 2100,
-              spin: i * 1.4,
-              visualScale: mageChargeT > 0.05 ? 1 + mageChargeT * 1.05 : 1,
-              explosionRadius: Math.round((curWeapon.explosionRadius ?? 52) * (1 + mageChargeT * 0.95)),
-              colorCore: curWeapon.colorCore,
-              colorOuter: curWeapon.colorOuter,
-              rainbow: curWeapon.rainbow,
-              burn: curWeapon.burn,
-              meteorStyle,
-              meteorTheme: resolveMeteorVisualTheme(curWeapon),
-              trail: [],
-            });
+            pushBoundedDropOldest(
+              sim.fallingStars,
+              {
+                x: startX,
+                y: startY,
+                vx: ((tx - startX) / dist) * starSp,
+                vy: ((ty - startY) / dist) * starSp,
+                targetY: ty,
+                damage: meteorDmg,
+                life: 2100,
+                spin: i * 1.4,
+                visualScale: mageChargeT > 0.05 ? 1 + mageChargeT * 1.05 : 1,
+                explosionRadius: Math.round((curWeapon.explosionRadius ?? 52) * (1 + mageChargeT * 0.95)),
+                colorCore: curWeapon.colorCore,
+                colorOuter: curWeapon.colorOuter,
+                rainbow: curWeapon.rainbow,
+                burn: curWeapon.burn,
+                meteorStyle,
+                meteorTheme: resolveMeteorVisualTheme(curWeapon),
+                trail: [],
+              },
+              MAX_FALLING_STARS
+            );
           }
         } else if (beh === 'mageBlackHole') {
           sim.weaponRecoilMs = 110;
@@ -12879,15 +13073,19 @@ export function HollowDungeonGame({
             addShake(sim.cam, 4.4, 140);
             // Full-charge singularity shake & SFX only — no text spam!
           }
-          sim.muzzleFlashes.push({
-            x: barrelX,
-            y: barrelY,
-            angle: aimAng,
-            color: curWeapon.colorOuter,
-            size: Math.round(13 * (1 + mageChargeT * 0.75)),
-            life: 105,
-            maxLife: 105,
-          });
+          pushBoundedDropOldest(
+            sim.muzzleFlashes,
+            {
+              x: barrelX,
+              y: barrelY,
+              angle: aimAng,
+              color: curWeapon.colorOuter,
+              size: Math.round(13 * (1 + mageChargeT * 0.75)),
+              life: 105,
+              maxLife: 105,
+            },
+            MAX_MUZZLE_FLASHES
+          );
           const bhSp = toFrameSpeed(curWeapon.projectileSpeed, 4.6) * (1 + mageChargeT * 0.25);
           pixelFxRef.current.spawn('dark_explosion', barrelX, barrelY, {
             scale: 0.44 + mageChargeT * 0.12,
@@ -12896,22 +13094,26 @@ export function HollowDungeonGame({
             maxDuration: 0.55,
             sfx: false,
           });
-          sim.blackHoles.push({
-            x: barrelX,
-            y: barrelY,
-            vx: aimCos * bhSp,
-            vy: aimSin * bhSp,
-            radius: Math.round((curWeapon.explosionRadius ?? 38) * (1 + mageChargeT * 0.9)),
-            damage: Math.round(effDmg * mageDmgMult * 10) / 10,
-            tickCdMs: 0,
-            life: Math.round(2800 * (1 + mageChargeT * 0.45)),
-            maxLife: Math.round(2800 * (1 + mageChargeT * 0.45)),
-            spin: 0,
-            colorCore: curWeapon.colorCore,
-            colorOuter: curWeapon.colorOuter,
-            rainbow: curWeapon.rainbow,
-            blackHoleTheme: resolveBlackHoleTheme(curWeapon),
-          });
+          pushBoundedDropOldest(
+            sim.blackHoles,
+            {
+              x: barrelX,
+              y: barrelY,
+              vx: aimCos * bhSp,
+              vy: aimSin * bhSp,
+              radius: Math.round((curWeapon.explosionRadius ?? 38) * (1 + mageChargeT * 0.9)),
+              damage: Math.round(effDmg * mageDmgMult * 10) / 10,
+              tickCdMs: 0,
+              life: Math.round(2800 * (1 + mageChargeT * 0.45)),
+              maxLife: Math.round(2800 * (1 + mageChargeT * 0.45)),
+              spin: 0,
+              colorCore: curWeapon.colorCore,
+              colorOuter: curWeapon.colorOuter,
+              rainbow: curWeapon.rainbow,
+              blackHoleTheme: resolveBlackHoleTheme(curWeapon),
+            },
+            MAX_BLACK_HOLES
+          );
         }
         // ---------- SUMMONER WHIPS (9 TERRARIA-INSPIRED MELEE WHIPS!) ----------
         else if (beh === 'summonWhip') {
@@ -13229,15 +13431,15 @@ export function HollowDungeonGame({
 
         // ---- APPLY BESPOKE PER-WEAPON SIGNATURE VFX (ALL 117 WEAPONS!) ----
         if (wVfx.slashMotif) {
-          for (let si = slashStartIdx; si < sim.slashEffects.length; si++) {
-            if (!sim.slashEffects[si].slashMotif) {
-              sim.slashEffects[si].slashMotif = wVfx.slashMotif;
+          for (let si = 0; si < spawnedSlashes.length; si++) {
+            if (!spawnedSlashes[si].slashMotif) {
+              spawnedSlashes[si].slashMotif = wVfx.slashMotif;
             }
           }
         }
-        const newlySpawnedProjs = sim.projectiles.length - projStartIdx;
+        const newlySpawnedProjs = spawnedProjs.length;
         for (let pi = 0; pi < newlySpawnedProjs; pi++) {
-          const np = sim.projectiles[projStartIdx + pi];
+          const np = spawnedProjs[pi];
           stampProjectileVfx(np, curWeapon, pi, newlySpawnedProjs);
           // Layer-A Bullet Magnetism: Launch Aim-Snap Cone (±8.9°, 360px) softly bends near-miss shots onto enemies!
           const npSpd = Math.hypot(np.vx, np.vy);
@@ -14271,20 +14473,24 @@ export function HollowDungeonGame({
           maxDuration: 0.62,
           sfx: false,
         });
-        sim.slashEffects.push({
-          x: sim.px,
-          y: sim.py - 14,
-          angle: Math.PI / 2,
-          colorCore: slamCore,
-          colorOuter: slamCol,
-          rainbow: sim.diveSlamRainbow,
-          radius: Math.round(slamRadius * 0.82),
-          life: 270,
-          maxLife: 270,
-          style: 'diveSlam',
-          weaponId: diveWeapon.id,
-          weaponName: diveWeapon.name,
-        });
+        pushBoundedDropOldest(
+          sim.slashEffects,
+          {
+            x: sim.px,
+            y: sim.py - 14,
+            angle: Math.PI / 2,
+            colorCore: slamCore,
+            colorOuter: slamCol,
+            rainbow: sim.diveSlamRainbow,
+            radius: Math.round(slamRadius * 0.82),
+            life: 270,
+            maxLife: 270,
+            style: 'diveSlam',
+            weaponId: diveWeapon.id,
+            weaponName: diveWeapon.name,
+          },
+          MAX_SLASH_EFFECTS
+        );
         spawnRing(sim.px, sim.py - 6, slamRadius, slamCol, 280);
         spawnParticles(sim.px, sim.py - 4, slamCol, 18, 4.6, 0.12);
         spawnParticles(sim.px, sim.py - 4, '#ffffff', 10, 3.6, 0.08);
@@ -14507,13 +14713,17 @@ export function HollowDungeonGame({
             }
           }
           if (pts.length > 1) {
-            sim.chainLightnings.push({
-              points: pts,
-              colorCore: '#f5d0fe',
-              colorOuter: '#9333ea',
-              life: 185,
-              maxLife: 185,
-            });
+            pushBoundedDropOldest(
+              sim.chainLightnings,
+              {
+                points: pts,
+                colorCore: '#f5d0fe',
+                colorOuter: '#9333ea',
+                life: 185,
+                maxLife: 185,
+              },
+              MAX_CHAIN_LIGHTNINGS
+            );
           }
           spawnRing(en.x, en.y - en.h / 2, 44, '#a855f7', 220);
         }
@@ -15126,13 +15336,17 @@ export function HollowDungeonGame({
                 }
               }
               if (pts.length > 1) {
-                sim.chainLightnings.push({
-                  points: pts,
-                  colorCore: '#f5d0fe',
-                  colorOuter: '#9333ea',
-                  life: 185,
-                  maxLife: 185,
-                });
+                pushBoundedDropOldest(
+                  sim.chainLightnings,
+                  {
+                    points: pts,
+                    colorCore: '#f5d0fe',
+                    colorOuter: '#9333ea',
+                    life: 185,
+                    maxLife: 185,
+                  },
+                  MAX_CHAIN_LIGHTNINGS
+                );
               }
               spawnRing(en.x, en.y - en.h / 2, 44, '#a855f7', 220);
             }
@@ -16049,6 +16263,23 @@ export function HollowDungeonGame({
             const escMeta = getEnemySpawnMetadata(escortKind, map.stage, false);
             const clampX = Math.max(56, Math.min(room.width - 56, sx));
             const spawnY = escMeta.grounded ? room.height - 48 : Math.max(96, Math.min(sy, room.height - 96));
+            let escHp = Math.max(6, Math.round(escMeta.hp * 0.58));
+            const isEndlessArmored =
+              endlessTowerRef.current.active && endlessTowerRef.current.affixId === 'armored';
+            if (endlessTowerRef.current.active) {
+              const endlessFloor = Math.max(1, endlessTowerRef.current.floor);
+              const floorHpScale = 1 + (endlessFloor - 1) * 0.22;
+              const affixHpScale = isEndlessArmored ? 1.25 : 1;
+              // getEnemySpawnMetadata evaluates computeEnemyHp at floorDepth = stage === 1 ? 2 : stage === 2 ? 7 : 12 (sub = 0.25)
+              const metaStageSubNorm =
+                map.stage === 1
+                  ? 1.0 + 0.25 * 0.45
+                  : map.stage === 2
+                  ? 2.1 + 0.25 * 0.9
+                  : 3.9 + 0.25 * 1.5;
+              const baseNormalizedHp = escMeta.hp / metaStageSubNorm;
+              escHp = Math.max(6, Math.round(baseNormalizedHp * floorHpScale * affixHpScale * 0.58));
+            }
             const escEnemy: ActiveEnemy = {
               id: `boss_esc_${nextEntityUid++}`,
               kind: escMeta.kind,
@@ -16060,8 +16291,9 @@ export function HollowDungeonGame({
               vy: 0,
               w: escMeta.w,
               h: escMeta.h,
-              hp: Math.max(6, Math.round(escMeta.hp * 0.58)),
-              maxHp: Math.max(6, Math.round(escMeta.hp * 0.58)),
+              hp: escHp,
+              maxHp: escHp,
+              isElite: isEndlessArmored ? true : undefined,
               patrolMin: Math.max(48, clampX - 180),
               patrolMax: Math.min(room.width - 48, clampX + 180),
               homeFloorY: spawnY,
@@ -17369,16 +17601,20 @@ export function HollowDungeonGame({
             merc.swingMs = 160;
             merc.facing = mTarget.x >= merc.x ? 1 : -1;
             const mercDmg = Math.round((3.4 + map.stage * 2.4) * 10) / 10;
-            sim.slashEffects.push({
-              x: merc.x,
-              y: merc.y - 16,
-              angle: merc.facing === 1 ? 0 : Math.PI,
-              colorCore: '#fef08a',
-              colorOuter: '#38bdf8',
-              radius: 34,
-              life: 140,
-              maxLife: 140,
-            });
+            pushBoundedDropOldest(
+              sim.slashEffects,
+              {
+                x: merc.x,
+                y: merc.y - 16,
+                angle: merc.facing === 1 ? 0 : Math.PI,
+                colorCore: '#fef08a',
+                colorOuter: '#38bdf8',
+                radius: 34,
+                life: 140,
+                maxLife: 140,
+              },
+              MAX_SLASH_EFFECTS
+            );
             damageEnemy(mTarget, mercDmg, '#38bdf8', merc.facing, false, {
               lightHit: true,
               knockScale: 0.65,
@@ -17561,13 +17797,16 @@ export function HollowDungeonGame({
       const hdBiomeActive = hasHdBiomeBackdrop(map.biome.backdropStyle);
       drawBiomeParallaxBackdrop(ctx, map.biome, camX, camY, now, bossAuraCol);
       ctx.save();
-      ctx.fillStyle = trainingModeRef.current
-        ? 'rgba(7, 18, 24, 0.14)'
-        : hdBiomeActive
-          ? 'rgba(7, 10, 20, 0.16)'
-          : 'rgba(7, 10, 20, 0.48)';
-      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-      ctx.restore();
+      try {
+        ctx.fillStyle = trainingModeRef.current
+          ? 'rgba(7, 18, 24, 0.14)'
+          : hdBiomeActive
+            ? 'rgba(7, 10, 20, 0.16)'
+            : 'rgba(7, 10, 20, 0.48)';
+        ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+      } finally {
+        ctx.restore();
+      }
 
       const rcEntry = sim.clearChestsByRoom[room.id];
       ctx.save();
@@ -19167,35 +19406,41 @@ export function HollowDungeonGame({
           const distMeters = Math.max(1, Math.round(Math.hypot(ch.x - sim.px, ch.y - sim.py) / 16));
 
           ctx.save();
-          ctx.globalAlpha = pulse;
-          // Rarity-tinted directional chevron triangle
-          ctx.save();
-          ctx.translate(ix + Math.cos(ang) * 18, iy + Math.sin(ang) * 18);
-          ctx.rotate(ang);
-          ctx.fillStyle = chPal.pillBorder;
-          ctx.strokeStyle = '#09080f';
-          ctx.lineWidth = 1.6;
-          ctx.beginPath();
-          ctx.moveTo(8, 0);
-          ctx.lineTo(-4, -6);
-          ctx.lineTo(-2, 0);
-          ctx.lineTo(-4, 6);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
-          ctx.restore();
+          try {
+            ctx.globalAlpha = pulse;
+            // Rarity-tinted directional chevron triangle
+            ctx.save();
+            try {
+              ctx.translate(ix + Math.cos(ang) * 18, iy + Math.sin(ang) * 18);
+              ctx.rotate(ang);
+              ctx.fillStyle = chPal.pillBorder;
+              ctx.strokeStyle = '#09080f';
+              ctx.lineWidth = 1.6;
+              ctx.beginPath();
+              ctx.moveTo(8, 0);
+              ctx.lineTo(-4, -6);
+              ctx.lineTo(-2, 0);
+              ctx.lineTo(-4, 6);
+              ctx.closePath();
+              ctx.fill();
+              ctx.stroke();
+            } finally {
+              ctx.restore();
+            }
 
-          // Compact rarity-tinted chest pill
-          bevelRect(ctx, ix - 22, iy - 10, 44, 20, chPal.bodyShade, chPal.pillBorder);
-          // Mini pixel chest icon inside pill
-          rect(ctx, ix - 17, iy - 4, 9, 8, chPal.body);
-          rect(ctx, ix - 17, iy - 4, 9, 3, chPal.lidHi);
-          rect(ctx, ix - 13, iy - 2, 2, 3, chPal.trimHi);
-          ctx.fillStyle = chPal.pillText;
-          ctx.font = 'bold 8px monospace';
-          ctx.textAlign = 'left';
-          ctx.fillText(`${distMeters}m`, ix - 5, iy + 3);
-          ctx.restore();
+            // Compact rarity-tinted chest pill
+            bevelRect(ctx, ix - 22, iy - 10, 44, 20, chPal.bodyShade, chPal.pillBorder);
+            // Mini pixel chest icon inside pill
+            rect(ctx, ix - 17, iy - 4, 9, 8, chPal.body);
+            rect(ctx, ix - 17, iy - 4, 9, 3, chPal.lidHi);
+            rect(ctx, ix - 13, iy - 2, 2, 3, chPal.trimHi);
+            ctx.fillStyle = chPal.pillText;
+            ctx.font = 'bold 8px monospace';
+            ctx.textAlign = 'left';
+            ctx.fillText(`${distMeters}m`, ix - 5, iy + 3);
+          } finally {
+            ctx.restore();
+          }
         } else if (
           rcEntry &&
           (ch.id === rcEntry.chest.id || ch.id === rcEntry.secondChest?.id)
@@ -19203,17 +19448,20 @@ export function HollowDungeonGame({
           // Gentle bobbing rarity-tinted beacon chevron right above the on-screen room-clear chest
           const bob = Math.sin(now * 0.009) * 4;
           ctx.save();
-          ctx.fillStyle = chPal.pillBorder;
-          ctx.strokeStyle = '#09080f';
-          ctx.lineWidth = 1.5;
-          ctx.beginPath();
-          ctx.moveTo(sx, sy - 22 + bob);
-          ctx.lineTo(sx - 6, sy - 31 + bob);
-          ctx.lineTo(sx + 6, sy - 31 + bob);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
-          ctx.restore();
+          try {
+            ctx.fillStyle = chPal.pillBorder;
+            ctx.strokeStyle = '#09080f';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(sx, sy - 22 + bob);
+            ctx.lineTo(sx - 6, sy - 31 + bob);
+            ctx.lineTo(sx + 6, sy - 31 + bob);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          } finally {
+            ctx.restore();
+          }
         }
       }
 
@@ -19240,13 +19488,16 @@ export function HollowDungeonGame({
         const pyS = Math.round(sim.py - camY);
         const bw = Math.round(32 * at);
         ctx.save();
-        ctx.fillStyle = '#38bdf8';
-        ctx.globalAlpha = 0.28 * at;
-        ctx.fillRect(pxS - bw, 0, bw * 2, pyS + 6);
-        ctx.fillStyle = '#ffffff';
-        ctx.globalAlpha = 0.65 * at;
-        ctx.fillRect(pxS - Math.max(2, Math.round(bw * 0.35)), 0, Math.max(4, Math.round(bw * 0.7)), pyS + 4);
-        ctx.restore();
+        try {
+          ctx.fillStyle = '#38bdf8';
+          ctx.globalAlpha = 0.28 * at;
+          ctx.fillRect(pxS - bw, 0, bw * 2, pyS + 6);
+          ctx.fillStyle = '#ffffff';
+          ctx.globalAlpha = 0.65 * at;
+          ctx.fillRect(pxS - Math.max(2, Math.round(bw * 0.35)), 0, Math.max(4, Math.round(bw * 0.7)), pyS + 4);
+        } finally {
+          ctx.restore();
+        }
       }
 
       // Subtle Hollow Knight camera peek sightline indicator when looking up / down!
@@ -19255,12 +19506,15 @@ export function HollowDungeonGame({
         const lookingUp = sim.cameraPeekOffsetY < 0;
         const pyInd = lookingUp ? 16 : VIEW_H - 12;
         ctx.save();
-        ctx.globalAlpha = 0.72 * peekFrac;
-        ctx.fillStyle = '#e0f2fe';
-        ctx.font = 'bold 10px "Microsoft YaHei", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(lookingUp ? '▲ 正在向上观察视野 ▲' : '▼ 正在向下观察视野 ▼', VIEW_W / 2, pyInd);
-        ctx.restore();
+        try {
+          ctx.globalAlpha = 0.72 * peekFrac;
+          ctx.fillStyle = '#e0f2fe';
+          ctx.font = 'bold 10px "Microsoft YaHei", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(lookingUp ? '▲ 正在向上观察视野 ▲' : '▼ 正在向下观察视野 ▼', VIEW_W / 2, pyInd);
+        } finally {
+          ctx.restore();
+        }
       }
 
       if (isCutsceneActive(sim.cam)) {
@@ -19292,6 +19546,7 @@ export function HollowDungeonGame({
         const pulse = (0.30 + 0.70 * beat) * flashMult;
 
         ctx.save();
+        try {
         // 4 concentric non-overlapping translucent crimson pixel border bands (total 28px max border depth)
         const bands: ReadonlyArray<{ inset: number; thick: number; alpha: number; color: string }> = [
           { inset: 0, thick: 4, alpha: 0.30 * pulse, color: '#be123c' },
@@ -19340,7 +19595,9 @@ export function HollowDungeonGame({
           ctx.fillRect(VIEW_W - arm, VIEW_H - 2, arm, 2);
           ctx.fillRect(VIEW_W - 2, VIEW_H - arm, 2, arm - 2);
         }
-        ctx.restore();
+        } finally {
+          ctx.restore();
+        }
       }
 
       // ---- BOSS PHASE II / III DRAMATIC PIXEL-RPG HORIZONTAL LETTERBOX SLASH CUT-IN (~1.8s, NON-BLOCKING!) ----
@@ -19357,6 +19614,7 @@ export function HollowDungeonGame({
         const alpha = Math.min(slideEase, exitProg);
 
         ctx.save();
+        try {
         ctx.imageSmoothingEnabled = false;
 
         // Subtle stepped screen-edge crimson/gold danger vignette pulse (first 1.1s, strictly respects reduceFlash)
@@ -19466,7 +19724,9 @@ export function HollowDungeonGame({
           ctx.fillText(subLine, centerX, bandY + 45);
         }
 
-        ctx.restore();
+        } finally {
+          ctx.restore();
+        }
       }
 
       // ---- COMBO MILESTONE PIXEL CALLOUT BANNER (10 / 25 / 50 / 100 HIT) ----
@@ -19485,6 +19745,7 @@ export function HollowDungeonGame({
         const cy = Math.round(bannerY + bannerH * 0.5 - (1 - outProg) * 6);
 
         ctx.save();
+        try {
         ctx.imageSmoothingEnabled = false;
         ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
         ctx.translate(cx, cy);
@@ -19517,7 +19778,9 @@ export function HollowDungeonGame({
         ctx.fillText(label, 1, 6);
         ctx.fillStyle = cc.secondaryHex;
         ctx.fillText(label, 0, 5);
-        ctx.restore();
+        } finally {
+          ctx.restore();
+        }
       }
 
       // ---- SECRET ROOM DISCOVERY CELEBRATION BANNER (Non-Blocking Pixel-RPG Plaque) ----
@@ -19538,6 +19801,7 @@ export function HollowDungeonGame({
         const cy = Math.round(bannerY + bannerH * 0.5 - (1 - outProg) * 7);
 
         ctx.save();
+        try {
         ctx.imageSmoothingEnabled = false;
         ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
         ctx.translate(cx, cy);
@@ -19596,7 +19860,9 @@ export function HollowDungeonGame({
         ctx.fillText(sb.subtitle, 1, 13);
         ctx.fillStyle = '#fde68a';
         ctx.fillText(sb.subtitle, 0, 12);
-        ctx.restore();
+        } finally {
+          ctx.restore();
+        }
       }
 
       // ---- RELIC SYNERGY ACTIVATION / TIER UPGRADE PIXEL BURST BANNER ----
@@ -19617,6 +19883,7 @@ export function HollowDungeonGame({
         const cy = Math.round(bannerY + bannerH * 0.5 - (1 - outProg) * 6);
 
         ctx.save();
+        try {
         ctx.imageSmoothingEnabled = false;
         ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
         ctx.translate(cx, cy);
@@ -19677,7 +19944,9 @@ export function HollowDungeonGame({
         ctx.fillText(synB.subtitle, 1, 12);
         ctx.fillStyle = '#e2e8f0';
         ctx.fillText(synB.subtitle, 0, 11);
-        ctx.restore();
+        } finally {
+          ctx.restore();
+        }
       }
 
       // ---- READABLE NORMAL-MODE DEATH BEAT (~760ms: Dark Crimson Frame Vignette + Lethal Source Banner) ----
@@ -19690,6 +19959,7 @@ export function HollowDungeonGame({
         const rf = reduceFlashRef.current;
 
         ctx.save();
+        try {
         ctx.imageSmoothingEnabled = false;
         // Dark crimson viewport wash + stepped edge vignette frame (zero shadowBlur!)
         ctx.fillStyle = rf ? `rgba(28, 8, 16, ${(0.44 * alpha).toFixed(3)})` : `rgba(38, 6, 16, ${(0.52 * alpha).toFixed(3)})`;
@@ -19733,7 +20003,9 @@ export function HollowDungeonGame({
         const barY = cardY + cardH - 12;
         rect(ctx, barX, barY, barW, 3, '#3b0a18');
         rect(ctx, barX, barY, Math.max(4, Math.round(barW * p)), 3, '#f87171');
-        ctx.restore();
+        } finally {
+          ctx.restore();
+        }
       }
 
       // ---- FAST & CINEMATIC PORTAL-WARP FLOOR TRANSITION OVERLAY (WebGL2 Universal-Transition-Shader + 2D Fallback) ----
@@ -19745,6 +20017,7 @@ export function HollowDungeonGame({
         const useWebglShader = webgl2EnabledRef.current && isWebGL2SurfaceActive(canvasRef.current);
 
         ctx.save();
+        try {
         if (ft.elapsedMs < ft.closeMs) {
           // Phase 1: Retro Pixel Shader Close (diamondGrid / pixelZigzag / pixelStar / pixelDissolve)!
           const p = Math.min(1, ft.elapsedMs / ft.closeMs);
@@ -19857,7 +20130,9 @@ export function HollowDungeonGame({
             ctx.stroke();
           }
         }
-        ctx.restore();
+        } finally {
+          ctx.restore();
+        }
       }
 
       if (
@@ -19883,6 +20158,40 @@ export function HollowDungeonGame({
       }
     };
 
+    const renderPausedSnapshot = () => {
+      if (disposed || isExitingRef.current) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
+      const sim = simRef.current;
+      const map = floorMapRef.current;
+      const room: RoguelikeRoomDef = map.rooms[sim.roomId] ?? map.rooms[map.startRoomId];
+      if (!pausedFrameRendered || lastPausedRoomId !== room.id) {
+        renderFrame(performance.now());
+        pausedFrameRendered = true;
+        lastPausedRoomId = room.id;
+      }
+    };
+
+    const onExternalDialogsChanged = () => {
+      if (disposed || isExitingRef.current) return;
+      const nextOccluded = hasExternalDialog();
+      if (nextOccluded === externalDialogOccluded) return;
+      externalDialogOccluded = nextOccluded;
+      if (externalDialogOccluded) {
+        if (raf) {
+          cancelAnimationFrame(raf);
+          raf = 0;
+          rafIdRef.current = 0;
+        }
+        clearAllInputsRef.current();
+        renderPausedSnapshot();
+      } else if (typeof document === 'undefined' || !document.hidden) {
+        lastTime = performance.now();
+        pausedFrameRendered = false;
+        scheduleNextFrame();
+      }
+    };
+    const unsubscribeExternalDialogs = subscribeVisibleDialogs(onExternalDialogsChanged);
+
     const onVisibilityChange = () => {
       if (disposed || isExitingRef.current) return;
       if (document.hidden) {
@@ -19893,6 +20202,12 @@ export function HollowDungeonGame({
         }
         clearAllInputsRef.current();
       } else {
+        externalDialogOccluded = hasExternalDialog();
+        if (externalDialogOccluded) {
+          clearAllInputsRef.current();
+          renderPausedSnapshot();
+          return;
+        }
         lastTime = performance.now();
         pausedFrameRendered = false;
         scheduleNextFrame();
@@ -19900,16 +20215,24 @@ export function HollowDungeonGame({
     };
     const onPausedResize = () => {
       pausedFrameRendered = false;
+      if (externalDialogOccluded) {
+        renderPausedSnapshot();
+      }
     };
     document.addEventListener('visibilitychange', onVisibilityChange);
     window.addEventListener('resize', onPausedResize, { passive: true });
     window.addEventListener('orientationchange', onPausedResize, { passive: true });
 
     if (typeof document === 'undefined' || !document.hidden) {
-      scheduleNextFrame();
+      if (externalDialogOccluded) {
+        renderPausedSnapshot();
+      } else {
+        scheduleNextFrame();
+      }
     }
     return () => {
       disposed = true;
+      unsubscribeExternalDialogs();
       document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('resize', onPausedResize);
       window.removeEventListener('orientationchange', onPausedResize);
@@ -19976,6 +20299,7 @@ export function HollowDungeonGame({
           data-webgl2-scene="action_combat"
           width={VIEW_W * 2}
           height={VIEW_H * 2}
+          onContextMenu={(e) => e.preventDefault()}
           onMouseEnter={(e) => {
             if (!showKeybindsRef.current && !editingTouchLayoutRef.current && !showClassSelectRef.current && !mapExpandedRef.current) {
               updateMouseCoords(e.clientX, e.clientY);
@@ -19985,6 +20309,14 @@ export function HollowDungeonGame({
             simRef.current.mouseActive = false;
           }}
           onMouseDown={(e) => {
+            if (
+              hasFreshExternalDialog() ||
+              menuOpenRef.current ||
+              popupRef.current !== null ||
+              victoryCertRef.current !== null
+            ) {
+              return;
+            }
             if (
               document.activeElement instanceof HTMLElement &&
               document.activeElement !== canvasRef.current

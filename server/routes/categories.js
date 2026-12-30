@@ -69,7 +69,10 @@ function getCategoryWithCounts(id) {
 }
 
 router.get('/', (req, res) => {
-  const showPrivate = isAdminRequest(req) && req.query.publicOnly !== '1';
+  const rawPublicOnly = Array.isArray(req.query.publicOnly)
+    ? req.query.publicOnly[0]
+    : req.query.publicOnly;
+  const showPrivate = isAdminRequest(req) && rawPublicOnly !== '1';
   const noteCond = showPrivate ? '1=1' : 'n.is_published = 1';
   const resCond = showPrivate
     ? 'r.is_inline_asset = 0'
@@ -118,26 +121,53 @@ router.put('/:id', requireAdmin, (req, res) => {
   if (!id) {
     return res.status(400).json({ error: '无效的分类编号' });
   }
-  const { name, description = '', sort_order = 0 } = req.body || {};
-  const validationError = validateCategoryFields(req.body);
-  if (validationError) {
-    return res.status(400).json({ error: validationError });
-  }
+  const body = req.body || {};
+  let updated;
+  db.exec('BEGIN IMMEDIATE');
   try {
+    const existing = db.prepare('SELECT * FROM categories WHERE id = ?').get(id);
+    if (!existing) {
+      db.exec('ROLLBACK');
+      return res.status(404).json({ error: '分类不存在' });
+    }
+
+    const name = body.name;
+    const description =
+      body.description !== undefined ? body.description : (existing.description ?? '');
+    const sort_order =
+      body.sort_order !== undefined ? body.sort_order : (existing.sort_order ?? 0);
+
+    const validationError = validateCategoryFields({
+      ...body,
+      name,
+      description,
+    });
+    if (validationError) {
+      db.exec('ROLLBACK');
+      return res.status(400).json({ error: validationError });
+    }
+
     const result = db
       .prepare('UPDATE categories SET name = ?, description = ?, sort_order = ? WHERE id = ?')
       .run(name.trim(), description.trim(), parseSafeSortOrder(sort_order), id);
     if (result.changes === 0) {
+      db.exec('ROLLBACK');
       return res.status(404).json({ error: '分类不存在' });
     }
-    const updated = getCategoryWithCounts(id);
-    return res.json(updated);
+    updated = getCategoryWithCounts(id);
+    db.exec('COMMIT');
   } catch (err) {
+    try {
+      db.exec('ROLLBACK');
+    } catch {
+      // Ignore rollback failure if transaction is already closed
+    }
     if (isUniqueConstraintError(err)) {
       return res.status(409).json({ error: '该分类名称已存在' });
     }
     throw err;
   }
+  return res.json(updated);
 });
 
 router.delete('/:id', requireAdmin, (req, res) => {

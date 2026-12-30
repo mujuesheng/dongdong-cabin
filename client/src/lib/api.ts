@@ -10,11 +10,11 @@ import type {
   TagItem,
 } from '../types';
 import { ApiError, parsePositiveNoteId } from './apiShared';
+import { EDITION } from './editionConfig';
 import { resolveStaticAssetUrl, STARTER_GUESTBOOK_ENTRIES, staticApi } from './staticApi';
 
 export { ApiError, parsePositiveNoteId, STARTER_GUESTBOOK_ENTRIES };
 
-const rawAppTarget = String(import.meta.env.VITE_APP_TARGET ?? '').trim().toLowerCase();
 const isNativeCapacitor =
   typeof window !== 'undefined' &&
   Boolean(
@@ -23,9 +23,7 @@ const isNativeCapacitor =
 
 export const IS_STATIC_MODE =
   import.meta.env.VITE_STATIC_MODE === 'true' ||
-  rawAppTarget === 'steam' ||
-  rawAppTarget === 'mobile-game' ||
-  rawAppTarget === 'mobile-study' ||
+  EDITION.target !== 'web' ||
   isNativeCapacitor;
 
 const BACKEND_OFFLINE_BREAKER_MS = 60_000;
@@ -163,7 +161,12 @@ async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
 
   if (!res.ok) {
     const errData = isJson
-      ? ((await res.json().catch(() => ({}))) as { error?: string })
+      ? ((await res.json().catch((parseErr) => {
+          if (isAbortError(parseErr) || options.signal?.aborted) {
+            throw parseErr;
+          }
+          return {};
+        })) as { error?: string })
       : {};
     throw new ApiError(errData.error || `请求失败 (${res.status})`, res.status, isJson);
   }
@@ -176,7 +179,10 @@ async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
   let data: unknown;
   try {
     data = await res.json();
-  } catch {
+  } catch (parseErr) {
+    if (isAbortError(parseErr) || options.signal?.aborted) {
+      throw parseErr;
+    }
     throw new ApiError('服务器返回了无效的 JSON 响应', res.status, false);
   }
   clearBackendOffline();
@@ -461,23 +467,27 @@ const serverApi = {
     }
     return liveFn();
   },
-  postGuestbook: (payload: CreateGuestbookPayload) =>
-    withStaticFallback(
-      () =>
-        request<GuestbookEntry>('/api/guestbook', {
-          method: 'POST',
-          body: JSON.stringify(payload),
-        }),
-      () => staticApi.postGuestbook(payload)
-    ),
-  likeGuestbook: (id: number) =>
-    withStaticFallback(
-      () =>
-        request<GuestbookEntry>(`/api/guestbook/${id}/like`, {
-          method: 'POST',
-        }),
-      () => staticApi.likeGuestbook(id)
-    ),
+  postGuestbook: (payload: CreateGuestbookPayload) => {
+    const liveFn = () =>
+      request<GuestbookEntry>('/api/guestbook', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+    if (!lastKnownAuthenticated) {
+      return withStaticFallback(liveFn, () => staticApi.postGuestbook(payload));
+    }
+    return liveFn();
+  },
+  likeGuestbook: (id: number) => {
+    const liveFn = () =>
+      request<GuestbookEntry>(`/api/guestbook/${id}/like`, {
+        method: 'POST',
+      });
+    if (!lastKnownAuthenticated) {
+      return withStaticFallback(liveFn, () => staticApi.likeGuestbook(id));
+    }
+    return liveFn();
+  },
   deleteGuestbook: (id: number) =>
     request<{ ok: boolean }>(`/api/guestbook/${id}`, {
       method: 'DELETE',

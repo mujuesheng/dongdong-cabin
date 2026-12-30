@@ -154,6 +154,9 @@ function fillBox(
   h: number,
   color: string
 ): void {
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(w) || !Number.isFinite(h)) {
+    return;
+  }
   const rw = Math.round(w);
   const rh = Math.round(h);
   if (rw <= 0 || rh <= 0) return;
@@ -170,6 +173,15 @@ function drawPixelBorder(
   color: string,
   thickness = 2
 ): void {
+  if (
+    !Number.isFinite(x) ||
+    !Number.isFinite(y) ||
+    !Number.isFinite(w) ||
+    !Number.isFinite(h) ||
+    !Number.isFinite(thickness)
+  ) {
+    return;
+  }
   const rx = Math.round(x);
   const ry = Math.round(y);
   const rw = Math.round(w);
@@ -191,6 +203,14 @@ function fillPixelEllipse(
   ry: number,
   color: string
 ): void {
+  if (
+    !Number.isFinite(cx) ||
+    !Number.isFinite(cy) ||
+    !Number.isFinite(rx) ||
+    !Number.isFinite(ry)
+  ) {
+    return;
+  }
   const irx = Math.round(rx);
   const iry = Math.round(ry);
   if (irx <= 0 || iry <= 0) return;
@@ -216,7 +236,19 @@ function safeDrawImage(
   dw: number,
   dh: number
 ): void {
-  if (!src || src.width <= 0 || src.height <= 0 || dw <= 0 || dh <= 0) return;
+  if (
+    !src ||
+    src.width <= 0 ||
+    src.height <= 0 ||
+    !Number.isFinite(dx) ||
+    !Number.isFinite(dy) ||
+    !Number.isFinite(dw) ||
+    !Number.isFinite(dh) ||
+    dw <= 0 ||
+    dh <= 0
+  ) {
+    return;
+  }
   ctx.drawImage(src, Math.round(dx), Math.round(dy), Math.round(dw), Math.round(dh));
 }
 
@@ -1128,6 +1160,14 @@ function drawHotspotMarkers(
   const pulse = reducedMotion ? 0.65 : 0.45 + 0.55 * Math.sin(state.timeSec * 5.2);
 
   for (const hs of state.hotspots) {
+    if (
+      !Number.isFinite(hs.x) ||
+      !Number.isFinite(hs.y) ||
+      !Number.isFinite(hs.w) ||
+      !Number.isFinite(hs.h)
+    ) {
+      continue;
+    }
     const rx = Math.round(hs.x - hs.w / 2);
     const ry = Math.round(hs.y - hs.h / 2);
     const isHovered = state.hoveredHotspotId === hs.id;
@@ -1233,10 +1273,10 @@ function drawCastAndPlayer(
 
   // Draw cast NPCs
   for (const actor of state.actors) {
-    if (!actor.visible) continue;
+    if (!actor.visible || !Number.isFinite(actor.x) || !Number.isFinite(actor.y)) continue;
     const drawX = Math.round(actor.x);
     const drawY = Math.round(actor.y);
-    const hop = Math.round(actor.hopOffset);
+    const hop = Number.isFinite(actor.hopOffset) ? Math.round(actor.hopOffset) : 0;
     const speakBounce =
       actor.speaking && !reducedMotion
         ? -Math.round(Math.abs(Math.sin(state.timeSec * 7.5)) * 2.5)
@@ -1819,13 +1859,43 @@ function drawCinemaHdLiveOverlays(
 
 export function renderMidnightCinemaRoom(
   ctx: CanvasRenderingContext2D,
-  state: CinemaRenderState
+  rawState: CinemaRenderState
 ): void {
-  if (ctx.canvas.width <= 0 || ctx.canvas.height <= 0) return;
+  if (
+    ctx.canvas &&
+    (!Number.isFinite(ctx.canvas.width) ||
+      !Number.isFinite(ctx.canvas.height) ||
+      ctx.canvas.width <= 0 ||
+      ctx.canvas.height <= 0)
+  ) {
+    return;
+  }
   if (!cinemaPreloaded) {
     cinemaPreloaded = true;
     preloadHdScenes(Object.values(CINEMA_HD_SCENE_IDS));
   }
+  const safeTimeSec = Number.isFinite(rawState.timeSec) ? rawState.timeSec : 0;
+  const safePlayerX = Number.isFinite(rawState.playerX) ? rawState.playerX : CINEMA_W / 2;
+  const safePlayerHopY = Number.isFinite(rawState.playerHopY) ? rawState.playerHopY : 0;
+  const safeWalkTargetX =
+    rawState.walkTargetX !== null && Number.isFinite(rawState.walkTargetX)
+      ? rawState.walkTargetX
+      : null;
+  const safeFinaleProgress = Number.isFinite(rawState.finaleProgress)
+    ? Math.max(0, Math.min(1, rawState.finaleProgress))
+    : 0;
+  const safeFilterFlashAlpha = Number.isFinite(rawState.filterFlashAlpha)
+    ? Math.max(0, Math.min(1, rawState.filterFlashAlpha))
+    : 0;
+  const state: CinemaRenderState = {
+    ...rawState,
+    timeSec: safeTimeSec,
+    playerX: safePlayerX,
+    playerHopY: safePlayerHopY,
+    walkTargetX: safeWalkTargetX,
+    finaleProgress: safeFinaleProgress,
+    filterFlashAlpha: safeFilterFlashAlpha,
+  };
   const reducedMotion = isPixelcoreReducedMotion();
   const pal = FILTER_PALETTES[state.filterId];
 

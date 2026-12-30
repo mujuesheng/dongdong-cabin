@@ -1001,25 +1001,28 @@ function drawFinch(ctx: CanvasRenderingContext2D, m: MinionEntity, now: number, 
 
   // Foreground layered feathered wing (rapid flutter!)
   ctx.save();
-  ctx.translate(-1, 0);
-  ctx.rotate(wingAngle);
-  outlinedPoly(
-    ctx,
-    [
-      [3, -2],
-      [-7, -5],
-      [-10, 0],
-      [-7, 4],
-      [2, 3],
-    ],
-    cSh
-  );
-  // Wing coverts highlight + primary feather bands
-  rect(ctx, -5, -3, 6, 3, cMain);
-  rect(ctx, -4, -3, 5, 1, cHi);
-  rect(ctx, -8, -1, 3, 1, cBelly);
-  rect(ctx, -7, 1, 3, 1, cBelly);
-  ctx.restore();
+  try {
+    ctx.translate(-1, 0);
+    ctx.rotate(wingAngle);
+    outlinedPoly(
+      ctx,
+      [
+        [3, -2],
+        [-7, -5],
+        [-10, 0],
+        [-7, 4],
+        [2, 3],
+      ],
+      cSh
+    );
+    // Wing coverts highlight + primary feather bands
+    rect(ctx, -5, -3, 6, 3, cMain);
+    rect(ctx, -4, -3, 5, 1, cHi);
+    rect(ctx, -8, -1, 3, 1, cBelly);
+    rect(ctx, -7, 1, 3, 1, cBelly);
+  } finally {
+    ctx.restore();
+  }
 }
 
 // 2. OWL — Large round horned/snowy owl: feathered ear tufts, wide heart-shaped
@@ -1041,54 +1044,56 @@ function drawOwl(ctx: CanvasRenderingContext2D, m: MinionEntity, now: number, se
   // Draw BOTH broad articulated owl wings (left & right symmetrical 3/4 view!)
   for (const side of [-1, 1] as const) {
     ctx.save();
-    ctx.scale(side, 1);
-    const shAngle = -0.15 + innerFlap * 0.62;
-    ctx.translate(6, -1);
-    ctx.rotate(shAngle);
+    try {
+      ctx.scale(side, 1);
+      const shAngle = -0.15 + innerFlap * 0.62;
+      ctx.translate(6, -1);
+      ctx.rotate(shAngle);
 
-    // Inner broad secondary wing
-    outlinedPoly(
-      ctx,
-      [
-        [0, -4],
-        [9, -7],
-        [11, 2],
-        [3, 5],
-        [-1, 3],
-      ],
-      cMain
-    );
-    // Covert feather bar
-    rect(ctx, 2, -4, 7, 2, cHi);
-    rect(ctx, 2, -1, 6, 1, cCream);
-    rect(ctx, 3, 1, 6, 1, cDark);
+      // Inner broad secondary wing
+      outlinedPoly(
+        ctx,
+        [
+          [0, -4],
+          [9, -7],
+          [11, 2],
+          [3, 5],
+          [-1, 3],
+        ],
+        cMain
+      );
+      // Covert feather bar
+      rect(ctx, 2, -4, 7, 2, cHi);
+      rect(ctx, 2, -1, 6, 1, cCream);
+      rect(ctx, 3, 1, 6, 1, cDark);
 
-    // Articulated outer primary wing joint with 4 fanned silent feather tips!
-    ctx.translate(9, -3);
-    ctx.rotate(outerLag * 0.45);
-    outlinedPoly(
-      ctx,
-      [
-        [-1, -4],
-        [9, -6],
-        [11, -3],
-        [7, -2],
-        [10, 0],
-        [6, 1],
-        [9, 3],
-        [4, 4],
-        [7, 6],
-        [0, 5],
-      ],
-      cDark
-    );
-    // Pale barred markings across primary feathers
-    rect(ctx, 1, -3, 5, 1, cMain);
-    rect(ctx, 2, -1, 5, 1, cCream);
-    rect(ctx, 1, 1, 4, 1, cMain);
-    rect(ctx, 1, 3, 3, 1, cCream);
-
-    ctx.restore();
+      // Articulated outer primary wing joint with 4 fanned silent feather tips!
+      ctx.translate(9, -3);
+      ctx.rotate(outerLag * 0.45);
+      outlinedPoly(
+        ctx,
+        [
+          [-1, -4],
+          [9, -6],
+          [11, -3],
+          [7, -2],
+          [10, 0],
+          [6, 1],
+          [9, 3],
+          [4, 4],
+          [7, 6],
+          [0, 5],
+        ],
+        cDark
+      );
+      // Pale barred markings across primary feathers
+      rect(ctx, 1, -3, 5, 1, cMain);
+      rect(ctx, 2, -1, 5, 1, cCream);
+      rect(ctx, 1, 1, 4, 1, cMain);
+      rect(ctx, 1, 3, 3, 1, cCream);
+    } finally {
+      ctx.restore();
+    }
   }
 
   // Short fanned owl tail feathers beneath
@@ -1257,22 +1262,25 @@ function drawPhoenix(ctx: CanvasRenderingContext2D, m: MinionEntity, now: number
 
   // Far sweeping fire wing (behind body)
   ctx.save();
-  ctx.translate(-1, -2);
-  ctx.rotate(-0.65 + flap * 0.72);
-  outlinedPoly(
-    ctx,
-    [
-      [0, 0],
-      [-10, -12],
-      [-16, -8 + lag * 3],
-      [-11, -3],
-      [-14, 0 + lag * 2],
-      [-3, 2],
-    ],
-    cDeep
-  );
-  rect(ctx, -10, -8, 6, 2, cGold);
-  ctx.restore();
+  try {
+    ctx.translate(-1, -2);
+    ctx.rotate(-0.65 + flap * 0.72);
+    outlinedPoly(
+      ctx,
+      [
+        [0, 0],
+        [-10, -12],
+        [-16, -8 + lag * 3],
+        [-11, -3],
+        [-14, 0 + lag * 2],
+        [-3, 2],
+      ],
+      cDeep
+    );
+    rect(ctx, -10, -8, 6, 2, cGold);
+  } finally {
+    ctx.restore();
+  }
 
   // Slender arched firebird torso & graceful neck
   outlinedPoly(
@@ -1340,40 +1348,43 @@ function drawPhoenix(ctx: CanvasRenderingContext2D, m: MinionEntity, now: number
 
   // Near sweeping double-layered fiery wing!
   ctx.save();
-  ctx.translate(1, 0);
-  ctx.rotate(-0.2 + flap * 0.85);
-  // Outer crimson flame primaries
-  outlinedPoly(
-    ctx,
-    [
-      [2, -1],
-      [-8, -11],
-      [-18, -12 + lag * 4],
-      [-12, -5],
-      [-17, -3 + lag * 3],
-      [-10, 1],
-      [-13, 4 + lag * 2],
-      [-1, 4],
-    ],
-    cFire
-  );
-  // Inner golden covert layer
-  outlinedPoly(
-    ctx,
-    [
-      [1, -1],
-      [-6, -7],
-      [-12, -6 + lag * 2],
-      [-8, -1],
-      [-10, 2 + lag],
-      [-1, 2],
-    ],
-    cGold,
-    cDeep,
-    1
-  );
-  rect(ctx, -7, -5, 5, 2, cCore);
-  ctx.restore();
+  try {
+    ctx.translate(1, 0);
+    ctx.rotate(-0.2 + flap * 0.85);
+    // Outer crimson flame primaries
+    outlinedPoly(
+      ctx,
+      [
+        [2, -1],
+        [-8, -11],
+        [-18, -12 + lag * 4],
+        [-12, -5],
+        [-17, -3 + lag * 3],
+        [-10, 1],
+        [-13, 4 + lag * 2],
+        [-1, 4],
+      ],
+      cFire
+    );
+    // Inner golden covert layer
+    outlinedPoly(
+      ctx,
+      [
+        [1, -1],
+        [-6, -7],
+        [-12, -6 + lag * 2],
+        [-8, -1],
+        [-10, 2 + lag],
+        [-1, 2],
+      ],
+      cGold,
+      cDeep,
+      1
+    );
+    rect(ctx, -7, -5, 5, 2, cCore);
+  } finally {
+    ctx.restore();
+  }
 
   // Shedding pixel ember sparks
   for (let e = 0; e < 3; e++) {
@@ -1405,33 +1416,36 @@ function drawHummingbird(ctx: CanvasRenderingContext2D, m: MinionEntity, now: nu
 
   // Back wing motion-blur fan
   ctx.save();
-  ctx.globalAlpha = 0.34;
-  outlinedPoly(
-    ctx,
-    [
-      [0, -2],
-      [-9 + f8x * 0.5, -14 + f8y * 0.4],
-      [-1, -13 - f8y * 0.3],
-      [4, -4],
-    ],
-    '#a7f3d0',
-    cMain,
-    1
-  );
-  ctx.globalAlpha = 0.55;
-  outlinedPoly(
-    ctx,
-    [
-      [0, -2],
-      [-12 - f8x * 0.7, -9 + f8y],
-      [-5, -12 - f8y * 0.5],
-      [2, -3],
-    ],
-    '#ecfeff',
-    '#67e8f9',
-    1
-  );
-  ctx.restore();
+  try {
+    ctx.globalAlpha = 0.34;
+    outlinedPoly(
+      ctx,
+      [
+        [0, -2],
+        [-9 + f8x * 0.5, -14 + f8y * 0.4],
+        [-1, -13 - f8y * 0.3],
+        [4, -4],
+      ],
+      '#a7f3d0',
+      cMain,
+      1
+    );
+    ctx.globalAlpha = 0.55;
+    outlinedPoly(
+      ctx,
+      [
+        [0, -2],
+        [-12 - f8x * 0.7, -9 + f8y],
+        [-5, -12 - f8y * 0.5],
+        [2, -3],
+      ],
+      '#ecfeff',
+      '#67e8f9',
+      1
+    );
+  } finally {
+    ctx.restore();
+  }
 
   // Rapidly fanning forked emerald tail
   const tailFan = Math.sin(now * 0.03 + seed) * 1.8;
@@ -1497,33 +1511,36 @@ function drawHummingbird(ctx: CanvasRenderingContext2D, m: MinionEntity, now: nu
 
   // Foreground figure-8 blurred humming wing (double exposure + sharp glint)
   ctx.save();
-  ctx.globalAlpha = 0.42;
-  outlinedPoly(
-    ctx,
-    [
-      [0, 0],
-      [-13 + f8x, -10 - f8y],
-      [-8, -14 + f8y],
-      [2, -2],
-    ],
-    '#cffafe',
-    cMain,
-    1
-  );
-  ctx.globalAlpha = 0.8;
-  outlinedPoly(
-    ctx,
-    [
-      [0, 0],
-      [-11 - f8x * 0.8, -5 + f8y],
-      [-14 + f8x * 0.4, -1 - f8y],
-      [-3, 1],
-    ],
-    cHi,
-    OUTLINE,
-    1.1
-  );
-  ctx.restore();
+  try {
+    ctx.globalAlpha = 0.42;
+    outlinedPoly(
+      ctx,
+      [
+        [0, 0],
+        [-13 + f8x, -10 - f8y],
+        [-8, -14 + f8y],
+        [2, -2],
+      ],
+      '#cffafe',
+      cMain,
+      1
+    );
+    ctx.globalAlpha = 0.8;
+    outlinedPoly(
+      ctx,
+      [
+        [0, 0],
+        [-11 - f8x * 0.8, -5 + f8y],
+        [-14 + f8x * 0.4, -1 - f8y],
+        [-3, 1],
+      ],
+      cHi,
+      OUTLINE,
+      1.1
+    );
+  } finally {
+    ctx.restore();
+  }
 }
 
 // 5. BAT — Furry cave/vampire bat: tall pointed ears, tiny white fangs,
@@ -1541,60 +1558,63 @@ function drawBat(ctx: CanvasRenderingContext2D, m: MinionEntity, now: number, se
   // Both articulated scalloped bat wings (left & right!)
   for (const side of [-1, 1] as const) {
     ctx.save();
-    ctx.scale(side, 1);
-    ctx.translate(4, -1);
-    ctx.rotate(-0.2 + snap * 0.78);
+    try {
+      ctx.scale(side, 1);
+      ctx.translate(4, -1);
+      ctx.rotate(-0.2 + snap * 0.78);
 
-    // Scalloped leathery wing membrane
-    outlinedPoly(
-      ctx,
-      [
-        [0, -2],
-        [7, -7],
-        [15, -4],
-        [13, 3],
-        [10, 1],
-        [8, 5],
-        [5, 2],
-        [3, 5],
-        [0, 3],
-      ],
-      cMembrane
-    );
-    // Inner glowing crimson/accent membrane sheen
-    outlinedPoly(
-      ctx,
-      [
-        [1, -1],
-        [6, -5],
-        [12, -3],
-        [10, 1],
-        [6, 0],
-        [4, 2],
-      ],
-      cWing,
-      cWing,
-      0
-    );
+      // Scalloped leathery wing membrane
+      outlinedPoly(
+        ctx,
+        [
+          [0, -2],
+          [7, -7],
+          [15, -4],
+          [13, 3],
+          [10, 1],
+          [8, 5],
+          [5, 2],
+          [3, 5],
+          [0, 3],
+        ],
+        cMembrane
+      );
+      // Inner glowing crimson/accent membrane sheen
+      outlinedPoly(
+        ctx,
+        [
+          [1, -1],
+          [6, -5],
+          [12, -3],
+          [10, 1],
+          [6, 0],
+          [4, 2],
+        ],
+        cWing,
+        cWing,
+        0
+      );
 
-    // Visible skeletal finger ribs radiating from the wing wrist!
-    ctx.strokeStyle = cRib;
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.moveTo(0, -1);
-    ctx.lineTo(7, -6);
-    ctx.lineTo(15, -4);
-    ctx.moveTo(7, -6);
-    ctx.lineTo(13, 3);
-    ctx.moveTo(7, -6);
-    ctx.lineTo(8, 5);
-    ctx.moveTo(7, -6);
-    ctx.lineTo(3, 5);
-    ctx.stroke();
+      // Visible skeletal finger ribs radiating from the wing wrist!
+      ctx.strokeStyle = cRib;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(0, -1);
+      ctx.lineTo(7, -6);
+      ctx.lineTo(15, -4);
+      ctx.moveTo(7, -6);
+      ctx.lineTo(13, 3);
+      ctx.moveTo(7, -6);
+      ctx.lineTo(8, 5);
+      ctx.moveTo(7, -6);
+      ctx.lineTo(3, 5);
+      ctx.stroke();
 
-    // Wing-wrist thumb claw hook
-    rect(ctx, 6, -8, 2, 2, '#f8fafc');
-    ctx.restore();
+      // Wing-wrist thumb claw hook
+      rect(ctx, 6, -8, 2, 2, '#f8fafc');
+    } finally {
+      ctx.restore();
+    }
   }
 
   // Fluffy bat torso & chest fur tuft
@@ -1681,85 +1701,87 @@ function drawButterfly(ctx: CanvasRenderingContext2D, m: MinionEntity, now: numb
   // Draw symmetrical ornate 4-wing set (upper forewings + lower scalloped hindwings)
   for (const side of [-1, 1] as const) {
     ctx.save();
-    ctx.scale(side * fold, 1);
+    try {
+      ctx.scale(side * fold, 1);
 
-    // Lower scalloped hindwing (tail-like swallowtail lobe)
-    outlinedPoly(
-      ctx,
-      [
-        [1, 1],
-        [12, 2 - lift * 0.3],
-        [14, 9],
-        [9, 13],
-        [7, 10],
-        [3, 12],
-        [1, 6],
-      ],
-      cDeep
-    );
-    outlinedPoly(
-      ctx,
-      [
-        [2, 2],
-        [10, 3],
-        [11, 8],
-        [7, 10],
-        [3, 8],
-      ],
-      cAccent,
-      cAccent,
-      0
-    );
-    rect(ctx, 6, 6, 2, 2, '#fef08a');
+      // Lower scalloped hindwing (tail-like swallowtail lobe)
+      outlinedPoly(
+        ctx,
+        [
+          [1, 1],
+          [12, 2 - lift * 0.3],
+          [14, 9],
+          [9, 13],
+          [7, 10],
+          [3, 12],
+          [1, 6],
+        ],
+        cDeep
+      );
+      outlinedPoly(
+        ctx,
+        [
+          [2, 2],
+          [10, 3],
+          [11, 8],
+          [7, 10],
+          [3, 8],
+        ],
+        cAccent,
+        cAccent,
+        0
+      );
+      rect(ctx, 6, 6, 2, 2, '#fef08a');
 
-    // Upper ornate forewing
-    outlinedPoly(
-      ctx,
-      [
-        [1, -2],
-        [8, -13 - lift],
-        [17, -11 - lift],
-        [18, -3 - lift * 0.5],
-        [13, 2],
-        [2, 2],
-      ],
-      cWing
-    );
-    // Wing interior luminous gradient panels
-    outlinedPoly(
-      ctx,
-      [
-        [3, -2],
-        [9, -10 - lift],
-        [15, -8 - lift],
-        [14, -2 - lift * 0.4],
-        [4, 0],
-      ],
-      cHi,
-      cHi,
-      0
-    );
-    // Dark wing vein accent
-    ctx.strokeStyle = OUTLINE;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(2, -1);
-    ctx.lineTo(14, -7 - lift * 0.8);
-    ctx.moveTo(2, 0);
-    ctx.lineTo(13, -1 - lift * 0.3);
-    ctx.stroke();
+      // Upper ornate forewing
+      outlinedPoly(
+        ctx,
+        [
+          [1, -2],
+          [8, -13 - lift],
+          [17, -11 - lift],
+          [18, -3 - lift * 0.5],
+          [13, 2],
+          [2, 2],
+        ],
+        cWing
+      );
+      // Wing interior luminous gradient panels
+      outlinedPoly(
+        ctx,
+        [
+          [3, -2],
+          [9, -10 - lift],
+          [15, -8 - lift],
+          [14, -2 - lift * 0.4],
+          [4, 0],
+        ],
+        cHi,
+        cHi,
+        0
+      );
+      // Dark wing vein accent
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(2, -1);
+      ctx.lineTo(14, -7 - lift * 0.8);
+      ctx.moveTo(2, 0);
+      ctx.lineTo(13, -1 - lift * 0.3);
+      ctx.stroke();
 
-    // Glowing forewing eyespot!
-    outlinedEllipse(ctx, 11.5, -6.5 - lift * 0.7, 2.8, 2.5, 0, '#fef08a', OUTLINE, 1.1);
-    rect(ctx, 10.5, -7.5 - lift * 0.7, 2, 2, cAccent);
-    rect(ctx, 11.5, -7.5 - lift * 0.7, 1, 1, '#ffffff');
+      // Glowing forewing eyespot!
+      outlinedEllipse(ctx, 11.5, -6.5 - lift * 0.7, 2.8, 2.5, 0, '#fef08a', OUTLINE, 1.1);
+      rect(ctx, 10.5, -7.5 - lift * 0.7, 2, 2, cAccent);
+      rect(ctx, 11.5, -7.5 - lift * 0.7, 1, 1, '#ffffff');
 
-    // Marginal white pearl dots
-    rect(ctx, 15, -9 - lift, 1, 1, '#ffffff');
-    rect(ctx, 16, -6 - lift * 0.7, 1, 1, '#ffffff');
-    rect(ctx, 15, -3 - lift * 0.4, 1, 1, '#ffffff');
-
-    ctx.restore();
+      // Marginal white pearl dots
+      rect(ctx, 15, -9 - lift, 1, 1, '#ffffff');
+      rect(ctx, 16, -6 - lift * 0.7, 1, 1, '#ffffff');
+      rect(ctx, 15, -3 - lift * 0.4, 1, 1, '#ffffff');
+    } finally {
+      ctx.restore();
+    }
   }
 
   // Slender segmented butterfly thorax & abdomen
@@ -1800,12 +1822,15 @@ function drawBee(ctx: CanvasRenderingContext2D, m: MinionEntity, now: number, se
 
   // Translucent buzzing double-wings (back pair + front pair!)
   ctx.save();
-  ctx.globalAlpha = 0.58;
-  outlinedEllipse(ctx, -3, -8 + buzz * 2.5, 5.5, 3.2, -0.5 + buzz * 0.35, '#e0f2fe', '#38bdf8', 1.1);
-  outlinedEllipse(ctx, 2, -9 - buzz2 * 2.5, 6.2, 3.6, -0.25 - buzz * 0.4, '#f0f9ff', '#0ea5e9', 1.2);
-  ctx.globalAlpha = 0.85;
-  rect(ctx, 0, -10 - Math.round(buzz2 * 2), 4, 1, '#ffffff');
-  ctx.restore();
+  try {
+    ctx.globalAlpha = 0.58;
+    outlinedEllipse(ctx, -3, -8 + buzz * 2.5, 5.5, 3.2, -0.5 + buzz * 0.35, '#e0f2fe', '#38bdf8', 1.1);
+    outlinedEllipse(ctx, 2, -9 - buzz2 * 2.5, 6.2, 3.6, -0.25 - buzz * 0.4, '#f0f9ff', '#0ea5e9', 1.2);
+    ctx.globalAlpha = 0.85;
+    rect(ctx, 0, -10 - Math.round(buzz2 * 2), 4, 1, '#ffffff');
+  } finally {
+    ctx.restore();
+  }
 
   // Sharp dark stinger at the rear!
   outlinedPoly(
@@ -1879,10 +1904,13 @@ function drawPenguin(ctx: CanvasRenderingContext2D, m: MinionEntity, now: number
 
   // Back flipper
   ctx.save();
-  ctx.translate(-5, 0);
-  ctx.rotate(-0.5 + flip * 0.65);
-  outlinedEllipse(ctx, -3, 2, 4.5, 2.2, 0.3, cTux);
-  ctx.restore();
+  try {
+    ctx.translate(-5, 0);
+    ctx.rotate(-0.5 + flip * 0.65);
+    outlinedEllipse(ctx, -3, 2, 4.5, 2.2, 0.3, cTux);
+  } finally {
+    ctx.restore();
+  }
 
   // Paddling bright orange webbed feet
   const kick = Math.sin(now * 0.024 + seed) * 1.8;
@@ -1957,11 +1985,14 @@ function drawPenguin(ctx: CanvasRenderingContext2D, m: MinionEntity, now: number
 
   // Foreground briskly flapping little flipper!
   ctx.save();
-  ctx.translate(-2, 1);
-  ctx.rotate(0.4 - flip * 0.75);
-  outlinedEllipse(ctx, -3, 2, 5.2, 2.4, -0.35, cTux);
-  rect(ctx, -5, 1, 4, 1, cTuxHi);
-  ctx.restore();
+  try {
+    ctx.translate(-2, 1);
+    ctx.rotate(0.4 - flip * 0.75);
+    outlinedEllipse(ctx, -3, 2, 5.2, 2.4, -0.35, cTux);
+    rect(ctx, -5, 1, 4, 1, cTuxHi);
+  } finally {
+    ctx.restore();
+  }
 
   // Orbiting ice crystal shimmer!
   const ang = now * 0.005 + seed * 5;
@@ -2048,22 +2079,25 @@ function drawRubberDuck(ctx: CanvasRenderingContext2D, m: MinionEntity, now: num
 
   // Tiny fluttering sculpted duck wing
   ctx.save();
-  ctx.translate(-1, 3);
-  ctx.rotate(wingFlut);
-  outlinedPoly(
-    ctx,
-    [
-      [4, -1],
-      [-5, -3],
-      [-7, 1],
-      [-2, 4],
-      [4, 2],
-    ],
-    cSh
-  );
-  rect(ctx, -4, -1, 6, 2, cDuck);
-  rect(ctx, -3, -1, 4, 1, cHi);
-  ctx.restore();
+  try {
+    ctx.translate(-1, 3);
+    ctx.rotate(wingFlut);
+    outlinedPoly(
+      ctx,
+      [
+        [4, -1],
+        [-5, -3],
+        [-7, 1],
+        [-2, 4],
+        [4, 2],
+      ],
+      cSh
+    );
+    rect(ctx, -4, -1, 6, 2, cDuck);
+    rect(ctx, -3, -1, 4, 1, cHi);
+  } finally {
+    ctx.restore();
+  }
 
   // Rising tiny bath bubbles!
   const bt = (now * 0.003 + seed) % 1;
@@ -2345,35 +2379,38 @@ function drawFoxSpirit(ctx: CanvasRenderingContext2D, m: MinionEntity, now: numb
     const ang = Math.PI + tailAngles[i] + wave;
     const len = i === 1 || i === 2 ? 17 : 14;
     ctx.save();
-    ctx.translate(-5, 1 + (i - 1.5) * 1.5);
-    ctx.rotate(ang);
-    // Tapered fluffy kitsune tail plume
-    outlinedPoly(
-      ctx,
-      [
-        [0, -2],
-        [len * 0.55, -4.2],
-        [len, 0],
-        [len * 0.55, 4.2],
-        [0, 2],
-      ],
-      i % 2 === 0 ? cMain : shade(cMain, 0.16)
-    );
-    // Luminous spirit-fire tail tip!
-    outlinedPoly(
-      ctx,
-      [
-        [len * 0.58, -2.8],
-        [len, 0],
-        [len * 0.58, 2.8],
-        [len * 0.72, 0],
-      ],
-      cTip,
-      cTip,
-      0
-    );
-    rect(ctx, len - 3, -1, 2, 2, '#ffffff');
-    ctx.restore();
+    try {
+      ctx.translate(-5, 1 + (i - 1.5) * 1.5);
+      ctx.rotate(ang);
+      // Tapered fluffy kitsune tail plume
+      outlinedPoly(
+        ctx,
+        [
+          [0, -2],
+          [len * 0.55, -4.2],
+          [len, 0],
+          [len * 0.55, 4.2],
+          [0, 2],
+        ],
+        i % 2 === 0 ? cMain : shade(cMain, 0.16)
+      );
+      // Luminous spirit-fire tail tip!
+      outlinedPoly(
+        ctx,
+        [
+          [len * 0.58, -2.8],
+          [len, 0],
+          [len * 0.58, 2.8],
+          [len * 0.72, 0],
+        ],
+        cTip,
+        cTip,
+        0
+      );
+      rect(ctx, len - 3, -1, 2, 2, '#ffffff');
+    } finally {
+      ctx.restore();
+    }
   }
 
   // Agile floating kitsune torso & fluffy white chest ruff
@@ -2494,6 +2531,7 @@ function drawSlime(ctx: CanvasRenderingContext2D, m: MinionEntity, now: number, 
   const scaleY = 1 - sq * 0.14;
 
   ctx.save();
+  try {
   ctx.translate(0, 4);
   ctx.scale(scaleX, scaleY);
   ctx.translate(0, -4);
@@ -2567,8 +2605,9 @@ function drawSlime(ctx: CanvasRenderingContext2D, m: MinionEntity, now: number, 
   rect(ctx, -8, 3, 3, 1, '#f472b6');
   rect(ctx, 5, 3, 3, 1, '#f472b6');
   rect(ctx, -1, 3, 2, 1, OUTLINE);
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 // 14. CHALK PIECE — Five-color rainbow classroom chalk sticks (五颜六色的粉笔头!)
@@ -2658,33 +2697,35 @@ function drawEraserBuddy(ctx: CanvasRenderingContext2D, m: MinionEntity, now: nu
   const tilt = Math.cos(hopPhase * 0.5) * 0.15;
 
   ctx.save();
-  ctx.rotate(tilt);
-  ctx.scale(sx, sy);
+  try {
+    ctx.rotate(tilt);
+    ctx.scale(sx, sy);
 
-  // Red/pink soft-rubber left half (beveled 3D block)
-  bevelRect(ctx, -13, -7, 11, 14, '#fb7185', OUTLINE);
-  rect(ctx, -12, -6, 9, 2, '#fecdd3');
+    // Red/pink soft-rubber left half (beveled 3D block)
+    bevelRect(ctx, -13, -7, 11, 14, '#fb7185', OUTLINE);
+    rect(ctx, -12, -6, 9, 2, '#fecdd3');
 
-  // Blue ink-rubber right half (beveled 3D block)
-  bevelRect(ctx, 2, -7, 11, 14, '#3b82f6', OUTLINE);
-  rect(ctx, 3, -6, 9, 2, '#93c5fd');
+    // Blue ink-rubber right half (beveled 3D block)
+    bevelRect(ctx, 2, -7, 11, 14, '#3b82f6', OUTLINE);
+    rect(ctx, 3, -6, 9, 2, '#93c5fd');
 
-  // Iconic yellow paper sleeve wrapper band in the middle!
-  bevelRect(ctx, -5, -8, 10, 16, '#facc15', OUTLINE);
-  rect(ctx, -4, -7, 8, 2, '#fef9c3');
-  rect(ctx, -4, 5, 8, 2, '#ca8a04');
-  // Sleeve border stripes
-  rect(ctx, -4, -5, 8, 1, '#ef4444');
-  rect(ctx, -4, 4, 8, 1, '#2563eb');
+    // Iconic yellow paper sleeve wrapper band in the middle!
+    bevelRect(ctx, -5, -8, 10, 16, '#facc15', OUTLINE);
+    rect(ctx, -4, -7, 8, 2, '#fef9c3');
+    rect(ctx, -4, 5, 8, 2, '#ca8a04');
+    // Sleeve border stripes
+    rect(ctx, -4, -5, 8, 1, '#ef4444');
+    rect(ctx, -4, 4, 8, 1, '#2563eb');
 
-  // Expressive blinking pixel eyes & happy smile on the paper wrapper!
-  drawCuteEye(ctx, -4, -3, 3, 4, '#0f172a', blink);
-  drawCuteEye(ctx, 1, -3, 3, 4, '#0f172a', blink);
-  rect(ctx, -6, 1, 2, 1, '#fb7185');
-  rect(ctx, 4, 1, 2, 1, '#fb7185');
-  rect(ctx, -1, 1, 2, 1, OUTLINE);
-
-  ctx.restore();
+    // Expressive blinking pixel eyes & happy smile on the paper wrapper!
+    drawCuteEye(ctx, -4, -3, 3, 4, '#0f172a', blink);
+    drawCuteEye(ctx, 1, -3, 3, 4, '#0f172a', blink);
+    rect(ctx, -6, 1, 2, 1, '#fb7185');
+    rect(ctx, 4, 1, 2, 1, '#fb7185');
+    rect(ctx, -1, 1, 2, 1, OUTLINE);
+  } finally {
+    ctx.restore();
+  }
 
   // Tiny bouncing rubber eraser crumbs beneath!
   const ct = (now * 0.006 + seed) % 1;
@@ -2935,39 +2976,45 @@ function drawCompassBlade(ctx: CanvasRenderingContext2D, m: MinionEntity, now: n
   // Precision spinning geometry aura ring with degree ticks!
   const spin = now * 0.0045 + seed * 3;
   ctx.save();
-  ctx.rotate(spin);
-  ctx.strokeStyle = cAura;
-  ctx.globalAlpha = 0.52;
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  ctx.arc(0, 1, 14, 0, Math.PI * 1.45);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(0, 1, 14, Math.PI * 1.65, Math.PI * 1.9);
-  ctx.stroke();
-  for (let t = 0; t < 4; t++) {
-    const a = (t * Math.PI) / 2;
-    rect(ctx, Math.cos(a) * 14 - 1, 1 + Math.sin(a) * 14 - 1, 2, 2, '#ffffff');
+  try {
+    ctx.rotate(spin);
+    ctx.strokeStyle = cAura;
+    ctx.globalAlpha = 0.52;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(0, 1, 14, 0, Math.PI * 1.45);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 1, 14, Math.PI * 1.65, Math.PI * 1.9);
+    ctx.stroke();
+    for (let t = 0; t < 4; t++) {
+      const a = (t * Math.PI) / 2;
+      rect(ctx, Math.cos(a) * 14 - 1, 1 + Math.sin(a) * 14 - 1, 2, 2, '#ffffff');
+    }
+  } finally {
+    ctx.restore();
   }
-  ctx.restore();
   ctx.globalAlpha = 1;
 
   // Translucent cyan drafting set-square triangle behind compass!
   ctx.save();
-  ctx.globalAlpha = 0.5;
-  outlinedPoly(
-    ctx,
-    [
-      [-11, 9],
-      [11, 9],
-      [-11, -10],
-    ],
-    cAura,
-    OUTLINE,
-    1.2
-  );
-  ctx.globalAlpha = 1;
-  ctx.restore();
+  try {
+    ctx.globalAlpha = 0.5;
+    outlinedPoly(
+      ctx,
+      [
+        [-11, 9],
+        [11, 9],
+        [-11, -10],
+      ],
+      cAura,
+      OUTLINE,
+      1.2
+    );
+    ctx.globalAlpha = 1;
+  } finally {
+    ctx.restore();
+  }
 
   // Subtle rhythmic compass leg spread pulse
   const spread = 6.5 + Math.sin(now * 0.01 + seed * 4) * 1.6;
@@ -3124,6 +3171,7 @@ function drawChemFlask(ctx: CanvasRenderingContext2D, m: MinionEntity, now: numb
   const corkPop = Math.max(0, Math.sin(now * 0.015 + seed * 3)) * 1.4;
 
   ctx.save();
+  try {
   ctx.rotate(tilt);
 
   // Conical glass Erlenmeyer flask body (translucent icy tint)
@@ -3195,8 +3243,9 @@ function drawChemFlask(ctx: CanvasRenderingContext2D, m: MinionEntity, now: numb
   ctx.moveTo(-4, -2);
   ctx.lineTo(-8.5, 8);
   ctx.stroke();
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 // 21. MUSIC NOTE — Bouncing beamed golden/neon eighth-note spirit with rhythmic
@@ -3212,6 +3261,7 @@ function drawMusicNote(ctx: CanvasRenderingContext2D, m: MinionEntity, now: numb
   const rock = Math.sin(now * 0.008 + seed * 3) * 0.14;
 
   ctx.save();
+  try {
   ctx.rotate(rock);
   ctx.scale(sc, sc);
 
@@ -3259,8 +3309,9 @@ function drawMusicNote(ctx: CanvasRenderingContext2D, m: MinionEntity, now: numb
   rect(ctx, -7, 6, 1, 1, '#ffffff');
   rect(ctx, 4, 3, 2, 2, OUTLINE);
   rect(ctx, 4, 3, 1, 1, '#ffffff');
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 
   // Orbiting sound-wave sparkles
   const ang = now * 0.009 + seed * 4;
@@ -3281,30 +3332,36 @@ function drawAtomDrone(ctx: CanvasRenderingContext2D, m: MinionEntity, now: numb
   // 3 tilted elliptical orbital rings
   for (let i = 0; i < 3; i++) {
     ctx.save();
-    ctx.rotate(tilts[i] + now * 0.0008);
-    ctx.strokeStyle = OUTLINE;
-    ctx.lineWidth = 2.8;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 15.5, 6.0, 0, 0, Math.PI * 2);
-    ctx.stroke();
+    try {
+      ctx.rotate(tilts[i] + now * 0.0008);
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 15.5, 6.0, 0, 0, Math.PI * 2);
+      ctx.stroke();
 
-    ctx.strokeStyle = i === 1 ? cCore : cRing;
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 15.5, 6.0, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
+      ctx.strokeStyle = i === 1 ? cCore : cRing;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 15.5, 6.0, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    } finally {
+      ctx.restore();
+    }
   }
 
   // Pulsing multi-nucleon plasma nucleus at center
   ctx.save();
-  ctx.scale(pulse, pulse);
-  outlinedEllipse(ctx, -2, -1.5, 3.6, 3.6, 0, cCore, OUTLINE, 1.3);
-  outlinedEllipse(ctx, 2, 1.5, 3.4, 3.4, 0, cRing, OUTLINE, 1.3);
-  outlinedEllipse(ctx, 1.8, -1.8, 3.0, 3.0, 0, shade(cCore, 0.3), OUTLINE, 1.2);
-  outlinedEllipse(ctx, -1.6, 1.8, 2.8, 2.8, 0, '#f472b6', OUTLINE, 1.2);
-  rect(ctx, -1.5, -1.5, 3, 3, '#ffffff');
-  ctx.restore();
+  try {
+    ctx.scale(pulse, pulse);
+    outlinedEllipse(ctx, -2, -1.5, 3.6, 3.6, 0, cCore, OUTLINE, 1.3);
+    outlinedEllipse(ctx, 2, 1.5, 3.4, 3.4, 0, cRing, OUTLINE, 1.3);
+    outlinedEllipse(ctx, 1.8, -1.8, 3.0, 3.0, 0, shade(cCore, 0.3), OUTLINE, 1.2);
+    outlinedEllipse(ctx, -1.6, 1.8, 2.8, 2.8, 0, '#f472b6', OUTLINE, 1.2);
+    rect(ctx, -1.5, -1.5, 3, 3, '#ffffff');
+  } finally {
+    ctx.restore();
+  }
 
   // 3 smoothly orbiting glowing electrons along the 3 tilted ellipses!
   for (let i = 0; i < 3; i++) {
@@ -3340,6 +3397,7 @@ function drawBobaCup(ctx: CanvasRenderingContext2D, m: MinionEntity, now: number
 
   const bobTilt = Math.sin(now * 0.008 + seed * 4) * 0.14;
   ctx.save();
+  try {
   ctx.rotate(bobTilt);
 
   // Thick tilted striped boba straw poking out the sealed top!
@@ -3407,8 +3465,9 @@ function drawBobaCup(ctx: CanvasRenderingContext2D, m: MinionEntity, now: number
   rect(ctx, 5, 3, 2, 1, '#fb7185');
   // Happy tiny U smile
   rect(ctx, -1, 3, 2, 1, OUTLINE);
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 // 24. MINI UFO — Detailed retro pixel flying saucer: domed glass cockpit with cute
@@ -3419,6 +3478,7 @@ function drawMiniUFO(ctx: CanvasRenderingContext2D, m: MinionEntity, now: number
 
   const hoverTilt = Math.sin(now * 0.006 + seed * 5) * 0.1;
   ctx.save();
+  try {
   ctx.rotate(hoverTilt);
 
   // Shimmering translucent conical tractor beam underneath!
@@ -3488,8 +3548,9 @@ function drawMiniUFO(ctx: CanvasRenderingContext2D, m: MinionEntity, now: number
     rect(ctx, lx - 1, ly - 1, 2, 2, isLit ? lightCols[i] : '#334155');
     if (isLit) rect(ctx, lx - 1, ly - 1, 1, 1, '#ffffff');
   }
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 // 25. CLOCK GEAR — High-res steampunk brass clockwork sentinel: interlocking
@@ -3504,27 +3565,39 @@ function drawClockGear(ctx: CanvasRenderingContext2D, m: MinionEntity, now: numb
 
   // Outer 8-tooth rotating steampunk brass gear!
   ctx.save();
-  ctx.rotate(outerRot);
-  for (let i = 0; i < 8; i++) {
-    ctx.save();
-    ctx.rotate((i * Math.PI) / 4);
-    bevelRect(ctx, -3, -16, 6, 5, cBrass, OUTLINE);
+  try {
+    ctx.rotate(outerRot);
+    for (let i = 0; i < 8; i++) {
+      ctx.save();
+      try {
+        ctx.rotate((i * Math.PI) / 4);
+        bevelRect(ctx, -3, -16, 6, 5, cBrass, OUTLINE);
+      } finally {
+        ctx.restore();
+      }
+    }
+    outlinedEllipse(ctx, 0, 0, 12.2, 12.2, 0, cBrass, OUTLINE, 1.8);
+    outlinedEllipse(ctx, 0, 0, 9.6, 9.6, 0, cBronze, OUTLINE, 1.2);
+  } finally {
     ctx.restore();
   }
-  outlinedEllipse(ctx, 0, 0, 12.2, 12.2, 0, cBrass, OUTLINE, 1.8);
-  outlinedEllipse(ctx, 0, 0, 9.6, 9.6, 0, cBronze, OUTLINE, 1.2);
-  ctx.restore();
 
   // Counter-rotating inner bronze cog ring!
   ctx.save();
-  ctx.rotate(innerRot);
-  for (let i = 0; i < 6; i++) {
-    ctx.save();
-    ctx.rotate((i * Math.PI) / 3);
-    rect(ctx, -1.5, -10, 3, 3, cGold);
+  try {
+    ctx.rotate(innerRot);
+    for (let i = 0; i < 6; i++) {
+      ctx.save();
+      try {
+        ctx.rotate((i * Math.PI) / 3);
+        rect(ctx, -1.5, -10, 3, 3, cGold);
+      } finally {
+        ctx.restore();
+      }
+    }
+  } finally {
     ctx.restore();
   }
-  ctx.restore();
 
   // Ivory steampunk clock dial face
   outlinedEllipse(ctx, 0, 0, 7.8, 7.8, 0, '#fefce8', OUTLINE, 1.4);
@@ -3572,6 +3645,7 @@ function drawFruitSprite(ctx: CanvasRenderingContext2D, m: MinionEntity, now: nu
   const leafWig = Math.sin(now * 0.018 + seed * 3) * 0.2;
 
   ctx.save();
+  try {
   ctx.scale(sx, sy);
 
   // Plump organic fruit body with 3-tone shading
@@ -3607,38 +3681,41 @@ function drawFruitSprite(ctx: CanvasRenderingContext2D, m: MinionEntity, now: nu
 
   // Wiggling twin leafy green crown + curved stem atop the head!
   ctx.save();
-  ctx.translate(0, -7.5);
-  ctx.rotate(leafWig);
-  // Curved brown stem
-  rect(ctx, -1, -5, 2, 5, '#78350f');
-  // Left & right crisp shaded leaves
-  outlinedPoly(
-    ctx,
-    [
-      [0, -1],
-      [-7, -5],
-      [-9, -1],
-      [-4, 1],
-    ],
-    '#22c55e',
-    OUTLINE,
-    1.3
-  );
-  rect(ctx, -6, -3, 3, 1, '#86efac');
-  outlinedPoly(
-    ctx,
-    [
-      [0, -1],
-      [7, -5],
-      [9, -1],
-      [4, 1],
-    ],
-    '#16a34a',
-    OUTLINE,
-    1.3
-  );
-  rect(ctx, 3, -3, 3, 1, '#4ade80');
-  ctx.restore();
+  try {
+    ctx.translate(0, -7.5);
+    ctx.rotate(leafWig);
+    // Curved brown stem
+    rect(ctx, -1, -5, 2, 5, '#78350f');
+    // Left & right crisp shaded leaves
+    outlinedPoly(
+      ctx,
+      [
+        [0, -1],
+        [-7, -5],
+        [-9, -1],
+        [-4, 1],
+      ],
+      '#22c55e',
+      OUTLINE,
+      1.3
+    );
+    rect(ctx, -6, -3, 3, 1, '#86efac');
+    outlinedPoly(
+      ctx,
+      [
+        [0, -1],
+        [7, -5],
+        [9, -1],
+        [4, 1],
+      ],
+      '#16a34a',
+      OUTLINE,
+      1.3
+    );
+    rect(ctx, 3, -3, 3, 1, '#4ade80');
+  } finally {
+    ctx.restore();
+  }
 
   // Cheerful smiling pixel face + rosy cheeks!
   drawCuteEye(ctx, -4.5, 0, 3, 3, '#0f172a', blink);
@@ -3648,8 +3725,9 @@ function drawFruitSprite(ctx: CanvasRenderingContext2D, m: MinionEntity, now: nu
   // Cheerful happy smile
   rect(ctx, -2, 3.5, 4, 1, OUTLINE);
   rect(ctx, -1, 4.5, 2, 1, '#fecdd3');
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 // =============================================================================
@@ -3665,7 +3743,7 @@ export function drawHighResMinion(
   if (skin === 'default') return false;
 
   ctx.save();
-
+  try {
   // 1. Species-tailored world-space motion trail
   drawSpeciesTrail(ctx, skin, m, now);
 
@@ -3676,73 +3754,82 @@ export function drawHighResMinion(
       // Bonded glowing multi-atom chemical polymer chain (C/O/H/N atoms linked by covalent struts!)
       const atomCols = ['#22d3ee', '#facc15', '#f472b6', '#4ade80', '#c084fc', '#fb923c'];
       ctx.save();
-      ctx.strokeStyle = '#e2e8f0';
-      ctx.lineWidth = 2.6;
-      ctx.beginPath();
-      for (let i = 0; i < segs.length; i++) {
-        if (i === 0) ctx.moveTo(segs[i].x, segs[i].y);
-        else ctx.lineTo(segs[i].x, segs[i].y);
-      }
-      ctx.stroke();
-      for (let i = segs.length - 1; i >= 1; i--) {
-        const s = segs[i];
-        const r = i === segs.length - 1 ? 5.5 : 7;
-        const col = atomCols[i % atomCols.length];
-        ctx.fillStyle = OUTLINE;
+      try {
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 2.6;
         ctx.beginPath();
-        ctx.arc(s.x, s.y, r + 1.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = col;
-        ctx.beginPath();
-        ctx.arc(s.x, s.y, r, 0, Math.PI * 2);
-        ctx.fill();
-        rect(ctx, s.x - r * 0.45, s.y - r * 0.45, 2.5, 2.5, '#ffffff');
+        for (let i = 0; i < segs.length; i++) {
+          if (i === 0) ctx.moveTo(segs[i].x, segs[i].y);
+          else ctx.lineTo(segs[i].x, segs[i].y);
+        }
+        ctx.stroke();
+        for (let i = segs.length - 1; i >= 1; i--) {
+          const s = segs[i];
+          const r = i === segs.length - 1 ? 5.5 : 7;
+          const col = atomCols[i % atomCols.length];
+          ctx.fillStyle = OUTLINE;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, r + 1.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = col;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, r, 0, Math.PI * 2);
+          ctx.fill();
+          rect(ctx, s.x - r * 0.45, s.y - r * 0.45, 2.5, 2.5, '#ffffff');
+        }
+      } finally {
+        ctx.restore();
       }
-      ctx.restore();
     } else if (skin === 'globeMinion') {
       // Trailing pixel solar-system planets & Saturn rings orbiting behind the Earth Globe head!
       const planetCols = ['#f97316', '#facc15', '#38bdf8', '#e879f9', '#cbd5e1', '#fb7185'];
       ctx.save();
-      for (let i = segs.length - 1; i >= 1; i--) {
-        const s = segs[i];
-        const r = i % 3 === 0 ? 7.5 : 5.5;
-        const col = planetCols[i % planetCols.length];
-        ctx.fillStyle = OUTLINE;
-        ctx.beginPath();
-        ctx.arc(s.x, s.y, r + 1.4, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = col;
-        ctx.beginPath();
-        ctx.arc(s.x, s.y, r, 0, Math.PI * 2);
-        ctx.fill();
-        rect(ctx, s.x - r * 0.4, s.y - r * 0.4, 2, 2, '#ffffff');
-        if (i % 3 === 0) {
-          ctx.strokeStyle = '#fef08a';
-          ctx.lineWidth = 1.6;
+      try {
+        for (let i = segs.length - 1; i >= 1; i--) {
+          const s = segs[i];
+          const r = i % 3 === 0 ? 7.5 : 5.5;
+          const col = planetCols[i % planetCols.length];
+          ctx.fillStyle = OUTLINE;
           ctx.beginPath();
-          ctx.ellipse(s.x, s.y, r + 4.5, 3, -0.35, 0, Math.PI * 2);
-          ctx.stroke();
+          ctx.arc(s.x, s.y, r + 1.4, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = col;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, r, 0, Math.PI * 2);
+          ctx.fill();
+          rect(ctx, s.x - r * 0.4, s.y - r * 0.4, 2, 2, '#ffffff');
+          if (i % 3 === 0) {
+            ctx.strokeStyle = '#fef08a';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.ellipse(s.x, s.y, r + 4.5, 3, -0.35, 0, Math.PI * 2);
+            ctx.stroke();
+          }
         }
+      } finally {
+        ctx.restore();
       }
-      ctx.restore();
     } else if (skin === 'phoenix') {
       // Blazing multi-segment golden-crimson phoenix tail plume!
       ctx.save();
-      for (let i = segs.length - 1; i >= 1; i--) {
-        const s = segs[i];
-        const t = 1 - i / segs.length;
-        const r = 4 + t * 5.5;
-        ctx.fillStyle = i % 2 === 0 ? '#f97316' : '#ef4444';
-        ctx.globalAlpha = 0.85;
-        ctx.beginPath();
-        ctx.arc(s.x, s.y, r, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#fef08a';
-        ctx.beginPath();
-        ctx.arc(s.x, s.y, r * 0.5, 0, Math.PI * 2);
-        ctx.fill();
+      try {
+        for (let i = segs.length - 1; i >= 1; i--) {
+          const s = segs[i];
+          const t = 1 - i / segs.length;
+          const r = 4 + t * 5.5;
+          ctx.fillStyle = i % 2 === 0 ? '#f97316' : '#ef4444';
+          ctx.globalAlpha = 0.85;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#fef08a';
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, r * 0.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } finally {
+        ctx.restore();
       }
-      ctx.restore();
     }
   }
 
@@ -3984,18 +4071,21 @@ export function drawHighResMinion(
       const cols = ['#ef4444', '#facc15', '#38bdf8', '#4ade80'];
       for (let i = 0; i < 4; i++) {
         ctx.save();
-        ctx.rotate((i * Math.PI) / 2);
-        outlinedPoly(
-          ctx,
-          [
-            [0, 0],
-            [12, -2],
-            [9, -9],
-            [2, -6],
-          ],
-          cols[i]
-        );
-        ctx.restore();
+        try {
+          ctx.rotate((i * Math.PI) / 2);
+          outlinedPoly(
+            ctx,
+            [
+              [0, 0],
+              [12, -2],
+              [9, -9],
+              [2, -6],
+            ],
+            cols[i]
+          );
+        } finally {
+          ctx.restore();
+        }
       }
       bevelRect(ctx, -3, -3, 6, 6, '#ffffff', OUTLINE);
       break;
@@ -4228,7 +4318,8 @@ export function drawHighResMinion(
       break;
     }
   }
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
   return true;
 }

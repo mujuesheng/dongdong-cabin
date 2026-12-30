@@ -423,7 +423,8 @@ export function drawGlidingUmbrella(
   const colCore = w.colorCore || '#fbcfe8';
 
   ctx.save();
-  ctx.translate(cx, handY);
+  try {
+    ctx.translate(cx, handY);
   ctx.rotate(sway);
 
   // Umbrella wooden/metallic pole reaching down to character's hand
@@ -463,8 +464,9 @@ export function drawGlidingUmbrella(
   rect(ctx, -14, -7 + drift, 5, 1, '#e0f2fe');
   rect(ctx, 9, -5 + ((drift + 2) % 4), 5, 1, '#e0f2fe');
   rect(ctx, -3, -8 + ((drift + 1) % 4), 6, 1, '#ffffff');
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 // ============================================================================
@@ -571,7 +573,8 @@ export function drawPixelfxSwordCombo(
   const seed = hashWeaponSeed(se.weaponId || se.colorOuter || 'sword');
 
   ctx.save();
-  ctx.translate(Math.round(se.x), Math.round(se.y));
+  try {
+    ctx.translate(Math.round(se.x), Math.round(se.y));
   ctx.rotate(se.angle);
 
   // ---- HIT 3 (step === 2): FORWARD PIERCING LUNGE THRUST! ----
@@ -650,7 +653,6 @@ export function drawPixelfxSwordCombo(
     rect(ctx, Math.round(len) - tipFlash, -1, tipFlash * 2, 2, '#ffffff');
     rect(ctx, Math.round(len) - 1, -tipFlash, 2, tipFlash * 2, colCore);
 
-    ctx.restore();
     return;
   }
 
@@ -705,6 +707,7 @@ export function drawPixelfxSwordCombo(
       seed: seed + 17,
     });
   }
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }

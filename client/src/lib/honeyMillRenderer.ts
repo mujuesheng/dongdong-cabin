@@ -193,6 +193,15 @@ function fillPixelBorder(
   color: string,
   thickness = 2
 ): void {
+  if (
+    !Number.isFinite(x) ||
+    !Number.isFinite(y) ||
+    !Number.isFinite(w) ||
+    !Number.isFinite(h) ||
+    !Number.isFinite(thickness)
+  ) {
+    return;
+  }
   const rx = Math.round(x);
   const ry = Math.round(y);
   const rw = Math.round(w);
@@ -215,6 +224,9 @@ function drawBevelPanel(
   base: string,
   outline = '#2a170b'
 ): void {
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(w) || !Number.isFinite(h)) {
+    return;
+  }
   const rx = Math.round(x);
   const ry = Math.round(y);
   const rw = Math.round(w);
@@ -240,6 +252,16 @@ function drawSteppedPill(
   border: string,
   topHi?: string
 ): void {
+  if (
+    !Number.isFinite(x) ||
+    !Number.isFinite(y) ||
+    !Number.isFinite(w) ||
+    !Number.isFinite(h) ||
+    w <= 0 ||
+    h <= 0
+  ) {
+    return;
+  }
   const rx = Math.round(x);
   const ry = Math.round(y);
   const rw = Math.round(w);
@@ -263,7 +285,16 @@ function drawPixelEllipse(
   ry: number,
   color: string
 ): void {
-  if (rx <= 0 || ry <= 0) return;
+  if (
+    !Number.isFinite(cx) ||
+    !Number.isFinite(cy) ||
+    !Number.isFinite(rx) ||
+    !Number.isFinite(ry) ||
+    rx <= 0 ||
+    ry <= 0
+  ) {
+    return;
+  }
   ctx.fillStyle = color;
   const icx = Math.round(cx);
   const icy = Math.round(cy);
@@ -1080,6 +1111,14 @@ function renderAromaTrailOverlay(
     for (const hs of state.hotspots) {
       if (!hs.aromaGlow || hs.completed) continue;
       const r = getHoneyHotspotRect(hs, state.actors);
+      if (
+        !Number.isFinite(r.x) ||
+        !Number.isFinite(r.y) ||
+        !Number.isFinite(r.w) ||
+        !Number.isFinite(r.h)
+      ) {
+        continue;
+      }
       const col = `rgba(253, 224, 71, ${pulse.toFixed(2)})`;
       ctx.fillStyle = col;
       // 4 crisp corner brackets
@@ -1124,8 +1163,9 @@ function drawPixelEmoteBubble(
   emote: StoryEmoteId,
   t: number
 ): void {
-  if (emote === 'none') return;
-  const bob = Math.round(Math.sin(t * 5.5) * 2);
+  if (emote === 'none' || !Number.isFinite(x) || !Number.isFinite(y)) return;
+  const safeT = Number.isFinite(t) ? t : 0;
+  const bob = Math.round(Math.sin(safeT * 5.5) * 2);
   const bx = Math.round(x - 10);
   const by = Math.round(y - 62 + bob);
   drawSteppedPill(ctx, bx, by, 20, 14, '#fffbeb', '#2a170b', '#ffffff');
@@ -1161,6 +1201,7 @@ function drawNameTag(
   label: string,
   accent: boolean
 ): void {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return;
   ctx.font = 'bold 9px "Microsoft YaHei", monospace';
   const tw = Math.ceil(ctx.measureText(label).width);
   const pw = tw + 10;
@@ -1372,13 +1413,43 @@ function getRoomLightingPreset(roomId: HoneyMillRoomId): PixelcoreLightingPreset
 
 export function renderHoneyMillRoom(
   ctx: CanvasRenderingContext2D,
-  state: HoneyMillRenderState
+  rawState: HoneyMillRenderState
 ): void {
-  if (ctx.canvas.width <= 0 || ctx.canvas.height <= 0) return;
+  if (
+    ctx.canvas &&
+    (!Number.isFinite(ctx.canvas.width) ||
+      !Number.isFinite(ctx.canvas.height) ||
+      ctx.canvas.width <= 0 ||
+      ctx.canvas.height <= 0)
+  ) {
+    return;
+  }
   if (!honeyPreloaded) {
     honeyPreloaded = true;
     preloadHdScenes(Object.values(HONEY_HD_SCENE_IDS));
   }
+  const safeTime = Number.isFinite(rawState.time) ? rawState.time : 0;
+  const safePlayerX = Number.isFinite(rawState.playerX) ? rawState.playerX : HONEY_W / 2;
+  const safePlayerHopY = Number.isFinite(rawState.playerHopY) ? rawState.playerHopY : 0;
+  const safeWalkTargetX =
+    rawState.walkTargetX !== null && Number.isFinite(rawState.walkTargetX)
+      ? rawState.walkTargetX
+      : null;
+  const safeHarvestProgress = Number.isFinite(rawState.harvestProgress)
+    ? Math.max(0, Math.min(1, rawState.harvestProgress))
+    : 0;
+  const safeActors = rawState.actors
+    .filter((a) => Number.isFinite(a.x) && Number.isFinite(a.y))
+    .map((a) => (Number.isFinite(a.hopOffset) ? a : { ...a, hopOffset: 0 }));
+  const state: HoneyMillRenderState = {
+    ...rawState,
+    time: safeTime,
+    playerX: safePlayerX,
+    playerHopY: safePlayerHopY,
+    walkTargetX: safeWalkTargetX,
+    harvestProgress: safeHarvestProgress,
+    actors: safeActors,
+  };
   const reducedMotion = isPixelcoreReducedMotion();
   const timeMs = Math.max(0, state.time * 1000);
 
@@ -1445,6 +1516,14 @@ export function renderHoneyMillRoom(
       const isNearby = state.nearbyHotspotId === hs.id;
       if (!isHovered && !isNearby && !state.showHints) continue;
       const r = getHoneyHotspotRect(hs, state.actors);
+      if (
+        !Number.isFinite(r.x) ||
+        !Number.isFinite(r.y) ||
+        !Number.isFinite(r.w) ||
+        !Number.isFinite(r.h)
+      ) {
+        continue;
+      }
       const borderCol = hs.completed
         ? 'rgba(52, 211, 153, 0.72)'
         : isHovered || isNearby

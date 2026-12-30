@@ -510,66 +510,89 @@ router.put('/:id', requireAdmin, (req, res) => {
   if (!id) {
     return res.status(400).json({ error: '无效的资源编号' });
   }
-  const existing = db.prepare('SELECT * FROM resources WHERE id = ?').get(id);
-  if (!existing) {
-    return res.status(404).json({ error: '资源不存在' });
-  }
 
   const body = req.body || {};
-  const title = body.title ?? existing.title;
-  const description = body.description ?? existing.description ?? '';
-  const category_id = body.category_id !== undefined ? body.category_id : existing.category_id;
-  const note_id = body.note_id !== undefined ? body.note_id : existing.note_id;
-  const is_public = parseBooleanFlag(body.is_public, Boolean(existing.is_public));
-
-  if (typeof title !== 'string' || !title.trim()) {
-    return res.status(400).json({ error: '资源标题不能为空' });
-  }
-  if (title.trim().length > MAX_RESOURCE_TITLE_LEN) {
-    return res.status(400).json({ error: `资源标题不能超过 ${MAX_RESOURCE_TITLE_LEN} 个字符` });
-  }
-  if (typeof description !== 'string') {
-    return res.status(400).json({ error: '资源描述格式无效' });
-  }
-  if (description.trim().length > MAX_RESOURCE_DESC_LEN) {
-    return res.status(400).json({ error: `资源描述不能超过 ${MAX_RESOURCE_DESC_LEN} 个字符` });
-  }
-
-  const categoryParsed = parseOptionalPositiveId(category_id);
-  const noteParsed = parseOptionalPositiveId(note_id);
-  if (!categoryParsed.valid || !noteParsed.valid) {
-    return res.status(400).json({ error: '关联的分类或笔记不存在' });
-  }
-
+  let updated;
+  db.exec('BEGIN IMMEDIATE');
   try {
-    db.prepare(`
-      UPDATE resources
-      SET title = ?, description = ?, category_id = ?, note_id = ?, is_public = ?
-      WHERE id = ?
-    `).run(
-      title.trim(),
-      description.trim(),
-      categoryParsed.value,
-      noteParsed.value,
-      is_public ? 1 : 0,
-      id
-    );
+    const existing = db.prepare('SELECT * FROM resources WHERE id = ?').get(id);
+    if (!existing) {
+      db.exec('ROLLBACK');
+      return res.status(404).json({ error: '资源不存在' });
+    }
+
+    const title = body.title ?? existing.title;
+    const description = body.description ?? existing.description ?? '';
+    const category_id = body.category_id !== undefined ? body.category_id : existing.category_id;
+    const note_id = body.note_id !== undefined ? body.note_id : existing.note_id;
+    const is_public = parseBooleanFlag(body.is_public, Boolean(existing.is_public));
+
+    if (typeof title !== 'string' || !title.trim()) {
+      db.exec('ROLLBACK');
+      return res.status(400).json({ error: '资源标题不能为空' });
+    }
+    if (title.trim().length > MAX_RESOURCE_TITLE_LEN) {
+      db.exec('ROLLBACK');
+      return res.status(400).json({ error: `资源标题不能超过 ${MAX_RESOURCE_TITLE_LEN} 个字符` });
+    }
+    if (typeof description !== 'string') {
+      db.exec('ROLLBACK');
+      return res.status(400).json({ error: '资源描述格式无效' });
+    }
+    if (description.trim().length > MAX_RESOURCE_DESC_LEN) {
+      db.exec('ROLLBACK');
+      return res.status(400).json({ error: `资源描述不能超过 ${MAX_RESOURCE_DESC_LEN} 个字符` });
+    }
+
+    const categoryParsed = parseOptionalPositiveId(category_id);
+    const noteParsed = parseOptionalPositiveId(note_id);
+    if (!categoryParsed.valid || !noteParsed.valid) {
+      db.exec('ROLLBACK');
+      return res.status(400).json({ error: '关联的分类或笔记不存在' });
+    }
+
+    const result = db
+      .prepare(`
+        UPDATE resources
+        SET title = ?, description = ?, category_id = ?, note_id = ?, is_public = ?
+        WHERE id = ?
+      `)
+      .run(
+        title.trim(),
+        description.trim(),
+        categoryParsed.value,
+        noteParsed.value,
+        is_public ? 1 : 0,
+        id
+      );
+
+    if (result.changes === 0) {
+      db.exec('ROLLBACK');
+      return res.status(404).json({ error: '资源不存在' });
+    }
+
+    updated = db
+      .prepare(`
+        SELECT r.*, c.name AS category_name, n.title AS note_title
+        FROM resources r
+        LEFT JOIN categories c ON c.id = r.category_id
+        LEFT JOIN notes n ON n.id = r.note_id
+        WHERE r.id = ?
+      `)
+      .get(id);
+
+    db.exec('COMMIT');
   } catch (err) {
+    try {
+      db.exec('ROLLBACK');
+    } catch {
+      // Ignore rollback failure if transaction is already closed
+    }
     if (isForeignKeyError(err)) {
       return res.status(400).json({ error: '关联的分类或笔记不存在' });
     }
     throw err;
   }
-
-  const updated = db
-    .prepare(`
-      SELECT r.*, c.name AS category_name, n.title AS note_title
-      FROM resources r
-      LEFT JOIN categories c ON c.id = r.category_id
-      LEFT JOIN notes n ON n.id = r.note_id
-      WHERE r.id = ?
-    `)
-    .get(id);
 
   res.json(formatResource(updated));
 });

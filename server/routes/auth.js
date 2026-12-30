@@ -104,6 +104,9 @@ router.post('/login', loginLimiter, async (req, res, next) => {
     if (!(await verifyPasswordAsync(password, storedHash))) {
       return res.status(401).json({ error: '密码错误，请重试' });
     }
+    if (getSetting('admin_password_hash') !== storedHash) {
+      return res.status(401).json({ error: '密码错误，请重试' });
+    }
     setSessionCookie(res, { secure: Boolean(req.secure) });
     return res.json({
       authenticated: true,
@@ -144,6 +147,14 @@ router.post('/change-password', changePasswordLimiter, requireAdmin, async (req,
     const newHash = await hashPasswordAsync(newPassword);
     db.exec('BEGIN IMMEDIATE');
     try {
+      if (!isAdminRequest(req)) {
+        db.exec('ROLLBACK');
+        return res.status(401).json({ error: '请先登录管理员账号' });
+      }
+      if (getSetting('admin_password_hash') !== storedHash) {
+        db.exec('ROLLBACK');
+        return res.status(409).json({ error: '密码状态已变更，请重试' });
+      }
       setSetting('admin_password_hash', newHash);
       setSetting('is_default_password', '0');
       setSetting('session_secret', crypto.randomBytes(32).toString('hex'));

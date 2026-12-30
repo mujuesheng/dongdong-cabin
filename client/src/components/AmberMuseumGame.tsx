@@ -24,6 +24,7 @@ import { loadGameSettings } from '../lib/gameSettings';
 import {
   getCachedVisibleDialogs,
   getFreshVisibleDialogs,
+  isElementTopmostDialog,
   subscribeVisibleDialogs,
 } from '../lib/externalDialogTracker';
 import { tryAddTownHoneyCoins } from '../lib/townEconomy';
@@ -250,6 +251,7 @@ const AmberSonarTuneModal: React.FC<{
   const [freqHz, setFreqHz] = useState(52);
   const [phaseDeg, setPhaseDeg] = useState(40);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const modalRef = useRef<HTMLDivElement | null>(null);
   const oscCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const submittedRef = useRef(false);
 
@@ -271,13 +273,25 @@ const AmberSonarTuneModal: React.FC<{
     if (!ctx) return;
 
     let rafId = 0;
-    const startMs = performance.now();
+    let disposed = false;
+    let lastMs = performance.now();
+    let elapsedSec = 0;
+    let isOccluded = Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
 
     const draw = (nowMs: number) => {
-      const reduced = isPixelcoreReducedMotion();
-      const t = reduced ? 0 : (nowMs - startMs) * 0.0032;
+      rafId = 0;
+      if (disposed || document.hidden || isOccluded) return;
       const w = canvas.width;
       const h = canvas.height;
+      if (w <= 0 || h <= 0) return;
+
+      const reduced = isPixelcoreReducedMotion();
+      const dt = Math.min(0.05, Math.max(0, (nowMs - lastMs) / 1000));
+      lastMs = nowMs;
+      if (!reduced) {
+        elapsedSec += dt;
+      }
+      const t = reduced ? 0 : elapsedSec * 3.2;
       const midY = Math.round(h / 2);
 
       ctx.save();
@@ -321,14 +335,50 @@ const AmberSonarTuneModal: React.FC<{
       } finally {
         ctx.restore();
       }
-      if (!reduced) {
+      if (!reduced && !disposed && !document.hidden && !isOccluded) {
         rafId = window.requestAnimationFrame(draw);
       }
     };
 
-    rafId = window.requestAnimationFrame(draw);
+    const pauseLoop = () => {
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
+    const schedule = () => {
+      if (disposed || document.hidden || isOccluded || rafId) return;
+      lastMs = performance.now();
+      rafId = window.requestAnimationFrame(draw);
+    };
+
+    const onVisibility = () => {
+      if (document.hidden) {
+        pauseLoop();
+      } else {
+        schedule();
+      }
+    };
+
+    const unsubDialogs = subscribeVisibleDialogs(() => {
+      const nextOccluded = Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
+      if (nextOccluded === isOccluded) return;
+      isOccluded = nextOccluded;
+      if (isOccluded) {
+        pauseLoop();
+      } else {
+        schedule();
+      }
+    });
+
+    document.addEventListener('visibilitychange', onVisibility);
+    schedule();
     return () => {
-      if (rafId) window.cancelAnimationFrame(rafId);
+      disposed = true;
+      document.removeEventListener('visibilitychange', onVisibility);
+      unsubDialogs();
+      pauseLoop();
     };
   }, [freqHz, phaseDeg, isLocked]);
 
@@ -357,6 +407,7 @@ const AmberSonarTuneModal: React.FC<{
 
   return (
     <div
+      ref={modalRef}
       className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/80"
       role="dialog"
       aria-modal="true"
@@ -398,6 +449,7 @@ const AmberSonarTuneModal: React.FC<{
               ref={oscCanvasRef}
               width={420}
               height={112}
+              onContextMenu={(e) => e.preventDefault()}
               className="pixel-art block h-24 w-full [@media(max-height:480px)]:h-16"
             />
           </div>
@@ -1007,6 +1059,24 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
     onExit();
   }, [clearTimers, onExit]);
 
+  const handleConfirmReturnToLobby = useCallback(() => {
+    clearTimers();
+    horrorAudio.stopAll();
+    liveRef.current.purifyAnimating = false;
+    liveRef.current.purifyProgress = 0;
+    liveRef.current.keyLeft = false;
+    liveRef.current.keyRight = false;
+    setExitConfirmOpen(false);
+    setShowBacklog(false);
+    setShowNotebook(false);
+    setMobileMenuOpen(false);
+    setActiveMinigame(null);
+    setActiveDeathId(null);
+    setActiveTrap(null);
+    resetBacklog();
+    setPhase('lobby');
+  }, [clearTimers, resetBacklog]);
+
   // ---- Audio & Renderer Cache Lifecycle ----
   useEffect(() => {
     soundEngine.stopBgm();
@@ -1302,6 +1372,10 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
 
     liveRef.current.purifyAnimating = true;
     liveRef.current.purifyProgress = 1;
+    if (finaleTimerRef.current !== null) {
+      window.clearTimeout(finaleTimerRef.current);
+      finaleTimerRef.current = null;
+    }
     finaleTimerRef.current = window.setTimeout(() => {
       finaleTimerRef.current = null;
       liveRef.current.purifyAnimating = false;
@@ -1536,9 +1610,31 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
     pushToast('已回到安全点！牢记《夜班策展守则》，切勿再触犯禁忌。', 'info', 3400);
   }, [activeDeathId, pushToast]);
 
-  // ---- Typewriter Effect ----
+  // ---- External Dialog Occlusion & Visibility Auto-Pause ----
+  const isOccludedByExternalDialog = useCallback((dialogs: readonly HTMLElement[]): boolean => {
+    const root = rootRef.current;
+    if (!root) return false;
+    for (let i = 0; i < dialogs.length; i++) {
+      const el = dialogs[i];
+      if (el === root || root.contains(el) || el.contains(root)) continue;
+      return true;
+    }
+    return false;
+  }, []);
+
+  const hasCachedExternalDialog = useCallback(
+    () => isOccludedByExternalDialog(getCachedVisibleDialogs(true)),
+    [isOccludedByExternalDialog]
+  );
+
+  const hasFreshExternalDialog = useCallback(
+    () => isOccludedByExternalDialog(getFreshVisibleDialogs(true)),
+    [isOccludedByExternalDialog]
+  );
+
+  // ---- Typewriter Effect (Pause-Aware on Hidden / External Dialog Occlusion) ----
   useEffect(() => {
-    if (phase !== 'playing' || stageMode !== 'cutscene' || !currentBeat) return;
+    if (phase !== 'playing' || stageMode !== 'cutscene' || !currentBeat || isTypewriterDone) return;
     const textLen = fullBeatText.length;
     const initChars = getInitialTypedChars(textLen);
     const charMs = getTypewriterCharMs();
@@ -1547,35 +1643,62 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
       return;
     }
     setTypedChars((prev) => (prev >= textLen ? textLen : Math.max(prev, initChars)));
-    const startAt = Date.now();
-    const id = window.setInterval(() => {
+
+    let disposed = false;
+    let timerId: number | null = null;
+    let elapsedMs = 0;
+    let lastTickAt = performance.now();
+    let isOccluded = hasCachedExternalDialog();
+
+    const stopTimer = () => {
+      if (timerId !== null) {
+        window.clearInterval(timerId);
+        timerId = null;
+      }
+    };
+
+    const step = () => {
+      if (disposed || document.hidden || isOccluded) return;
+      const now = performance.now();
+      const dtMs = Math.min(250, Math.max(0, now - lastTickAt));
+      lastTickAt = now;
+      elapsedMs += dtMs;
       const target = Math.min(
         textLen,
-        Math.max(initChars, initChars + Math.floor((Date.now() - startAt) / charMs))
+        Math.max(initChars, initChars + Math.floor(elapsedMs / charMs))
       );
-      setTypedChars((prev) => {
-        if (prev >= textLen) {
-          window.clearInterval(id);
-          return textLen;
-        }
-        const next = Math.max(prev, target);
-        if (next >= textLen) window.clearInterval(id);
-        return next;
-      });
-    }, 24);
-    return () => window.clearInterval(id);
-  }, [phase, stageMode, currentBeat, beatIndex, fullBeatText]);
+      setTypedChars((prev) => (target > prev ? target : prev));
+      if (target >= textLen) {
+        stopTimer();
+      }
+    };
 
-  // ---- External Dialog Occlusion & Visibility Auto-Pause ----
-  const hasCachedExternalDialog = useCallback(() => {
-    const root = rootRef.current;
-    return getCachedVisibleDialogs(true).some((el) => !root || !root.contains(el));
-  }, []);
+    const startTimer = () => {
+      if (disposed || document.hidden || isOccluded || timerId !== null) return;
+      lastTickAt = performance.now();
+      timerId = window.setInterval(step, Math.max(16, Math.min(34, charMs)));
+    };
 
-  const hasFreshExternalDialog = useCallback(() => {
-    const root = rootRef.current;
-    return getFreshVisibleDialogs(true).some((el) => !root || !root.contains(el));
-  }, []);
+    const syncPause = () => {
+      isOccluded = hasCachedExternalDialog();
+      if (document.hidden || isOccluded) {
+        stopTimer();
+      } else {
+        startTimer();
+      }
+    };
+
+    document.addEventListener('visibilitychange', syncPause);
+    const unsubDialogs = subscribeVisibleDialogs(syncPause);
+    syncPause();
+
+    return () => {
+      disposed = true;
+      stopTimer();
+      document.removeEventListener('visibilitychange', syncPause);
+      unsubDialogs();
+    };
+  }, [phase, stageMode, currentBeat, beatIndex, fullBeatText, isTypewriterDone, hasCachedExternalDialog]);
 
   useEffect(() => {
     return subscribeVisibleDialogs(() => {
@@ -1615,6 +1738,10 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
           } else {
             fsModal.removeAttribute('data-px-fullscreen');
           }
+          return;
+        }
+        if (finaleTimerRef.current !== null || liveRef.current.purifyAnimating) {
+          e.preventDefault();
           return;
         }
         if (activeDeathId !== null) {
@@ -1665,8 +1792,11 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
       }
 
       if (phaseRef.current !== 'playing' || inInput) return;
+      if (showBacklog) return;
+      if (finaleTimerRef.current !== null) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (
+        !liveRef.current.purifyAnimating &&
         !e.repeat &&
         (e.key === 'l' || e.key === 'L') &&
         !showNotebook &&
@@ -1683,13 +1813,13 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
       if (modalOpenRef.current) return;
       const inBtn = Boolean(target?.closest('button, a[href], summary, [role="button"]'));
 
-      if (!e.repeat && (e.key === 'f' || e.key === 'F')) {
+      if (!liveRef.current.purifyAnimating && !e.repeat && (e.key === 'f' || e.key === 'F')) {
         e.preventDefault();
         handleToggleFlashlight();
         return;
       }
 
-      if (!e.repeat && e.key === 'Tab') {
+      if (!liveRef.current.purifyAnimating && !e.repeat && e.key === 'Tab') {
         e.preventDefault();
         if (!mutedRef.current) horrorAudio.playPaperRustle();
         setShowNotebook(true);
@@ -1705,6 +1835,8 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
         }
         return;
       }
+
+      if (liveRef.current.purifyAnimating) return;
 
       const s = liveRef.current;
       if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') {
@@ -1788,19 +1920,21 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
   useEffect(() => {
     if (phase !== 'playing') return;
     let rafId = 0;
+    let disposed = false;
     let lastMs = performance.now();
     let elapsedSec = 0;
+    let isOccluded = hasCachedExternalDialog();
 
     const tick = (nowMs: number) => {
       rafId = 0;
-      if (typeof document !== 'undefined' && document.hidden) return;
+      if (disposed || (typeof document !== 'undefined' && document.hidden) || isOccluded) return;
       const rawDt = (nowMs - lastMs) / 1000;
       lastMs = nowMs;
 
       const occluded =
         documentHiddenRef.current ||
         windowBlurredRef.current ||
-        hasCachedExternalDialog();
+        isOccluded;
       const dt = occluded ? 0 : Math.min(0.05, Math.max(0, rawDt));
       elapsedSec += dt;
 
@@ -1923,107 +2057,135 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
 
       // Render 640×360 pixel stage
       const canvas = canvasRef.current;
-      if (canvas) {
+      if (canvas && canvas.width > 0 && canvas.height > 0) {
         const ctx = canvas.getContext('2d');
         if (ctx) {
-          const actRoom = MUSEUM_ACTS[computeMuseumAct(sessionCluesRef.current, completedMinigamesRef.current)].targetRoom;
-          const recDir = getRoomDirection(s.roomId, actRoom);
-          const doors: MuseumDoorIndicator[] = room.exits.map((ex) => ({
-            side: ex.side,
-            label: ex.label,
-            locked: Boolean(ex.requiresVaultUnlock && !vaultUnlockedRef.current),
-            highlight: recDir === ex.side && !(ex.requiresVaultUnlock && !vaultUnlockedRef.current),
-          }));
+          ctx.save();
+          try {
+            const actRoom = MUSEUM_ACTS[computeMuseumAct(sessionCluesRef.current, completedMinigamesRef.current)].targetRoom;
+            const recDir = getRoomDirection(s.roomId, actRoom);
+            const doors: MuseumDoorIndicator[] = room.exits.map((ex) => ({
+              side: ex.side,
+              label: ex.label,
+              locked: Boolean(ex.requiresVaultUnlock && !vaultUnlockedRef.current),
+              highlight: recDir === ex.side && !(ex.requiresVaultUnlock && !vaultUnlockedRef.current),
+            }));
 
-          const renderHotspots =
-            stageModeRef.current === 'explore'
-              ? room.hotspots.map((h) => ({
-                  id: h.id,
-                  kind: h.kind,
-                  x: h.x,
-                  y: h.y,
-                  w: h.w,
-                  h: h.h,
-                  label: h.label,
-                  uvEnhanced: h.uvEnhanced,
-                  completed: Boolean(
-                    (h.clueId && sessionCluesRef.current.includes(h.clueId)) ||
-                      (h.testimonyId && sessionTestimoniesRef.current.includes(h.testimonyId))
-                  ),
-                }))
-              : [];
+            const renderHotspots =
+              stageModeRef.current === 'explore'
+                ? room.hotspots.map((h) => ({
+                    id: h.id,
+                    kind: h.kind,
+                    x: h.x,
+                    y: h.y,
+                    w: h.w,
+                    h: h.h,
+                    label: h.label,
+                    uvEnhanced: h.uvEnhanced,
+                    completed: Boolean(
+                      (h.clueId && sessionCluesRef.current.includes(h.clueId)) ||
+                        (h.testimonyId && sessionTestimoniesRef.current.includes(h.testimonyId))
+                    ),
+                  }))
+                : [];
 
-          const roomTraps =
-            stageModeRef.current === 'explore'
-              ? MUSEUM_TRAPS.filter(
-                  (t) =>
-                    t.roomId === s.roomId &&
-                    !(t.id === 'amber_mimic_glass' && auditDoneRef.current)
-                ).map((t) => ({
-                  id: t.id,
-                  x: t.x,
-                  y: t.y,
-                  w: t.w,
-                  h: t.h,
-                  label: t.label,
-                }))
-              : [];
+            const roomTraps =
+              stageModeRef.current === 'explore'
+                ? MUSEUM_TRAPS.filter(
+                    (t) =>
+                      t.roomId === s.roomId &&
+                      !(t.id === 'amber_mimic_glass' && auditDoneRef.current)
+                  ).map((t) => ({
+                    id: t.id,
+                    x: t.x,
+                    y: t.y,
+                    w: t.w,
+                    h: t.h,
+                    label: t.label,
+                  }))
+                : [];
 
-          renderAmberMuseumRoom(ctx, {
-            roomId: s.roomId,
-            time: elapsedSec,
-            playerX: s.playerX,
-            facing: s.playerFacing,
-            walking: s.playerWalking,
-            character,
-            playerHopY,
-            playerSpeaking:
-              stageModeRef.current === 'cutscene' &&
-              Boolean(activeBeatsRef.current[beatIndexRef.current]?.speakerId === 'player'),
-            playerName: playerDisplayName,
-            flashlightMode: flashlightRef.current,
-            aimX: s.aimX,
-            aimY: s.aimY,
-            storyActors: s.actors.filter((a) => a.visible),
-            hotspots: renderHotspots,
-            traps: roomTraps,
-            hoveredHotspotId: s.hoveredHotspotId,
-            nearbyHotspotId: s.nearbyHotspotId,
-            walkTargetX: stageModeRef.current === 'explore' ? s.walkTargetX : null,
-            doors,
-            sonarSolved: sonarDoneRef.current,
-            auditSolved: auditDoneRef.current,
-            vaultUnlocked: vaultUnlockedRef.current,
-            stageCue: s.stageCue,
-            purifyProgress: s.purifyProgress,
-            showHints: showHintsRef.current,
-          });
+            renderAmberMuseumRoom(ctx, {
+              roomId: s.roomId,
+              time: elapsedSec,
+              playerX: s.playerX,
+              facing: s.playerFacing,
+              walking: s.playerWalking,
+              character,
+              playerHopY,
+              playerSpeaking:
+                stageModeRef.current === 'cutscene' &&
+                Boolean(activeBeatsRef.current[beatIndexRef.current]?.speakerId === 'player'),
+              playerName: playerDisplayName,
+              flashlightMode: flashlightRef.current,
+              aimX: s.aimX,
+              aimY: s.aimY,
+              storyActors: s.actors.filter((a) => a.visible),
+              hotspots: renderHotspots,
+              traps: roomTraps,
+              hoveredHotspotId: s.hoveredHotspotId,
+              nearbyHotspotId: s.nearbyHotspotId,
+              walkTargetX: stageModeRef.current === 'explore' ? s.walkTargetX : null,
+              doors,
+              sonarSolved: sonarDoneRef.current,
+              auditSolved: auditDoneRef.current,
+              vaultUnlocked: vaultUnlockedRef.current,
+              stageCue: s.stageCue,
+              purifyProgress: s.purifyProgress,
+              showHints: showHintsRef.current,
+            });
+          } finally {
+            ctx.restore();
+          }
         }
       }
 
-      rafId = window.requestAnimationFrame(tick);
+      if (!disposed && !(typeof document !== 'undefined' && document.hidden) && !isOccluded) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    const pauseRaf = () => {
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
     };
 
     const scheduleRaf = () => {
-      if (rafId || (typeof document !== 'undefined' && document.hidden)) return;
+      if (disposed || rafId || isOccluded || (typeof document !== 'undefined' && document.hidden)) {
+        return;
+      }
       lastMs = performance.now();
       rafId = window.requestAnimationFrame(tick);
     };
+
     const onVisChange = () => {
       if (document.hidden) {
-        if (rafId) {
-          window.cancelAnimationFrame(rafId);
-          rafId = 0;
-        }
+        pauseRaf();
       } else {
         scheduleRaf();
       }
     };
+
+    const unsubDialogs = subscribeVisibleDialogs(() => {
+      const nextOccluded = hasCachedExternalDialog();
+      if (nextOccluded === isOccluded) return;
+      isOccluded = nextOccluded;
+      if (isOccluded) {
+        pauseRaf();
+      } else {
+        scheduleRaf();
+      }
+    });
+
     document.addEventListener('visibilitychange', onVisChange);
     scheduleRaf();
     return () => {
+      disposed = true;
       document.removeEventListener('visibilitychange', onVisChange);
-      if (rafId) window.cancelAnimationFrame(rafId);
+      unsubDialogs();
+      pauseRaf();
     };
   }, [character, enterRoom, hasCachedExternalDialog, phase, playerDisplayName, triggerHotspot]);
 
@@ -2636,6 +2798,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
                 liveRef.current.hoveredHotspotId = null;
               }}
               onClick={handleCanvasClick}
+              onContextMenu={(e) => e.preventDefault()}
               className="pixel-art block h-full w-full cursor-crosshair"
             />
 
@@ -2806,7 +2969,13 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
               <button
                 type="button"
                 aria-label="向左走"
-                onPointerDown={() => {
+                onContextMenu={(e) => e.preventDefault()}
+                onPointerDown={(e) => {
+                  try {
+                    e.currentTarget.setPointerCapture?.(e.pointerId);
+                  } catch {
+                    // ignore capture error
+                  }
                   liveRef.current.keyLeft = true;
                   liveRef.current.walkTargetX = null;
                 }}
@@ -2819,6 +2988,9 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
                 onPointerCancel={() => {
                   liveRef.current.keyLeft = false;
                 }}
+                onLostPointerCapture={() => {
+                  liveRef.current.keyLeft = false;
+                }}
                 className="px-btn px-btn-icon touch-none select-none"
               >
                 <ChevronLeft className="h-4 w-4" />
@@ -2826,7 +2998,13 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
               <button
                 type="button"
                 aria-label="向右走"
-                onPointerDown={() => {
+                onContextMenu={(e) => e.preventDefault()}
+                onPointerDown={(e) => {
+                  try {
+                    e.currentTarget.setPointerCapture?.(e.pointerId);
+                  } catch {
+                    // ignore capture error
+                  }
                   liveRef.current.keyRight = true;
                   liveRef.current.walkTargetX = null;
                 }}
@@ -2837,6 +3015,9 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
                   liveRef.current.keyRight = false;
                 }}
                 onPointerCancel={() => {
+                  liveRef.current.keyRight = false;
+                }}
+                onLostPointerCapture={() => {
                   liveRef.current.keyRight = false;
                 }}
                 className="px-btn px-btn-icon touch-none select-none"
@@ -2883,167 +3064,200 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
       </footer>
 
       {/* MOBILE / COMPACT LANDSCAPE FLOATING HUD (568×320 & 375×460) */}
-      <div className="hidden max-md:block [@media(max-height:540px)]:block">
-        <div className="fixed top-[max(0.375rem,var(--safe-top))] left-[max(0.375rem,var(--safe-left))] z-30 flex max-w-[calc(100%-150px)] items-center gap-1">
-          <button
-            type="button"
-            onClick={() => setExitConfirmOpen(true)}
-            className="px-float-pill inline-flex shrink-0 items-center gap-0.5 px-2 py-1 text-[11px] font-black"
-          >
-            <ArrowLeft className="h-3 w-3" />
-            <span>返回</span>
-          </button>
-          <div className="px-plate truncate !py-1 !text-[10px]">{currentRoom.name}</div>
-        </div>
+      {!(
+        activeDeathId !== null ||
+        activeTrap !== null ||
+        exitConfirmOpen ||
+        showBacklog ||
+        showNotebook ||
+        activeMinigame !== null
+      ) && (
+        <div className="hidden max-md:block [@media(max-height:540px)]:block">
+          <div className="fixed top-[max(0.375rem,var(--safe-top))] left-[max(0.375rem,var(--safe-left))] z-30 flex max-w-[calc(100%-150px)] items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setExitConfirmOpen(true)}
+              className="px-float-pill inline-flex shrink-0 items-center gap-0.5 px-2 py-1 text-[11px] font-black"
+            >
+              <ArrowLeft className="h-3 w-3" />
+              <span>返回</span>
+            </button>
+            <div className="px-plate truncate !py-1 !text-[10px]">{currentRoom.name}</div>
+          </div>
 
-        <div className="fixed top-[max(0.375rem,var(--safe-top))] right-[max(0.375rem,var(--safe-right))] z-30 flex items-center gap-1">
-          <button
-            type="button"
-            onClick={handleToggleFlashlight}
-            className={`px-float-pill inline-flex items-center gap-1 px-2 py-1 text-[10px] font-black ${
-              flashlightMode === 'uv' ? '!border-violet-400 !bg-violet-900 !text-violet-100' : ''
+          <div
+            className={`fixed top-[max(0.375rem,var(--safe-top))] right-[max(0.375rem,var(--safe-right))] flex items-center gap-1 ${
+              mobileMenuOpen ? 'z-[55]' : 'z-30'
             }`}
           >
-            <Flashlight className="h-3 w-3" />
-            <span>{flashlightMode === 'uv' ? 'UV✦' : '暖光'}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen((v) => !v)}
-            className="px-float-pill inline-flex items-center gap-1 px-2 py-1 text-[10px] font-black"
-          >
-            <span>{mobileMenuOpen ? '收起' : '菜单'}</span>
-          </button>
-        </div>
-
-        {mobileMenuOpen && (
-          <>
-            <div
-              className="fixed inset-0 z-40 bg-black/75"
-              onClick={() => setMobileMenuOpen(false)}
-            />
-            <div
-              role="dialog"
-              aria-modal="true"
-              aria-label="快捷菜单"
-              className="px-float-drawer fixed top-[calc(max(0.375rem,var(--safe-top))+2.25rem)] right-[max(0.5rem,var(--safe-right))] z-50 max-h-[calc(100%-52px)] w-[min(300px,calc(100%-16px))] space-y-2 overflow-y-auto p-2.5 text-xs"
-            >
-              <div className="grid grid-cols-2 gap-1">
-                {MUSEUM_ROOM_ORDER.map((rid) => {
-                  const r = MUSEUM_ROOMS[rid];
-                  const locked = Boolean(r.lockedUntilAudit && !vaultUnlocked);
-                  return (
-                    <button
-                      key={rid}
-                      type="button"
-                      disabled={stageMode === 'cutscene'}
-                      onClick={() => enterRoom(rid)}
-                      className={`px-btn !justify-start !text-[11px] ${
-                        rid === roomId ? 'px-btn-accent' : locked ? 'opacity-50' : ''
-                      }`}
-                    >
-                      <span className="truncate">{r.name}</span>
-                    </button>
-                  );
-                })}
-              </div>
-              <div className="grid grid-cols-2 gap-1.5 border-t border-slate-700 pt-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    setNotebookTab('rules');
-                    setShowNotebook(true);
-                  }}
-                  className="px-btn !text-[11px]"
-                >
-                  守则与卷宗
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    setShowBacklog(true);
-                  }}
-                  className="px-btn !text-[11px]"
-                >
-                  剧情回放 ({backlog.count})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowHints((v) => !v)}
-                  className={`px-btn !text-[11px] ${showHints ? 'px-btn-accent' : ''}`}
-                >
-                  线索框：{showHints ? '开' : '关'}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleToggleMute}
-                  className="px-btn !text-[11px]"
-                >
-                  {muted ? '开启声音' : '静音'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    handleExitMuseum();
-                  }}
-                  className="px-btn !text-[11px] !text-rose-200"
-                >
-                  退出副本
-                </button>
-              </div>
-            </div>
-          </>
-        )}
-
-        {/* Floating Touch D-Pad (Explore mode, compact landscape & portrait bottom corner) */}
-        {stageMode === 'explore' && (
-          <div className="fixed bottom-[max(0.5rem,var(--safe-bottom))] left-[max(0.5rem,var(--safe-left))] z-30 flex items-center gap-1">
+            {!mobileMenuOpen && (
+              <button
+                type="button"
+                onClick={handleToggleFlashlight}
+                className={`px-float-pill inline-flex items-center gap-1 px-2 py-1 text-[10px] font-black ${
+                  flashlightMode === 'uv' ? '!border-violet-400 !bg-violet-900 !text-violet-100' : ''
+                }`}
+              >
+                <Flashlight className="h-3 w-3" />
+                <span>{flashlightMode === 'uv' ? 'UV✦' : '暖光'}</span>
+              </button>
+            )}
             <button
               type="button"
-              aria-label="向左走"
-              onPointerDown={() => {
-                liveRef.current.keyLeft = true;
-                liveRef.current.walkTargetX = null;
-              }}
-              onPointerUp={() => {
-                liveRef.current.keyLeft = false;
-              }}
-              onPointerLeave={() => {
-                liveRef.current.keyLeft = false;
-              }}
-              onPointerCancel={() => {
-                liveRef.current.keyLeft = false;
-              }}
-              className="px-btn px-btn-icon !h-9 !w-9 touch-none select-none"
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              className="px-float-pill inline-flex items-center gap-1 px-2 py-1 text-[10px] font-black"
             >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              aria-label="向右走"
-              onPointerDown={() => {
-                liveRef.current.keyRight = true;
-                liveRef.current.walkTargetX = null;
-              }}
-              onPointerUp={() => {
-                liveRef.current.keyRight = false;
-              }}
-              onPointerLeave={() => {
-                liveRef.current.keyRight = false;
-              }}
-              onPointerCancel={() => {
-                liveRef.current.keyRight = false;
-              }}
-              className="px-btn px-btn-icon !h-9 !w-9 touch-none select-none"
-            >
-              <ChevronRight className="h-4 w-4" />
+              <span>{mobileMenuOpen ? '收起' : '菜单'}</span>
             </button>
           </div>
-        )}
-      </div>
+
+          {mobileMenuOpen && (
+            <>
+              <div
+                className="fixed inset-0 z-40 bg-black/75"
+                onClick={() => setMobileMenuOpen(false)}
+              />
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-label="快捷菜单"
+                className="px-float-drawer fixed top-[calc(max(0.375rem,var(--safe-top))+2.25rem)] right-[max(0.5rem,var(--safe-right))] z-50 max-h-[calc(100%-52px)] w-[min(300px,calc(100%-16px))] space-y-2 overflow-y-auto p-2.5 text-xs"
+              >
+                <div className="grid grid-cols-2 gap-1">
+                  {MUSEUM_ROOM_ORDER.map((rid) => {
+                    const r = MUSEUM_ROOMS[rid];
+                    const locked = Boolean(r.lockedUntilAudit && !vaultUnlocked);
+                    return (
+                      <button
+                        key={rid}
+                        type="button"
+                        disabled={stageMode === 'cutscene'}
+                        onClick={() => enterRoom(rid)}
+                        className={`px-btn !justify-start !text-[11px] ${
+                          rid === roomId ? 'px-btn-accent' : locked ? 'opacity-50' : ''
+                        }`}
+                      >
+                        <span className="truncate">{r.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="grid grid-cols-2 gap-1.5 border-t border-slate-700 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      setNotebookTab('rules');
+                      setShowNotebook(true);
+                    }}
+                    className="px-btn !text-[11px]"
+                  >
+                    守则与卷宗
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      setShowBacklog(true);
+                    }}
+                    className="px-btn !text-[11px]"
+                  >
+                    剧情回放 ({backlog.count})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowHints((v) => !v)}
+                    className={`px-btn !text-[11px] ${showHints ? 'px-btn-accent' : ''}`}
+                  >
+                    线索框：{showHints ? '开' : '关'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleToggleMute}
+                    className="px-btn !text-[11px]"
+                  >
+                    {muted ? '开启声音' : '静音'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      handleExitMuseum();
+                    }}
+                    className="px-btn !text-[11px] !text-rose-200"
+                  >
+                    退出副本
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
+
+          {/* Floating Touch D-Pad (Explore mode, compact landscape & portrait bottom corner) */}
+          {stageMode === 'explore' && !mobileMenuOpen && (
+            <div className="fixed bottom-[max(0.5rem,var(--safe-bottom))] left-[max(0.5rem,var(--safe-left))] z-30 flex items-center gap-1">
+              <button
+                type="button"
+                aria-label="向左走"
+                onContextMenu={(e) => e.preventDefault()}
+                onPointerDown={(e) => {
+                  try {
+                    e.currentTarget.setPointerCapture?.(e.pointerId);
+                  } catch {
+                    // ignore capture error
+                  }
+                  liveRef.current.keyLeft = true;
+                  liveRef.current.walkTargetX = null;
+                }}
+                onPointerUp={() => {
+                  liveRef.current.keyLeft = false;
+                }}
+                onPointerLeave={() => {
+                  liveRef.current.keyLeft = false;
+                }}
+                onPointerCancel={() => {
+                  liveRef.current.keyLeft = false;
+                }}
+                onLostPointerCapture={() => {
+                  liveRef.current.keyLeft = false;
+                }}
+                className="px-btn px-btn-icon !h-9 !w-9 touch-none select-none"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                aria-label="向右走"
+                onContextMenu={(e) => e.preventDefault()}
+                onPointerDown={(e) => {
+                  try {
+                    e.currentTarget.setPointerCapture?.(e.pointerId);
+                  } catch {
+                    // ignore capture error
+                  }
+                  liveRef.current.keyRight = true;
+                  liveRef.current.walkTargetX = null;
+                }}
+                onPointerUp={() => {
+                  liveRef.current.keyRight = false;
+                }}
+                onPointerLeave={() => {
+                  liveRef.current.keyRight = false;
+                }}
+                onPointerCancel={() => {
+                  liveRef.current.keyRight = false;
+                }}
+                onLostPointerCapture={() => {
+                  liveRef.current.keyRight = false;
+                }}
+                className="px-btn px-btn-icon !h-9 !w-9 touch-none select-none"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* RULE-VIOLATION TRAP PROMPT MODAL */}
       {activeTrap && (
@@ -3145,12 +3359,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  setExitConfirmOpen(false);
-                  setShowBacklog(false);
-                  resetBacklog();
-                  setPhase('lobby');
-                }}
+                onClick={handleConfirmReturnToLobby}
                 className="px-btn"
               >
                 返回大厅

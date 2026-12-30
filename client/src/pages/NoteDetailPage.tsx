@@ -410,6 +410,8 @@ export function NoteDetailPage() {
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const inlineTocRef = useRef<HTMLDivElement | null>(null);
   const drawerRootRef = useRef<HTMLDivElement | null>(null);
+  const drawerCloseBtnRef = useRef<HTMLButtonElement | null>(null);
+  const drawerPrevFocusRef = useRef<HTMLElement | null>(null);
   const backdropDownRef = useRef<boolean>(false);
   const mountedRef = useRef(true);
 
@@ -555,18 +557,74 @@ export function NoteDetailPage() {
     };
   }, [note, headings]);
 
+  const isMobileDrawerActive = mobileDrawerOpen && headings.length > 0;
+
   useEffect(() => {
-    if (!mobileDrawerOpen) return;
+    if (!isMobileDrawerActive) return;
+    drawerPrevFocusRef.current =
+      typeof document !== 'undefined' && document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+
+    const rafId = window.requestAnimationFrame(() => {
+      const target = drawerCloseBtnRef.current ?? drawerRootRef.current;
+      target?.focus({ preventScroll: true });
+    });
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      const restoreTarget = drawerPrevFocusRef.current;
+      drawerPrevFocusRef.current = null;
+      if (restoreTarget && restoreTarget.isConnected) {
+        restoreTarget.focus({ preventScroll: true });
+      }
+    };
+  }, [isMobileDrawerActive]);
+
+  useEffect(() => {
+    if (!isMobileDrawerActive) return;
+    const FOCUSABLE_SELECTOR =
+      'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
     const onKeyDown = (e: KeyboardEvent) => {
       if (
         e.defaultPrevented ||
         e.isComposing ||
         e.keyCode === 229 ||
-        e.repeat ||
         document.fullscreenElement ||
         previewResource ||
         previewImage
       ) {
+        return;
+      }
+      if (e.key === 'Tab') {
+        const container = drawerRootRef.current;
+        if (!container || !isElementTopmostDialog(container)) return;
+        const focusables = Array.from(
+          container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
+        ).filter((el) => !el.hidden && el.getClientRects().length > 0 && el.tabIndex >= 0);
+        if (focusables.length === 0) {
+          e.preventDefault();
+          container.focus({ preventScroll: true });
+          return;
+        }
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const active = document.activeElement as HTMLElement | null;
+        if (!active || !container.contains(active)) {
+          e.preventDefault();
+          (e.shiftKey ? last : first).focus();
+          return;
+        }
+        if (e.shiftKey && (active === first || active === container)) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && active === last) {
+          e.preventDefault();
+          first.focus();
+        }
+        return;
+      }
+      if (e.repeat) {
         return;
       }
       if (e.key === 'Escape') {
@@ -579,7 +637,7 @@ export function NoteDetailPage() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mobileDrawerOpen, previewResource, previewImage]);
+  }, [isMobileDrawerActive, previewResource, previewImage]);
 
   const handleTocClick = useCallback((e: React.MouseEvent<HTMLButtonElement>, targetId: string) => {
     e.preventDefault();
@@ -1078,7 +1136,8 @@ export function NoteDetailPage() {
         {mobileDrawerOpen && headings.length > 0 && (
           <div
             ref={drawerRootRef}
-            className="no-print fixed inset-0 z-50 flex items-end justify-center bg-black/55 backdrop-blur-xs lg:hidden"
+            tabIndex={-1}
+            className="no-print fixed inset-0 z-50 flex items-end justify-center bg-black/55 backdrop-blur-xs outline-none lg:hidden"
             onMouseDown={(e) => {
               backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
             }}
@@ -1108,6 +1167,7 @@ export function NoteDetailPage() {
                   </span>
                 </div>
                 <button
+                  ref={drawerCloseBtnRef}
                   type="button"
                   onClick={() => setMobileDrawerOpen(false)}
                   aria-label="关闭目录"

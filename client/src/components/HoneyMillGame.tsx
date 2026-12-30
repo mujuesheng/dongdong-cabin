@@ -1621,9 +1621,31 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
     setToast(null);
   };
 
-  // Typewriter Timer
+  // External dialog occlusion tracking (0-reflow)
+  const isOccludedByExternalDialog = useCallback((dialogs: readonly HTMLElement[]): boolean => {
+    const root = rootRef.current;
+    if (!root) return false;
+    for (let i = 0; i < dialogs.length; i++) {
+      const el = dialogs[i];
+      if (el === root || root.contains(el) || el.contains(root)) continue;
+      return true;
+    }
+    return false;
+  }, []);
+
+  const hasCachedExternalDialog = useCallback(
+    () => isOccludedByExternalDialog(getCachedVisibleDialogs(true)),
+    [isOccludedByExternalDialog]
+  );
+
+  const hasFreshExternalDialog = useCallback(
+    () => isOccludedByExternalDialog(getFreshVisibleDialogs(true)),
+    [isOccludedByExternalDialog]
+  );
+
+  // Typewriter Timer (Pause-Aware on Hidden / External Dialog Occlusion)
   useEffect(() => {
-    if (phase !== 'playing' || stageMode !== 'cutscene' || !currentBeat) return;
+    if (phase !== 'playing' || stageMode !== 'cutscene' || !currentBeat || isTypewriterDone) return;
     const textLen = fullBeatText.length;
     const initialChars = getInitialTypedChars(textLen);
     const charMs = getTypewriterCharMs();
@@ -1632,24 +1654,62 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
       return;
     }
     setTypedChars((prev) => (prev >= textLen ? textLen : Math.max(prev, initialChars)));
-    const startMs = Date.now();
-    const id = window.setInterval(() => {
+
+    let disposed = false;
+    let timerId: number | null = null;
+    let elapsedMs = 0;
+    let lastTickAt = performance.now();
+    let isOccluded = hasCachedExternalDialog();
+
+    const stopTimer = () => {
+      if (timerId !== null) {
+        window.clearInterval(timerId);
+        timerId = null;
+      }
+    };
+
+    const step = () => {
+      if (disposed || document.hidden || isOccluded) return;
+      const now = performance.now();
+      const dtMs = Math.min(250, Math.max(0, now - lastTickAt));
+      lastTickAt = now;
+      elapsedMs += dtMs;
       const target = Math.min(
         textLen,
-        Math.max(initialChars, initialChars + Math.floor((Date.now() - startMs) / charMs))
+        Math.max(initialChars, initialChars + Math.floor(elapsedMs / charMs))
       );
-      setTypedChars((prev) => {
-        if (prev >= textLen) {
-          window.clearInterval(id);
-          return textLen;
-        }
-        const next = Math.max(prev, target);
-        if (next >= textLen) window.clearInterval(id);
-        return next;
-      });
-    }, 24);
-    return () => window.clearInterval(id);
-  }, [phase, stageMode, currentBeat, beatIndex, fullBeatText]);
+      setTypedChars((prev) => (target > prev ? target : prev));
+      if (target >= textLen) {
+        stopTimer();
+      }
+    };
+
+    const startTimer = () => {
+      if (disposed || document.hidden || isOccluded || timerId !== null) return;
+      lastTickAt = performance.now();
+      timerId = window.setInterval(step, Math.max(16, Math.min(34, charMs)));
+    };
+
+    const syncPause = () => {
+      isOccluded = hasCachedExternalDialog();
+      if (document.hidden || isOccluded) {
+        stopTimer();
+      } else {
+        startTimer();
+      }
+    };
+
+    document.addEventListener('visibilitychange', syncPause);
+    const unsubDialogs = subscribeVisibleDialogs(syncPause);
+    syncPause();
+
+    return () => {
+      disposed = true;
+      stopTimer();
+      document.removeEventListener('visibilitychange', syncPause);
+      unsubDialogs();
+    };
+  }, [phase, stageMode, currentBeat, beatIndex, fullBeatText, isTypewriterDone, hasCachedExternalDialog]);
 
   // Pause walk keys whenever any internal overlay opens
   useEffect(() => {
@@ -1661,17 +1721,6 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
       });
     }
   }, [showNotebook, showBacklog, exitConfirmOpen, mobileMenuOpen, activeMinigame, activeDetour]);
-
-  // External dialog occlusion tracking (0-reflow)
-  const hasCachedExternalDialog = useCallback(() => {
-    const root = rootRef.current;
-    return getCachedVisibleDialogs(true).some((el) => !root || !root.contains(el));
-  }, []);
-
-  const hasFreshExternalDialog = useCallback(() => {
-    const root = rootRef.current;
-    return getFreshVisibleDialogs(true).some((el) => !root || !root.contains(el));
-  }, []);
 
   useEffect(() => {
     return subscribeVisibleDialogs(() => {
@@ -1740,6 +1789,10 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
           else fsModal.removeAttribute('data-px-fullscreen');
           return;
         }
+        if (finaleTimerRef.current !== null || liveRef.current.finaleAnimating) {
+          e.preventDefault();
+          return;
+        }
         if (activeDetour !== null) {
           e.preventDefault();
           handleRetryFromDetour();
@@ -1787,7 +1840,7 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
       }
 
       if (phaseRef.current !== 'playing' || inInput) return;
-      if (finaleTimerRef.current !== null || liveRef.current.finaleAnimating) return;
+      if (finaleTimerRef.current !== null) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
 
       if (exitConfirmOpen) {
@@ -1800,22 +1853,22 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
 
       if (modalOpenRef.current) return;
 
-      if (!e.repeat && (e.key === 'v' || e.key === 'V' || e.key === 'f' || e.key === 'F')) {
+      if (!liveRef.current.finaleAnimating && !e.repeat && (e.key === 'v' || e.key === 'V' || e.key === 'f' || e.key === 'F')) {
         e.preventDefault();
         toggleAromaMode();
         return;
       }
-      if (!e.repeat && (e.key === 'h' || e.key === 'H')) {
+      if (!liveRef.current.finaleAnimating && !e.repeat && (e.key === 'h' || e.key === 'H')) {
         e.preventDefault();
         handleRequestHint();
         return;
       }
-      if (!e.repeat && (e.key === 'l' || e.key === 'L')) {
+      if (!liveRef.current.finaleAnimating && !e.repeat && (e.key === 'l' || e.key === 'L')) {
         e.preventDefault();
         setShowBacklog(true);
         return;
       }
-      if (!e.repeat && e.key === 'Tab') {
+      if (!liveRef.current.finaleAnimating && !e.repeat && e.key === 'Tab') {
         e.preventDefault();
         setShowNotebook(true);
         return;
@@ -1832,6 +1885,8 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
         }
         return;
       }
+
+      if (liveRef.current.finaleAnimating) return;
 
       const s = liveRef.current;
       if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') {
@@ -1915,28 +1970,30 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
     if (phase !== 'playing') return;
     let rafId = 0;
     let lastTime = performance.now();
+    let elapsedSec = 0;
     let disposed = false;
+    let isOccluded = hasCachedExternalDialog();
 
     const tick = (now: number) => {
       rafId = 0;
-      if (disposed || document.hidden) return;
+      if (disposed || document.hidden || isOccluded) return;
       const s = liveRef.current;
-      const externalOccluded = hasCachedExternalDialog();
       const paused =
         document.hidden ||
         documentHiddenRef.current ||
         windowBlurredRef.current ||
-        externalOccluded;
+        isOccluded;
       const rawDt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       const dt = paused ? 0 : rawDt;
       lastTime = now;
-      const tSec = now / 1000;
+      elapsedSec += dt;
+      const tSec = elapsedSec;
       const room = HONEY_MILL_ROOMS[s.roomId];
 
       // 1. Player horizontal walk
       const moveSpeed = 178;
       let moveDir = 0;
-      if (stageModeRef.current === 'explore' && !modalOpenRef.current && !externalOccluded) {
+      if (stageModeRef.current === 'explore' && !modalOpenRef.current && !isOccluded) {
         if (s.keyLeft) moveDir -= 1;
         if (s.keyRight) moveDir += 1;
       }
@@ -1945,7 +2002,7 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
         s.playerX = Math.max(58, Math.min(582, s.playerX + moveDir * moveSpeed * dt));
         s.playerFacing = moveDir < 0 ? 'left' : 'right';
         s.playerWalking = true;
-      } else if (s.walkTargetX !== null && !modalOpenRef.current && !externalOccluded) {
+      } else if (s.walkTargetX !== null && !modalOpenRef.current && !isOccluded) {
         const diff = s.walkTargetX - s.playerX;
         if (Math.abs(diff) <= 6) {
           s.playerX = s.walkTargetX;
@@ -2034,7 +2091,7 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
 
       // 4. Render 2x crisp canvas
       const canvas = canvasRef.current;
-      if (canvas) {
+      if (canvas && canvas.width > 0 && canvas.height > 0) {
         const ctx = canvas.getContext('2d');
         if (ctx) {
           ctx.save();
@@ -2161,37 +2218,50 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
         }
       }
 
-      if (!disposed && !document.hidden) {
+      if (!disposed && !document.hidden && !isOccluded) {
         rafId = requestAnimationFrame(tick);
       }
     };
 
+    const pauseLoop = () => {
+      if (rafId !== 0) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
     const schedule = () => {
-      if (disposed || document.hidden || rafId !== 0) return;
+      if (disposed || document.hidden || isOccluded || rafId !== 0) return;
       lastTime = performance.now();
       rafId = requestAnimationFrame(tick);
     };
 
     const onVisibilityChange = () => {
       if (document.hidden) {
-        if (rafId !== 0) {
-          cancelAnimationFrame(rafId);
-          rafId = 0;
-        }
+        pauseLoop();
       } else {
         schedule();
       }
     };
+
+    const unsubDialogs = subscribeVisibleDialogs(() => {
+      const nextOccluded = hasCachedExternalDialog();
+      if (nextOccluded === isOccluded) return;
+      isOccluded = nextOccluded;
+      if (isOccluded) {
+        pauseLoop();
+      } else {
+        schedule();
+      }
+    });
 
     document.addEventListener('visibilitychange', onVisibilityChange);
     schedule();
     return () => {
       disposed = true;
       document.removeEventListener('visibilitychange', onVisibilityChange);
-      if (rafId !== 0) {
-        cancelAnimationFrame(rafId);
-        rafId = 0;
-      }
+      unsubDialogs();
+      pauseLoop();
     };
   }, [character, enterRoom, hasCachedExternalDialog, phase, playerDisplayName, startHotspotCutscene]);
 
@@ -2939,6 +3009,7 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
                 liveRef.current.hoveredHotspotId = null;
               }}
               onClick={handleCanvasClick}
+              onContextMenu={(e) => e.preventDefault()}
               className="pixel-art h-full w-full cursor-pointer"
             />
 
@@ -3202,6 +3273,7 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
               <button
                 type="button"
                 aria-label="向左走"
+                onContextMenu={(e) => e.preventDefault()}
                 onPointerDown={(e) => {
                   try {
                     e.currentTarget.setPointerCapture(e.pointerId);
@@ -3227,6 +3299,7 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
               <button
                 type="button"
                 aria-label="向右走"
+                onContextMenu={(e) => e.preventDefault()}
                 onPointerDown={(e) => {
                   try {
                     e.currentTarget.setPointerCapture(e.pointerId);
@@ -3305,252 +3378,267 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
       </footer>
 
       {/* MOBILE & COMPACT LANDSCAPE (`568x320` & `375x460`) FLOATING HUD */}
-      <div className="hidden max-md:block [@media(max-height:540px)]:block">
-        <div className="fixed top-[max(0.375rem,var(--safe-top))] left-[max(0.375rem,var(--safe-left))] z-30 flex max-w-[calc(100%-148px)] items-center gap-1">
-          <button
-            type="button"
-            onClick={handleExitHoneyMill}
-            className="px-float-pill inline-flex shrink-0 items-center gap-0.5 px-2 py-1 text-[11px] font-black"
-          >
-            <ArrowLeft className="h-3 w-3" />
-            <span>返回</span>
-          </button>
-          <div className="px-plate truncate !py-1 !text-[10px]">
-            {currentRoom.name} · {sessionClues.length}/6
-          </div>
-        </div>
-
-        <div className="fixed top-[max(0.375rem,var(--safe-top))] right-[max(0.375rem,var(--safe-right))] z-30 flex items-center gap-1">
-          <button
-            type="button"
-            onClick={toggleAromaMode}
-            className={`px-float-pill inline-flex items-center gap-1 px-2 py-1 text-[10px] font-black ${
-              aromaMode ? '!border-amber-400 !bg-amber-900 !text-amber-100' : ''
-            }`}
-          >
-            <PixelUiIcon name={aromaMode ? 'honey' : 'sun'} size={12} />
-            <span>{aromaMode ? '寻迹' : '日光'}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen((v) => !v)}
-            aria-expanded={mobileMenuOpen}
-            className={`px-float-pill inline-flex items-center gap-1 px-2 py-1 text-[11px] font-black ${
-              mobileMenuOpen ? 'z-[55]' : ''
-            }`}
-          >
-            <PixelUiIcon name={mobileMenuOpen ? 'quit' : 'menu'} size={13} />
-            <span>{mobileMenuOpen ? '收起' : '更多'}</span>
-          </button>
-        </div>
-
-        {mobileMenuOpen && (
-          <>
-            <div
-              aria-hidden="true"
-              className="fixed inset-0 z-40 bg-[#1a0d05]/70"
-              onClick={() => setMobileMenuOpen(false)}
-            />
-            <div
-              role="dialog"
-              aria-modal="true"
-              aria-label="风车谷快捷菜单"
-              className="px-float-drawer fixed top-[calc(max(0.375rem,var(--safe-top))+2.125rem)] right-[max(0.5rem,var(--safe-right))] z-50 max-h-[calc(100%-52px)] w-[min(300px,calc(100%-16px))] space-y-2 overflow-y-auto p-2.5 text-xs"
+      {!(
+        activeDetour !== null ||
+        exitConfirmOpen ||
+        showBacklog ||
+        showNotebook ||
+        activeMinigame !== null
+      ) && (
+        <div className="hidden max-md:block [@media(max-height:540px)]:block">
+          <div className="fixed top-[max(0.375rem,var(--safe-top))] left-[max(0.375rem,var(--safe-left))] z-30 flex max-w-[calc(100%-148px)] items-center gap-1">
+            <button
+              type="button"
+              onClick={handleExitHoneyMill}
+              className="px-float-pill inline-flex shrink-0 items-center gap-0.5 px-2 py-1 text-[11px] font-black"
             >
-              <div className="px-card p-2 text-[11px] font-bold">
-                {currentActMeta.badge}：{currentActMeta.cue}
-              </div>
+              <ArrowLeft className="h-3 w-3" />
+              <span>返回</span>
+            </button>
+            <div className="px-plate truncate !py-1 !text-[10px]">
+              {currentRoom.name} · {sessionClues.length}/6
+            </div>
+          </div>
 
-              <div className="grid grid-cols-2 gap-1">
-                {HONEY_MILL_ROOM_ORDER.map((rid) => {
-                  const r = HONEY_MILL_ROOMS[rid];
-                  const active = rid === roomId;
-                  return (
+          <div
+            className={`fixed top-[max(0.375rem,var(--safe-top))] right-[max(0.375rem,var(--safe-right))] flex items-center gap-1 ${
+              mobileMenuOpen ? 'z-[55]' : 'z-30'
+            }`}
+          >
+            {!mobileMenuOpen && (
+              <button
+                type="button"
+                onClick={toggleAromaMode}
+                className={`px-float-pill inline-flex items-center gap-1 px-2 py-1 text-[10px] font-black ${
+                  aromaMode ? '!border-amber-400 !bg-amber-900 !text-amber-100' : ''
+                }`}
+              >
+                <PixelUiIcon name={aromaMode ? 'honey' : 'sun'} size={12} />
+                <span>{aromaMode ? '寻迹' : '日光'}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              aria-expanded={mobileMenuOpen}
+              className="px-float-pill inline-flex items-center gap-1 px-2 py-1 text-[11px] font-black"
+            >
+              <PixelUiIcon name={mobileMenuOpen ? 'quit' : 'menu'} size={13} />
+              <span>{mobileMenuOpen ? '收起' : '更多'}</span>
+            </button>
+          </div>
+
+          {mobileMenuOpen && (
+            <>
+              <div
+                aria-hidden="true"
+                className="fixed inset-0 z-40 bg-[#1a0d05]/70"
+                onClick={() => setMobileMenuOpen(false)}
+              />
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-label="风车谷快捷菜单"
+                className="px-float-drawer fixed top-[calc(max(0.375rem,var(--safe-top))+2.125rem)] right-[max(0.5rem,var(--safe-right))] z-50 max-h-[calc(100%-52px)] w-[min(300px,calc(100%-16px))] space-y-2 overflow-y-auto p-2.5 text-xs"
+              >
+                <div className="px-card p-2 text-[11px] font-bold">
+                  {currentActMeta.badge}：{currentActMeta.cue}
+                </div>
+
+                <div className="grid grid-cols-2 gap-1">
+                  {HONEY_MILL_ROOM_ORDER.map((rid) => {
+                    const r = HONEY_MILL_ROOMS[rid];
+                    const active = rid === roomId;
+                    return (
+                      <button
+                        key={rid}
+                        type="button"
+                        disabled={stageMode === 'cutscene'}
+                        onClick={() => {
+                          enterRoom(rid);
+                          setMobileMenuOpen(false);
+                        }}
+                        className={`px-btn !justify-start ${active ? 'px-btn-accent' : ''}`}
+                      >
+                        <span className="truncate">{r.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      handleRequestHint();
+                    }}
+                    className="px-btn px-btn-accent !justify-start"
+                  >
+                    <PixelUiIcon name="sparkle" size={12} />
+                    <span>获取提示</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      setShowNotebook(true);
+                    }}
+                    className="px-btn !justify-start"
+                  >
+                    <PixelUiIcon name="book" size={12} />
+                    <span>手账 {sessionClues.length}/6</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleToggleMute}
+                    className="px-btn !justify-start"
+                  >
+                    <PixelUiIcon name={muted ? 'mute' : 'volume'} size={12} />
+                    <span>{muted ? '开启声音' : '静音'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      setShowBacklog(true);
+                    }}
+                    className="px-btn !justify-start"
+                  >
+                    <PixelUiIcon name="notes" size={12} />
+                    <span>对话回放</span>
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
+
+          {/* Mobile Bottom Floating Walk & Action Controls */}
+          {!mobileMenuOpen &&
+            (stageMode === 'cutscene' ? (
+              bubbleMode ? (
+                <div className="fixed right-[max(0.5rem,var(--safe-right))] bottom-[max(0.5rem,var(--safe-bottom))] z-30 inline-flex items-center gap-1.5 border-2 border-[var(--px-ink)] bg-[var(--px-bg)]/95 px-2 py-1 max-md:portrait:hidden">
+                  <span className="font-mono text-[10px] font-black tabular-nums">
+                    {beatIndex + 1}/{Math.max(1, activeBeats.length)}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={advanceBeat}
+                    className="px-btn px-btn-accent !min-h-[26px] !px-2.5 !py-0.5 !text-[11px] font-black"
+                  >
+                    {isTypewriterDone ? '继续 ▶' : '全文'}
+                  </button>
+                </div>
+              ) : null
+            ) : (
+              <>
+                <div className="fixed bottom-[max(0.5rem,var(--safe-bottom))] left-[max(0.5rem,var(--safe-left))] z-30 flex items-center gap-1">
+                  <button
+                    type="button"
+                    aria-label="向左走"
+                    onContextMenu={(e) => e.preventDefault()}
+                    onPointerDown={(e) => {
+                      try {
+                        e.currentTarget.setPointerCapture(e.pointerId);
+                      } catch {
+                        // ignore
+                      }
+                      liveRef.current.keyLeft = true;
+                      liveRef.current.walkTargetX = null;
+                    }}
+                    onPointerUp={() => {
+                      liveRef.current.keyLeft = false;
+                    }}
+                    onPointerCancel={() => {
+                      liveRef.current.keyLeft = false;
+                    }}
+                    onLostPointerCapture={() => {
+                      liveRef.current.keyLeft = false;
+                    }}
+                    className="px-btn px-btn-icon touch-none select-none !h-9 !w-9 [@media(max-height:480px)]:!h-8 [@media(max-height:480px)]:!w-8"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="向右走"
+                    onContextMenu={(e) => e.preventDefault()}
+                    onPointerDown={(e) => {
+                      try {
+                        e.currentTarget.setPointerCapture(e.pointerId);
+                      } catch {
+                        // ignore
+                      }
+                      liveRef.current.keyRight = true;
+                      liveRef.current.walkTargetX = null;
+                    }}
+                    onPointerUp={() => {
+                      liveRef.current.keyRight = false;
+                    }}
+                    onPointerCancel={() => {
+                      liveRef.current.keyRight = false;
+                    }}
+                    onLostPointerCapture={() => {
+                      liveRef.current.keyRight = false;
+                    }}
+                    className="px-btn px-btn-icon touch-none select-none !h-9 !w-9 [@media(max-height:480px)]:!h-8 [@media(max-height:480px)]:!w-8"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+
+                  {leftExit && (
                     <button
-                      key={rid}
                       type="button"
-                      disabled={stageMode === 'cutscene'}
-                      onClick={() => {
-                        enterRoom(rid);
-                        setMobileMenuOpen(false);
-                      }}
-                      className={`px-btn !justify-start ${active ? 'px-btn-accent' : ''}`}
+                      aria-label="向左切换房间"
+                      title="向左切换房间"
+                      onClick={() => enterRoom(leftExit.targetRoom, { fromSide: 'left' })}
+                      className={`px-btn !h-8 !px-2 !text-[10px] ${
+                        recommendedDoorSide === 'left' ? 'px-btn-accent animate-pulse' : ''
+                      }`}
                     >
-                      <span className="truncate">{r.name}</span>
+                      ←
                     </button>
-                  );
-                })}
-              </div>
+                  )}
+                  {rightExit && (
+                    <button
+                      type="button"
+                      aria-label="向右切换房间"
+                      title="向右切换房间"
+                      onClick={() => enterRoom(rightExit.targetRoom, { fromSide: 'right' })}
+                      className={`px-btn !h-8 !px-2 !text-[10px] ${
+                        recommendedDoorSide === 'right' ? 'px-btn-accent animate-pulse' : ''
+                      }`}
+                    >
+                      →
+                    </button>
+                  )}
+                </div>
 
-              <div className="grid grid-cols-2 gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    handleRequestHint();
-                  }}
-                  className="px-btn px-btn-accent !justify-start"
-                >
-                  <PixelUiIcon name="sparkle" size={12} />
-                  <span>获取提示</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    setShowNotebook(true);
-                  }}
-                  className="px-btn !justify-start"
-                >
-                  <PixelUiIcon name="book" size={12} />
-                  <span>手账 {sessionClues.length}/6</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleToggleMute}
-                  className="px-btn !justify-start"
-                >
-                  <PixelUiIcon name={muted ? 'mute' : 'volume'} size={12} />
-                  <span>{muted ? '开启声音' : '静音'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    setShowBacklog(true);
-                  }}
-                  className="px-btn !justify-start"
-                >
-                  <PixelUiIcon name="notes" size={12} />
-                  <span>对话回放</span>
-                </button>
-              </div>
-            </div>
-          </>
-        )}
-
-        {/* Mobile Bottom Floating Walk & Action Controls */}
-        {stageMode === 'cutscene' ? (
-          bubbleMode ? (
-            <div className="fixed right-[max(0.5rem,var(--safe-right))] bottom-[max(0.5rem,var(--safe-bottom))] z-30 inline-flex items-center gap-1.5 border-2 border-[var(--px-ink)] bg-[var(--px-bg)]/95 px-2 py-1 max-md:portrait:hidden">
-              <span className="font-mono text-[10px] font-black tabular-nums">
-                {beatIndex + 1}/{Math.max(1, activeBeats.length)}
-              </span>
-              <button
-                type="button"
-                onClick={advanceBeat}
-                className="px-btn px-btn-accent !min-h-[26px] !px-2.5 !py-0.5 !text-[11px] font-black"
-              >
-                {isTypewriterDone ? '继续 ▶' : '全文'}
-              </button>
-            </div>
-          ) : null
-        ) : (
-          <>
-            <div className="fixed bottom-[max(0.5rem,var(--safe-bottom))] left-[max(0.5rem,var(--safe-left))] z-30 flex items-center gap-1">
-              <button
-                type="button"
-                aria-label="向左走"
-                onPointerDown={(e) => {
-                  try {
-                    e.currentTarget.setPointerCapture(e.pointerId);
-                  } catch {
-                    // ignore
-                  }
-                  liveRef.current.keyLeft = true;
-                  liveRef.current.walkTargetX = null;
-                }}
-                onPointerUp={() => {
-                  liveRef.current.keyLeft = false;
-                }}
-                onPointerCancel={() => {
-                  liveRef.current.keyLeft = false;
-                }}
-                onLostPointerCapture={() => {
-                  liveRef.current.keyLeft = false;
-                }}
-                className="px-btn px-btn-icon touch-none select-none !h-9 !w-9 [@media(max-height:480px)]:!h-8 [@media(max-height:480px)]:!w-8"
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                aria-label="向右走"
-                onPointerDown={(e) => {
-                  try {
-                    e.currentTarget.setPointerCapture(e.pointerId);
-                  } catch {
-                    // ignore
-                  }
-                  liveRef.current.keyRight = true;
-                  liveRef.current.walkTargetX = null;
-                }}
-                onPointerUp={() => {
-                  liveRef.current.keyRight = false;
-                }}
-                onPointerCancel={() => {
-                  liveRef.current.keyRight = false;
-                }}
-                onLostPointerCapture={() => {
-                  liveRef.current.keyRight = false;
-                }}
-                className="px-btn px-btn-icon touch-none select-none !h-9 !w-9 [@media(max-height:480px)]:!h-8 [@media(max-height:480px)]:!w-8"
-              >
-                <ChevronRight className="h-4 w-4" />
-              </button>
-
-              {leftExit && (
-                <button
-                  type="button"
-                  aria-label="向左切换房间"
-                  title="向左切换房间"
-                  onClick={() => enterRoom(leftExit.targetRoom, { fromSide: 'left' })}
-                  className={`px-btn !h-8 !px-2 !text-[10px] ${
-                    recommendedDoorSide === 'left' ? 'px-btn-accent animate-pulse' : ''
-                  }`}
-                >
-                  ←
-                </button>
-              )}
-              {rightExit && (
-                <button
-                  type="button"
-                  aria-label="向右切换房间"
-                  title="向右切换房间"
-                  onClick={() => enterRoom(rightExit.targetRoom, { fromSide: 'right' })}
-                  className={`px-btn !h-8 !px-2 !text-[10px] ${
-                    recommendedDoorSide === 'right' ? 'px-btn-accent animate-pulse' : ''
-                  }`}
-                >
-                  →
-                </button>
-              )}
-            </div>
-
-            <div className="fixed right-[max(0.5rem,var(--safe-right))] bottom-[max(0.5rem,var(--safe-bottom))] z-30 flex max-w-[min(56%,calc(100%-190px))] flex-wrap items-center justify-end gap-1">
-              {nearbyHotspot && (
-                <button
-                  type="button"
-                  onClick={() => startHotspotCutscene(nearbyHotspot)}
-                  className="px-btn px-btn-accent !min-h-[32px] !px-2.5 !text-[11px] font-black"
-                >
-                  <PixelUiIcon name="sparkle" size={12} />
-                  <span className="max-w-[110px] truncate">{nearbyHotspot.label}</span>
-                </button>
-              )}
-              {nextActRoomTarget && !nearbyHotspot && (
-                <button
-                  type="button"
-                  onClick={() => enterRoom(nextActRoomTarget)}
-                  className="px-btn px-btn-accent !min-h-[32px] !px-2.5 !text-[11px] font-black"
-                >
-                  <span>{HONEY_MILL_ROOMS[nextActRoomTarget].name} →</span>
-                </button>
-              )}
-            </div>
-          </>
-        )}
-      </div>
+                <div className="fixed right-[max(0.5rem,var(--safe-right))] bottom-[max(0.5rem,var(--safe-bottom))] z-30 flex max-w-[min(56%,calc(100%-190px))] flex-wrap items-center justify-end gap-1">
+                  {nearbyHotspot && (
+                    <button
+                      type="button"
+                      onClick={() => startHotspotCutscene(nearbyHotspot)}
+                      className="px-btn px-btn-accent !min-h-[32px] !px-2.5 !text-[11px] font-black"
+                    >
+                      <PixelUiIcon name="sparkle" size={12} />
+                      <span className="max-w-[110px] truncate">{nearbyHotspot.label}</span>
+                    </button>
+                  )}
+                  {nextActRoomTarget && !nearbyHotspot && (
+                    <button
+                      type="button"
+                      onClick={() => enterRoom(nextActRoomTarget)}
+                      className="px-btn px-btn-accent !min-h-[32px] !px-2.5 !text-[11px] font-black"
+                    >
+                      <span>{HONEY_MILL_ROOMS[nextActRoomTarget].name} →</span>
+                    </button>
+                  )}
+                </div>
+              </>
+            ))}
+        </div>
+      )}
 
       {/* MODALS & OVERLAYS */}
       {renderNotebookModal()}

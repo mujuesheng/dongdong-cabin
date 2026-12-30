@@ -78,7 +78,12 @@ import {
 import { soundEngine } from '../lib/sound';
 import { worldBgmEngine, type WorldBgmStatus } from '../lib/worldBgm';
 import { subscribeGamepadFrame } from '../lib/gamepadEngine';
-import { getFreshVisibleDialogs, hasCachedVisibleDialog } from '../lib/externalDialogTracker';
+import {
+  getCachedVisibleDialogs,
+  getFreshVisibleDialogs,
+  hasCachedVisibleDialog,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 import { getActiveStoryCutscene } from '../lib/storyArcs/worldOverlayHelper';
 import { EDITION } from '../lib/editionConfig';
 import { getActiveSlotId } from '../lib/saveSlotManager';
@@ -477,6 +482,7 @@ export function PixelBuildingInterior({
     }
   }, []);
 
+  const interiorRootRef = useRef<HTMLDivElement | null>(null);
   const preActionSafePosRef = useRef<{ x: number; y: number } | null>(null);
 
   const clearPlayerAction = useCallback(() => {
@@ -1496,6 +1502,7 @@ export function PixelBuildingInterior({
     const av = avatarRef.current;
     const dist = Math.hypot(av.x - spot.walkX, av.y - spot.walkY);
     if (immediate || dist < 56) {
+      clearPlayerAction();
       pathQueueRef.current = [];
       pendingHotspotRef.current = null;
       activateHotspot(spot);
@@ -1800,10 +1807,29 @@ export function PixelBuildingInterior({
     let nearAccum = 0;
     const petFollowMem = createCompanionFollowMemory(-1);
 
+    const computeDialogState = () => {
+      const root = interiorRootRef.current;
+      const list = getCachedVisibleDialogs(true);
+      let isOccluded = false;
+      for (let i = 0; i < list.length; i++) {
+        const el = list[i];
+        if (root && el.contains(root)) continue;
+        if (el.hasAttribute('data-interior-inline-dialog')) continue;
+        isOccluded = true;
+        break;
+      }
+      return {
+        occluded: isOccluded,
+        anyDialog: getCachedVisibleDialogs(false).length > 0,
+      };
+    };
+    let { occluded, anyDialog } = computeDialogState();
+
     const isLoopPaused = () => {
       const flag = document.documentElement.dataset.titleScreenOpen;
       return (
         document.hidden ||
+        occluded ||
         flag === 'true' ||
         (flag === undefined && Boolean(document.querySelector('[data-title-screen="furry-town"]')))
       );
@@ -1833,7 +1859,7 @@ export function PixelBuildingInterior({
         modalOpenRef.current ||
         emoteBarOpenRef.current ||
         document.documentElement.dataset.titleScreenOpen === 'true' ||
-        hasCachedVisibleDialog();
+        anyDialog;
 
       if (inputBlocked) {
         if (keysRef.current.size > 0) keysRef.current.clear();
@@ -2058,6 +2084,7 @@ export function PixelBuildingInterior({
 
     const syncLoopPauseState = () => {
       if (!mounted) return;
+      ({ occluded, anyDialog } = computeDialogState());
       if (isLoopPaused()) {
         if (keysRef.current.size > 0) keysRef.current.clear();
         clearGamepadDirs();
@@ -2077,6 +2104,7 @@ export function PixelBuildingInterior({
 
     document.addEventListener('visibilitychange', syncLoopPauseState);
     window.addEventListener('furrytown:title-screen-changed', syncLoopPauseState);
+    const unsubVisibleDialogs = subscribeVisibleDialogs(syncLoopPauseState);
     if (!isLoopPaused()) {
       rafId = window.requestAnimationFrame(loop);
     }
@@ -2084,6 +2112,7 @@ export function PixelBuildingInterior({
       mounted = false;
       document.removeEventListener('visibilitychange', syncLoopPauseState);
       window.removeEventListener('furrytown:title-screen-changed', syncLoopPauseState);
+      unsubVisibleDialogs();
       if (rafId) {
         window.cancelAnimationFrame(rafId);
         rafId = 0;
@@ -2248,6 +2277,7 @@ export function PixelBuildingInterior({
 
   return (
     <div
+      ref={interiorRootRef}
       data-px-theme={pxTheme}
       className="game-no-select relative h-full w-full overflow-hidden"
       style={{ backgroundColor: meta.bgHex }}
@@ -2265,6 +2295,7 @@ export function PixelBuildingInterior({
             width={INTERIOR_W * 2}
             height={INTERIOR_H * 2}
             data-webgl2-scene="cozy_indoor"
+            onContextMenu={(e) => e.preventDefault()}
             className="pixel-art block h-full w-full"
             style={{ imageRendering: 'pixelated' }}
           />
@@ -2273,6 +2304,7 @@ export function PixelBuildingInterior({
           <svg
             viewBox="0 0 640 360"
             preserveAspectRatio="none"
+            onContextMenu={(e) => e.preventDefault()}
             className="game-no-select absolute inset-0 h-full w-full"
           >
             {/* Walkable indoor floor + pet pat target */}

@@ -87,6 +87,7 @@ export function drawWeaponImpactBurst(
   const c2 = fx.colorCore;
 
   ctx.save();
+  try {
   ctx.translate(Math.round(fx.x), Math.round(fx.y));
   ctx.globalAlpha = Math.min(1, ratio * 1.25);
 
@@ -227,16 +228,19 @@ export function drawWeaponImpactBurst(
       for (let i = 0; i < 5; i++) {
         const a = fx.angle + (i * Math.PI * 2) / 5 + progress * 0.9;
         ctx.save();
-        ctx.translate(Math.cos(a) * r, Math.sin(a) * r);
-        ctx.rotate(a + progress * 4);
-        ctx.fillStyle = i % 2 === 0 ? '#f8fafc' : c2;
-        ctx.beginPath();
-        ctx.moveTo(5 * sc, 0);
-        ctx.lineTo(-4 * sc, -3.5 * sc);
-        ctx.lineTo(-3 * sc, 3.5 * sc);
-        ctx.closePath();
-        ctx.fill();
-        ctx.restore();
+        try {
+          ctx.translate(Math.cos(a) * r, Math.sin(a) * r);
+          ctx.rotate(a + progress * 4);
+          ctx.fillStyle = i % 2 === 0 ? '#f8fafc' : c2;
+          ctx.beginPath();
+          ctx.moveTo(5 * sc, 0);
+          ctx.lineTo(-4 * sc, -3.5 * sc);
+          ctx.lineTo(-3 * sc, 3.5 * sc);
+          ctx.closePath();
+          ctx.fill();
+        } finally {
+          ctx.restore();
+        }
       }
       break;
     }
@@ -347,13 +351,16 @@ export function drawWeaponImpactBurst(
       for (let i = 0; i < 6; i++) {
         const a = (i * Math.PI) / 3 + progress * 2.4;
         ctx.save();
-        ctx.translate(Math.cos(a) * r, Math.sin(a) * r);
-        ctx.rotate(a + Math.PI * 0.4);
-        ctx.fillStyle = i % 2 === 0 ? c1 : c2;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, 4.5 * sc, 2.2 * sc, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
+        try {
+          ctx.translate(Math.cos(a) * r, Math.sin(a) * r);
+          ctx.rotate(a + Math.PI * 0.4);
+          ctx.fillStyle = i % 2 === 0 ? c1 : c2;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 4.5 * sc, 2.2 * sc, 0, 0, Math.PI * 2);
+          ctx.fill();
+        } finally {
+          ctx.restore();
+        }
       }
       break;
     }
@@ -364,10 +371,13 @@ export function drawWeaponImpactBurst(
       for (let i = 0; i < 8; i++) {
         const a = fx.angle + (i * Math.PI) / 4 + progress * 0.4;
         ctx.save();
-        ctx.translate(Math.cos(a) * r, Math.sin(a) * r + progress * 5);
-        ctx.rotate(a + progress * 5);
-        rect(ctx, -3 * sc, -1.5 * sc, 6 * sc, 3 * sc, PAINT_COLORS[i % PAINT_COLORS.length]);
-        ctx.restore();
+        try {
+          ctx.translate(Math.cos(a) * r, Math.sin(a) * r + progress * 5);
+          ctx.rotate(a + progress * 5);
+          rect(ctx, -3 * sc, -1.5 * sc, 6 * sc, 3 * sc, PAINT_COLORS[i % PAINT_COLORS.length]);
+        } finally {
+          ctx.restore();
+        }
       }
       break;
     }
@@ -378,17 +388,20 @@ export function drawWeaponImpactBurst(
       for (let i = 0; i < 6; i++) {
         const a = fx.angle + (i * Math.PI) / 3;
         ctx.save();
-        ctx.translate(Math.cos(a) * r, Math.sin(a) * r);
-        ctx.rotate(a);
-        ctx.fillStyle = i % 2 === 0 ? c1 : c2;
-        ctx.beginPath();
-        ctx.moveTo(6 * sc, 0);
-        ctx.lineTo(0, -3 * sc);
-        ctx.lineTo(-4 * sc, 0);
-        ctx.lineTo(0, 3 * sc);
-        ctx.closePath();
-        ctx.fill();
-        ctx.restore();
+        try {
+          ctx.translate(Math.cos(a) * r, Math.sin(a) * r);
+          ctx.rotate(a);
+          ctx.fillStyle = i % 2 === 0 ? c1 : c2;
+          ctx.beginPath();
+          ctx.moveTo(6 * sc, 0);
+          ctx.lineTo(0, -3 * sc);
+          ctx.lineTo(-4 * sc, 0);
+          ctx.lineTo(0, 3 * sc);
+          ctx.closePath();
+          ctx.fill();
+        } finally {
+          ctx.restore();
+        }
       }
       break;
     }
@@ -457,8 +470,9 @@ export function drawWeaponImpactBurst(
       break;
     }
   }
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 // ============================================================================
@@ -480,6 +494,7 @@ export function drawBespokeMinionSkin(
   const cy = Math.round(m.y + hover);
 
   ctx.save();
+  try {
   ctx.translate(cx, cy);
 
   switch (skin) {
@@ -677,13 +692,16 @@ export function drawBespokeMinionSkin(
       ctx.lineWidth = 1.4;
       for (let i = 0; i < 3; i++) {
         ctx.save();
-        ctx.rotate((i * Math.PI) / 3 + now * 0.002);
-        ctx.beginPath();
-        ctx.ellipse(0, 0, 11, 4.5, 0, 0, Math.PI * 2);
-        ctx.stroke();
-        const ea = now * 0.009 + i * 2.1;
-        rect(ctx, Math.cos(ea) * 11 - 1.5, Math.sin(ea) * 4.5 - 1.5, 3, 3, '#ffffff');
-        ctx.restore();
+        try {
+          ctx.rotate((i * Math.PI) / 3 + now * 0.002);
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 11, 4.5, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          const ea = now * 0.009 + i * 2.1;
+          rect(ctx, Math.cos(ea) * 11 - 1.5, Math.sin(ea) * 4.5 - 1.5, 3, 3, '#ffffff');
+        } finally {
+          ctx.restore();
+        }
       }
       bevelRect(ctx, -4, -4, 8, 8, cB, '#0f172a');
       rect(ctx, -2, -2, 4, 4, '#ffffff');
@@ -809,8 +827,9 @@ export function drawBespokeMinionSkin(
       break;
     }
   }
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
   return true;
 }
 
@@ -829,25 +848,28 @@ export function drawYoyoTether(
   now: number
 ): void {
   ctx.save();
-  const midX = (handX + orbX) * 0.5;
-  const midY = (handY + orbY) * 0.5 + Math.sin(now * 0.025) * 3;
-  // Subtle glow underlay
-  ctx.strokeStyle = colorOuter;
-  ctx.globalAlpha = 0.45;
-  ctx.lineWidth = 3.2;
-  ctx.beginPath();
-  ctx.moveTo(handX, handY);
-  ctx.quadraticCurveTo(midX, midY, orbX, orbY);
-  ctx.stroke();
-  // Crisp taut pixel cord
-  ctx.strokeStyle = colorCore || '#ffffff';
-  ctx.globalAlpha = 0.92;
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  ctx.moveTo(handX, handY);
-  ctx.quadraticCurveTo(midX, midY, orbX, orbY);
-  ctx.stroke();
-  ctx.restore();
+  try {
+    const midX = (handX + orbX) * 0.5;
+    const midY = (handY + orbY) * 0.5 + Math.sin(now * 0.025) * 3;
+    // Subtle glow underlay
+    ctx.strokeStyle = colorOuter;
+    ctx.globalAlpha = 0.45;
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(handX, handY);
+    ctx.quadraticCurveTo(midX, midY, orbX, orbY);
+    ctx.stroke();
+    // Crisp taut pixel cord
+    ctx.strokeStyle = colorCore || '#ffffff';
+    ctx.globalAlpha = 0.92;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(handX, handY);
+    ctx.quadraticCurveTo(midX, midY, orbX, orbY);
+    ctx.stroke();
+  } finally {
+    ctx.restore();
+  }
 }
 
 /**
@@ -865,6 +887,7 @@ export function drawWhipStyleOrnament(
 ): void {
   if (pts.length < 3 || style === 'leather') return;
   ctx.save();
+  try {
   ctx.globalAlpha = alpha;
 
   for (let i = 1; i < pts.length - 1; i++) {
@@ -875,11 +898,14 @@ export function drawWhipStyleOrnament(
     if (style === 'tapeMeasure') {
       // Yellow ruler tick marks perpendicular to whip cord
       ctx.save();
-      ctx.translate(p.x, p.y);
-      ctx.rotate(ang);
-      rect(ctx, -3, -3, 6, 6, '#facc15');
-      rect(ctx, -1, -3, 1.5, i % 2 === 0 ? 4 : 2.5, '#0f172a');
-      ctx.restore();
+      try {
+        ctx.translate(p.x, p.y);
+        ctx.rotate(ang);
+        rect(ctx, -3, -3, 6, 6, '#facc15');
+        rect(ctx, -1, -3, 1.5, i % 2 === 0 ? 4 : 2.5, '#0f172a');
+      } finally {
+        ctx.restore();
+      }
     } else if (style === 'chalkLine') {
       // Powdery white chalk puffs along the snap!
       ctx.fillStyle = i % 2 === 0 ? '#ffffff' : colorCore;
@@ -935,8 +961,9 @@ export function drawWhipStyleOrnament(
       }
     }
   }
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 // ============================================================================
