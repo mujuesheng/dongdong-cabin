@@ -91,6 +91,41 @@ class PixelSoundEngine {
     this.dispatchEffectiveVolumeChanged();
   }
 
+  private suspendContextForHiddenTab(ctx: AudioContext): void {
+    this.ctxSuspendedByVisibility = true;
+    try {
+      const res = ctx.suspend();
+      if (res && typeof res.then === 'function') {
+        res
+          .then(() => {
+            if (
+              typeof document !== 'undefined' &&
+              !document.hidden &&
+              this.ctx === ctx &&
+              (ctx.state === 'suspended' || (ctx.state as string) === 'interrupted')
+            ) {
+              this.ctxSuspendedByVisibility = false;
+              if (this.isAudible() || this.isBgmAudible()) {
+                try {
+                  const resumeRes = ctx.resume();
+                  if (resumeRes && typeof resumeRes.catch === 'function') {
+                    void resumeRes.catch(() => {});
+                  }
+                } catch {
+                  // Ignore autoplay lock errors
+                }
+              }
+            }
+          })
+          .catch(() => {});
+      } else if (res && typeof (res as Promise<void>).catch === 'function') {
+        (res as Promise<void>).catch(() => {});
+      }
+    } catch {
+      // Ignore suspend errors
+    }
+  }
+
   private bindVisibilityListener(): void {
     if (typeof document === 'undefined' || this.visibilityCleanup) return;
     const onVisibilityChange = () => {
@@ -103,39 +138,7 @@ class PixelSoundEngine {
           }
         }
         if (this.ctx && this.ctx.state === 'running') {
-          const ctx = this.ctx;
-          this.ctxSuspendedByVisibility = true;
-          try {
-            const res = ctx.suspend();
-            if (res && typeof res.then === 'function') {
-              res
-                .then(() => {
-                  if (
-                    typeof document !== 'undefined' &&
-                    !document.hidden &&
-                    this.ctx === ctx &&
-                    (ctx.state === 'suspended' || (ctx.state as string) === 'interrupted')
-                  ) {
-                    this.ctxSuspendedByVisibility = false;
-                    if (this.isAudible() || this.isBgmAudible()) {
-                      try {
-                        const resumeRes = ctx.resume();
-                        if (resumeRes && typeof resumeRes.catch === 'function') {
-                          void resumeRes.catch(() => {});
-                        }
-                      } catch {
-                        // Ignore autoplay lock errors
-                      }
-                    }
-                  }
-                })
-                .catch(() => {});
-            } else if (res && typeof (res as Promise<void>).catch === 'function') {
-              (res as Promise<void>).catch(() => {});
-            }
-          } catch {
-            // Ignore suspend errors
-          }
+          this.suspendContextForHiddenTab(this.ctx);
         }
         return;
       }
@@ -644,6 +647,13 @@ class PixelSoundEngine {
       }
     }
     if (
+      typeof document !== 'undefined' &&
+      document.hidden &&
+      this.ctx &&
+      this.ctx.state === 'running'
+    ) {
+      this.suspendContextForHiddenTab(this.ctx);
+    } else if (
       (this.isAudible() || this.isBgmAudible()) &&
       !(typeof document !== 'undefined' && document.hidden) &&
       (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted')
@@ -668,6 +678,7 @@ class PixelSoundEngine {
     delay = 0,
     targetBus?: AudioNode | null
   ) {
+    if (typeof document !== 'undefined' && document.hidden) return;
     const isBgmBus = targetBus != null && targetBus === this.bgmGain;
     let effectiveVol = 1;
     if (isBgmBus) {
@@ -769,6 +780,7 @@ class PixelSoundEngine {
     volume = 0.06,
     delay = 0
   ) {
+    if (typeof document !== 'undefined' && document.hidden) return;
     if (!this.isAudible()) return;
     const effectiveVol = this.getEffectiveSfxVolume();
     if (!Number.isFinite(volume) || volume * effectiveVol <= 0.0002) return;
@@ -842,6 +854,7 @@ class PixelSoundEngine {
     volume = 0.045,
     delay = 0
   ) {
+    if (typeof document !== 'undefined' && document.hidden) return;
     if (!this.isAudible()) return;
     const effectiveVol = this.getEffectiveSfxVolume();
     if (!Number.isFinite(volume) || volume * effectiveVol <= 0.0002) return;

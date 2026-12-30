@@ -299,9 +299,13 @@ export function HallOfGodsModal({
           const nextBiome = list[nextIdx];
           soundEngine.playClick();
           setSelectedBiomeId(nextBiome.id);
-          cardRefs.current[nextBiome.id]?.scrollIntoView({
+          const nextCard = cardRefs.current[nextBiome.id];
+          nextCard?.scrollIntoView({
             block: 'nearest',
             behavior: 'smooth',
+          });
+          nextCard?.querySelector<HTMLButtonElement>('button[data-hog-card]')?.focus({
+            preventScroll: true,
           });
         }
         return;
@@ -309,8 +313,18 @@ export function HallOfGodsModal({
 
       if (e.key === 'Enter' && !e.altKey && !e.ctrlKey && !e.metaKey) {
         if (e.repeat) return;
-        const activeTag = document.activeElement?.tagName;
-        if (activeTag === 'BUTTON' && !document.activeElement?.hasAttribute('data-hog-card')) {
+        const activeEl = document.activeElement;
+        const activeTag = activeEl?.tagName;
+        if (activeTag === 'BUTTON' && !activeEl?.hasAttribute('data-hog-card')) {
+          return;
+        }
+        const focusedBiomeId = activeEl?.hasAttribute('data-hog-card')
+          ? activeEl.getAttribute('data-hog-biome-id')
+          : null;
+        if (focusedBiomeId && focusedBiomeId !== activeBiome?.id) {
+          e.preventDefault();
+          soundEngine.playClick();
+          setSelectedBiomeId(focusedBiomeId);
           return;
         }
         if (activeBiome) {
@@ -869,7 +883,6 @@ export function HallOfGodsModal({
                       ref={(el) => {
                         cardRefs.current[biome.id] = el;
                       }}
-                      data-hog-card="true"
                       onClick={() => {
                         if (selectedBiomeId !== biome.id) {
                           soundEngine.playClick();
@@ -886,6 +899,8 @@ export function HallOfGodsModal({
                       {/* Card Top: Biome Tag + Radiant Ribbon + 3-Tier Medal Slots */}
                       <button
                         type="button"
+                        data-hog-card="true"
+                        data-hog-biome-id={biome.id}
                         aria-pressed={isSelected}
                         onClick={(e) => {
                           e.stopPropagation();

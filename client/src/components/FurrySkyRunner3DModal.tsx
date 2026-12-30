@@ -2845,13 +2845,15 @@ export function FurrySkyRunner3DModal({
             const col = collectibles[i];
             const prevZ = col.z;
             col.z += moveDist;
-            col.y = col.baseY + Math.sin(sim.elapsed * 4.2 + col.bobPhase) * 0.22;
 
             // Turbo boost magnetic pull!
             if (sim.boostActive && col.z > -12 && col.z < 2.2) {
               const magLerp = 1 - Math.exp(-11 * dt);
               col.x += (sim.playerX - col.x) * magLerp;
-              col.y += (sim.playerY + 1.0 - col.y) * magLerp;
+              col.baseY += (sim.playerY + 1.0 - col.baseY) * magLerp;
+              col.y = col.baseY;
+            } else {
+              col.y = col.baseY + Math.sin(sim.elapsed * 4.2 + col.bobPhase) * 0.22;
             }
 
             col.mesh.position.set(col.x, col.y, col.z);

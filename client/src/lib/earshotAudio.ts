@@ -215,40 +215,43 @@ class EarshotAudioEngine {
     };
   }
 
+  private suspendContextForHiddenTab(ctx: AudioContext): void {
+    this.hiddenSuspended = true;
+    try {
+      const res = ctx.suspend();
+      if (res && typeof res.then === 'function') {
+        res
+          .then(() => {
+            if (
+              typeof document !== 'undefined' &&
+              !document.hidden &&
+              this.ctx === ctx &&
+              (ctx.state === 'suspended' || (ctx.state as string) === 'interrupted')
+            ) {
+              this.hiddenSuspended = false;
+              if (this.getEffectiveSfxVolume() > 0.001) {
+                try {
+                  ctx.resume().catch(() => {});
+                } catch {
+                  // Ignore resume errors
+                }
+              }
+            }
+          })
+          .catch(() => {});
+      }
+    } catch {
+      // Ignore suspend errors
+    }
+  }
+
   private bindVisibilityListener(): void {
     if (typeof document === 'undefined' || this.visibilityCleanup) return;
     const onVisibilityChange = () => {
       if (!this.ctx || this.ctx.state === 'closed') return;
       if (document.hidden) {
         if (this.ctx.state === 'running') {
-          const ctx = this.ctx;
-          this.hiddenSuspended = true;
-          try {
-            const res = ctx.suspend();
-            if (res && typeof res.then === 'function') {
-              res
-                .then(() => {
-                  if (
-                    typeof document !== 'undefined' &&
-                    !document.hidden &&
-                    this.ctx === ctx &&
-                    (ctx.state === 'suspended' || (ctx.state as string) === 'interrupted')
-                  ) {
-                    this.hiddenSuspended = false;
-                    if (this.getEffectiveSfxVolume() > 0.001) {
-                      try {
-                        ctx.resume().catch(() => {});
-                      } catch {
-                        // Ignore resume errors
-                      }
-                    }
-                  }
-                })
-                .catch(() => {});
-            }
-          } catch {
-            // Ignore suspend errors
-          }
+          this.suspendContextForHiddenTab(this.ctx);
         }
         return;
       }
@@ -449,6 +452,13 @@ class EarshotAudioEngine {
       }
     }
     if (
+      typeof document !== 'undefined' &&
+      document.hidden &&
+      this.ctx &&
+      this.ctx.state === 'running'
+    ) {
+      this.suspendContextForHiddenTab(this.ctx);
+    } else if (
       resumeIfSuspended &&
       this.getEffectiveSfxVolume() > 0.001 &&
       !(typeof document !== 'undefined' && document.hidden) &&
@@ -545,6 +555,7 @@ class EarshotAudioEngine {
   }
 
   public play(id: EarshotSfxId, volumeMultiplier = 1): boolean {
+    if (typeof document !== 'undefined' && document.hidden) return false;
     if (!Number.isFinite(volumeMultiplier) || volumeMultiplier <= 0) return false;
     const userVol = this.getEffectiveSfxVolume();
     if (userVol <= 0.001) return false;

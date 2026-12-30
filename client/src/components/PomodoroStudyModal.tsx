@@ -485,7 +485,7 @@ class StudyAmbientSynth {
   private isGloballyMuted(): boolean {
     return (
       worldBgmEngine.getStatus().muted ||
-      worldBgmEngine.hasExternalMuteOtherThan('pomodoro_ambient') ||
+      worldBgmEngine.hasExternalMuteOtherThan('pomodoro_ambient', 'rf_bard') ||
       soundEngine.isSfxMuted() ||
       soundEngine.getEffectiveSfxVolume() <= 0.001
     );

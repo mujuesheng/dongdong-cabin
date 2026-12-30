@@ -1102,8 +1102,24 @@ function getSharedChimeAudioCtx(): { ctx: AudioContext; master: GainNode } | nul
       const onVisibilityChange = () => {
         if (document.hidden) {
           if (sharedChimeAudioCtx && sharedChimeAudioCtx.state === 'running') {
+            const ctx = sharedChimeAudioCtx;
             sharedChimeSuspendedByVis = true;
-            void sharedChimeAudioCtx.suspend().catch(() => {});
+            void ctx
+              .suspend()
+              .then(() => {
+                if (
+                  typeof document !== 'undefined' &&
+                  !document.hidden &&
+                  sharedChimeAudioCtx === ctx &&
+                  (ctx.state === 'suspended' || (ctx.state as string) === 'interrupted')
+                ) {
+                  sharedChimeSuspendedByVis = false;
+                  if (soundEngine.getEffectiveSfxVolume() > 0.001) {
+                    void ctx.resume().catch(() => {});
+                  }
+                }
+              })
+              .catch(() => {});
           }
           return;
         }

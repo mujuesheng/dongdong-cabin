@@ -339,58 +339,63 @@ class InstanceAmbientAudioEngine {
     }
   }
 
+  private suspendContextForHiddenTab(ctx: AudioContext): void {
+    this.suspendedByVisibility = true;
+    try {
+      const res = ctx.suspend();
+      if (res && typeof res.then === 'function') {
+        res
+          .then(() => {
+            if (
+              typeof document !== 'undefined' &&
+              !document.hidden &&
+              this.ctx === ctx &&
+              this.isResumableState(ctx)
+            ) {
+              this.suspendedByVisibility = false;
+              if (
+                !this.isEffectivelyMuted() &&
+                this.volumeScale > 0.001 &&
+                this.activeGraph !== null
+              ) {
+                try {
+                  const resumeRes = ctx.resume();
+                  if (resumeRes && typeof resumeRes.then === 'function') {
+                    resumeRes
+                      .then(() => {
+                        if (
+                          typeof document !== 'undefined' &&
+                          !document.hidden &&
+                          this.ctx === ctx &&
+                          ctx.state === 'running'
+                        ) {
+                          this.resumeActiveGraphTimers();
+                        }
+                      })
+                      .catch(() => {});
+                  } else if (ctx.state === 'running') {
+                    this.resumeActiveGraphTimers();
+                  }
+                } catch {
+                  // Ignore resume errors
+                }
+              }
+            }
+          })
+          .catch(() => {});
+      }
+    } catch {
+      // Ignore suspend errors
+    }
+  }
+
   private bindVisibilityListener(): void {
     if (typeof document === 'undefined' || this.visibilityCleanup) return;
     const onVisibilityChange = () => {
       if (document.hidden) {
         this.pauseActiveGraphTimers();
         if (this.ctx && this.ctx.state === 'running') {
-          const ctx = this.ctx;
-          this.suspendedByVisibility = true;
-          try {
-            const res = ctx.suspend();
-            if (res && typeof res.then === 'function') {
-              res
-                .then(() => {
-                  if (
-                    typeof document !== 'undefined' &&
-                    !document.hidden &&
-                    this.ctx === ctx &&
-                    this.isResumableState(ctx)
-                  ) {
-                    this.suspendedByVisibility = false;
-                    if (
-                      !this.isEffectivelyMuted() &&
-                      this.volumeScale > 0.001 &&
-                      this.activeGraph !== null
-                    ) {
-                      try {
-                        const resumeRes = ctx.resume();
-                        if (resumeRes && typeof resumeRes.then === 'function') {
-                          resumeRes
-                            .then(() => {
-                              if (
-                                typeof document !== 'undefined' &&
-                                !document.hidden &&
-                                this.ctx === ctx &&
-                                ctx.state === 'running'
-                              ) {
-                                this.resumeActiveGraphTimers();
-                              }
-                            })
-                            .catch(() => {});
-                        }
-                      } catch {
-                        // Ignore resume errors
-                      }
-                    }
-                  }
-                })
-                .catch(() => {});
-            }
-          } catch {
-            // Ignore suspend errors
-          }
+          this.suspendContextForHiddenTab(this.ctx);
         }
         return;
       }
@@ -560,7 +565,17 @@ class InstanceAmbientAudioEngine {
       }
     }
 
-    if (this.isResumableState(this.ctx) && (this.userGestureSeen || allowCreateWithoutGesture)) {
+    if (
+      typeof document !== 'undefined' &&
+      document.hidden &&
+      this.ctx &&
+      this.ctx.state === 'running'
+    ) {
+      this.suspendContextForHiddenTab(this.ctx);
+    } else if (
+      this.isResumableState(this.ctx) &&
+      (this.userGestureSeen || allowCreateWithoutGesture)
+    ) {
       if (typeof document !== 'undefined' && document.hidden) {
         if (!this.isEffectivelyMuted() && this.volumeScale > 0.001) {
           this.suspendedByVisibility = true;

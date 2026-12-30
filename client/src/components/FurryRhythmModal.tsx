@@ -1086,11 +1086,13 @@ class RhythmAudioController {
   }
 
   private isExternallyMuted(st: ReturnType<typeof worldBgmEngine.getStatus>): boolean {
-    if (!worldBgmEngine.hasExternalMuteOtherThan('furry_rhythm')) return false;
-    // 'arcade_hub' is FurryRhythmModal's own parent overlay lock in CabinPage;
+    // 'arcade_hub' is FurryRhythmModal's own parent overlay lock in CabinPage,
+    // and 'rf_bard' is the Magic Shop ambient room BGM which yields to modals;
     // only silence when a different competing external BGM/background owner is active.
     const sources = st.externalMuteSources ?? [];
-    return sources.some((src) => src !== 'furry_rhythm' && src !== 'arcade_hub');
+    return sources.some(
+      (src) => src !== 'furry_rhythm' && src !== 'arcade_hub' && src !== 'rf_bard'
+    );
   }
 
   public initAndStart(): AudioContext | null {

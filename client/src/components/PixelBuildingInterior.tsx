@@ -2858,7 +2858,11 @@ export function PixelBuildingInterior({
             type="button"
             onClick={() => {
               if (buildingId === 'magic_shop_interior') {
-                setMagicShopBardMuted(!bardBgmStatus.muted);
+                const nextMuted = !bardBgmStatus.muted;
+                setMagicShopBardMuted(nextMuted);
+                if (worldBgmEngine.getStatus().muted !== nextMuted) {
+                  worldBgmEngine.setMuted(nextMuted);
+                }
               } else {
                 worldBgmEngine.unlock();
                 worldBgmEngine.toggleMute();

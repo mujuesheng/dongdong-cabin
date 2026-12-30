@@ -500,6 +500,11 @@ export function DailyQuestsModal({
     (questId: string) => {
       const res = claimDailyQuest(questId);
       if (!res.ok || !res.quest) {
+        setBoard(res.board);
+        setHoneyCoins(res.coinsTotal);
+        if (res.reason === 'already_claimed') {
+          return;
+        }
         soundEngine.playHurt();
         showToast(
           res.reason === 'storage_failed'
@@ -526,6 +531,11 @@ export function DailyQuestsModal({
   const handleClaimGrandChest = useCallback(() => {
     const res = claimDailyGrandChest();
     if (!res.ok) {
+      setBoard(res.board);
+      setHoneyCoins(res.coinsTotal);
+      if (res.reason === 'already_claimed') {
+        return;
+      }
       soundEngine.playHurt();
       showToast(
         res.reason === 'storage_failed'
@@ -551,6 +561,11 @@ export function DailyQuestsModal({
     (requiredPillars: number) => {
       const res = claimDailyLoopComboBonus(requiredPillars);
       if (!res.ok || !res.tier) {
+        setLoopSummary(res.summary);
+        setHoneyCoins(res.coinsTotal);
+        if (res.reason === 'already_claimed') {
+          return;
+        }
         soundEngine.playHurt();
         showToast(
           res.reason === 'save_failed'

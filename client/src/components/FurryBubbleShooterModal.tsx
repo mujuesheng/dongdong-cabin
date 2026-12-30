@@ -974,6 +974,7 @@ export function FurryBubbleShooterModal({
   const mutedRef = useRef(false);
   const [walletCoins, setWalletCoins] = useState<number>(() => getTownHoneyCoins());
   const [best, setBest] = useState<BubbleBestRecord>(() => loadBestRecord());
+  const bestRef = useRef<BubbleBestRecord>(best);
 
   const [hud, setHud] = useState<HudSnapshot>({
     phase: 'ready',
@@ -1122,12 +1123,13 @@ export function FurryBubbleShooterModal({
   const persistProgress = useCallback((score: number, reachedStage: number) => {
     const freshPrev = loadBestRecord();
     const next: BubbleBestRecord = {
-      bestScore: Math.max(freshPrev.bestScore, score),
-      maxStage: Math.max(freshPrev.maxStage, reachedStage),
+      bestScore: Math.max(freshPrev.bestScore, bestRef.current.bestScore, score),
+      maxStage: Math.max(freshPrev.maxStage, bestRef.current.maxStage, reachedStage),
     };
     if (next.bestScore !== freshPrev.bestScore || next.maxStage !== freshPrev.maxStage) {
       saveBestRecord(next);
     }
+    bestRef.current = next;
     setBest(next);
   }, []);
 
@@ -1249,7 +1251,7 @@ export function FurryBubbleShooterModal({
 
       if (resetRunStats) {
         s.score = 0;
-        s.previousBest = loadBestRecord().bestScore;
+        s.previousBest = Math.max(loadBestRecord().bestScore, bestRef.current.bestScore);
         s.combo = 0;
         s.maxCombo = 0;
         s.poppedTotal = 0;
@@ -1307,7 +1309,10 @@ export function FurryBubbleShooterModal({
 
   const startStageRun = useCallback(
     (stageIndex: number) => {
-      const unlockedMaxStage = Math.min(STAGES.length, Math.max(1, loadBestRecord().maxStage));
+      const unlockedMaxStage = Math.min(
+        STAGES.length,
+        Math.max(1, loadBestRecord().maxStage, bestRef.current.maxStage, stateRef.current.stageIndex + 1)
+      );
       if (stageIndex > unlockedMaxStage - 1) return;
       playSfx('click');
       loadStageBoard(stageIndex, 'stages', true);
@@ -1432,6 +1437,7 @@ export function FurryBubbleShooterModal({
     const resetToReadyPreview = () => {
       const loadedBest = loadBestRecord();
       setWalletCoins(getTownHoneyCoins());
+      bestRef.current = loadedBest;
       setBest(loadedBest);
       activePointerIdRef.current = null;
 
@@ -1486,10 +1492,19 @@ export function FurryBubbleShooterModal({
       wakeLoopRef.current?.();
     };
 
+    const onStorageSync = (e: StorageEvent) => {
+      if (e.key !== null && e.key !== BEST_STORAGE_KEY) return;
+      const loadedBest = loadBestRecord();
+      bestRef.current = loadedBest;
+      setBest(loadedBest);
+    };
+
     resetToReadyPreview();
     window.addEventListener('furrytown:save-slot-changed', resetToReadyPreview);
+    window.addEventListener('storage', onStorageSync);
     return () => {
       window.removeEventListener('furrytown:save-slot-changed', resetToReadyPreview);
+      window.removeEventListener('storage', onStorageSync);
     };
   }, [open, syncHud]);
 

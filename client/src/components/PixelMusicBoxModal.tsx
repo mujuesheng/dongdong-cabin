@@ -507,7 +507,7 @@ class MusicBoxSynthEngine {
   }
 
   public computeMasterGain(): number {
-    if (worldBgmEngine.hasExternalMuteOtherThan('music_box')) return 0;
+    if (worldBgmEngine.hasExternalMuteOtherThan('music_box', 'rf_bard')) return 0;
     const sfxVol = soundEngine.getEffectiveSfxVolume();
     if (!Number.isFinite(sfxVol) || sfxVol <= 0.001) return 0;
     return Math.max(0, Math.min(1, sfxVol)) * 0.78;

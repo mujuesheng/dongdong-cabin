@@ -335,8 +335,12 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
       setCoins(getTownHoneyCoins());
     };
     const syncStorage = () => {
+      const nextMeta = loadTownMeta();
       setCoins(getTownHoneyCoins());
-      setMeta(loadTownMeta());
+      setMeta(nextMeta);
+      setSelectedShelfItem((prev) =>
+        prev && (nextMeta.gachaOwned[prev.id] ?? 0) <= 0 ? null : prev
+      );
     };
     window.addEventListener('dongdong:coins-changed', syncCoins);
     window.addEventListener('storage', syncStorage);
@@ -378,7 +382,7 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
           window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
           return;
         }
-        if (selectedShelfItem) {
+        if (selectedShelfItem && (meta.gachaOwned[selectedShelfItem.id] ?? 0) > 0) {
           e.preventDefault();
           e.stopPropagation();
           soundEngine.playClick();
@@ -392,7 +396,7 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, selectedShelfItem, handleClose]);
+  }, [open, selectedShelfItem, meta.gachaOwned, handleClose]);
 
   const triggerSpin = useCallback(
     (mode: 'single' | 'multi') => {
@@ -578,9 +582,12 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
     (setId: string, setTitle: string) => {
       const res = claimGachaCollectionSetBonus(setId);
       if (!res.ok) {
-        soundEngine.playHurt();
         setMeta(res.meta);
         setCoins(res.coinsTotal);
+        if ((res.meta.claimedGachaSets ?? []).includes(setId)) {
+          return;
+        }
+        soundEngine.playHurt();
         setLowCoinNotice(
           `领取「${setTitle}」套装赏金失败（本地存档空间受限或已领取），请清理存储空间后重试~`
         );

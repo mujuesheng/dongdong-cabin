@@ -342,8 +342,24 @@ class MinigameAudioSynth {
     if (typeof document === 'undefined' || !this.ctx) return;
     if (document.hidden) {
       if (this.ctx.state === 'running') {
+        const ctx = this.ctx;
         this.suspendedByVisibility = true;
-        this.ctx.suspend().catch(() => {});
+        ctx
+          .suspend()
+          .then(() => {
+            if (
+              typeof document !== 'undefined' &&
+              !document.hidden &&
+              this.ctx === ctx &&
+              (ctx.state === 'suspended' || (ctx.state as string) === 'interrupted')
+            ) {
+              this.suspendedByVisibility = false;
+              if (!this.isMuted() && rawSoundEngine.getEffectiveSfxVolume() > 0.001) {
+                ctx.resume().catch(() => {});
+              }
+            }
+          })
+          .catch(() => {});
       }
     } else if (this.suspendedByVisibility) {
       this.suspendedByVisibility = false;

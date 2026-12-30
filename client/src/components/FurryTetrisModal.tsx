@@ -539,6 +539,15 @@ function getPieceCells(piece: ActivePiece): readonly CellOffset[] {
   return SRS_SHAPES[piece.type][piece.rot];
 }
 
+function getPieceBottomY(piece: ActivePiece): number {
+  const cells = getPieceCells(piece);
+  let maxCy = cells[0][1];
+  for (let i = 1; i < cells.length; i++) {
+    if (cells[i][1] > maxCy) maxCy = cells[i][1];
+  }
+  return piece.y + maxCy;
+}
+
 function canPlace(board: (TetrominoType | null)[][], piece: ActivePiece): boolean {
   const cells = getPieceCells(piece);
   for (let i = 0; i < cells.length; i++) {
@@ -1325,7 +1334,7 @@ export function FurryTetrisModal({
       st.gravityAcc = 0;
       st.lockTimer = 0;
       st.lockResets = 0;
-      st.lowestLockY = st.active.y;
+      st.lowestLockY = getPieceBottomY(st.active);
       st.grounded = !canPlace(st.board, { ...st.active, y: st.active.y + 1 });
       return true;
     },
@@ -1334,8 +1343,13 @@ export function FurryTetrisModal({
 
   const resetLockIfGrounded = useCallback((st: EngineState) => {
     if (!st.active) return;
+    const bottomY = getPieceBottomY(st.active);
     const nowGrounded = !canPlace(st.board, { ...st.active, y: st.active.y + 1 });
-    if (st.grounded && st.lockResets < MAX_LOCK_RESETS) {
+    if (bottomY > st.lowestLockY) {
+      st.lowestLockY = bottomY;
+      st.lockResets = 0;
+      st.lockTimer = 0;
+    } else if (st.grounded && st.lockResets < MAX_LOCK_RESETS) {
       st.lockTimer = 0;
       st.lockResets += 1;
     }
@@ -1769,14 +1783,19 @@ export function FurryTetrisModal({
     const next: ActivePiece = { ...st.active, y: st.active.y + 1 };
     if (canPlace(st.board, next)) {
       st.active = next;
-      if (st.active.y > st.lowestLockY) {
-        st.lowestLockY = st.active.y;
+      const bottomY = getPieceBottomY(st.active);
+      const reachedNewLow = bottomY > st.lowestLockY;
+      if (reachedNewLow) {
+        st.lowestLockY = bottomY;
         st.lockResets = 0;
+        st.lockTimer = 0;
       }
       st.score += 1;
       st.gravityAcc = 0;
       st.grounded = !canPlace(st.board, { ...next, y: next.y + 1 });
-      if (!st.grounded) st.lockTimer = 0;
+      if (!st.grounded && (st.lockResets < MAX_LOCK_RESETS || reachedNewLow)) {
+        st.lockTimer = 0;
+      }
       return true;
     }
     st.grounded = true;
@@ -2615,12 +2634,17 @@ export function FurryTetrisModal({
                 const down: ActivePiece = { ...st.active, y: st.active.y + 1 };
                 if (canPlace(st.board, down)) {
                   st.active = down;
-                  if (st.active.y > st.lowestLockY) {
-                    st.lowestLockY = st.active.y;
+                  const bottomY = getPieceBottomY(st.active);
+                  const reachedNewLow = bottomY > st.lowestLockY;
+                  if (reachedNewLow) {
+                    st.lowestLockY = bottomY;
                     st.lockResets = 0;
+                    st.lockTimer = 0;
                   }
                   st.grounded = !canPlace(st.board, { ...down, y: down.y + 1 });
-                  if (!st.grounded) st.lockTimer = 0;
+                  if (!st.grounded && (st.lockResets < MAX_LOCK_RESETS || reachedNewLow)) {
+                    st.lockTimer = 0;
+                  }
                 } else {
                   st.grounded = true;
                   break;
@@ -2637,7 +2661,7 @@ export function FurryTetrisModal({
                 if (st.lockTimer >= LOCK_DELAY_SEC) {
                   lockActivePiece(st, false);
                 }
-              } else {
+              } else if (st.lockResets < MAX_LOCK_RESETS || getPieceBottomY(st.active) > st.lowestLockY) {
                 st.lockTimer = 0;
               }
             }

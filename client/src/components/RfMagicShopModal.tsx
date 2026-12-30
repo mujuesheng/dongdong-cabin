@@ -250,9 +250,10 @@ function clearBardVisibilityListener(): void {
   bardPausedByVisibility = false;
 }
 
-function computeBardAudioVolume(worldBgmVolume: number): number {
+function computeBardAudioVolume(worldBgmVolume: number, ducked = false): number {
   if (!Number.isFinite(worldBgmVolume) || worldBgmVolume <= 0.001) return 0;
-  return Math.max(0, Math.min(1, worldBgmVolume * 0.75));
+  const duckScale = ducked ? 0.45 : 1;
+  return Math.max(0, Math.min(1, worldBgmVolume * 0.75 * duckScale));
 }
 
 export function getUnlockedMagicShopSongCount(): number {
@@ -367,20 +368,27 @@ export function setMagicShopBardMuted(muted: boolean): void {
   activeBardMuted = muted;
   if (activeBardAudio) {
     const bgmStat = worldBgmEngine.getStatus();
-    const vol = computeBardAudioVolume(bgmStat.volume);
+    const vol = computeBardAudioVolume(bgmStat.volume, Boolean(bgmStat.ducked));
     const duckedByOther = worldBgmEngine.hasExternalMuteOtherThan('rf_bard');
     const shouldSilence = muted || duckedByOther || vol <= 0.001;
+    const isHidden = typeof document !== 'undefined' && document.hidden;
     activeBardAudio.volume = vol;
     activeBardAudio.muted = shouldSilence;
-    if (
-      !shouldSilence &&
-      activeBardAudio.paused &&
-      !(typeof document !== 'undefined' && document.hidden)
-    ) {
-      safePlayBardAudio(activeBardAudio);
-    } else if (shouldSilence && !activeBardAudio.paused) {
-      activeBardAudio.pause();
+    if (shouldSilence) {
+      bardPausedByVisibility = false;
+      if (!activeBardAudio.paused) {
+        activeBardAudio.pause();
+      }
+    } else if (activeBardAudio.paused) {
+      if (isHidden) {
+        bardPausedByVisibility = true;
+      } else {
+        bardPausedByVisibility = false;
+        safePlayBardAudio(activeBardAudio);
+      }
     }
+  } else if (muted) {
+    bardPausedByVisibility = false;
   }
   broadcastBardStatus();
 }
@@ -441,7 +449,7 @@ export function startMagicShopBardBgm(songIdx?: number): void {
     const bgmStat = worldBgmEngine.getStatus();
     lastObservedWorldMuted = bgmStat.muted;
     activeBardMuted = bgmStat.muted;
-    const initialVol = computeBardAudioVolume(bgmStat.volume);
+    const initialVol = computeBardAudioVolume(bgmStat.volume, Boolean(bgmStat.ducked));
     const initialDucked = worldBgmEngine.hasExternalMuteOtherThan('rf_bard');
     const audio = new Audio(resolvePublicAudioUrl(song.audioSrc));
     audio.loop = true;
@@ -466,13 +474,15 @@ export function startMagicShopBardBgm(songIdx?: number): void {
         }
         if (!bardPausedByVisibility) return;
         bardPausedByVisibility = false;
-        const curVol = computeBardAudioVolume(worldBgmEngine.getStatus().volume);
+        const curStat = worldBgmEngine.getStatus();
+        const curVol = computeBardAudioVolume(curStat.volume, Boolean(curStat.ducked));
         if (
           !activeBardMuted &&
           !worldBgmEngine.hasExternalMuteOtherThan('rf_bard') &&
           curVol > 0.001 &&
           audio.paused
         ) {
+          audio.volume = curVol;
           safePlayBardAudio(audio);
           broadcastBardStatus();
         }
@@ -486,31 +496,44 @@ export function startMagicShopBardBgm(songIdx?: number): void {
     let subscriptionReady = false;
     bardWorldBgmUnsub = worldBgmEngine.subscribe((nextStat) => {
       if (activeBardAudio !== audio) return;
-      const nextVol = computeBardAudioVolume(nextStat.volume);
+      const nextVol = computeBardAudioVolume(nextStat.volume, Boolean(nextStat.ducked));
       const duckedByOther = worldBgmEngine.hasExternalMuteOtherThan('rf_bard');
       const isHidden = typeof document !== 'undefined' && document.hidden;
       audio.volume = nextVol;
       if (nextStat.muted !== lastObservedWorldMuted) {
         lastObservedWorldMuted = nextStat.muted;
         activeBardMuted = nextStat.muted;
-        audio.muted = activeBardMuted || duckedByOther || nextVol <= 0.001;
-        if (activeBardMuted || duckedByOther || nextVol <= 0.001) {
+        const shouldSilence = activeBardMuted || duckedByOther || nextVol <= 0.001;
+        audio.muted = shouldSilence;
+        if (shouldSilence) {
+          bardPausedByVisibility = false;
           if (!audio.paused) audio.pause();
-        } else if (subscriptionReady && !isHidden && audio.paused) {
-          safePlayBardAudio(audio);
+        } else if (subscriptionReady && audio.paused) {
+          if (isHidden) {
+            bardPausedByVisibility = true;
+          } else {
+            bardPausedByVisibility = false;
+            safePlayBardAudio(audio);
+          }
         }
         broadcastBardStatus();
       } else {
         const shouldSilence = activeBardMuted || duckedByOther || nextVol <= 0.001;
         audio.muted = shouldSilence;
         if (shouldSilence) {
+          bardPausedByVisibility = false;
           if (!audio.paused) {
             audio.pause();
             broadcastBardStatus();
           }
-        } else if (subscriptionReady && !isHidden && nextVol > 0.001 && audio.paused) {
-          safePlayBardAudio(audio);
-          broadcastBardStatus();
+        } else if (subscriptionReady && nextVol > 0.001 && audio.paused) {
+          if (isHidden) {
+            bardPausedByVisibility = true;
+          } else {
+            bardPausedByVisibility = false;
+            safePlayBardAudio(audio);
+            broadcastBardStatus();
+          }
         }
       }
     });
@@ -698,8 +721,24 @@ function getOrCreateBardMelodyAudioContext(): { ctx: AudioContext; master: GainN
       const onVisibilityChange = () => {
         if (document.hidden) {
           if (bardMelodyAudioCtx && bardMelodyAudioCtx.state === 'running') {
+            const ctx = bardMelodyAudioCtx;
             bardMelodySuspendedByVis = true;
-            void bardMelodyAudioCtx.suspend().catch(() => {});
+            void ctx
+              .suspend()
+              .then(() => {
+                if (
+                  typeof document !== 'undefined' &&
+                  !document.hidden &&
+                  bardMelodyAudioCtx === ctx &&
+                  (ctx.state === 'suspended' || (ctx.state as string) === 'interrupted')
+                ) {
+                  bardMelodySuspendedByVis = false;
+                  if (soundEngine.getEffectiveSfxVolume() > 0.001) {
+                    void ctx.resume().catch(() => {});
+                  }
+                }
+              })
+              .catch(() => {});
           }
           return;
         }

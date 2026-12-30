@@ -1290,12 +1290,28 @@ export function AquariumModal({
     [sortedCodexStrip, clampedCodexPage]
   );
 
+  const prevCodexSyncRef = useRef<{ speciesId: string | null; targetPage: number | null }>({
+    speciesId: null,
+    targetPage: null,
+  });
+
   useEffect(() => {
-    if (!selectedSpeciesId) return;
+    if (!selectedSpeciesId) {
+      prevCodexSyncRef.current = { speciesId: null, targetPage: null };
+      return;
+    }
     const idx = sortedCodexStrip.findIndex((fish) => fish.id === selectedSpeciesId);
-    if (idx < 0) return;
+    if (idx < 0) {
+      prevCodexSyncRef.current = { speciesId: selectedSpeciesId, targetPage: null };
+      return;
+    }
     const targetPage = Math.floor(idx / CODEX_PAGE_SIZE);
-    setCodexPage((prev) => (prev === targetPage ? prev : targetPage));
+    const prev = prevCodexSyncRef.current;
+    prevCodexSyncRef.current = { speciesId: selectedSpeciesId, targetPage };
+    if (prev.speciesId === selectedSpeciesId && prev.targetPage === targetPage) {
+      return;
+    }
+    setCodexPage((cur) => (cur === targetPage ? cur : targetPage));
   }, [selectedSpeciesId, sortedCodexStrip]);
 
   const selectedEntry: TankSpeciesEntry | null = useMemo(() => {
@@ -1519,7 +1535,24 @@ export function AquariumModal({
       if (document.hidden) {
         if (ctx.state === 'running') {
           bloopSuspendedByVisRef.current = true;
-          ctx.suspend().catch(() => {});
+          ctx
+            .suspend()
+            .then(() => {
+              if (
+                !document.hidden &&
+                bloopAudioCtxRef.current === ctx &&
+                ctx.state !== 'closed'
+              ) {
+                bloopSuspendedByVisRef.current = false;
+                if (
+                  (ctx.state === 'suspended' || (ctx.state as string) === 'interrupted') &&
+                  soundEngine.getEffectiveSfxVolume() > 0.001
+                ) {
+                  ctx.resume().catch(() => {});
+                }
+              }
+            })
+            .catch(() => {});
         }
         return;
       }

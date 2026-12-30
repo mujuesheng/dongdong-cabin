@@ -382,6 +382,9 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
     const nextMuted = !mutedRef.current;
     mutedRef.current = nextMuted;
     setMuted(nextMuted);
+    if (nextMuted) {
+      horrorAudio.stopAll();
+    }
     if (worldBgmEngine.getStatus().muted !== nextMuted) {
       worldBgmEngine.setMuted(nextMuted);
     }
@@ -662,6 +665,9 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         lastGlobalMuted = status.muted;
         mutedRef.current = status.muted;
         setMuted(status.muted);
+        if (status.muted) {
+          horrorAudio.stopAll();
+        }
       }
       const nextExternalMuted = worldBgmEngine.hasExternalMuteOtherThan('story_theater');
       setExternalMuted(nextExternalMuted);

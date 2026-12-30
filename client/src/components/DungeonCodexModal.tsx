@@ -1197,10 +1197,10 @@ export function DungeonCodexModal({
       const biome = biomeByStyle[enemy.biome];
       return (
         enemy.name.toLowerCase().includes(q) ||
-        arch.role.includes(q) ||
-        skill.name.includes(q) ||
-        skill.desc.includes(q) ||
-        (biome && biome.name.includes(q))
+        arch.role.toLowerCase().includes(q) ||
+        skill.name.toLowerCase().includes(q) ||
+        skill.desc.toLowerCase().includes(q) ||
+        (biome && biome.name.toLowerCase().includes(q))
       );
     });
   }, [enemyQuery, selectedBiome, biomeByStyle]);

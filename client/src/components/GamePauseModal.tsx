@@ -676,6 +676,7 @@ export function GamePauseModal({
 
   const handleDuplicateSlot = (fromSlot: SaveSlotId) => {
     if (cloudBusyRef.current) return;
+    const activeBefore = getActiveSlotId();
     const targetSlotId =
       listSaveSlots({ readOnly: true }).find((s) => s.empty)?.slotId ?? null;
     if (!targetSlotId) {
@@ -692,17 +693,22 @@ export function GamePauseModal({
     }
     soundEngine.playClick();
     refreshSlots();
-    onSaveSlotChanged();
+    if (targetSlotId === activeBefore) {
+      onSaveSlotChanged();
+    }
     showToast(`已将 存档 ${fromSlot} 复制到 存档 ${targetSlotId}`);
   };
 
   const handleConfirmDeleteSlot = (slotId: SaveSlotId) => {
     if (cloudBusyRef.current) return;
     soundEngine.playClick();
+    const wasActive = slotId === getActiveSlotId();
     const deleted = deleteSaveSlot(slotId);
     setConfirmDeleteSlot(null);
     refreshSlots();
-    onSaveSlotChanged();
+    if (wasActive) {
+      onSaveSlotChanged();
+    }
     if (!deleted) {
       soundEngine.playHurt();
       showToast(`删除 存档 ${slotId} 失败，本地存储不可用或受限，请稍后重试`);

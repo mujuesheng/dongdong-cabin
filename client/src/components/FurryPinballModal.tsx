@@ -549,9 +549,20 @@ class PinballSynth {
     if (typeof document !== 'undefined' && !this.visibilityCleanup) {
       const onVisibilityChange = () => {
         if (document.hidden) {
-          if (this.ctx && this.ctx.state === 'running') {
+          const ctx = this.ctx;
+          if (ctx && ctx.state === 'running') {
             this.suspendedByVisibility = true;
-            this.ctx.suspend().catch(() => {});
+            ctx
+              .suspend()
+              .then(() => {
+                if (!document.hidden && this.ctx === ctx && ctx.state === 'suspended') {
+                  this.suspendedByVisibility = false;
+                  if (!this._muted && soundEngine.getEffectiveSfxVolume() > 0.001) {
+                    ctx.resume().catch(() => {});
+                  }
+                }
+              })
+              .catch(() => {});
           }
           return;
         }
