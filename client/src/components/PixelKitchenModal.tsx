@@ -662,6 +662,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
       }
       setToast({ id: Date.now(), kind, title, detail });
       toastTimerRef.current = window.setTimeout(() => {
+        toastTimerRef.current = null;
         setToast(null);
       }, 4600);
     },
@@ -733,7 +734,14 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
 
   // Sync wallet, cooking progress, farm/pond pantry totals, friend perks, and pet level when modal opens
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = null;
+      }
+      setToast(null);
+      return;
+    }
     const syncAll = () => {
       setCookingState(loadCookingState());
       setMasteryMap(loadKitchenMastery());
@@ -793,6 +801,11 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
       syncAll();
     };
     syncAll();
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = null;
+    }
+    setToast(null);
     phaseRef.current = 'idle';
     lockedGradeRef.current = null;
     setPhase('idle');
@@ -821,6 +834,11 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
       window.removeEventListener(FRIEND_BOND_CHANGED_EVENT, syncAll);
       window.removeEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, syncAll);
       window.removeEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = null;
+      }
+      setToast(null);
       if (scrollRafRef.current !== null) {
         window.cancelAnimationFrame(scrollRafRef.current);
         scrollRafRef.current = null;
@@ -862,6 +880,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
     return () => {
       if (toastTimerRef.current !== null) {
         window.clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = null;
       }
       if (scrollRafRef.current !== null) {
         window.cancelAnimationFrame(scrollRafRef.current);

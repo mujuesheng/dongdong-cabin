@@ -250,12 +250,22 @@ function cleanupUploadedFiles(files) {
 
 const uploadFiles = upload.array('files', 20);
 
+const BUSBOY_CLIENT_ERROR_RE =
+  /^(?:Malformed part header|Unexpected end of form|Multipart: Boundary not found|Missing Content-Type|Unsupported content type)/i;
+
 function handleResourceUpload(req, res, next) {
   uploadFiles(req, res, (err) => {
     if (err) {
       cleanupUploadedFiles(req.files);
       if (req.file) {
         cleanupUploadedFiles([req.file]);
+      }
+      if (
+        err.name !== 'MulterError' &&
+        !err.code &&
+        BUSBOY_CLIENT_ERROR_RE.test(String(err.message || ''))
+      ) {
+        return res.status(400).json({ error: '文件上传请求格式无效' });
       }
       return next(err);
     }
@@ -655,6 +665,15 @@ function createSendFileCallback(res, next) {
         res.status(404).json({ error: '磁盘上未找到该文件' });
         return;
       }
+      if (err.status === 416 || err.statusCode === 416) {
+        const contentRange = err.headers?.['Content-Range'];
+        if (contentRange) {
+          res.setHeader('Content-Range', contentRange);
+        }
+        res.setHeader('Accept-Ranges', 'bytes');
+        res.status(416).end();
+        return;
+      }
       next(err);
     }
   };
@@ -713,11 +732,19 @@ router.get('/:id/download', (req, res, next) => {
     return res.status(404).json({ error: '磁盘上未找到该文件' });
   }
 
-  if (
+  const shouldCountDownload =
     req.method !== 'HEAD' &&
-    (!req.headers.range || /^bytes=0-/i.test(String(req.headers.range).trim()))
-  ) {
-    db.prepare('UPDATE resources SET downloads = downloads + 1 WHERE id = ?').run(id);
+    (!req.headers.range || /^bytes=0-/i.test(String(req.headers.range).trim()));
+  if (shouldCountDownload) {
+    res.once('finish', () => {
+      if (res.statusCode === 200 || res.statusCode === 206) {
+        try {
+          db.prepare('UPDATE resources SET downloads = downloads + 1 WHERE id = ?').run(id);
+        } catch {
+          // Ignore download counter update errors
+        }
+      }
+    });
   }
 
   const safeMime = sanitizeMimeType(resource.mime_type);

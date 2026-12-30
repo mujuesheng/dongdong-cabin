@@ -850,6 +850,12 @@ export function FurryTetrisModal({
   const wakeLoopRef = useRef<(() => void) | null>(null);
   const mutedRef = useRef(false);
   const bestRef = useRef<TetrisBestRecord>(loadTetrisBest());
+  const kbLeftRef = useRef<Set<string>>(new Set());
+  const kbRightRef = useRef<Set<string>>(new Set());
+  const kbDownRef = useRef<Set<string>>(new Set());
+  const touchLeftRef = useRef<Set<number>>(new Set());
+  const touchRightRef = useRef<Set<number>>(new Set());
+  const touchDownRef = useRef<Set<number>>(new Set());
 
   const [muted, setMuted] = useState(false);
   const [showTouchPad, setShowTouchPad] = useState<boolean>(() => {
@@ -1254,6 +1260,12 @@ export function FurryTetrisModal({
       st.phase = 'gameover';
       st.endedAtPerfMs = performance.now();
       st.active = null;
+      kbLeftRef.current.clear();
+      kbRightRef.current.clear();
+      kbDownRef.current.clear();
+      touchLeftRef.current.clear();
+      touchRightRef.current.clear();
+      touchDownRef.current.clear();
       st.heldLeft = false;
       st.heldRight = false;
       st.heldDown = false;
@@ -1840,8 +1852,158 @@ export function FurryTetrisModal({
     syncHud();
   }, [playSfx, spawnNextPiece, syncHud]);
 
+  const clearAllDirectionalHolds = useCallback(() => {
+    kbLeftRef.current.clear();
+    kbRightRef.current.clear();
+    kbDownRef.current.clear();
+    touchLeftRef.current.clear();
+    touchRightRef.current.clear();
+    touchDownRef.current.clear();
+    const st = stateRef.current;
+    st.heldLeft = false;
+    st.heldRight = false;
+    st.heldDown = false;
+    st.horizDir = 0;
+    st.dasTimer = 0;
+    st.arrTimer = 0;
+    st.softDropAcc = 0;
+  }, []);
+
+  const pressLeftHold = useCallback(
+    (source: { kind: 'kb'; code: string } | { kind: 'touch'; pointerId: number }) => {
+      const st = stateRef.current;
+      if (st.phase !== 'playing') return;
+      if (source.kind === 'kb') {
+        if (kbLeftRef.current.has(source.code)) return;
+        kbLeftRef.current.add(source.code);
+      } else {
+        if (touchLeftRef.current.has(source.pointerId)) return;
+        touchLeftRef.current.add(source.pointerId);
+      }
+      const wasLeft = st.heldLeft;
+      st.heldLeft = kbLeftRef.current.size > 0 || touchLeftRef.current.size > 0;
+      if (!wasLeft) {
+        st.horizDir = -1;
+        st.dasTimer = 0;
+        st.arrTimer = 0;
+        tryMoveHorizontal(-1, true);
+      }
+    },
+    [tryMoveHorizontal]
+  );
+
+  const releaseLeftHold = useCallback(
+    (source: { kind: 'kb'; code: string } | { kind: 'touch'; pointerId: number }) => {
+      if (source.kind === 'kb') {
+        kbLeftRef.current.delete(source.code);
+      } else {
+        touchLeftRef.current.delete(source.pointerId);
+      }
+      const st = stateRef.current;
+      const nextLeft = kbLeftRef.current.size > 0 || touchLeftRef.current.size > 0;
+      const nextRight = kbRightRef.current.size > 0 || touchRightRef.current.size > 0;
+      st.heldLeft = nextLeft;
+      st.heldRight = nextRight;
+      if (!nextLeft) {
+        const nextDir = nextRight ? 1 : 0;
+        if (st.horizDir !== nextDir) {
+          st.horizDir = nextDir;
+          st.dasTimer = 0;
+          st.arrTimer = 0;
+        }
+      }
+    },
+    []
+  );
+
+  const pressRightHold = useCallback(
+    (source: { kind: 'kb'; code: string } | { kind: 'touch'; pointerId: number }) => {
+      const st = stateRef.current;
+      if (st.phase !== 'playing') return;
+      if (source.kind === 'kb') {
+        if (kbRightRef.current.has(source.code)) return;
+        kbRightRef.current.add(source.code);
+      } else {
+        if (touchRightRef.current.has(source.pointerId)) return;
+        touchRightRef.current.add(source.pointerId);
+      }
+      const wasRight = st.heldRight;
+      st.heldRight = kbRightRef.current.size > 0 || touchRightRef.current.size > 0;
+      if (!wasRight) {
+        st.horizDir = 1;
+        st.dasTimer = 0;
+        st.arrTimer = 0;
+        tryMoveHorizontal(1, true);
+      }
+    },
+    [tryMoveHorizontal]
+  );
+
+  const releaseRightHold = useCallback(
+    (source: { kind: 'kb'; code: string } | { kind: 'touch'; pointerId: number }) => {
+      if (source.kind === 'kb') {
+        kbRightRef.current.delete(source.code);
+      } else {
+        touchRightRef.current.delete(source.pointerId);
+      }
+      const st = stateRef.current;
+      const nextLeft = kbLeftRef.current.size > 0 || touchLeftRef.current.size > 0;
+      const nextRight = kbRightRef.current.size > 0 || touchRightRef.current.size > 0;
+      st.heldLeft = nextLeft;
+      st.heldRight = nextRight;
+      if (!nextRight) {
+        const nextDir = nextLeft ? -1 : 0;
+        if (st.horizDir !== nextDir) {
+          st.horizDir = nextDir;
+          st.dasTimer = 0;
+          st.arrTimer = 0;
+        }
+      }
+    },
+    []
+  );
+
+  const pressDownHold = useCallback(
+    (source: { kind: 'kb'; code: string } | { kind: 'touch'; pointerId: number }) => {
+      const st = stateRef.current;
+      if (st.phase !== 'playing') return;
+      if (source.kind === 'kb') {
+        if (kbDownRef.current.has(source.code)) return;
+        kbDownRef.current.add(source.code);
+      } else {
+        if (touchDownRef.current.has(source.pointerId)) return;
+        touchDownRef.current.add(source.pointerId);
+      }
+      const wasDown = st.heldDown;
+      st.heldDown = kbDownRef.current.size > 0 || touchDownRef.current.size > 0;
+      if (!wasDown) {
+        st.softDropAcc = 0;
+        performSoftDropStep();
+        syncHud();
+      }
+    },
+    [performSoftDropStep, syncHud]
+  );
+
+  const releaseDownHold = useCallback(
+    (source: { kind: 'kb'; code: string } | { kind: 'touch'; pointerId: number }) => {
+      if (source.kind === 'kb') {
+        kbDownRef.current.delete(source.code);
+      } else {
+        touchDownRef.current.delete(source.pointerId);
+      }
+      const st = stateRef.current;
+      st.heldDown = kbDownRef.current.size > 0 || touchDownRef.current.size > 0;
+      if (!st.heldDown) {
+        st.softDropAcc = 0;
+      }
+    },
+    []
+  );
+
   const startGame = useCallback(
     (presetLevel?: StartPresetId) => {
+      clearAllDirectionalHolds();
       const targetLevel = presetLevel ?? stateRef.current.startLevel;
       const fresh = createInitialEngineState(targetLevel);
       fresh.phase = 'playing';
@@ -1850,7 +2012,7 @@ export function FurryTetrisModal({
       playSfx('levelUp');
       syncHud();
     },
-    [createInitialEngineState, playSfx, spawnNextPiece, syncHud]
+    [clearAllDirectionalHolds, createInitialEngineState, playSfx, spawnNextPiece, syncHud]
   );
 
   const selectStartLevel = useCallback(
@@ -1872,10 +2034,7 @@ export function FurryTetrisModal({
     const st = stateRef.current;
     if (st.phase === 'playing') {
       st.phase = 'paused';
-      st.heldLeft = false;
-      st.heldRight = false;
-      st.heldDown = false;
-      st.horizDir = 0;
+      clearAllDirectionalHolds();
       playSfx('softLock');
       syncHud();
     } else if (st.phase === 'paused') {
@@ -1883,19 +2042,15 @@ export function FurryTetrisModal({
       playSfx('softLock');
       syncHud();
     }
-  }, [playSfx, syncHud]);
+  }, [clearAllDirectionalHolds, playSfx, syncHud]);
 
   const pauseOnVisibilityHide = useCallback(() => {
+    clearAllDirectionalHolds();
     const st = stateRef.current;
-    st.heldLeft = false;
-    st.heldRight = false;
-    st.heldDown = false;
-    st.horizDir = 0;
-    st.softDropAcc = 0;
     if (st.phase !== 'playing') return;
     st.phase = 'paused';
     syncHud();
-  }, [syncHud]);
+  }, [clearAllDirectionalHolds, syncHud]);
 
   useVisibilityPause(pauseOnVisibilityHide, open, { includeBlur: true });
 
@@ -1993,34 +2148,17 @@ export function FurryTetrisModal({
         case 'ArrowLeft':
         case 'KeyA':
           e.preventDefault();
-          if (!st.heldLeft) {
-            st.heldLeft = true;
-            st.horizDir = -1;
-            st.dasTimer = 0;
-            st.arrTimer = 0;
-            tryMoveHorizontal(-1, true);
-          }
+          pressLeftHold({ kind: 'kb', code: e.code });
           break;
         case 'ArrowRight':
         case 'KeyD':
           e.preventDefault();
-          if (!st.heldRight) {
-            st.heldRight = true;
-            st.horizDir = 1;
-            st.dasTimer = 0;
-            st.arrTimer = 0;
-            tryMoveHorizontal(1, true);
-          }
+          pressRightHold({ kind: 'kb', code: e.code });
           break;
         case 'ArrowDown':
         case 'KeyS':
           e.preventDefault();
-          if (!st.heldDown) {
-            st.heldDown = true;
-            st.softDropAcc = 0;
-            performSoftDropStep();
-            syncHud();
-          }
+          pressDownHold({ kind: 'kb', code: e.code });
           break;
         case 'ArrowUp':
         case 'KeyW':
@@ -2055,50 +2193,43 @@ export function FurryTetrisModal({
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
-      const st = stateRef.current;
       if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
-        st.heldLeft = false;
-        st.horizDir = st.heldRight ? 1 : 0;
-        st.dasTimer = 0;
-        st.arrTimer = 0;
+        releaseLeftHold({ kind: 'kb', code: e.code });
       } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
-        st.heldRight = false;
-        st.horizDir = st.heldLeft ? -1 : 0;
-        st.dasTimer = 0;
-        st.arrTimer = 0;
+        releaseRightHold({ kind: 'kb', code: e.code });
       } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
-        st.heldDown = false;
-        st.softDropAcc = 0;
+        releaseDownHold({ kind: 'kb', code: e.code });
       }
     };
 
     const onBlur = () => {
-      const st = stateRef.current;
-      st.heldLeft = false;
-      st.heldRight = false;
-      st.heldDown = false;
-      st.horizDir = 0;
+      clearAllDirectionalHolds();
     };
 
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', onBlur);
     return () => {
+      clearAllDirectionalHolds();
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
     };
   }, [
+    clearAllDirectionalHolds,
     open,
     onClose,
     performHardDrop,
     performHold,
-    performSoftDropStep,
     playSfx,
+    pressDownHold,
+    pressLeftHold,
+    pressRightHold,
+    releaseDownHold,
+    releaseLeftHold,
+    releaseRightHold,
     startGame,
-    syncHud,
     togglePause,
-    tryMoveHorizontal,
     tryRotate,
   ]);
 
@@ -3144,28 +3275,16 @@ export function FurryTetrisModal({
                     onContextMenu={(e) => e.preventDefault()}
                     onPointerDown={(e) => {
                       e.preventDefault();
-                      const st = stateRef.current;
-                      st.heldLeft = true;
-                      st.horizDir = -1;
-                      st.dasTimer = 0;
-                      st.arrTimer = 0;
-                      tryMoveHorizontal(-1, true);
+                      try {
+                        e.currentTarget.setPointerCapture?.(e.pointerId);
+                      } catch {
+                        // Ignore pointer capture errors on synthetic/unsupported pointers
+                      }
+                      pressLeftHold({ kind: 'touch', pointerId: e.pointerId });
                     }}
-                    onPointerUp={() => {
-                      const st = stateRef.current;
-                      st.heldLeft = false;
-                      st.horizDir = st.heldRight ? 1 : 0;
-                    }}
-                    onPointerLeave={() => {
-                      const st = stateRef.current;
-                      st.heldLeft = false;
-                      st.horizDir = st.heldRight ? 1 : 0;
-                    }}
-                    onPointerCancel={() => {
-                      const st = stateRef.current;
-                      st.heldLeft = false;
-                      st.horizDir = st.heldRight ? 1 : 0;
-                    }}
+                    onPointerUp={(e) => releaseLeftHold({ kind: 'touch', pointerId: e.pointerId })}
+                    onPointerCancel={(e) => releaseLeftHold({ kind: 'touch', pointerId: e.pointerId })}
+                    onLostPointerCapture={(e) => releaseLeftHold({ kind: 'touch', pointerId: e.pointerId })}
                     className="px-btn h-9 [@media(max-height:480px)]:h-7 [@media(max-height:480px)]:!min-h-0 touch-none select-none"
                     aria-label="左移"
                   >
@@ -3177,20 +3296,16 @@ export function FurryTetrisModal({
                     onContextMenu={(e) => e.preventDefault()}
                     onPointerDown={(e) => {
                       e.preventDefault();
-                      const st = stateRef.current;
-                      st.heldDown = true;
-                      st.softDropAcc = 0;
-                      performSoftDropStep();
+                      try {
+                        e.currentTarget.setPointerCapture?.(e.pointerId);
+                      } catch {
+                        // Ignore pointer capture errors on synthetic/unsupported pointers
+                      }
+                      pressDownHold({ kind: 'touch', pointerId: e.pointerId });
                     }}
-                    onPointerUp={() => {
-                      stateRef.current.heldDown = false;
-                    }}
-                    onPointerLeave={() => {
-                      stateRef.current.heldDown = false;
-                    }}
-                    onPointerCancel={() => {
-                      stateRef.current.heldDown = false;
-                    }}
+                    onPointerUp={(e) => releaseDownHold({ kind: 'touch', pointerId: e.pointerId })}
+                    onPointerCancel={(e) => releaseDownHold({ kind: 'touch', pointerId: e.pointerId })}
+                    onLostPointerCapture={(e) => releaseDownHold({ kind: 'touch', pointerId: e.pointerId })}
                     className="px-btn h-9 [@media(max-height:480px)]:h-7 [@media(max-height:480px)]:!min-h-0 touch-none select-none"
                     aria-label="缓降"
                   >
@@ -3202,28 +3317,16 @@ export function FurryTetrisModal({
                     onContextMenu={(e) => e.preventDefault()}
                     onPointerDown={(e) => {
                       e.preventDefault();
-                      const st = stateRef.current;
-                      st.heldRight = true;
-                      st.horizDir = 1;
-                      st.dasTimer = 0;
-                      st.arrTimer = 0;
-                      tryMoveHorizontal(1, true);
+                      try {
+                        e.currentTarget.setPointerCapture?.(e.pointerId);
+                      } catch {
+                        // Ignore pointer capture errors on synthetic/unsupported pointers
+                      }
+                      pressRightHold({ kind: 'touch', pointerId: e.pointerId });
                     }}
-                    onPointerUp={() => {
-                      const st = stateRef.current;
-                      st.heldRight = false;
-                      st.horizDir = st.heldLeft ? -1 : 0;
-                    }}
-                    onPointerLeave={() => {
-                      const st = stateRef.current;
-                      st.heldRight = false;
-                      st.horizDir = st.heldLeft ? -1 : 0;
-                    }}
-                    onPointerCancel={() => {
-                      const st = stateRef.current;
-                      st.heldRight = false;
-                      st.horizDir = st.heldLeft ? -1 : 0;
-                    }}
+                    onPointerUp={(e) => releaseRightHold({ kind: 'touch', pointerId: e.pointerId })}
+                    onPointerCancel={(e) => releaseRightHold({ kind: 'touch', pointerId: e.pointerId })}
+                    onLostPointerCapture={(e) => releaseRightHold({ kind: 'touch', pointerId: e.pointerId })}
                     className="px-btn h-9 [@media(max-height:480px)]:h-7 [@media(max-height:480px)]:!min-h-0 touch-none select-none"
                     aria-label="右移"
                   >
@@ -3392,28 +3495,16 @@ export function FurryTetrisModal({
                   onContextMenu={(e) => e.preventDefault()}
                   onPointerDown={(e) => {
                     e.preventDefault();
-                    const st = stateRef.current;
-                    st.heldLeft = true;
-                    st.horizDir = -1;
-                    st.dasTimer = 0;
-                    st.arrTimer = 0;
-                    tryMoveHorizontal(-1, true);
+                    try {
+                      e.currentTarget.setPointerCapture?.(e.pointerId);
+                    } catch {
+                      // Ignore pointer capture errors on synthetic/unsupported pointers
+                    }
+                    pressLeftHold({ kind: 'touch', pointerId: e.pointerId });
                   }}
-                  onPointerUp={() => {
-                    const st = stateRef.current;
-                    st.heldLeft = false;
-                    st.horizDir = st.heldRight ? 1 : 0;
-                  }}
-                  onPointerLeave={() => {
-                    const st = stateRef.current;
-                    st.heldLeft = false;
-                    st.horizDir = st.heldRight ? 1 : 0;
-                  }}
-                  onPointerCancel={() => {
-                    const st = stateRef.current;
-                    st.heldLeft = false;
-                    st.horizDir = st.heldRight ? 1 : 0;
-                  }}
+                  onPointerUp={(e) => releaseLeftHold({ kind: 'touch', pointerId: e.pointerId })}
+                  onPointerCancel={(e) => releaseLeftHold({ kind: 'touch', pointerId: e.pointerId })}
+                  onLostPointerCapture={(e) => releaseLeftHold({ kind: 'touch', pointerId: e.pointerId })}
                   className="px-btn h-10 [@media(max-height:520px)]:h-8 touch-none select-none"
                   aria-label="左移"
                 >
@@ -3425,20 +3516,16 @@ export function FurryTetrisModal({
                   onContextMenu={(e) => e.preventDefault()}
                   onPointerDown={(e) => {
                     e.preventDefault();
-                    const st = stateRef.current;
-                    st.heldDown = true;
-                    st.softDropAcc = 0;
-                    performSoftDropStep();
+                    try {
+                      e.currentTarget.setPointerCapture?.(e.pointerId);
+                    } catch {
+                      // Ignore pointer capture errors on synthetic/unsupported pointers
+                    }
+                    pressDownHold({ kind: 'touch', pointerId: e.pointerId });
                   }}
-                  onPointerUp={() => {
-                    stateRef.current.heldDown = false;
-                  }}
-                  onPointerLeave={() => {
-                    stateRef.current.heldDown = false;
-                  }}
-                  onPointerCancel={() => {
-                    stateRef.current.heldDown = false;
-                  }}
+                  onPointerUp={(e) => releaseDownHold({ kind: 'touch', pointerId: e.pointerId })}
+                  onPointerCancel={(e) => releaseDownHold({ kind: 'touch', pointerId: e.pointerId })}
+                  onLostPointerCapture={(e) => releaseDownHold({ kind: 'touch', pointerId: e.pointerId })}
                   className="px-btn h-10 [@media(max-height:520px)]:h-8 touch-none select-none"
                   aria-label="缓降"
                 >
@@ -3450,28 +3537,16 @@ export function FurryTetrisModal({
                   onContextMenu={(e) => e.preventDefault()}
                   onPointerDown={(e) => {
                     e.preventDefault();
-                    const st = stateRef.current;
-                    st.heldRight = true;
-                    st.horizDir = 1;
-                    st.dasTimer = 0;
-                    st.arrTimer = 0;
-                    tryMoveHorizontal(1, true);
+                    try {
+                      e.currentTarget.setPointerCapture?.(e.pointerId);
+                    } catch {
+                      // Ignore pointer capture errors on synthetic/unsupported pointers
+                    }
+                    pressRightHold({ kind: 'touch', pointerId: e.pointerId });
                   }}
-                  onPointerUp={() => {
-                    const st = stateRef.current;
-                    st.heldRight = false;
-                    st.horizDir = st.heldLeft ? -1 : 0;
-                  }}
-                  onPointerLeave={() => {
-                    const st = stateRef.current;
-                    st.heldRight = false;
-                    st.horizDir = st.heldLeft ? -1 : 0;
-                  }}
-                  onPointerCancel={() => {
-                    const st = stateRef.current;
-                    st.heldRight = false;
-                    st.horizDir = st.heldLeft ? -1 : 0;
-                  }}
+                  onPointerUp={(e) => releaseRightHold({ kind: 'touch', pointerId: e.pointerId })}
+                  onPointerCancel={(e) => releaseRightHold({ kind: 'touch', pointerId: e.pointerId })}
+                  onLostPointerCapture={(e) => releaseRightHold({ kind: 'touch', pointerId: e.pointerId })}
                   className="px-btn h-10 [@media(max-height:520px)]:h-8 touch-none select-none"
                   aria-label="右移"
                 >

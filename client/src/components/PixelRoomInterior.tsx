@@ -2222,11 +2222,13 @@ export function PixelRoomInterior({
         hasExternalDialog()
       ) {
         keysRef.current.clear();
+        clearGamepadDirs();
         return;
       }
       const k = e.key.toLowerCase();
       if (h.dialogue) {
         keysRef.current.clear();
+        clearGamepadDirs();
         if (k === ' ' || k === 'enter' || k === 'e') {
           if (
             (k === ' ' || k === 'enter') &&

@@ -1045,6 +1045,7 @@ export function TownJukeboxModal({
   useEffect(() => {
     if (!open || reducedMotion) return;
     let mounted = true;
+    let inTick = false;
     let rafId = 0;
     let lastTs = performance.now();
     let occluded = !isElementTopmostDialog(modalRef.current);
@@ -1054,32 +1055,38 @@ export function TownJukeboxModal({
       if (!mounted || occluded || (typeof document !== 'undefined' && document.hidden)) {
         return;
       }
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
-      lastTs = now;
-      renderJukeboxFrame(now, dt, false);
+      inTick = true;
+      try {
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+        lastTs = now;
+        renderJukeboxFrame(now, dt, false);
 
-      const status = bgmStatusRef.current;
-      const vol = bgmVolumeRef.current;
-      const isPaused = Boolean((status as { paused?: boolean }).paused);
-      const isSpinning =
-        status.playing &&
-        !(status.muted || isPaused) &&
-        !status.externalMuted &&
-        vol > 0.001;
-      const isSettledIdle =
-        !isSpinning &&
-        vinylSpeedRef.current < 0.002 &&
-        tonearmProgressRef.current < 0.002 &&
-        smoothBarsRef.current.every((v) => v < 0.002) &&
-        peakCapsRef.current.every((v) => v < 0.002);
+        const status = bgmStatusRef.current;
+        const vol = bgmVolumeRef.current;
+        const isPaused = Boolean((status as { paused?: boolean }).paused);
+        const isSpinning =
+          status.playing &&
+          !(status.muted || isPaused) &&
+          !status.externalMuted &&
+          vol > 0.001;
+        const isSettledIdle =
+          !isSpinning &&
+          vinylSpeedRef.current < 0.002 &&
+          tonearmProgressRef.current < 0.002 &&
+          smoothBarsRef.current.every((v) => v < 0.002) &&
+          peakCapsRef.current.every((v) => v < 0.002);
 
-      if (
-        mounted &&
-        !occluded &&
-        !isSettledIdle &&
-        !(typeof document !== 'undefined' && document.hidden)
-      ) {
-        rafId = window.requestAnimationFrame(drawFrame);
+        if (
+          mounted &&
+          !occluded &&
+          !isSettledIdle &&
+          !(typeof document !== 'undefined' && document.hidden) &&
+          rafId === 0
+        ) {
+          rafId = window.requestAnimationFrame(drawFrame);
+        }
+      } finally {
+        inTick = false;
       }
     };
 
@@ -1091,7 +1098,7 @@ export function TownJukeboxModal({
     };
 
     const startLoop = () => {
-      if (!mounted || occluded || rafId !== 0) return;
+      if (!mounted || inTick || occluded || rafId !== 0) return;
       if (typeof document !== 'undefined' && document.hidden) return;
       lastTs = performance.now();
       rafId = window.requestAnimationFrame(drawFrame);

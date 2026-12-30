@@ -1137,6 +1137,7 @@ export function FurrySpaceInvadersModal({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const modalRef = useRef<HTMLDivElement | null>(null);
   const backdropDownRef = useRef<boolean>(false);
+  const activePointerIdRef = useRef<number | null>(null);
   const [muted, setMuted] = useState(false);
   const mutedRef = useRef(false);
   const [autoFire, setAutoFire] = useState(true);
@@ -1501,6 +1502,7 @@ export function FurrySpaceInvadersModal({
       s.keys.left = false;
       s.keys.right = false;
       s.keys.fire = false;
+      activePointerIdRef.current = null;
       s.mouseDown = false;
       playSfx('click');
       syncHudNow();
@@ -1523,6 +1525,7 @@ export function FurrySpaceInvadersModal({
     s.keys.left = false;
     s.keys.right = false;
     s.keys.fire = false;
+    activePointerIdRef.current = null;
     s.mouseDown = false;
     syncHudNow();
     wakeLoopRef.current?.();
@@ -1755,6 +1758,7 @@ export function FurrySpaceInvadersModal({
       s.invulnTimer = 0;
       s.fireCooldown = 0;
       s.wingmanCooldown = 0;
+      activePointerIdRef.current = null;
       s.mouseDown = false;
       s.keys.up = false;
       s.keys.down = false;
@@ -1922,6 +1926,7 @@ export function FurrySpaceInvadersModal({
       s.keys.left = false;
       s.keys.right = false;
       s.keys.fire = false;
+      activePointerIdRef.current = null;
       s.mouseDown = false;
     };
 
@@ -3320,44 +3325,48 @@ export function FurrySpaceInvadersModal({
                   ref={canvasRef}
                   width={CANVAS_W}
                   height={CANVAS_H}
-                  onMouseMove={(e) => handleCanvasPointerMove(e.clientX, e.clientY)}
-                  onMouseDown={(e) => {
-                    if (e.button === 0) {
-                      stateRef.current.mouseDown = true;
+                  onPointerDown={(e) => {
+                    if (e.pointerType === 'mouse' && e.button !== 0) return;
+                    handleCanvasPointerMove(e.clientX, e.clientY);
+                    if (stateRef.current.phase !== 'playing') return;
+                    activePointerIdRef.current = e.pointerId;
+                    stateRef.current.mouseDown = true;
+                    try {
+                      e.currentTarget.setPointerCapture?.(e.pointerId);
+                    } catch {
+                      // Ignore pointer capture errors on synthetic/unsupported pointers
                     }
                   }}
-                  onMouseUp={() => {
-                    stateRef.current.mouseDown = false;
+                  onPointerMove={(e) => {
+                    if (
+                      activePointerIdRef.current !== null &&
+                      e.pointerId !== activePointerIdRef.current
+                    ) {
+                      return;
+                    }
+                    handleCanvasPointerMove(e.clientX, e.clientY);
                   }}
-                  onMouseLeave={() => {
-                    stateRef.current.mouseDown = false;
+                  onPointerUp={(e) => {
+                    if (activePointerIdRef.current === e.pointerId) {
+                      activePointerIdRef.current = null;
+                      stateRef.current.mouseDown = false;
+                    }
+                  }}
+                  onPointerCancel={(e) => {
+                    if (activePointerIdRef.current === e.pointerId) {
+                      activePointerIdRef.current = null;
+                      stateRef.current.mouseDown = false;
+                    }
+                  }}
+                  onLostPointerCapture={(e) => {
+                    if (activePointerIdRef.current === e.pointerId) {
+                      activePointerIdRef.current = null;
+                      stateRef.current.mouseDown = false;
+                    }
                   }}
                   onContextMenu={(e) => {
                     e.preventDefault();
                     triggerSmartBomb();
-                  }}
-                  onTouchStart={(e) => {
-                    if (e.touches[0]) {
-                      if (stateRef.current.phase === 'playing') {
-                        stateRef.current.mouseDown = true;
-                      }
-                      handleCanvasPointerMove(e.touches[0].clientX, e.touches[0].clientY);
-                    }
-                  }}
-                  onTouchMove={(e) => {
-                    if (e.touches[0]) {
-                      handleCanvasPointerMove(e.touches[0].clientX, e.touches[0].clientY);
-                    }
-                  }}
-                  onTouchEnd={(e) => {
-                    if (e.touches.length === 0) {
-                      stateRef.current.mouseDown = false;
-                    }
-                  }}
-                  onTouchCancel={(e) => {
-                    if (e.touches.length === 0) {
-                      stateRef.current.mouseDown = false;
-                    }
                   }}
                   className="block h-full w-full cursor-crosshair select-none touch-none"
                 />

@@ -1781,6 +1781,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
       Boolean(modalRef.current) && !isElementTopmostDialog(modalRef.current);
 
     let disposed = false;
+    let inTick = false;
     let pausedByOcclusion = isOccluded();
     const isPaused = () =>
       (typeof document !== 'undefined' && document.hidden) || pausedByOcclusion;
@@ -1794,116 +1795,121 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
       if (disposed || isPaused()) {
         return;
       }
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTimeRef.current) / 1000));
-      lastFrameTimeRef.current = now;
+      inTick = true;
+      try {
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTimeRef.current) / 1000));
+        lastFrameTimeRef.current = now;
 
-      // Update active spin physics (cubic ease-out)
-      const spin = pendingSpinRef.current;
-      if (spin) {
-        const elapsed = now - spin.startTime;
-        const progress = Math.min(1, Math.max(0, elapsed / spin.durationMs));
-        const eased = 1 - Math.pow(1 - progress, 3);
-        const currentAngle =
-          spin.startAngle + (spin.targetAngle - spin.startAngle) * eased;
-        wheelAngleRef.current = currentAngle;
+        // Update active spin physics (cubic ease-out)
+        const spin = pendingSpinRef.current;
+        if (spin) {
+          const elapsed = now - spin.startTime;
+          const progress = Math.min(1, Math.max(0, elapsed / spin.durationMs));
+          const eased = 1 - Math.pow(1 - progress, 3);
+          const currentAngle =
+            spin.startAngle + (spin.targetAngle - spin.startAngle) * eased;
+          wheelAngleRef.current = currentAngle;
 
-        // Detect wedge boundary passing top pointer (-PI / 2) for rhythmic flapper tick
-        const rel = normalizeAngle(-Math.PI / 2 - currentAngle);
-        const currentWedge = Math.floor(rel / SLICE_ARC) % WHEEL_WEDGES.length;
-        if (currentWedge !== lastTickWedgeRef.current) {
-          lastTickWedgeRef.current = currentWedge;
-          flapperAngleRef.current = -0.44;
-          if (now - lastTickSoundAtRef.current >= 32) {
-            lastTickSoundAtRef.current = now;
-            soundEngine.playLampSwitch(currentWedge % 2 === 0);
+          // Detect wedge boundary passing top pointer (-PI / 2) for rhythmic flapper tick
+          const rel = normalizeAngle(-Math.PI / 2 - currentAngle);
+          const currentWedge = Math.floor(rel / SLICE_ARC) % WHEEL_WEDGES.length;
+          if (currentWedge !== lastTickWedgeRef.current) {
+            lastTickWedgeRef.current = currentWedge;
+            flapperAngleRef.current = -0.44;
+            if (now - lastTickSoundAtRef.current >= 32) {
+              lastTickSoundAtRef.current = now;
+              soundEngine.playLampSwitch(currentWedge % 2 === 0);
+            }
+          }
+
+          if (progress >= 1) {
+            settlePendingSpin(true);
           }
         }
 
-        if (progress >= 1) {
-          settlePendingSpin(true);
+        // Spring-return flapper toward 0
+        if (Math.abs(flapperAngleRef.current) > 0.004) {
+          flapperAngleRef.current *= Math.pow(0.0008, dt);
+        } else {
+          flapperAngleRef.current = 0;
         }
-      }
 
-      // Spring-return flapper toward 0
-      if (Math.abs(flapperAngleRef.current) > 0.004) {
-        flapperAngleRef.current *= Math.pow(0.0008, dt);
-      } else {
-        flapperAngleRef.current = 0;
-      }
+        const reducedMotion = isPixelcoreReducedMotion();
 
-      const reducedMotion = isPixelcoreReducedMotion();
-
-      // Update confetti particles (skipped under reduced motion)
-      if (reducedMotion) {
-        if (confettiRef.current.length > 0) confettiRef.current = [];
-        if (vfxRef.current.length > 0) vfxRef.current = [];
-      } else {
-        if (confettiRef.current.length > 0) {
-          const alive: PixelConfetti[] = [];
-          for (let i = 0; i < confettiRef.current.length; i++) {
-            const p = confettiRef.current[i];
-            p.life -= dt;
-            if (p.life <= 0) continue;
-            p.vy += 260 * dt;
-            p.vx *= Math.pow(0.42, dt);
-            p.x += p.vx * dt;
-            p.y += p.vy * dt;
-            alive.push(p);
+        // Update confetti particles (skipped under reduced motion)
+        if (reducedMotion) {
+          if (confettiRef.current.length > 0) confettiRef.current = [];
+          if (vfxRef.current.length > 0) vfxRef.current = [];
+        } else {
+          if (confettiRef.current.length > 0) {
+            const alive: PixelConfetti[] = [];
+            for (let i = 0; i < confettiRef.current.length; i++) {
+              const p = confettiRef.current[i];
+              p.life -= dt;
+              if (p.life <= 0) continue;
+              p.vy += 260 * dt;
+              p.vx *= Math.pow(0.42, dt);
+              p.x += p.vx * dt;
+              p.y += p.vy * dt;
+              alive.push(p);
+            }
+            confettiRef.current = alive;
           }
-          confettiRef.current = alive;
-        }
 
-        // Update Pixelfx kinetic bursts
-        if (vfxRef.current.length > 0) {
-          const aliveVfx: PixelfxEffectEntity[] = [];
-          for (let i = 0; i < vfxRef.current.length; i++) {
-            const fx = vfxRef.current[i];
-            fx.life -= dt;
-            if (fx.life > 0) aliveVfx.push(fx);
+          // Update Pixelfx kinetic bursts
+          if (vfxRef.current.length > 0) {
+            const aliveVfx: PixelfxEffectEntity[] = [];
+            for (let i = 0; i < vfxRef.current.length; i++) {
+              const fx = vfxRef.current[i];
+              fx.life -= dt;
+              if (fx.life > 0) aliveVfx.push(fx);
+            }
+            vfxRef.current = aliveVfx;
           }
-          vfxRef.current = aliveVfx;
         }
-      }
 
-      const activeHighlight =
-        highlightWedgeRef.current !== null && now < highlightUntilRef.current
-          ? highlightWedgeRef.current
-          : null;
-      if (activeHighlight === null && highlightWedgeRef.current !== null) {
-        highlightWedgeRef.current = null;
-        highlightUntilRef.current = 0;
-      }
-
-      const canvas = canvasRef.current;
-      if (canvas && canvas.width > 0 && canvas.height > 0) {
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-          renderLuckyWheelCanvas(
-            ctx,
-            wheelAngleRef.current,
-            flapperAngleRef.current,
-            activeHighlight,
-            now,
-            confettiRef.current,
-            vfxRef.current
-          );
+        const activeHighlight =
+          highlightWedgeRef.current !== null && now < highlightUntilRef.current
+            ? highlightWedgeRef.current
+            : null;
+        if (activeHighlight === null && highlightWedgeRef.current !== null) {
+          highlightWedgeRef.current = null;
+          highlightUntilRef.current = 0;
         }
-      }
 
-      const hasActiveMotion =
-        Boolean(pendingSpinRef.current) ||
-        Math.abs(flapperAngleRef.current) > 0.004 ||
-        confettiRef.current.length > 0 ||
-        vfxRef.current.length > 0 ||
-        activeHighlight !== null;
+        const canvas = canvasRef.current;
+        if (canvas && canvas.width > 0 && canvas.height > 0) {
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            renderLuckyWheelCanvas(
+              ctx,
+              wheelAngleRef.current,
+              flapperAngleRef.current,
+              activeHighlight,
+              now,
+              confettiRef.current,
+              vfxRef.current
+            );
+          }
+        }
 
-      if (!disposed && !isPaused() && hasActiveMotion) {
-        rafRef.current = window.requestAnimationFrame(loop);
+        const hasActiveMotion =
+          Boolean(pendingSpinRef.current) ||
+          Math.abs(flapperAngleRef.current) > 0.004 ||
+          confettiRef.current.length > 0 ||
+          vfxRef.current.length > 0 ||
+          activeHighlight !== null;
+
+        if (!disposed && !isPaused() && hasActiveMotion && rafRef.current === null) {
+          rafRef.current = window.requestAnimationFrame(loop);
+        }
+      } finally {
+        inTick = false;
       }
     };
 
     const startLoop = () => {
-      if (disposed || rafRef.current !== null) return;
+      if (disposed || inTick || rafRef.current !== null) return;
       if (isPaused()) return;
       lastFrameTimeRef.current = performance.now();
       rafRef.current = window.requestAnimationFrame(loop);

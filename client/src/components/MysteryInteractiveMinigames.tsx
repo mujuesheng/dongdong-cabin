@@ -1091,13 +1091,23 @@ export const GhostHelmWheelGame: React.FC<MinigameInnerProps> = ({ onSuccess }) 
   }, []);
 
   useEffect(() => {
-    const resetHold = () => {
+    const resetDragAndHold = () => {
       holdDirRef.current = 0;
+      lastPointerAngleRef.current = null;
+      setIsDragging(false);
     };
-    window.addEventListener('blur', resetHold);
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        resetDragAndHold();
+      }
+    };
+    window.addEventListener('blur', resetDragAndHold);
+    document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
-      window.removeEventListener('blur', resetHold);
+      window.removeEventListener('blur', resetDragAndHold);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       holdDirRef.current = 0;
+      lastPointerAngleRef.current = null;
     };
   }, []);
 
@@ -1286,6 +1296,7 @@ export const GhostHelmWheelGame: React.FC<MinigameInnerProps> = ({ onSuccess }) 
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
+          onLostPointerCapture={handlePointerUp}
         >
           <defs>
             <radialGradient id="helmBg" cx="50%" cy="50%" r="50%">
@@ -1639,6 +1650,25 @@ export const GhostAstrolabeDialGame: React.FC<MinigameInnerProps> = ({ onSuccess
     lastAngRef.current = null;
   };
 
+  useEffect(() => {
+    const resetDrag = () => {
+      setActiveRing(null);
+      lastAngRef.current = null;
+    };
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        resetDrag();
+      }
+    };
+    window.addEventListener('blur', resetDrag);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.removeEventListener('blur', resetDrag);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      lastAngRef.current = null;
+    };
+  }, []);
+
   const lockedCount = locked.filter(Boolean).length;
 
   return (
@@ -1655,6 +1685,7 @@ export const GhostAstrolabeDialGame: React.FC<MinigameInnerProps> = ({ onSuccess
         onPointerMove={handleSvgPointerMove}
         onPointerUp={handleSvgPointerUp}
         onPointerCancel={handleSvgPointerUp}
+        onLostPointerCapture={handleSvgPointerUp}
       >
         <defs>
           <radialGradient id="astroBg" cx="50%" cy="50%" r="50%">
@@ -1936,6 +1967,23 @@ export const LighthouseClockworkGame: React.FC<MinigameInnerProps> = ({ onSucces
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [stage, handleEngageRatchet]);
 
+  useEffect(() => {
+    const resetWeightDrag = () => {
+      setDraggingWeight(false);
+    };
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        resetWeightDrag();
+      }
+    };
+    window.addEventListener('blur', resetWeightDrag);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.removeEventListener('blur', resetWeightDrag);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, []);
+
   const inPendulumZone = Math.abs(pendulumDeg) <= 24;
 
   return (
@@ -1993,6 +2041,9 @@ export const LighthouseClockworkGame: React.FC<MinigameInnerProps> = ({ onSucces
               if (e.currentTarget.hasPointerCapture(e.pointerId)) {
                 e.currentTarget.releasePointerCapture(e.pointerId);
               }
+              setDraggingWeight(false);
+            }}
+            onLostPointerCapture={() => {
               setDraggingWeight(false);
             }}
           >
@@ -2264,8 +2315,17 @@ export const LighthouseFresnelGame: React.FC<MinigameInnerProps> = ({ onSuccess 
   }, []);
 
   useEffect(() => {
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        cancelHornHold();
+      }
+    };
     window.addEventListener('blur', cancelHornHold);
-    return () => window.removeEventListener('blur', cancelHornHold);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.removeEventListener('blur', cancelHornHold);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
   }, [cancelHornHold]);
 
   const startHornPress = () => {
@@ -2501,6 +2561,7 @@ export const LighthouseFresnelGame: React.FC<MinigameInnerProps> = ({ onSuccess 
             onPointerDown={handleHornDown}
             onPointerUp={handleHornUp}
             onPointerCancel={handleHornCancel}
+            onLostPointerCapture={handleHornCancel}
             onBlur={cancelHornHold}
             onKeyDown={(e) => {
               if (e.key === ' ' || e.key === 'Enter') {
@@ -2636,6 +2697,23 @@ export const ZooWhaleSonarGame: React.FC<MinigameInnerProps> = ({ onSuccess }) =
     };
   }, [onSuccess, isOccludedRef]);
 
+  useEffect(() => {
+    const resetScopeDrag = () => {
+      setDraggingScope(false);
+    };
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        resetScopeDrag();
+      }
+    };
+    window.addEventListener('blur', resetScopeDrag);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.removeEventListener('blur', resetScopeDrag);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, []);
+
   const buildWavePath = (waveFreq: number, waveAmp: number, wavePhase: number): string => {
     const pts: string[] = [];
     for (let x = 0; x <= 360; x += 6) {
@@ -2702,6 +2780,9 @@ export const ZooWhaleSonarGame: React.FC<MinigameInnerProps> = ({ onSuccess }) =
           if (e.currentTarget.hasPointerCapture(e.pointerId)) {
             e.currentTarget.releasePointerCapture(e.pointerId);
           }
+          setDraggingScope(false);
+        }}
+        onLostPointerCapture={() => {
           setDraggingScope(false);
         }}
       >
@@ -2882,6 +2963,24 @@ export const ZooUvKeypadGame: React.FC<MinigameInnerProps> = ({ onSuccess }) => 
     }
   }, [stage, revealed]);
 
+  useEffect(() => {
+    const resetSwipes = () => {
+      swipeStartYRef.current = {};
+    };
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        resetSwipes();
+      }
+    };
+    window.addEventListener('blur', resetSwipes);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.removeEventListener('blur', resetSwipes);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      swipeStartYRef.current = {};
+    };
+  }, []);
+
   const updateUvFromPointer = (e: React.PointerEvent<SVGSVGElement>) => {
     const svg = parchmentRef.current;
     if (!svg) return;
@@ -2957,6 +3056,11 @@ export const ZooUvKeypadGame: React.FC<MinigameInnerProps> = ({ onSuccess }) => 
               }
             }}
             onPointerCancel={(e) => {
+              if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                e.currentTarget.releasePointerCapture(e.pointerId);
+              }
+            }}
+            onLostPointerCapture={(e) => {
               if (e.currentTarget.hasPointerCapture(e.pointerId)) {
                 e.currentTarget.releasePointerCapture(e.pointerId);
               }
@@ -3090,6 +3194,9 @@ export const ZooUvKeypadGame: React.FC<MinigameInnerProps> = ({ onSuccess }) => 
                       if (e.currentTarget.hasPointerCapture(e.pointerId)) {
                         e.currentTarget.releasePointerCapture(e.pointerId);
                       }
+                      delete swipeStartYRef.current[idx];
+                    }}
+                    onLostPointerCapture={() => {
                       delete swipeStartYRef.current[idx];
                     }}
                   >
@@ -3399,6 +3506,23 @@ export const MapleLanternSealGame: React.FC<MinigameInnerProps> = ({ onSuccess }
     setIsDrawing(false);
   };
 
+  useEffect(() => {
+    const resetDrawing = () => {
+      setIsDrawing(false);
+    };
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        resetDrawing();
+      }
+    };
+    window.addEventListener('blur', resetDrawing);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.removeEventListener('blur', resetDrawing);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, []);
+
   const trailPointsStr = brushTrail.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
   const connectedNodesStr = SEAL_NODES.slice(0, litCount)
     .map((n) => `${n.x},${n.y}`)
@@ -3421,6 +3545,7 @@ export const MapleLanternSealGame: React.FC<MinigameInnerProps> = ({ onSuccess }
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
+        onLostPointerCapture={handlePointerUp}
       >
         <defs>
           <radialGradient id="lanternGlow" cx="50%" cy="50%" r="52%">
@@ -3711,6 +3836,23 @@ export const ManorRadioTunerGame: React.FC<MinigameInnerProps> = ({ onSuccess })
     soundEngine.playDoorOpen();
   }, [wired]);
 
+  useEffect(() => {
+    const resetWireDrag = () => {
+      setDraggingWire(false);
+    };
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        resetWireDrag();
+      }
+    };
+    window.addEventListener('blur', resetWireDrag);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.removeEventListener('blur', resetWireDrag);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, []);
+
   const handleWireMove = (
     e: React.PointerEvent<SVGSVGElement>,
     forceDragging = false
@@ -3780,6 +3922,9 @@ export const ManorRadioTunerGame: React.FC<MinigameInnerProps> = ({ onSuccess })
               if (e.currentTarget.hasPointerCapture(e.pointerId)) {
                 e.currentTarget.releasePointerCapture(e.pointerId);
               }
+              setDraggingWire(false);
+            }}
+            onLostPointerCapture={() => {
               setDraggingWire(false);
             }}
           >
@@ -4053,6 +4198,25 @@ export const ManorClockDeductionGame: React.FC<MinigameInnerProps> = ({ onSucces
     lastHandDegRef.current = null;
   };
 
+  useEffect(() => {
+    const resetClockDrag = () => {
+      setDraggingHand(false);
+      lastHandDegRef.current = null;
+    };
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        resetClockDrag();
+      }
+    };
+    window.addEventListener('blur', resetClockDrag);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.removeEventListener('blur', resetClockDrag);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      lastHandDegRef.current = null;
+    };
+  }, []);
+
   const tryPlaceEvidence = useCallback(
     (slotId: number, cardId: EvidenceItem['id']) => {
       const slot = TIMELINE_SLOTS[slotId];
@@ -4124,6 +4288,7 @@ export const ManorClockDeductionGame: React.FC<MinigameInnerProps> = ({ onSucces
             onPointerMove={handleClockPointerMove}
             onPointerUp={handleClockPointerUp}
             onPointerCancel={handleClockPointerUp}
+            onLostPointerCapture={handleClockPointerUp}
           >
             {/* Mahogany & Brass Clock Frame */}
             <circle cx="120" cy="120" r="110" fill="#231710" stroke="#c89232" strokeWidth="4" />
@@ -4380,17 +4545,23 @@ export const K404PocketwatchRewindGame: React.FC<MinigameInnerProps> = ({ onSucc
   }, []);
 
   useEffect(() => {
+    const resetWatchInput = () => {
+      stopHoldRewind();
+      setDragging(false);
+      lastAngleRef.current = null;
+    };
     const onVisibilityChange = () => {
       if (document.hidden) {
-        stopHoldRewind();
+        resetWatchInput();
       }
     };
-    window.addEventListener('blur', stopHoldRewind);
+    window.addEventListener('blur', resetWatchInput);
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
-      window.removeEventListener('blur', stopHoldRewind);
+      window.removeEventListener('blur', resetWatchInput);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       stopHoldRewind();
+      lastAngleRef.current = null;
     };
   }, [stopHoldRewind]);
 
@@ -4531,6 +4702,7 @@ export const K404PocketwatchRewindGame: React.FC<MinigameInnerProps> = ({ onSucc
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
+        onLostPointerCapture={handlePointerUp}
       >
         <defs>
           <radialGradient id="k404BrassBezel" cx="45%" cy="35%" r="65%">
@@ -4840,6 +5012,24 @@ export const K404LocomotiveBreakerGame: React.FC<MinigameInnerProps> = ({ onSucc
     applyThrottle(pct);
   };
 
+  useEffect(() => {
+    const resetDrags = () => {
+      setDraggingPuncher(false);
+      setDraggingThrottle(false);
+    };
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        resetDrags();
+      }
+    };
+    window.addEventListener('blur', resetDrags);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.removeEventListener('blur', resetDrags);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, []);
+
   return (
     <div className="flex flex-col items-center gap-3 w-full">
       {/* 2-Stage Stepper */}
@@ -4898,6 +5088,9 @@ export const K404LocomotiveBreakerGame: React.FC<MinigameInnerProps> = ({ onSucc
               if (e.currentTarget.hasPointerCapture(e.pointerId)) {
                 e.currentTarget.releasePointerCapture(e.pointerId);
               }
+              setDraggingPuncher(false);
+            }}
+            onLostPointerCapture={() => {
               setDraggingPuncher(false);
             }}
           >
@@ -5085,6 +5278,9 @@ export const K404LocomotiveBreakerGame: React.FC<MinigameInnerProps> = ({ onSucc
               if (e.currentTarget.hasPointerCapture(e.pointerId)) {
                 e.currentTarget.releasePointerCapture(e.pointerId);
               }
+              setDraggingThrottle(false);
+            }}
+            onLostPointerCapture={() => {
               setDraggingThrottle(false);
             }}
           >
@@ -5285,6 +5481,26 @@ export const GaokaoOmrDecryptGame: React.FC<MinigameInnerProps> = ({ onSuccess }
     [onSuccess, scheduleTimeout]
   );
 
+  useEffect(() => {
+    const resetDrags = () => {
+      setDraggingLens(false);
+      setScrubbing(false);
+      lastScrubPtRef.current = null;
+    };
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        resetDrags();
+      }
+    };
+    window.addEventListener('blur', resetDrags);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.removeEventListener('blur', resetDrags);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      lastScrubPtRef.current = null;
+    };
+  }, []);
+
   return (
     <div className="flex flex-col items-center gap-3 w-full">
       {/* 2-Stage Pills */}
@@ -5363,6 +5579,9 @@ export const GaokaoOmrDecryptGame: React.FC<MinigameInnerProps> = ({ onSuccess }
               if (e.currentTarget.hasPointerCapture(e.pointerId)) {
                 e.currentTarget.releasePointerCapture(e.pointerId);
               }
+              setDraggingLens(false);
+            }}
+            onLostPointerCapture={() => {
               setDraggingLens(false);
             }}
           >
@@ -5544,6 +5763,10 @@ export const GaokaoOmrDecryptGame: React.FC<MinigameInnerProps> = ({ onSuccess }
               if (e.currentTarget.hasPointerCapture(e.pointerId)) {
                 e.currentTarget.releasePointerCapture(e.pointerId);
               }
+              setScrubbing(false);
+              lastScrubPtRef.current = null;
+            }}
+            onLostPointerCapture={() => {
               setScrubbing(false);
               lastScrubPtRef.current = null;
             }}
@@ -5817,6 +6040,26 @@ export const ZhenjiaVaultEquityGame: React.FC<MinigameInnerProps> = ({ onSuccess
     applyBreakerPull(pct);
   };
 
+  useEffect(() => {
+    const resetDrags = () => {
+      setDraggingDial(false);
+      lastAngleRef.current = null;
+      setDraggingBreaker(false);
+    };
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        resetDrags();
+      }
+    };
+    window.addEventListener('blur', resetDrags);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.removeEventListener('blur', resetDrags);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      lastAngleRef.current = null;
+    };
+  }, []);
+
   const currentReading = Math.round(dialVal) % 60;
   const activeTarget = VAULT_TARGETS[Math.min(stepIdx, VAULT_TARGETS.length - 1)];
   const isNearTarget = stepIdx < VAULT_TARGETS.length && dialDistance(dialVal, activeTarget) <= 1.25;
@@ -5913,6 +6156,10 @@ export const ZhenjiaVaultEquityGame: React.FC<MinigameInnerProps> = ({ onSuccess
               if (e.currentTarget.hasPointerCapture(e.pointerId)) {
                 e.currentTarget.releasePointerCapture(e.pointerId);
               }
+              setDraggingDial(false);
+              lastAngleRef.current = null;
+            }}
+            onLostPointerCapture={() => {
               setDraggingDial(false);
               lastAngleRef.current = null;
             }}
@@ -6080,6 +6327,9 @@ export const ZhenjiaVaultEquityGame: React.FC<MinigameInnerProps> = ({ onSuccess
               if (e.currentTarget.hasPointerCapture(e.pointerId)) {
                 e.currentTarget.releasePointerCapture(e.pointerId);
               }
+              setDraggingBreaker(false);
+            }}
+            onLostPointerCapture={() => {
               setDraggingBreaker(false);
             }}
           >
@@ -6343,6 +6593,23 @@ export const MoshiBunkerSealGame: React.FC<MinigameInnerProps> = ({ onSuccess })
     }
   };
 
+  useEffect(() => {
+    const resetBoltDrag = () => {
+      setActiveBolt(null);
+    };
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        resetBoltDrag();
+      }
+    };
+    window.addEventListener('blur', resetBoltDrag);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.removeEventListener('blur', resetBoltDrag);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, []);
+
   const lockedBoltsCount = bolts.filter((v) => v >= 100).length;
   const safeChannelsCount = faders.filter((v) => v >= 65 && v <= 85).length;
 
@@ -6424,6 +6691,9 @@ export const MoshiBunkerSealGame: React.FC<MinigameInnerProps> = ({ onSuccess })
               if (e.currentTarget.hasPointerCapture(e.pointerId)) {
                 e.currentTarget.releasePointerCapture(e.pointerId);
               }
+              setActiveBolt(null);
+            }}
+            onLostPointerCapture={() => {
               setActiveBolt(null);
             }}
           >
@@ -6578,6 +6848,11 @@ export const MoshiBunkerSealGame: React.FC<MinigameInnerProps> = ({ onSuccess })
                       }
                     }}
                     onPointerCancel={(e) => {
+                      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                        e.currentTarget.releasePointerCapture(e.pointerId);
+                      }
+                    }}
+                    onLostPointerCapture={(e) => {
                       if (e.currentTarget.hasPointerCapture(e.pointerId)) {
                         e.currentTarget.releasePointerCapture(e.pointerId);
                       }

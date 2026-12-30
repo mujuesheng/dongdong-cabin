@@ -2122,6 +2122,7 @@ export function FurryArcheryModal({
     let lastTs = performance.now();
     let hudAccum = 0;
     let disposed = false;
+    let inTick = false;
     pausedFrameDrawnRef.current = false;
 
     const stopLoop = () => {
@@ -2187,6 +2188,8 @@ export function FurryArcheryModal({
     const tick = (now: number) => {
       rafId = 0;
       if (disposed || document.hidden) return;
+      inTick = true;
+      try {
       const st = engineRef.current;
       const roundCfg = ROUNDS[clamp(st.roundIndex, 0, ROUNDS.length - 1)];
 
@@ -2899,20 +2902,22 @@ export function FurryArcheryModal({
         }
       }
 
-      if (!disposed && !document.hidden && engineRef.current.phase !== 'paused') {
+      if (!disposed && !document.hidden && engineRef.current.phase !== 'paused' && rafId === 0) {
         rafId = window.requestAnimationFrame(tick);
+      }
+      } finally {
+        inTick = false;
       }
     };
 
     const startLoop = () => {
-      if (disposed || document.hidden) return;
+      if (disposed || inTick || document.hidden) return;
       if (engineRef.current.phase === 'paused') {
         pausedFrameDrawnRef.current = false;
       }
-      if (rafId === 0) {
-        lastTs = performance.now();
-        rafId = window.requestAnimationFrame(tick);
-      }
+      if (rafId !== 0) return;
+      lastTs = performance.now();
+      rafId = window.requestAnimationFrame(tick);
     };
 
     wakeLoopRef.current = startLoop;

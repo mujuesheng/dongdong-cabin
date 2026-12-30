@@ -1665,6 +1665,7 @@ export function FurryBubbleShooterModal({
     let lastTime = performance.now();
     let pausedFrameDrawn = false;
     let disposed = false;
+    let inTick = false;
 
     const stopLoop = () => {
       if (rafId !== 0) {
@@ -2673,28 +2674,32 @@ export function FurryBubbleShooterModal({
     const tick = (now: number) => {
       rafId = 0;
       if (disposed || document.hidden) return;
+      inTick = true;
+      try {
+        const s = stateRef.current;
+        if (s.phase === 'paused') {
+          lastTime = now;
+          if (pausedFrameDrawn) return;
+          pausedFrameDrawn = true;
+          render(now);
+          return;
+        }
 
-      const s = stateRef.current;
-      if (s.phase === 'paused') {
+        pausedFrameDrawn = false;
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
         lastTime = now;
-        if (pausedFrameDrawn) return;
-        pausedFrameDrawn = true;
+        update(dt);
         render(now);
-        return;
-      }
-
-      pausedFrameDrawn = false;
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
-      lastTime = now;
-      update(dt);
-      render(now);
-      if (!disposed && !document.hidden) {
-        rafId = window.requestAnimationFrame(tick);
+        if (!disposed && !document.hidden && stateRef.current.phase !== 'paused' && rafId === 0) {
+          rafId = window.requestAnimationFrame(tick);
+        }
+      } finally {
+        inTick = false;
       }
     };
 
     const startLoop = () => {
-      if (disposed || document.hidden) return;
+      if (disposed || inTick || document.hidden) return;
       if (stateRef.current.phase === 'paused') {
         pausedFrameDrawn = false;
       }

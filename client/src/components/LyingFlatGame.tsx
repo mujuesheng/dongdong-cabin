@@ -1208,13 +1208,14 @@ export function LyingFlatGame({
   const topMenuDialogRef = useRef<HTMLDivElement | null>(null);
   const shopDialogRef = useRef<HTMLDivElement | null>(null);
   const codexDialogRef = useRef<HTMLDivElement | null>(null);
+  const kbDirKeysRef = useRef<Set<string>>(new Set());
   const touchDirKeysRef = useRef<Set<string>>(new Set());
   const gamepadDirKeysRef = useRef<Set<string>>(new Set());
 
   const clearTouchMovementKeys = useCallback(() => {
     const sim = simRef.current;
     for (const code of touchDirKeysRef.current) {
-      if (!gamepadDirKeysRef.current.has(code)) {
+      if (!gamepadDirKeysRef.current.has(code) && !kbDirKeysRef.current.has(code)) {
         sim.keys.delete(code);
       }
     }
@@ -1224,7 +1225,7 @@ export function LyingFlatGame({
   const clearGamepadMovementKeys = useCallback(() => {
     const sim = simRef.current;
     for (const code of gamepadDirKeysRef.current) {
-      if (!touchDirKeysRef.current.has(code)) {
+      if (!touchDirKeysRef.current.has(code) && !kbDirKeysRef.current.has(code)) {
         sim.keys.delete(code);
       }
     }
@@ -1245,7 +1246,7 @@ export function LyingFlatGame({
         sim.keys.add(code);
       } else if (touchDirKeysRef.current.has(code)) {
         touchDirKeysRef.current.delete(code);
-        if (!gamepadDirKeysRef.current.has(code)) {
+        if (!gamepadDirKeysRef.current.has(code) && !kbDirKeysRef.current.has(code)) {
           sim.keys.delete(code);
         }
       }
@@ -1283,6 +1284,7 @@ export function LyingFlatGame({
       }
     };
     const handleBlur = () => {
+      kbDirKeysRef.current.clear();
       clearTouchMovementKeys();
       clearGamepadMovementKeys();
       simRef.current.keys.clear();
@@ -1300,6 +1302,7 @@ export function LyingFlatGame({
       window.removeEventListener('resize', handleViewport);
       window.removeEventListener('orientationchange', handleViewport);
       window.removeEventListener('blur', handleBlur);
+      kbDirKeysRef.current.clear();
       clearTouchMovementKeys();
       clearGamepadMovementKeys();
     };
@@ -1323,6 +1326,7 @@ export function LyingFlatGame({
     return subscribeVisibleDialogs(() => {
       const nextExternalDialog = hasExternalDialog();
       if (!prevExternalDialog && nextExternalDialog) {
+        kbDirKeysRef.current.clear();
         simRef.current.keys.clear();
         clearTouchMovementKeys();
         clearGamepadMovementKeys();
@@ -1348,6 +1352,7 @@ export function LyingFlatGame({
         !hasFreshExternalDialog() &&
         !isEmptyTileModalOpen(simRef.current)
       ) {
+        kbDirKeysRef.current.clear();
         clearTouchMovementKeys();
         clearGamepadMovementKeys();
         simRef.current.keys.clear();
@@ -1885,6 +1890,7 @@ export function LyingFlatGame({
       shopRef.current = fresh;
       setShop(fresh);
       refreshMapMastery();
+      kbDirKeysRef.current.clear();
       clearTouchMovementKeys();
       clearGamepadMovementKeys();
       simRef.current.keys.clear();
@@ -2152,6 +2158,9 @@ export function LyingFlatGame({
     setSelectedMapId(nextMapId);
     selectedMapIdRef.current = nextMapId;
     if (simRef.current.phase === 'lobby') {
+      kbDirKeysRef.current.clear();
+      clearTouchMovementKeys();
+      clearGamepadMovementKeys();
       resetPixelFx();
       simRef.current = createFreshSimulation(
         characterRef.current,
@@ -2167,6 +2176,9 @@ export function LyingFlatGame({
   const startGame = (chosenMode: LyingFlatMode) => {
     lyingFlatBgm.unlock();
     lyingFlatBgm.setMood('countdown');
+    kbDirKeysRef.current.clear();
+    clearTouchMovementKeys();
+    clearGamepadMovementKeys();
     resetPixelFx();
     matchRecordedRef.current = false;
     matchEndedAtMsRef.current = 0;
@@ -2859,8 +2871,10 @@ export function LyingFlatGame({
     if (sim.phase !== 'playing') return;
     sim.phase = won ? 'victory' : 'defeat';
     sim.selectedTile = null;
+    kbDirKeysRef.current.clear();
     sim.keys.clear();
     clearTouchMovementKeys();
+    clearGamepadMovementKeys();
     matchEndedAtMsRef.current = performance.now();
     sim.victoryReason = reason;
     const endRoom = sim.playerRoomId
@@ -4082,6 +4096,7 @@ export function LyingFlatGame({
         occluded;
 
       if (isPausedByModal) {
+        kbDirKeysRef.current.clear();
         sim.keys.clear();
         clearTouchMovementKeys();
         clearGamepadMovementKeys();
@@ -5984,12 +5999,14 @@ export function LyingFlatGame({
           raf = 0;
           rafIdRef.current = 0;
         }
+        kbDirKeysRef.current.clear();
         simRef.current.keys.clear();
         clearTouchMovementKeys();
         clearGamepadMovementKeys();
         return;
       }
       if (occluded) {
+        kbDirKeysRef.current.clear();
         simRef.current.keys.clear();
         clearTouchMovementKeys();
         clearGamepadMovementKeys();
@@ -6100,6 +6117,7 @@ export function LyingFlatGame({
         }
         if (simRef.current.phase === 'playing') {
           e.preventDefault();
+          kbDirKeysRef.current.clear();
           clearTouchMovementKeys();
           clearGamepadMovementKeys();
           simRef.current.keys.clear();
@@ -6165,6 +6183,18 @@ export function LyingFlatGame({
       }
 
       if (!isEmptyTileModalOpen(sim)) {
+        if (
+          e.code === 'KeyW' ||
+          e.code === 'KeyS' ||
+          e.code === 'KeyA' ||
+          e.code === 'KeyD' ||
+          e.code === 'ArrowUp' ||
+          e.code === 'ArrowDown' ||
+          e.code === 'ArrowLeft' ||
+          e.code === 'ArrowRight'
+        ) {
+          kbDirKeysRef.current.add(e.code);
+        }
         sim.keys.add(e.code);
       }
 
@@ -6320,11 +6350,15 @@ export function LyingFlatGame({
       }
     };
     const onUp = (e: KeyboardEvent) => {
-      simRef.current.keys.delete(e.code);
+      kbDirKeysRef.current.delete(e.code);
+      if (!touchDirKeysRef.current.has(e.code) && !gamepadDirKeysRef.current.has(e.code)) {
+        simRef.current.keys.delete(e.code);
+      }
     };
     window.addEventListener('keydown', onDown);
     window.addEventListener('keyup', onUp);
     return () => {
+      kbDirKeysRef.current.clear();
       window.removeEventListener('keydown', onDown);
       window.removeEventListener('keyup', onUp);
     };
@@ -6931,6 +6965,7 @@ export function LyingFlatGame({
             return;
           }
           if (sim.phase === 'playing') {
+            kbDirKeysRef.current.clear();
             clearTouchMovementKeys();
             clearGamepadMovementKeys();
             sim.keys.clear();
@@ -6963,7 +6998,7 @@ export function LyingFlatGame({
             sim.keys.add(code);
           } else if (gamepadDirKeysRef.current.has(code)) {
             gamepadDirKeysRef.current.delete(code);
-            if (!touchDirKeysRef.current.has(code)) {
+            if (!touchDirKeysRef.current.has(code) && !kbDirKeysRef.current.has(code)) {
               sim.keys.delete(code);
             }
           }
@@ -9232,6 +9267,9 @@ export function LyingFlatGame({
                     type="button"
                     onClick={() => {
                       lyingFlatBgm.stop(0.3);
+                      kbDirKeysRef.current.clear();
+                      clearTouchMovementKeys();
+                      clearGamepadMovementKeys();
                       resetPixelFx();
                       simRef.current = createFreshSimulation(
                         characterRef.current,

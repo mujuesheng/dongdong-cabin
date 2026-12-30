@@ -571,6 +571,24 @@ export function MidnightZooGame({
   const headerRef = useRef<HTMLElement | null>(null);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
   const liveRef = useRef<LiveZooState>(createZoneLiveState(ZOO_ZONES.gate_plaza));
+  const kbLeftKeysRef = useRef<Set<string>>(new Set());
+  const kbRightKeysRef = useRef<Set<string>>(new Set());
+  const touchLeftPointersRef = useRef<Set<number>>(new Set());
+  const touchRightPointersRef = useRef<Set<number>>(new Set());
+  const syncWalkInputs = useCallback(() => {
+    liveRef.current.keyLeft =
+      kbLeftKeysRef.current.size > 0 || touchLeftPointersRef.current.size > 0;
+    liveRef.current.keyRight =
+      kbRightKeysRef.current.size > 0 || touchRightPointersRef.current.size > 0;
+  }, []);
+  const clearAllWalkInputs = useCallback(() => {
+    kbLeftKeysRef.current.clear();
+    kbRightKeysRef.current.clear();
+    touchLeftPointersRef.current.clear();
+    touchRightPointersRef.current.clear();
+    liveRef.current.keyLeft = false;
+    liveRef.current.keyRight = false;
+  }, []);
   const toastCounterRef = useRef(0);
   const toastTimerRef = useRef<number | null>(null);
   const finaleTimerRef = useRef<number | null>(null);
@@ -970,6 +988,7 @@ export function MidnightZooGame({
 
   const handleConfirmReturnToLobby = useCallback(() => {
     clearTimers();
+    clearAllWalkInputs();
     horrorAudio.stopAll();
     stopActiveHorrorChaseVoices();
     resetHorrorChase(liveRef.current.chase, false);
@@ -986,7 +1005,7 @@ export function MidnightZooGame({
     setShowNotebook(false);
     setMobileMenuOpen(false);
     setPhase('lobby');
-  }, [clearTimers]);
+  }, [clearAllWalkInputs, clearTimers]);
 
   onSaveSlotChangedRef.current = () => {
     handleConfirmReturnToLobby();
@@ -1030,6 +1049,7 @@ export function MidnightZooGame({
   const startExploration = useCallback(
     (resetSession: boolean) => {
       clearTimers();
+      clearAllWalkInputs();
       resetHorrorChase(liveRef.current.chase, false);
       cancelCinematicShot(liveRef.current.cinematicCam);
       headerRef.current?.querySelectorAll('details[open]').forEach((d) => {
@@ -1113,7 +1133,7 @@ export function MidnightZooGame({
         pushToast(`继续调查 · ${resumedChapter.badge}`,'info', 3200);
       }
     },
-    [applyBeatChoreography, clearBacklogEntries, clearTimers, pushToast]
+    [applyBeatChoreography, clearAllWalkInputs, clearBacklogEntries, clearTimers, pushToast]
   );
 
   // ----表里世界实时蜕变切换 Helper (Normal World <-> Blood-Algae Abyss Otherworld) ----
@@ -1971,9 +1991,8 @@ export function MidnightZooGame({
   // Pause held walk keys when opening Story Backlog
   useEffect(() => {
     if (!showBacklog) return;
-    liveRef.current.keyLeft = false;
-    liveRef.current.keyRight = false;
-  }, [showBacklog]);
+    clearAllWalkInputs();
+  }, [clearAllWalkInputs, showBacklog]);
 
   const hasCachedExternalDialog = useCallback(() => {
     const root = rootRef.current;
@@ -2087,10 +2106,10 @@ export function MidnightZooGame({
       activeDeathId !== null
     ) {
       closeHeaderDetails();
-      liveRef.current.keyLeft = false;
-      liveRef.current.keyRight = false;
+      clearAllWalkInputs();
     }
   }, [
+    clearAllWalkInputs,
     closeHeaderDetails,
     showNotebook,
     showBacklog,
@@ -2103,11 +2122,10 @@ export function MidnightZooGame({
   useEffect(() => {
     return subscribeVisibleDialogs(() => {
       if (hasCachedExternalDialog()) {
-        liveRef.current.keyLeft = false;
-        liveRef.current.keyRight = false;
+        clearAllWalkInputs();
       }
     });
-  }, [hasCachedExternalDialog]);
+  }, [clearAllWalkInputs, hasCachedExternalDialog]);
 
   // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / H / Tab / L / Esc) ----
   useEffect(() => {
@@ -2173,8 +2191,7 @@ export function MidnightZooGame({
         }
         if (phaseRef.current === 'playing') {
           e.preventDefault();
-          liveRef.current.keyLeft = false;
-          liveRef.current.keyRight = false;
+          clearAllWalkInputs();
           setExitConfirmOpen(true);
           return;
         }
@@ -2285,12 +2302,14 @@ export function MidnightZooGame({
       const s = liveRef.current;
       if (s.dawnAnimating) return;
       if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') {
-        s.keyLeft = true;
+        kbLeftKeysRef.current.add(e.key.toLowerCase());
+        syncWalkInputs();
         s.walkTargetX = null;
         s.pendingHotspotId = null;
         s.pendingExitZone = null;
       } else if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') {
-        s.keyRight = true;
+        kbRightKeysRef.current.add(e.key.toLowerCase());
+        syncWalkInputs();
         s.walkTargetX = null;
         s.pendingHotspotId = null;
         s.pendingExitZone = null;
@@ -2332,18 +2351,18 @@ export function MidnightZooGame({
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
-      const s = liveRef.current;
       if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') {
-        s.keyLeft = false;
+        kbLeftKeysRef.current.delete(e.key.toLowerCase());
+        syncWalkInputs();
       } else if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') {
-        s.keyRight = false;
+        kbRightKeysRef.current.delete(e.key.toLowerCase());
+        syncWalkInputs();
       }
     };
 
     const onBlur = () => {
       windowBlurredRef.current = true;
-      liveRef.current.keyLeft = false;
-      liveRef.current.keyRight = false;
+      clearAllWalkInputs();
     };
 
     const onFocus = () => {
@@ -2352,8 +2371,7 @@ export function MidnightZooGame({
 
     const onVisibilityChange = () => {
       if (document.hidden) {
-        liveRef.current.keyLeft = false;
-        liveRef.current.keyRight = false;
+        clearAllWalkInputs();
       }
     };
 
@@ -2374,6 +2392,7 @@ export function MidnightZooGame({
     activeMinigameId,
     advanceBeat,
     blurFocusedHudControl,
+    clearAllWalkInputs,
     closeHeaderDetails,
     exitConfirmOpen,
     getFocusedHudControl,
@@ -2387,6 +2406,7 @@ export function MidnightZooGame({
     showBacklog,
     showNotebook,
     startHotspotCutscene,
+    syncWalkInputs,
   ]);
 
   // ---- Main 60 FPS Animation & 2x HiDPI Render Loop ----
@@ -2563,8 +2583,7 @@ export function MidnightZooGame({
         if (chaseRes === 'caught') {
           cancelCinematicShot(s.cinematicCam);
           s.walkTargetX = null;
-          s.keyLeft = false;
-          s.keyRight = false;
+          clearAllWalkInputs();
           s.playerWalking = false;
           pushBacklogEntry({
             speaker: '禁忌记录',
@@ -2804,7 +2823,7 @@ export function MidnightZooGame({
       document.removeEventListener('visibilitychange', syncOcclusion);
       pauseLoop();
     };
-  }, [character, enterZone, hasCachedExternalDialog, phase, playerDisplayName, pushBacklogEntry, startHotspotCutscene]);
+  }, [character, clearAllWalkInputs, enterZone, hasCachedExternalDialog, phase, playerDisplayName, pushBacklogEntry, startHotspotCutscene]);
 
   // ---- Canvas Pointer Controls ----
   const getCanvasCoords = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -4360,21 +4379,22 @@ export function MidnightZooGame({
                 type="button"
                 aria-label="向左走"
                 onPointerDown={(e) => {
-                  try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
-                  liveRef.current.keyLeft = true;
+                  try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
+                  touchLeftPointersRef.current.add(e.pointerId);
+                  syncWalkInputs();
                   liveRef.current.walkTargetX = null;
                 }}
-                onPointerUp={() => {
-                  liveRef.current.keyLeft = false;
+                onPointerUp={(e) => {
+                  touchLeftPointersRef.current.delete(e.pointerId);
+                  syncWalkInputs();
                 }}
-                onPointerLeave={() => {
-                  liveRef.current.keyLeft = false;
+                onPointerCancel={(e) => {
+                  touchLeftPointersRef.current.delete(e.pointerId);
+                  syncWalkInputs();
                 }}
-                onPointerCancel={() => {
-                  liveRef.current.keyLeft = false;
-                }}
-                onLostPointerCapture={() => {
-                  liveRef.current.keyLeft = false;
+                onLostPointerCapture={(e) => {
+                  touchLeftPointersRef.current.delete(e.pointerId);
+                  syncWalkInputs();
                 }}
                 onContextMenu={(e) => e.preventDefault()}
                 className="px-btn px-btn-icon touch-none select-none"
@@ -4385,21 +4405,22 @@ export function MidnightZooGame({
                 type="button"
                 aria-label="向右走"
                 onPointerDown={(e) => {
-                  try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
-                  liveRef.current.keyRight = true;
+                  try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
+                  touchRightPointersRef.current.add(e.pointerId);
+                  syncWalkInputs();
                   liveRef.current.walkTargetX = null;
                 }}
-                onPointerUp={() => {
-                  liveRef.current.keyRight = false;
+                onPointerUp={(e) => {
+                  touchRightPointersRef.current.delete(e.pointerId);
+                  syncWalkInputs();
                 }}
-                onPointerLeave={() => {
-                  liveRef.current.keyRight = false;
+                onPointerCancel={(e) => {
+                  touchRightPointersRef.current.delete(e.pointerId);
+                  syncWalkInputs();
                 }}
-                onPointerCancel={() => {
-                  liveRef.current.keyRight = false;
-                }}
-                onLostPointerCapture={() => {
-                  liveRef.current.keyRight = false;
+                onLostPointerCapture={(e) => {
+                  touchRightPointersRef.current.delete(e.pointerId);
+                  syncWalkInputs();
                 }}
                 onContextMenu={(e) => e.preventDefault()}
                 className="px-btn px-btn-icon touch-none select-none"
@@ -4826,21 +4847,22 @@ export function MidnightZooGame({
                   type="button"
                   aria-label="向左走"
                   onPointerDown={(e) => {
-                    try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
-                    liveRef.current.keyLeft = true;
+                    try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
+                    touchLeftPointersRef.current.add(e.pointerId);
+                    syncWalkInputs();
                     liveRef.current.walkTargetX = null;
                   }}
-                  onPointerUp={() => {
-                    liveRef.current.keyLeft = false;
+                  onPointerUp={(e) => {
+                    touchLeftPointersRef.current.delete(e.pointerId);
+                    syncWalkInputs();
                   }}
-                  onPointerLeave={() => {
-                    liveRef.current.keyLeft = false;
+                  onPointerCancel={(e) => {
+                    touchLeftPointersRef.current.delete(e.pointerId);
+                    syncWalkInputs();
                   }}
-                  onPointerCancel={() => {
-                    liveRef.current.keyLeft = false;
-                  }}
-                  onLostPointerCapture={() => {
-                    liveRef.current.keyLeft = false;
+                  onLostPointerCapture={(e) => {
+                    touchLeftPointersRef.current.delete(e.pointerId);
+                    syncWalkInputs();
                   }}
                   onContextMenu={(e) => e.preventDefault()}
                   className="px-btn px-btn-icon touch-none select-none !h-10 !w-10 [@media(max-height:540px)_and_(orientation:landscape)]:!h-8 [@media(max-height:540px)_and_(orientation:landscape)]:!w-8"
@@ -4851,21 +4873,22 @@ export function MidnightZooGame({
                   type="button"
                   aria-label="向右走"
                   onPointerDown={(e) => {
-                    try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
-                    liveRef.current.keyRight = true;
+                    try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
+                    touchRightPointersRef.current.add(e.pointerId);
+                    syncWalkInputs();
                     liveRef.current.walkTargetX = null;
                   }}
-                  onPointerUp={() => {
-                    liveRef.current.keyRight = false;
+                  onPointerUp={(e) => {
+                    touchRightPointersRef.current.delete(e.pointerId);
+                    syncWalkInputs();
                   }}
-                  onPointerLeave={() => {
-                    liveRef.current.keyRight = false;
+                  onPointerCancel={(e) => {
+                    touchRightPointersRef.current.delete(e.pointerId);
+                    syncWalkInputs();
                   }}
-                  onPointerCancel={() => {
-                    liveRef.current.keyRight = false;
-                  }}
-                  onLostPointerCapture={() => {
-                    liveRef.current.keyRight = false;
+                  onLostPointerCapture={(e) => {
+                    touchRightPointersRef.current.delete(e.pointerId);
+                    syncWalkInputs();
                   }}
                   onContextMenu={(e) => e.preventDefault()}
                   className="px-btn px-btn-icon touch-none select-none !h-10 !w-10 [@media(max-height:540px)_and_(orientation:landscape)]:!h-8 [@media(max-height:540px)_and_(orientation:landscape)]:!w-8"

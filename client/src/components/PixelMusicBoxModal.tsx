@@ -1459,6 +1459,7 @@ export function PixelMusicBoxModal({
   const instrumentRef = useRef<MusicBoxInstrument>(instrument);
   const bpmRef = useRef<number>(bpm);
   const isPlayingRef = useRef<boolean>(false);
+  const playbackSessionRef = useRef<number>(0);
 
   // Lookahead scheduler refs
   const schedulerTimerRef = useRef<number | null>(null);
@@ -1577,6 +1578,7 @@ export function PixelMusicBoxModal({
 
   const stopPlayback = useCallback(
     (shouldRestoreBgm = true) => {
+      playbackSessionRef.current += 1;
       isPlayingRef.current = false;
       setIsPlaying(false);
       setActiveStep(-1);
@@ -1610,6 +1612,7 @@ export function PixelMusicBoxModal({
     const ctx = synth.ensureContext();
     if (!ctx) return;
 
+    playbackSessionRef.current += 1;
     duckWorldBgm();
     isPlayingRef.current = true;
     setIsPlaying(true);
@@ -1700,11 +1703,13 @@ export function PixelMusicBoxModal({
   // Pause lookahead scheduler & suspend WebAudio context while tab is hidden, then realign cleanly on return
   useEffect(() => {
     if (!open || typeof document === 'undefined') return;
+    let disposed = false;
     let suspendedByVisibility = false;
     let pendingResumeOnUnmute = false;
 
     const resumeSchedulerIfAudible = () => {
       if (
+        disposed ||
         !isPlayingRef.current ||
         document.hidden ||
         (synthRef.current?.computeMasterGain() ?? 0) <= 0.0001
@@ -1713,8 +1718,12 @@ export function PixelMusicBoxModal({
       }
       pendingResumeOnUnmute = false;
       suspendedByVisibility = false;
+      const session = playbackSessionRef.current;
+      const ctx = synthRef.current?.getContext() ?? null;
       const startLookahead = () => {
         if (
+          disposed ||
+          session !== playbackSessionRef.current ||
           !isPlayingRef.current ||
           document.hidden ||
           (synthRef.current?.computeMasterGain() ?? 0) <= 0.0001
@@ -1722,15 +1731,14 @@ export function PixelMusicBoxModal({
           return;
         }
         const activeCtx = synthRef.current?.getContext() ?? null;
-        if (!activeCtx || activeCtx.state === 'closed') return;
-        nextStepTimeRef.current = activeCtx.currentTime + 0.05;
+        if (!activeCtx || activeCtx.state === 'closed' || activeCtx !== ctx) return;
         const runScheduler = runSchedulerRef.current;
         if (runScheduler && schedulerTimerRef.current === null) {
+          nextStepTimeRef.current = activeCtx.currentTime + 0.05;
           runScheduler();
           schedulerTimerRef.current = window.setInterval(runScheduler, 25);
         }
       };
-      const ctx = synthRef.current?.getContext() ?? null;
       if (ctx && (ctx.state === 'suspended' || (ctx.state as string) === 'interrupted')) {
         ctx.resume().then(startLookahead).catch(() => {});
       } else {
@@ -1754,7 +1762,12 @@ export function PixelMusicBoxModal({
           ctx
             .suspend()
             .then(() => {
-              if (!document.hidden && isPlayingRef.current && synthRef.current?.getContext() === ctx) {
+              if (
+                !disposed &&
+                !document.hidden &&
+                isPlayingRef.current &&
+                synthRef.current?.getContext() === ctx
+              ) {
                 if (synthRef.current.computeMasterGain() > 0.0001) {
                   resumeSchedulerIfAudible();
                 } else {
@@ -1782,7 +1795,7 @@ export function PixelMusicBoxModal({
     };
 
     const onAudioStateMaybeChanged = () => {
-      if (!pendingResumeOnUnmute && !suspendedByVisibility) return;
+      if (disposed || (!pendingResumeOnUnmute && !suspendedByVisibility)) return;
       if (!document.hidden && isPlayingRef.current && (synthRef.current?.computeMasterGain() ?? 0) > 0.0001) {
         resumeSchedulerIfAudible();
       }
@@ -1792,6 +1805,7 @@ export function PixelMusicBoxModal({
     const unsubBgm = worldBgmEngine.subscribe(onAudioStateMaybeChanged);
     window.addEventListener('dongdong:sfx-volume-changed', onAudioStateMaybeChanged);
     return () => {
+      disposed = true;
       document.removeEventListener('visibilitychange', onVisibilityChange);
       unsubBgm();
       window.removeEventListener('dongdong:sfx-volume-changed', onAudioStateMaybeChanged);
@@ -1847,6 +1861,11 @@ export function PixelMusicBoxModal({
     const onSaveSlotChanged = () => {
       stopPlayback(true);
       paintStateRef.current.active = false;
+      if (flashTimerRef.current !== null) {
+        window.clearTimeout(flashTimerRef.current);
+        flashTimerRef.current = null;
+      }
+      setFlashingPitch(null);
       const currentRaw = readRawSavedState();
       const fresh = loadSavedState();
       lastStorageRawRef.current = currentRaw;

@@ -915,6 +915,26 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
   const documentHiddenRef = useRef(typeof document !== 'undefined' ? document.hidden : false);
   const windowBlurredRef = useRef(false);
   const externalDialogOccludedRef = useRef(false);
+  const kbLeftKeysRef = useRef<Set<string>>(new Set());
+  const kbRightKeysRef = useRef<Set<string>>(new Set());
+  const touchLeftPointersRef = useRef<Set<number>>(new Set());
+  const touchRightPointersRef = useRef<Set<number>>(new Set());
+
+  const syncWalkInputs = useCallback(() => {
+    liveRef.current.keyLeft =
+      kbLeftKeysRef.current.size > 0 || touchLeftPointersRef.current.size > 0;
+    liveRef.current.keyRight =
+      kbRightKeysRef.current.size > 0 || touchRightPointersRef.current.size > 0;
+  }, []);
+
+  const clearAllWalkInputs = useCallback(() => {
+    kbLeftKeysRef.current.clear();
+    kbRightKeysRef.current.clear();
+    touchLeftPointersRef.current.clear();
+    touchRightPointersRef.current.clear();
+    liveRef.current.keyLeft = false;
+    liveRef.current.keyRight = false;
+  }, []);
 
   const modalOpen =
     showNotebook ||
@@ -994,17 +1014,23 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
       const occ = hasCachedExternalDialog();
       externalDialogOccludedRef.current = occ;
       if (occ) {
-        liveRef.current.keyLeft = false;
-        liveRef.current.keyRight = false;
+        clearAllWalkInputs();
       }
     };
     syncOcclusion();
     return subscribeVisibleDialogs(syncOcclusion);
-  }, [hasCachedExternalDialog]);
+  }, [clearAllWalkInputs, hasCachedExternalDialog]);
+
+  useEffect(() => {
+    if (exitConfirmOpen) {
+      clearAllWalkInputs();
+    }
+  }, [clearAllWalkInputs, exitConfirmOpen]);
 
   // ---- Audio, Save-Slot Change & Renderer Cache Lifecycle ----
   const resetTransientOnSlotChange = useCallback(() => {
     clearTimers();
+    clearAllWalkInputs();
     horrorAudio.stopAll();
     const fresh = loadCloudObservatorySave();
     setSave(fresh);
@@ -1032,7 +1058,7 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
     setToast(null);
     backlog.clearEntries();
     liveRef.current = createRoomLiveState(OBSERVATORY_ROOMS.sky_bridge, 'day');
-  }, [backlog, clearTimers]);
+  }, [backlog, clearAllWalkInputs, clearTimers]);
 
   const slotResetRef = useRef(resetTransientOnSlotChange);
   slotResetRef.current = resetTransientOnSlotChange;
@@ -1107,8 +1133,7 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
     horrorAudio.stopAll();
     liveRef.current.dawnAnimating = false;
     liveRef.current.dawnProgress = 0;
-    liveRef.current.keyLeft = false;
-    liveRef.current.keyRight = false;
+    clearAllWalkInputs();
     setActiveMinigame(null);
     setActiveDeathId(null);
     setTrapConfirm(null);
@@ -1121,7 +1146,7 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
     setBeatIndex(0);
     setActiveHotspot(null);
     setPhase('lobby');
-  }, [clearTimers]);
+  }, [clearAllWalkInputs, clearTimers]);
 
   const playCueSfx = useCallback(
     (cue?: ObservatorySfxCue) => {
@@ -1629,11 +1654,10 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
     liveRef.current.playerX = r.defaultSpawnX;
     liveRef.current.walkTargetX = null;
     liveRef.current.pendingTrap = null;
-    liveRef.current.keyLeft = false;
-    liveRef.current.keyRight = false;
+    clearAllWalkInputs();
     if (!mutedRef.current) horrorAudio.playButtonPress();
     pushToast('已回到当前舱室安全存档点，请留意观测守则提示！', 'info', 3000);
-  }, [pushToast]);
+  }, [clearAllWalkInputs, pushToast]);
 
   // ---- Start / Resume Investigation ----
   const startInvestigation = useCallback(
@@ -1666,6 +1690,7 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
         : OBSERVATORY_ACTS[targetAct].targetRoom;
       setRoomId(startRoomId);
       liveRef.current = createRoomLiveState(OBSERVATORY_ROOMS[startRoomId], 'day');
+      clearAllWalkInputs();
       setPhase('playing');
       if (!mutedRef.current) unlockInstanceAmbient();
       if (freshRun) {
@@ -1678,7 +1703,7 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
         setStageMode('explore');
       }
     },
-    [backlog, clearTimers, launchCutscene]
+    [backlog, clearAllWalkInputs, clearTimers, launchCutscene]
   );
 
   const handleRequestHint = useCallback(() => {
@@ -1761,8 +1786,7 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
           return;
         }
         if (phaseRef.current === 'playing') {
-          liveRef.current.keyLeft = false;
-          liveRef.current.keyRight = false;
+          clearAllWalkInputs();
           setExitConfirmOpen(true);
           return;
         }
@@ -1852,13 +1876,15 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
 
       const s = liveRef.current;
       if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') {
-        s.keyLeft = true;
+        kbLeftKeysRef.current.add(e.key.toLowerCase());
+        syncWalkInputs();
         s.walkTargetX = null;
         s.pendingHotspotId = null;
         s.pendingExitRoom = null;
         s.pendingTrap = null;
       } else if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') {
-        s.keyRight = true;
+        kbRightKeysRef.current.add(e.key.toLowerCase());
+        syncWalkInputs();
         s.walkTargetX = null;
         s.pendingHotspotId = null;
         s.pendingExitRoom = null;
@@ -1884,15 +1910,19 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
-      const s = liveRef.current;
-      if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') s.keyLeft = false;
-      if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') s.keyRight = false;
+      if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') {
+        kbLeftKeysRef.current.delete(e.key.toLowerCase());
+        syncWalkInputs();
+      }
+      if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') {
+        kbRightKeysRef.current.delete(e.key.toLowerCase());
+        syncWalkInputs();
+      }
     };
 
     const onBlur = () => {
       windowBlurredRef.current = true;
-      liveRef.current.keyLeft = false;
-      liveRef.current.keyRight = false;
+      clearAllWalkInputs();
     };
     const onFocus = () => {
       windowBlurredRef.current = false;
@@ -1900,8 +1930,7 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
     const onVisibility = () => {
       documentHiddenRef.current = document.hidden;
       if (document.hidden) {
-        liveRef.current.keyLeft = false;
-        liveRef.current.keyRight = false;
+        clearAllWalkInputs();
       }
     };
 
@@ -1921,6 +1950,7 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
     activeDeathId,
     activeMinigame,
     advanceBeat,
+    clearAllWalkInputs,
     exitConfirmOpen,
     handleExitObservatory,
     handleRecoverFromDeath,
@@ -1928,6 +1958,7 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
     handleToggleSkyMode,
     hasFreshExternalDialog,
     mobileMenuOpen,
+    syncWalkInputs,
     showBacklog,
     showNotebook,
     startHotspotInteraction,
@@ -3209,24 +3240,25 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
               onContextMenu={(e) => e.preventDefault()}
               onPointerDown={(e) => {
                 try {
-                  e.currentTarget.setPointerCapture(e.pointerId);
+                  e.currentTarget.setPointerCapture?.(e.pointerId);
                 } catch {
                   // ignore capture error
                 }
-                liveRef.current.keyLeft = true;
+                touchLeftPointersRef.current.add(e.pointerId);
+                syncWalkInputs();
                 liveRef.current.walkTargetX = null;
               }}
-              onPointerUp={() => {
-                liveRef.current.keyLeft = false;
+              onPointerUp={(e) => {
+                touchLeftPointersRef.current.delete(e.pointerId);
+                syncWalkInputs();
               }}
-              onPointerCancel={() => {
-                liveRef.current.keyLeft = false;
+              onPointerCancel={(e) => {
+                touchLeftPointersRef.current.delete(e.pointerId);
+                syncWalkInputs();
               }}
-              onLostPointerCapture={() => {
-                liveRef.current.keyLeft = false;
-              }}
-              onPointerLeave={() => {
-                liveRef.current.keyLeft = false;
+              onLostPointerCapture={(e) => {
+                touchLeftPointersRef.current.delete(e.pointerId);
+                syncWalkInputs();
               }}
               className="px-btn !h-8 !w-8 !p-0 touch-none select-none"
               aria-label="向左走"
@@ -3238,24 +3270,25 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
               onContextMenu={(e) => e.preventDefault()}
               onPointerDown={(e) => {
                 try {
-                  e.currentTarget.setPointerCapture(e.pointerId);
+                  e.currentTarget.setPointerCapture?.(e.pointerId);
                 } catch {
                   // ignore capture error
                 }
-                liveRef.current.keyRight = true;
+                touchRightPointersRef.current.add(e.pointerId);
+                syncWalkInputs();
                 liveRef.current.walkTargetX = null;
               }}
-              onPointerUp={() => {
-                liveRef.current.keyRight = false;
+              onPointerUp={(e) => {
+                touchRightPointersRef.current.delete(e.pointerId);
+                syncWalkInputs();
               }}
-              onPointerCancel={() => {
-                liveRef.current.keyRight = false;
+              onPointerCancel={(e) => {
+                touchRightPointersRef.current.delete(e.pointerId);
+                syncWalkInputs();
               }}
-              onLostPointerCapture={() => {
-                liveRef.current.keyRight = false;
-              }}
-              onPointerLeave={() => {
-                liveRef.current.keyRight = false;
+              onLostPointerCapture={(e) => {
+                touchRightPointersRef.current.delete(e.pointerId);
+                syncWalkInputs();
               }}
               className="px-btn !h-8 !w-8 !p-0 touch-none select-none"
               aria-label="向右走"

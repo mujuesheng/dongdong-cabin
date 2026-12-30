@@ -2088,7 +2088,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         drawPreview(0);
         return;
       }
-      drawPreview((ts - start) / 1000);
+      drawPreview(Math.max(0, ts - start) / 1000);
       if (!disposed && !document.hidden) {
         rafId = requestAnimationFrame(tick);
       }

@@ -538,6 +538,24 @@ export function MapleNightParadeGame({
   const elapsedSecRef = useRef<number>(0);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
   const liveRef = useRef<LiveMapleState>(createSceneLiveState(MAPLE_SCENES.torii_steps));
+  const kbLeftKeysRef = useRef<Set<string>>(new Set());
+  const kbRightKeysRef = useRef<Set<string>>(new Set());
+  const touchLeftPointersRef = useRef<Set<number>>(new Set());
+  const touchRightPointersRef = useRef<Set<number>>(new Set());
+  const syncWalkInputs = useCallback(() => {
+    liveRef.current.keyLeft =
+      kbLeftKeysRef.current.size > 0 || touchLeftPointersRef.current.size > 0;
+    liveRef.current.keyRight =
+      kbRightKeysRef.current.size > 0 || touchRightPointersRef.current.size > 0;
+  }, []);
+  const clearAllWalkInputs = useCallback(() => {
+    kbLeftKeysRef.current.clear();
+    kbRightKeysRef.current.clear();
+    touchLeftPointersRef.current.clear();
+    touchRightPointersRef.current.clear();
+    liveRef.current.keyLeft = false;
+    liveRef.current.keyRight = false;
+  }, []);
   const toastCounterRef = useRef(0);
   const toastTimerRef = useRef<number | null>(null);
   const finaleTimerRef = useRef<number | null>(null);
@@ -825,6 +843,7 @@ export function MapleNightParadeGame({
 
   const handleConfirmReturnToLobby = useCallback(() => {
     clearTimers();
+    clearAllWalkInputs();
     horrorAudio.stopAll();
     cancelCinematicShot(liveRef.current.cinematicCam);
     liveRef.current.paradeAnimating = false;
@@ -839,7 +858,7 @@ export function MapleNightParadeGame({
     setMobileMenuOpen(false);
     setSave(loadMapleParadeSave());
     setPhase('lobby');
-  }, [clearTimers]);
+  }, [clearAllWalkInputs, clearTimers]);
 
   onSaveSlotChangedRef.current = () => {
     horrorAudio.stopAll();
@@ -1099,6 +1118,7 @@ export function MapleNightParadeGame({
   const startParadeJourney = useCallback(
     (resetSession: boolean) => {
       clearTimers();
+      clearAllWalkInputs();
       setExitConfirmOpen(false);
       cancelCinematicShot(liveRef.current.cinematicCam);
       headerRef.current?.querySelectorAll('details[open]').forEach((el) => {
@@ -1189,7 +1209,7 @@ export function MapleNightParadeGame({
         );
       }
     },
-    [activateMapleOtherworld, applyBeatChoreography, clearBacklogEntries, clearTimers, pushToast]
+    [activateMapleOtherworld, applyBeatChoreography, clearAllWalkInputs, clearBacklogEntries, clearTimers, pushToast]
   );
 
   // ---- Launch Act 5 Grand Moonlit Finale (13-Beat Climax & Shadow Reclaim!) ----
@@ -1574,8 +1594,7 @@ export function MapleNightParadeGame({
       s.pendingExitScene = null;
       s.pendingExitFromSide = null;
       s.playerWalking = false;
-      s.keyLeft = false;
-      s.keyRight = false;
+      clearAllWalkInputs();
       if (!muted) {
         horrorAudio.playTabooWarning();
       }
@@ -1591,7 +1610,7 @@ export function MapleNightParadeGame({
         tag: 'system',
       });
     },
-    [muted, pushBacklogEntry]
+    [clearAllWalkInputs, muted, pushBacklogEntry]
   );
 
   const handleMinigameClose = useCallback(() => {
@@ -1877,9 +1896,8 @@ export function MapleNightParadeGame({
     ) {
       return;
     }
-    liveRef.current.keyLeft = false;
-    liveRef.current.keyRight = false;
-  }, [exitConfirmOpen, showBacklog, showNotebook, mobileMenuOpen, activeMinigame, activeDeathId]);
+    clearAllWalkInputs();
+  }, [exitConfirmOpen, showBacklog, showNotebook, mobileMenuOpen, activeMinigame, activeDeathId, clearAllWalkInputs]);
 
   const hasCachedExternalDialog = useCallback(() => {
     const root = rootRef.current;
@@ -1979,11 +1997,10 @@ export function MapleNightParadeGame({
   useEffect(() => {
     return subscribeVisibleDialogs(() => {
       if (hasCachedExternalDialog()) {
-        liveRef.current.keyLeft = false;
-        liveRef.current.keyRight = false;
+        clearAllWalkInputs();
       }
     });
-  }, [hasCachedExternalDialog]);
+  }, [clearAllWalkInputs, hasCachedExternalDialog]);
 
   // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / H / Tab / L / Esc) ----
   useEffect(() => {
@@ -2047,8 +2064,7 @@ export function MapleNightParadeGame({
         }
         if (phaseRef.current === 'playing') {
           e.preventDefault();
-          liveRef.current.keyLeft = false;
-          liveRef.current.keyRight = false;
+          clearAllWalkInputs();
           setExitConfirmOpen(true);
           return;
         }
@@ -2177,13 +2193,15 @@ export function MapleNightParadeGame({
 
       const s = liveRef.current;
       if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') {
-        s.keyLeft = true;
+        kbLeftKeysRef.current.add(e.key.toLowerCase());
+        syncWalkInputs();
         s.walkTargetX = null;
         s.pendingHotspotId = null;
         s.pendingMechanism = null;
         s.pendingExitScene = null;
       } else if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') {
-        s.keyRight = true;
+        kbRightKeysRef.current.add(e.key.toLowerCase());
+        syncWalkInputs();
         s.walkTargetX = null;
         s.pendingHotspotId = null;
         s.pendingMechanism = null;
@@ -2221,23 +2239,22 @@ export function MapleNightParadeGame({
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
-      const s = liveRef.current;
       if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') {
-        s.keyLeft = false;
+        kbLeftKeysRef.current.delete(e.key.toLowerCase());
+        syncWalkInputs();
       } else if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') {
-        s.keyRight = false;
+        kbRightKeysRef.current.delete(e.key.toLowerCase());
+        syncWalkInputs();
       }
     };
 
     const onBlur = () => {
-      liveRef.current.keyLeft = false;
-      liveRef.current.keyRight = false;
+      clearAllWalkInputs();
     };
 
     const onVisibilityChange = () => {
       if (document.hidden) {
-        liveRef.current.keyLeft = false;
-        liveRef.current.keyRight = false;
+        clearAllWalkInputs();
       }
     };
 
@@ -2256,6 +2273,7 @@ export function MapleNightParadeGame({
     activeMinigame,
     advanceBeat,
     blurFocusedHudControl,
+    clearAllWalkInputs,
     closeHeaderDetails,
     exitConfirmOpen,
     getFocusedHudControl,
@@ -2268,6 +2286,7 @@ export function MapleNightParadeGame({
     showBacklog,
     showNotebook,
     startHotspotCutscene,
+    syncWalkInputs,
   ]);
 
   // ---- Main 60 FPS Animation & 2x HiDPI Render Loop ----
@@ -4157,24 +4176,25 @@ export function MapleNightParadeGame({
                 type="button"
                 aria-label="向左走"
                 onPointerDown={(e) => {
-                  try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
-                  liveRef.current.keyLeft = true;
+                  try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
+                  touchLeftPointersRef.current.add(e.pointerId);
+                  syncWalkInputs();
                   liveRef.current.walkTargetX = null;
                   liveRef.current.pendingHotspotId = null;
                   liveRef.current.pendingMechanism = null;
                   liveRef.current.pendingExitScene = null;
                 }}
-                onPointerUp={() => {
-                  liveRef.current.keyLeft = false;
+                onPointerUp={(e) => {
+                  touchLeftPointersRef.current.delete(e.pointerId);
+                  syncWalkInputs();
                 }}
-                onPointerLeave={() => {
-                  liveRef.current.keyLeft = false;
+                onPointerCancel={(e) => {
+                  touchLeftPointersRef.current.delete(e.pointerId);
+                  syncWalkInputs();
                 }}
-                onPointerCancel={() => {
-                  liveRef.current.keyLeft = false;
-                }}
-                onLostPointerCapture={() => {
-                  liveRef.current.keyLeft = false;
+                onLostPointerCapture={(e) => {
+                  touchLeftPointersRef.current.delete(e.pointerId);
+                  syncWalkInputs();
                 }}
                 onContextMenu={(e) => e.preventDefault()}
                 className="px-btn px-btn-icon touch-none select-none"
@@ -4185,24 +4205,25 @@ export function MapleNightParadeGame({
                 type="button"
                 aria-label="向右走"
                 onPointerDown={(e) => {
-                  try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
-                  liveRef.current.keyRight = true;
+                  try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
+                  touchRightPointersRef.current.add(e.pointerId);
+                  syncWalkInputs();
                   liveRef.current.walkTargetX = null;
                   liveRef.current.pendingHotspotId = null;
                   liveRef.current.pendingMechanism = null;
                   liveRef.current.pendingExitScene = null;
                 }}
-                onPointerUp={() => {
-                  liveRef.current.keyRight = false;
+                onPointerUp={(e) => {
+                  touchRightPointersRef.current.delete(e.pointerId);
+                  syncWalkInputs();
                 }}
-                onPointerLeave={() => {
-                  liveRef.current.keyRight = false;
+                onPointerCancel={(e) => {
+                  touchRightPointersRef.current.delete(e.pointerId);
+                  syncWalkInputs();
                 }}
-                onPointerCancel={() => {
-                  liveRef.current.keyRight = false;
-                }}
-                onLostPointerCapture={() => {
-                  liveRef.current.keyRight = false;
+                onLostPointerCapture={(e) => {
+                  touchRightPointersRef.current.delete(e.pointerId);
+                  syncWalkInputs();
                 }}
                 onContextMenu={(e) => e.preventDefault()}
                 className="px-btn px-btn-icon touch-none select-none"
@@ -4621,24 +4642,25 @@ export function MapleNightParadeGame({
                     type="button"
                     aria-label="向左走"
                     onPointerDown={(e) => {
-                      try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
-                      liveRef.current.keyLeft = true;
+                      try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
+                      touchLeftPointersRef.current.add(e.pointerId);
+                      syncWalkInputs();
                       liveRef.current.walkTargetX = null;
                       liveRef.current.pendingHotspotId = null;
                       liveRef.current.pendingMechanism = null;
                       liveRef.current.pendingExitScene = null;
                     }}
-                    onPointerUp={() => {
-                      liveRef.current.keyLeft = false;
+                    onPointerUp={(e) => {
+                      touchLeftPointersRef.current.delete(e.pointerId);
+                      syncWalkInputs();
                     }}
-                    onPointerLeave={() => {
-                      liveRef.current.keyLeft = false;
+                    onPointerCancel={(e) => {
+                      touchLeftPointersRef.current.delete(e.pointerId);
+                      syncWalkInputs();
                     }}
-                    onPointerCancel={() => {
-                      liveRef.current.keyLeft = false;
-                    }}
-                    onLostPointerCapture={() => {
-                      liveRef.current.keyLeft = false;
+                    onLostPointerCapture={(e) => {
+                      touchLeftPointersRef.current.delete(e.pointerId);
+                      syncWalkInputs();
                     }}
                     onContextMenu={(e) => e.preventDefault()}
                     className="px-btn px-btn-icon touch-none select-none !h-10 !w-10 [@media(max-height:540px)_and_(orientation:landscape)]:!h-8 [@media(max-height:540px)_and_(orientation:landscape)]:!w-8"
@@ -4649,24 +4671,25 @@ export function MapleNightParadeGame({
                     type="button"
                     aria-label="向右走"
                     onPointerDown={(e) => {
-                      try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
-                      liveRef.current.keyRight = true;
+                      try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
+                      touchRightPointersRef.current.add(e.pointerId);
+                      syncWalkInputs();
                       liveRef.current.walkTargetX = null;
                       liveRef.current.pendingHotspotId = null;
                       liveRef.current.pendingMechanism = null;
                       liveRef.current.pendingExitScene = null;
                     }}
-                    onPointerUp={() => {
-                      liveRef.current.keyRight = false;
+                    onPointerUp={(e) => {
+                      touchRightPointersRef.current.delete(e.pointerId);
+                      syncWalkInputs();
                     }}
-                    onPointerLeave={() => {
-                      liveRef.current.keyRight = false;
+                    onPointerCancel={(e) => {
+                      touchRightPointersRef.current.delete(e.pointerId);
+                      syncWalkInputs();
                     }}
-                    onPointerCancel={() => {
-                      liveRef.current.keyRight = false;
-                    }}
-                    onLostPointerCapture={() => {
-                      liveRef.current.keyRight = false;
+                    onLostPointerCapture={(e) => {
+                      touchRightPointersRef.current.delete(e.pointerId);
+                      syncWalkInputs();
                     }}
                     onContextMenu={(e) => e.preventDefault()}
                     className="px-btn px-btn-icon touch-none select-none !h-10 !w-10 [@media(max-height:540px)_and_(orientation:landscape)]:!h-8 [@media(max-height:540px)_and_(orientation:landscape)]:!w-8"

@@ -647,8 +647,7 @@ function executeSlide(
 export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps) {
   const nextTileIdRef = useRef<number>(1);
   const nextToastIdRef = useRef<number>(1);
-  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
-  const pointerStartRef = useRef<{ x: number; y: number } | null>(null);
+  const pointerStartRef = useRef<{ pointerId: number; x: number; y: number } | null>(null);
   const backdropDownRef = useRef<boolean>(false);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
   const modalRef = useRef<HTMLDivElement | null>(null);
@@ -1572,42 +1571,50 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
                 boxShadow:
                   'inset 0 0 0 2px rgba(251, 191, 36, 0.25), 5px 5px 0 0 rgba(8, 5, 4, 0.72)',
               }}
-              onTouchStart={(e) => {
-                if (e.touches.length !== 1) return;
-                touchStartRef.current = {
-                  x: e.touches[0].clientX,
-                  y: e.touches[0].clientY,
+              onPointerDown={(e) => {
+                if (showVictoryOverlay || gameOver) return;
+                if (
+                  (e.target as HTMLElement | null)?.closest(
+                    'button, a, input, select, textarea, [role="button"]'
+                  )
+                ) {
+                  return;
+                }
+                if (e.pointerType === 'mouse' && e.button !== 0) return;
+                if (pointerStartRef.current !== null) return;
+                pointerStartRef.current = {
+                  pointerId: e.pointerId,
+                  x: e.clientX,
+                  y: e.clientY,
                 };
+                try {
+                  e.currentTarget.setPointerCapture?.(e.pointerId);
+                } catch {
+                  // Ignore pointer capture errors on synthetic/unsupported pointers
+                }
               }}
-              onTouchEnd={(e) => {
-                const start = touchStartRef.current;
-                touchStartRef.current = null;
-                if (!start || e.changedTouches.length === 0) return;
-                const dx = e.changedTouches[0].clientX - start.x;
-                const dy = e.changedTouches[0].clientY - start.y;
-                if (Math.max(Math.abs(dx), Math.abs(dy)) < 26) return;
+              onPointerUp={(e) => {
+                const start = pointerStartRef.current;
+                if (!start || e.pointerId !== start.pointerId) return;
+                pointerStartRef.current = null;
+                const dx = e.clientX - start.x;
+                const dy = e.clientY - start.y;
+                const threshold = e.pointerType === 'touch' ? 26 : 32;
+                if (Math.max(Math.abs(dx), Math.abs(dy)) < threshold) return;
                 if (Math.abs(dx) > Math.abs(dy)) {
                   handleMove(dx > 0 ? 'right' : 'left');
                 } else {
                   handleMove(dy > 0 ? 'down' : 'up');
                 }
               }}
-              onPointerDown={(e) => {
-                if (e.pointerType === 'touch') return;
-                pointerStartRef.current = { x: e.clientX, y: e.clientY };
+              onPointerCancel={(e) => {
+                if (pointerStartRef.current?.pointerId === e.pointerId) {
+                  pointerStartRef.current = null;
+                }
               }}
-              onPointerUp={(e) => {
-                if (e.pointerType === 'touch') return;
-                const start = pointerStartRef.current;
-                pointerStartRef.current = null;
-                if (!start) return;
-                const dx = e.clientX - start.x;
-                const dy = e.clientY - start.y;
-                if (Math.max(Math.abs(dx), Math.abs(dy)) < 32) return;
-                if (Math.abs(dx) > Math.abs(dy)) {
-                  handleMove(dx > 0 ? 'right' : 'left');
-                } else {
-                  handleMove(dy > 0 ? 'down' : 'up');
+              onLostPointerCapture={(e) => {
+                if (pointerStartRef.current?.pointerId === e.pointerId) {
+                  pointerStartRef.current = null;
                 }
               }}
             >

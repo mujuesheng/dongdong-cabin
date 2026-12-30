@@ -737,9 +737,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
       }
       setEntries(next);
       setMessage('');
-      if (colorFilter !== 'all' && colorFilter !== cardColor) {
-        setColorFilter('all');
-      }
+      setColorFilter((prev) => (prev !== 'all' && prev !== cardColor ? 'all' : prev));
       setJustPinnedId(created.id);
       clearPinnedTimer();
       justPinnedTimerRef.current = window.setTimeout(() => {

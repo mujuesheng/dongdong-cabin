@@ -1410,6 +1410,7 @@ function PlayingCardView({
   return (
     <button
       type="button"
+      data-card-id={card.id}
       aria-pressed={selected}
       onPointerDown={(e) => {
         if (!interactive) return;
@@ -3795,7 +3796,16 @@ export function FurryLandlordModal({
               {/* Interactive Card Hand Fan (Fits All 17-20 Cards Without Horizontal Scrollbar) */}
               <div
                 ref={handContainerRef}
-                className="flex w-full min-w-0 max-w-full min-h-[96px] items-end justify-center overflow-x-clip pb-2 pt-3.5 sm:min-h-[124px] [@media(max-height:480px)_and_(min-width:480px)]:min-h-[68px] [@media(max-height:480px)_and_(min-width:480px)]:pt-1.5 [@media(max-height:480px)_and_(min-width:480px)]:pb-0 [@media(max-height:480px)_and_(max-width:479px)]:min-h-[88px] [@media(max-height:480px)_and_(max-width:479px)]:pt-2 [@media(max-height:480px)_and_(max-width:479px)]:pb-0.5"
+                onPointerMove={(e) => {
+                  if (phase !== 'playing' || !dragModeRef.current) return;
+                  const cardId = document
+                    .elementFromPoint(e.clientX, e.clientY)
+                    ?.closest<HTMLElement>('[data-card-id]')?.dataset.cardId;
+                  if (cardId) {
+                    handleCardPointerEnter(cardId);
+                  }
+                }}
+                className="flex w-full min-w-0 max-w-full min-h-[96px] touch-none items-end justify-center overflow-x-clip pb-2 pt-3.5 sm:min-h-[124px] [@media(max-height:480px)_and_(min-width:480px)]:min-h-[68px] [@media(max-height:480px)_and_(min-width:480px)]:pt-1.5 [@media(max-height:480px)_and_(min-width:480px)]:pb-0 [@media(max-height:480px)_and_(max-width:479px)]:min-h-[88px] [@media(max-height:480px)_and_(max-width:479px)]:pt-2 [@media(max-height:480px)_and_(max-width:479px)]:pb-0.5"
               >
                 <div className="flex min-w-0 max-w-full items-end justify-center px-1 sm:px-2">
                   {playerHand.map((card, idx) => (

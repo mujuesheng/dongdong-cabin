@@ -938,9 +938,12 @@ export const GlobalWebGL2Runtime: React.FC = () => {
       uvRect?: [number, number, number, number];
     } = {};
 
+    let inRenderLoop = false;
+
     const renderLoop = (nowMs: number) => {
       rafId = 0;
       if (!shouldRunLoop()) return;
+      inRenderLoop = true;
       try {
         const isReducedMotion = reducedMotionRef.current;
         // Freeze decorative shader oscillation when reduced-motion is enabled
@@ -1038,7 +1041,8 @@ export const GlobalWebGL2Runtime: React.FC = () => {
           }
         }
       } finally {
-        if (shouldRunLoop()) {
+        inRenderLoop = false;
+        if (!rafId && shouldRunLoop()) {
           rafId = window.requestAnimationFrame(renderLoop);
         }
       }
@@ -1046,7 +1050,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
 
     const ensureRenderLoop = () => {
       if (shouldRunLoop()) {
-        if (!rafId) {
+        if (!inRenderLoop && !rafId) {
           rafId = window.requestAnimationFrame(renderLoop);
         }
       } else {

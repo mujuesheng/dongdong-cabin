@@ -1613,6 +1613,7 @@ export function PixelStoryLandmarkHub({
   // Main 60fps Koi-Density Story Plaza Canvas Loop
   useEffect(() => {
     let rafId = 0;
+    let inTick = false;
     let mounted = true;
     let lastTs = performance.now();
     let nearCheckAccum = 0;
@@ -1630,8 +1631,10 @@ export function PixelStoryLandmarkHub({
     const loop = (now: number) => {
       rafId = 0;
       if (!mounted || isLoopPaused()) return;
-      const dt = Math.min(0.05, (now - lastTs) / 1000);
-      lastTs = now;
+      inTick = true;
+      try {
+        const dt = Math.min(0.05, Math.max(0, (now - lastTs) / 1000));
+        lastTs = now;
 
       const curZone = landmarkRef.current;
       const curCollision = STORY_LANDMARK_COLLISIONS[curZone];
@@ -1915,8 +1918,11 @@ export function PixelStoryLandmarkHub({
           }
         }
       }
+      } finally {
+        inTick = false;
+      }
 
-      if (mounted && !isLoopPaused()) {
+      if (mounted && !isLoopPaused() && !rafId) {
         rafId = window.requestAnimationFrame(loop);
       }
     };
@@ -1933,7 +1939,7 @@ export function PixelStoryLandmarkHub({
           window.cancelAnimationFrame(rafId);
           rafId = 0;
         }
-      } else if (!rafId) {
+      } else if (!inTick && !rafId) {
         lastTs = performance.now();
         rafId = window.requestAnimationFrame(loop);
       }

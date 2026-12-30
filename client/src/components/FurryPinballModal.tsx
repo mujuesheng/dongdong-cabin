@@ -1386,6 +1386,12 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
   const mutedRef = useRef<boolean>(false);
   const modalRef = useRef<HTMLDivElement | null>(null);
   const backdropDownRef = useRef<boolean>(false);
+  const kbLeftFlipperRef = useRef<Set<string>>(new Set());
+  const ptrLeftFlipperRef = useRef<Set<number>>(new Set());
+  const kbRightFlipperRef = useRef<Set<string>>(new Set());
+  const ptrRightFlipperRef = useRef<Set<number>>(new Set());
+  const kbPlungerRef = useRef<Set<string>>(new Set());
+  const ptrPlungerRef = useRef<Set<number>>(new Set());
 
   const [themeId, setThemeId] = useState<TableThemeId>('cyber');
   const [muted, setMuted] = useState(false);
@@ -1692,29 +1698,79 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
     syncHud();
   }, [spawnPopup, syncHud]);
 
-  const restartGame = useCallback(() => {
-    stateRef.current = createInitialState(loadBestScore());
-    setWalletCoins(getTownHoneyCoins());
-    if (!muted) soundEngine.playClick();
-    syncHud();
-    pausedFrameDrawnRef.current = false;
-    wakeLoopRef.current?.();
-  }, [muted, syncHud]);
-
-  const pauseIfPlaying = useCallback(() => {
+  const clearAllInputSets = useCallback(() => {
+    kbLeftFlipperRef.current.clear();
+    ptrLeftFlipperRef.current.clear();
+    kbRightFlipperRef.current.clear();
+    ptrRightFlipperRef.current.clear();
+    kbPlungerRef.current.clear();
+    ptrPlungerRef.current.clear();
     const s = stateRef.current;
-    if (s.phase !== 'playing') return;
-    pausedFrameDrawnRef.current = false;
-    s.phase = 'paused';
     s.leftFlipperPressed = false;
     s.rightFlipperPressed = false;
     if (s.plungerHolding) {
       s.plungerHolding = false;
       s.plungerCharge = 0;
     }
+  }, []);
+
+  const syncLeftFlipper = useCallback(() => {
+    setLeftFlipper(kbLeftFlipperRef.current.size > 0 || ptrLeftFlipperRef.current.size > 0);
+  }, [setLeftFlipper]);
+
+  const syncRightFlipper = useCallback(() => {
+    setRightFlipper(kbRightFlipperRef.current.size > 0 || ptrRightFlipperRef.current.size > 0);
+  }, [setRightFlipper]);
+
+  const pressPlungerSource = useCallback(
+    (source: { kind: 'kb'; code: string } | { kind: 'ptr'; pointerId: number }) => {
+      const s = stateRef.current;
+      if (s.phase !== 'playing') return;
+      const hasChuteBall = s.balls.some((b) => !b.inPlayfield && b.y > 460 && b.vy >= -20);
+      if (!hasChuteBall) return;
+      if (source.kind === 'kb') {
+        kbPlungerRef.current.add(source.code);
+      } else {
+        ptrPlungerRef.current.add(source.pointerId);
+      }
+      startPlungerHold();
+    },
+    [startPlungerHold]
+  );
+
+  const releasePlungerSource = useCallback(
+    (source: { kind: 'kb'; code: string } | { kind: 'ptr'; pointerId: number }) => {
+      if (source.kind === 'kb') {
+        kbPlungerRef.current.delete(source.code);
+      } else {
+        ptrPlungerRef.current.delete(source.pointerId);
+      }
+      if (kbPlungerRef.current.size === 0 && ptrPlungerRef.current.size === 0) {
+        releasePlunger();
+      }
+    },
+    [releasePlunger]
+  );
+
+  const restartGame = useCallback(() => {
+    clearAllInputSets();
+    stateRef.current = createInitialState(loadBestScore());
+    setWalletCoins(getTownHoneyCoins());
+    if (!muted) soundEngine.playClick();
+    syncHud();
+    pausedFrameDrawnRef.current = false;
+    wakeLoopRef.current?.();
+  }, [clearAllInputSets, muted, syncHud]);
+
+  const pauseIfPlaying = useCallback(() => {
+    const s = stateRef.current;
+    if (s.phase !== 'playing') return;
+    pausedFrameDrawnRef.current = false;
+    s.phase = 'paused';
+    clearAllInputSets();
     syncHud();
     wakeLoopRef.current?.();
-  }, [syncHud]);
+  }, [clearAllInputSets, syncHud]);
 
   const togglePause = useCallback(() => {
     const s = stateRef.current;
@@ -1756,6 +1812,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
   // Reset on open & dispose audio cleanly on close/unmount
   useEffect(() => {
     if (!open) {
+      clearAllInputSets();
       if (rafRef.current !== null) {
         cancelAnimationFrame(rafRef.current);
         rafRef.current = null;
@@ -1770,6 +1827,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
     synthRef.current = synth;
 
     const resetForActiveSlot = () => {
+      clearAllInputSets();
       stateRef.current = createInitialState(loadBestScore());
       setWalletCoins(getTownHoneyCoins());
       syncHud();
@@ -1840,13 +1898,20 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
 
       const key = e.key;
       const lower = key.toLowerCase();
+      const keyToken = e.code || lower;
 
-      if (lower === 'a' || lower === 'z' || key === 'ArrowLeft') {
+      if (lower === 'a' || lower === 'z' || key === 'ArrowLeft' || e.code === 'KeyA' || e.code === 'KeyZ' || e.code === 'ArrowLeft') {
         e.preventDefault();
-        setLeftFlipper(true);
-      } else if (lower === 'd' || key === '/' || key === 'ArrowRight') {
+        if (stateRef.current.phase === 'playing') {
+          kbLeftFlipperRef.current.add(keyToken);
+          syncLeftFlipper();
+        }
+      } else if (lower === 'd' || key === '/' || key === 'ArrowRight' || e.code === 'KeyD' || e.code === 'Slash' || e.code === 'ArrowRight') {
         e.preventDefault();
-        setRightFlipper(true);
+        if (stateRef.current.phase === 'playing') {
+          kbRightFlipperRef.current.add(keyToken);
+          syncRightFlipper();
+        }
       } else if (e.code === 'Space' || key === ' ') {
         const s = stateRef.current;
         if (s.phase === 'playing') {
@@ -1855,7 +1920,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
             document.activeElement.blur();
           }
           if (!e.repeat) {
-            startPlungerHold();
+            pressPlungerSource({ kind: 'kb', code: keyToken });
           }
           return;
         }
@@ -1902,17 +1967,20 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
       const isTopmost = isElementTopmostDialog(modalRef.current);
       const key = e.key;
       const lower = key.toLowerCase();
+      const keyToken = e.code || lower;
 
-      if (lower === 'a' || lower === 'z' || key === 'ArrowLeft') {
+      if (lower === 'a' || lower === 'z' || key === 'ArrowLeft' || e.code === 'KeyA' || e.code === 'KeyZ' || e.code === 'ArrowLeft') {
         if (isTopmost) e.preventDefault();
-        setLeftFlipper(false);
-      } else if (lower === 'd' || key === '/' || key === 'ArrowRight') {
+        kbLeftFlipperRef.current.delete(keyToken);
+        syncLeftFlipper();
+      } else if (lower === 'd' || key === '/' || key === 'ArrowRight' || e.code === 'KeyD' || e.code === 'Slash' || e.code === 'ArrowRight') {
         if (isTopmost) e.preventDefault();
-        setRightFlipper(false);
+        kbRightFlipperRef.current.delete(keyToken);
+        syncRightFlipper();
       } else if (e.code === 'Space' || key === ' ') {
-        if (stateRef.current.plungerHolding) {
+        if (stateRef.current.plungerHolding || kbPlungerRef.current.has(keyToken)) {
           if (isTopmost) e.preventDefault();
-          releasePlunger();
+          releasePlungerSource({ kind: 'kb', code: keyToken });
           return;
         }
         if (
@@ -1925,29 +1993,24 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
           return;
         }
         if (isTopmost) e.preventDefault();
-        releasePlunger();
+        releasePlungerSource({ kind: 'kb', code: keyToken });
       }
     };
 
     const handleBlur = () => {
-      const s = stateRef.current;
-      s.leftFlipperPressed = false;
-      s.rightFlipperPressed = false;
-      if (s.plungerHolding) {
-        s.plungerHolding = false;
-        s.plungerCharge = 0;
-      }
+      clearAllInputSets();
     };
 
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('keyup', handleKeyUp);
     window.addEventListener('blur', handleBlur);
     return () => {
+      clearAllInputSets();
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
       window.removeEventListener('blur', handleBlur);
     };
-  }, [open, onClose, releasePlunger, restartGame, setLeftFlipper, setRightFlipper, startPlungerHold, togglePause, triggerNudge]);
+  }, [clearAllInputSets, open, onClose, pressPlungerSource, releasePlungerSource, restartGame, syncLeftFlipper, syncRightFlipper, togglePause, triggerNudge]);
 
   // Main Physics + Rendering Animation Loop
   useEffect(() => {
@@ -4058,15 +4121,25 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                   onContextMenu={(e) => e.preventDefault()}
                   onPointerDown={(e) => {
                     try {
-                      e.currentTarget.setPointerCapture(e.pointerId);
+                      e.currentTarget.setPointerCapture?.(e.pointerId);
                     } catch {
                       // Ignore capture failures on unsupported/synthetic pointers
                     }
-                    setLeftFlipper(true);
+                    ptrLeftFlipperRef.current.add(e.pointerId);
+                    syncLeftFlipper();
                   }}
-                  onPointerUp={() => setLeftFlipper(false)}
-                  onPointerCancel={() => setLeftFlipper(false)}
-                  onLostPointerCapture={() => setLeftFlipper(false)}
+                  onPointerUp={(e) => {
+                    ptrLeftFlipperRef.current.delete(e.pointerId);
+                    syncLeftFlipper();
+                  }}
+                  onPointerCancel={(e) => {
+                    ptrLeftFlipperRef.current.delete(e.pointerId);
+                    syncLeftFlipper();
+                  }}
+                  onLostPointerCapture={(e) => {
+                    ptrLeftFlipperRef.current.delete(e.pointerId);
+                    syncLeftFlipper();
+                  }}
                   className={`min-h-[48px] [@media(max-height:480px)]:min-h-[38px] touch-none select-none border-2 px-1 py-1.5 text-xs font-black transition cursor-pointer ${
                     hud.leftPressed
                       ? 'border-amber-300 bg-[#472d08] text-amber-100'
@@ -4083,15 +4156,15 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                     onContextMenu={(e) => e.preventDefault()}
                     onPointerDown={(e) => {
                       try {
-                        e.currentTarget.setPointerCapture(e.pointerId);
+                        e.currentTarget.setPointerCapture?.(e.pointerId);
                       } catch {
                         // Ignore capture failures on unsupported/synthetic pointers
                       }
-                      startPlungerHold();
+                      pressPlungerSource({ kind: 'ptr', pointerId: e.pointerId });
                     }}
-                    onPointerUp={() => releasePlunger()}
-                    onPointerCancel={() => releasePlunger()}
-                    onLostPointerCapture={() => releasePlunger()}
+                    onPointerUp={(e) => releasePlungerSource({ kind: 'ptr', pointerId: e.pointerId })}
+                    onPointerCancel={(e) => releasePlungerSource({ kind: 'ptr', pointerId: e.pointerId })}
+                    onLostPointerCapture={(e) => releasePlungerSource({ kind: 'ptr', pointerId: e.pointerId })}
                     className="min-h-[48px] [@media(max-height:480px)]:min-h-[38px] touch-none select-none border-2 border-amber-300 bg-gradient-to-b from-amber-500 to-rose-500 px-1 py-1.5 text-[11px] font-black leading-tight text-white transition active:scale-[0.98] disabled:opacity-45"
                   >
                     蓄力发射
@@ -4121,15 +4194,25 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                   onContextMenu={(e) => e.preventDefault()}
                   onPointerDown={(e) => {
                     try {
-                      e.currentTarget.setPointerCapture(e.pointerId);
+                      e.currentTarget.setPointerCapture?.(e.pointerId);
                     } catch {
                       // Ignore capture failures on unsupported/synthetic pointers
                     }
-                    setRightFlipper(true);
+                    ptrRightFlipperRef.current.add(e.pointerId);
+                    syncRightFlipper();
                   }}
-                  onPointerUp={() => setRightFlipper(false)}
-                  onPointerCancel={() => setRightFlipper(false)}
-                  onLostPointerCapture={() => setRightFlipper(false)}
+                  onPointerUp={(e) => {
+                    ptrRightFlipperRef.current.delete(e.pointerId);
+                    syncRightFlipper();
+                  }}
+                  onPointerCancel={(e) => {
+                    ptrRightFlipperRef.current.delete(e.pointerId);
+                    syncRightFlipper();
+                  }}
+                  onLostPointerCapture={(e) => {
+                    ptrRightFlipperRef.current.delete(e.pointerId);
+                    syncRightFlipper();
+                  }}
                   className={`min-h-[48px] [@media(max-height:480px)]:min-h-[38px] touch-none select-none border-2 px-1 py-1.5 text-xs font-black transition cursor-pointer ${
                     hud.rightPressed
                       ? 'border-amber-300 bg-[#472d08] text-amber-100'
@@ -4318,15 +4401,15 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                   onContextMenu={(e) => e.preventDefault()}
                   onPointerDown={(e) => {
                     try {
-                      e.currentTarget.setPointerCapture(e.pointerId);
+                      e.currentTarget.setPointerCapture?.(e.pointerId);
                     } catch {
                       // Ignore capture failures on unsupported/synthetic pointers
                     }
-                    startPlungerHold();
+                    pressPlungerSource({ kind: 'ptr', pointerId: e.pointerId });
                   }}
-                  onPointerUp={() => releasePlunger()}
-                  onPointerCancel={() => releasePlunger()}
-                  onLostPointerCapture={() => releasePlunger()}
+                  onPointerUp={(e) => releasePlungerSource({ kind: 'ptr', pointerId: e.pointerId })}
+                  onPointerCancel={(e) => releasePlungerSource({ kind: 'ptr', pointerId: e.pointerId })}
+                  onLostPointerCapture={(e) => releasePlungerSource({ kind: 'ptr', pointerId: e.pointerId })}
                   className={`min-h-[40px] [@media(max-height:500px)]:min-h-[34px] [@media(max-height:500px)]:py-1 w-full touch-none select-none border-2 px-2.5 py-1.5 text-xs font-black transition active:scale-[0.98] ${
                     hud.waitingLaunch && hud.phase === 'playing'
                       ? 'border-amber-300 bg-gradient-to-r from-amber-500 to-rose-500 text-white hover:brightness-110 cursor-pointer'
@@ -4352,15 +4435,25 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                   onContextMenu={(e) => e.preventDefault()}
                   onPointerDown={(e) => {
                     try {
-                      e.currentTarget.setPointerCapture(e.pointerId);
+                      e.currentTarget.setPointerCapture?.(e.pointerId);
                     } catch {
                       // Ignore capture failures on unsupported/synthetic pointers
                     }
-                    setLeftFlipper(true);
+                    ptrLeftFlipperRef.current.add(e.pointerId);
+                    syncLeftFlipper();
                   }}
-                  onPointerUp={() => setLeftFlipper(false)}
-                  onPointerCancel={() => setLeftFlipper(false)}
-                  onLostPointerCapture={() => setLeftFlipper(false)}
+                  onPointerUp={(e) => {
+                    ptrLeftFlipperRef.current.delete(e.pointerId);
+                    syncLeftFlipper();
+                  }}
+                  onPointerCancel={(e) => {
+                    ptrLeftFlipperRef.current.delete(e.pointerId);
+                    syncLeftFlipper();
+                  }}
+                  onLostPointerCapture={(e) => {
+                    ptrLeftFlipperRef.current.delete(e.pointerId);
+                    syncLeftFlipper();
+                  }}
                   className={`min-h-[40px] [@media(max-height:500px)]:min-h-[36px] [@media(max-height:500px)]:py-1 touch-none select-none border-2 py-1.5 text-xs font-black transition cursor-pointer ${
                     hud.leftPressed
                       ? 'border-amber-300 bg-[#472d08] text-amber-100'
@@ -4379,15 +4472,25 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                   onContextMenu={(e) => e.preventDefault()}
                   onPointerDown={(e) => {
                     try {
-                      e.currentTarget.setPointerCapture(e.pointerId);
+                      e.currentTarget.setPointerCapture?.(e.pointerId);
                     } catch {
                       // Ignore capture failures on unsupported/synthetic pointers
                     }
-                    setRightFlipper(true);
+                    ptrRightFlipperRef.current.add(e.pointerId);
+                    syncRightFlipper();
                   }}
-                  onPointerUp={() => setRightFlipper(false)}
-                  onPointerCancel={() => setRightFlipper(false)}
-                  onLostPointerCapture={() => setRightFlipper(false)}
+                  onPointerUp={(e) => {
+                    ptrRightFlipperRef.current.delete(e.pointerId);
+                    syncRightFlipper();
+                  }}
+                  onPointerCancel={(e) => {
+                    ptrRightFlipperRef.current.delete(e.pointerId);
+                    syncRightFlipper();
+                  }}
+                  onLostPointerCapture={(e) => {
+                    ptrRightFlipperRef.current.delete(e.pointerId);
+                    syncRightFlipper();
+                  }}
                   className={`min-h-[40px] [@media(max-height:500px)]:min-h-[36px] [@media(max-height:500px)]:py-1 touch-none select-none border-2 py-1.5 text-xs font-black transition cursor-pointer ${
                     hud.rightPressed
                       ? 'border-amber-300 bg-[#472d08] text-amber-100'

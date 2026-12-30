@@ -1020,19 +1020,26 @@ export function WorldMapModal({
       setStoryVersion((v) => v + 1);
       setRadarTick((t) => t + 1);
     };
+    const handleSaveSlotChanged = () => {
+      clearHoverIntentTimer();
+      setInspectedNode(null);
+      setLockNotice(null);
+      setFocusedRegionCrumb(null);
+      syncStorage();
+    };
     const radarTimer = window.setInterval(syncRadar, 20000);
     window.addEventListener('dongdong:season-changed', sync);
     window.addEventListener(MAIN_STORY_CHANGED_EVENT, syncStory);
     window.addEventListener('dongdong:story-theater-changed', syncStory);
     window.addEventListener('storage', syncStorage);
-    window.addEventListener('furrytown:save-slot-changed', syncStorage);
+    window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
     return () => {
       window.clearInterval(radarTimer);
       window.removeEventListener('dongdong:season-changed', sync);
       window.removeEventListener(MAIN_STORY_CHANGED_EVENT, syncStory);
       window.removeEventListener('dongdong:story-theater-changed', syncStory);
       window.removeEventListener('storage', syncStorage);
-      window.removeEventListener('furrytown:save-slot-changed', syncStorage);
+      window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
     };
   }, [open, currentZone]);
 
@@ -1329,9 +1336,7 @@ export function WorldMapModal({
       onAction:
         routedUnlocked && routedZone
           ? () => {
-              soundEngine.playDoorOpen();
-              onSelectZone(routedZone);
-              onClose();
+              handleGo(routedZone);
             }
           : undefined,
     };

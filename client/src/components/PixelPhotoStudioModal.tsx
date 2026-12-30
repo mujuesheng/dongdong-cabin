@@ -1666,7 +1666,24 @@ export function PixelPhotoStudioModal({
 
   // Reset studio state when modal opens
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      if (noticeTimerRef.current !== null) {
+        window.clearTimeout(noticeTimerRef.current);
+        noticeTimerRef.current = null;
+      }
+      if (flashTimerRef.current !== null) {
+        window.clearTimeout(flashTimerRef.current);
+        flashTimerRef.current = null;
+      }
+      setSavedNotice(null);
+      setShutterFlash(false);
+      return;
+    }
+    if (noticeTimerRef.current !== null) {
+      window.clearTimeout(noticeTimerRef.current);
+      noticeTimerRef.current = null;
+    }
+    setSavedNotice(null);
     const latestAlbum = loadPhotoAlbum();
     setAlbum(latestAlbum);
     setTownSeason(loadTownSeason());
@@ -1698,8 +1715,10 @@ export function PixelPhotoStudioModal({
         flashTimerRef.current = null;
       }, 260);
     } else if (latestAlbum.length > 0) {
+      setShutterFlash(false);
       setActiveTab('album');
     } else {
+      setShutterFlash(false);
       setActiveTab('studio');
     }
 
@@ -1707,6 +1726,10 @@ export function PixelPhotoStudioModal({
       window.cancelAnimationFrame(rafId);
       window.clearTimeout(t1);
       window.clearTimeout(t2);
+      if (flashTimerRef.current !== null) {
+        window.clearTimeout(flashTimerRef.current);
+        flashTimerRef.current = null;
+      }
     };
   }, [open, snapshotDataUrl, defaultCaption]);
 
@@ -1891,8 +1914,7 @@ export function PixelPhotoStudioModal({
       activeTab !== 'studio' ||
       lightboxPhoto !== null ||
       (studioPose === 'none' && coStars.length === 0) ||
-      poseFrozen ||
-      isPixelcoreReducedMotion()
+      poseFrozen
     ) {
       return;
     }
@@ -1944,6 +1966,29 @@ export function PixelPhotoStudioModal({
       }
     };
 
+    const onReducedMotionChange = (ev?: MediaQueryListEvent) => {
+      if (disposed) return;
+      if (ev?.matches || isPixelcoreReducedMotion()) {
+        stopLoop();
+        animTimeMsRef.current = 0;
+        redrawPolaroidCanvasRef.current();
+      } else {
+        startLoop();
+      }
+    };
+
+    const mq =
+      typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-reduced-motion: reduce)')
+        : null;
+    if (mq) {
+      if (typeof mq.addEventListener === 'function') {
+        mq.addEventListener('change', onReducedMotionChange);
+      } else if (typeof mq.addListener === 'function') {
+        mq.addListener(onReducedMotionChange);
+      }
+    }
+
     const unsubDialogs = subscribeVisibleDialogs(() => {
       if (disposed) return;
       const nextOccluded = !isTopmost();
@@ -1959,12 +2004,24 @@ export function PixelPhotoStudioModal({
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', onVisibilityChange);
     }
-    startLoop();
+    if (isPixelcoreReducedMotion()) {
+      animTimeMsRef.current = 0;
+      redrawPolaroidCanvasRef.current();
+    } else {
+      startLoop();
+    }
 
     return () => {
       disposed = true;
       unsubDialogs();
       stopLoop();
+      if (mq) {
+        if (typeof mq.removeEventListener === 'function') {
+          mq.removeEventListener('change', onReducedMotionChange);
+        } else if (typeof mq.removeListener === 'function') {
+          mq.removeListener(onReducedMotionChange);
+        }
+      }
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', onVisibilityChange);
       }

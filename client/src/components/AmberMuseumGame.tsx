@@ -365,6 +365,26 @@ const AmberSonarTuneModal: React.FC<{
       }
     };
 
+    const mq =
+      typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-reduced-motion: reduce)')
+        : null;
+    const onReducedMotionChange = () => {
+      pauseLoop();
+      if (!isPixelcoreReducedMotion()) {
+        schedule();
+      } else if (!disposed && !document.hidden && !isOccluded) {
+        draw(performance.now());
+      }
+    };
+    if (mq) {
+      if (typeof mq.addEventListener === 'function') {
+        mq.addEventListener('change', onReducedMotionChange);
+      } else if (typeof mq.addListener === 'function') {
+        mq.addListener(onReducedMotionChange);
+      }
+    }
+
     const unsubDialogs = subscribeVisibleDialogs(() => {
       const nextOccluded = Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
       if (nextOccluded === isOccluded) return;
@@ -381,6 +401,13 @@ const AmberSonarTuneModal: React.FC<{
     return () => {
       disposed = true;
       document.removeEventListener('visibilitychange', onVisibility);
+      if (mq) {
+        if (typeof mq.removeEventListener === 'function') {
+          mq.removeEventListener('change', onReducedMotionChange);
+        } else if (typeof mq.removeListener === 'function') {
+          mq.removeListener(onReducedMotionChange);
+        }
+      }
       unsubDialogs();
       pauseLoop();
     };
@@ -906,7 +933,27 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
   const finaleTimerRef = useRef<number | null>(null);
   const windowBlurredRef = useRef(false);
   const documentHiddenRef = useRef(typeof document !== 'undefined' ? document.hidden : false);
+  const kbLeftKeysRef = useRef<Set<string>>(new Set());
+  const kbRightKeysRef = useRef<Set<string>>(new Set());
+  const touchLeftPointersRef = useRef<Set<number>>(new Set());
+  const touchRightPointersRef = useRef<Set<number>>(new Set());
   const onSaveSlotChangedRef = useRef<() => void>(() => {});
+
+  const syncWalkInputs = useCallback(() => {
+    liveRef.current.keyLeft =
+      kbLeftKeysRef.current.size > 0 || touchLeftPointersRef.current.size > 0;
+    liveRef.current.keyRight =
+      kbRightKeysRef.current.size > 0 || touchRightPointersRef.current.size > 0;
+  }, []);
+
+  const clearAllWalkInputs = useCallback(() => {
+    kbLeftKeysRef.current.clear();
+    kbRightKeysRef.current.clear();
+    touchLeftPointersRef.current.clear();
+    touchRightPointersRef.current.clear();
+    liveRef.current.keyLeft = false;
+    liveRef.current.keyRight = false;
+  }, []);
 
   // Live synced refs for 60fps loop
   const phaseRef = useRef(phase);
@@ -1068,8 +1115,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
     horrorAudio.stopAll();
     liveRef.current.purifyAnimating = false;
     liveRef.current.purifyProgress = 0;
-    liveRef.current.keyLeft = false;
-    liveRef.current.keyRight = false;
+    clearAllWalkInputs();
     setExitConfirmOpen(false);
     setShowBacklog(false);
     setShowNotebook(false);
@@ -1079,7 +1125,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
     setActiveTrap(null);
     resetBacklog();
     setPhase('lobby');
-  }, [clearTimers, resetBacklog]);
+  }, [clearAllWalkInputs, clearTimers, resetBacklog]);
 
   // ---- Audio & Renderer Cache Lifecycle ----
   useEffect(() => {
@@ -1144,6 +1190,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
   // Save-slot switch resets ALL transient state cleanly
   onSaveSlotChangedRef.current = () => {
     clearTimers();
+    clearAllWalkInputs();
     horrorAudio.stopAll();
     const fresh = loadAmberMuseumSave();
     setSave(fresh);
@@ -1326,6 +1373,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
         : 'sub_platform';
 
       liveRef.current = createRoomLiveState(MUSEUM_ROOMS[startRoomId]);
+      clearAllWalkInputs();
       setRoomId(startRoomId);
       setPhase('playing');
       if (isResume) {
@@ -1709,11 +1757,16 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
   useEffect(() => {
     return subscribeVisibleDialogs(() => {
       if (hasCachedExternalDialog()) {
-        liveRef.current.keyLeft = false;
-        liveRef.current.keyRight = false;
+        clearAllWalkInputs();
       }
     });
-  }, [hasCachedExternalDialog]);
+  }, [clearAllWalkInputs, hasCachedExternalDialog]);
+
+  useEffect(() => {
+    if (exitConfirmOpen) {
+      clearAllWalkInputs();
+    }
+  }, [clearAllWalkInputs, exitConfirmOpen]);
 
   // ---- Keyboard Controls (Fullscreen-First Escape + WASD/Arrows + F Flashlight + E/Space + Tab) ----
   useEffect(() => {
@@ -1787,8 +1840,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
         }
         if (phaseRef.current === 'playing') {
           e.preventDefault();
-          liveRef.current.keyLeft = false;
-          liveRef.current.keyRight = false;
+          clearAllWalkInputs();
           setExitConfirmOpen(true);
           return;
         }
@@ -1846,13 +1898,15 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
 
       const s = liveRef.current;
       if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') {
-        s.keyLeft = true;
+        kbLeftKeysRef.current.add(e.key.toLowerCase());
+        syncWalkInputs();
         s.walkTargetX = null;
         s.pendingHotspotId = null;
         s.pendingTrapId = null;
         s.pendingExitRoom = null;
       } else if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') {
-        s.keyRight = true;
+        kbRightKeysRef.current.add(e.key.toLowerCase());
+        syncWalkInputs();
         s.walkTargetX = null;
         s.pendingHotspotId = null;
         s.pendingTrapId = null;
@@ -1873,15 +1927,19 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
-      const s = liveRef.current;
-      if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') s.keyLeft = false;
-      if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') s.keyRight = false;
+      if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') {
+        kbLeftKeysRef.current.delete(e.key.toLowerCase());
+        syncWalkInputs();
+      }
+      if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') {
+        kbRightKeysRef.current.delete(e.key.toLowerCase());
+        syncWalkInputs();
+      }
     };
 
     const onBlur = () => {
       windowBlurredRef.current = true;
-      liveRef.current.keyLeft = false;
-      liveRef.current.keyRight = false;
+      clearAllWalkInputs();
     };
     const onFocus = () => {
       windowBlurredRef.current = false;
@@ -1889,8 +1947,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
     const onVisibility = () => {
       documentHiddenRef.current = document.hidden;
       if (document.hidden) {
-        liveRef.current.keyLeft = false;
-        liveRef.current.keyRight = false;
+        clearAllWalkInputs();
       }
     };
 
@@ -1911,6 +1968,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
     activeMinigame,
     activeTrap,
     advanceBeat,
+    clearAllWalkInputs,
     exitConfirmOpen,
     handleRetryFromDeath,
     handleToggleFlashlight,
@@ -1919,6 +1977,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
     handleExitMuseum,
     showBacklog,
     showNotebook,
+    syncWalkInputs,
     triggerHotspot,
   ]);
 
@@ -2982,20 +3041,21 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
                   } catch {
                     // ignore capture error
                   }
-                  liveRef.current.keyLeft = true;
+                  touchLeftPointersRef.current.add(e.pointerId);
+                  syncWalkInputs();
                   liveRef.current.walkTargetX = null;
                 }}
-                onPointerUp={() => {
-                  liveRef.current.keyLeft = false;
+                onPointerUp={(e) => {
+                  touchLeftPointersRef.current.delete(e.pointerId);
+                  syncWalkInputs();
                 }}
-                onPointerLeave={() => {
-                  liveRef.current.keyLeft = false;
+                onPointerCancel={(e) => {
+                  touchLeftPointersRef.current.delete(e.pointerId);
+                  syncWalkInputs();
                 }}
-                onPointerCancel={() => {
-                  liveRef.current.keyLeft = false;
-                }}
-                onLostPointerCapture={() => {
-                  liveRef.current.keyLeft = false;
+                onLostPointerCapture={(e) => {
+                  touchLeftPointersRef.current.delete(e.pointerId);
+                  syncWalkInputs();
                 }}
                 className="px-btn px-btn-icon touch-none select-none"
               >
@@ -3011,20 +3071,21 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
                   } catch {
                     // ignore capture error
                   }
-                  liveRef.current.keyRight = true;
+                  touchRightPointersRef.current.add(e.pointerId);
+                  syncWalkInputs();
                   liveRef.current.walkTargetX = null;
                 }}
-                onPointerUp={() => {
-                  liveRef.current.keyRight = false;
+                onPointerUp={(e) => {
+                  touchRightPointersRef.current.delete(e.pointerId);
+                  syncWalkInputs();
                 }}
-                onPointerLeave={() => {
-                  liveRef.current.keyRight = false;
+                onPointerCancel={(e) => {
+                  touchRightPointersRef.current.delete(e.pointerId);
+                  syncWalkInputs();
                 }}
-                onPointerCancel={() => {
-                  liveRef.current.keyRight = false;
-                }}
-                onLostPointerCapture={() => {
-                  liveRef.current.keyRight = false;
+                onLostPointerCapture={(e) => {
+                  touchRightPointersRef.current.delete(e.pointerId);
+                  syncWalkInputs();
                 }}
                 className="px-btn px-btn-icon touch-none select-none"
               >
@@ -3213,20 +3274,21 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
                     } catch {
                       // ignore capture error
                     }
-                    liveRef.current.keyLeft = true;
+                    touchLeftPointersRef.current.add(e.pointerId);
+                    syncWalkInputs();
                     liveRef.current.walkTargetX = null;
                   }}
-                  onPointerUp={() => {
-                    liveRef.current.keyLeft = false;
+                  onPointerUp={(e) => {
+                    touchLeftPointersRef.current.delete(e.pointerId);
+                    syncWalkInputs();
                   }}
-                  onPointerLeave={() => {
-                    liveRef.current.keyLeft = false;
+                  onPointerCancel={(e) => {
+                    touchLeftPointersRef.current.delete(e.pointerId);
+                    syncWalkInputs();
                   }}
-                  onPointerCancel={() => {
-                    liveRef.current.keyLeft = false;
-                  }}
-                  onLostPointerCapture={() => {
-                    liveRef.current.keyLeft = false;
+                  onLostPointerCapture={(e) => {
+                    touchLeftPointersRef.current.delete(e.pointerId);
+                    syncWalkInputs();
                   }}
                   className="px-btn px-btn-icon !h-9 !w-9 touch-none select-none"
                 >
@@ -3242,20 +3304,21 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
                     } catch {
                       // ignore capture error
                     }
-                    liveRef.current.keyRight = true;
+                    touchRightPointersRef.current.add(e.pointerId);
+                    syncWalkInputs();
                     liveRef.current.walkTargetX = null;
                   }}
-                  onPointerUp={() => {
-                    liveRef.current.keyRight = false;
+                  onPointerUp={(e) => {
+                    touchRightPointersRef.current.delete(e.pointerId);
+                    syncWalkInputs();
                   }}
-                  onPointerLeave={() => {
-                    liveRef.current.keyRight = false;
+                  onPointerCancel={(e) => {
+                    touchRightPointersRef.current.delete(e.pointerId);
+                    syncWalkInputs();
                   }}
-                  onPointerCancel={() => {
-                    liveRef.current.keyRight = false;
-                  }}
-                  onLostPointerCapture={() => {
-                    liveRef.current.keyRight = false;
+                  onLostPointerCapture={(e) => {
+                    touchRightPointersRef.current.delete(e.pointerId);
+                    syncWalkInputs();
                   }}
                   className="px-btn px-btn-icon !h-9 !w-9 touch-none select-none"
                 >

@@ -546,6 +546,27 @@ export function PetCareModal({
     [pet.name]
   );
 
+  const clearTransientTimers = useCallback((resetState = true) => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = null;
+    }
+    if (streakBurstTimerRef.current !== null) {
+      window.clearTimeout(streakBurstTimerRef.current);
+      streakBurstTimerRef.current = null;
+    }
+    if (trickCueTimerRef.current !== null) {
+      window.clearTimeout(trickCueTimerRef.current);
+      trickCueTimerRef.current = null;
+    }
+    if (resetState) {
+      setToast(null);
+      setStreakBurstActive(false);
+      setActiveTrickCue(null);
+      activeTrickRef.current = null;
+    }
+  }, []);
+
   const bumpSessionStreak = useCallback(() => {
     setSessionStreak((prev) => prev + 1);
     setStreakBurstActive(true);
@@ -575,7 +596,11 @@ export function PetCareModal({
 
   // Sync persisted state, cooked dishes & wallet whenever modal opens
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      clearTransientTimers();
+      return;
+    }
+    clearTransientTimers();
     const latest = loadPetBondState();
     setBondState(latest);
     setCookingState(loadCookingState());
@@ -591,11 +616,7 @@ export function PetCareModal({
         ? `${pet.name}眼睛亮晶晶地看着你，围着地毯开心转圈圈～`
         : `${pet.name}凑到脚边蹭了蹭，快来摸摸或喂小零食吧！`
     );
-    setToast(null);
     setSessionStreak(0);
-    setStreakBurstActive(false);
-    setActiveTrickCue(null);
-    activeTrickRef.current = null;
 
     const onStorage = () => {
       setBondState(loadPetBondState());
@@ -625,23 +646,12 @@ export function PetCareModal({
       window.removeEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, onGameplayLoopChanged);
       window.removeEventListener('dongdong:coins-changed', onCoinsChanged);
     };
-  }, [open, pet.name]);
+  }, [open, pet.name, clearTransientTimers]);
 
   // Unconditionally reset pet care state & reload slot data on save-slot change (even when closed)
   useEffect(() => {
     const onSlotChanged = () => {
-      if (toastTimerRef.current !== null) {
-        window.clearTimeout(toastTimerRef.current);
-        toastTimerRef.current = null;
-      }
-      if (streakBurstTimerRef.current !== null) {
-        window.clearTimeout(streakBurstTimerRef.current);
-        streakBurstTimerRef.current = null;
-      }
-      if (trickCueTimerRef.current !== null) {
-        window.clearTimeout(trickCueTimerRef.current);
-        trickCueTimerRef.current = null;
-      }
+      clearTransientTimers();
       const nextBond = loadPetBondState();
       const nextPetName = loadOrCreatePet().name;
       setBondState(nextBond);
@@ -658,17 +668,13 @@ export function PetCareModal({
           ? `${nextPetName}眼睛亮晶晶地看着你，围着地毯开心转圈圈～`
           : `${nextPetName}凑到你脚边蹭了蹭，点点我或给我梳毛喂小零食吧！`
       );
-      setToast(null);
       setSessionStreak(0);
-      setStreakBurstActive(false);
-      setActiveTrickCue(null);
-      activeTrickRef.current = null;
     };
     window.addEventListener('furrytown:save-slot-changed', onSlotChanged);
     return () => {
       window.removeEventListener('furrytown:save-slot-changed', onSlotChanged);
     };
-  }, []);
+  }, [clearTransientTimers]);
 
   // Gentle cooldown countdown ticker for homemade dish feeding (pauses while tab is hidden)
   useEffect(() => {
@@ -756,17 +762,9 @@ export function PetCareModal({
 
   useEffect(() => {
     return () => {
-      if (toastTimerRef.current !== null) {
-        window.clearTimeout(toastTimerRef.current);
-      }
-      if (streakBurstTimerRef.current !== null) {
-        window.clearTimeout(streakBurstTimerRef.current);
-      }
-      if (trickCueTimerRef.current !== null) {
-        window.clearTimeout(trickCueTimerRef.current);
-      }
+      clearTransientTimers(false);
     };
-  }, []);
+  }, [clearTransientTimers]);
 
   const showToast = useCallback(
     (kind: FeedbackToast['kind'], title: string, detail: string) => {
@@ -780,6 +778,7 @@ export function PetCareModal({
         detail,
       });
       toastTimerRef.current = window.setTimeout(() => {
+        toastTimerRef.current = null;
         setToast(null);
       }, 3600);
     },

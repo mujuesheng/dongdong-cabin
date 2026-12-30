@@ -2588,6 +2588,24 @@ export function FurryRhythmModal({
   const pausedAtPerfRef = useRef(0);
   const pausedRenderNowRef = useRef(0);
   const pointerReleaseTimersRef = useRef<Set<number>>(new Set());
+  const kbHeldLanesRef = useRef<[Set<string>, Set<string>, Set<string>, Set<string>]>([
+    new Set(),
+    new Set(),
+    new Set(),
+    new Set(),
+  ]);
+  const padPointersRef = useRef<[Set<number>, Set<number>, Set<number>, Set<number>]>([
+    new Set(),
+    new Set(),
+    new Set(),
+    new Set(),
+  ]);
+  const canvasTapTimerByLaneRef = useRef<[number | null, number | null, number | null, number | null]>([
+    null,
+    null,
+    null,
+    null,
+  ]);
   const mutedRef = useRef(muted);
   mutedRef.current = muted;
   const audioOffsetMsRef = useRef(audioOffsetMs);
@@ -3065,7 +3083,23 @@ export function FurryRhythmModal({
     [spawnHitVfx]
   );
 
+  const cancelPendingCanvasTapTimer = useCallback((lane: LaneIndex) => {
+    const tid = canvasTapTimerByLaneRef.current[lane];
+    if (tid !== null) {
+      window.clearTimeout(tid);
+      pointerReleaseTimersRef.current.delete(tid);
+      canvasTapTimerByLaneRef.current[lane] = null;
+    }
+  }, []);
+
   const handleLaneRelease = useCallback((lane: LaneIndex) => {
+    if (
+      kbHeldLanesRef.current[lane].size > 0 ||
+      padPointersRef.current[lane].size > 0 ||
+      canvasTapTimerByLaneRef.current[lane] !== null
+    ) {
+      return;
+    }
     runtimeRef.current.laneDown[lane] = false;
     setActivePadVisual((prev) => {
       if (!prev[lane]) return prev;
@@ -3078,11 +3112,20 @@ export function FurryRhythmModal({
   const clearPointerReleaseTimers = useCallback(() => {
     pointerReleaseTimersRef.current.forEach((tid) => window.clearTimeout(tid));
     pointerReleaseTimersRef.current.clear();
+    canvasTapTimerByLaneRef.current = [null, null, null, null];
   }, []);
+
+  const clearAllLaneSources = useCallback(() => {
+    clearPointerReleaseTimers();
+    kbHeldLanesRef.current.forEach((s) => s.clear());
+    padPointersRef.current.forEach((s) => s.clear());
+    runtimeRef.current.laneDown = [false, false, false, false];
+    setActivePadVisual([false, false, false, false]);
+  }, [clearPointerReleaseTimers]);
 
   const startSong = useCallback(
     (songIdToPlay: SongId) => {
-      clearPointerReleaseTimers();
+      clearAllLaneSources();
       stopAudioEngine();
       pausedAtPerfRef.current = 0;
       pausedRenderNowRef.current = 0;
@@ -3109,11 +3152,11 @@ export function FurryRhythmModal({
 
       syncHudFromRuntime(freshRt);
     },
-    [clearPointerReleaseTimers, stopAudioEngine, syncHudFromRuntime]
+    [clearAllLaneSources, stopAudioEngine, syncHudFromRuntime]
   );
 
   const returnToSongSelect = useCallback(() => {
-    clearPointerReleaseTimers();
+    clearAllLaneSources();
     stopAudioEngine();
     releaseRhythmBgmLock();
     pausedAtPerfRef.current = 0;
@@ -3123,15 +3166,13 @@ export function FurryRhythmModal({
     const previewRt = createInitialRuntime(selectedSong, 'select', audioOffsetMsRef.current);
     runtimeRef.current = previewRt;
     syncHudFromRuntime(previewRt);
-  }, [clearPointerReleaseTimers, releaseRhythmBgmLock, selectedSong, stopAudioEngine, syncHudFromRuntime]);
+  }, [clearAllLaneSources, releaseRhythmBgmLock, selectedSong, stopAudioEngine, syncHudFromRuntime]);
 
   const togglePause = useCallback(() => {
     const rt = runtimeRef.current;
     if (rt.phase === 'playing') {
-      clearPointerReleaseTimers();
+      clearAllLaneSources();
       rt.phase = 'paused';
-      rt.laneDown = [false, false, false, false];
-      setActivePadVisual([false, false, false, false]);
       const nowPerf = performance.now();
       pausedAtPerfRef.current = nowPerf;
       pausedRenderNowRef.current = nowPerf;
@@ -3149,15 +3190,14 @@ export function FurryRhythmModal({
       if (!mutedRef.current) soundEngine.playClick();
       syncHudFromRuntime(rt);
     }
-  }, [clearPointerReleaseTimers, syncHudFromRuntime]);
+  }, [clearAllLaneSources, syncHudFromRuntime]);
 
   const pauseOnVisibilityHide = useCallback(() => {
+    clearAllLaneSources();
     const rt = runtimeRef.current;
-    rt.laneDown = [false, false, false, false];
-    setActivePadVisual([false, false, false, false]);
     if (rt.phase !== 'playing') return;
     togglePause();
-  }, [togglePause]);
+  }, [clearAllLaneSources, togglePause]);
 
   useVisibilityPause(pauseOnVisibilityHide, open, { includeBlur: true });
 
@@ -3188,14 +3228,38 @@ export function FurryRhythmModal({
       if (cx < hw.left - 12 || cx > hw.right + 12) return;
       const clampedX = Math.max(hw.left, Math.min(hw.right - 0.01, cx));
       const laneIdx = Math.max(0, Math.min(3, Math.floor(((clampedX - hw.left) / hw.width) * 4))) as LaneIndex;
+      cancelPendingCanvasTapTimer(laneIdx);
       handleLanePress(laneIdx);
       const tid = window.setTimeout(() => {
         pointerReleaseTimersRef.current.delete(tid);
+        if (canvasTapTimerByLaneRef.current[laneIdx] === tid) {
+          canvasTapTimerByLaneRef.current[laneIdx] = null;
+        }
         handleLaneRelease(laneIdx);
       }, 110);
+      canvasTapTimerByLaneRef.current[laneIdx] = tid;
       pointerReleaseTimersRef.current.add(tid);
     },
-    [handleLanePress, handleLaneRelease]
+    [cancelPendingCanvasTapTimer, handleLanePress, handleLaneRelease]
+  );
+
+  const handlePadPointerDown = useCallback(
+    (lane: LaneIndex, pointerId: number) => {
+      if (runtimeRef.current.phase !== 'playing') return;
+      if (padPointersRef.current[lane].has(pointerId)) return;
+      cancelPendingCanvasTapTimer(lane);
+      padPointersRef.current[lane].add(pointerId);
+      handleLanePress(lane);
+    },
+    [cancelPendingCanvasTapTimer, handleLanePress]
+  );
+
+  const handlePadPointerRelease = useCallback(
+    (lane: LaneIndex, pointerId: number) => {
+      padPointersRef.current[lane].delete(pointerId);
+      handleLaneRelease(lane);
+    },
+    [handleLaneRelease]
   );
 
   const toggleMute = useCallback(() => {
@@ -3209,7 +3273,7 @@ export function FurryRhythmModal({
   // Refresh wallet & records when modal opens; clean up completely when closed/unmounted
   useEffect(() => {
     if (!open) {
-      clearPointerReleaseTimers();
+      clearAllLaneSources();
       stopAudioEngine();
       releaseRhythmBgmLock();
       return;
@@ -3226,7 +3290,7 @@ export function FurryRhythmModal({
     syncHudFromRuntime(previewRt);
 
     return () => {
-      clearPointerReleaseTimers();
+      clearAllLaneSources();
       stopAudioEngine();
       releaseRhythmBgmLock();
     };
@@ -3244,12 +3308,11 @@ export function FurryRhythmModal({
   // Reload wallet & records and reset cleanly to song-select on save-slot switch
   useEffect(() => {
     const handleSaveSlotChanged = () => {
-      clearPointerReleaseTimers();
+      clearAllLaneSources();
       stopAudioEngine();
       releaseRhythmBgmLock();
       pausedAtPerfRef.current = 0;
       pausedRenderNowRef.current = 0;
-      setActivePadVisual([false, false, false, false]);
       const nextOffset = loadAudioOffsetMs();
       setAudioOffsetMs(nextOffset);
       audioOffsetMsRef.current = nextOffset;
@@ -3265,7 +3328,7 @@ export function FurryRhythmModal({
     return () => {
       window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
     };
-  }, [clearPointerReleaseTimers, releaseRhythmBgmLock, stopAudioEngine, syncHudFromRuntime]);
+  }, [clearAllLaneSources, releaseRhythmBgmLock, stopAudioEngine, syncHudFromRuntime]);
 
   // Update preview backdrop when changing selected song on the select screen
   useEffect(() => {
@@ -3411,7 +3474,10 @@ export function FurryRhythmModal({
       const lane = keyToLane(e.code, e.key);
       if (lane !== null && runtimeRef.current.phase === 'playing') {
         e.preventDefault();
-        if (!e.repeat) {
+        const keyToken = e.code || e.key.toLowerCase();
+        if (!e.repeat && !kbHeldLanesRef.current[lane].has(keyToken)) {
+          cancelPendingCanvasTapTimer(lane);
+          kbHeldLanesRef.current[lane].add(keyToken);
           handleLanePress(lane);
         }
       }
@@ -3420,17 +3486,26 @@ export function FurryRhythmModal({
     const onKeyUp = (e: KeyboardEvent) => {
       const lane = keyToLane(e.code, e.key);
       if (lane !== null) {
+        const keyToken = e.code || e.key.toLowerCase();
+        kbHeldLanesRef.current[lane].delete(keyToken);
         handleLaneRelease(lane);
       }
     };
 
+    const onBlur = () => {
+      clearAllLaneSources();
+    };
+
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
     return () => {
+      clearAllLaneSources();
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
     };
-  }, [open, handleLanePress, handleLaneRelease, togglePause, toggleMute, startSong, stopAudioEngine, onClose]);
+  }, [open, cancelPendingCanvasTapTimer, clearAllLaneSources, handleLanePress, handleLaneRelease, togglePause, toggleMute, startSong, stopAudioEngine, onClose]);
 
   // 60 FPS Main Simulation, Audio Lookahead Scheduler, and Canvas Render Loop
   useEffect(() => {
@@ -4325,11 +4400,16 @@ export function FurryRhythmModal({
                     }}
                     onPointerDown={(e) => {
                       e.preventDefault();
-                      handleLanePress(lane.lane);
+                      try {
+                        e.currentTarget.setPointerCapture?.(e.pointerId);
+                      } catch {
+                        // Ignore pointer capture errors on synthetic/unsupported pointers
+                      }
+                      handlePadPointerDown(lane.lane, e.pointerId);
                     }}
-                    onPointerUp={() => handleLaneRelease(lane.lane)}
-                    onPointerLeave={() => handleLaneRelease(lane.lane)}
-                    onPointerCancel={() => handleLaneRelease(lane.lane)}
+                    onPointerUp={(e) => handlePadPointerRelease(lane.lane, e.pointerId)}
+                    onPointerCancel={(e) => handlePadPointerRelease(lane.lane, e.pointerId)}
+                    onLostPointerCapture={(e) => handlePadPointerRelease(lane.lane, e.pointerId)}
                     onContextMenu={(e) => e.preventDefault()}
                     className={`flex flex-col items-center justify-center border-2 bg-gradient-to-b shadow-[0_3px_0_0_#070412] ${lane.padBg} ${lane.padBorder} py-2.5 sm:py-3 [@media(max-height:480px)]:!py-1.5 transition-transform cursor-pointer touch-none ${
                       isDown ? 'translate-y-0.5 brightness-150 ring-2 ring-white/70' : 'hover:brightness-115'

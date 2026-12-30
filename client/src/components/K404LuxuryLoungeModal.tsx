@@ -1109,13 +1109,16 @@ export function K404LuxuryLoungeModal({
   const pathQueueRef = useRef<WalkPoint[]>([]);
   const pendingSpotRef = useRef<LoungeHotspotDef | null>(null);
   const keysRef = useRef<Set<string>>(new Set());
+  const touchMovePointersRef = useRef<Map<number, string>>(new Map());
   const drinkCycleIdxRef = useRef<number>(0);
   const toastTimerRef = useRef<number | null>(null);
+  const onCloseRef = useRef(onClose);
 
   windowModeRef.current = windowMode;
   characterRef.current = character;
   petConfigRef.current = pet;
   activeDrinkRef.current = activeDrink;
+  onCloseRef.current = onClose;
 
   const pushToast = useCallback((msg: string) => {
     setLoungeToast(msg);
@@ -1384,10 +1387,17 @@ export function K404LuxuryLoungeModal({
 
   // Reset character cleanly when opening & bind WASD / Arrows / E / 1-3 / M / Escape (fullscreen-first)
   useEffect(() => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = null;
+    }
+    setLoungeToast(null);
+    keysRef.current.clear();
+    touchMovePointersRef.current.clear();
+
     if (!open) return;
     setCoins(getTownHoneyCoins());
     setDailyRewardClaimed(hasClaimedDailyActivityToday('k404_lounge_drink'));
-    keysRef.current.clear();
     pathQueueRef.current = [];
     pendingSpotRef.current = null;
     actorRef.current.seated = null;
@@ -1397,6 +1407,11 @@ export function K404LuxuryLoungeModal({
 
     const clearHeldKeys = () => {
       keysRef.current.clear();
+      touchMovePointersRef.current.clear();
+    };
+
+    const clearTouchMovePointers = (e: PointerEvent) => {
+      touchMovePointersRef.current.delete(e.pointerId);
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
@@ -1423,7 +1438,7 @@ export function K404LuxuryLoungeModal({
         e.preventDefault();
         e.stopPropagation();
         soundEngine.playClick();
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (
@@ -1494,21 +1509,23 @@ export function K404LuxuryLoungeModal({
     window.addEventListener('keydown', onKeyDown, false);
     window.addEventListener('keyup', onKeyUp, true);
     window.addEventListener('blur', clearHeldKeys);
-    window.addEventListener('pointerup', clearHeldKeys);
-    window.addEventListener('pointercancel', clearHeldKeys);
+    window.addEventListener('pointerup', clearTouchMovePointers);
+    window.addEventListener('pointercancel', clearTouchMovePointers);
     return () => {
       keysRef.current.clear();
+      touchMovePointersRef.current.clear();
       window.removeEventListener('keydown', onKeyDown, false);
       window.removeEventListener('keyup', onKeyUp, true);
       window.removeEventListener('blur', clearHeldKeys);
-      window.removeEventListener('pointerup', clearHeldKeys);
-      window.removeEventListener('pointercancel', clearHeldKeys);
+      window.removeEventListener('pointerup', clearTouchMovePointers);
+      window.removeEventListener('pointercancel', clearTouchMovePointers);
       if (toastTimerRef.current !== null) {
         window.clearTimeout(toastTimerRef.current);
         toastTimerRef.current = null;
       }
+      setLoungeToast(null);
     };
-  }, [open, onClose]);
+  }, [open]);
 
   // 60fps Koi-Density Walkable Lounge Simulation & Render Loop (2x native 1280x720)
   useEffect(() => {
@@ -1530,14 +1547,24 @@ export function K404LuxuryLoungeModal({
 
       const a = actorRef.current;
       const keys = keysRef.current;
+      let moveLeft = keys.has('a') || keys.has('arrowleft');
+      let moveRight = keys.has('d') || keys.has('arrowright');
+      let moveUp = keys.has('w') || keys.has('arrowup');
+      let moveDown = keys.has('s') || keys.has('arrowdown');
+      for (const touchKey of touchMovePointersRef.current.values()) {
+        if (touchKey === 'a') moveLeft = true;
+        else if (touchKey === 'd') moveRight = true;
+        else if (touchKey === 'w') moveUp = true;
+        else if (touchKey === 's') moveDown = true;
+      }
 
       // 1. Player movement (WASD / Touch OR A* click-to-walk waypoints)
       let vx = 0;
       let vy = 0;
-      if (keys.has('a') || keys.has('arrowleft')) vx -= 1;
-      if (keys.has('d') || keys.has('arrowright')) vx += 1;
-      if (keys.has('w') || keys.has('arrowup')) vy -= 1;
-      if (keys.has('s') || keys.has('arrowdown')) vy += 1;
+      if (moveLeft) vx -= 1;
+      if (moveRight) vx += 1;
+      if (moveUp) vy -= 1;
+      if (moveDown) vy += 1;
 
       if (vx !== 0 || vy !== 0) {
         if (a.seated) {
@@ -1648,6 +1675,7 @@ export function K404LuxuryLoungeModal({
       paused = nextPaused;
       if (paused) {
         keysRef.current.clear();
+        touchMovePointersRef.current.clear();
         if (rafId) {
           window.cancelAnimationFrame(rafId);
           rafId = 0;
@@ -1676,6 +1704,8 @@ export function K404LuxuryLoungeModal({
     }
     return () => {
       paused = true;
+      keysRef.current.clear();
+      touchMovePointersRef.current.clear();
       document.removeEventListener('visibilitychange', onVisibilityChange);
       unsubDialogs();
       if (rafId) {
@@ -1722,18 +1752,18 @@ export function K404LuxuryLoungeModal({
   const activeSceneIdx = Math.max(0, WINDOW_SCENES.findIndex((s) => s.id === windowMode));
   const activeSceneMeta = WINDOW_SCENES[activeSceneIdx] ?? WINDOW_SCENES[0];
 
-  const holdMove = (key: string, down: boolean) => {
-    if (down) {
-      keysRef.current.add(key);
-      pathQueueRef.current = [];
-      pendingSpotRef.current = null;
-      if (actorRef.current.seated) {
-        actorRef.current.seated = null;
-        setSeatedSpot(null);
-      }
-    } else {
-      keysRef.current.delete(key);
+  const startTouchMove = (pointerId: number, key: string) => {
+    touchMovePointersRef.current.set(pointerId, key);
+    pathQueueRef.current = [];
+    pendingSpotRef.current = null;
+    if (actorRef.current.seated) {
+      actorRef.current.seated = null;
+      setSeatedSpot(null);
     }
+  };
+
+  const endTouchMove = (pointerId: number) => {
+    touchMovePointersRef.current.delete(pointerId);
   };
 
   const modalContent = (
@@ -1964,16 +1994,15 @@ export function K404LuxuryLoungeModal({
                     onPointerDown={(e) => {
                       e.preventDefault();
                       try {
-                        e.currentTarget.setPointerCapture(e.pointerId);
+                        e.currentTarget.setPointerCapture?.(e.pointerId);
                       } catch {
                         // Ignore pointer capture errors
                       }
-                      holdMove('a', true);
+                      startTouchMove(e.pointerId, 'a');
                     }}
-                    onPointerUp={() => holdMove('a', false)}
-                    onPointerLeave={() => holdMove('a', false)}
-                    onPointerCancel={() => holdMove('a', false)}
-                    onLostPointerCapture={() => holdMove('a', false)}
+                    onPointerUp={(e) => endTouchMove(e.pointerId)}
+                    onPointerCancel={(e) => endTouchMove(e.pointerId)}
+                    onLostPointerCapture={(e) => endTouchMove(e.pointerId)}
                     className="px-btn h-8 w-9 touch-none px-0 text-xs"
                     aria-label="向左走"
                   >
@@ -1985,16 +2014,15 @@ export function K404LuxuryLoungeModal({
                     onPointerDown={(e) => {
                       e.preventDefault();
                       try {
-                        e.currentTarget.setPointerCapture(e.pointerId);
+                        e.currentTarget.setPointerCapture?.(e.pointerId);
                       } catch {
                         // Ignore pointer capture errors
                       }
-                      holdMove('w', true);
+                      startTouchMove(e.pointerId, 'w');
                     }}
-                    onPointerUp={() => holdMove('w', false)}
-                    onPointerLeave={() => holdMove('w', false)}
-                    onPointerCancel={() => holdMove('w', false)}
-                    onLostPointerCapture={() => holdMove('w', false)}
+                    onPointerUp={(e) => endTouchMove(e.pointerId)}
+                    onPointerCancel={(e) => endTouchMove(e.pointerId)}
+                    onLostPointerCapture={(e) => endTouchMove(e.pointerId)}
                     className="px-btn h-8 w-9 touch-none px-0 text-xs"
                     aria-label="向上走"
                   >
@@ -2006,16 +2034,15 @@ export function K404LuxuryLoungeModal({
                     onPointerDown={(e) => {
                       e.preventDefault();
                       try {
-                        e.currentTarget.setPointerCapture(e.pointerId);
+                        e.currentTarget.setPointerCapture?.(e.pointerId);
                       } catch {
                         // Ignore pointer capture errors
                       }
-                      holdMove('s', true);
+                      startTouchMove(e.pointerId, 's');
                     }}
-                    onPointerUp={() => holdMove('s', false)}
-                    onPointerLeave={() => holdMove('s', false)}
-                    onPointerCancel={() => holdMove('s', false)}
-                    onLostPointerCapture={() => holdMove('s', false)}
+                    onPointerUp={(e) => endTouchMove(e.pointerId)}
+                    onPointerCancel={(e) => endTouchMove(e.pointerId)}
+                    onLostPointerCapture={(e) => endTouchMove(e.pointerId)}
                     className="px-btn h-8 w-9 touch-none px-0 text-xs"
                     aria-label="向下走"
                   >
@@ -2027,16 +2054,15 @@ export function K404LuxuryLoungeModal({
                     onPointerDown={(e) => {
                       e.preventDefault();
                       try {
-                        e.currentTarget.setPointerCapture(e.pointerId);
+                        e.currentTarget.setPointerCapture?.(e.pointerId);
                       } catch {
                         // Ignore pointer capture errors
                       }
-                      holdMove('d', true);
+                      startTouchMove(e.pointerId, 'd');
                     }}
-                    onPointerUp={() => holdMove('d', false)}
-                    onPointerLeave={() => holdMove('d', false)}
-                    onPointerCancel={() => holdMove('d', false)}
-                    onLostPointerCapture={() => holdMove('d', false)}
+                    onPointerUp={(e) => endTouchMove(e.pointerId)}
+                    onPointerCancel={(e) => endTouchMove(e.pointerId)}
+                    onLostPointerCapture={(e) => endTouchMove(e.pointerId)}
                     className="px-btn h-8 w-9 touch-none px-0 text-xs"
                     aria-label="向右走"
                   >

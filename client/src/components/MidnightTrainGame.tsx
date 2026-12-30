@@ -463,6 +463,24 @@ export function MidnightTrainGame({
   const koiRef = useRef<KoiOverlayHandle | null>(null);
   const toolsMenuRef = useRef<HTMLDetailsElement | null>(null);
   const liveRef = useRef<LiveTrainState>(createCarriageLiveState(getK404Chapter(0)));
+  const kbLeftKeysRef = useRef<Set<string>>(new Set());
+  const kbRightKeysRef = useRef<Set<string>>(new Set());
+  const touchLeftPointersRef = useRef<Set<number>>(new Set());
+  const touchRightPointersRef = useRef<Set<number>>(new Set());
+  const syncWalkInputs = useCallback(() => {
+    liveRef.current.keyLeft =
+      kbLeftKeysRef.current.size > 0 || touchLeftPointersRef.current.size > 0;
+    liveRef.current.keyRight =
+      kbRightKeysRef.current.size > 0 || touchRightPointersRef.current.size > 0;
+  }, []);
+  const clearAllWalkInputs = useCallback(() => {
+    kbLeftKeysRef.current.clear();
+    kbRightKeysRef.current.clear();
+    touchLeftPointersRef.current.clear();
+    touchRightPointersRef.current.clear();
+    liveRef.current.keyLeft = false;
+    liveRef.current.keyRight = false;
+  }, []);
   const screenShakeEnabledRef = useRef<boolean>(loadGameSettings().screenShakeEnabled);
   useEffect(() => {
     const onSettingsChange = (ev: Event) => {
@@ -896,6 +914,7 @@ export function MidnightTrainGame({
 
   const handleConfirmReturnToLobby = useCallback(() => {
     clearTimers();
+    clearAllWalkInputs();
     horrorAudio.stopAll();
     cancelCinematicShot(liveRef.current.cinematicCam);
     liveRef.current.dawnAnimating = false;
@@ -913,7 +932,7 @@ export function MidnightTrainGame({
     setActiveMinigame(null);
     setActiveDeathId(null);
     setPhase('lobby');
-  }, [clearTimers]);
+  }, [clearAllWalkInputs, clearTimers]);
 
   onSaveSlotChangedRef.current = () => {
     horrorAudio.stopAll();
@@ -1040,6 +1059,7 @@ export function MidnightTrainGame({
   const startStoryRun = useCallback(
     (fromCheckpoint: boolean) => {
       clearTimers();
+      clearAllWalkInputs();
       cancelCinematicShot(liveRef.current.cinematicCam);
       resetOtherworldState(liveRef.current.otherworld);
       runCoinRewardClaimedRef.current = false;
@@ -1107,7 +1127,7 @@ export function MidnightTrainGame({
       setPhase('playing');
       enterCarriage(startIdx, false);
     },
-    [backlog.clearEntries, clearTimers, enterCarriage]
+    [backlog.clearEntries, clearAllWalkInputs, clearTimers, enterCarriage]
   );
 
   // ---- Physical Animated Mechanisms & Cinematic Close-Up Camera ----
@@ -1213,8 +1233,7 @@ export function MidnightTrainGame({
       s.pendingClueId = null;
       s.pendingNextDoor = false;
       s.pendingSpecialId = null;
-      s.keyLeft = false;
-      s.keyRight = false;
+      clearAllWalkInputs();
       s.playerWalking = false;
       if (!muted) horrorAudio.playTabooWarning();
       const ch = getK404Chapter(s.carriageIndex);
@@ -1226,7 +1245,7 @@ export function MidnightTrainGame({
       });
       setActiveDeathId(deathId);
     },
-    [backlog.pushEntry, muted]
+    [backlog.pushEntry, clearAllWalkInputs, muted]
   );
 
   const handleDeathRetry = useCallback(() => {
@@ -1248,12 +1267,11 @@ export function MidnightTrainGame({
     doorUnlockedRef.current = true;
     setDoorUnlocked(true);
     liveRef.current.walkTargetX = null;
-    liveRef.current.keyLeft = false;
-    liveRef.current.keyRight = false;
+    clearAllWalkInputs();
     liveRef.current.playerWalking = false;
     setStageMode('explore');
     setFinaleChoiceOpen(true);
-  }, []);
+  }, [clearAllWalkInputs]);
 
   // ---- Complete the Carriage 06 Finale (Supports All 3 Endings: dawn / conductor / passenger404) ----
   const triggerDawnFinale = useCallback(
@@ -2052,8 +2070,7 @@ export function MidnightTrainGame({
     ) {
       return;
     }
-    liveRef.current.keyLeft = false;
-    liveRef.current.keyRight = false;
+    clearAllWalkInputs();
   }, [
     showManual,
     showBacklog,
@@ -2064,13 +2081,13 @@ export function MidnightTrainGame({
     mobileMenuOpen,
     activeMinigame,
     activeDeathId,
+    clearAllWalkInputs,
   ]);
 
   useEffect(() => {
     return subscribeVisibleDialogs(() => {
       if (hasCachedExternalDialog()) {
-        liveRef.current.keyLeft = false;
-        liveRef.current.keyRight = false;
+        clearAllWalkInputs();
         return;
       }
       if (
@@ -2084,7 +2101,7 @@ export function MidnightTrainGame({
         startClueCutscene(queued, true);
       }
     });
-  }, [hasCachedExternalDialog, startClueCutscene]);
+  }, [clearAllWalkInputs, hasCachedExternalDialog, startClueCutscene]);
 
   // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / Tab / H / L / Esc) ----
   useEffect(() => {
@@ -2157,8 +2174,7 @@ export function MidnightTrainGame({
         }
         if (phaseRef.current === 'playing') {
           e.preventDefault();
-          liveRef.current.keyLeft = false;
-          liveRef.current.keyRight = false;
+          clearAllWalkInputs();
           setExitConfirmOpen(true);
           return;
         }
@@ -2299,13 +2315,15 @@ export function MidnightTrainGame({
       // Explore mode controls
       const s = liveRef.current;
       if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') {
-        s.keyLeft = true;
+        kbLeftKeysRef.current.add(e.key.toLowerCase());
+        syncWalkInputs();
         s.walkTargetX = null;
         s.pendingClueId = null;
         s.pendingNextDoor = false;
         s.pendingSpecialId = null;
       } else if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') {
-        s.keyRight = true;
+        kbRightKeysRef.current.add(e.key.toLowerCase());
+        syncWalkInputs();
         s.walkTargetX = null;
         s.pendingClueId = null;
         s.pendingNextDoor = false;
@@ -2353,23 +2371,22 @@ export function MidnightTrainGame({
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
-      const s = liveRef.current;
       if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') {
-        s.keyLeft = false;
+        kbLeftKeysRef.current.delete(e.key.toLowerCase());
+        syncWalkInputs();
       } else if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') {
-        s.keyRight = false;
+        kbRightKeysRef.current.delete(e.key.toLowerCase());
+        syncWalkInputs();
       }
     };
 
     const onBlur = () => {
-      liveRef.current.keyLeft = false;
-      liveRef.current.keyRight = false;
+      clearAllWalkInputs();
     };
 
     const onVisibilityChange = () => {
       if (document.hidden) {
-        liveRef.current.keyLeft = false;
-        liveRef.current.keyRight = false;
+        clearAllWalkInputs();
       }
     };
 
@@ -2388,6 +2405,7 @@ export function MidnightTrainGame({
     activeMinigame,
     advanceBeat,
     blurFocusedHudControl,
+    clearAllWalkInputs,
     clearTimers,
     exitConfirmOpen,
     finaleChoiceOpen,
@@ -2405,6 +2423,7 @@ export function MidnightTrainGame({
     showBacklog,
     showManual,
     startClueCutscene,
+    syncWalkInputs,
   ]);
 
   // ---- Main 60 FPS Animation & Rendering Loop ----
@@ -4693,21 +4712,22 @@ export function MidnightTrainGame({
                   type="button"
                   aria-label="向左走"
                   onPointerDown={(e) => {
-                    try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
-                    liveRef.current.keyLeft = true;
+                    try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
+                    touchLeftPointersRef.current.add(e.pointerId);
+                    syncWalkInputs();
                     liveRef.current.walkTargetX = null;
                   }}
-                  onPointerUp={() => {
-                    liveRef.current.keyLeft = false;
+                  onPointerUp={(e) => {
+                    touchLeftPointersRef.current.delete(e.pointerId);
+                    syncWalkInputs();
                   }}
-                  onPointerLeave={() => {
-                    liveRef.current.keyLeft = false;
+                  onPointerCancel={(e) => {
+                    touchLeftPointersRef.current.delete(e.pointerId);
+                    syncWalkInputs();
                   }}
-                  onPointerCancel={() => {
-                    liveRef.current.keyLeft = false;
-                  }}
-                  onLostPointerCapture={() => {
-                    liveRef.current.keyLeft = false;
+                  onLostPointerCapture={(e) => {
+                    touchLeftPointersRef.current.delete(e.pointerId);
+                    syncWalkInputs();
                   }}
                   onContextMenu={(e) => e.preventDefault()}
                   className="px-btn px-btn-icon touch-none select-none !h-10 !w-10 [@media(max-height:540px)_and_(orientation:landscape)]:!h-8 [@media(max-height:540px)_and_(orientation:landscape)]:!w-8"
@@ -4718,21 +4738,22 @@ export function MidnightTrainGame({
                   type="button"
                   aria-label="向右走"
                   onPointerDown={(e) => {
-                    try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
-                    liveRef.current.keyRight = true;
+                    try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
+                    touchRightPointersRef.current.add(e.pointerId);
+                    syncWalkInputs();
                     liveRef.current.walkTargetX = null;
                   }}
-                  onPointerUp={() => {
-                    liveRef.current.keyRight = false;
+                  onPointerUp={(e) => {
+                    touchRightPointersRef.current.delete(e.pointerId);
+                    syncWalkInputs();
                   }}
-                  onPointerLeave={() => {
-                    liveRef.current.keyRight = false;
+                  onPointerCancel={(e) => {
+                    touchRightPointersRef.current.delete(e.pointerId);
+                    syncWalkInputs();
                   }}
-                  onPointerCancel={() => {
-                    liveRef.current.keyRight = false;
-                  }}
-                  onLostPointerCapture={() => {
-                    liveRef.current.keyRight = false;
+                  onLostPointerCapture={(e) => {
+                    touchRightPointersRef.current.delete(e.pointerId);
+                    syncWalkInputs();
                   }}
                   onContextMenu={(e) => e.preventDefault()}
                   className="px-btn px-btn-icon touch-none select-none !h-10 !w-10 [@media(max-height:540px)_and_(orientation:landscape)]:!h-8 [@media(max-height:540px)_and_(orientation:landscape)]:!w-8"
@@ -4850,21 +4871,22 @@ export function MidnightTrainGame({
                 type="button"
                 aria-label="向左走"
                 onPointerDown={(e) => {
-                  try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
-                  liveRef.current.keyLeft = true;
+                  try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
+                  touchLeftPointersRef.current.add(e.pointerId);
+                  syncWalkInputs();
                   liveRef.current.walkTargetX = null;
                 }}
-                onPointerUp={() => {
-                  liveRef.current.keyLeft = false;
+                onPointerUp={(e) => {
+                  touchLeftPointersRef.current.delete(e.pointerId);
+                  syncWalkInputs();
                 }}
-                onPointerLeave={() => {
-                  liveRef.current.keyLeft = false;
+                onPointerCancel={(e) => {
+                  touchLeftPointersRef.current.delete(e.pointerId);
+                  syncWalkInputs();
                 }}
-                onPointerCancel={() => {
-                  liveRef.current.keyLeft = false;
-                }}
-                onLostPointerCapture={() => {
-                  liveRef.current.keyLeft = false;
+                onLostPointerCapture={(e) => {
+                  touchLeftPointersRef.current.delete(e.pointerId);
+                  syncWalkInputs();
                 }}
                 onContextMenu={(e) => e.preventDefault()}
                 className="px-btn px-btn-icon touch-none select-none"
@@ -4875,21 +4897,22 @@ export function MidnightTrainGame({
                 type="button"
                 aria-label="向右走"
                 onPointerDown={(e) => {
-                  try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
-                  liveRef.current.keyRight = true;
+                  try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
+                  touchRightPointersRef.current.add(e.pointerId);
+                  syncWalkInputs();
                   liveRef.current.walkTargetX = null;
                 }}
-                onPointerUp={() => {
-                  liveRef.current.keyRight = false;
+                onPointerUp={(e) => {
+                  touchRightPointersRef.current.delete(e.pointerId);
+                  syncWalkInputs();
                 }}
-                onPointerLeave={() => {
-                  liveRef.current.keyRight = false;
+                onPointerCancel={(e) => {
+                  touchRightPointersRef.current.delete(e.pointerId);
+                  syncWalkInputs();
                 }}
-                onPointerCancel={() => {
-                  liveRef.current.keyRight = false;
-                }}
-                onLostPointerCapture={() => {
-                  liveRef.current.keyRight = false;
+                onLostPointerCapture={(e) => {
+                  touchRightPointersRef.current.delete(e.pointerId);
+                  syncWalkInputs();
                 }}
                 onContextMenu={(e) => e.preventDefault()}
                 className="px-btn px-btn-icon touch-none select-none"

@@ -451,6 +451,19 @@ export function TownPassportModal({
     setLoopVersion((v) => v + 1);
   }, []);
 
+  const clearToastTimers = useCallback(() => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = null;
+    }
+    if (actionToastTimerRef.current !== null) {
+      window.clearTimeout(actionToastTimerRef.current);
+      actionToastTimerRef.current = null;
+    }
+    setEquipToast(null);
+    setActionToast(null);
+  }, []);
+
   const flashActionToast = useCallback((text: string, tone: 'gold' | 'warn' = 'gold') => {
     setActionToast({ text, tone });
     if (actionToastTimerRef.current !== null) {
@@ -465,6 +478,7 @@ export function TownPassportModal({
   // Recompute live data whenever the Passport opens or storage updates
   useEffect(() => {
     if (!open) {
+      clearToastTimers();
       setSelectedLoreId(null);
       setReplayCameo(null);
       setMemoryFriendId(null);
@@ -478,6 +492,7 @@ export function TownPassportModal({
       setBondVersion((v) => v + 1);
     };
     const handleSaveSlotChanged = () => {
+      clearToastTimers();
       setSelectedLoreId(null);
       setSelectedFriendId(null);
       setMemoryFriendId(null);
@@ -519,7 +534,7 @@ export function TownPassportModal({
       window.removeEventListener(SIDE_QUESTS_CHANGED_EVENT, handleRefresh);
       window.removeEventListener(WORLD_LORE_CHANGED_EVENT, handleRefresh);
     };
-  }, [open, refreshProfile]);
+  }, [open, refreshProfile, clearToastTimers]);
 
   // Fullscreen-first ESC key dismissal (only close when topmost visible dialog)
   useEffect(() => {
@@ -559,14 +574,9 @@ export function TownPassportModal({
   // Cleanup toast timers
   useEffect(() => {
     return () => {
-      if (toastTimerRef.current !== null) {
-        window.clearTimeout(toastTimerRef.current);
-      }
-      if (actionToastTimerRef.current !== null) {
-        window.clearTimeout(actionToastTimerRef.current);
-      }
+      clearToastTimers();
     };
-  }, []);
+  }, [clearToastTimers]);
 
   // Subscribe to OS prefers-reduced-motion preference (with Safari addListener fallback)
   useEffect(() => {
@@ -730,7 +740,7 @@ export function TownPassportModal({
       rafId = 0;
       if (!mounted || document.hidden || pausedByOcclusion) return;
       if (canvas.width <= 0 || canvas.height <= 0) return;
-      const elapsed = now - startedAt;
+      const elapsed = Math.max(0, now - startedAt);
       const progress = Math.min(1, elapsed / animDurationMs);
       const pulsePhase = elapsed / 520;
 

@@ -103,13 +103,21 @@ const UNSAFE_STATIC_UPLOAD_EXTS = new Set([
   '.svg',
 ]);
 const DANGEROUS_SVG_RE =
-  /<(?:script|foreignobject|iframe|embed|object|animate|set|handler|use)\b|<!entity\b|<\?xml-stylesheet\b|\bon\w+\s*=|(?:javascript|vbscript)\s*:|data\s*:\s*(?:text\/html|image\/svg\+xml|application\/xhtml\+xml|text\/xml|application\/xml)|&#/i;
+  /<(?:[a-z0-9_.-]+:)?(?:script|foreignobject|iframe|embed|object|animate|animatemotion|animatetransform|set|handler|use|feimage|a)\b|<!(?:entity|doctype)\b|<\?xml-stylesheet\b|encoding\s*=(?!\s*["']?utf-8(?=["'\s?>]|$))|\bon\w+\s*=|(?:javascript|vbscript)\s*:|data\s*:\s*(?:text\/html|image\/svg\+xml|application\/xhtml\+xml|text\/xml|application\/xml)|&#/i;
 
 function isSafeStaticUpload(filePath, ext) {
   if (!UNSAFE_STATIC_UPLOAD_EXTS.has(ext)) return true;
   if (ext !== '.svg') return false;
   try {
-    const content = fs.readFileSync(filePath, 'utf8');
+    const buf = fs.readFileSync(filePath);
+    if (
+      buf.includes(0) ||
+      (buf.length >= 2 &&
+        ((buf[0] === 0xff && buf[1] === 0xfe) || (buf[0] === 0xfe && buf[1] === 0xff)))
+    ) {
+      return false;
+    }
+    const content = buf.toString('utf8');
     return !DANGEROUS_SVG_RE.test(content);
   } catch {
     return false;
@@ -427,6 +435,7 @@ function buildStaticDataFromContent() {
     .filter((f) => f.toLowerCase().endsWith('.md'))
     .sort((a, b) => a.localeCompare(b, 'zh-Hans-CN'));
 
+  const MAX_STATIC_NOTE_ID = 2147483647;
   const parsedEntries = [];
   for (const file of mdFiles) {
     const fullPath = path.join(CONTENT_NOTES_DIR, file);
@@ -441,12 +450,20 @@ function buildStaticDataFromContent() {
     const { meta: fm, body } = parseFrontmatter(raw);
     const numPrefix = file.match(/^(\d+)-/);
     const fmId =
-      typeof fm.id === 'number' && Number.isInteger(fm.id) && fm.id > 0 ? fm.id : null;
+      typeof fm.id === 'number' &&
+      Number.isSafeInteger(fm.id) &&
+      fm.id > 0 &&
+      fm.id <= MAX_STATIC_NOTE_ID
+        ? fm.id
+        : null;
     const prefixId = numPrefix ? Number(numPrefix[1]) : null;
     const explicitId =
       fmId !== null
         ? fmId
-        : prefixId !== null && Number.isInteger(prefixId) && prefixId > 0
+        : prefixId !== null &&
+            Number.isSafeInteger(prefixId) &&
+            prefixId > 0 &&
+            prefixId <= MAX_STATIC_NOTE_ID
           ? prefixId
           : null;
     parsedEntries.push({ file, stat, fm, body: body.trim(), explicitId });
@@ -458,7 +475,7 @@ function buildStaticDataFromContent() {
   const noteTitleById = new Map();
   const resolvedEntries = parsedEntries.map((entry) => {
     let id = entry.explicitId;
-    if (!Number.isInteger(id) || id <= 0 || usedIds.has(id)) {
+    if (!Number.isSafeInteger(id) || id <= 0 || id > MAX_STATIC_NOTE_ID || usedIds.has(id)) {
       while (usedIds.has(nextNoteId)) nextNoteId += 1;
       id = nextNoteId++;
     }

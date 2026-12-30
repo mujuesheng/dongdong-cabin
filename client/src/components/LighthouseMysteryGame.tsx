@@ -507,6 +507,24 @@ export function LighthouseMysteryGame({
   const liveRef = useRef<LiveLighthouseState>(
     createFloorLiveState(getLighthouseFloor('watchroom'), 'left')
   );
+  const kbLeftKeysRef = useRef<Set<string>>(new Set());
+  const kbRightKeysRef = useRef<Set<string>>(new Set());
+  const touchLeftPointersRef = useRef<Set<number>>(new Set());
+  const touchRightPointersRef = useRef<Set<number>>(new Set());
+  const syncWalkInputs = useCallback(() => {
+    liveRef.current.keyLeft =
+      kbLeftKeysRef.current.size > 0 || touchLeftPointersRef.current.size > 0;
+    liveRef.current.keyRight =
+      kbRightKeysRef.current.size > 0 || touchRightPointersRef.current.size > 0;
+  }, []);
+  const clearAllWalkInputs = useCallback(() => {
+    kbLeftKeysRef.current.clear();
+    kbRightKeysRef.current.clear();
+    touchLeftPointersRef.current.clear();
+    touchRightPointersRef.current.clear();
+    liveRef.current.keyLeft = false;
+    liveRef.current.keyRight = false;
+  }, []);
   const toastCounterRef = useRef(0);
   const toastTimerRef = useRef<number | null>(null);
   const finaleTimerRef = useRef<number | null>(null);
@@ -898,6 +916,7 @@ export function LighthouseMysteryGame({
 
   const handleConfirmReturnToLobby = useCallback(() => {
     clearTimers();
+    clearAllWalkInputs();
     horrorAudio.stopAll();
     cancelCinematicShot(liveRef.current.cinematicCam);
     liveRef.current.symphonyAnimating = false;
@@ -912,7 +931,7 @@ export function LighthouseMysteryGame({
     setActiveMinigame(null);
     setActiveDeathId(null);
     setPhase('lobby');
-  }, [clearTimers]);
+  }, [clearAllWalkInputs, clearTimers]);
 
   onSaveSlotChangedRef.current = () => {
     horrorAudio.stopAll();
@@ -1062,6 +1081,7 @@ export function LighthouseMysteryGame({
   const startExploration = useCallback(
     (resetSessionProgress = false) => {
       clearTimers();
+      clearAllWalkInputs();
       cancelCinematicShot(liveRef.current.cinematicCam);
       liveRef.current.horrorIntensity = 0;
       liveRef.current.symphonyAnimating = false;
@@ -1129,7 +1149,7 @@ export function LighthouseMysteryGame({
       setPhase('playing');
       enterFloor(targetFloor, 'left', forceIntro, skipIntro);
     },
-    [backlog.clearEntries, clearTimers, enterFloor]
+    [backlog.clearEntries, clearAllWalkInputs, clearTimers, enterFloor]
   );
 
   // ---- Complete the Act 5 Vindication Finale ----
@@ -1570,8 +1590,7 @@ export function LighthouseMysteryGame({
       s.pendingStairs = null;
       s.pendingLever = null;
       s.pendingTabooTrap = null;
-      s.keyLeft = false;
-      s.keyRight = false;
+      clearAllWalkInputs();
       s.playerWalking = false;
 
       if (trapId === 'lighthouse_sea_hatch') {
@@ -1638,7 +1657,7 @@ export function LighthouseMysteryGame({
         }
       }
     },
-    [backlog.pushEntry, muted, pushToast]
+    [backlog.pushEntry, clearAllWalkInputs, muted, pushToast]
   );
 
   const hasCachedExternalDialog = useCallback(() => {
@@ -2082,9 +2101,8 @@ export function LighthouseMysteryGame({
     ) {
       return;
     }
-    liveRef.current.keyLeft = false;
-    liveRef.current.keyRight = false;
-  }, [showNotebook, showBacklog, exitConfirmOpen, mobileMenuOpen, activeMinigame, activeDeathId]);
+    clearAllWalkInputs();
+  }, [showNotebook, showBacklog, exitConfirmOpen, mobileMenuOpen, activeMinigame, activeDeathId, clearAllWalkInputs]);
 
   const blurFocusedHudControl = useCallback((): boolean => {
     const active = document.activeElement as HTMLElement | null;
@@ -2110,8 +2128,7 @@ export function LighthouseMysteryGame({
   useEffect(() => {
     return subscribeVisibleDialogs(() => {
       if (hasCachedExternalDialog()) {
-        liveRef.current.keyLeft = false;
-        liveRef.current.keyRight = false;
+        clearAllWalkInputs();
         return;
       }
       if (
@@ -2129,7 +2146,7 @@ export function LighthouseMysteryGame({
         }
       }
     });
-  }, [hasCachedExternalDialog, launchClockworkPost, launchFinaleCutscene]);
+  }, [clearAllWalkInputs, hasCachedExternalDialog, launchClockworkPost, launchFinaleCutscene]);
 
   // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / Tab / H / L / Esc) ----
   useEffect(() => {
@@ -2188,8 +2205,7 @@ export function LighthouseMysteryGame({
         }
         if (phaseRef.current === 'playing') {
           e.preventDefault();
-          liveRef.current.keyLeft = false;
-          liveRef.current.keyRight = false;
+          clearAllWalkInputs();
           setExitConfirmOpen(true);
           return;
         }
@@ -2297,7 +2313,8 @@ export function LighthouseMysteryGame({
 
       if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') {
         blurFocusedHudControl();
-        s.keyLeft = true;
+        kbLeftKeysRef.current.add(e.key.toLowerCase());
+        syncWalkInputs();
         s.walkTargetX = null;
         s.pendingClueId = null;
         s.pendingPrism = false;
@@ -2307,7 +2324,8 @@ export function LighthouseMysteryGame({
         s.pendingTabooTrap = null;
       } else if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') {
         blurFocusedHudControl();
-        s.keyRight = true;
+        kbRightKeysRef.current.add(e.key.toLowerCase());
+        syncWalkInputs();
         s.walkTargetX = null;
         s.pendingClueId = null;
         s.pendingPrism = false;
@@ -2379,23 +2397,22 @@ export function LighthouseMysteryGame({
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
-      const s = liveRef.current;
       if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') {
-        s.keyLeft = false;
+        kbLeftKeysRef.current.delete(e.key.toLowerCase());
+        syncWalkInputs();
       } else if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') {
-        s.keyRight = false;
+        kbRightKeysRef.current.delete(e.key.toLowerCase());
+        syncWalkInputs();
       }
     };
 
     const onBlur = () => {
-      liveRef.current.keyLeft = false;
-      liveRef.current.keyRight = false;
+      clearAllWalkInputs();
     };
 
     const onVisibilityChange = () => {
       if (document.hidden) {
-        liveRef.current.keyLeft = false;
-        liveRef.current.keyRight = false;
+        clearAllWalkInputs();
       }
     };
 
@@ -2412,6 +2429,7 @@ export function LighthouseMysteryGame({
   }, [
     advanceBeat,
     blurFocusedHudControl,
+    clearAllWalkInputs,
     clearTimers,
     exitConfirmOpen,
     handleClimbStairs,
@@ -2424,6 +2442,7 @@ export function LighthouseMysteryGame({
     showNotebook,
     startClueCutscene,
     startPrismInteraction,
+    syncWalkInputs,
   ]);
 
   // ---- Main 60 FPS Animation & Rendering Loop ----
@@ -4417,21 +4436,22 @@ export function LighthouseMysteryGame({
                 type="button"
                 aria-label="向左走"
                 onPointerDown={(e) => {
-                  try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
-                  liveRef.current.keyLeft = true;
+                  try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
+                  touchLeftPointersRef.current.add(e.pointerId);
+                  syncWalkInputs();
                   liveRef.current.walkTargetX = null;
                 }}
-                onPointerUp={() => {
-                  liveRef.current.keyLeft = false;
+                onPointerUp={(e) => {
+                  touchLeftPointersRef.current.delete(e.pointerId);
+                  syncWalkInputs();
                 }}
-                onPointerLeave={() => {
-                  liveRef.current.keyLeft = false;
+                onPointerCancel={(e) => {
+                  touchLeftPointersRef.current.delete(e.pointerId);
+                  syncWalkInputs();
                 }}
-                onPointerCancel={() => {
-                  liveRef.current.keyLeft = false;
-                }}
-                onLostPointerCapture={() => {
-                  liveRef.current.keyLeft = false;
+                onLostPointerCapture={(e) => {
+                  touchLeftPointersRef.current.delete(e.pointerId);
+                  syncWalkInputs();
                 }}
                 onContextMenu={(e) => e.preventDefault()}
                 className="px-btn px-btn-icon shrink-0 touch-none select-none"
@@ -4442,21 +4462,22 @@ export function LighthouseMysteryGame({
                 type="button"
                 aria-label="向右走"
                 onPointerDown={(e) => {
-                  try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
-                  liveRef.current.keyRight = true;
+                  try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
+                  touchRightPointersRef.current.add(e.pointerId);
+                  syncWalkInputs();
                   liveRef.current.walkTargetX = null;
                 }}
-                onPointerUp={() => {
-                  liveRef.current.keyRight = false;
+                onPointerUp={(e) => {
+                  touchRightPointersRef.current.delete(e.pointerId);
+                  syncWalkInputs();
                 }}
-                onPointerLeave={() => {
-                  liveRef.current.keyRight = false;
+                onPointerCancel={(e) => {
+                  touchRightPointersRef.current.delete(e.pointerId);
+                  syncWalkInputs();
                 }}
-                onPointerCancel={() => {
-                  liveRef.current.keyRight = false;
-                }}
-                onLostPointerCapture={() => {
-                  liveRef.current.keyRight = false;
+                onLostPointerCapture={(e) => {
+                  touchRightPointersRef.current.delete(e.pointerId);
+                  syncWalkInputs();
                 }}
                 onContextMenu={(e) => e.preventDefault()}
                 className="px-btn px-btn-icon shrink-0 touch-none select-none"
@@ -4908,21 +4929,22 @@ export function LighthouseMysteryGame({
                     type="button"
                     aria-label="向左走"
                     onPointerDown={(e) => {
-                      try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
-                      liveRef.current.keyLeft = true;
+                      try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
+                      touchLeftPointersRef.current.add(e.pointerId);
+                      syncWalkInputs();
                       liveRef.current.walkTargetX = null;
                     }}
-                    onPointerUp={() => {
-                      liveRef.current.keyLeft = false;
+                    onPointerUp={(e) => {
+                      touchLeftPointersRef.current.delete(e.pointerId);
+                      syncWalkInputs();
                     }}
-                    onPointerLeave={() => {
-                      liveRef.current.keyLeft = false;
+                    onPointerCancel={(e) => {
+                      touchLeftPointersRef.current.delete(e.pointerId);
+                      syncWalkInputs();
                     }}
-                    onPointerCancel={() => {
-                      liveRef.current.keyLeft = false;
-                    }}
-                    onLostPointerCapture={() => {
-                      liveRef.current.keyLeft = false;
+                    onLostPointerCapture={(e) => {
+                      touchLeftPointersRef.current.delete(e.pointerId);
+                      syncWalkInputs();
                     }}
                     onContextMenu={(e) => e.preventDefault()}
                     className="px-btn px-btn-icon touch-none select-none !h-10 !w-10 [@media(max-height:540px)_and_(orientation:landscape)]:!h-8 [@media(max-height:540px)_and_(orientation:landscape)]:!w-8"
@@ -4933,21 +4955,22 @@ export function LighthouseMysteryGame({
                     type="button"
                     aria-label="向右走"
                     onPointerDown={(e) => {
-                      try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
-                      liveRef.current.keyRight = true;
+                      try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
+                      touchRightPointersRef.current.add(e.pointerId);
+                      syncWalkInputs();
                       liveRef.current.walkTargetX = null;
                     }}
-                    onPointerUp={() => {
-                      liveRef.current.keyRight = false;
+                    onPointerUp={(e) => {
+                      touchRightPointersRef.current.delete(e.pointerId);
+                      syncWalkInputs();
                     }}
-                    onPointerLeave={() => {
-                      liveRef.current.keyRight = false;
+                    onPointerCancel={(e) => {
+                      touchRightPointersRef.current.delete(e.pointerId);
+                      syncWalkInputs();
                     }}
-                    onPointerCancel={() => {
-                      liveRef.current.keyRight = false;
-                    }}
-                    onLostPointerCapture={() => {
-                      liveRef.current.keyRight = false;
+                    onLostPointerCapture={(e) => {
+                      touchRightPointersRef.current.delete(e.pointerId);
+                      syncWalkInputs();
                     }}
                     onContextMenu={(e) => e.preventDefault()}
                     className="px-btn px-btn-icon touch-none select-none !h-10 !w-10 [@media(max-height:540px)_and_(orientation:landscape)]:!h-8 [@media(max-height:540px)_and_(orientation:landscape)]:!w-8"

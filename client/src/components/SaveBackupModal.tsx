@@ -479,6 +479,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
   isOpenRef.current = open;
   const syncVerifySeqRef = useRef<number>(0);
   const syncExportSeqRef = useRef<number>(0);
+  const copySeqRef = useRef<number>(0);
   const syncGeneratingRef = useRef<boolean>(false);
   const copyTimerRef = useRef<number | null>(null);
   const syncCopyTimerRef = useRef<number | null>(null);
@@ -529,6 +530,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
       fileReadSeqRef.current += 1;
       syncVerifySeqRef.current += 1;
       syncExportSeqRef.current += 1;
+      copySeqRef.current += 1;
       syncGeneratingRef.current = false;
       clearTransientTimers();
       setSyncGenerating(false);
@@ -556,6 +558,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
       fileReadSeqRef.current += 1;
       syncVerifySeqRef.current += 1;
       syncExportSeqRef.current += 1;
+      copySeqRef.current += 1;
       syncGeneratingRef.current = false;
       clearTransientTimers();
       setSyncGenerating(false);
@@ -679,15 +682,17 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
   }, [open, onClose, pendingJsonImport, confirmSyncRestore]);
 
   useEffect(() => {
+    isOpenRef.current = open;
     return () => {
       isOpenRef.current = false;
       fileReadSeqRef.current += 1;
       syncVerifySeqRef.current += 1;
       syncExportSeqRef.current += 1;
+      copySeqRef.current += 1;
       syncGeneratingRef.current = false;
       clearTransientTimers();
     };
-  }, [clearTransientTimers]);
+  }, [open, clearTransientTimers]);
 
   const visibleInventoryEntries = useMemo(
     () =>
@@ -771,12 +776,13 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
   }, []);
 
   const handleCopyJson = useCallback(async () => {
+    const seq = ++copySeqRef.current;
     const latest = scanLocalStorageSaves();
     setEntries(latest);
     const jsonText = buildSaveBackupEnvelope(toEntryRecord(latest));
 
     const copied = await copyTextToClipboard(jsonText);
-    if (!isOpenRef.current) return;
+    if (!isOpenRef.current || seq !== copySeqRef.current) return;
 
     if (copied) {
       soundEngine.playClick();
@@ -832,8 +838,9 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
 
   const handleCopyExistingSyncCode = useCallback(async () => {
     if (!syncExport) return;
+    const seq = ++copySeqRef.current;
     const copied = await copyTextToClipboard(syncExport.code);
-    if (!isOpenRef.current) return;
+    if (!isOpenRef.current || seq !== copySeqRef.current) return;
     if (copied) {
       soundEngine.playClick();
       setSyncCopiedBadge(true);

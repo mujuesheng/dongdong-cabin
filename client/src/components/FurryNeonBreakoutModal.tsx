@@ -1640,6 +1640,7 @@ export function FurryNeonBreakoutModal({
     let lastTime = performance.now();
     let pausedFrameDrawn = false;
     let disposed = false;
+    let inTick = false;
 
     const stopLoop = () => {
       if (rafId !== 0) {
@@ -3181,35 +3182,39 @@ export function FurryNeonBreakoutModal({
     const tick = (now: number) => {
       rafId = 0;
       if (disposed || document.hidden) return;
+      inTick = true;
+      try {
+        const s = stateRef.current;
+        if (s.phase === 'paused') {
+          lastTime = now;
+          if (pausedFrameDrawn) return;
+          pausedFrameDrawn = true;
+          renderScene(now);
+          return;
+        }
 
-      const s = stateRef.current;
-      if (s.phase === 'paused') {
+        pausedFrameDrawn = false;
+        const dt = Math.min(0.035, Math.max(0, (now - lastTime) / 1000));
         lastTime = now;
-        if (pausedFrameDrawn) return;
-        pausedFrameDrawn = true;
+
+        if (dt > 0) stepSimulation(dt);
         renderScene(now);
-        return;
-      }
 
-      pausedFrameDrawn = false;
-      const dt = Math.min(0.035, Math.max(0, (now - lastTime) / 1000));
-      lastTime = now;
+        if (!document.hidden && now - s.lastHudSyncAt > 100) {
+          s.lastHudSyncAt = now;
+          syncHudNow();
+        }
 
-      if (dt > 0) stepSimulation(dt);
-      renderScene(now);
-
-      if (!document.hidden && now - s.lastHudSyncAt > 100) {
-        s.lastHudSyncAt = now;
-        syncHudNow();
-      }
-
-      if (!disposed && !document.hidden) {
-        rafId = window.requestAnimationFrame(tick);
+        if (!disposed && !document.hidden && stateRef.current.phase !== 'paused' && rafId === 0) {
+          rafId = window.requestAnimationFrame(tick);
+        }
+      } finally {
+        inTick = false;
       }
     };
 
     const startLoop = () => {
-      if (disposed || document.hidden) return;
+      if (disposed || inTick || document.hidden) return;
       if (stateRef.current.phase === 'paused') {
         pausedFrameDrawn = false;
       }

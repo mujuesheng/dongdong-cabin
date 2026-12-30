@@ -1718,6 +1718,20 @@ export function FurryPixelRacerModal({
   const occludedRef = useRef<boolean>(false);
   const engineRef = useRef<EngineState>(createInitialEngine('sunset'));
   const inputRef = useRef<InputState>({ left: false, right: false, up: false, down: false, nitro: false });
+  const kbInputSetsRef = useRef<Record<keyof InputState, Set<string>>>({
+    left: new Set(),
+    right: new Set(),
+    up: new Set(),
+    down: new Set(),
+    nitro: new Set(),
+  });
+  const touchInputSetsRef = useRef<Record<keyof InputState, Set<number>>>({
+    left: new Set(),
+    right: new Set(),
+    up: new Set(),
+    down: new Set(),
+    nitro: new Set(),
+  });
   const characterRef = useRef<CharacterConfig>(character);
   const autoCruiseRef = useRef<boolean>(true);
   const sfxRef = useRef<boolean>(true);
@@ -1828,6 +1842,20 @@ export function FurryPixelRacerModal({
     });
   }, []);
 
+  const syncInputAction = useCallback((action: keyof InputState) => {
+    inputRef.current[action] =
+      kbInputSetsRef.current[action].size > 0 || touchInputSetsRef.current[action].size > 0;
+  }, []);
+
+  const clearAllInputs = useCallback(() => {
+    const actions: Array<keyof InputState> = ['left', 'right', 'up', 'down', 'nitro'];
+    for (const action of actions) {
+      kbInputSetsRef.current[action].clear();
+      touchInputSetsRef.current[action].clear();
+      inputRef.current[action] = false;
+    }
+  }, []);
+
   const startRace = useCallback(
     (trackOverride?: TrackId) => {
       const targetTrack = trackOverride ?? engineRef.current.trackId;
@@ -1837,29 +1865,29 @@ export function FurryPixelRacerModal({
       fresh.countdownLastBeep = 4;
       fresh.lastCallout = `${TRACK_CONFIGS[targetTrack].name} 发车倒计时！`;
       engineRef.current = fresh;
-      inputRef.current = { left: false, right: false, up: false, down: false, nitro: false };
+      clearAllInputs();
       if (sfxRef.current) soundEngine.playClick();
       syncHudFromEngine();
     },
-    [syncHudFromEngine]
+    [clearAllInputs, syncHudFromEngine]
   );
 
   const selectTrack = useCallback(
     (trackId: TrackId) => {
       const fresh = createInitialEngine(trackId);
       engineRef.current = fresh;
-      inputRef.current = { left: false, right: false, up: false, down: false, nitro: false };
+      clearAllInputs();
       if (sfxRef.current) soundEngine.playClick();
       syncHudFromEngine();
     },
-    [syncHudFromEngine]
+    [clearAllInputs, syncHudFromEngine]
   );
 
   const togglePause = useCallback(() => {
     const eng = engineRef.current;
     if (eng.phase === 'playing' || eng.phase === 'countdown') {
       eng.phase = 'paused';
-      inputRef.current = { left: false, right: false, up: false, down: false, nitro: false };
+      clearAllInputs();
       const isTouchOrNarrow =
         typeof window !== 'undefined' &&
         (window.innerWidth < 768 || Boolean(window.matchMedia?.('(pointer: coarse)').matches));
@@ -1878,19 +1906,19 @@ export function FurryPixelRacerModal({
       if (sfxRef.current) soundEngine.playClick();
       syncHudFromEngine();
     }
-  }, [syncHudFromEngine]);
+  }, [clearAllInputs, syncHudFromEngine]);
 
   const pauseIfPlaying = useCallback(() => {
     const eng = engineRef.current;
     if (eng.phase !== 'playing' && eng.phase !== 'countdown') return;
     eng.phase = 'paused';
-    inputRef.current = { left: false, right: false, up: false, down: false, nitro: false };
+    clearAllInputs();
     const isTouchOrNarrow =
       typeof window !== 'undefined' &&
       (window.innerWidth < 768 || Boolean(window.matchMedia?.('(pointer: coarse)').matches));
     eng.lastCallout = isTouchOrNarrow ? '已暂停比赛，点击按钮继续' : '已暂停比赛，按 P 或点击继续';
     syncHudFromEngine();
-  }, [syncHudFromEngine]);
+  }, [clearAllInputs, syncHudFromEngine]);
 
   useVisibilityPause(pauseIfPlaying, open, { includeBlur: true });
 
@@ -1943,7 +1971,7 @@ export function FurryPixelRacerModal({
     eng.endedAtPerfMs = performance.now();
     eng.nitroActive = false;
     eng.finishCelebrationTimer = 3.0;
-    inputRef.current = { left: false, right: false, up: false, down: false, nitro: false };
+    clearAllInputs();
 
     // Determine rank S / A / B / C
     let rank: RaceRank = 'C';
@@ -2049,7 +2077,7 @@ export function FurryPixelRacerModal({
     eng.finishFireworkAccum = 0.65;
     if (sfxRef.current) soundEngine.playSecretUnlock();
     syncHudFromEngine();
-  }, [spawnVfx, syncHudFromEngine]);
+  }, [clearAllInputs, spawnVfx, syncHudFromEngine]);
 
   // Reset wallet & engine cleanly when modal opens
   useEffect(() => {
@@ -2058,9 +2086,9 @@ export function FurryPixelRacerModal({
     setBestRecords(loadRacerBest());
     const fresh = createInitialEngine(engineRef.current.trackId);
     engineRef.current = fresh;
-    inputRef.current = { left: false, right: false, up: false, down: false, nitro: false };
+    clearAllInputs();
     syncHudFromEngine();
-  }, [open, syncHudFromEngine]);
+  }, [clearAllInputs, open, syncHudFromEngine]);
 
   // Reload wallet & best records and reset trackId/race unconditionally on save-slot switch (even when closed)
   useEffect(() => {
@@ -2070,14 +2098,14 @@ export function FurryPixelRacerModal({
       const fresh = createInitialEngine('sunset');
       fresh.lastCallout = '已切换存档槽位，赛道纪录与账本已刷新！';
       engineRef.current = fresh;
-      inputRef.current = { left: false, right: false, up: false, down: false, nitro: false };
+      clearAllInputs();
       syncHudFromEngine();
     };
     window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
     return () => {
       window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
     };
-  }, [syncHudFromEngine]);
+  }, [clearAllInputs, syncHudFromEngine]);
 
   // Keyboard Listeners (A/D, Arrows, W/S, Space/Shift Nitro, P pause, Esc close)
   useEffect(() => {
@@ -2170,28 +2198,34 @@ export function FurryPixelRacerModal({
       }
 
       const k = e.key;
+      const keyToken = e.code || k.toLowerCase();
       if ((k === ' ' || k === 'Enter') && (eng.phase === 'playing' || eng.phase === 'countdown')) {
         e.preventDefault();
         (document.activeElement as HTMLElement | null)?.blur?.();
         if (k === ' ') {
-          inputRef.current.nitro = true;
+          kbInputSetsRef.current.nitro.add(keyToken);
+          syncInputAction('nitro');
         }
         return;
       }
 
-      if (k === 'ArrowLeft' || k === 'a' || k === 'A') {
+      if (k === 'ArrowLeft' || k === 'a' || k === 'A' || e.code === 'ArrowLeft' || e.code === 'KeyA') {
         e.preventDefault();
-        inputRef.current.left = true;
-      } else if (k === 'ArrowRight' || k === 'd' || k === 'D') {
+        kbInputSetsRef.current.left.add(keyToken);
+        syncInputAction('left');
+      } else if (k === 'ArrowRight' || k === 'd' || k === 'D' || e.code === 'ArrowRight' || e.code === 'KeyD') {
         e.preventDefault();
-        inputRef.current.right = true;
-      } else if (k === 'ArrowUp' || k === 'w' || k === 'W') {
+        kbInputSetsRef.current.right.add(keyToken);
+        syncInputAction('right');
+      } else if (k === 'ArrowUp' || k === 'w' || k === 'W' || e.code === 'ArrowUp' || e.code === 'KeyW') {
         e.preventDefault();
-        inputRef.current.up = true;
-      } else if (k === 'ArrowDown' || k === 's' || k === 'S') {
+        kbInputSetsRef.current.up.add(keyToken);
+        syncInputAction('up');
+      } else if (k === 'ArrowDown' || k === 's' || k === 'S' || e.code === 'ArrowDown' || e.code === 'KeyS') {
         e.preventDefault();
-        inputRef.current.down = true;
-      } else if (k === ' ' || k === 'Shift') {
+        kbInputSetsRef.current.down.add(keyToken);
+        syncInputAction('down');
+      } else if (k === ' ' || k === 'Shift' || e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
         if (
           k === ' ' &&
           Boolean(
@@ -2203,27 +2237,34 @@ export function FurryPixelRacerModal({
           return;
         }
         e.preventDefault();
-        inputRef.current.nitro = true;
+        kbInputSetsRef.current.nitro.add(keyToken);
+        syncInputAction('nitro');
       }
     };
 
     const handleKeyUp = (e: KeyboardEvent) => {
       const k = e.key;
-      if (k === 'ArrowLeft' || k === 'a' || k === 'A') {
-        inputRef.current.left = false;
-      } else if (k === 'ArrowRight' || k === 'd' || k === 'D') {
-        inputRef.current.right = false;
-      } else if (k === 'ArrowUp' || k === 'w' || k === 'W') {
-        inputRef.current.up = false;
-      } else if (k === 'ArrowDown' || k === 's' || k === 'S') {
-        inputRef.current.down = false;
-      } else if (k === ' ' || k === 'Shift') {
-        inputRef.current.nitro = false;
+      const keyToken = e.code || k.toLowerCase();
+      if (k === 'ArrowLeft' || k === 'a' || k === 'A' || e.code === 'ArrowLeft' || e.code === 'KeyA') {
+        kbInputSetsRef.current.left.delete(keyToken);
+        syncInputAction('left');
+      } else if (k === 'ArrowRight' || k === 'd' || k === 'D' || e.code === 'ArrowRight' || e.code === 'KeyD') {
+        kbInputSetsRef.current.right.delete(keyToken);
+        syncInputAction('right');
+      } else if (k === 'ArrowUp' || k === 'w' || k === 'W' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+        kbInputSetsRef.current.up.delete(keyToken);
+        syncInputAction('up');
+      } else if (k === 'ArrowDown' || k === 's' || k === 'S' || e.code === 'ArrowDown' || e.code === 'KeyS') {
+        kbInputSetsRef.current.down.delete(keyToken);
+        syncInputAction('down');
+      } else if (k === ' ' || k === 'Shift' || e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+        kbInputSetsRef.current.nitro.delete(keyToken);
+        syncInputAction('nitro');
       }
     };
 
     const handleBlur = () => {
-      inputRef.current = { left: false, right: false, up: false, down: false, nitro: false };
+      clearAllInputs();
     };
 
     window.addEventListener('keydown', handleKeyDown);
@@ -2231,11 +2272,12 @@ export function FurryPixelRacerModal({
     window.addEventListener('blur', handleBlur);
 
     return () => {
+      clearAllInputs();
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
       window.removeEventListener('blur', handleBlur);
     };
-  }, [onClose, open, startRace, togglePause]);
+  }, [clearAllInputs, onClose, open, startRace, syncInputAction, togglePause]);
 
   // Main 60fps OutRun Pseudo-3D Loop
   useEffect(() => {
@@ -3072,20 +3114,24 @@ export function FurryPixelRacerModal({
     onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {
       e.preventDefault();
       try {
-        e.currentTarget.setPointerCapture(e.pointerId);
+        e.currentTarget.setPointerCapture?.(e.pointerId);
       } catch {
         // Ignore pointer capture errors on synthetic/unsupported pointers
       }
-      inputRef.current[key] = true;
+      touchInputSetsRef.current[key].add(e.pointerId);
+      syncInputAction(key);
     },
-    onPointerUp: () => {
-      inputRef.current[key] = false;
+    onPointerUp: (e: React.PointerEvent<HTMLButtonElement>) => {
+      touchInputSetsRef.current[key].delete(e.pointerId);
+      syncInputAction(key);
     },
-    onPointerCancel: () => {
-      inputRef.current[key] = false;
+    onPointerCancel: (e: React.PointerEvent<HTMLButtonElement>) => {
+      touchInputSetsRef.current[key].delete(e.pointerId);
+      syncInputAction(key);
     },
-    onLostPointerCapture: () => {
-      inputRef.current[key] = false;
+    onLostPointerCapture: (e: React.PointerEvent<HTMLButtonElement>) => {
+      touchInputSetsRef.current[key].delete(e.pointerId);
+      syncInputAction(key);
     },
   });
 

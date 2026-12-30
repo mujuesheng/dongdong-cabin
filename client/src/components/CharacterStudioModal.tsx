@@ -670,7 +670,13 @@ export function CharacterStudioModal({
 
   // Sync active tab only on closed -> open transition so changing species never kicks back to 'pet'
   useEffect(() => {
-    if (open && !wasOpenRef.current) {
+    if (!open) {
+      if (exportResetTimerRef.current !== null) {
+        window.clearTimeout(exportResetTimerRef.current);
+        exportResetTimerRef.current = null;
+      }
+      setExportJustDone(false);
+    } else if (!wasOpenRef.current) {
       setTab(initialTab);
       setWardrobeSlots(loadWardrobeSlots());
     }
@@ -680,6 +686,11 @@ export function CharacterStudioModal({
   // Reload saved wardrobe slots and reset transient UI state on save-slot switches
   useEffect(() => {
     const handleSaveSlotChanged = () => {
+      if (exportResetTimerRef.current !== null) {
+        window.clearTimeout(exportResetTimerRef.current);
+        exportResetTimerRef.current = null;
+      }
+      setExportJustDone(false);
       setWardrobeSlots(loadWardrobeSlots());
       setLastLoadedSlot(null);
       setLastInspirationNote(null);
@@ -762,6 +773,7 @@ export function CharacterStudioModal({
     return () => {
       if (exportResetTimerRef.current !== null) {
         window.clearTimeout(exportResetTimerRef.current);
+        exportResetTimerRef.current = null;
       }
     };
   }, []);
@@ -1066,6 +1078,7 @@ export function CharacterStudioModal({
       window.clearTimeout(exportResetTimerRef.current);
     }
     exportResetTimerRef.current = window.setTimeout(() => {
+      exportResetTimerRef.current = null;
       setExportJustDone(false);
     }, 2200);
     notify('头像已导出！', 'success');

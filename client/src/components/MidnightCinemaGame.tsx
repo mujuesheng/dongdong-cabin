@@ -865,7 +865,27 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
   const toastCounterRef = useRef(0);
   const toastTimerRef = useRef<number | null>(null);
   const finaleTimerRef = useRef<number | null>(null);
+  const kbLeftKeysRef = useRef<Set<string>>(new Set());
+  const kbRightKeysRef = useRef<Set<string>>(new Set());
+  const touchLeftPointersRef = useRef<Set<number>>(new Set());
+  const touchRightPointersRef = useRef<Set<number>>(new Set());
   const onSaveSlotChangedRef = useRef<() => void>(() => {});
+
+  const syncWalkInputs = useCallback(() => {
+    liveRef.current.keyLeft =
+      kbLeftKeysRef.current.size > 0 || touchLeftPointersRef.current.size > 0;
+    liveRef.current.keyRight =
+      kbRightKeysRef.current.size > 0 || touchRightPointersRef.current.size > 0;
+  }, []);
+
+  const clearAllWalkInputs = useCallback(() => {
+    kbLeftKeysRef.current.clear();
+    kbRightKeysRef.current.clear();
+    touchLeftPointersRef.current.clear();
+    touchRightPointersRef.current.clear();
+    liveRef.current.keyLeft = false;
+    liveRef.current.keyRight = false;
+  }, []);
 
   const phaseRef = useRef<GamePhase>(phase);
   phaseRef.current = phase;
@@ -1224,6 +1244,7 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
         CINEMA_ROOMS.velvet_lobby.defaultSpawnX,
         'right'
       );
+      clearAllWalkInputs();
       setRoomId('velvet_lobby');
       setNearbyHotspotId(null);
       setActiveHotspot(null);
@@ -1249,7 +1270,7 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
         pushToast(`继续午夜调查：${CINEMA_ACTS[resumeAct].badge}`, 'info', 3000);
       }
     },
-    [applyBeatChoreography, clearBacklogEntries, clearTimers, launchCutscene, pushToast]
+    [applyBeatChoreography, clearAllWalkInputs, clearBacklogEntries, clearTimers, launchCutscene, pushToast]
   );
 
   // ---- True Ending Resolution with STRICT Persist-Before-Reward ----
@@ -1649,8 +1670,7 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
     horrorAudio.stopAll();
     liveRef.current.finaleAnimating = false;
     liveRef.current.finaleProgress = 0;
-    liveRef.current.keyLeft = false;
-    liveRef.current.keyRight = false;
+    clearAllWalkInputs();
     setShowNotebook(false);
     setShowBacklog(false);
     setMobileMenuOpen(false);
@@ -1659,7 +1679,7 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
     setPendingTabooPrompt(null);
     setActiveDeadEnd(null);
     setPhase('lobby');
-  }, [clearTimers]);
+  }, [clearAllWalkInputs, clearTimers]);
 
   onSaveSlotChangedRef.current = () => {
     horrorAudio.stopAll();
@@ -1693,19 +1713,18 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
   useEffect(() => {
     return subscribeVisibleDialogs(() => {
       if (hasCachedExternalDialog()) {
-        liveRef.current.keyLeft = false;
-        liveRef.current.keyRight = false;
+        clearAllWalkInputs();
       }
     });
-  }, [hasCachedExternalDialog]);
+  }, [clearAllWalkInputs, hasCachedExternalDialog]);
 
   // Clear walk keys when any modal opens
   useEffect(() => {
     if (modalOpenRef.current) {
-      liveRef.current.keyLeft = false;
-      liveRef.current.keyRight = false;
+      clearAllWalkInputs();
     }
   }, [
+    clearAllWalkInputs,
     showNotebook,
     showBacklog,
     exitConfirmOpen,
@@ -1784,8 +1803,7 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
         }
         if (phaseRef.current === 'playing') {
           e.preventDefault();
-          liveRef.current.keyLeft = false;
-          liveRef.current.keyRight = false;
+          clearAllWalkInputs();
           setExitConfirmOpen(true);
           return;
         }
@@ -1868,12 +1886,14 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
 
       const s = liveRef.current;
       if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') {
-        s.keyLeft = true;
+        kbLeftKeysRef.current.add(e.key.toLowerCase());
+        syncWalkInputs();
         s.walkTargetX = null;
         s.pendingHotspotId = null;
         s.pendingExitRoom = null;
       } else if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') {
-        s.keyRight = true;
+        kbRightKeysRef.current.add(e.key.toLowerCase());
+        syncWalkInputs();
         s.walkTargetX = null;
         s.pendingHotspotId = null;
         s.pendingExitRoom = null;
@@ -1903,28 +1923,41 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
-      const s = liveRef.current;
-      if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') s.keyLeft = false;
-      if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') s.keyRight = false;
+      if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') {
+        kbLeftKeysRef.current.delete(e.key.toLowerCase());
+        syncWalkInputs();
+      }
+      if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') {
+        kbRightKeysRef.current.delete(e.key.toLowerCase());
+        syncWalkInputs();
+      }
     };
 
     const onBlur = () => {
-      liveRef.current.keyLeft = false;
-      liveRef.current.keyRight = false;
+      clearAllWalkInputs();
+    };
+
+    const onVisibility = () => {
+      if (document.hidden) {
+        clearAllWalkInputs();
+      }
     };
 
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', onBlur);
+    document.addEventListener('visibilitychange', onVisibility);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
+      document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [
     activeDeadEnd,
     activeMinigame,
     advanceBeat,
+    clearAllWalkInputs,
     exitConfirmOpen,
     handleConfirmTabooRisk,
     handleDeclineTabooRisk,
@@ -1933,6 +1966,7 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
     hasFreshExternalDialog,
     mobileMenuOpen,
     pendingTabooPrompt,
+    syncWalkInputs,
     showBacklog,
     showNotebook,
     switchFilter,
@@ -2175,8 +2209,7 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
 
     const onVisibilityChange = () => {
       if (document.hidden) {
-        liveRef.current.keyLeft = false;
-        liveRef.current.keyRight = false;
+        clearAllWalkInputs();
         pauseLoop();
       } else {
         schedule();
@@ -2202,7 +2235,7 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
       unsubDialogs();
       pauseLoop();
     };
-  }, [character, enterRoom, hasCachedExternalDialog, phase, playerDisplayName, triggerHotspotInteraction]);
+  }, [character, clearAllWalkInputs, enterRoom, hasCachedExternalDialog, phase, playerDisplayName, triggerHotspotInteraction]);
 
   // ---- Canvas Pointer Hit-Testing ----
   const getCanvasCoords = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -3075,14 +3108,23 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
                 aria-label="向左走"
                 onContextMenu={(e) => e.preventDefault()}
                 onPointerDown={(e) => {
-                  try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
-                  liveRef.current.keyLeft = true;
+                  try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
+                  touchLeftPointersRef.current.add(e.pointerId);
+                  syncWalkInputs();
                   liveRef.current.walkTargetX = null;
                 }}
-                onPointerUp={() => { liveRef.current.keyLeft = false; }}
-                onPointerLeave={() => { liveRef.current.keyLeft = false; }}
-                onPointerCancel={() => { liveRef.current.keyLeft = false; }}
-                onLostPointerCapture={() => { liveRef.current.keyLeft = false; }}
+                onPointerUp={(e) => {
+                  touchLeftPointersRef.current.delete(e.pointerId);
+                  syncWalkInputs();
+                }}
+                onPointerCancel={(e) => {
+                  touchLeftPointersRef.current.delete(e.pointerId);
+                  syncWalkInputs();
+                }}
+                onLostPointerCapture={(e) => {
+                  touchLeftPointersRef.current.delete(e.pointerId);
+                  syncWalkInputs();
+                }}
                 className="px-btn px-btn-icon touch-none select-none"
               >
                 <ChevronLeft className="h-4 w-4" />
@@ -3092,14 +3134,23 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
                 aria-label="向右走"
                 onContextMenu={(e) => e.preventDefault()}
                 onPointerDown={(e) => {
-                  try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
-                  liveRef.current.keyRight = true;
+                  try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
+                  touchRightPointersRef.current.add(e.pointerId);
+                  syncWalkInputs();
                   liveRef.current.walkTargetX = null;
                 }}
-                onPointerUp={() => { liveRef.current.keyRight = false; }}
-                onPointerLeave={() => { liveRef.current.keyRight = false; }}
-                onPointerCancel={() => { liveRef.current.keyRight = false; }}
-                onLostPointerCapture={() => { liveRef.current.keyRight = false; }}
+                onPointerUp={(e) => {
+                  touchRightPointersRef.current.delete(e.pointerId);
+                  syncWalkInputs();
+                }}
+                onPointerCancel={(e) => {
+                  touchRightPointersRef.current.delete(e.pointerId);
+                  syncWalkInputs();
+                }}
+                onLostPointerCapture={(e) => {
+                  touchRightPointersRef.current.delete(e.pointerId);
+                  syncWalkInputs();
+                }}
                 className="px-btn px-btn-icon touch-none select-none"
               >
                 <ChevronRight className="h-4 w-4" />
@@ -3319,14 +3370,23 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
                   aria-label="向左走"
                   onContextMenu={(e) => e.preventDefault()}
                   onPointerDown={(e) => {
-                    try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
-                    liveRef.current.keyLeft = true;
+                    try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
+                    touchLeftPointersRef.current.add(e.pointerId);
+                    syncWalkInputs();
                     liveRef.current.walkTargetX = null;
                   }}
-                  onPointerUp={() => { liveRef.current.keyLeft = false; }}
-                  onPointerLeave={() => { liveRef.current.keyLeft = false; }}
-                  onPointerCancel={() => { liveRef.current.keyLeft = false; }}
-                  onLostPointerCapture={() => { liveRef.current.keyLeft = false; }}
+                  onPointerUp={(e) => {
+                    touchLeftPointersRef.current.delete(e.pointerId);
+                    syncWalkInputs();
+                  }}
+                  onPointerCancel={(e) => {
+                    touchLeftPointersRef.current.delete(e.pointerId);
+                    syncWalkInputs();
+                  }}
+                  onLostPointerCapture={(e) => {
+                    touchLeftPointersRef.current.delete(e.pointerId);
+                    syncWalkInputs();
+                  }}
                   className="px-btn px-btn-icon touch-none select-none !h-9 !w-9"
                 >
                   <ChevronLeft className="h-4 w-4" />
@@ -3336,14 +3396,23 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
                   aria-label="向右走"
                   onContextMenu={(e) => e.preventDefault()}
                   onPointerDown={(e) => {
-                    try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
-                    liveRef.current.keyRight = true;
+                    try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
+                    touchRightPointersRef.current.add(e.pointerId);
+                    syncWalkInputs();
                     liveRef.current.walkTargetX = null;
                   }}
-                  onPointerUp={() => { liveRef.current.keyRight = false; }}
-                  onPointerLeave={() => { liveRef.current.keyRight = false; }}
-                  onPointerCancel={() => { liveRef.current.keyRight = false; }}
-                  onLostPointerCapture={() => { liveRef.current.keyRight = false; }}
+                  onPointerUp={(e) => {
+                    touchRightPointersRef.current.delete(e.pointerId);
+                    syncWalkInputs();
+                  }}
+                  onPointerCancel={(e) => {
+                    touchRightPointersRef.current.delete(e.pointerId);
+                    syncWalkInputs();
+                  }}
+                  onLostPointerCapture={(e) => {
+                    touchRightPointersRef.current.delete(e.pointerId);
+                    syncWalkInputs();
+                  }}
                   className="px-btn px-btn-icon touch-none select-none !h-9 !w-9"
                 >
                   <ChevronRight className="h-4 w-4" />

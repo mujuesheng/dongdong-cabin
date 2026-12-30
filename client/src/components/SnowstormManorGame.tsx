@@ -467,6 +467,24 @@ export function SnowstormManorGame({
   const headerRef = useRef<HTMLElement | null>(null);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
   const liveRef = useRef<LiveManorState>(createRoomLiveState(MANOR_ROOMS.hall));
+  const kbLeftKeysRef = useRef<Set<string>>(new Set());
+  const kbRightKeysRef = useRef<Set<string>>(new Set());
+  const touchLeftPointersRef = useRef<Set<number>>(new Set());
+  const touchRightPointersRef = useRef<Set<number>>(new Set());
+  const syncWalkInputs = useCallback(() => {
+    liveRef.current.keyLeft =
+      kbLeftKeysRef.current.size > 0 || touchLeftPointersRef.current.size > 0;
+    liveRef.current.keyRight =
+      kbRightKeysRef.current.size > 0 || touchRightPointersRef.current.size > 0;
+  }, []);
+  const clearAllWalkInputs = useCallback(() => {
+    kbLeftKeysRef.current.clear();
+    kbRightKeysRef.current.clear();
+    touchLeftPointersRef.current.clear();
+    touchRightPointersRef.current.clear();
+    liveRef.current.keyLeft = false;
+    liveRef.current.keyRight = false;
+  }, []);
   const toastCounterRef = useRef(0);
   const toastTimerRef = useRef<number | null>(null);
   const finaleTimerRef = useRef<number | null>(null);
@@ -1069,6 +1087,7 @@ export function SnowstormManorGame({
   const startInvestigation = useCallback(
     (resetSession: boolean) => {
       clearTimers();
+      clearAllWalkInputs();
       const loaded = loadSnowstormManorSave();
       setSave(loaded);
 
@@ -1147,7 +1166,7 @@ export function SnowstormManorGame({
         pushToast(`继续调查：${MANOR_ACTS[resumeAct].badge}`,'info', 3000);
       }
     },
-    [applyBeatChoreography, clearBacklogEntries, clearTimers, launchCutscene, pushToast]
+    [applyBeatChoreography, clearAllWalkInputs, clearBacklogEntries, clearTimers, launchCutscene, pushToast]
   );
 
   // ---- Launch Act 5 Ultimate Counter-Trap Finale ----
@@ -1938,12 +1957,12 @@ export function SnowstormManorGame({
     ) {
       return;
     }
-    liveRef.current.keyLeft = false;
-    liveRef.current.keyRight = false;
-  }, [showNotebook, showBacklog, exitConfirmOpen, mobileMenuOpen, activeMinigame, activeDeathId, showWineTrapPrompt]);
+    clearAllWalkInputs();
+  }, [showNotebook, showBacklog, exitConfirmOpen, mobileMenuOpen, activeMinigame, activeDeathId, showWineTrapPrompt, clearAllWalkInputs]);
 
   const handleConfirmReturnToLobby = useCallback(() => {
     clearTimers();
+    clearAllWalkInputs();
     horrorAudio.stopAll();
     stopActiveHorrorChaseVoices();
     cancelCinematicShot(liveRef.current.cinematicCam);
@@ -1961,7 +1980,7 @@ export function SnowstormManorGame({
     setActiveMinigame(null);
     setActiveDeathId(null);
     setPhase('lobby');
-  }, [clearTimers]);
+  }, [clearAllWalkInputs, clearTimers]);
 
   onSaveSlotChangedRef.current = () => {
     handleConfirmReturnToLobby();
@@ -2106,13 +2125,12 @@ export function SnowstormManorGame({
   useEffect(() => {
     return subscribeVisibleDialogs(() => {
       if (hasCachedExternalDialog()) {
-        liveRef.current.keyLeft = false;
-        liveRef.current.keyRight = false;
+        clearAllWalkInputs();
       } else {
         flushQueuedPostCaskAction();
       }
     });
-  }, [flushQueuedPostCaskAction, hasCachedExternalDialog]);
+  }, [clearAllWalkInputs, flushQueuedPostCaskAction, hasCachedExternalDialog]);
 
   const blurFocusedHudControl = useCallback((): boolean => {
     const active = document.activeElement as HTMLElement | null;
@@ -2206,8 +2224,7 @@ export function SnowstormManorGame({
         }
         if (phaseRef.current === 'playing') {
           e.preventDefault();
-          liveRef.current.keyLeft = false;
-          liveRef.current.keyRight = false;
+          clearAllWalkInputs();
           setExitConfirmOpen(true);
           return;
         }
@@ -2331,14 +2348,16 @@ export function SnowstormManorGame({
       }
       if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') {
         blurFocusedHudControl();
-        s.keyLeft = true;
+        kbLeftKeysRef.current.add(e.key.toLowerCase());
+        syncWalkInputs();
         s.walkTargetX = null;
         s.pendingHotspotId = null;
         s.pendingExitRoom = null;
         s.pendingMechanism = null;
       } else if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') {
         blurFocusedHudControl();
-        s.keyRight = true;
+        kbRightKeysRef.current.add(e.key.toLowerCase());
+        syncWalkInputs();
         s.walkTargetX = null;
         s.pendingHotspotId = null;
         s.pendingExitRoom = null;
@@ -2385,18 +2404,18 @@ export function SnowstormManorGame({
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
-      const s = liveRef.current;
       if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') {
-        s.keyLeft = false;
+        kbLeftKeysRef.current.delete(e.key.toLowerCase());
+        syncWalkInputs();
       } else if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') {
-        s.keyRight = false;
+        kbRightKeysRef.current.delete(e.key.toLowerCase());
+        syncWalkInputs();
       }
     };
 
     const onBlur = () => {
       windowBlurredRef.current = true;
-      liveRef.current.keyLeft = false;
-      liveRef.current.keyRight = false;
+      clearAllWalkInputs();
     };
 
     const onFocus = () => {
@@ -2406,8 +2425,7 @@ export function SnowstormManorGame({
     const onVisibilityChange = () => {
       documentHiddenRef.current = document.hidden;
       if (document.hidden) {
-        liveRef.current.keyLeft = false;
-        liveRef.current.keyRight = false;
+        clearAllWalkInputs();
       }
     };
 
@@ -2428,6 +2446,7 @@ export function SnowstormManorGame({
     activeMinigame,
     advanceBeat,
     blurFocusedHudControl,
+    clearAllWalkInputs,
     closeHeaderDetails,
     exitConfirmOpen,
     handleConfirmReturnToLobby,
@@ -2443,6 +2462,7 @@ export function SnowstormManorGame({
     showNotebook,
     showWineTrapPrompt,
     startHotspotCutscene,
+    syncWalkInputs,
   ]);
 
   // ---- Main 60 FPS Animation & 2x HiDPI Render Loop ----
@@ -2656,8 +2676,7 @@ export function SnowstormManorGame({
           queuedPostCaskActionRef.current = null;
           cancelCinematicShot(s.cinematicCam);
           s.walkTargetX = null;
-          s.keyLeft = false;
-          s.keyRight = false;
+          clearAllWalkInputs();
           s.playerWalking = false;
           setActiveDeathId('manor_fireplace_stalker');
         }
@@ -2926,6 +2945,7 @@ export function SnowstormManorGame({
     };
   }, [
     character,
+    clearAllWalkInputs,
     enterRoom,
     hasCachedExternalDialog,
     openPoisonWinePrompt,
@@ -4469,21 +4489,22 @@ export function SnowstormManorGame({
                 type="button"
                 aria-label="向左走"
                 onPointerDown={(e) => {
-                  try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
-                  liveRef.current.keyLeft = true;
+                  try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
+                  touchLeftPointersRef.current.add(e.pointerId);
+                  syncWalkInputs();
                   liveRef.current.walkTargetX = null;
                 }}
-                onPointerUp={() => {
-                  liveRef.current.keyLeft = false;
+                onPointerUp={(e) => {
+                  touchLeftPointersRef.current.delete(e.pointerId);
+                  syncWalkInputs();
                 }}
-                onPointerLeave={() => {
-                  liveRef.current.keyLeft = false;
+                onPointerCancel={(e) => {
+                  touchLeftPointersRef.current.delete(e.pointerId);
+                  syncWalkInputs();
                 }}
-                onPointerCancel={() => {
-                  liveRef.current.keyLeft = false;
-                }}
-                onLostPointerCapture={() => {
-                  liveRef.current.keyLeft = false;
+                onLostPointerCapture={(e) => {
+                  touchLeftPointersRef.current.delete(e.pointerId);
+                  syncWalkInputs();
                 }}
                 onContextMenu={(e) => e.preventDefault()}
                 className="px-btn px-btn-icon touch-none select-none"
@@ -4494,21 +4515,22 @@ export function SnowstormManorGame({
                 type="button"
                 aria-label="向右走"
                 onPointerDown={(e) => {
-                  try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
-                  liveRef.current.keyRight = true;
+                  try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
+                  touchRightPointersRef.current.add(e.pointerId);
+                  syncWalkInputs();
                   liveRef.current.walkTargetX = null;
                 }}
-                onPointerUp={() => {
-                  liveRef.current.keyRight = false;
+                onPointerUp={(e) => {
+                  touchRightPointersRef.current.delete(e.pointerId);
+                  syncWalkInputs();
                 }}
-                onPointerLeave={() => {
-                  liveRef.current.keyRight = false;
+                onPointerCancel={(e) => {
+                  touchRightPointersRef.current.delete(e.pointerId);
+                  syncWalkInputs();
                 }}
-                onPointerCancel={() => {
-                  liveRef.current.keyRight = false;
-                }}
-                onLostPointerCapture={() => {
-                  liveRef.current.keyRight = false;
+                onLostPointerCapture={(e) => {
+                  touchRightPointersRef.current.delete(e.pointerId);
+                  syncWalkInputs();
                 }}
                 onContextMenu={(e) => e.preventDefault()}
                 className="px-btn px-btn-icon touch-none select-none"
@@ -4910,21 +4932,22 @@ export function SnowstormManorGame({
                   type="button"
                   aria-label="向左走"
                   onPointerDown={(e) => {
-                    try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
-                    liveRef.current.keyLeft = true;
+                    try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
+                    touchLeftPointersRef.current.add(e.pointerId);
+                    syncWalkInputs();
                     liveRef.current.walkTargetX = null;
                   }}
-                  onPointerUp={() => {
-                    liveRef.current.keyLeft = false;
+                  onPointerUp={(e) => {
+                    touchLeftPointersRef.current.delete(e.pointerId);
+                    syncWalkInputs();
                   }}
-                  onPointerLeave={() => {
-                    liveRef.current.keyLeft = false;
+                  onPointerCancel={(e) => {
+                    touchLeftPointersRef.current.delete(e.pointerId);
+                    syncWalkInputs();
                   }}
-                  onPointerCancel={() => {
-                    liveRef.current.keyLeft = false;
-                  }}
-                  onLostPointerCapture={() => {
-                    liveRef.current.keyLeft = false;
+                  onLostPointerCapture={(e) => {
+                    touchLeftPointersRef.current.delete(e.pointerId);
+                    syncWalkInputs();
                   }}
                   onContextMenu={(e) => e.preventDefault()}
                   className="px-btn px-btn-icon touch-none select-none !h-10 !w-10 [@media(max-height:540px)_and_(orientation:landscape)]:!h-8 [@media(max-height:540px)_and_(orientation:landscape)]:!w-8"
@@ -4935,21 +4958,22 @@ export function SnowstormManorGame({
                   type="button"
                   aria-label="向右走"
                   onPointerDown={(e) => {
-                    try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
-                    liveRef.current.keyRight = true;
+                    try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
+                    touchRightPointersRef.current.add(e.pointerId);
+                    syncWalkInputs();
                     liveRef.current.walkTargetX = null;
                   }}
-                  onPointerUp={() => {
-                    liveRef.current.keyRight = false;
+                  onPointerUp={(e) => {
+                    touchRightPointersRef.current.delete(e.pointerId);
+                    syncWalkInputs();
                   }}
-                  onPointerLeave={() => {
-                    liveRef.current.keyRight = false;
+                  onPointerCancel={(e) => {
+                    touchRightPointersRef.current.delete(e.pointerId);
+                    syncWalkInputs();
                   }}
-                  onPointerCancel={() => {
-                    liveRef.current.keyRight = false;
-                  }}
-                  onLostPointerCapture={() => {
-                    liveRef.current.keyRight = false;
+                  onLostPointerCapture={(e) => {
+                    touchRightPointersRef.current.delete(e.pointerId);
+                    syncWalkInputs();
                   }}
                   onContextMenu={(e) => e.preventDefault()}
                   className="px-btn px-btn-icon touch-none select-none !h-10 !w-10 [@media(max-height:540px)_and_(orientation:landscape)]:!h-8 [@media(max-height:540px)_and_(orientation:landscape)]:!w-8"
