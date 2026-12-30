@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { EDITION } from '../lib/editionConfig';
 import {
+  isElementOccludedByBlockingDialog,
   isElementTopmostDialog,
   subscribeVisibleDialogs,
 } from '../lib/externalDialogTracker';
@@ -1792,7 +1793,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
     }
 
     const isOccluded = () =>
-      Boolean(modalRef.current) && !isElementTopmostDialog(modalRef.current);
+      isElementOccludedByBlockingDialog(modalRef.current);
 
     let disposed = false;
     let inTick = false;

@@ -117,6 +117,7 @@ import { PixelUiIcon } from './PixelUiIcons';
 import {
   getCachedVisibleDialogs,
   getFreshVisibleDialogs,
+  isElementTopmostDialog,
   subscribeVisibleDialogs,
 } from '../lib/externalDialogTracker';
 import {
@@ -500,6 +501,7 @@ export function MapleNightParadeGame({
   const [showNotebook, setShowNotebook] = useState(false);
   const [showBacklog, setShowBacklog] = useState(false);
   const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
+  const backdropDownRef = useRef<'notebook' | 'exit' | 'mobile' | null>(null);
   const backlog = useStoryBacklog(240);
   const { pushEntry: pushBacklogEntry, clearEntries: clearBacklogEntries } = backlog;
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -524,9 +526,12 @@ export function MapleNightParadeGame({
     if (worldBgmEngine.getStatus().muted !== nextMuted) {
       worldBgmEngine.setMuted(nextMuted);
     }
-    if (!nextMuted && phaseRef.current === 'playing') {
-      bgmPlayerRef.current?.unlock();
+    const status = worldBgmEngine.getStatus();
+    setInstanceAmbientMuted(nextMuted);
+    bgmPlayerRef.current?.setMuted(Boolean(nextMuted || status.externalMuted), 0.12);
+    if (!nextMuted) {
       unlockInstanceAmbient();
+      bgmPlayerRef.current?.unlock();
     }
   }, []);
   const bgmPlayerRef = useRef<StudioAudioPlayer | null>(null);
@@ -832,6 +837,13 @@ export function MapleNightParadeGame({
   }, [muted, phase]);
 
   const handleExitParade = useCallback(() => {
+    if (
+      phaseRef.current === 'playing' &&
+      (finaleTimerRef.current !== null || liveRef.current.paradeAnimating)
+    ) {
+      return;
+    }
+    clearAllWalkInputs();
     setExitConfirmOpen(false);
     clearTimers();
     horrorAudio.stopAll();
@@ -839,30 +851,46 @@ export function MapleNightParadeGame({
     stopInstanceAmbient(0.25);
     if (!mutedRef.current) soundEngine.playDoorOpen();
     onExit();
-  }, [clearTimers, onExit]);
+  }, [clearAllWalkInputs, clearTimers, onExit]);
 
-  const handleConfirmReturnToLobby = useCallback(() => {
-    clearTimers();
+  const handleRequestExitConfirm = useCallback(() => {
+    if (finaleTimerRef.current !== null || liveRef.current.paradeAnimating) return;
     clearAllWalkInputs();
-    horrorAudio.stopAll();
-    cancelCinematicShot(liveRef.current.cinematicCam);
-    liveRef.current.paradeAnimating = false;
     headerRef.current?.querySelectorAll('details[open]').forEach((el) => {
       el.removeAttribute('open');
     });
-    setExitConfirmOpen(false);
-    setActiveMinigame(null);
-    setActiveDeathId(null);
-    setShowBacklog(false);
-    setShowNotebook(false);
     setMobileMenuOpen(false);
-    setSave(loadMapleParadeSave());
-    setPhase('lobby');
-  }, [clearAllWalkInputs, clearTimers]);
+    setExitConfirmOpen(true);
+  }, [clearAllWalkInputs]);
+
+  const handleConfirmReturnToLobby = useCallback(
+    (force = false) => {
+      if (!force && (finaleTimerRef.current !== null || liveRef.current.paradeAnimating)) {
+        return;
+      }
+      clearTimers();
+      clearAllWalkInputs();
+      horrorAudio.stopAll();
+      cancelCinematicShot(liveRef.current.cinematicCam);
+      liveRef.current.paradeAnimating = false;
+      headerRef.current?.querySelectorAll('details[open]').forEach((el) => {
+        el.removeAttribute('open');
+      });
+      setExitConfirmOpen(false);
+      setActiveMinigame(null);
+      setActiveDeathId(null);
+      setShowBacklog(false);
+      setShowNotebook(false);
+      setMobileMenuOpen(false);
+      setSave(loadMapleParadeSave());
+      setPhase('lobby');
+    },
+    [clearAllWalkInputs, clearTimers]
+  );
 
   onSaveSlotChangedRef.current = () => {
     horrorAudio.stopAll();
-    handleConfirmReturnToLobby();
+    handleConfirmReturnToLobby(true);
     const freshSave = loadMapleParadeSave();
     setSave(freshSave);
     setSessionRules(freshSave.discoveredRules);
@@ -1321,6 +1349,7 @@ export function MapleNightParadeGame({
 
   // ---- Interactive Mechanism: Left Stone Fox Bronze-Bell Switch in bamboo_fox_shrine ----
   const handleToggleFoxStatueMechanism = useCallback(() => {
+    if (finaleTimerRef.current !== null || liveRef.current.paradeAnimating || modalOpenRef.current) return;
     const s = liveRef.current;
     if (s.sceneId !== 'bamboo_fox_shrine' || stageModeRef.current !== 'explore') return;
 
@@ -1630,6 +1659,7 @@ export function MapleNightParadeGame({
   // ---- Trigger Hotspot (Folklore Clue Inspection, Cast Dialogue, or Mini-Game Lead-In) ----
   const startHotspotCutscene = useCallback(
     (hs: MapleHotspotDef) => {
+      if (finaleTimerRef.current !== null || liveRef.current.paradeAnimating || modalOpenRef.current) return;
       if (stageModeRef.current !== 'explore') return;
       const s = liveRef.current;
       const box = getHotspotSpriteRect(hs, s.actors, s.sceneId);
@@ -1640,6 +1670,7 @@ export function MapleNightParadeGame({
       s.pendingExitScene = null;
       s.pendingExitFromSide = null;
       s.playerWalking = false;
+      clearAllWalkInputs();
       s.playerFacing = centerX >= s.playerX ? 'right' : 'left';
       s.playerHopTimer = 0.26;
       s.playerHopDuration = 0.26;
@@ -1731,7 +1762,7 @@ export function MapleNightParadeGame({
       setStageMode('cutscene');
       applyBeatChoreography(hs.beats[0] ?? null);
     },
-    [applyBeatChoreography, muted]
+    [applyBeatChoreography, clearAllWalkInputs, muted]
   );
 
   // ---- Advance Dialogue Beat ----
@@ -1885,20 +1916,27 @@ export function MapleNightParadeGame({
     });
   }, []);
 
-  // Pause held walk keys when opening Notebook, Story Backlog, Minigame, Mobile Menu, or Escape Confirm modal
+  // Pause held walk keys during cutscenes or when opening Notebook, Story Backlog, Minigame, Mobile Menu, or Escape Confirm modal
   useEffect(() => {
-    if (
-      !showBacklog &&
-      !showNotebook &&
-      !exitConfirmOpen &&
-      !mobileMenuOpen &&
-      activeMinigame === null &&
-      activeDeathId === null
-    ) {
-      return;
+    const modalOpen =
+      showBacklog ||
+      showNotebook ||
+      mobileMenuOpen ||
+      activeMinigame !== null ||
+      activeDeathId !== null;
+    if (stageMode !== 'explore' || modalOpen || exitConfirmOpen) {
+      clearAllWalkInputs();
     }
-    clearAllWalkInputs();
-  }, [exitConfirmOpen, showBacklog, showNotebook, mobileMenuOpen, activeMinigame, activeDeathId, clearAllWalkInputs]);
+  }, [
+    stageMode,
+    exitConfirmOpen,
+    showBacklog,
+    showNotebook,
+    mobileMenuOpen,
+    activeMinigame,
+    activeDeathId,
+    clearAllWalkInputs,
+  ]);
 
   const hasCachedExternalDialog = useCallback(() => {
     const root = rootRef.current;
@@ -1906,6 +1944,14 @@ export function MapleNightParadeGame({
     for (let i = 0; i < dialogs.length; i += 1) {
       const dialog = dialogs[i];
       if (root && (root.contains(dialog) || dialog.contains(root))) continue;
+      if (
+        dialog.getAttribute('aria-modal') === 'false' ||
+        dialog.hasAttribute('data-no-scrim') ||
+        dialog.hasAttribute('data-cameo-dialog') ||
+        Boolean(dialog.closest('[aria-modal="false"], [data-no-scrim="true"], [data-cameo-dialog="true"]'))
+      ) {
+        continue;
+      }
       return true;
     }
     return false;
@@ -1917,10 +1963,22 @@ export function MapleNightParadeGame({
     for (let i = 0; i < dialogs.length; i += 1) {
       const dialog = dialogs[i];
       if (root && (root.contains(dialog) || dialog.contains(root))) continue;
+      if (
+        dialog.getAttribute('aria-modal') === 'false' ||
+        dialog.hasAttribute('data-no-scrim') ||
+        dialog.hasAttribute('data-cameo-dialog') ||
+        Boolean(dialog.closest('[aria-modal="false"], [data-no-scrim="true"], [data-cameo-dialog="true"]'))
+      ) {
+        continue;
+      }
       return true;
     }
     return false;
   }, []);
+
+  useEffect(() => {
+    backdropDownRef.current = null;
+  }, [showNotebook, mobileMenuOpen, exitConfirmOpen]);
 
   // ---- Typewriter Effect (pause-aware on hidden tab / external dialog occlusion) ----
   useEffect(() => {
@@ -2006,7 +2064,14 @@ export function MapleNightParadeGame({
   // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / H / Tab / L / Esc) ----
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || hasFreshExternalDialog()) return;
+      if (
+        e.defaultPrevented ||
+        e.isComposing ||
+        e.keyCode === 229 ||
+        (hasFreshExternalDialog() && !isElementTopmostDialog(rootRef.current))
+      ) {
+        return;
+      }
       const target = e.target as HTMLElement | null;
       const inInput = Boolean(
         target &&
@@ -2037,7 +2102,8 @@ export function MapleNightParadeGame({
         }
         if (
           activeDeathId !== null ||
-          (phaseRef.current === 'playing' && liveRef.current.paradeAnimating)
+          (phaseRef.current === 'playing' &&
+            (liveRef.current.paradeAnimating || finaleTimerRef.current !== null))
         ) {
           return;
         }
@@ -2065,8 +2131,7 @@ export function MapleNightParadeGame({
         }
         if (phaseRef.current === 'playing') {
           e.preventDefault();
-          clearAllWalkInputs();
-          setExitConfirmOpen(true);
+          handleRequestExitConfirm();
           return;
         }
         if (phaseRef.current === 'lobby' || phaseRef.current === 'ending') {
@@ -2164,13 +2229,16 @@ export function MapleNightParadeGame({
 
       const hudControlFocused = Boolean(getFocusedHudControl());
       if (
-        e.key === ' ' ||
-        e.key === 'a' ||
-        e.key === 'A' ||
-        e.key === 'ArrowLeft' ||
-        e.key === 'd' ||
-        e.key === 'D' ||
-        e.key === 'ArrowRight'
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        (e.key === ' ' ||
+          e.key === 'a' ||
+          e.key === 'A' ||
+          e.key === 'ArrowLeft' ||
+          e.key === 'd' ||
+          e.key === 'D' ||
+          e.key === 'ArrowRight')
       ) {
         blurFocusedHudControl();
       }
@@ -2194,6 +2262,7 @@ export function MapleNightParadeGame({
 
       const s = liveRef.current;
       if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') {
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
         kbLeftKeysRef.current.add(e.key.toLowerCase());
         syncWalkInputs();
         s.walkTargetX = null;
@@ -2201,6 +2270,7 @@ export function MapleNightParadeGame({
         s.pendingMechanism = null;
         s.pendingExitScene = null;
       } else if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') {
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
         kbRightKeysRef.current.add(e.key.toLowerCase());
         syncWalkInputs();
         s.walkTargetX = null;
@@ -2281,6 +2351,7 @@ export function MapleNightParadeGame({
     handleConfirmReturnToLobby,
     handleExitParade,
     handleProgressiveHint,
+    handleRequestExitConfirm,
     hasFreshExternalDialog,
     mobileMenuOpen,
     muted,
@@ -2992,7 +3063,13 @@ export function MapleNightParadeGame({
         aria-modal="true"
         aria-label="赤枫五幕剧情卷宗"
         onMouseDown={(e) => {
-          if (e.target === e.currentTarget) setShowNotebook(false);
+          backdropDownRef.current =
+            e.button === 0 && e.target === e.currentTarget ? 'notebook' : null;
+        }}
+        onClick={(e) => {
+          const armed = backdropDownRef.current === 'notebook';
+          backdropDownRef.current = null;
+          if (armed && e.target === e.currentTarget) setShowNotebook(false);
         }}
       >
         <div
@@ -3592,8 +3669,8 @@ export function MapleNightParadeGame({
         <div className="flex min-w-0 items-center gap-1.5">
           <button
             type="button"
-            onClick={handleExitParade}
-            title="返回赤枫古镇"
+            onClick={handleRequestExitConfirm}
+            title="返回大厅或小镇 (Esc)"
             className="px-btn shrink-0"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
@@ -3773,6 +3850,7 @@ export function MapleNightParadeGame({
               </button>
               <button
                 type="button"
+                data-bgm-mute-toggle="true"
                 onClick={(e) => {
                   e.currentTarget.closest('details')?.removeAttribute('open');
                   handleToggleMute();
@@ -4177,6 +4255,7 @@ export function MapleNightParadeGame({
                 type="button"
                 aria-label="向左走"
                 onPointerDown={(e) => {
+                  if (e.pointerType === 'mouse' && e.button !== 0) return;
                   try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
                   touchLeftPointersRef.current.add(e.pointerId);
                   syncWalkInputs();
@@ -4206,6 +4285,7 @@ export function MapleNightParadeGame({
                 type="button"
                 aria-label="向右走"
                 onPointerDown={(e) => {
+                  if (e.pointerType === 'mouse' && e.button !== 0) return;
                   try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
                   touchRightPointersRef.current.add(e.pointerId);
                   syncWalkInputs();
@@ -4351,7 +4431,7 @@ export function MapleNightParadeGame({
         <div className="fixed top-[max(0.375rem,var(--safe-top))] left-[max(0.375rem,var(--safe-left))] z-30 flex max-w-[calc(100%-88px)] items-center gap-1">
           <button
             type="button"
-            onClick={handleExitParade}
+            onClick={handleRequestExitConfirm}
             className="px-float-pill inline-flex shrink-0 items-center gap-1 px-2 py-1 text-[11px] font-black"
           >
             <span>← 返回</span>
@@ -4383,12 +4463,23 @@ export function MapleNightParadeGame({
             <div
               aria-hidden="true"
               className="fixed inset-0 z-40 bg-[#06050c]/75"
-              onClick={() => setMobileMenuOpen(false)}
+              onMouseDown={(e) => {
+                backdropDownRef.current =
+                  e.button === 0 && e.target === e.currentTarget ? 'mobile' : null;
+              }}
+              onClick={(e) => {
+                const armed = backdropDownRef.current === 'mobile';
+                backdropDownRef.current = null;
+                if (armed && e.target === e.currentTarget) setMobileMenuOpen(false);
+              }}
             />
             <div
               role="dialog"
               aria-modal="true"
               aria-label="快捷菜单"
+              onMouseDown={() => {
+                backdropDownRef.current = null;
+              }}
               className="px-float-drawer fixed top-[calc(max(0.375rem,var(--safe-top))+2.125rem)] right-[max(0.5rem,var(--safe-right))] z-50 max-h-[calc(100%-48px)] w-[min(320px,calc(100%-16px))] space-y-2.5 overflow-x-hidden overflow-y-auto p-2.5 text-xs"
             >
               {/* Group 1: Narrative Cue + Death Count + Otherworld Toggle */}
@@ -4573,6 +4664,7 @@ export function MapleNightParadeGame({
                   </button>
                   <button
                     type="button"
+                    data-bgm-mute-toggle="true"
                     onClick={handleToggleMute}
                     className="px-btn min-w-0 w-full overflow-hidden !justify-start"
                   >
@@ -4583,7 +4675,7 @@ export function MapleNightParadeGame({
                   </button>
                   <button
                     type="button"
-                    onClick={handleConfirmReturnToLobby}
+                    onClick={() => handleConfirmReturnToLobby()}
                     className="px-btn min-w-0 w-full overflow-hidden !justify-start"
                   >
                     <span className="inline-flex min-w-0 items-center gap-1">
@@ -4643,6 +4735,7 @@ export function MapleNightParadeGame({
                     type="button"
                     aria-label="向左走"
                     onPointerDown={(e) => {
+                      if (e.pointerType === 'mouse' && e.button !== 0) return;
                       try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
                       touchLeftPointersRef.current.add(e.pointerId);
                       syncWalkInputs();
@@ -4672,6 +4765,7 @@ export function MapleNightParadeGame({
                     type="button"
                     aria-label="向右走"
                     onPointerDown={(e) => {
+                      if (e.pointerType === 'mouse' && e.button !== 0) return;
                       try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
                       touchRightPointersRef.current.add(e.pointerId);
                       syncWalkInputs();
@@ -4819,7 +4913,7 @@ export function MapleNightParadeGame({
 
       {renderNotebookModal()}
 
-      {/* Safe Escape Confirm Overlay (Return to Lobby) */}
+      {/* Safe Escape Confirm Overlay (Return to Lobby / Town) */}
       {exitConfirmOpen && (
         <div
           className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#06050c]/80"
@@ -4827,7 +4921,13 @@ export function MapleNightParadeGame({
           aria-modal="true"
           aria-label="确认返回大厅"
           onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setExitConfirmOpen(false);
+            backdropDownRef.current =
+              e.button === 0 && e.target === e.currentTarget ? 'exit' : null;
+          }}
+          onClick={(e) => {
+            const armed = backdropDownRef.current === 'exit';
+            backdropDownRef.current = null;
+            if (armed && e.target === e.currentTarget) setExitConfirmOpen(false);
           }}
         >
           <div
@@ -4851,7 +4951,7 @@ export function MapleNightParadeGame({
             </div>
             <div className="space-y-3 p-3.5 text-xs">
               <p className="px-card p-3 leading-relaxed text-[var(--px-fg)]">
-                返回大厅？当前房间的未结算线索进度将暂存/重置
+                返回大厅或返回小镇？当前房间的未结算线索进度将暂存/重置
               </p>
               <div className="flex flex-wrap items-center justify-end gap-2">
                 <button
@@ -4864,11 +4964,18 @@ export function MapleNightParadeGame({
                 </button>
                 <button
                   type="button"
-                  onClick={handleConfirmReturnToLobby}
+                  onClick={() => handleConfirmReturnToLobby()}
                   className="px-btn px-btn-accent !min-h-[34px]"
                 >
-                  <span>确认返回大厅</span>
+                  <span>返回大厅</span>
                   <span className="hidden font-mono text-[10px] opacity-75 sm:inline">[Enter]</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExitParade}
+                  className="px-btn !min-h-[34px] !text-rose-200"
+                >
+                  <span>返回小镇</span>
                 </button>
               </div>
             </div>
@@ -4896,6 +5003,7 @@ export function MapleNightParadeGame({
         character={character}
         muted={muted}
         onRetry={() => {
+          clearAllWalkInputs();
           setUnlockedDeaths(loadHorrorDeaths());
           setActiveDeathId(null);
         }}

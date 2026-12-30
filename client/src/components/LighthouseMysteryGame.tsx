@@ -20,6 +20,7 @@ import { loadGameSettings } from '../lib/gameSettings';
 import {
   getCachedVisibleDialogs,
   getFreshVisibleDialogs,
+  isElementTopmostDialog,
   subscribeVisibleDialogs,
 } from '../lib/externalDialogTracker';
 import { tryAddTownHoneyCoins } from '../lib/townEconomy';
@@ -485,21 +486,24 @@ export function LighthouseMysteryGame({
     const nextMuted = !mutedRef.current;
     mutedRef.current = nextMuted;
     setMuted(nextMuted);
+    const bgmStatus = worldBgmEngine.getStatus();
+    setInstanceAmbientMuted(nextMuted);
+    bgmPlayerRef.current?.setMuted(Boolean(nextMuted || bgmStatus.externalMuted), 0.12);
     if (nextMuted) {
       horrorAudio.stopAll();
-    }
-    if (worldBgmEngine.getStatus().muted !== nextMuted) {
-      worldBgmEngine.setMuted(nextMuted);
-    }
-    if (!nextMuted && phaseRef.current === 'playing') {
-      bgmPlayerRef.current?.unlock();
+    } else {
       unlockInstanceAmbient();
+      bgmPlayerRef.current?.unlock();
+    }
+    if (bgmStatus.muted !== nextMuted) {
+      worldBgmEngine.setMuted(nextMuted);
     }
   }, []);
   const bgmPlayerRef = useRef<StudioAudioPlayer | null>(null);
 
   // Live animation & DOM refs
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const backdropDownRef = useRef(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const elapsedSecRef = useRef<number>(0);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
@@ -842,6 +846,12 @@ export function LighthouseMysteryGame({
   }, [muted, phase]);
 
   const handleExitLighthouse = useCallback(() => {
+    if (
+      phaseRef.current === 'playing' &&
+      (finaleTimerRef.current !== null || liveRef.current.symphonyAnimating)
+    ) {
+      return;
+    }
     clearTimers();
     horrorAudio.stopAll();
     bgmPlayerRef.current?.stop(0.18);
@@ -914,28 +924,44 @@ export function LighthouseMysteryGame({
     [playCueSfx]
   );
 
-  const handleConfirmReturnToLobby = useCallback(() => {
-    clearTimers();
-    clearAllWalkInputs();
-    horrorAudio.stopAll();
-    cancelCinematicShot(liveRef.current.cinematicCam);
-    liveRef.current.symphonyAnimating = false;
-    activeMinigameRef.current = null;
-    activeDeathIdRef.current = null;
-    modalOpenRef.current = false;
+  const handleConfirmReturnToLobby = useCallback(
+    (force = false) => {
+      if (!force && (finaleTimerRef.current !== null || liveRef.current.symphonyAnimating)) {
+        return;
+      }
+      clearTimers();
+      clearAllWalkInputs();
+      horrorAudio.stopAll();
+      cancelCinematicShot(liveRef.current.cinematicCam);
+      liveRef.current.symphonyAnimating = false;
+      activeMinigameRef.current = null;
+      activeDeathIdRef.current = null;
+      modalOpenRef.current = false;
+      toolsMenuRef.current?.removeAttribute('open');
+      setShowNotebook(false);
+      setShowBacklog(false);
+      setMobileMenuOpen(false);
+      setExitConfirmOpen(false);
+      setActiveMinigame(null);
+      setActiveDeathId(null);
+      setPhase('lobby');
+    },
+    [clearAllWalkInputs, clearTimers]
+  );
+
+  const handleRequestExitConfirm = useCallback(() => {
+    if (finaleTimerRef.current !== null || liveRef.current.symphonyAnimating) {
+      return;
+    }
     toolsMenuRef.current?.removeAttribute('open');
-    setShowNotebook(false);
-    setShowBacklog(false);
+    clearAllWalkInputs();
     setMobileMenuOpen(false);
-    setExitConfirmOpen(false);
-    setActiveMinigame(null);
-    setActiveDeathId(null);
-    setPhase('lobby');
-  }, [clearAllWalkInputs, clearTimers]);
+    setExitConfirmOpen(true);
+  }, [clearAllWalkInputs]);
 
   onSaveSlotChangedRef.current = () => {
     horrorAudio.stopAll();
-    handleConfirmReturnToLobby();
+    handleConfirmReturnToLobby(true);
     const freshSave = loadLighthouseMysterySave();
     setSave(freshSave);
     setFoundClues(freshSave.discoveredClues);
@@ -1065,6 +1091,7 @@ export function LighthouseMysteryGame({
       if (
         stageModeRef.current !== 'explore' ||
         modalOpenRef.current ||
+        finaleTimerRef.current !== null ||
         liveRef.current.symphonyAnimating ||
         cinematicCutsceneTimerRef.current !== null
       ) {
@@ -1245,6 +1272,7 @@ export function LighthouseMysteryGame({
         }
         setCinematicTransitionPending(false);
       }
+      clearAllWalkInputs();
       const s = liveRef.current;
       const clueBox = LIGHTHOUSE_PROP_HITBOXES[clue.id];
       const clueCenterX = clueBox ? clueBox.x + clueBox.w / 2 : clue.x;
@@ -1303,7 +1331,7 @@ export function LighthouseMysteryGame({
       setStageMode('cutscene');
       applyBeatChoreography(clue.beats[0] ?? null);
     },
-    [applyBeatChoreography, muted]
+    [applyBeatChoreography, clearAllWalkInputs, muted]
   );
 
   const startPrismInteraction = useCallback(() => {
@@ -1331,6 +1359,7 @@ export function LighthouseMysteryGame({
       }
       setCinematicTransitionPending(false);
     }
+    clearAllWalkInputs();
     const s = liveRef.current;
     s.walkTargetX = null;
     s.pendingClueId = null;
@@ -1374,11 +1403,18 @@ export function LighthouseMysteryGame({
     setTypedChars(getInitialTypedChars(LIGHTHOUSE_FINALE_BEATS[0]?.text.length ?? 0));
     setStageMode('cutscene');
     applyBeatChoreography(LIGHTHOUSE_FINALE_BEATS[0]);
-  }, [applyBeatChoreography, muted]);
+  }, [applyBeatChoreography, clearAllWalkInputs, muted]);
 
   const startNpcChat = useCallback(
     (actorId: string) => {
-      if (stageModeRef.current !== 'explore' || modalOpenRef.current) return;
+      if (
+        stageModeRef.current !== 'explore' ||
+        modalOpenRef.current ||
+        finaleTimerRef.current !== null ||
+        liveRef.current.symphonyAnimating
+      ) {
+        return;
+      }
       const floor = getLighthouseFloor(liveRef.current.floorId);
       const chatBeats = floor.npcChatBeats?.[actorId];
       if (!chatBeats || chatBeats.length === 0) return;
@@ -1393,6 +1429,7 @@ export function LighthouseMysteryGame({
         setCinematicTransitionPending(false);
       }
 
+      clearAllWalkInputs();
       const s = liveRef.current;
       s.walkTargetX = null;
       s.pendingNpcId = null;
@@ -1409,7 +1446,7 @@ export function LighthouseMysteryGame({
       setStageMode('cutscene');
       applyBeatChoreography(chatBeats[0]);
     },
-    [applyBeatChoreography]
+    [applyBeatChoreography, clearAllWalkInputs]
   );
 
   // ---- Cinematic Physical Mechanism Triggers (Strict One-Shot Lock: 3F Bronze Clutch & 4F Fresnel Shutter) ----
@@ -1667,21 +1704,33 @@ export function LighthouseMysteryGame({
     [backlog.pushEntry, clearAllWalkInputs, muted, pushToast]
   );
 
-  const hasCachedExternalDialog = useCallback(() => {
+  const isBlockingExternalDialog = useCallback((dlg: Element) => {
+    if (
+      dlg.getAttribute('aria-modal') === 'false' ||
+      dlg.hasAttribute('data-no-scrim') ||
+      dlg.hasAttribute('data-cameo-dialog') ||
+      Boolean(dlg.closest('[aria-modal="false"], [data-no-scrim="true"], [data-cameo-dialog="true"]'))
+    ) {
+      return false;
+    }
     const root = rootRef.current;
-    return getCachedVisibleDialogs(true).some(
-      (el) => !root || (!root.contains(el) && !el.contains(root))
-    );
+    return !root || (!root.contains(dlg) && !dlg.contains(root));
   }, []);
+
+  useEffect(() => {
+    backdropDownRef.current = false;
+  }, [showNotebook, mobileMenuOpen, exitConfirmOpen]);
+
+  const hasCachedExternalDialog = useCallback(() => {
+    return getCachedVisibleDialogs(true).some(isBlockingExternalDialog);
+  }, [isBlockingExternalDialog]);
 
   const hasFreshExternalDialog = useCallback(() => {
-    const root = rootRef.current;
-    return getFreshVisibleDialogs(true).some(
-      (el) => !root || (!root.contains(el) && !el.contains(root))
-    );
-  }, []);
+    return getFreshVisibleDialogs(true).some(isBlockingExternalDialog);
+  }, [isBlockingExternalDialog]);
 
   const launchClockworkPost = useCallback(() => {
+    clearAllWalkInputs();
     setActiveClueId('counterweight_pin');
     setCutsceneOrigin('clockwork_post');
     setActiveBeats(CLOCKWORK_POST_MINIGAME_BEATS);
@@ -1689,16 +1738,17 @@ export function LighthouseMysteryGame({
     setTypedChars(getInitialTypedChars(CLOCKWORK_POST_MINIGAME_BEATS[0]?.text.length ?? 0));
     setStageMode('cutscene');
     applyBeatChoreography(CLOCKWORK_POST_MINIGAME_BEATS[0]);
-  }, [applyBeatChoreography]);
+  }, [applyBeatChoreography, clearAllWalkInputs]);
 
   const launchFinaleCutscene = useCallback(() => {
+    clearAllWalkInputs();
     setCutsceneOrigin('finale');
     setActiveBeats(LIGHTHOUSE_FINALE_BEATS);
     setBeatIndex(0);
     setTypedChars(getInitialTypedChars(LIGHTHOUSE_FINALE_BEATS[0]?.text.length ?? 0));
     setStageMode('cutscene');
     applyBeatChoreography(LIGHTHOUSE_FINALE_BEATS[0]);
-  }, [applyBeatChoreography]);
+  }, [applyBeatChoreography, clearAllWalkInputs]);
 
   // Flush any post-minigame cutscene that fired while a modal was temporarily open
   useEffect(() => {
@@ -2098,9 +2148,10 @@ export function LighthouseMysteryGame({
     });
   }, [phase, stageMode, currentBeat, currentFloor, playerDisplayName, character.species, backlog.pushEntry]);
 
-  // Pause held walk keys when opening Notebook, Backlog, Minigame, Mobile Menu, Death, or Exit Confirm overlays
+  // Pause held walk keys & touch D-pad inputs when leaving explore mode or opening any modal/exit-confirm overlay
   useEffect(() => {
     if (
+      stageMode === 'explore' &&
       !showNotebook &&
       !showBacklog &&
       !exitConfirmOpen &&
@@ -2111,7 +2162,16 @@ export function LighthouseMysteryGame({
       return;
     }
     clearAllWalkInputs();
-  }, [showNotebook, showBacklog, exitConfirmOpen, mobileMenuOpen, activeMinigame, activeDeathId, clearAllWalkInputs]);
+  }, [
+    stageMode,
+    showNotebook,
+    showBacklog,
+    exitConfirmOpen,
+    mobileMenuOpen,
+    activeMinigame,
+    activeDeathId,
+    clearAllWalkInputs,
+  ]);
 
   const blurFocusedHudControl = useCallback((): boolean => {
     const active = document.activeElement as HTMLElement | null;
@@ -2162,7 +2222,14 @@ export function LighthouseMysteryGame({
   // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / Tab / H / L / Esc) ----
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || hasFreshExternalDialog()) return;
+      if (
+        e.defaultPrevented ||
+        e.isComposing ||
+        e.keyCode === 229 ||
+        (hasFreshExternalDialog() && !isElementTopmostDialog(rootRef.current))
+      ) {
+        return;
+      }
       if (showBacklog) {
         // StoryBacklogModal owns fullscreen-first Escape & L while open (avoids double-toggle race)
         return;
@@ -2189,7 +2256,8 @@ export function LighthouseMysteryGame({
         }
         if (
           activeDeathIdRef.current !== null ||
-          (phaseRef.current === 'playing' && liveRef.current.symphonyAnimating)
+          (phaseRef.current === 'playing' &&
+            (finaleTimerRef.current !== null || liveRef.current.symphonyAnimating))
         ) {
           return;
         }
@@ -2216,8 +2284,7 @@ export function LighthouseMysteryGame({
         }
         if (phaseRef.current === 'playing') {
           e.preventDefault();
-          clearAllWalkInputs();
-          setExitConfirmOpen(true);
+          handleRequestExitConfirm();
           return;
         }
         if (phaseRef.current === 'lobby' || phaseRef.current === 'ending') {
@@ -2234,6 +2301,7 @@ export function LighthouseMysteryGame({
       if (
         activeDeathIdRef.current ||
         activeMinigameRef.current ||
+        finaleTimerRef.current !== null ||
         liveRef.current.symphonyAnimating
       ) {
         return;
@@ -2341,6 +2409,7 @@ export function LighthouseMysteryGame({
       const floor = getLighthouseFloor(s.floorId);
 
       if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') {
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
         blurFocusedHudControl();
         kbLeftKeysRef.current.add(e.key.toLowerCase());
         syncWalkInputs();
@@ -2352,6 +2421,7 @@ export function LighthouseMysteryGame({
         s.pendingLever = null;
         s.pendingTabooTrap = null;
       } else if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') {
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
         blurFocusedHudControl();
         kbRightKeysRef.current.add(e.key.toLowerCase());
         syncWalkInputs();
@@ -2464,6 +2534,7 @@ export function LighthouseMysteryGame({
     handleClimbStairs,
     handleConfirmReturnToLobby,
     handleExitLighthouse,
+    handleRequestExitConfirm,
     handleRequestPuzzleHint,
     hasFreshExternalDialog,
     mobileMenuOpen,
@@ -3319,7 +3390,12 @@ export function LighthouseMysteryGame({
         aria-modal="true"
         aria-label="1998 星光灯塔海难案卷"
         onMouseDown={(e) => {
-          if (e.target === e.currentTarget) setShowNotebook(false);
+          backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
+        }}
+        onClick={(e) => {
+          const shouldClose = backdropDownRef.current && e.target === e.currentTarget;
+          backdropDownRef.current = false;
+          if (shouldClose) setShowNotebook(false);
         }}
       >
         <div
@@ -3874,7 +3950,7 @@ export function LighthouseMysteryGame({
         <div className="flex min-w-0 items-center gap-1.5">
           <button
             type="button"
-            onClick={handleExitLighthouse}
+            onClick={handleRequestExitConfirm}
             className="px-btn shrink-0"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
@@ -4036,6 +4112,7 @@ export function LighthouseMysteryGame({
               </button>
               <button
                 type="button"
+                data-bgm-mute-toggle="true"
                 onClick={(e) => {
                   e.currentTarget.closest('details')?.removeAttribute('open');
                   handleToggleMute();
@@ -4465,6 +4542,7 @@ export function LighthouseMysteryGame({
                 type="button"
                 aria-label="向左走"
                 onPointerDown={(e) => {
+                  if (e.pointerType === 'mouse' && e.button !== 0) return;
                   try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
                   touchLeftPointersRef.current.add(e.pointerId);
                   syncWalkInputs();
@@ -4491,6 +4569,7 @@ export function LighthouseMysteryGame({
                 type="button"
                 aria-label="向右走"
                 onPointerDown={(e) => {
+                  if (e.pointerType === 'mouse' && e.button !== 0) return;
                   try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
                   touchRightPointersRef.current.add(e.pointerId);
                   syncWalkInputs();
@@ -4690,7 +4769,7 @@ export function LighthouseMysteryGame({
         <div className="fixed top-[max(0.375rem,var(--safe-top))] left-[max(0.375rem,var(--safe-left))] z-30 flex max-w-[calc(100%-88px)] items-center gap-1">
           <button
             type="button"
-            onClick={handleExitLighthouse}
+            onClick={handleRequestExitConfirm}
             className="px-float-pill inline-flex shrink-0 items-center gap-1 px-2 py-1 text-[11px] font-black"
           >
             <span>← 返回</span>
@@ -4722,12 +4801,22 @@ export function LighthouseMysteryGame({
             <div
               aria-hidden="true"
               className="fixed inset-0 z-40 bg-[#06050c]/75"
-              onClick={() => setMobileMenuOpen(false)}
+              onMouseDown={(e) => {
+                backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
+              }}
+              onClick={(e) => {
+                const shouldClose = backdropDownRef.current && e.target === e.currentTarget;
+                backdropDownRef.current = false;
+                if (shouldClose) setMobileMenuOpen(false);
+              }}
             />
             <div
               role="dialog"
               aria-modal="true"
               aria-label="快捷菜单"
+              onMouseDown={() => {
+                backdropDownRef.current = false;
+              }}
               className="px-float-drawer fixed top-[calc(max(0.375rem,var(--safe-top))+2.125rem)] right-[max(0.5rem,var(--safe-right))] z-50 max-h-[calc(100%-48px)] w-[min(320px,calc(100%-16px))] space-y-2.5 overflow-x-hidden overflow-y-auto p-2.5 text-xs"
             >
               {/* Group 1: Narrative Cue & Death Count */}
@@ -4889,6 +4978,7 @@ export function LighthouseMysteryGame({
                   </button>
                   <button
                     type="button"
+                    data-bgm-mute-toggle="true"
                     onClick={handleToggleMute}
                     className="px-btn min-w-0 w-full overflow-hidden !justify-start"
                   >
@@ -4899,7 +4989,7 @@ export function LighthouseMysteryGame({
                   </button>
                   <button
                     type="button"
-                    onClick={handleConfirmReturnToLobby}
+                    onClick={() => handleConfirmReturnToLobby()}
                     className="px-btn min-w-0 w-full overflow-hidden !justify-start"
                   >
                     <span className="inline-flex min-w-0 items-center gap-1">
@@ -4959,6 +5049,7 @@ export function LighthouseMysteryGame({
                     type="button"
                     aria-label="向左走"
                     onPointerDown={(e) => {
+                      if (e.pointerType === 'mouse' && e.button !== 0) return;
                       try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
                       touchLeftPointersRef.current.add(e.pointerId);
                       syncWalkInputs();
@@ -4985,6 +5076,7 @@ export function LighthouseMysteryGame({
                     type="button"
                     aria-label="向右走"
                     onPointerDown={(e) => {
+                      if (e.pointerType === 'mouse' && e.button !== 0) return;
                       try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
                       touchRightPointersRef.current.add(e.pointerId);
                       syncWalkInputs();
@@ -5122,7 +5214,7 @@ export function LighthouseMysteryGame({
 
       {renderNotebookModal()}
 
-      {/* Safe Escape Confirm Overlay (Return to Lobby) */}
+      {/* Safe Escape Confirm Overlay (Return to Lobby / Town) */}
       {exitConfirmOpen && (
         <div
           className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#06050c]/80"
@@ -5130,7 +5222,12 @@ export function LighthouseMysteryGame({
           aria-modal="true"
           aria-label="确认返回大厅"
           onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setExitConfirmOpen(false);
+            backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
+          }}
+          onClick={(e) => {
+            const shouldClose = backdropDownRef.current && e.target === e.currentTarget;
+            backdropDownRef.current = false;
+            if (shouldClose) setExitConfirmOpen(false);
           }}
         >
           <div
@@ -5154,7 +5251,7 @@ export function LighthouseMysteryGame({
             </div>
             <div className="space-y-3 p-3.5 text-xs">
               <p className="px-card p-3 leading-relaxed text-[var(--px-fg)]">
-                返回大厅？当前房间的未结算线索进度将暂存/重置
+                返回大厅或小镇？当前房间的未结算线索进度将暂存/重置
               </p>
               <div className="flex flex-wrap items-center justify-end gap-2">
                 <button
@@ -5167,11 +5264,24 @@ export function LighthouseMysteryGame({
                 </button>
                 <button
                   type="button"
-                  onClick={handleConfirmReturnToLobby}
+                  onClick={() => handleConfirmReturnToLobby()}
                   className="px-btn px-btn-accent !min-h-[34px]"
                 >
-                  <span>确认返回大厅</span>
+                  <span>返回大厅</span>
                   <span className="hidden font-mono text-[10px] opacity-75 sm:inline">[Enter]</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (finaleTimerRef.current !== null || liveRef.current.symphonyAnimating) {
+                      return;
+                    }
+                    setExitConfirmOpen(false);
+                    handleExitLighthouse();
+                  }}
+                  className="px-btn !min-h-[34px] !text-rose-200"
+                >
+                  <span>返回小镇</span>
                 </button>
               </div>
             </div>
@@ -5201,6 +5311,7 @@ export function LighthouseMysteryGame({
         character={character}
         muted={muted}
         onRetry={() => {
+          clearAllWalkInputs();
           setActiveDeathId(null);
           const all = loadHorrorDeaths();
           setLighthouseDeathCount(

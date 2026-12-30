@@ -22,6 +22,7 @@ import {
   type TownMetaState,
 } from '../lib/townEconomy';
 import {
+  isElementOccludedByBlockingDialog,
   isElementTopmostDialog,
   subscribeVisibleDialogs,
 } from '../lib/externalDialogTracker';
@@ -2713,7 +2714,7 @@ export function GachaViewer3DModal({
     // Animation loop + Graceful WebGL Context Loss, Visibility & Dialog Occlusion Pause/Resume
     let rafId = 0;
     let pausedByVisibility = typeof document !== 'undefined' ? document.hidden : false;
-    let pausedByOcclusion = !isElementTopmostDialog(modalRef.current);
+    let pausedByOcclusion = isElementOccludedByBlockingDialog(modalRef.current);
     let lastTime = performance.now();
     let elapsed = 0;
     let lastW = width;
@@ -2819,7 +2820,7 @@ export function GachaViewer3DModal({
 
     const unsubscribeDialogs = subscribeVisibleDialogs(() => {
       if (destroyed) return;
-      pausedByOcclusion = !isElementTopmostDialog(modalRef.current);
+      pausedByOcclusion = isElementOccludedByBlockingDialog(modalRef.current);
       if (pausedByOcclusion) {
         clearActivePointers();
         if (rafId) {
@@ -3262,6 +3263,17 @@ export function GachaViewer3DModal({
                       }}
                       onKeyDown={(e) => {
                         if (e.target !== e.currentTarget) return;
+                        if (
+                          e.defaultPrevented ||
+                          e.repeat ||
+                          e.altKey ||
+                          e.ctrlKey ||
+                          e.metaKey ||
+                          e.nativeEvent.isComposing ||
+                          e.keyCode === 229
+                        ) {
+                          return;
+                        }
                         if (e.key === 'Enter' || e.key === ' ' || e.code === 'Space') {
                           e.preventDefault();
                           if (focusTargetId) {

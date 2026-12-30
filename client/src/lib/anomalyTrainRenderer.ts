@@ -3534,21 +3534,21 @@ function drawTrainHdInteractiveMechanisms(
     }
 
     case 4: {
-      // Carriage 05: Luggage Car — mail manifest (x:76, y:204), stateful sealed crates (x:154/308/446, y:202), mist vent wisps (x:446, y:202), fake brake (x:204, y:132)
+      // Carriage 05: Luggage Car — mail manifest (x:66..162, y:196..282), stateful sealed crates (TRAIN_CLUE_RECTS.crate_inspect: x:222..368, y:166..226), mist vent wisps (x:432..520, y:162..260), fake brake (x:236, y:112)
       bevelRect(ctx, 90, 214 + bob, 16, 10, '#fef3c7', '#451a03');
       rect(ctx, 93, 217 + bob, 10, 1, '#991b1b');
       drawLayeredGlow(ctx, 98, 219 + bob, 14, 9, 253, 224, 71, 0.2 * pulse, 2);
 
       const crates: readonly { id: string; x: number; isLiving: boolean }[] = [
-        { id: 'crate_a', x: 154, isLiving: true },
-        { id: 'crate_b', x: 308, isLiving: false },
-        { id: 'crate_c', x: 446, isLiving: true },
+        { id: 'crate_a', x: 232, isLiving: true },
+        { id: 'crate_b', x: 282, isLiving: false },
+        { id: 'crate_c', x: 330, isLiving: true },
       ];
       for (const c of crates) {
         const cx = c.x;
-        const cy = 202 + bob;
+        const cy = 184 + bob;
         const seal = state.sealedBoxes[c.id];
-        const crateCenterX = cx + 28;
+        const crateCenterX = cx + 19;
         const inBeam =
           state.flashlightOn &&
           !state.eyesClosed &&
@@ -3557,30 +3557,30 @@ function drawTrainHdInteractiveMechanisms(
             (state.facing === 'left' && crateCenterX < state.playerX + 10 && crateCenterX > state.playerX - 220));
         if (c.isLiving && inBeam && seal !== 'yellow') {
           const blink = Math.sin(t * 2.8 + cx) > -0.78;
-          rect(ctx, cx + 16, cy + 28, 22, 6, '#09060a');
+          rect(ctx, cx + 8, cy + 24, 22, 6, '#09060a');
           if (blink) {
-            rect(ctx, cx + 20, cy + 30, 4, 2, '#fef08a');
-            rect(ctx, cx + 30, cy + 30, 4, 2, '#fef08a');
-            px(ctx, cx + 22, cy + 30, '#991b1b');
-            px(ctx, cx + 32, cy + 30, '#991b1b');
+            rect(ctx, cx + 12, cy + 26, 4, 2, '#fef08a');
+            rect(ctx, cx + 22, cy + 26, 4, 2, '#fef08a');
+            px(ctx, cx + 14, cy + 26, '#991b1b');
+            px(ctx, cx + 24, cy + 26, '#991b1b');
           }
         }
         if (seal) {
-          const sx = cx + 26;
-          const sy = cy + 6;
+          const sx = cx + 12;
+          const sy = cy + 2;
           if (seal === 'yellow') {
             bevelRect(ctx, sx, sy, 14, 34, '#facc15', '#713f12');
             rect(ctx, sx + 4, sy + 5, 6, 2, '#dc2626');
             rect(ctx, sx + 6, sy + 7, 2, 12, '#dc2626');
             rect(ctx, sx + 3, sy + 14, 8, 2, '#dc2626');
             rect(ctx, sx + 5, sy + 22, 4, 6, '#dc2626');
-            drawLayeredGlow(ctx, sx + 7, sy + 17, 16, 20, 250, 204, 21, 0.24, 2);
+            drawLayeredGlow(ctx, sx + 7, sy + 17, 12, 16, 250, 204, 21, 0.24, 2);
           } else {
             bevelRect(ctx, sx, sy, 14, 34, '#38bdf8', '#0c4a6e');
             rect(ctx, sx + 3, sy + 8, 8, 2, '#e0f2fe');
             rect(ctx, sx + 3, sy + 14, 8, 2, '#e0f2fe');
             rect(ctx, sx + 5, sy + 20, 4, 6, '#e0f2fe');
-            drawLayeredGlow(ctx, sx + 7, sy + 17, 16, 20, 56, 189, 248, 0.24, 2);
+            drawLayeredGlow(ctx, sx + 7, sy + 17, 12, 16, 56, 189, 248, 0.24, 2);
           }
         }
       }
@@ -3605,7 +3605,7 @@ function drawTrainHdInteractiveMechanisms(
       // Carriage 06: Locomotive Cab — firebox glow, conductor log & gauges (x:162, y:134), interactive Dawn Emergency Brake / Golden Throttle Lever (x:444, y:162)
       drawLayeredGlow(ctx, 85, 222 + bob, 40, 30, 249, 115, 22, 0.24 + 0.08 * Math.sin(t * 7), 3);
 
-      // Ticking pressure gauge needles & conductor log gleam (x:162, y:134)
+      // Ticking pressure gauge needles & conductor log gleam (TRAIN_CLUE_RECTS.conductor_log: x:78..174, y:216..290)
       for (let i = 0; i < 3; i++) {
         const gx = 180 + i * 30;
         const gy = 160 + bob;
@@ -3617,19 +3617,19 @@ function drawTrainHdInteractiveMechanisms(
         ctx.lineTo(Math.round(gx + Math.cos(needleAng) * 7), Math.round(gy + Math.sin(needleAng) * 7));
         ctx.stroke();
       }
-      drawLayeredGlow(ctx, 210, 204 + bob, 20, 14, 253, 224, 71, 0.2 * pulse, 2);
+      drawLayeredGlow(ctx, 126, 242 + bob, 20, 14, 253, 224, 71, 0.2 * pulse, 2);
 
-      // Interactive Dawn Throttle / Emergency Brake Lever (TRAIN_CLUE_RECTS.dawn_brake: x:444, y:162)
+      // Interactive Dawn Throttle / Emergency Brake Lever (TRAIN_CLUE_RECTS.dawn_brake: x:422..570, y:196..282)
       const throttle = clamp01(state.throttlePush ?? (dawn > 0.1 ? 1 : 0));
       const emeraldLit = throttle > 0.35 || dawn > 0.15;
-      // 3 Emerald steam-pressure indicator LEDs
+      // 3 Emerald steam-pressure indicator LEDs (aligned inside x:422..464)
       for (let g = 0; g < 3; g++) {
-        const gx = 392 + g * 18;
-        const gy = 218 + bob;
-        bevelRect(ctx, gx, gy, 14, 14, '#1e293b', '#090d14');
-        rect(ctx, gx + 4, gy + 4, 6, 6, emeraldLit ? '#34d399' : '#475569');
+        const gx = 424 + g * 13;
+        const gy = 220 + bob;
+        bevelRect(ctx, gx, gy, 12, 12, '#1e293b', '#090d14');
+        rect(ctx, gx + 3, gy + 3, 6, 6, emeraldLit ? '#34d399' : '#475569');
         if (emeraldLit) {
-          drawLayeredGlow(ctx, gx + 7, gy + 7, 14, 14, 16, 185, 129, 0.36 * Math.max(throttle, dawn), 3);
+          drawLayeredGlow(ctx, gx + 6, gy + 6, 12, 12, 16, 185, 129, 0.36 * Math.max(throttle, dawn), 3);
         }
       }
       // Pivoting brass dawn throttle lever (-35° -> +40°)
@@ -3671,11 +3671,11 @@ function drawTrainHdInteractiveMechanisms(
         drawLayeredGlow(ctx, tipX, tipY, 20, 16, 59, 130, 246, 0.30, 3);
       }
 
-      // Red emergency brake handle (x:548)
-      rect(ctx, 546, 182 + bob, 4, 38, '#cbd5e1');
-      bevelRect(ctx, 536, 174 + bob, 24, 12, '#dc2626', '#450a0a');
-      rect(ctx, 539, 176 + bob, 18, 3, '#fca5a5');
-      drawLayeredGlow(ctx, 548, 180 + bob, 20, 16, 239, 68, 68, 0.30, 3);
+      // Red emergency brake handle (x:548, aligned cleanly within dawn_brake y:196..282)
+      rect(ctx, 546, 210 + bob, 4, 36, '#cbd5e1');
+      bevelRect(ctx, 536, 202 + bob, 24, 12, '#dc2626', '#450a0a');
+      rect(ctx, 539, 204 + bob, 18, 3, '#fca5a5');
+      drawLayeredGlow(ctx, 548, 208 + bob, 18, 12, 239, 68, 68, 0.30, 3);
       break;
     }
   }

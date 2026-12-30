@@ -4012,7 +4012,8 @@ function buildLighthousePixelcorePreset(
         framingColor: '#0d0b18',
       };
 
-    case 'clockwork':
+    case 'clockwork': {
+      const clockworkHd = isHdSceneReady('inst_lighthouse_clockwork');
       return {
         ambientRgb: '11, 14, 34',
         ambientAlpha: Math.max(0.11, Math.min(0.19, 0.15 + horrorShift - sym * 0.03)),
@@ -4058,8 +4059,8 @@ function buildLighthousePixelcorePreset(
           { x: 454, y: 266, radius: 90, rgb: '255, 184, 92', intensity: 0.15, aspect: 0.32, flicker: 0.08, seed: 14.1 },
           // Acoustic foghorn & tuning fork harmonic aqua highlight
           {
-            x: 454,
-            y: 206,
+            x: clockworkHd ? 102 : 454,
+            y: clockworkHd ? 236 : 206,
             radius: 56,
             rgb: '142, 208, 245',
             intensity: state.tuningForkFound ? 0.18 : 0.11,
@@ -4076,6 +4077,7 @@ function buildLighthousePixelcorePreset(
         framing: 'gothic_iron',
         framingColor: '#0d0b18',
       };
+    }
 
     case 'lantern_deck':
     default: {

@@ -118,6 +118,7 @@ import { PixelUiIcon } from './PixelUiIcons';
 import {
   getCachedVisibleDialogs,
   getFreshVisibleDialogs,
+  isElementTopmostDialog,
   subscribeVisibleDialogs,
 } from '../lib/externalDialogTracker';
 import {
@@ -449,12 +450,17 @@ export function MidnightTrainGame({
     if (worldBgmEngine.getStatus().muted !== nextMuted) {
       worldBgmEngine.setMuted(nextMuted);
     }
-    if (!nextMuted && phaseRef.current === 'playing') {
-      bgmPlayerRef.current?.unlock();
+    const status = worldBgmEngine.getStatus();
+    const effectiveMuted = Boolean(nextMuted || status.muted || status.externalMuted);
+    setInstanceAmbientMuted(nextMuted);
+    bgmPlayerRef.current?.setMuted(effectiveMuted, 0.12);
+    if (!nextMuted) {
       unlockInstanceAmbient();
+      bgmPlayerRef.current?.unlock();
     }
   }, []);
   const bgmPlayerRef = useRef<StudioAudioPlayer | null>(null);
+  const backdropDownRef = useRef(false);
 
   // Live animation & DOM refs
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -912,31 +918,45 @@ export function MidnightTrainGame({
     }
   }, []);
 
-  const handleConfirmReturnToLobby = useCallback(() => {
-    clearTimers();
-    clearAllWalkInputs();
-    horrorAudio.stopAll();
-    cancelCinematicShot(liveRef.current.cinematicCam);
-    liveRef.current.dawnAnimating = false;
-    liveRef.current.endingDawnProgress = 0;
-    liveRef.current.dawnIsLoopEnding = false;
+  const handleRequestExitConfirm = useCallback(() => {
+    if (dawnTimerRef.current !== null || liveRef.current.dawnAnimating) return;
     toolsMenuRef.current?.removeAttribute('open');
-    pendingMinigameClueRef.current = null;
-    setExitConfirmOpen(false);
-    setFinaleChoiceOpen(false);
-    setShowManual(false);
-    setShowArchive(false);
-    setLoungeOpen(false);
-    setShowBacklog(false);
+    clearAllWalkInputs();
     setMobileMenuOpen(false);
-    setActiveMinigame(null);
-    setActiveDeathId(null);
-    setPhase('lobby');
-  }, [clearAllWalkInputs, clearTimers]);
+    setExitConfirmOpen(true);
+  }, [clearAllWalkInputs]);
+
+  const handleConfirmReturnToLobby = useCallback(
+    (force = false) => {
+      if (!force && (dawnTimerRef.current !== null || liveRef.current.dawnAnimating)) {
+        return;
+      }
+      clearTimers();
+      clearAllWalkInputs();
+      horrorAudio.stopAll();
+      cancelCinematicShot(liveRef.current.cinematicCam);
+      liveRef.current.dawnAnimating = false;
+      liveRef.current.endingDawnProgress = 0;
+      liveRef.current.dawnIsLoopEnding = false;
+      toolsMenuRef.current?.removeAttribute('open');
+      pendingMinigameClueRef.current = null;
+      setExitConfirmOpen(false);
+      setFinaleChoiceOpen(false);
+      setShowManual(false);
+      setShowArchive(false);
+      setLoungeOpen(false);
+      setShowBacklog(false);
+      setMobileMenuOpen(false);
+      setActiveMinigame(null);
+      setActiveDeathId(null);
+      setPhase('lobby');
+    },
+    [clearAllWalkInputs, clearTimers]
+  );
 
   onSaveSlotChangedRef.current = () => {
     horrorAudio.stopAll();
-    handleConfirmReturnToLobby();
+    handleConfirmReturnToLobby(true);
     const freshSave = loadAnomalyTrainSave();
     setSave(freshSave);
     setTrainDeathCount(countTrainDeaths(loadHorrorDeaths()));
@@ -1139,6 +1159,7 @@ export function MidnightTrainGame({
       s.pendingClueId = null;
       s.pendingNextDoor = false;
       s.pendingSpecialId = null;
+      clearAllWalkInputs();
       s.playerWalking = false;
 
       // Guard already-activated bulkhead lever/door: never reset progress back to 0 or repeat close-up zoom!
@@ -1185,7 +1206,7 @@ export function MidnightTrainGame({
         );
       }
     },
-    [muted, pushToast]
+    [clearAllWalkInputs, muted, pushToast]
   );
 
   const triggerLocomotiveThrottleMechanism = useCallback(() => {
@@ -1252,18 +1273,20 @@ export function MidnightTrainGame({
     const updatedDeaths = loadHorrorDeaths();
     setTrainDeathCount(countTrainDeaths(updatedDeaths));
     setActiveDeathId(null);
+    clearAllWalkInputs();
     const s = liveRef.current;
     s.walkTargetX = null;
     s.pendingClueId = null;
     s.pendingNextDoor = false;
     s.pendingSpecialId = null;
+    s.playerWalking = false;
     s.playerX = Math.max(82, Math.min(520, s.playerX > 360 ? s.playerX - 72 : s.playerX + 64));
     pushToast('已回溯至触发禁忌之前！请留意守则破绽，切勿直视 44 号座或误拉红闸。','anomaly', 3600);
-  }, [pushToast]);
+  }, [clearAllWalkInputs, pushToast]);
 
   // ---- Open Carriage 06 Finale 3-Ending Choice Modal ----
   const openFinaleChoiceModal = useCallback(() => {
-    if (liveRef.current.dawnAnimating) return;
+    if (dawnTimerRef.current !== null || liveRef.current.dawnAnimating) return;
     doorUnlockedRef.current = true;
     setDoorUnlocked(true);
     liveRef.current.walkTargetX = null;
@@ -1478,6 +1501,7 @@ export function MidnightTrainGame({
       s.pendingClueId = null;
       s.pendingNextDoor = false;
       s.pendingSpecialId = null;
+      clearAllWalkInputs();
       s.playerWalking = false;
       s.playerFacing = clueCenterX >= s.playerX ? 'right' : 'left';
 
@@ -1625,15 +1649,23 @@ export function MidnightTrainGame({
       setStageMode('cutscene');
       applyBeatChoreography(clue.beats[0] ?? null);
     },
-    [applyBeatChoreography, backlog.pushEntry, enterTrainOtherworld, muted, pushToast]
+    [applyBeatChoreography, backlog.pushEntry, clearAllWalkInputs, enterTrainOtherworld, muted, pushToast]
   );
 
   const hasCachedExternalDialog = useCallback(() => {
     const root = rootRef.current;
     const dialogs = getCachedVisibleDialogs(true);
     for (let i = 0; i < dialogs.length; i += 1) {
-      const dialog = dialogs[i];
-      if (root && (root.contains(dialog) || dialog.contains(root))) continue;
+      const dlg = dialogs[i];
+      if (root && (root.contains(dlg) || dlg.contains(root))) continue;
+      if (
+        dlg.getAttribute('aria-modal') === 'false' ||
+        dlg.hasAttribute('data-no-scrim') ||
+        dlg.hasAttribute('data-cameo-dialog') ||
+        Boolean(dlg.closest('[aria-modal="false"], [data-no-scrim="true"], [data-cameo-dialog="true"]'))
+      ) {
+        continue;
+      }
       return true;
     }
     return false;
@@ -1643,12 +1675,24 @@ export function MidnightTrainGame({
     const root = rootRef.current;
     const dialogs = getFreshVisibleDialogs(true);
     for (let i = 0; i < dialogs.length; i += 1) {
-      const dialog = dialogs[i];
-      if (root && (root.contains(dialog) || dialog.contains(root))) continue;
+      const dlg = dialogs[i];
+      if (root && (root.contains(dlg) || dlg.contains(root))) continue;
+      if (
+        dlg.getAttribute('aria-modal') === 'false' ||
+        dlg.hasAttribute('data-no-scrim') ||
+        dlg.hasAttribute('data-cameo-dialog') ||
+        Boolean(dlg.closest('[aria-modal="false"], [data-no-scrim="true"], [data-cameo-dialog="true"]'))
+      ) {
+        continue;
+      }
       return true;
     }
     return false;
   }, []);
+
+  useEffect(() => {
+    backdropDownRef.current = false;
+  }, [showManual, showArchive, mobileMenuOpen, finaleChoiceOpen, exitConfirmOpen]);
 
   // ---- Bespoke Tactile Minigame Completion Handlers ----
   const handleMinigameComplete = useCallback(
@@ -1859,7 +1903,7 @@ export function MidnightTrainGame({
   const handleGoNextCarriage = useCallback(() => {
     const idx = liveRef.current.carriageIndex;
     const canAdvance = doorUnlockedRef.current || idx < highestUnlockedCarriageRef.current;
-    if (!canAdvance || liveRef.current.dawnAnimating) return;
+    if (!canAdvance || dawnTimerRef.current !== null || liveRef.current.dawnAnimating) return;
     if (idx + 1 < K404_CARRIAGE_CHAPTERS.length) {
       if (!muted) {
         if (idx === 2 || idx === 3) {
@@ -1876,7 +1920,7 @@ export function MidnightTrainGame({
 
   const handleGoPrevCarriage = useCallback(() => {
     const idx = liveRef.current.carriageIndex;
-    if (idx <= 0 || liveRef.current.dawnAnimating) return;
+    if (idx <= 0 || dawnTimerRef.current !== null || liveRef.current.dawnAnimating) return;
     if (!muted) {
       horrorAudio.playWoodDoorCreak();
     }
@@ -2086,23 +2130,24 @@ export function MidnightTrainGame({
     });
   }, [phase, stageMode, currentBeat, currentChapter, playerDisplayName, character.species, backlog.pushEntry]);
 
-  // Pause held walk keys when opening Manual, Backlog, Archive, Lounge, Finale Choice, Minigame, or Exit Confirm overlays
+  // Pause held walk keys when leaving explore mode or opening overlays
   useEffect(() => {
-    if (
-      !showManual &&
-      !showBacklog &&
-      !showArchive &&
-      !loungeOpen &&
-      !exitConfirmOpen &&
-      !finaleChoiceOpen &&
-      !mobileMenuOpen &&
-      activeMinigame === null &&
-      activeDeathId === null
-    ) {
+    const modalOpen =
+      showManual ||
+      showBacklog ||
+      showArchive ||
+      loungeOpen ||
+      exitConfirmOpen ||
+      finaleChoiceOpen ||
+      mobileMenuOpen ||
+      activeMinigame !== null ||
+      activeDeathId !== null;
+    if (stageMode === 'explore' && !modalOpen && !exitConfirmOpen) {
       return;
     }
     clearAllWalkInputs();
   }, [
+    stageMode,
     showManual,
     showBacklog,
     showArchive,
@@ -2137,7 +2182,8 @@ export function MidnightTrainGame({
   // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / Tab / H / L / Esc) ----
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || hasFreshExternalDialog()) return;
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      if (hasFreshExternalDialog() && !isElementTopmostDialog(rootRef.current)) return;
       if (showBacklog) {
         // StoryBacklogModal owns fullscreen-first Escape & L while open (avoids double-toggle race)
         return;
@@ -2205,8 +2251,7 @@ export function MidnightTrainGame({
         }
         if (phaseRef.current === 'playing') {
           e.preventDefault();
-          clearAllWalkInputs();
-          setExitConfirmOpen(true);
+          handleRequestExitConfirm();
           return;
         }
         if (phaseRef.current === 'lobby' || phaseRef.current === 'ending') {
@@ -2246,6 +2291,31 @@ export function MidnightTrainGame({
         ) {
           e.preventDefault();
           handleConfirmReturnToLobby();
+        }
+        return;
+      }
+
+      if (finaleChoiceOpen) {
+        if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          if (e.key === '1') {
+            e.preventDefault();
+            triggerDawnFinale('dawn');
+            return;
+          }
+          if (e.key === '2') {
+            const conductorUnlocked =
+              collectedNotes.length >= 4 || save.discoveredAnomalies.length >= 12;
+            if (conductorUnlocked) {
+              e.preventDefault();
+              triggerDawnFinale('conductor');
+            }
+            return;
+          }
+          if (e.key === '3') {
+            e.preventDefault();
+            triggerDawnFinale('passenger404');
+            return;
+          }
         }
         return;
       }
@@ -2317,13 +2387,16 @@ export function MidnightTrainGame({
 
       const hudControlFocused = Boolean(getFocusedHudControl());
       if (
-        e.key === ' ' ||
-        e.key === 'a' ||
-        e.key === 'A' ||
-        e.key === 'ArrowLeft' ||
-        e.key === 'd' ||
-        e.key === 'D' ||
-        e.key === 'ArrowRight'
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        (e.key === ' ' ||
+          e.key === 'a' ||
+          e.key === 'A' ||
+          e.key === 'ArrowLeft' ||
+          e.key === 'd' ||
+          e.key === 'D' ||
+          e.key === 'ArrowRight')
       ) {
         blurFocusedHudControl();
       }
@@ -2346,6 +2419,7 @@ export function MidnightTrainGame({
       // Explore mode controls
       const s = liveRef.current;
       if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') {
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
         kbLeftKeysRef.current.add(e.key.toLowerCase());
         syncWalkInputs();
         s.walkTargetX = null;
@@ -2353,6 +2427,7 @@ export function MidnightTrainGame({
         s.pendingNextDoor = false;
         s.pendingSpecialId = null;
       } else if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') {
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
         kbRightKeysRef.current.add(e.key.toLowerCase());
         syncWalkInputs();
         s.walkTargetX = null;
@@ -2438,23 +2513,27 @@ export function MidnightTrainGame({
     blurFocusedHudControl,
     clearAllWalkInputs,
     clearTimers,
+    collectedNotes.length,
     exitConfirmOpen,
     finaleChoiceOpen,
     getFocusedHudControl,
     handleConfirmReturnToLobby,
     handleExitTrain,
     handleGoNextCarriage,
+    handleRequestExitConfirm,
     handleTriggerHint,
     hasFreshExternalDialog,
     loungeOpen,
     mobileMenuOpen,
     muted,
     returnZone,
+    save.discoveredAnomalies.length,
     showArchive,
     showBacklog,
     showManual,
     startClueCutscene,
     syncWalkInputs,
+    triggerDawnFinale,
   ]);
 
   // ---- Main 60 FPS Animation & Rendering Loop ----
@@ -3020,7 +3099,12 @@ export function MidnightTrainGame({
         aria-modal="true"
         aria-label="K404 列车守则与线索手账"
         onMouseDown={(e) => {
-          if (e.target === e.currentTarget) setShowManual(false);
+          backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
+        }}
+        onClick={(e) => {
+          const shouldClose = backdropDownRef.current;
+          backdropDownRef.current = false;
+          if (shouldClose && e.target === e.currentTarget) setShowManual(false);
         }}
       >
         <div
@@ -3288,7 +3372,12 @@ export function MidnightTrainGame({
         aria-modal="true"
         aria-label="K404 怪谈异常档案"
         onMouseDown={(e) => {
-          if (e.target === e.currentTarget) setShowArchive(false);
+          backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
+        }}
+        onClick={(e) => {
+          const shouldClose = backdropDownRef.current;
+          backdropDownRef.current = false;
+          if (shouldClose && e.target === e.currentTarget) setShowArchive(false);
         }}
       >
         <div
@@ -3979,6 +4068,7 @@ export function MidnightTrainGame({
               </button>
               <button
                 type="button"
+                data-bgm-mute-toggle="true"
                 onClick={(e) => {
                   e.currentTarget.closest('details')?.removeAttribute('open');
                   handleToggleMute();
@@ -4015,8 +4105,8 @@ export function MidnightTrainGame({
 
           <button
             type="button"
-            onClick={() => handleExitTrain(returnZone)}
-            title="退出列车并返回上一场景"
+            onClick={handleRequestExitConfirm}
+            title="退出确认（返回大厅或返回小镇）"
             className="px-btn shrink-0"
           >
             <X className="h-3.5 w-3.5" />
@@ -4406,7 +4496,7 @@ export function MidnightTrainGame({
         <div className="fixed top-[max(0.375rem,var(--safe-top))] left-[max(0.375rem,var(--safe-left))] z-30 flex max-w-[calc(100%-92px)] items-center gap-1">
           <button
             type="button"
-            onClick={() => handleExitTrain(returnZone)}
+            onClick={handleRequestExitConfirm}
             className="px-float-pill inline-flex shrink-0 items-center gap-1 px-2.5 py-1 text-[11px] font-black active:scale-95"
           >
             <span>← 返回</span>
@@ -4449,12 +4539,22 @@ export function MidnightTrainGame({
             <div
               aria-hidden="true"
               className="fixed inset-0 z-40 bg-[#06050c]/75"
-              onClick={() => setMobileMenuOpen(false)}
+              onMouseDown={(e) => {
+                backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
+              }}
+              onClick={(e) => {
+                const shouldClose = backdropDownRef.current;
+                backdropDownRef.current = false;
+                if (shouldClose && e.target === e.currentTarget) setMobileMenuOpen(false);
+              }}
             />
             <div
               role="dialog"
               aria-modal="true"
               aria-label="快捷菜单"
+              onMouseDown={() => {
+                backdropDownRef.current = false;
+              }}
               className="px-float-drawer fixed top-[calc(max(0.375rem,var(--safe-top))+2.125rem)] right-[max(0.5rem,var(--safe-right))] z-50 max-h-[calc(100%-44px)] w-[min(340px,calc(100%-16px))] overflow-x-hidden overflow-y-auto p-2 text-xs"
             >
               {/* Current Carriage Status & Objective Cue */}
@@ -4586,6 +4686,7 @@ export function MidnightTrainGame({
                   </button>
                   <button
                     type="button"
+                    data-bgm-mute-toggle="true"
                     onClick={handleToggleMute}
                     className={`px-btn min-w-0 w-full overflow-hidden !min-h-[26px] !justify-start !px-2 !py-0.5 !text-[10px] ${
                       otherworldUnlocked ? '' : 'col-span-2'
@@ -4680,7 +4781,7 @@ export function MidnightTrainGame({
                   </button>
                   <button
                     type="button"
-                    onClick={handleConfirmReturnToLobby}
+                    onClick={() => handleConfirmReturnToLobby()}
                     className="px-btn min-w-0 w-full overflow-hidden !min-h-[26px] !px-2 !py-0.5 !text-[10px]"
                   >
                     <span className="inline-flex min-w-0 items-center gap-1">
@@ -4691,6 +4792,7 @@ export function MidnightTrainGame({
                   <button
                     type="button"
                     onClick={() => {
+                      if (dawnTimerRef.current !== null || liveRef.current.dawnAnimating) return;
                       setMobileMenuOpen(false);
                       handleExitTrain(returnZone);
                     }}
@@ -4747,6 +4849,7 @@ export function MidnightTrainGame({
                   type="button"
                   aria-label="向左走"
                   onPointerDown={(e) => {
+                    if (e.pointerType === 'mouse' && e.button !== 0) return;
                     try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
                     touchLeftPointersRef.current.add(e.pointerId);
                     syncWalkInputs();
@@ -4773,6 +4876,7 @@ export function MidnightTrainGame({
                   type="button"
                   aria-label="向右走"
                   onPointerDown={(e) => {
+                    if (e.pointerType === 'mouse' && e.button !== 0) return;
                     try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
                     touchRightPointersRef.current.add(e.pointerId);
                     syncWalkInputs();
@@ -4906,6 +5010,7 @@ export function MidnightTrainGame({
                 type="button"
                 aria-label="向左走"
                 onPointerDown={(e) => {
+                  if (e.pointerType === 'mouse' && e.button !== 0) return;
                   try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
                   touchLeftPointersRef.current.add(e.pointerId);
                   syncWalkInputs();
@@ -4932,6 +5037,7 @@ export function MidnightTrainGame({
                 type="button"
                 aria-label="向右走"
                 onPointerDown={(e) => {
+                  if (e.pointerType === 'mouse' && e.button !== 0) return;
                   try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
                   touchRightPointersRef.current.add(e.pointerId);
                   syncWalkInputs();
@@ -5051,15 +5157,11 @@ export function MidnightTrainGame({
             aria-modal="true"
             aria-label="06号驾驶舱 · 终章制动抉择"
             onMouseDown={(e) => {
-              if (e.button === 0 && e.target === e.currentTarget) {
-                (e.currentTarget as HTMLDivElement).dataset.backdropDown = '1';
-              } else {
-                delete (e.currentTarget as HTMLDivElement).dataset.backdropDown;
-              }
+              backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
             }}
             onClick={(e) => {
-              const shouldClose = (e.currentTarget as HTMLDivElement).dataset.backdropDown === '1';
-              delete (e.currentTarget as HTMLDivElement).dataset.backdropDown;
+              const shouldClose = backdropDownRef.current;
+              backdropDownRef.current = false;
               if (shouldClose && e.target === e.currentTarget) setFinaleChoiceOpen(false);
             }}
           >
@@ -5177,7 +5279,7 @@ export function MidnightTrainGame({
         );
       })()}
 
-      {/* Safe Escape Confirm Overlay (Return to Lobby) */}
+      {/* Safe Escape Confirm Overlay (Return to Lobby / Town) */}
       {exitConfirmOpen && (
         <div
           className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#06050c]/80"
@@ -5185,7 +5287,12 @@ export function MidnightTrainGame({
           aria-modal="true"
           aria-label="确认返回大厅"
           onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setExitConfirmOpen(false);
+            backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
+          }}
+          onClick={(e) => {
+            const shouldClose = backdropDownRef.current;
+            backdropDownRef.current = false;
+            if (shouldClose && e.target === e.currentTarget) setExitConfirmOpen(false);
           }}
         >
           <div
@@ -5222,7 +5329,18 @@ export function MidnightTrainGame({
                 </button>
                 <button
                   type="button"
-                  onClick={handleConfirmReturnToLobby}
+                  onClick={() => {
+                    if (dawnTimerRef.current !== null || liveRef.current.dawnAnimating) return;
+                    setExitConfirmOpen(false);
+                    handleExitTrain(returnZone);
+                  }}
+                  className="px-btn !min-h-[34px] !text-rose-200"
+                >
+                  <span>返回小镇</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleConfirmReturnToLobby()}
                   className="px-btn px-btn-accent !min-h-[34px]"
                 >
                   <span>确认返回大厅</span>

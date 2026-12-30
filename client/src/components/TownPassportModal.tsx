@@ -10,6 +10,7 @@ import {
 import { drawWorldCharacter, drawWorldPet } from '../lib/pixelRenderer';
 import { EDITION } from '../lib/editionConfig';
 import {
+  isElementOccludedByBlockingDialog,
   isElementTopmostDialog,
   subscribeVisibleDialogs,
 } from '../lib/externalDialogTracker';
@@ -632,7 +633,7 @@ export function TownPassportModal({
     }
 
     const isOccluded = () =>
-      Boolean(modalRef.current) && !isElementTopmostDialog(modalRef.current);
+      isElementOccludedByBlockingDialog(modalRef.current);
 
     let mounted = true;
     let rafId = 0;
@@ -733,7 +734,7 @@ export function TownPassportModal({
     }
 
     const isOccluded = () =>
-      Boolean(modalRef.current) && !isElementTopmostDialog(modalRef.current);
+      isElementOccludedByBlockingDialog(modalRef.current);
 
     const startedAt = performance.now();
     const animDurationMs = 680;

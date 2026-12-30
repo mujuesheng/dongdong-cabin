@@ -16,6 +16,10 @@ import {
   type Nb3ActionPose,
 } from '../lib/nb3SpriteEngine';
 import { resolvePlayerNb3ActionId, resolvePlayerNb3SpriteId } from '../lib/nb3Customization';
+import {
+  isElementOccludedByBlockingDialog,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 import { isPixelcoreReducedMotion } from '../lib/pixelcoreLighting2D';
 import { getCharacterSpriteCanvas, getPetSpriteCanvas } from '../lib/pixelRenderer';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
@@ -79,6 +83,9 @@ export function CharacterPreviewCanvas({ config }: { config: CharacterConfig }) 
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
     let stopped = false;
     let inViewport = true;
+    const canvasEl = ref.current;
+    const ownDialog = canvasEl?.closest<HTMLElement>('[role="dialog"], .px-modal') ?? null;
+    let occluded = isElementOccludedByBlockingDialog(ownDialog);
 
     const drawFrame = (t: number): boolean => {
       const el = ref.current;
@@ -283,7 +290,7 @@ export function CharacterPreviewCanvas({ config }: { config: CharacterConfig }) 
 
     const render = (t: number) => {
       raf = 0;
-      if (stopped || !inViewport || (typeof document !== 'undefined' && document.hidden)) return;
+      if (stopped || !inViewport || occluded || (typeof document !== 'undefined' && document.hidden)) return;
       drawFrame(t);
       if (!isPixelcoreReducedMotion()) {
         raf = requestAnimationFrame(render);
@@ -292,13 +299,13 @@ export function CharacterPreviewCanvas({ config }: { config: CharacterConfig }) 
 
     const startOrDrawStatic = () => {
       stopLoop();
-      if (stopped || !inViewport || (typeof document !== 'undefined' && document.hidden)) return;
+      if (stopped || !inViewport || occluded || (typeof document !== 'undefined' && document.hidden)) return;
       if (isPixelcoreReducedMotion()) {
         if (!drawFrame(0)) {
           let attempt = 0;
           const retryStatic = () => {
             retryTimer = null;
-            if (stopped || !inViewport || (typeof document !== 'undefined' && document.hidden)) return;
+            if (stopped || !inViewport || occluded || (typeof document !== 'undefined' && document.hidden)) return;
             if (!isPixelcoreReducedMotion()) {
               raf = requestAnimationFrame(render);
               return;
@@ -326,7 +333,6 @@ export function CharacterPreviewCanvas({ config }: { config: CharacterConfig }) 
     };
 
     let io: IntersectionObserver | null = null;
-    const canvasEl = ref.current;
     if (canvasEl && typeof IntersectionObserver !== 'undefined') {
       io = new IntersectionObserver(
         (entries) => {
@@ -344,6 +350,20 @@ export function CharacterPreviewCanvas({ config }: { config: CharacterConfig }) 
       );
       io.observe(canvasEl);
     }
+
+    const unsubDialogs = subscribeVisibleDialogs(() => {
+      if (stopped) return;
+      const nextOccluded = isElementOccludedByBlockingDialog(
+        ownDialog ?? canvasEl?.closest<HTMLElement>('[role="dialog"], .px-modal') ?? null
+      );
+      if (nextOccluded === occluded) return;
+      occluded = nextOccluded;
+      if (occluded) {
+        stopLoop();
+      } else {
+        startOrDrawStatic();
+      }
+    });
 
     startOrDrawStatic();
     document.addEventListener('visibilitychange', onVisibilityChange);
@@ -364,6 +384,7 @@ export function CharacterPreviewCanvas({ config }: { config: CharacterConfig }) 
     return () => {
       stopped = true;
       stopLoop();
+      unsubDialogs();
       io?.disconnect();
       document.removeEventListener('visibilitychange', onVisibilityChange);
       if (mql) {
@@ -433,6 +454,9 @@ export function PetPreviewCanvas({ config }: { config: PetConfig }) {
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
     let stopped = false;
     let inViewport = true;
+    const canvasEl = ref.current;
+    const ownDialog = canvasEl?.closest<HTMLElement>('[role="dialog"], .px-modal') ?? null;
+    let occluded = isElementOccludedByBlockingDialog(ownDialog);
 
     const drawFrame = (t: number): boolean => {
       const el = ref.current;
@@ -494,7 +518,7 @@ export function PetPreviewCanvas({ config }: { config: PetConfig }) {
 
     const render = (t: number) => {
       raf = 0;
-      if (stopped || !inViewport || (typeof document !== 'undefined' && document.hidden)) return;
+      if (stopped || !inViewport || occluded || (typeof document !== 'undefined' && document.hidden)) return;
       drawFrame(t);
       if (!isPixelcoreReducedMotion()) {
         raf = requestAnimationFrame(render);
@@ -503,13 +527,13 @@ export function PetPreviewCanvas({ config }: { config: PetConfig }) {
 
     const startOrDrawStatic = () => {
       stopLoop();
-      if (stopped || !inViewport || (typeof document !== 'undefined' && document.hidden)) return;
+      if (stopped || !inViewport || occluded || (typeof document !== 'undefined' && document.hidden)) return;
       if (isPixelcoreReducedMotion()) {
         if (!drawFrame(0)) {
           let attempt = 0;
           const retryStatic = () => {
             retryTimer = null;
-            if (stopped || !inViewport || (typeof document !== 'undefined' && document.hidden)) return;
+            if (stopped || !inViewport || occluded || (typeof document !== 'undefined' && document.hidden)) return;
             if (!isPixelcoreReducedMotion()) {
               raf = requestAnimationFrame(render);
               return;
@@ -537,7 +561,6 @@ export function PetPreviewCanvas({ config }: { config: PetConfig }) {
     };
 
     let io: IntersectionObserver | null = null;
-    const canvasEl = ref.current;
     if (canvasEl && typeof IntersectionObserver !== 'undefined') {
       io = new IntersectionObserver(
         (entries) => {
@@ -555,6 +578,20 @@ export function PetPreviewCanvas({ config }: { config: PetConfig }) {
       );
       io.observe(canvasEl);
     }
+
+    const unsubDialogs = subscribeVisibleDialogs(() => {
+      if (stopped) return;
+      const nextOccluded = isElementOccludedByBlockingDialog(
+        ownDialog ?? canvasEl?.closest<HTMLElement>('[role="dialog"], .px-modal') ?? null
+      );
+      if (nextOccluded === occluded) return;
+      occluded = nextOccluded;
+      if (occluded) {
+        stopLoop();
+      } else {
+        startOrDrawStatic();
+      }
+    });
 
     startOrDrawStatic();
     document.addEventListener('visibilitychange', onVisibilityChange);
@@ -575,6 +612,7 @@ export function PetPreviewCanvas({ config }: { config: PetConfig }) {
     return () => {
       stopped = true;
       stopLoop();
+      unsubDialogs();
       io?.disconnect();
       document.removeEventListener('visibilitychange', onVisibilityChange);
       if (mql) {

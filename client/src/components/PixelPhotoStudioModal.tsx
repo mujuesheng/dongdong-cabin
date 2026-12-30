@@ -13,6 +13,7 @@ import { resolvePlayerNb3ActionId, resolvePlayerNb3SpriteId } from '../lib/nb3Cu
 import { drawWorldCharacter } from '../lib/pixelRenderer';
 import { EDITION } from '../lib/editionConfig';
 import {
+  isElementOccludedByBlockingDialog,
   isElementTopmostDialog,
   subscribeVisibleDialogs,
 } from '../lib/externalDialogTracker';
@@ -1817,9 +1818,19 @@ export function PixelPhotoStudioModal({
     };
   }, [open, defaultCaption, snapshotDataUrl, onClose]);
 
+  // Reset lightbox backdrop pointer guard whenever the lightbox or studio closes
+  useEffect(() => {
+    if (!open || !lightboxPhoto) {
+      lightboxBackdropDownRef.current = false;
+    }
+  }, [open, lightboxPhoto]);
+
   // Decode snapshotDataUrl into an HTMLImageElement whenever it changes
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      loadedImageRef.current = null;
+      return;
+    }
     if (!snapshotDataUrl) {
       loadedImageRef.current = null;
       setImageVersion((v) => v + 1);
@@ -1843,6 +1854,9 @@ export function PixelPhotoStudioModal({
 
     return () => {
       cancelled = true;
+      img.onload = null;
+      img.onerror = null;
+      img.src = '';
     };
   }, [open, snapshotDataUrl]);
 
@@ -1931,8 +1945,9 @@ export function PixelPhotoStudioModal({
     let raf = 0;
     let disposed = false;
     let lastDrawMs = -Infinity;
-    const isTopmost = () => isElementTopmostDialog(modalRef.current ?? dialogRootRef.current);
-    let occluded = !isTopmost();
+    const isOccluded = () =>
+      isElementOccludedByBlockingDialog(modalRef.current ?? dialogRootRef.current);
+    let occluded = isOccluded();
 
     const tick = (t: number) => {
       if (
@@ -2000,7 +2015,7 @@ export function PixelPhotoStudioModal({
 
     const unsubDialogs = subscribeVisibleDialogs(() => {
       if (disposed) return;
-      const nextOccluded = !isTopmost();
+      const nextOccluded = isOccluded();
       if (nextOccluded === occluded) return;
       occluded = nextOccluded;
       if (occluded) {
@@ -2962,7 +2977,8 @@ export function PixelPhotoStudioModal({
             aria-label="拍立得大图预览"
             className="absolute inset-0 z-30 flex items-center justify-center p-4 bg-black/80 [@media(max-height:480px)]:p-1.5"
             onMouseDown={(e) => {
-              lightboxBackdropDownRef.current = e.target === e.currentTarget;
+              lightboxBackdropDownRef.current =
+                e.button === 0 && e.target === e.currentTarget;
             }}
             onClick={(e) => {
               const startedOnBackdrop = lightboxBackdropDownRef.current;

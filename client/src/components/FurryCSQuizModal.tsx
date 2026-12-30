@@ -2831,7 +2831,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
           {phase === 'lobby' && (
             <>
               {/* Clean Single-Row Career Stats + Mode Toggle Strip */}
-              <div className="shrink-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-[#dfd6c5] bg-[#f1eadc] px-4 py-2.5 [@media(max-height:480px)]:flex-row [@media(max-height:480px)]:items-center [@media(max-height:480px)]:gap-1.5 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1">
+              <div className="shrink-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-[#dfd6c5] bg-[#f1eadc] px-4 py-2.5 [@media(max-height:480px)_and_(min-width:520px)]:flex-row [@media(max-height:480px)_and_(min-width:520px)]:items-center [@media(max-height:480px)]:gap-1.5 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1">
                 <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs tabular-nums [@media(max-height:480px)]:gap-x-2.5 [@media(max-height:480px)]:gap-y-0.5 [@media(max-height:480px)]:text-[11px]">
                   <span className="text-[#5c5346]">
                     累计刷题{' '}
@@ -3408,7 +3408,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                   </div>
 
                   {/* 4 Clean Tactile Paper Options */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 [@media(max-height:480px)]:grid-cols-2 [@media(max-height:480px)]:gap-1 lg:[[data-px-fullscreen=true]_&]:gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 [@media(max-height:480px)_and_(min-width:520px)]:grid-cols-2 [@media(max-height:480px)]:gap-1 lg:[[data-px-fullscreen=true]_&]:gap-3">
                     {currentQuestion.options.map((optText, idx) => {
                       const isEliminated = eliminatedIndices.includes(idx);
                       const isCorrectOpt = idx === currentQuestion.correctIndex;
@@ -3445,14 +3445,14 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                           type="button"
                           disabled={revealed || isEliminated}
                           onClick={() => submitAnswer(idx, false)}
-                          className={`flex items-start gap-3 text-left border px-3.5 py-3 transition-colors [@media(max-height:480px)]:gap-1.5 [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0.5 ${cardClass}`}
+                          className={`flex min-w-0 items-start gap-3 text-left border px-3.5 py-3 transition-colors [@media(max-height:480px)]:gap-1.5 [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0.5 ${cardClass}`}
                         >
                           <span
                             className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center border text-xs font-semibold [@media(max-height:480px)]:h-5 [@media(max-height:480px)]:w-5 [@media(max-height:480px)]:text-[11px] ${keycapClass}`}
                           >
                             {OPTION_LETTERS[idx]}
                           </span>
-                          <span className="flex-1 text-[13.5px] sm:text-sm font-medium leading-relaxed [@media(max-height:480px)]:!text-[11px] [@media(max-height:480px)]:!leading-tight">
+                          <span className="flex-1 min-w-0 break-words text-[13.5px] sm:text-sm font-medium leading-relaxed [@media(max-height:480px)]:!text-[11px] [@media(max-height:480px)]:!leading-tight">
                             {renderInlineCodeText(optText)}
                           </span>
                           {revealed && isCorrectOpt && (

@@ -17,6 +17,7 @@ import {
 } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
 import {
+  isElementOccludedByBlockingDialog,
   isElementTopmostDialog,
   subscribeVisibleDialogs,
 } from '../lib/externalDialogTracker';
@@ -562,7 +563,7 @@ export function FishingMiniGameModal({
     const isBlocked = () =>
       windowBlurredRef.current ||
       (typeof document !== 'undefined' && document.hidden) ||
-      (Boolean(modalRef.current) && !isElementTopmostDialog(modalRef.current));
+      isElementOccludedByBlockingDialog(modalRef.current);
     if (!openRef.current) return;
     if (!isBlocked()) {
       fn();
@@ -860,7 +861,11 @@ export function FishingMiniGameModal({
       const onInteractiveControl =
         Boolean(focusedControl) &&
         !Boolean(target?.closest?.('[data-fishing-action="true"]'));
-      if (onInteractiveControl && e.code === 'Enter') {
+      if (
+        onInteractiveControl &&
+        (e.code === 'Enter' ||
+          (e.code === 'Space' && phase !== 'reeling' && phase !== 'bite'))
+      ) {
         return;
       }
       if (e.code === 'Space') {
@@ -954,7 +959,7 @@ export function FishingMiniGameModal({
     if (!ctx) return;
 
     const isOccluded = () =>
-      Boolean(modalRef.current) && !isElementTopmostDialog(modalRef.current);
+      isElementOccludedByBlockingDialog(modalRef.current);
 
     let frameId = 0;
     let cancelled = false;
@@ -1298,7 +1303,7 @@ export function FishingMiniGameModal({
         dialogRootRef.current ??
         modalRef.current?.closest<HTMLElement>('[role="dialog"]') ??
         modalRef.current;
-      return ownDialog ? !isElementTopmostDialog(ownDialog) : false;
+      return isElementOccludedByBlockingDialog(ownDialog);
     };
 
     let pausedByBlur = windowBlurredRef.current;

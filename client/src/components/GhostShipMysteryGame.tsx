@@ -23,6 +23,7 @@ import { loadGameSettings } from '../lib/gameSettings';
 import {
   getCachedVisibleDialogs,
   getFreshVisibleDialogs,
+  isElementTopmostDialog,
   subscribeVisibleDialogs,
 } from '../lib/externalDialogTracker';
 import { tryAddTownHoneyCoins } from '../lib/townEconomy';
@@ -695,20 +696,24 @@ export function GhostShipMysteryGame({
     const nextMuted = !mutedRef.current;
     mutedRef.current = nextMuted;
     setMuted(nextMuted);
-    if (worldBgmEngine.getStatus().muted !== nextMuted) {
-      worldBgmEngine.setMuted(nextMuted);
-    }
+    const bgmStatus = worldBgmEngine.getStatus();
+    setInstanceAmbientMuted(nextMuted);
+    bgmPlayerRef.current?.setMuted(Boolean(nextMuted || bgmStatus.externalMuted), 0.12);
     if (nextMuted) {
       horrorAudio.stopAll();
-    } else if (phaseRef.current === 'playing') {
-      bgmPlayerRef.current?.unlock();
+    } else {
       unlockInstanceAmbient();
+      bgmPlayerRef.current?.unlock();
+    }
+    if (bgmStatus.muted !== nextMuted) {
+      worldBgmEngine.setMuted(nextMuted);
     }
   }, []);
   const bgmPlayerRef = useRef<StudioAudioPlayer | null>(null);
 
   // Canvas & animation refs
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const backdropDownRef = useRef(false);
   const headerRef = useRef<HTMLElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
@@ -1041,6 +1046,12 @@ export function GhostShipMysteryGame({
   }, [cutsceneOrigin, muted, phase]);
 
   const handleExitShip = useCallback(() => {
+    if (
+      phaseRef.current === 'playing' &&
+      (finaleTimerRef.current !== null || liveRef.current.dawnAnimating)
+    ) {
+      return;
+    }
     clearTimers();
     horrorAudio.stopAll();
     bgmPlayerRef.current?.stop(0.18);
@@ -1374,31 +1385,49 @@ export function GhostShipMysteryGame({
     [applyBeatChoreography, pushToast, triggerVaultHatchRevealShot]
   );
 
-  const handleConfirmReturnToLobby = useCallback(() => {
-    clearTimers();
-    clearAllWalkInputs();
-    horrorAudio.stopAll();
-    cancelCinematicShot(liveRef.current.cinematicCam);
-    liveRef.current.dawnAnimating = false;
-    activeMinigameRef.current = null;
-    activeDeathIdRef.current = null;
-    showNotebookRef.current = false;
-    showBacklogRef.current = false;
-    modalOpenRef.current = false;
+  const handleConfirmReturnToLobby = useCallback(
+    (force = false) => {
+      if (!force && (finaleTimerRef.current !== null || liveRef.current.dawnAnimating)) {
+        return;
+      }
+      clearTimers();
+      clearAllWalkInputs();
+      horrorAudio.stopAll();
+      cancelCinematicShot(liveRef.current.cinematicCam);
+      liveRef.current.dawnAnimating = false;
+      activeMinigameRef.current = null;
+      activeDeathIdRef.current = null;
+      showNotebookRef.current = false;
+      showBacklogRef.current = false;
+      modalOpenRef.current = false;
+      headerRef.current?.querySelectorAll('details[open]').forEach((d) => {
+        d.removeAttribute('open');
+      });
+      setShowNotebook(false);
+      setShowBacklog(false);
+      setMobileMenuOpen(false);
+      setExitConfirmOpen(false);
+      setActiveMinigame(null);
+      setActiveDeathId(null);
+      setPhase('lobby');
+    },
+    [clearAllWalkInputs, clearTimers]
+  );
+
+  const handleRequestExitConfirm = useCallback(() => {
+    if (finaleTimerRef.current !== null || liveRef.current.dawnAnimating) {
+      return;
+    }
     headerRef.current?.querySelectorAll('details[open]').forEach((d) => {
       d.removeAttribute('open');
     });
-    setShowNotebook(false);
-    setShowBacklog(false);
+    clearAllWalkInputs();
     setMobileMenuOpen(false);
-    setExitConfirmOpen(false);
-    setActiveMinigame(null);
-    setActiveDeathId(null);
-    setPhase('lobby');
-  }, [clearAllWalkInputs, clearTimers]);
+    setExitConfirmOpen(true);
+  }, [clearAllWalkInputs]);
 
   onSaveSlotChangedRef.current = () => {
-    handleConfirmReturnToLobby();
+    handleConfirmReturnToLobby(true);
     horrorAudio.stopAll();
     const freshSave = loadGhostShipSave();
     setSave(freshSave);
@@ -1711,6 +1740,7 @@ export function GhostShipMysteryGame({
     (hs: GhostShipHotspotDef) => {
       if (finaleTimerRef.current !== null || liveRef.current.dawnAnimating) return;
       if (stageModeRef.current !== 'explore' || modalOpenRef.current) return;
+      clearAllWalkInputs();
       const s = liveRef.current;
       const box = getHotspotSpriteBox(hs, s.actors, s.deckId);
       const centerX = box.x + box.w / 2;
@@ -1798,7 +1828,7 @@ export function GhostShipMysteryGame({
 
       launchCutscene('hotspot', hs.beats, hs);
     },
-    [launchCutscene]
+    [clearAllWalkInputs, launchCutscene]
   );
 
   // ---- Interactive Minigame Completion & Close Handlers ----
@@ -2313,19 +2343,30 @@ export function GhostShipMysteryGame({
     triggerVaultHatchRevealShot,
   ]);
 
-  const hasCachedExternalDialog = useCallback(() => {
+  const isBlockingExternalDialog = useCallback((dlg: Element) => {
+    if (
+      dlg.getAttribute('aria-modal') === 'false' ||
+      dlg.hasAttribute('data-no-scrim') ||
+      dlg.hasAttribute('data-cameo-dialog') ||
+      Boolean(dlg.closest('[aria-modal="false"], [data-no-scrim="true"], [data-cameo-dialog="true"]'))
+    ) {
+      return false;
+    }
     const root = rootRef.current;
-    return getCachedVisibleDialogs(true).some(
-      (el) => !root || (!root.contains(el) && !el.contains(root))
-    );
+    return !root || (!root.contains(dlg) && !dlg.contains(root));
   }, []);
 
+  useEffect(() => {
+    backdropDownRef.current = false;
+  }, [showNotebook, mobileMenuOpen, exitConfirmOpen]);
+
+  const hasCachedExternalDialog = useCallback(() => {
+    return getCachedVisibleDialogs(true).some(isBlockingExternalDialog);
+  }, [isBlockingExternalDialog]);
+
   const hasFreshExternalDialog = useCallback(() => {
-    const root = rootRef.current;
-    return getFreshVisibleDialogs(true).some(
-      (el) => !root || (!root.contains(el) && !el.contains(root))
-    );
-  }, []);
+    return getFreshVisibleDialogs(true).some(isBlockingExternalDialog);
+  }, [isBlockingExternalDialog]);
 
   // ---- Typewriter Effect (pause-aware on hidden tab / external dialog occlusion) ----
   useEffect(() => {
@@ -2425,9 +2466,10 @@ export function GhostShipMysteryGame({
     });
   }, []);
 
-  // Pause held walk keys when opening Notebook, Story Backlog, Minigame, Mobile Menu, or Exit Confirm
+  // Pause held walk keys & touch D-pad inputs when leaving explore mode or opening any modal/exit-confirm overlay
   useEffect(() => {
     if (
+      stageMode === 'explore' &&
       !showBacklog &&
       !showNotebook &&
       !exitConfirmOpen &&
@@ -2438,7 +2480,16 @@ export function GhostShipMysteryGame({
       return;
     }
     clearAllWalkInputs();
-  }, [showBacklog, showNotebook, exitConfirmOpen, mobileMenuOpen, activeMinigame, activeDeathId, clearAllWalkInputs]);
+  }, [
+    stageMode,
+    showBacklog,
+    showNotebook,
+    exitConfirmOpen,
+    mobileMenuOpen,
+    activeMinigame,
+    activeDeathId,
+    clearAllWalkInputs,
+  ]);
 
   const blurFocusedHudControl = useCallback((): boolean => {
     const active = document.activeElement as HTMLElement | null;
@@ -2472,7 +2523,14 @@ export function GhostShipMysteryGame({
   // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / Tab / H / L / Esc) ----
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || hasFreshExternalDialog()) return;
+      if (
+        e.defaultPrevented ||
+        e.isComposing ||
+        e.keyCode === 229 ||
+        (hasFreshExternalDialog() && !isElementTopmostDialog(rootRef.current))
+      ) {
+        return;
+      }
       if (showBacklog) {
         // StoryBacklogModal owns fullscreen-first Escape & L while open (avoids double-toggle race)
         return;
@@ -2528,8 +2586,7 @@ export function GhostShipMysteryGame({
         }
         if (phaseRef.current === 'playing') {
           e.preventDefault();
-          clearAllWalkInputs();
-          setExitConfirmOpen(true);
+          handleRequestExitConfirm();
           return;
         }
         if (phaseRef.current === 'lobby' || phaseRef.current === 'ending') {
@@ -2649,6 +2706,7 @@ export function GhostShipMysteryGame({
 
       const s = liveRef.current;
       if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') {
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
         blurFocusedHudControl();
         kbLeftKeysRef.current.add(e.key.toLowerCase());
         syncWalkInputs();
@@ -2656,6 +2714,7 @@ export function GhostShipMysteryGame({
         s.pendingHotspotId = null;
         s.pendingExitDeck = null;
       } else if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') {
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
         blurFocusedHudControl();
         kbRightKeysRef.current.add(e.key.toLowerCase());
         syncWalkInputs();
@@ -2732,6 +2791,7 @@ export function GhostShipMysteryGame({
     exitConfirmOpen,
     handleConfirmReturnToLobby,
     handleExitShip,
+    handleRequestExitConfirm,
     hasFreshExternalDialog,
     mobileMenuOpen,
     showBacklog,
@@ -3366,7 +3426,12 @@ export function GhostShipMysteryGame({
         aria-modal="true"
         aria-label="珍珠航海手账与案情卷宗"
         onMouseDown={(e) => {
-          if (e.target === e.currentTarget) setShowNotebook(false);
+          backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
+        }}
+        onClick={(e) => {
+          const shouldClose = backdropDownRef.current && e.target === e.currentTarget;
+          backdropDownRef.current = false;
+          if (shouldClose) setShowNotebook(false);
         }}
       >
         <div
@@ -3931,8 +3996,8 @@ export function GhostShipMysteryGame({
         <div className="flex min-w-0 items-center gap-1.5">
           <button
             type="button"
-            onClick={handleExitShip}
-            title="离开星潮幽灵船并返回珊瑚珍珠岛"
+            onClick={handleRequestExitConfirm}
+            title="离开星潮幽灵船并返回大厅或珊瑚珍珠岛"
             className="px-btn shrink-0"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
@@ -4099,6 +4164,7 @@ export function GhostShipMysteryGame({
               </button>
               <button
                 type="button"
+                data-bgm-mute-toggle="true"
                 onClick={(e) => {
                   e.currentTarget.closest('details')?.removeAttribute('open');
                   handleToggleMute();
@@ -4465,7 +4531,7 @@ export function GhostShipMysteryGame({
         <div className="fixed top-[max(0.375rem,var(--safe-top))] left-[max(0.375rem,var(--safe-left))] z-30 flex max-w-[calc(100%-92px)] items-center gap-1">
           <button
             type="button"
-            onClick={handleExitShip}
+            onClick={handleRequestExitConfirm}
             className="px-float-pill inline-flex shrink-0 items-center gap-1 px-2.5 py-1 text-[11px] font-black active:scale-95"
           >
             <ArrowLeft className="h-3 w-3" />
@@ -4499,12 +4565,22 @@ export function GhostShipMysteryGame({
             <div
               aria-hidden="true"
               className="fixed inset-0 z-40 bg-[#06050c]/75"
-              onClick={() => setMobileMenuOpen(false)}
+              onMouseDown={(e) => {
+                backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
+              }}
+              onClick={(e) => {
+                const shouldClose = backdropDownRef.current && e.target === e.currentTarget;
+                backdropDownRef.current = false;
+                if (shouldClose) setMobileMenuOpen(false);
+              }}
             />
             <div
               role="dialog"
               aria-modal="true"
               aria-label="快捷菜单"
+              onMouseDown={() => {
+                backdropDownRef.current = false;
+              }}
               className="px-float-drawer fixed top-[calc(max(0.375rem,var(--safe-top))+2.125rem)] right-[max(0.5rem,var(--safe-right))] z-50 max-h-[calc(100%-48px)] w-[min(320px,calc(100%-16px))] overflow-x-hidden overflow-y-auto p-2.5 text-xs"
             >
               {/* Current Narrative Cue & Death Codex Status */}
@@ -4628,6 +4704,7 @@ export function GhostShipMysteryGame({
                   </button>
                   <button
                     type="button"
+                    data-bgm-mute-toggle="true"
                     onClick={handleToggleMute}
                     className="px-btn col-span-2 min-w-0 w-full overflow-hidden !justify-start"
                   >
@@ -4735,7 +4812,7 @@ export function GhostShipMysteryGame({
                 <div className="grid grid-cols-2 gap-1.5 pt-0.5">
                   <button
                     type="button"
-                    onClick={handleConfirmReturnToLobby}
+                    onClick={() => handleConfirmReturnToLobby()}
                     className="px-btn min-w-0 w-full overflow-hidden"
                   >
                     <span className="inline-flex min-w-0 items-center gap-1">
@@ -4803,6 +4880,7 @@ export function GhostShipMysteryGame({
                   type="button"
                   aria-label="向左走"
                   onPointerDown={(e) => {
+                    if (e.pointerType === 'mouse' && e.button !== 0) return;
                     try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
                     touchLeftPointersRef.current.add(e.pointerId);
                     syncWalkInputs();
@@ -4829,6 +4907,7 @@ export function GhostShipMysteryGame({
                   type="button"
                   aria-label="向右走"
                   onPointerDown={(e) => {
+                    if (e.pointerType === 'mouse' && e.button !== 0) return;
                     try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
                     touchRightPointersRef.current.add(e.pointerId);
                     syncWalkInputs();
@@ -4983,6 +5062,7 @@ export function GhostShipMysteryGame({
                 type="button"
                 aria-label="向左走"
                 onPointerDown={(e) => {
+                  if (e.pointerType === 'mouse' && e.button !== 0) return;
                   try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
                   touchLeftPointersRef.current.add(e.pointerId);
                   syncWalkInputs();
@@ -5009,6 +5089,7 @@ export function GhostShipMysteryGame({
                 type="button"
                 aria-label="向右走"
                 onPointerDown={(e) => {
+                  if (e.pointerType === 'mouse' && e.button !== 0) return;
                   try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
                   touchRightPointersRef.current.add(e.pointerId);
                   syncWalkInputs();
@@ -5167,7 +5248,7 @@ export function GhostShipMysteryGame({
 
       {renderNotebookModal()}
 
-      {/* Safe Escape Confirm Overlay (Return to Lobby) */}
+      {/* Safe Escape Confirm Overlay (Return to Lobby / Town) */}
       {exitConfirmOpen && (
         <div
           className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#06050c]/80"
@@ -5175,7 +5256,12 @@ export function GhostShipMysteryGame({
           aria-modal="true"
           aria-label="确认返回大厅"
           onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setExitConfirmOpen(false);
+            backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
+          }}
+          onClick={(e) => {
+            const shouldClose = backdropDownRef.current && e.target === e.currentTarget;
+            backdropDownRef.current = false;
+            if (shouldClose) setExitConfirmOpen(false);
           }}
         >
           <div
@@ -5199,7 +5285,7 @@ export function GhostShipMysteryGame({
             </div>
             <div className="space-y-3 p-3.5 text-xs">
               <p className="px-card p-3 leading-relaxed text-[var(--px-fg)]">
-                返回大厅？当前房间的未结算线索进度将暂存/重置
+                返回大厅或小镇？当前房间的未结算线索进度将暂存/重置
               </p>
               <div className="flex flex-wrap items-center justify-end gap-2">
                 <button
@@ -5212,11 +5298,24 @@ export function GhostShipMysteryGame({
                 </button>
                 <button
                   type="button"
-                  onClick={handleConfirmReturnToLobby}
+                  onClick={() => handleConfirmReturnToLobby()}
                   className="px-btn px-btn-accent !min-h-[34px]"
                 >
-                  <span>确认返回大厅</span>
+                  <span>返回大厅</span>
                   <span className="hidden font-mono text-[10px] opacity-75 sm:inline">[Enter]</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (finaleTimerRef.current !== null || liveRef.current.dawnAnimating) {
+                      return;
+                    }
+                    setExitConfirmOpen(false);
+                    handleExitShip();
+                  }}
+                  className="px-btn !min-h-[34px] !text-rose-200"
+                >
+                  <span>返回小镇</span>
                 </button>
               </div>
             </div>
@@ -5244,6 +5343,7 @@ export function GhostShipMysteryGame({
         character={character}
         muted={muted}
         onRetry={() => {
+          clearAllWalkInputs();
           activeDeathIdRef.current = null;
           modalOpenRef.current =
             showNotebookRef.current || showBacklogRef.current || activeMinigameRef.current !== null;

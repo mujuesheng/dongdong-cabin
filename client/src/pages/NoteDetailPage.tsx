@@ -180,17 +180,23 @@ function StudyCodeBlock({ children }: { children: React.ReactNode }) {
       ok = true;
     } catch {
       if (!mountedRef.current) return;
+      const textarea = document.createElement('textarea');
       try {
-        const textarea = document.createElement('textarea');
         textarea.value = text;
+        textarea.setAttribute('readonly', '');
         textarea.style.position = 'fixed';
+        textarea.style.top = '-9999px';
         textarea.style.opacity = '0';
+        textarea.style.pointerEvents = 'none';
         document.body.appendChild(textarea);
         textarea.select();
         ok = document.execCommand('copy');
-        document.body.removeChild(textarea);
       } catch {
         ok = false;
+      } finally {
+        if (textarea.parentNode) {
+          textarea.parentNode.removeChild(textarea);
+        }
       }
     }
 
@@ -276,10 +282,19 @@ const StudyMarkdownRenderer = React.memo(function StudyMarkdownRenderer({
     return reveal;
   }, [content]);
 
+  const assignedIds = new WeakMap<object, string>();
   let headingCursor = 0;
-  const nextHeadingId = (level: 1 | 2 | 3, children: React.ReactNode): string | undefined => {
+  const nextHeadingId = (
+    level: 1 | 2 | 3,
+    children: React.ReactNode,
+    node?: object
+  ): string | undefined => {
+    if (node && assignedIds.has(node)) {
+      return assignedIds.get(node)!;
+    }
     const text = getNodeText(children).trim();
     const normalized = slugifyHeading(text);
+    let id: string | undefined;
     for (let i = headingCursor; i < headings.length; i++) {
       if (
         headings[i].level === level &&
@@ -287,16 +302,26 @@ const StudyMarkdownRenderer = React.memo(function StudyMarkdownRenderer({
           (normalized !== '' && slugifyHeading(headings[i].text) === normalized))
       ) {
         headingCursor = i + 1;
-        return headings[i].id;
+        id = headings[i].id;
+        break;
       }
     }
-    for (let i = headingCursor; i < headings.length; i++) {
-      if (headings[i].level === level) {
-        headingCursor = i + 1;
-        return headings[i].id;
+    if (id === undefined) {
+      for (let i = headingCursor; i < headings.length; i++) {
+        if (headings[i].level === level) {
+          headingCursor = i + 1;
+          id = headings[i].id;
+          break;
+        }
       }
     }
-    return normalized || undefined;
+    if (id === undefined) {
+      id = normalized || undefined;
+    }
+    if (node && id !== undefined) {
+      assignedIds.set(node, id);
+    }
+    return id;
   };
 
   return (
@@ -309,18 +334,18 @@ const StudyMarkdownRenderer = React.memo(function StudyMarkdownRenderer({
           rehypeHighlight,
         ]}
         components={{
-          h1: ({ node: _node, children, ...props }) => (
-            <h1 id={nextHeadingId(1, children)} {...props}>
+          h1: ({ node, children, ...props }) => (
+            <h1 id={nextHeadingId(1, children, node)} {...props}>
               {children}
             </h1>
           ),
-          h2: ({ node: _node, children, ...props }) => (
-            <h2 id={nextHeadingId(2, children)} {...props}>
+          h2: ({ node, children, ...props }) => (
+            <h2 id={nextHeadingId(2, children, node)} {...props}>
               {children}
             </h2>
           ),
-          h3: ({ node: _node, children, ...props }) => (
-            <h3 id={nextHeadingId(3, children)} {...props}>
+          h3: ({ node, children, ...props }) => (
+            <h3 id={nextHeadingId(3, children, node)} {...props}>
               {children}
             </h3>
           ),

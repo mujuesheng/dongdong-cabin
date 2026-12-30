@@ -395,9 +395,13 @@ function loadPomodoroState(): PomodoroPersistState {
 }
 
 function savePomodoroState(state: PomodoroPersistState): boolean {
+  if (typeof window === 'undefined' || !window.localStorage) return false;
+  let prevMain: string | null = null;
+  let wroteMain = false;
   try {
-    if (typeof window === 'undefined' || !window.localStorage) return false;
+    prevMain = window.localStorage.getItem(STORAGE_KEY);
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    wroteMain = true;
     const statsPayload: PomodoroStatsPersist = {
       totalMinutes: state.totalMinutes,
       completedSessions: state.completedSessions,
@@ -408,6 +412,17 @@ function savePomodoroState(state: PomodoroPersistState): boolean {
     window.localStorage.setItem(STATS_STORAGE_KEY, JSON.stringify(statsPayload));
     return true;
   } catch {
+    if (wroteMain) {
+      try {
+        if (prevMain === null) {
+          window.localStorage.removeItem(STORAGE_KEY);
+        } else {
+          window.localStorage.setItem(STORAGE_KEY, prevMain);
+        }
+      } catch {
+        // Best-effort rollback if storage cannot be restored
+      }
+    }
     return false;
   }
 }

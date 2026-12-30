@@ -15,6 +15,7 @@ import {
 } from '../lib/townEconomy';
 import { EDITION } from '../lib/editionConfig';
 import {
+  isElementOccludedByBlockingDialog,
   isElementTopmostDialog,
   subscribeVisibleDialogs,
 } from '../lib/externalDialogTracker';
@@ -2005,7 +2006,7 @@ export function AquariumModal({
     if (!ctx) return;
 
     const isOccluded = () =>
-      Boolean(modalRef.current) && !isElementTopmostDialog(modalRef.current);
+      isElementOccludedByBlockingDialog(modalRef.current);
 
     let rafId = 0;
     let lastTs = performance.now();

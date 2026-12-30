@@ -8,6 +8,7 @@ import { drawNb3Sprite, resolvePetNb3SpriteId } from '../lib/nb3SpriteEngine';
 import { soundEngine } from '../lib/sound';
 import { EDITION } from '../lib/editionConfig';
 import {
+  isElementOccludedByBlockingDialog,
   isElementTopmostDialog,
   subscribeVisibleDialogs,
 } from '../lib/externalDialogTracker';
@@ -828,7 +829,7 @@ export function PetCareModal({
     let rafId = 0;
     let lastTs = performance.now();
     let ambientAccum = 0;
-    let pausedByOcclusion = !isElementTopmostDialog(
+    let pausedByOcclusion = isElementOccludedByBlockingDialog(
       modalRef.current ?? dialogRootRef.current
     );
 
@@ -1122,7 +1123,7 @@ export function PetCareModal({
 
     const unsubscribeDialogs = subscribeVisibleDialogs(() => {
       if (!mounted) return;
-      pausedByOcclusion = !isElementTopmostDialog(
+      pausedByOcclusion = isElementOccludedByBlockingDialog(
         modalRef.current ?? dialogRootRef.current
       );
       syncLoopState();

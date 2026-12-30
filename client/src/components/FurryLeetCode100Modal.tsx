@@ -603,6 +603,7 @@ export function FurryLeetCode100Modal({
         setLastCoachEvent('idle');
         setSessionAttempts(0);
         setSessionAcCount(0);
+        setSidebarOpenMobile(false);
       };
       window.addEventListener('dongdong:coins-changed', onCoinsChanged);
       window.addEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
@@ -1711,7 +1712,7 @@ export function FurryLeetCode100Modal({
               <div
                 className="absolute inset-0 z-40 flex lg:hidden"
                 onMouseDown={(e) => {
-                  if (e.target === e.currentTarget) {
+                  if (e.button === 0 && e.target === e.currentTarget) {
                     setSidebarOpenMobile(false);
                   }
                 }}
@@ -1743,7 +1744,6 @@ export function FurryLeetCode100Modal({
                   type="button"
                   aria-label="关闭题单抽屉背景"
                   className="flex-1 bg-[#18120c]/55 cursor-pointer"
-                  onMouseDown={() => setSidebarOpenMobile(false)}
                   onClick={() => setSidebarOpenMobile(false)}
                 />
               </div>

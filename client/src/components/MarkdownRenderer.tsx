@@ -157,19 +157,23 @@ function CodeBlockWrapper({ children }: { children: React.ReactNode }) {
     }
     if (!mountedRef.current) return;
     if (!ok && typeof document !== 'undefined') {
+      const ta = document.createElement('textarea');
       try {
-        const ta = document.createElement('textarea');
         ta.value = text;
         ta.setAttribute('readonly', '');
         ta.style.position = 'fixed';
+        ta.style.top = '-9999px';
         ta.style.opacity = '0';
         ta.style.pointerEvents = 'none';
         document.body.appendChild(ta);
         ta.select();
         ok = document.execCommand('copy');
-        document.body.removeChild(ta);
       } catch {
         ok = false;
+      } finally {
+        if (ta.parentNode) {
+          ta.parentNode.removeChild(ta);
+        }
       }
     }
     if (!ok || !mountedRef.current) return;
@@ -221,10 +225,19 @@ export function MarkdownRenderer({ content, onImageClick }: MarkdownRendererProp
     return list;
   }, [content]);
 
+  const assignedIds = new WeakMap<object, string>();
   let headingCursor = 0;
-  const nextHeadingId = (level: number, children: React.ReactNode): string | undefined => {
+  const nextHeadingId = (
+    level: number,
+    children: React.ReactNode,
+    node?: object
+  ): string | undefined => {
+    if (node && assignedIds.has(node)) {
+      return assignedIds.get(node)!;
+    }
     const text = getNodeText(children).trim();
     const normalized = slugifyHeading(text);
+    let id: string | undefined;
     for (let i = headingCursor; i < headingIds.length; i++) {
       if (
         headingIds[i].level === level &&
@@ -232,16 +245,26 @@ export function MarkdownRenderer({ content, onImageClick }: MarkdownRendererProp
           (normalized !== '' && slugifyHeading(headingIds[i].text) === normalized))
       ) {
         headingCursor = i + 1;
-        return headingIds[i].id;
+        id = headingIds[i].id;
+        break;
       }
     }
-    for (let i = headingCursor; i < headingIds.length; i++) {
-      if (headingIds[i].level === level) {
-        headingCursor = i + 1;
-        return headingIds[i].id;
+    if (id === undefined) {
+      for (let i = headingCursor; i < headingIds.length; i++) {
+        if (headingIds[i].level === level) {
+          headingCursor = i + 1;
+          id = headingIds[i].id;
+          break;
+        }
       }
     }
-    return normalized || undefined;
+    if (id === undefined) {
+      id = normalized || undefined;
+    }
+    if (node && id !== undefined) {
+      assignedIds.set(node, id);
+    }
+    return id;
   };
 
   return (
@@ -254,18 +277,18 @@ export function MarkdownRenderer({ content, onImageClick }: MarkdownRendererProp
           rehypeHighlight,
         ]}
         components={{
-          h1: ({ node: _node, children, ...props }) => (
-            <h1 id={nextHeadingId(1, children)} {...props}>
+          h1: ({ node, children, ...props }) => (
+            <h1 id={nextHeadingId(1, children, node)} {...props}>
               {children}
             </h1>
           ),
-          h2: ({ node: _node, children, ...props }) => (
-            <h2 id={nextHeadingId(2, children)} {...props}>
+          h2: ({ node, children, ...props }) => (
+            <h2 id={nextHeadingId(2, children, node)} {...props}>
               {children}
             </h2>
           ),
-          h3: ({ node: _node, children, ...props }) => (
-            <h3 id={nextHeadingId(3, children)} {...props}>
+          h3: ({ node, children, ...props }) => (
+            <h3 id={nextHeadingId(3, children, node)} {...props}>
               {children}
             </h3>
           ),

@@ -3971,8 +3971,17 @@ function buildMaplePixelcorePreset(
           // Carved stone Toro lantern warm amber pools
           { x: 74, y: 218, radius: 62, rgb: amberRgb, intensity: 0.2, aspect: 0.76, flicker: lanternFlicker, seed: 3.8 },
           { x: 486, y: 218, radius: 66, rgb: amberRgb, intensity: 0.2, aspect: 0.76, flicker: lanternFlicker, seed: 4.4 },
-          // Center wind-chime & flagstone bounce
-          { x: 292, y: 174, radius: 58, rgb: amberRgb, intensity: 0.16, aspect: 0.8, flicker: 0.07, seed: 5.1 },
+          // Wind-chime & flagstone bounce (HD-aligned to MAPLE_PROP_RECTS.hs_wind_chime center 182, 176)
+          {
+            x: isHdSceneReady('inst_maple_torii_steps') ? 182 : 292,
+            y: isHdSceneReady('inst_maple_torii_steps') ? 176 : 174,
+            radius: 58,
+            rgb: amberRgb,
+            intensity: 0.16,
+            aspect: 0.8,
+            flicker: 0.07,
+            seed: 5.1,
+          },
           { x: 296, y: 274, radius: 110, rgb: vermilionRgb, intensity: 0.14, aspect: 0.3, flicker: 0.07, seed: 6.3 },
           playerLanternPool,
         ],
@@ -4261,10 +4270,10 @@ function drawMapleHdLiveMechanismsHiRes(
 
   switch (state.sceneId) {
     case 'torii_steps': {
-      // Wind-chime tanzaku sway glint (hi-res x=584, y=358)
+      // Wind-chime tanzaku sway glint (hi-res cx=364, y=346..374 matching MAPLE_PROP_RECTS.hs_wind_chime center 182, 176)
       const chSway = Math.round(Math.sin(t * 3.1) * 4);
-      rect(ctx, 581 + chSway, 356, 8, 28, '#fef3c7');
-      drawPixelGlow(ctx, 584 + chSway, 366, 26, 22, '#fbbf24', 0.22, 3);
+      rect(ctx, 361 + chSway, 346, 8, 28, '#fef3c7');
+      drawPixelGlow(ctx, 364 + chSway, 356, 26, 22, '#fbbf24', 0.22, 3);
 
       // Four-Element Talisman Stone Pedestal seal state (hi-res cx=1068, y=392..516)
       const solved = Boolean(state.talismanSealSolved);

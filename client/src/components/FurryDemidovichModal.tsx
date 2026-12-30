@@ -515,6 +515,9 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
         gradingRef.current = false;
         setGrading(false);
         setSettingsOpen(false);
+        if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+          setSidebarOpen(false);
+        }
         if (rafRef.current !== null) {
           window.cancelAnimationFrame(rafRef.current);
           rafRef.current = null;
@@ -557,6 +560,9 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
       setShowHint(false);
       setShowSolution(false);
       setSettingsOpen(false);
+      if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+        setSidebarOpen(false);
+      }
       if (rafRef.current !== null) {
         window.cancelAnimationFrame(rafRef.current);
         rafRef.current = null;
@@ -1339,7 +1345,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
             <div
               className="absolute inset-0 z-40 flex lg:static lg:inset-auto lg:z-auto lg:shrink-0"
               onMouseDown={(e) => {
-                if (e.target === e.currentTarget) {
+                if (e.button === 0 && e.target === e.currentTarget) {
                   setSidebarOpen(false);
                 }
               }}
@@ -1546,7 +1552,6 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                 type="button"
                 aria-label="关闭题单抽屉背景"
                 className="flex-1 bg-[#18120c]/55 cursor-pointer lg:hidden"
-                onMouseDown={() => setSidebarOpen(false)}
                 onClick={() => setSidebarOpen(false)}
               />
             </div>

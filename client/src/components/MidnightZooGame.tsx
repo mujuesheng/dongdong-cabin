@@ -136,6 +136,7 @@ import {
 import {
   getCachedVisibleDialogs,
   getFreshVisibleDialogs,
+  isElementTopmostDialog,
   subscribeVisibleDialogs,
 } from '../lib/externalDialogTracker';
 
@@ -528,6 +529,7 @@ export function MidnightZooGame({
   const [showNotebook, setShowNotebook] = useState(false);
   const [showBacklog, setShowBacklog] = useState(false);
   const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
+  const backdropDownRef = useRef<'notebook' | 'exit' | 'mobile' | null>(null);
   const backlog = useStoryBacklog(240);
   const { pushEntry: pushBacklogEntry, clearEntries: clearBacklogEntries } = backlog;
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -553,12 +555,15 @@ export function MidnightZooGame({
     if (worldBgmEngine.getStatus().muted !== nextMuted) {
       worldBgmEngine.setMuted(nextMuted);
     }
+    const status = worldBgmEngine.getStatus();
+    setInstanceAmbientMuted(nextMuted);
+    bgmPlayerRef.current?.setMuted(Boolean(nextMuted || status.externalMuted), 0.12);
     if (nextMuted) {
       horrorAudio.stopAll();
       stopActiveHorrorChaseVoices();
-    } else if (phaseRef.current === 'playing') {
-      bgmPlayerRef.current?.unlock();
+    } else {
       unlockInstanceAmbient();
+      bgmPlayerRef.current?.unlock();
     }
   }, []);
   const bgmPlayerRef = useRef<StudioAudioPlayer | null>(null);
@@ -833,6 +838,14 @@ export function MidnightZooGame({
   }, [muted, phase]);
 
   const handleExitZoo = useCallback(() => {
+    if (
+      phaseRef.current === 'playing' &&
+      (finaleTimerRef.current !== null || liveRef.current.dawnAnimating)
+    ) {
+      return;
+    }
+    clearAllWalkInputs();
+    setExitConfirmOpen(false);
     clearTimers();
     horrorAudio.stopAll();
     resetHorrorChase(liveRef.current.chase, false);
@@ -841,7 +854,17 @@ export function MidnightZooGame({
     stopInstanceAmbient(0.25);
     if (!mutedRef.current) soundEngine.playDoorOpen();
     onExit();
-  }, [clearTimers, onExit]);
+  }, [clearAllWalkInputs, clearTimers, onExit]);
+
+  const handleRequestExitConfirm = useCallback(() => {
+    if (finaleTimerRef.current !== null || liveRef.current.dawnAnimating) return;
+    clearAllWalkInputs();
+    headerRef.current?.querySelectorAll('details[open]').forEach((d) => {
+      d.removeAttribute('open');
+    });
+    setMobileMenuOpen(false);
+    setExitConfirmOpen(true);
+  }, [clearAllWalkInputs]);
 
   // ---- Apply Beat Choreography & Compute Speech Bubble Anchor ----
   const applyBeatChoreography = useCallback(
@@ -986,29 +1009,35 @@ export function MidnightZooGame({
     [applyBeatChoreography, muted, pushToast]
   );
 
-  const handleConfirmReturnToLobby = useCallback(() => {
-    clearTimers();
-    clearAllWalkInputs();
-    horrorAudio.stopAll();
-    stopActiveHorrorChaseVoices();
-    resetHorrorChase(liveRef.current.chase, false);
-    cancelCinematicShot(liveRef.current.cinematicCam);
-    liveRef.current.dawnAnimating = false;
-    headerRef.current?.querySelectorAll('details[open]').forEach((d) => {
-      d.removeAttribute('open');
-    });
-    setExitConfirmOpen(false);
-    setActiveMinigameId(null);
-    setActiveDeathId(null);
-    pendingMinigameHotspotRef.current = null;
-    setShowBacklog(false);
-    setShowNotebook(false);
-    setMobileMenuOpen(false);
-    setPhase('lobby');
-  }, [clearAllWalkInputs, clearTimers]);
+  const handleConfirmReturnToLobby = useCallback(
+    (force = false) => {
+      if (!force && (finaleTimerRef.current !== null || liveRef.current.dawnAnimating)) {
+        return;
+      }
+      clearTimers();
+      clearAllWalkInputs();
+      horrorAudio.stopAll();
+      stopActiveHorrorChaseVoices();
+      resetHorrorChase(liveRef.current.chase, false);
+      cancelCinematicShot(liveRef.current.cinematicCam);
+      liveRef.current.dawnAnimating = false;
+      headerRef.current?.querySelectorAll('details[open]').forEach((d) => {
+        d.removeAttribute('open');
+      });
+      setExitConfirmOpen(false);
+      setActiveMinigameId(null);
+      setActiveDeathId(null);
+      pendingMinigameHotspotRef.current = null;
+      setShowBacklog(false);
+      setShowNotebook(false);
+      setMobileMenuOpen(false);
+      setPhase('lobby');
+    },
+    [clearAllWalkInputs, clearTimers]
+  );
 
   onSaveSlotChangedRef.current = () => {
-    handleConfirmReturnToLobby();
+    handleConfirmReturnToLobby(true);
     horrorAudio.stopAll();
     disposeHorrorChaseAudio();
     const freshSave = loadMidnightZooSave();
@@ -1345,7 +1374,8 @@ export function MidnightZooGame({
       if (
         stageModeRef.current !== 'explore' ||
         finaleTimerRef.current !== null ||
-        liveRef.current.dawnAnimating
+        liveRef.current.dawnAnimating ||
+        modalOpenRef.current
       ) {
         return;
       }
@@ -1364,6 +1394,7 @@ export function MidnightZooGame({
       s.pendingExitZone = null;
       s.pendingExitFromSide = null;
       s.playerWalking = false;
+      clearAllWalkInputs();
       s.playerFacing = hsCenterX >= s.playerX ? 'right' : 'left';
 
       // Strict Act progression gates: prevent skipping Acts 1-3 directly to sonar or UV keypad
@@ -1441,7 +1472,7 @@ export function MidnightZooGame({
       setStageMode('cutscene');
       applyBeatChoreography(hs.beats[0] ?? null);
     },
-    [applyBeatChoreography, muted, pushToast]
+    [applyBeatChoreography, clearAllWalkInputs, muted, pushToast]
   );
 
   // ---- Interactive Physical Environmental Mechanisms (Strictly One-Shot Locked Open!) ----
@@ -1989,18 +2020,20 @@ export function MidnightZooGame({
     stageMode,
   ]);
 
-  // Pause held walk keys when opening Story Backlog
-  useEffect(() => {
-    if (!showBacklog) return;
-    clearAllWalkInputs();
-  }, [clearAllWalkInputs, showBacklog]);
-
   const hasCachedExternalDialog = useCallback(() => {
     const root = rootRef.current;
     const dialogs = getCachedVisibleDialogs(true);
     for (let i = 0; i < dialogs.length; i += 1) {
       const dialog = dialogs[i];
       if (root && (root.contains(dialog) || dialog.contains(root))) continue;
+      if (
+        dialog.getAttribute('aria-modal') === 'false' ||
+        dialog.hasAttribute('data-no-scrim') ||
+        dialog.hasAttribute('data-cameo-dialog') ||
+        Boolean(dialog.closest('[aria-modal="false"], [data-no-scrim="true"], [data-cameo-dialog="true"]'))
+      ) {
+        continue;
+      }
       return true;
     }
     return false;
@@ -2012,10 +2045,22 @@ export function MidnightZooGame({
     for (let i = 0; i < dialogs.length; i += 1) {
       const dialog = dialogs[i];
       if (root && (root.contains(dialog) || dialog.contains(root))) continue;
+      if (
+        dialog.getAttribute('aria-modal') === 'false' ||
+        dialog.hasAttribute('data-no-scrim') ||
+        dialog.hasAttribute('data-cameo-dialog') ||
+        Boolean(dialog.closest('[aria-modal="false"], [data-no-scrim="true"], [data-cameo-dialog="true"]'))
+      ) {
+        continue;
+      }
       return true;
     }
     return false;
   }, []);
+
+  useEffect(() => {
+    backdropDownRef.current = null;
+  }, [showNotebook, mobileMenuOpen, exitConfirmOpen]);
 
   // ---- Typewriter Effect (pause-aware on hidden tab / external dialog occlusion) ----
   useEffect(() => {
@@ -2096,20 +2141,22 @@ export function MidnightZooGame({
     });
   }, []);
 
-  // Close any open header <details> dropdown & clear held walk keys whenever a modal/overlay opens
+  // Close any open header <details> dropdown & clear held walk keys during cutscenes or when a modal/overlay opens
   useEffect(() => {
-    if (
+    const modalOpen =
       showNotebook ||
       showBacklog ||
-      exitConfirmOpen ||
       mobileMenuOpen ||
       activeMinigameId !== null ||
-      activeDeathId !== null
-    ) {
+      activeDeathId !== null;
+    if (modalOpen || exitConfirmOpen) {
       closeHeaderDetails();
+    }
+    if (stageMode !== 'explore' || modalOpen || exitConfirmOpen) {
       clearAllWalkInputs();
     }
   }, [
+    stageMode,
     clearAllWalkInputs,
     closeHeaderDetails,
     showNotebook,
@@ -2131,7 +2178,14 @@ export function MidnightZooGame({
   // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / H / Tab / L / Esc) ----
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || hasFreshExternalDialog()) return;
+      if (
+        e.defaultPrevented ||
+        e.isComposing ||
+        e.keyCode === 229 ||
+        (hasFreshExternalDialog() && !isElementTopmostDialog(rootRef.current))
+      ) {
+        return;
+      }
       const target = e.target as HTMLElement | null;
       const inInput = Boolean(
         target &&
@@ -2164,7 +2218,8 @@ export function MidnightZooGame({
         }
         if (
           activeDeathId !== null ||
-          (phaseRef.current === 'playing' && liveRef.current.dawnAnimating)
+          (phaseRef.current === 'playing' &&
+            (liveRef.current.dawnAnimating || finaleTimerRef.current !== null))
         ) {
           return;
         }
@@ -2192,8 +2247,7 @@ export function MidnightZooGame({
         }
         if (phaseRef.current === 'playing') {
           e.preventDefault();
-          clearAllWalkInputs();
-          setExitConfirmOpen(true);
+          handleRequestExitConfirm();
           return;
         }
         if (phaseRef.current === 'lobby' || phaseRef.current === 'ending') {
@@ -2274,13 +2328,16 @@ export function MidnightZooGame({
 
       const hudControlFocused = Boolean(getFocusedHudControl());
       if (
-        e.key === ' ' ||
-        e.key === 'a' ||
-        e.key === 'A' ||
-        e.key === 'ArrowLeft' ||
-        e.key === 'd' ||
-        e.key === 'D' ||
-        e.key === 'ArrowRight'
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        (e.key === ' ' ||
+          e.key === 'a' ||
+          e.key === 'A' ||
+          e.key === 'ArrowLeft' ||
+          e.key === 'd' ||
+          e.key === 'D' ||
+          e.key === 'ArrowRight')
       ) {
         blurFocusedHudControl();
       }
@@ -2301,14 +2358,16 @@ export function MidnightZooGame({
       }
 
       const s = liveRef.current;
-      if (s.dawnAnimating) return;
+      if (s.dawnAnimating || finaleTimerRef.current !== null) return;
       if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') {
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
         kbLeftKeysRef.current.add(e.key.toLowerCase());
         syncWalkInputs();
         s.walkTargetX = null;
         s.pendingHotspotId = null;
         s.pendingExitZone = null;
       } else if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') {
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
         kbRightKeysRef.current.add(e.key.toLowerCase());
         syncWalkInputs();
         s.walkTargetX = null;
@@ -2399,6 +2458,7 @@ export function MidnightZooGame({
     getFocusedHudControl,
     handleConfirmReturnToLobby,
     handleExitZoo,
+    handleRequestExitConfirm,
     handleRequestHint,
     hasFreshExternalDialog,
     mobileMenuOpen,
@@ -3206,7 +3266,13 @@ export function MidnightZooGame({
         aria-modal="true"
         aria-label="00:04 迷案调查档案袋"
         onMouseDown={(e) => {
-          if (e.target === e.currentTarget) setShowNotebook(false);
+          backdropDownRef.current =
+            e.button === 0 && e.target === e.currentTarget ? 'notebook' : null;
+        }}
+        onClick={(e) => {
+          const armed = backdropDownRef.current === 'notebook';
+          backdropDownRef.current = null;
+          if (armed && e.target === e.currentTarget) setShowNotebook(false);
         }}
       >
         <div
@@ -3795,8 +3861,8 @@ export function MidnightZooGame({
         <div className="flex min-w-0 items-center gap-1.5">
           <button
             type="button"
-            onClick={handleExitZoo}
-            title="离开 404 午夜动物园并返回"
+            onClick={handleRequestExitConfirm}
+            title="返回大厅或小镇 (Esc)"
             className="px-btn shrink-0"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
@@ -3944,6 +4010,7 @@ export function MidnightZooGame({
               </button>
               <button
                 type="button"
+                data-bgm-mute-toggle="true"
                 onClick={(e) => {
                   e.currentTarget.closest('details')?.removeAttribute('open');
                   handleToggleMute();
@@ -4380,6 +4447,7 @@ export function MidnightZooGame({
                 type="button"
                 aria-label="向左走"
                 onPointerDown={(e) => {
+                  if (e.pointerType === 'mouse' && e.button !== 0) return;
                   try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
                   touchLeftPointersRef.current.add(e.pointerId);
                   syncWalkInputs();
@@ -4406,6 +4474,7 @@ export function MidnightZooGame({
                 type="button"
                 aria-label="向右走"
                 onPointerDown={(e) => {
+                  if (e.pointerType === 'mouse' && e.button !== 0) return;
                   try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
                   touchRightPointersRef.current.add(e.pointerId);
                   syncWalkInputs();
@@ -4557,7 +4626,7 @@ export function MidnightZooGame({
         <div className="fixed top-[max(0.375rem,var(--safe-top))] left-[max(0.375rem,var(--safe-left))] z-30 flex max-w-[calc(100%-88px)] items-center gap-1">
           <button
             type="button"
-            onClick={handleExitZoo}
+            onClick={handleRequestExitConfirm}
             className="px-float-pill inline-flex shrink-0 items-center gap-0.5 px-2 py-1 text-[11px] font-black"
           >
             <ArrowLeft className="h-3 w-3" />
@@ -4589,12 +4658,23 @@ export function MidnightZooGame({
             <div
               aria-hidden="true"
               className="fixed inset-0 z-40 bg-[#06050c]/75"
-              onClick={() => setMobileMenuOpen(false)}
+              onMouseDown={(e) => {
+                backdropDownRef.current =
+                  e.button === 0 && e.target === e.currentTarget ? 'mobile' : null;
+              }}
+              onClick={(e) => {
+                const armed = backdropDownRef.current === 'mobile';
+                backdropDownRef.current = null;
+                if (armed && e.target === e.currentTarget) setMobileMenuOpen(false);
+              }}
             />
             <div
               role="dialog"
               aria-modal="true"
               aria-label="快捷菜单"
+              onMouseDown={() => {
+                backdropDownRef.current = null;
+              }}
               className="px-float-drawer fixed top-[calc(max(0.375rem,var(--safe-top))+2.125rem)] right-[max(0.5rem,var(--safe-right))] z-50 max-h-[calc(100%-48px)] w-[min(320px,calc(100%-16px))] space-y-2.5 overflow-x-hidden overflow-y-auto p-2.5 text-xs"
             >
               {/* Narrative Cue + Death Count + Otherworld Toggle */}
@@ -4774,6 +4854,7 @@ export function MidnightZooGame({
                   </button>
                   <button
                     type="button"
+                    data-bgm-mute-toggle="true"
                     onClick={handleToggleMute}
                     className="px-btn min-w-0 w-full overflow-hidden !justify-start"
                   >
@@ -4784,7 +4865,7 @@ export function MidnightZooGame({
                   </button>
                   <button
                     type="button"
-                    onClick={handleConfirmReturnToLobby}
+                    onClick={() => handleConfirmReturnToLobby()}
                     className="px-btn min-w-0 w-full overflow-hidden !justify-start"
                   >
                     <span className="inline-flex min-w-0 items-center gap-1">
@@ -4848,6 +4929,7 @@ export function MidnightZooGame({
                   type="button"
                   aria-label="向左走"
                   onPointerDown={(e) => {
+                    if (e.pointerType === 'mouse' && e.button !== 0) return;
                     try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
                     touchLeftPointersRef.current.add(e.pointerId);
                     syncWalkInputs();
@@ -4874,6 +4956,7 @@ export function MidnightZooGame({
                   type="button"
                   aria-label="向右走"
                   onPointerDown={(e) => {
+                    if (e.pointerType === 'mouse' && e.button !== 0) return;
                     try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
                     touchRightPointersRef.current.add(e.pointerId);
                     syncWalkInputs();
@@ -5031,7 +5114,7 @@ export function MidnightZooGame({
 
       {renderNotebookModal()}
 
-      {/* Safe Escape Confirm Overlay (Return to Lobby) */}
+      {/* Safe Escape Confirm Overlay (Return to Lobby / Town) */}
       {exitConfirmOpen && (
         <div
           className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#06050c]/80"
@@ -5039,7 +5122,13 @@ export function MidnightZooGame({
           aria-modal="true"
           aria-label="确认返回大厅"
           onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setExitConfirmOpen(false);
+            backdropDownRef.current =
+              e.button === 0 && e.target === e.currentTarget ? 'exit' : null;
+          }}
+          onClick={(e) => {
+            const armed = backdropDownRef.current === 'exit';
+            backdropDownRef.current = null;
+            if (armed && e.target === e.currentTarget) setExitConfirmOpen(false);
           }}
         >
           <div
@@ -5063,7 +5152,7 @@ export function MidnightZooGame({
             </div>
             <div className="space-y-3 p-3.5 text-xs">
               <p className="px-card p-3 leading-relaxed text-[var(--px-fg)]">
-                返回大厅？当前房间的未结算线索进度将暂存/重置
+                返回大厅或返回小镇？当前房间的未结算线索进度将暂存/重置
               </p>
               <div className="flex flex-wrap items-center justify-end gap-2">
                 <button
@@ -5076,11 +5165,18 @@ export function MidnightZooGame({
                 </button>
                 <button
                   type="button"
-                  onClick={handleConfirmReturnToLobby}
+                  onClick={() => handleConfirmReturnToLobby()}
                   className="px-btn px-btn-accent !min-h-[34px]"
                 >
-                  <span>确认返回大厅</span>
+                  <span>返回大厅</span>
                   <span className="hidden font-mono text-[10px] opacity-75 sm:inline">[Enter]</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExitZoo}
+                  className="px-btn !min-h-[34px] !text-rose-200"
+                >
+                  <span>返回小镇</span>
                 </button>
               </div>
             </div>
@@ -5108,6 +5204,7 @@ export function MidnightZooGame({
         character={character}
         muted={muted}
         onRetry={() => {
+          clearAllWalkInputs();
           const wasChaseDeath = activeDeathId === 'zoo_abyss_stalker';
           resetHorrorChase(liveRef.current.chase, false);
           if (wasChaseDeath) {

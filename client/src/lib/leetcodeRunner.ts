@@ -1322,7 +1322,7 @@ export async function reviewLeetCodeSolution(
       : provider === 'openai'
         ? 'https://api.openai.com/v1'
         : 'https://api.deepseek.com/v1';
-  const base = validateAiBaseUrl(cfg?.baseUrl || defaultBase);
+  const base = validateAiBaseUrl(cfg?.baseUrl?.trim() || defaultBase);
   if (!base) {
     return {
       ...localFallback(),
@@ -1341,7 +1341,7 @@ export async function reviewLeetCodeSolution(
     let rawText = '';
 
     if (provider === 'gemini') {
-      const model = cfg?.model || 'gemini-2.0-flash';
+      const model = cfg?.model?.trim() || 'gemini-2.0-flash';
       const resp = await fetch(`${base}/models/${encodeURIComponent(model)}:generateContent`, {
         method: 'POST',
         headers: {
@@ -1360,7 +1360,7 @@ export async function reviewLeetCodeSolution(
       };
       rawText = json.candidates?.[0]?.content?.parts?.[0]?.text || '';
     } else {
-      const model = cfg?.model || (provider === 'openai' ? 'gpt-4o-mini' : 'deepseek-chat');
+      const model = cfg?.model?.trim() || (provider === 'openai' ? 'gpt-4o-mini' : 'deepseek-chat');
       const resp = await fetch(`${base}/chat/completions`, {
         method: 'POST',
         headers: {

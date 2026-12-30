@@ -1312,7 +1312,6 @@ export function PixelCanvasStudioModal({
       <div
         ref={modalRef}
         className="px-modal h-[min(95dvh,760px)] max-h-[96dvh] w-full max-w-5xl [@media(max-height:480px)]:h-full [@media(max-height:480px)]:max-h-full"
-        onMouseDown={(e) => e.stopPropagation()}
       >
         {/* Warm Artist-Easel Header (strictly single-line) */}
         <div className="px-modal-head shrink-0 flex-nowrap gap-1.5 px-2.5 py-1.5 sm:gap-2 sm:px-4 sm:py-2 [@media(max-height:480px)]:py-1">

@@ -677,6 +677,7 @@ export function FurryGaokaoAcademyModal({
     setWrongBattleActive(false);
     setWrongBattleSelected(null);
     if (!open) {
+      settlePendingBossKill(false);
       if (toastTimerRef.current !== null) {
         window.clearTimeout(toastTimerRef.current);
         toastTimerRef.current = null;
@@ -690,6 +691,8 @@ export function FurryGaokaoAcademyModal({
       setQuizCheatCardOpen(false);
       return;
     }
+    pendingBossKillRef.current = null;
+    battleSettledRef.current = false;
     const loaded = loadSave();
     saveRef.current = loaded;
     setSave(loaded);

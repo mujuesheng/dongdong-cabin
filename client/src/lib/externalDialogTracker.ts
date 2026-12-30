@@ -486,3 +486,30 @@ export function subscribeVisibleDialogs(listener: Listener): () => void {
     listeners.delete(listener);
   };
 }
+
+const NON_BLOCKING_DIALOG_SELECTOR =
+  '[aria-modal="false"], [data-no-scrim="true"], [data-cameo-dialog="true"]';
+
+/**
+ * Returns true when `el` is occluded beneath another visible blocking dialog overlay.
+ * Non-blocking overlays (`aria-modal="false"`, `data-no-scrim="true"`, `data-cameo-dialog="true"`)
+ * are ignored so cozy HUD cameos do not freeze underlying modal rAF loops.
+ */
+export function isElementOccludedByBlockingDialog(el: HTMLElement | null): boolean {
+  if (!el || typeof document === 'undefined') return false;
+  const dialogs = getCachedVisibleDialogs(true);
+  for (let i = 0; i < dialogs.length; i++) {
+    const dlg = dialogs[i];
+    if (dlg === el || el.contains(dlg) || dlg.contains(el)) continue;
+    if (
+      dlg.matches(NON_BLOCKING_DIALOG_SELECTOR) ||
+      Boolean(dlg.closest(NON_BLOCKING_DIALOG_SELECTOR))
+    ) {
+      continue;
+    }
+    if (compareDialogStackingOrder(el, dlg) < 0) {
+      return true;
+    }
+  }
+  return false;
+}

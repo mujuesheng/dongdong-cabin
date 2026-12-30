@@ -24,6 +24,7 @@ import { loadGameSettings } from '../lib/gameSettings';
 import {
   getCachedVisibleDialogs,
   getFreshVisibleDialogs,
+  isElementTopmostDialog,
   subscribeVisibleDialogs,
 } from '../lib/externalDialogTracker';
 import { tryAddTownHoneyCoins } from '../lib/townEconomy';
@@ -453,12 +454,18 @@ export function SnowstormManorGame({
     if (nextMuted) {
       horrorAudio.stopAll();
       stopActiveHorrorChaseVoices();
-    } else if (phaseRef.current === 'playing') {
-      bgmPlayerRef.current?.unlock();
+    }
+    const status = worldBgmEngine.getStatus();
+    const effectiveMuted = Boolean(nextMuted || status.muted || status.externalMuted);
+    setInstanceAmbientMuted(nextMuted);
+    bgmPlayerRef.current?.setMuted(effectiveMuted, 0.12);
+    if (!nextMuted) {
       unlockInstanceAmbient();
+      bgmPlayerRef.current?.unlock();
     }
   }, []);
   const bgmPlayerRef = useRef<StudioAudioPlayer | null>(null);
+  const backdropDownRef = useRef(false);
 
   // Canvas, header & animation refs
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -594,17 +601,39 @@ export function SnowstormManorGame({
 
   const hasCachedExternalDialog = useCallback(() => {
     const root = rootRef.current;
-    return getCachedVisibleDialogs(true).some(
-      (el) => !root || (!root.contains(el) && !el.contains(root))
-    );
+    return getCachedVisibleDialogs(true).some((dlg) => {
+      if (root && (root.contains(dlg) || dlg.contains(root))) return false;
+      if (
+        dlg.getAttribute('aria-modal') === 'false' ||
+        dlg.hasAttribute('data-no-scrim') ||
+        dlg.hasAttribute('data-cameo-dialog') ||
+        Boolean(dlg.closest('[aria-modal="false"], [data-no-scrim="true"], [data-cameo-dialog="true"]'))
+      ) {
+        return false;
+      }
+      return true;
+    });
   }, []);
 
   const hasFreshExternalDialog = useCallback(() => {
     const root = rootRef.current;
-    return getFreshVisibleDialogs(true).some(
-      (el) => !root || (!root.contains(el) && !el.contains(root))
-    );
+    return getFreshVisibleDialogs(true).some((dlg) => {
+      if (root && (root.contains(dlg) || dlg.contains(root))) return false;
+      if (
+        dlg.getAttribute('aria-modal') === 'false' ||
+        dlg.hasAttribute('data-no-scrim') ||
+        dlg.hasAttribute('data-cameo-dialog') ||
+        Boolean(dlg.closest('[aria-modal="false"], [data-no-scrim="true"], [data-cameo-dialog="true"]'))
+      ) {
+        return false;
+      }
+      return true;
+    });
   }, []);
+
+  useEffect(() => {
+    backdropDownRef.current = false;
+  }, [showNotebook, mobileMenuOpen, exitConfirmOpen, showWineTrapPrompt]);
 
   const pushToast = useCallback(
     (text: string, tone: ToastMessage['tone'] = 'info', durationMs = 3400) => {
@@ -1559,6 +1588,7 @@ export function SnowstormManorGame({
       s.pendingExitRoom = null;
       s.pendingExitFromSide = null;
       s.pendingMechanism = null;
+      clearAllWalkInputs();
       s.playerWalking = false;
       s.playerFacing = hsCenterX >= s.playerX ? 'right' : 'left';
       s.playerHopTimer = 0.26;
@@ -1625,7 +1655,7 @@ export function SnowstormManorGame({
 
       launchCutscene(hs.beats, 'hotspot', hs);
     },
-    [launchCutscene, muted, pushToast]
+    [clearAllWalkInputs, launchCutscene, muted, pushToast]
   );
 
   const triggerCaskMechanism = useCallback(
@@ -1637,6 +1667,7 @@ export function SnowstormManorGame({
       s.pendingExitRoom = null;
       s.pendingExitFromSide = null;
       s.pendingMechanism = null;
+      clearAllWalkInputs();
       s.playerWalking = false;
       s.playerFacing = 'right';
       if (s.caskPulled || caskPulledRef.current || s.caskSlide >= 0.92) {
@@ -1717,7 +1748,7 @@ export function SnowstormManorGame({
         }, 2720);
       }
     },
-    [hasFreshExternalDialog, muted, pushToast, startDawnFinale, startHotspotCutscene]
+    [clearAllWalkInputs, hasFreshExternalDialog, muted, pushToast, startDawnFinale, startHotspotCutscene]
   );
 
   // Flush any post-cask reveal action that fired while a modal or external dialog was temporarily open
@@ -1947,46 +1978,72 @@ export function SnowstormManorGame({
     stageMode,
   ]);
 
-  // Pause held walk keys when opening Notebook, Story Backlog, Exit Confirm, Minigame, or other overlays
+  // Pause held walk keys when leaving explore mode or opening overlays
   useEffect(() => {
-    if (
-      !showNotebook &&
-      !showBacklog &&
-      !exitConfirmOpen &&
-      !mobileMenuOpen &&
-      activeMinigame === null &&
-      activeDeathId === null &&
-      !showWineTrapPrompt
-    ) {
+    const modalOpen =
+      showNotebook ||
+      showBacklog ||
+      exitConfirmOpen ||
+      mobileMenuOpen ||
+      activeMinigame !== null ||
+      activeDeathId !== null ||
+      showWineTrapPrompt;
+    if (stageMode === 'explore' && !modalOpen && !exitConfirmOpen) {
       return;
     }
     clearAllWalkInputs();
-  }, [showNotebook, showBacklog, exitConfirmOpen, mobileMenuOpen, activeMinigame, activeDeathId, showWineTrapPrompt, clearAllWalkInputs]);
+  }, [
+    stageMode,
+    showNotebook,
+    showBacklog,
+    exitConfirmOpen,
+    mobileMenuOpen,
+    activeMinigame,
+    activeDeathId,
+    showWineTrapPrompt,
+    clearAllWalkInputs,
+  ]);
 
-  const handleConfirmReturnToLobby = useCallback(() => {
-    clearTimers();
-    clearAllWalkInputs();
-    horrorAudio.stopAll();
-    stopActiveHorrorChaseVoices();
-    cancelCinematicShot(liveRef.current.cinematicCam);
-    resetHorrorChase(liveRef.current.chase, false);
-    liveRef.current.dawnAnimating = false;
-    modalOpenRef.current = false;
+  const handleRequestExitConfirm = useCallback(() => {
+    if (finaleTimerRef.current !== null || liveRef.current.dawnAnimating) return;
     headerRef.current?.querySelectorAll('details[open]').forEach((d) => {
       d.removeAttribute('open');
     });
-    setShowNotebook(false);
-    setShowBacklog(false);
+    clearAllWalkInputs();
     setMobileMenuOpen(false);
-    setExitConfirmOpen(false);
-    setShowWineTrapPrompt(false);
-    setActiveMinigame(null);
-    setActiveDeathId(null);
-    setPhase('lobby');
-  }, [clearAllWalkInputs, clearTimers]);
+    setExitConfirmOpen(true);
+  }, [clearAllWalkInputs]);
+
+  const handleConfirmReturnToLobby = useCallback(
+    (force = false) => {
+      if (!force && (finaleTimerRef.current !== null || liveRef.current.dawnAnimating)) {
+        return;
+      }
+      clearTimers();
+      clearAllWalkInputs();
+      horrorAudio.stopAll();
+      stopActiveHorrorChaseVoices();
+      cancelCinematicShot(liveRef.current.cinematicCam);
+      resetHorrorChase(liveRef.current.chase, false);
+      liveRef.current.dawnAnimating = false;
+      modalOpenRef.current = false;
+      headerRef.current?.querySelectorAll('details[open]').forEach((d) => {
+        d.removeAttribute('open');
+      });
+      setShowNotebook(false);
+      setShowBacklog(false);
+      setMobileMenuOpen(false);
+      setExitConfirmOpen(false);
+      setShowWineTrapPrompt(false);
+      setActiveMinigame(null);
+      setActiveDeathId(null);
+      setPhase('lobby');
+    },
+    [clearAllWalkInputs, clearTimers]
+  );
 
   onSaveSlotChangedRef.current = () => {
-    handleConfirmReturnToLobby();
+    handleConfirmReturnToLobby(true);
     horrorAudio.stopAll();
     disposeHorrorChaseAudio();
     const freshSave = loadSnowstormManorSave();
@@ -2159,7 +2216,8 @@ export function SnowstormManorGame({
   // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / 1-2 / H / Tab / L / Esc) ----
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || hasFreshExternalDialog()) return;
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      if (hasFreshExternalDialog() && !isElementTopmostDialog(rootRef.current)) return;
       const target = e.target as HTMLElement | null;
       const inInput = Boolean(
         target &&
@@ -2194,7 +2252,8 @@ export function SnowstormManorGame({
         }
         if (
           activeDeathId !== null ||
-          (phaseRef.current === 'playing' && liveRef.current.dawnAnimating)
+          (phaseRef.current === 'playing' &&
+            (finaleTimerRef.current !== null || liveRef.current.dawnAnimating))
         ) {
           return;
         }
@@ -2227,8 +2286,7 @@ export function SnowstormManorGame({
         }
         if (phaseRef.current === 'playing') {
           e.preventDefault();
-          clearAllWalkInputs();
-          setExitConfirmOpen(true);
+          handleRequestExitConfirm();
           return;
         }
         if (phaseRef.current === 'lobby' || phaseRef.current === 'ending') {
@@ -2269,6 +2327,7 @@ export function SnowstormManorGame({
       }
 
       if (showWineTrapPrompt && !showBacklog) {
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
         if (e.key === '1') {
           e.preventDefault();
           if (e.repeat) return;
@@ -2350,6 +2409,7 @@ export function SnowstormManorGame({
         return;
       }
       if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') {
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
         blurFocusedHudControl();
         kbLeftKeysRef.current.add(e.key.toLowerCase());
         syncWalkInputs();
@@ -2358,6 +2418,7 @@ export function SnowstormManorGame({
         s.pendingExitRoom = null;
         s.pendingMechanism = null;
       } else if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') {
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
         blurFocusedHudControl();
         kbRightKeysRef.current.add(e.key.toLowerCase());
         syncWalkInputs();
@@ -2456,6 +2517,7 @@ export function SnowstormManorGame({
     handleDeclinePoisonWine,
     handleDrinkPoisonWine,
     handleExitManor,
+    handleRequestExitConfirm,
     handleRequestPuzzleHint,
     hasFreshExternalDialog,
     mobileMenuOpen,
@@ -3353,7 +3415,12 @@ export function SnowstormManorGame({
         aria-modal="true"
         aria-label="雪松古堡密室卷宗"
         onMouseDown={(e) => {
-          if (e.target === e.currentTarget) setShowNotebook(false);
+          backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
+        }}
+        onClick={(e) => {
+          const shouldClose = backdropDownRef.current;
+          backdropDownRef.current = false;
+          if (shouldClose && e.target === e.currentTarget) setShowNotebook(false);
         }}
       >
         <div
@@ -3914,8 +3981,8 @@ export function SnowstormManorGame({
         <div className="flex min-w-0 items-center gap-1.5">
           <button
             type="button"
-            onClick={handleExitManor}
-            title="退出暴风雪山庄并返回"
+            onClick={handleRequestExitConfirm}
+            title="退出确认（返回大厅或返回小镇）"
             className="px-btn shrink-0"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
@@ -4075,6 +4142,7 @@ export function SnowstormManorGame({
               </button>
               <button
                 type="button"
+                data-bgm-mute-toggle="true"
                 onClick={(e) => {
                   e.currentTarget.closest('details')?.removeAttribute('open');
                   handleToggleMute();
@@ -4492,6 +4560,7 @@ export function SnowstormManorGame({
                 type="button"
                 aria-label="向左走"
                 onPointerDown={(e) => {
+                  if (e.pointerType === 'mouse' && e.button !== 0) return;
                   try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
                   touchLeftPointersRef.current.add(e.pointerId);
                   syncWalkInputs();
@@ -4518,6 +4587,7 @@ export function SnowstormManorGame({
                 type="button"
                 aria-label="向右走"
                 onPointerDown={(e) => {
+                  if (e.pointerType === 'mouse' && e.button !== 0) return;
                   try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
                   touchRightPointersRef.current.add(e.pointerId);
                   syncWalkInputs();
@@ -4665,7 +4735,7 @@ export function SnowstormManorGame({
         <div className="fixed top-[max(0.375rem,var(--safe-top))] left-[max(0.375rem,var(--safe-left))] z-30 flex max-w-[calc(100%-88px)] items-center gap-1">
           <button
             type="button"
-            onClick={handleExitManor}
+            onClick={handleRequestExitConfirm}
             className="px-float-pill inline-flex shrink-0 items-center gap-0.5 px-2 py-1 text-[11px] font-black"
           >
             <ArrowLeft className="h-3 w-3" />
@@ -4697,12 +4767,22 @@ export function SnowstormManorGame({
             <div
               aria-hidden="true"
               className="fixed inset-0 z-40 bg-[#06050c]/75"
-              onClick={() => setMobileMenuOpen(false)}
+              onMouseDown={(e) => {
+                backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
+              }}
+              onClick={(e) => {
+                const shouldClose = backdropDownRef.current;
+                backdropDownRef.current = false;
+                if (shouldClose && e.target === e.currentTarget) setMobileMenuOpen(false);
+              }}
             />
             <div
               role="dialog"
               aria-modal="true"
               aria-label="快捷菜单"
+              onMouseDown={() => {
+                backdropDownRef.current = false;
+              }}
               className="px-float-drawer fixed top-[calc(max(0.375rem,var(--safe-top))+2.125rem)] right-[max(0.5rem,var(--safe-right))] z-50 max-h-[calc(100%-48px)] w-[min(320px,calc(100%-16px))] space-y-2.5 overflow-x-hidden overflow-y-auto p-2.5 text-xs"
             >
               {/* Narrative Cue + Death Count Badge */}
@@ -4860,6 +4940,7 @@ export function SnowstormManorGame({
                   </button>
                   <button
                     type="button"
+                    data-bgm-mute-toggle="true"
                     onClick={handleToggleMute}
                     className="px-btn min-w-0 w-full overflow-hidden !justify-start"
                   >
@@ -4870,7 +4951,7 @@ export function SnowstormManorGame({
                   </button>
                   <button
                     type="button"
-                    onClick={handleConfirmReturnToLobby}
+                    onClick={() => handleConfirmReturnToLobby()}
                     className="px-btn min-w-0 w-full overflow-hidden !justify-start"
                   >
                     <span className="inline-flex min-w-0 items-center gap-1">
@@ -4881,6 +4962,7 @@ export function SnowstormManorGame({
                   <button
                     type="button"
                     onClick={() => {
+                      if (finaleTimerRef.current !== null || liveRef.current.dawnAnimating) return;
                       setMobileMenuOpen(false);
                       handleExitManor();
                     }}
@@ -4935,6 +5017,7 @@ export function SnowstormManorGame({
                   type="button"
                   aria-label="向左走"
                   onPointerDown={(e) => {
+                    if (e.pointerType === 'mouse' && e.button !== 0) return;
                     try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
                     touchLeftPointersRef.current.add(e.pointerId);
                     syncWalkInputs();
@@ -4961,6 +5044,7 @@ export function SnowstormManorGame({
                   type="button"
                   aria-label="向右走"
                   onPointerDown={(e) => {
+                    if (e.pointerType === 'mouse' && e.button !== 0) return;
                     try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
                     touchRightPointersRef.current.add(e.pointerId);
                     syncWalkInputs();
@@ -5107,7 +5191,7 @@ export function SnowstormManorGame({
         theme="mystery"
       />
 
-      {/* Safe Escape Confirm Overlay (Return to Lobby) */}
+      {/* Safe Escape Confirm Overlay (Return to Lobby / Town) */}
       {exitConfirmOpen && (
         <div
           className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#06050c]/80"
@@ -5115,7 +5199,12 @@ export function SnowstormManorGame({
           aria-modal="true"
           aria-label="确认返回大厅"
           onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setExitConfirmOpen(false);
+            backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
+          }}
+          onClick={(e) => {
+            const shouldClose = backdropDownRef.current;
+            backdropDownRef.current = false;
+            if (shouldClose && e.target === e.currentTarget) setExitConfirmOpen(false);
           }}
         >
           <div
@@ -5152,7 +5241,18 @@ export function SnowstormManorGame({
                 </button>
                 <button
                   type="button"
-                  onClick={handleConfirmReturnToLobby}
+                  onClick={() => {
+                    if (finaleTimerRef.current !== null || liveRef.current.dawnAnimating) return;
+                    setExitConfirmOpen(false);
+                    handleExitManor();
+                  }}
+                  className="px-btn !min-h-[34px] !text-rose-200"
+                >
+                  <span>返回小镇</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleConfirmReturnToLobby()}
                   className="px-btn px-btn-accent !min-h-[34px]"
                 >
                   <span>确认返回大厅</span>
@@ -5172,7 +5272,12 @@ export function SnowstormManorGame({
           aria-modal="true"
           aria-label="禁忌试探：未验毒的黑莓酒杯"
           onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setShowWineTrapPrompt(false);
+            backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
+          }}
+          onClick={(e) => {
+            const shouldClose = backdropDownRef.current;
+            backdropDownRef.current = false;
+            if (shouldClose && e.target === e.currentTarget) setShowWineTrapPrompt(false);
           }}
         >
           <div
@@ -5225,6 +5330,8 @@ export function SnowstormManorGame({
         muted={muted}
         onRetry={() => {
           const wasChaseDeath = activeDeathId === 'manor_fireplace_stalker';
+          clearAllWalkInputs();
+          liveRef.current.playerWalking = false;
           resetHorrorChase(liveRef.current.chase, false);
           if (wasChaseDeath) {
             liveRef.current.playerX = 148;
