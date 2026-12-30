@@ -141,6 +141,13 @@ function pureGameStripStudyAdminPlugin(): Plugin {
       if (!exportName) return null;
       return `export function ${exportName}() { return null; }\nexport default ${exportName};\n`;
     },
+    transform(code, id) {
+      if (!isPureGameTarget) return null;
+      const cleanId = id.split('?')[0].replace(/\\/g, '/');
+      if (!cleanId.endsWith('/src/index.css')) return null;
+      const stripped = code.replace(/^\s*@plugin\s+["']@tailwindcss\/typography["'];\s*$/gm, '');
+      return stripped === code ? null : { code: stripped, map: null };
+    },
   };
 }
 
@@ -154,10 +161,10 @@ const outDirByTarget: Record<string, string> = {
 export default defineConfig({
   base: isOfflineBundle ? './' : '/',
   plugins: [
+    ...(isPureGameTarget ? [pureGameStripStudyAdminPlugin()] : []),
     react(),
     tailwindcss(),
     pureGameBrandingHtmlPlugin(),
-    ...(isPureGameTarget ? [pureGameStripStudyAdminPlugin()] : []),
   ],
   server: {
     port: 5173,
@@ -194,6 +201,9 @@ export default defineConfig({
               return 'vendor-core';
             }
             return undefined;
+          }
+          if (norm.endsWith('/src/styles/pixel-ui-themes.css')) {
+            return 'pixel-ui-themes';
           }
           if (norm.endsWith('/src/lib/editionConfig.ts')) {
             return 'vendor-core';

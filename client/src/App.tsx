@@ -1,9 +1,16 @@
 import { Suspense, useEffect } from 'react';
 import { BrowserRouter, HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AppProvider, useApp } from './context/AppContext';
-import { IS_STATIC_MODE } from './lib/api';
 import { EDITION } from './lib/editionConfig';
 import { lazyWithRetry } from './lib/lazyWithRetry';
+
+const IS_STATIC_MODE =
+  import.meta.env.VITE_STATIC_MODE === 'true' ||
+  EDITION.target !== 'web' ||
+  (typeof window !== 'undefined' &&
+    Boolean(
+      (window as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.()
+    ));
 import { Navbar } from './components/Navbar';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { GlobalWebGL2Runtime } from './components/GlobalWebGL2Runtime';

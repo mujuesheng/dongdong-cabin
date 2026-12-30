@@ -617,46 +617,52 @@ function getCompositedBackdropCanvas(
     off.height = 0;
     return null;
   }
-  c.imageSmoothingEnabled = false;
+  try {
+    c.imageSmoothingEnabled = false;
 
-  if (hasLiveSky) {
-    if (skyImg && skyImg.naturalWidth > 0 && skyImg.naturalHeight > 0) {
-      c.drawImage(skyImg, 0, 0, cw, ch);
-    } else {
-      c.fillStyle = skyMode === 'night' ? '#0b1536' : skyMode === 'sunset' ? '#7c3a62' : '#38bdf8';
-      c.fillRect(0, 0, cw, ch);
-    }
-  }
-  c.drawImage(mainImg, 0, 0, cw, ch);
-
-  if (!deferTimeTint) {
     if (hasLiveSky) {
-      if (skyMode === 'sunset') {
-        const g = c.createLinearGradient(0, ch * 0.25, 0, ch);
-        g.addColorStop(0, 'rgba(249, 115, 22, 0.0)');
-        g.addColorStop(0.28, 'rgba(249, 115, 22, 0.14)');
-        g.addColorStop(1, 'rgba(180, 68, 36, 0.16)');
-        c.fillStyle = g;
-        c.fillRect(0, 0, cw, ch);
-      } else if (skyMode === 'night') {
-        const g = c.createLinearGradient(0, ch * 0.22, 0, ch);
-        g.addColorStop(0, 'rgba(12, 20, 56, 0.0)');
-        g.addColorStop(0.25, 'rgba(12, 20, 56, 0.30)');
-        g.addColorStop(1, 'rgba(8, 15, 44, 0.36)');
-        c.fillStyle = g;
+      if (skyImg && skyImg.naturalWidth > 0 && skyImg.naturalHeight > 0) {
+        c.drawImage(skyImg, 0, 0, cw, ch);
+      } else {
+        c.fillStyle = skyMode === 'night' ? '#0b1536' : skyMode === 'sunset' ? '#7c3a62' : '#38bdf8';
         c.fillRect(0, 0, cw, ch);
       }
-    } else if (skyMode === 'sunset') {
-      c.fillStyle = isIndoor ? 'rgba(251, 146, 60, 0.09)' : 'rgba(249, 115, 22, 0.14)';
-      c.fillRect(0, 0, cw, ch);
-    } else if (skyMode === 'night') {
-      c.fillStyle = isIndoor ? 'rgba(15, 23, 62, 0.14)' : 'rgba(12, 20, 56, 0.30)';
-      c.fillRect(0, 0, cw, ch);
     }
-  }
+    c.drawImage(mainImg, 0, 0, cw, ch);
 
-  compositedBackdropCache.set(key, off);
-  return off;
+    if (!deferTimeTint) {
+      if (hasLiveSky) {
+        if (skyMode === 'sunset') {
+          const g = c.createLinearGradient(0, ch * 0.25, 0, ch);
+          g.addColorStop(0, 'rgba(249, 115, 22, 0.0)');
+          g.addColorStop(0.28, 'rgba(249, 115, 22, 0.14)');
+          g.addColorStop(1, 'rgba(180, 68, 36, 0.16)');
+          c.fillStyle = g;
+          c.fillRect(0, 0, cw, ch);
+        } else if (skyMode === 'night') {
+          const g = c.createLinearGradient(0, ch * 0.22, 0, ch);
+          g.addColorStop(0, 'rgba(12, 20, 56, 0.0)');
+          g.addColorStop(0.25, 'rgba(12, 20, 56, 0.30)');
+          g.addColorStop(1, 'rgba(8, 15, 44, 0.36)');
+          c.fillStyle = g;
+          c.fillRect(0, 0, cw, ch);
+        }
+      } else if (skyMode === 'sunset') {
+        c.fillStyle = isIndoor ? 'rgba(251, 146, 60, 0.09)' : 'rgba(249, 115, 22, 0.14)';
+        c.fillRect(0, 0, cw, ch);
+      } else if (skyMode === 'night') {
+        c.fillStyle = isIndoor ? 'rgba(15, 23, 62, 0.14)' : 'rgba(12, 20, 56, 0.30)';
+        c.fillRect(0, 0, cw, ch);
+      }
+    }
+
+    compositedBackdropCache.set(key, off);
+    return off;
+  } catch {
+    off.width = 0;
+    off.height = 0;
+    return null;
+  }
 }
 
 export function drawHdSceneBackdrop(

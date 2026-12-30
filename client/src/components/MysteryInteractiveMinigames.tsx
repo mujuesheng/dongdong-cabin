@@ -7489,6 +7489,7 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
         return;
       }
       if (e.key === 'Escape') {
+        if (e.altKey || e.ctrlKey || e.metaKey) return;
         if (typeof document !== 'undefined' && document.fullscreenElement) {
           return;
         }

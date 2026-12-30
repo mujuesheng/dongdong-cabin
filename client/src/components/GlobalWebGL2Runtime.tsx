@@ -851,10 +851,15 @@ export const GlobalWebGL2Runtime: React.FC = () => {
           // Re-initialize cleanly with a fresh output canvas so loseContext() in dispose()
           // cannot taint the newly restored context.
           detachSurface(source);
-          if (prefsRef.current.enabled && isEligibleSceneCanvas(source, failedSources)) {
+          if (
+            !document.hidden &&
+            (!activeOverlayScope || activeOverlayScope.contains(source)) &&
+            prefsRef.current.enabled &&
+            isEligibleSceneCanvas(source, failedSources)
+          ) {
             attachSurface(source);
-            setActiveCount((prev) => (prev === surfaces.size ? prev : surfaces.size));
           }
+          setActiveCount((prev) => (prev === surfaces.size ? prev : surfaces.size));
           ensureRenderLoop();
           return;
         }
@@ -862,12 +867,9 @@ export const GlobalWebGL2Runtime: React.FC = () => {
         if (surface.engine.rendererName) {
           setGpuName(surface.engine.rendererName);
         }
-        if (surface.contextLostFallback) {
-          surface.source.style.opacity = '0';
-          surface.output.style.display = 'block';
-          surface.contextLostFallback = false;
-        }
-        setWebGL2SurfaceActive(surface.source, true);
+        // Leave contextLostFallback = true, source.style.opacity, and output.style.display = 'none'
+        // untouched so renderLoop swaps visibility & activates WebGL2 atomically after the first
+        // successful restored renderFromSource frame.
         ensureRenderLoop();
       };
 

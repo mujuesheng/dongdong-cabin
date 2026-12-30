@@ -131,138 +131,144 @@ function drawGroundBlendedFarmSprite(
       return drawModularSpriteBottom(ctx, 'buildings', name, cx, bottomY, maxW, maxH);
     }
 
-    octx.imageSmoothingEnabled = false;
-    octx.drawImage(img, 0, 0, sw, sh);
-
-    // 1. Soft stepped destination-out edge masks to erase rectangular flank crop artifacts
-    octx.save();
     try {
-      octx.globalCompositeOperation = 'destination-out';
-      if (name === 'ext_farm_barn') {
-        const sx = sw / 362;
-        const sy = sh / 353;
-        const cutY = Math.round(276 * sy);
-        // Left stray flank strip (x < 44, y < 276) with stepped vertical feather
-        const leftFull = Math.round(34 * sx);
-        const leftEdge = Math.round(44 * sx);
-        octx.fillStyle = 'rgba(0,0,0,1)';
-        octx.fillRect(0, 0, leftFull, Math.max(1, cutY - Math.round(8 * sy)));
-        const leftSteps: readonly [number, number, number][] = [
-          [leftFull, Math.max(1, Math.round(4 * sx)), 0.72],
-          [leftFull + Math.round(4 * sx), Math.max(1, Math.round(3 * sx)), 0.45],
-          [leftFull + Math.round(7 * sx), Math.max(1, leftEdge - (leftFull + Math.round(7 * sx))), 0.2],
-        ];
-        for (const [fx, fw, alpha] of leftSteps) {
-          octx.fillStyle = `rgba(0,0,0,${alpha})`;
-          octx.fillRect(fx, 0, fw, cutY);
-        }
-        // Soft horizontal transition into the lower left grass skirt (y = 266..276)
-        octx.fillStyle = 'rgba(0,0,0,0.65)';
-        octx.fillRect(0, Math.max(0, cutY - Math.round(8 * sy)), leftFull, Math.max(1, Math.round(4 * sy)));
-        octx.fillStyle = 'rgba(0,0,0,0.32)';
-        octx.fillRect(0, Math.max(0, cutY - Math.round(4 * sy)), leftFull, Math.max(1, Math.round(4 * sy)));
+      octx.imageSmoothingEnabled = false;
+      octx.drawImage(img, 0, 0, sw, sh);
 
-        // Right stray green hedge cutout strip (scoped vertically to y = 216..292 so the right roof eave y < 216 and bottom-right wooden trough y >= 296 stay intact)
-        const rightStart = Math.round(330 * sx);
-        const rightFull = Math.round(339 * sx);
-        const hedgeTop = Math.round(216 * sy);
-        const hedgeBot = Math.round(292 * sy);
-        const hedgeH = Math.max(1, hedgeBot - hedgeTop);
-        const hedgeSoft = Math.max(1, Math.round(4 * sy));
-        octx.fillStyle = 'rgba(0,0,0,0.22)';
-        octx.fillRect(rightStart, hedgeTop, Math.max(1, Math.round(3 * sx)), hedgeH);
-        octx.fillStyle = 'rgba(0,0,0,0.5)';
-        octx.fillRect(rightStart + Math.round(3 * sx), hedgeTop, Math.max(1, Math.round(3 * sx)), hedgeH);
-        octx.fillStyle = 'rgba(0,0,0,0.78)';
-        octx.fillRect(rightStart + Math.round(6 * sx), hedgeTop, Math.max(1, rightFull - (rightStart + Math.round(6 * sx))), hedgeH);
-        octx.fillStyle = 'rgba(0,0,0,0.45)';
-        octx.fillRect(rightFull, Math.max(0, hedgeTop - hedgeSoft), Math.max(1, sw - rightFull), hedgeSoft);
-        octx.fillStyle = 'rgba(0,0,0,1)';
-        octx.fillRect(rightFull, hedgeTop, Math.max(1, sw - rightFull), hedgeH);
-        octx.fillStyle = 'rgba(0,0,0,0.45)';
-        octx.fillRect(rightFull, hedgeBot, Math.max(1, sw - rightFull), hedgeSoft);
-      } else {
-        const sx = sw / 182;
-        const sy = sh / 323;
-        const startY = Math.round(180 * sy);
-        const fullY = Math.round(188 * sy);
-        // Left stray flank strip (x < 20, y > 180)
-        const leftFull = Math.round(12 * sx);
-        const leftEdge = Math.round(20 * sx);
-        octx.fillStyle = 'rgba(0,0,0,0.45)';
-        octx.fillRect(0, startY, leftFull, Math.max(1, fullY - startY));
-        octx.fillStyle = 'rgba(0,0,0,1)';
-        octx.fillRect(0, fullY, leftFull, Math.max(1, sh - fullY));
-        octx.fillStyle = 'rgba(0,0,0,0.68)';
-        octx.fillRect(leftFull, startY, Math.max(1, Math.round(3 * sx)), Math.max(1, sh - startY));
-        octx.fillStyle = 'rgba(0,0,0,0.34)';
-        octx.fillRect(leftFull + Math.round(3 * sx), startY, Math.max(1, leftEdge - (leftFull + Math.round(3 * sx))), Math.max(1, sh - startY));
-
-        // Right stray flank strip (x > 164, y > 180)
-        const rightStart = Math.round(164 * sx);
-        const rightFull = Math.round(172 * sx);
-        octx.fillStyle = 'rgba(0,0,0,0.34)';
-        octx.fillRect(rightStart, startY, Math.max(1, Math.round(4 * sx)), Math.max(1, sh - startY));
-        octx.fillStyle = 'rgba(0,0,0,0.68)';
-        octx.fillRect(rightStart + Math.round(4 * sx), startY, Math.max(1, rightFull - (rightStart + Math.round(4 * sx))), Math.max(1, sh - startY));
-        octx.fillStyle = 'rgba(0,0,0,0.45)';
-        octx.fillRect(rightFull, startY, Math.max(1, sw - rightFull), Math.max(1, fullY - startY));
-        octx.fillStyle = 'rgba(0,0,0,1)';
-        octx.fillRect(rightFull, fullY, Math.max(1, sw - rightFull), Math.max(1, sh - fullY));
-      }
-
-      // Bottom 8px stepped pixel-feathered grass edge so ZERO hard horizontal cutoff remains
-      const featherBands: readonly [number, number, number][] = [
-        [8, 2, 0.14],
-        [6, 2, 0.30],
-        [4, 2, 0.56],
-        [2, 2, 0.86],
-      ];
-      for (const [offsetFromBottom, bandH, baseAlpha] of featherBands) {
-        const yPos = sh - offsetFromBottom;
-        if (yPos < 0) continue;
-        for (let x = 0; x < sw; x += 4) {
-          const jitter = hash2d(x, yPos + (name === 'ext_farm_barn' ? 17 : 53));
-          const a = Math.min(1, Math.max(0.08, baseAlpha + (jitter - 0.5) * 0.22));
-          octx.fillStyle = `rgba(0,0,0,${a.toFixed(2)})`;
-          octx.fillRect(x, yPos, Math.min(4, sw - x), bandH);
-        }
-      }
-    } finally {
-      octx.restore();
-    }
-
-    // 2. Seasonal meadow skirt tint (~bottom 12% of sprite) for summer/autumn/winter
-    if (season !== 'spring') {
-      const skirtH = Math.max(10, Math.round(sh * 0.12));
-      const skirtY = sh - skirtH;
-      const band1 = Math.max(2, Math.round(skirtH * 0.34));
-      const band2 = Math.max(2, Math.round(skirtH * 0.33));
-      const band3 = Math.max(2, skirtH - band1 - band2);
-      const tintRgb =
-        season === 'summer'
-          ? '32, 134, 48'
-          : season === 'autumn'
-            ? '198, 128, 42'
-            : '226, 240, 252';
-      const tintAlphas: readonly [number, number, number] =
-        season === 'winter'
-          ? [0.22, 0.44, 0.64]
-          : season === 'autumn'
-            ? [0.16, 0.30, 0.44]
-            : [0.12, 0.24, 0.36];
+      // 1. Soft stepped destination-out edge masks to erase rectangular flank crop artifacts
       octx.save();
       try {
-        octx.globalCompositeOperation = 'source-atop';
-        octx.fillStyle = `rgba(${tintRgb}, ${tintAlphas[0]})`;
-        octx.fillRect(0, skirtY, sw, band1);
-        octx.fillStyle = `rgba(${tintRgb}, ${tintAlphas[1]})`;
-        octx.fillRect(0, skirtY + band1, sw, band2);
-        octx.fillStyle = `rgba(${tintRgb}, ${tintAlphas[2]})`;
-        octx.fillRect(0, skirtY + band1 + band2, sw, band3);
+        octx.globalCompositeOperation = 'destination-out';
+        if (name === 'ext_farm_barn') {
+          const sx = sw / 362;
+          const sy = sh / 353;
+          const cutY = Math.round(276 * sy);
+          // Left stray flank strip (x < 44, y < 276) with stepped vertical feather
+          const leftFull = Math.round(34 * sx);
+          const leftEdge = Math.round(44 * sx);
+          octx.fillStyle = 'rgba(0,0,0,1)';
+          octx.fillRect(0, 0, leftFull, Math.max(1, cutY - Math.round(8 * sy)));
+          const leftSteps: readonly [number, number, number][] = [
+            [leftFull, Math.max(1, Math.round(4 * sx)), 0.72],
+            [leftFull + Math.round(4 * sx), Math.max(1, Math.round(3 * sx)), 0.45],
+            [leftFull + Math.round(7 * sx), Math.max(1, leftEdge - (leftFull + Math.round(7 * sx))), 0.2],
+          ];
+          for (const [fx, fw, alpha] of leftSteps) {
+            octx.fillStyle = `rgba(0,0,0,${alpha})`;
+            octx.fillRect(fx, 0, fw, cutY);
+          }
+          // Soft horizontal transition into the lower left grass skirt (y = 266..276)
+          octx.fillStyle = 'rgba(0,0,0,0.65)';
+          octx.fillRect(0, Math.max(0, cutY - Math.round(8 * sy)), leftFull, Math.max(1, Math.round(4 * sy)));
+          octx.fillStyle = 'rgba(0,0,0,0.32)';
+          octx.fillRect(0, Math.max(0, cutY - Math.round(4 * sy)), leftFull, Math.max(1, Math.round(4 * sy)));
+
+          // Right stray green hedge cutout strip (scoped vertically to y = 216..292 so the right roof eave y < 216 and bottom-right wooden trough y >= 296 stay intact)
+          const rightStart = Math.round(330 * sx);
+          const rightFull = Math.round(339 * sx);
+          const hedgeTop = Math.round(216 * sy);
+          const hedgeBot = Math.round(292 * sy);
+          const hedgeH = Math.max(1, hedgeBot - hedgeTop);
+          const hedgeSoft = Math.max(1, Math.round(4 * sy));
+          octx.fillStyle = 'rgba(0,0,0,0.22)';
+          octx.fillRect(rightStart, hedgeTop, Math.max(1, Math.round(3 * sx)), hedgeH);
+          octx.fillStyle = 'rgba(0,0,0,0.5)';
+          octx.fillRect(rightStart + Math.round(3 * sx), hedgeTop, Math.max(1, Math.round(3 * sx)), hedgeH);
+          octx.fillStyle = 'rgba(0,0,0,0.78)';
+          octx.fillRect(rightStart + Math.round(6 * sx), hedgeTop, Math.max(1, rightFull - (rightStart + Math.round(6 * sx))), hedgeH);
+          octx.fillStyle = 'rgba(0,0,0,0.45)';
+          octx.fillRect(rightFull, Math.max(0, hedgeTop - hedgeSoft), Math.max(1, sw - rightFull), hedgeSoft);
+          octx.fillStyle = 'rgba(0,0,0,1)';
+          octx.fillRect(rightFull, hedgeTop, Math.max(1, sw - rightFull), hedgeH);
+          octx.fillStyle = 'rgba(0,0,0,0.45)';
+          octx.fillRect(rightFull, hedgeBot, Math.max(1, sw - rightFull), hedgeSoft);
+        } else {
+          const sx = sw / 182;
+          const sy = sh / 323;
+          const startY = Math.round(180 * sy);
+          const fullY = Math.round(188 * sy);
+          // Left stray flank strip (x < 20, y > 180)
+          const leftFull = Math.round(12 * sx);
+          const leftEdge = Math.round(20 * sx);
+          octx.fillStyle = 'rgba(0,0,0,0.45)';
+          octx.fillRect(0, startY, leftFull, Math.max(1, fullY - startY));
+          octx.fillStyle = 'rgba(0,0,0,1)';
+          octx.fillRect(0, fullY, leftFull, Math.max(1, sh - fullY));
+          octx.fillStyle = 'rgba(0,0,0,0.68)';
+          octx.fillRect(leftFull, startY, Math.max(1, Math.round(3 * sx)), Math.max(1, sh - startY));
+          octx.fillStyle = 'rgba(0,0,0,0.34)';
+          octx.fillRect(leftFull + Math.round(3 * sx), startY, Math.max(1, leftEdge - (leftFull + Math.round(3 * sx))), Math.max(1, sh - startY));
+
+          // Right stray flank strip (x > 164, y > 180)
+          const rightStart = Math.round(164 * sx);
+          const rightFull = Math.round(172 * sx);
+          octx.fillStyle = 'rgba(0,0,0,0.34)';
+          octx.fillRect(rightStart, startY, Math.max(1, Math.round(4 * sx)), Math.max(1, sh - startY));
+          octx.fillStyle = 'rgba(0,0,0,0.68)';
+          octx.fillRect(rightStart + Math.round(4 * sx), startY, Math.max(1, rightFull - (rightStart + Math.round(4 * sx))), Math.max(1, sh - startY));
+          octx.fillStyle = 'rgba(0,0,0,0.45)';
+          octx.fillRect(rightFull, startY, Math.max(1, sw - rightFull), Math.max(1, fullY - startY));
+          octx.fillStyle = 'rgba(0,0,0,1)';
+          octx.fillRect(rightFull, fullY, Math.max(1, sw - rightFull), Math.max(1, sh - fullY));
+        }
+
+        // Bottom 8px stepped pixel-feathered grass edge so ZERO hard horizontal cutoff remains
+        const featherBands: readonly [number, number, number][] = [
+          [8, 2, 0.14],
+          [6, 2, 0.30],
+          [4, 2, 0.56],
+          [2, 2, 0.86],
+        ];
+        for (const [offsetFromBottom, bandH, baseAlpha] of featherBands) {
+          const yPos = sh - offsetFromBottom;
+          if (yPos < 0) continue;
+          for (let x = 0; x < sw; x += 4) {
+            const jitter = hash2d(x, yPos + (name === 'ext_farm_barn' ? 17 : 53));
+            const a = Math.min(1, Math.max(0.08, baseAlpha + (jitter - 0.5) * 0.22));
+            octx.fillStyle = `rgba(0,0,0,${a.toFixed(2)})`;
+            octx.fillRect(x, yPos, Math.min(4, sw - x), bandH);
+          }
+        }
       } finally {
         octx.restore();
       }
+
+      // 2. Seasonal meadow skirt tint (~bottom 12% of sprite) for summer/autumn/winter
+      if (season !== 'spring') {
+        const skirtH = Math.max(10, Math.round(sh * 0.12));
+        const skirtY = sh - skirtH;
+        const band1 = Math.max(2, Math.round(skirtH * 0.34));
+        const band2 = Math.max(2, Math.round(skirtH * 0.33));
+        const band3 = Math.max(2, skirtH - band1 - band2);
+        const tintRgb =
+          season === 'summer'
+            ? '32, 134, 48'
+            : season === 'autumn'
+              ? '198, 128, 42'
+              : '226, 240, 252';
+        const tintAlphas: readonly [number, number, number] =
+          season === 'winter'
+            ? [0.22, 0.44, 0.64]
+            : season === 'autumn'
+              ? [0.16, 0.30, 0.44]
+              : [0.12, 0.24, 0.36];
+        octx.save();
+        try {
+          octx.globalCompositeOperation = 'source-atop';
+          octx.fillStyle = `rgba(${tintRgb}, ${tintAlphas[0]})`;
+          octx.fillRect(0, skirtY, sw, band1);
+          octx.fillStyle = `rgba(${tintRgb}, ${tintAlphas[1]})`;
+          octx.fillRect(0, skirtY + band1, sw, band2);
+          octx.fillStyle = `rgba(${tintRgb}, ${tintAlphas[2]})`;
+          octx.fillRect(0, skirtY + band1 + band2, sw, band3);
+        } finally {
+          octx.restore();
+        }
+      }
+    } catch {
+      off.width = 0;
+      off.height = 0;
+      return drawModularSpriteBottom(ctx, 'buildings', name, cx, bottomY, maxW, maxH);
     }
 
     if (farmSpriteBlendCache.size >= MAX_FARM_SPRITE_BLEND_CACHE) {
@@ -303,84 +309,87 @@ function drawFarmFoundationGroundTufts(
   season: TownSeason
 ): void {
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
+  try {
+    ctx.imageSmoothingEnabled = false;
 
-  // Crisp integer-pixel ground contact shadows grounding barn & windmill foundations
-  ctx.fillStyle = 'rgba(16, 36, 18, 0.24)';
-  ctx.fillRect(16, 249, 174, 3);
-  ctx.fillRect(22, 252, 162, 1);
-  ctx.fillRect(470, 252, 84, 3);
-  ctx.fillRect(476, 255, 72, 1);
+    // Crisp integer-pixel ground contact shadows grounding barn & windmill foundations
+    ctx.fillStyle = 'rgba(16, 36, 18, 0.24)';
+    ctx.fillRect(16, 249, 174, 3);
+    ctx.fillRect(22, 252, 162, 1);
+    ctx.fillRect(470, 252, 84, 3);
+    ctx.fillRect(476, 255, 72, 1);
 
-  const tuftDark =
-    season === 'winter'
-      ? '#cbd5e1'
-      : season === 'autumn'
-        ? '#9a5b1e'
-        : season === 'summer'
-          ? '#1e6b2a'
-          : '#2f8536';
-  const tuftMid =
-    season === 'winter'
-      ? '#e2eef8'
-      : season === 'autumn'
-        ? '#c78532'
-        : season === 'summer'
-          ? '#2e8b38'
-          : '#4eb246';
-  const tuftHi =
-    season === 'winter'
-      ? '#f8fbff'
-      : season === 'autumn'
-        ? '#eab348'
-        : season === 'summer'
-          ? '#57b847'
-          : '#7cd459';
-  const accentA =
-    season === 'winter'
-      ? '#ffffff'
-      : season === 'autumn'
-        ? '#d97706'
-        : season === 'summer'
-          ? '#fef08a'
-          : '#f9a8d4';
-  const accentB =
-    season === 'winter'
-      ? '#dbeafe'
-      : season === 'autumn'
-        ? '#dc2626'
-        : season === 'summer'
-          ? '#ffffff'
-          : '#fef08a';
+    const tuftDark =
+      season === 'winter'
+        ? '#cbd5e1'
+        : season === 'autumn'
+          ? '#9a5b1e'
+          : season === 'summer'
+            ? '#1e6b2a'
+            : '#2f8536';
+    const tuftMid =
+      season === 'winter'
+        ? '#e2eef8'
+        : season === 'autumn'
+          ? '#c78532'
+          : season === 'summer'
+            ? '#2e8b38'
+            : '#4eb246';
+    const tuftHi =
+      season === 'winter'
+        ? '#f8fbff'
+        : season === 'autumn'
+          ? '#eab348'
+          : season === 'summer'
+            ? '#57b847'
+            : '#7cd459';
+    const accentA =
+      season === 'winter'
+        ? '#ffffff'
+        : season === 'autumn'
+          ? '#d97706'
+          : season === 'summer'
+            ? '#fef08a'
+            : '#f9a8d4';
+    const accentB =
+      season === 'winter'
+        ? '#dbeafe'
+        : season === 'autumn'
+          ? '#dc2626'
+          : season === 'summer'
+            ? '#ffffff'
+            : '#fef08a';
 
-  const drawTuftSpan = (xMin: number, xMax: number, yMin: number, yMax: number, seed: number) => {
-    const spanH = Math.max(1, yMax - yMin);
-    for (let x = xMin; x <= xMax; x += 6) {
-      const h1 = hash2d(x, seed);
-      const h2 = hash2d(x + 19, seed + 7);
-      const tx = x + Math.floor(h1 * 3);
-      const ty = yMin + Math.floor(h2 * spanH);
-      const w = h1 > 0.55 ? 5 : 4;
-      ctx.fillStyle = tuftDark;
-      ctx.fillRect(tx, ty + 2, w, 2);
-      ctx.fillStyle = tuftMid;
-      ctx.fillRect(tx + 1, ty + 1, Math.max(2, w - 1), 2);
-      ctx.fillStyle = tuftHi;
-      ctx.fillRect(tx + 1, ty, 2, 1);
-      if (w >= 5) {
-        ctx.fillRect(tx + 3, ty, 1, 1);
+    const drawTuftSpan = (xMin: number, xMax: number, yMin: number, yMax: number, seed: number) => {
+      const spanH = Math.max(1, yMax - yMin);
+      for (let x = xMin; x <= xMax; x += 6) {
+        const h1 = hash2d(x, seed);
+        const h2 = hash2d(x + 19, seed + 7);
+        const tx = x + Math.floor(h1 * 3);
+        const ty = yMin + Math.floor(h2 * spanH);
+        const w = h1 > 0.55 ? 5 : 4;
+        ctx.fillStyle = tuftDark;
+        ctx.fillRect(tx, ty + 2, w, 2);
+        ctx.fillStyle = tuftMid;
+        ctx.fillRect(tx + 1, ty + 1, Math.max(2, w - 1), 2);
+        ctx.fillStyle = tuftHi;
+        ctx.fillRect(tx + 1, ty, 2, 1);
+        if (w >= 5) {
+          ctx.fillRect(tx + 3, ty, 1, 1);
+        }
+        if (h2 > 0.78) {
+          ctx.fillStyle = h1 > 0.5 ? accentA : accentB;
+          ctx.fillRect(tx + 2, ty - 1, 2, 1);
+        }
       }
-      if (h2 > 0.78) {
-        ctx.fillStyle = h1 > 0.5 ? accentA : accentB;
-        ctx.fillRect(tx + 2, ty - 1, 2, 1);
-      }
-    }
-  };
+    };
 
-  // Knit red barn foundation (x=14..192, y=246..253) & stone windmill base (x=468..556, y=250..256) into meadow
-  drawTuftSpan(14, 188, 246, 251, 311);
-  drawTuftSpan(468, 552, 250, 254, 523);
-  ctx.restore();
+    // Knit red barn foundation (x=14..192, y=246..253) & stone windmill base (x=468..556, y=250..256) into meadow
+    drawTuftSpan(14, 188, 246, 251, 311);
+    drawTuftSpan(468, 552, 250, 254, 523);
+  } finally {
+    ctx.restore();
+  }
 }
 
 const INDOOR_WINDOW_SKY: Readonly<Record<SkyMode, { s1: string; s2: string }>> = {
@@ -842,34 +851,37 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
       drawModularSpriteBottom(ctx, 'buildings', 'ext_pond_pier', 428.2, 271.5, 163.5, 103);
       // L2b: Subtle integer-pixel submerged piling shadows & animated waterline foam/ripples (y=269..274, zero shadowBlur)
       ctx.save();
-      const pierPilingXs = [355, 386, 415, 444, 464] as const;
-      const pierRippleStep = Math.floor(fxTimeMs / 280);
-      // Soft dark-teal water contact shadow band beneath the pier overhang
-      ctx.fillStyle = 'rgba(12, 42, 64, 0.34)';
-      ctx.fillRect(348, 269, 118, 2);
-      ctx.fillStyle = 'rgba(12, 42, 64, 0.20)';
-      ctx.fillRect(350, 271, 114, 2);
-      for (let pIdx = 0; pIdx < pierPilingXs.length; pIdx++) {
-        const px0 = pierPilingXs[pIdx]!;
-        const rippleShift = ((pierRippleStep + pIdx) % 3) - 1;
-        // Submerged wooden piling shadow & reflection stub (y=269..274)
-        ctx.fillStyle = 'rgba(15, 35, 56, 0.42)';
-        ctx.fillRect(px0 - 3, 269, 6, 3);
-        ctx.fillStyle = 'rgba(15, 35, 56, 0.24)';
-        ctx.fillRect(px0 - 2 + rippleShift, 272, 5, 2);
-        // Gentle animated pale-aqua waterline foam collar kissing each piling
-        ctx.fillStyle = 'rgba(224, 247, 255, 0.62)';
-        ctx.fillRect(px0 - 5 + rippleShift, 270, 10, 1);
-        ctx.fillStyle = 'rgba(186, 230, 253, 0.38)';
-        ctx.fillRect(px0 - 7 - rippleShift, 272, 14, 1);
+      try {
+        const pierPilingXs = [355, 386, 415, 444, 464] as const;
+        const pierRippleStep = Math.floor(fxTimeMs / 280);
+        // Soft dark-teal water contact shadow band beneath the pier overhang
+        ctx.fillStyle = 'rgba(12, 42, 64, 0.34)';
+        ctx.fillRect(348, 269, 118, 2);
+        ctx.fillStyle = 'rgba(12, 42, 64, 0.20)';
+        ctx.fillRect(350, 271, 114, 2);
+        for (let pIdx = 0; pIdx < pierPilingXs.length; pIdx++) {
+          const px0 = pierPilingXs[pIdx]!;
+          const rippleShift = ((pierRippleStep + pIdx) % 3) - 1;
+          // Submerged wooden piling shadow & reflection stub (y=269..274)
+          ctx.fillStyle = 'rgba(15, 35, 56, 0.42)';
+          ctx.fillRect(px0 - 3, 269, 6, 3);
+          ctx.fillStyle = 'rgba(15, 35, 56, 0.24)';
+          ctx.fillRect(px0 - 2 + rippleShift, 272, 5, 2);
+          // Gentle animated pale-aqua waterline foam collar kissing each piling
+          ctx.fillStyle = 'rgba(224, 247, 255, 0.62)';
+          ctx.fillRect(px0 - 5 + rippleShift, 270, 10, 1);
+          ctx.fillStyle = 'rgba(186, 230, 253, 0.38)';
+          ctx.fillRect(px0 - 7 - rippleShift, 272, 14, 1);
+        }
+        // Subtle animated lapping waterline glints under the pier span (y=273..274)
+        const glintShift = (pierRippleStep % 4) - 1;
+        ctx.fillStyle = 'rgba(224, 242, 254, 0.32)';
+        ctx.fillRect(364 + glintShift, 273, 18, 1);
+        ctx.fillRect(400 - glintShift, 274, 16, 1);
+        ctx.fillRect(434 + glintShift, 273, 14, 1);
+      } finally {
+        ctx.restore();
       }
-      // Subtle animated lapping waterline glints under the pier span (y=273..274)
-      const glintShift = (pierRippleStep % 4) - 1;
-      ctx.fillStyle = 'rgba(224, 242, 254, 0.32)';
-      ctx.fillRect(364 + glintShift, 273, 18, 1);
-      ctx.fillRect(400 - glintShift, 274, 16, 1);
-      ctx.fillRect(434 + glintShift, 273, 14, 1);
-      ctx.restore();
     } else if (s.zone === 'farm') {
       // L1: Independent 100% complete unclipped seasonal swaying trees (layered naturally with zero cropped edges!)
       drawSwayingIndependentTree(ctx, 'props', deciduousTree, 18, 236, 62, 60, fxTimeMs, {
@@ -941,32 +953,41 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
           const sy = Math.round(188 - prog * (docked ? 36 : 26));
           const sr = Math.round((docked ? 3 : 5) + prog * (docked ? 8 : 9));
           ctx.save();
-          ctx.globalAlpha = (docked ? Math.sin(prog * Math.PI) : 1 - prog) * 0.72;
-          drawSteppedPixelCircle(ctx, sx, sy, sr, trainVis.steamColor);
-          ctx.restore();
+          try {
+            ctx.globalAlpha = (docked ? Math.sin(prog * Math.PI) : 1 - prog) * 0.72;
+            drawSteppedPixelCircle(ctx, sx, sy, sr, trainVis.steamColor);
+          } finally {
+            ctx.restore();
+          }
         }
 
         // Headlamp beam on the track (always glows on K404 trains or at dusk/night!)
         if (s.skyMode !== 'day' || trainVis.variant !== 'normal') {
           ctx.save();
-          ctx.fillStyle = s.skyMode === 'night' ? trainVis.headlampRgbaNight : trainVis.headlampRgbaDay;
-          ctx.beginPath();
-          ctx.moveTo(tx + 244, 210);
-          ctx.lineTo(tx + 344, 190);
-          ctx.lineTo(tx + 344, 244);
-          ctx.lineTo(tx + 244, 220);
-          ctx.closePath();
-          ctx.fill();
-          ctx.restore();
+          try {
+            ctx.fillStyle = s.skyMode === 'night' ? trainVis.headlampRgbaNight : trainVis.headlampRgbaDay;
+            ctx.beginPath();
+            ctx.moveTo(tx + 244, 210);
+            ctx.lineTo(tx + 344, 190);
+            ctx.lineTo(tx + 344, 244);
+            ctx.lineTo(tx + 244, 220);
+            ctx.closePath();
+            ctx.fill();
+          } finally {
+            ctx.restore();
+          }
         }
 
         // Layer 2: Pixel-exact alpha foreground cutout (station pavilion + vending machine + trash can + flowers)
         // ZERO stray sky/grass pixels — train glides cleanly behind the station & peeks cleanly through the gap!
         if (stationFgImg) {
           ctx.save();
-          ctx.imageSmoothingEnabled = false;
-          ctx.drawImage(stationFgImg, 0, 0, WORLD_W, WORLD_H);
-          ctx.restore();
+          try {
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(stationFgImg, 0, 0, WORLD_W, WORLD_H);
+          } finally {
+            ctx.restore();
+          }
         }
       } else if (!stationFgImg) {
         // Trigger background load so station foreground cutout is ready the instant a train arrives!
@@ -975,21 +996,24 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
 
       // Layer 2b: Crisp carved wood-ink signboard lettering centered on the blank station plaque (world 266, 149)
       ctx.save();
-      const stationSignTitle = EDITION.isPureGame ? '森林车站' : '东东森林站';
-      ctx.fillStyle = '#b47a32';
-      ctx.fillRect(223.5, 148.5, 1.5, 1.5);
-      ctx.fillRect(307.5, 148.5, 1.5, 1.5);
-      ctx.fillStyle = '#fef3c7';
-      ctx.fillRect(223.5, 148.5, 0.5, 0.5);
-      ctx.fillRect(307.5, 148.5, 0.5, 0.5);
-      ctx.font = 'bold 12px "Microsoft YaHei", "PingFang SC", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#fff7e0';
-      ctx.fillText(stationSignTitle, 266, 149.5);
-      ctx.fillStyle = '#4a2511';
-      ctx.fillText(stationSignTitle, 266, 149);
-      ctx.restore();
+      try {
+        const stationSignTitle = EDITION.isPureGame ? '森林车站' : '东东森林站';
+        ctx.fillStyle = '#b47a32';
+        ctx.fillRect(223.5, 148.5, 1.5, 1.5);
+        ctx.fillRect(307.5, 148.5, 1.5, 1.5);
+        ctx.fillStyle = '#fef3c7';
+        ctx.fillRect(223.5, 148.5, 0.5, 0.5);
+        ctx.fillRect(307.5, 148.5, 0.5, 0.5);
+        ctx.font = 'bold 12px "Microsoft YaHei", "PingFang SC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#fff7e0';
+        ctx.fillText(stationSignTitle, 266, 149.5);
+        ctx.fillStyle = '#4a2511';
+        ctx.fillText(stationSignTitle, 266, 149);
+      } finally {
+        ctx.restore();
+      }
 
       // Layer 3: Stationmaster Owl Ticket Agent 阿得/阿彻 sitting visibly inside the wooden arched ticket window!
       const agentBob = Math.round(Math.sin(fxTimeMs * 0.0042) * 0.8);
@@ -1105,22 +1129,25 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
         const col = MARKET_BUNTING_COLORS[f % MARKET_BUNTING_COLORS.length]!;
         const flutter = Math.round(Math.sin(fxTimeMs * 0.0034 + f * 0.9) * 1.1);
         ctx.save();
-        ctx.fillStyle = '#241030';
-        ctx.beginPath();
-        ctx.moveTo(fx - 6, fy);
-        ctx.lineTo(fx + 6, fy);
-        ctx.lineTo(fx + flutter, fy + 13);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = col;
-        ctx.beginPath();
-        ctx.moveTo(fx - 5, fy + 1);
-        ctx.lineTo(fx + 5, fy + 1);
-        ctx.lineTo(fx + flutter, fy + 11);
-        ctx.closePath();
-        ctx.fill();
-        px(ctx, fx + Math.round(flutter * 0.35), fy + 4, '#fef08a');
-        ctx.restore();
+        try {
+          ctx.fillStyle = '#241030';
+          ctx.beginPath();
+          ctx.moveTo(fx - 6, fy);
+          ctx.lineTo(fx + 6, fy);
+          ctx.lineTo(fx + flutter, fy + 13);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = col;
+          ctx.beginPath();
+          ctx.moveTo(fx - 5, fy + 1);
+          ctx.lineTo(fx + 5, fy + 1);
+          ctx.lineTo(fx + flutter, fy + 11);
+          ctx.closePath();
+          ctx.fill();
+          px(ctx, fx + Math.round(flutter * 0.35), fy + 4, '#fef08a');
+        } finally {
+          ctx.restore();
+        }
       }
 
       // Draw crisp upper catenary wire
@@ -1231,9 +1258,12 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
     const mx = 526;
     const my = 41;
     ctx.save();
-    ctx.globalAlpha = 0.16;
-    drawSteppedPixelCircle(ctx, mx, my, 18, '#fef9c3');
-    ctx.restore();
+    try {
+      ctx.globalAlpha = 0.16;
+      drawSteppedPixelCircle(ctx, mx, my, 18, '#fef9c3');
+    } finally {
+      ctx.restore();
+    }
     drawSteppedPixelCircle(ctx, mx, my, 15, '#e8d27c');
     drawSteppedPixelCircle(ctx, mx - 1, my - 1, 14, '#fef08a');
     // Sunlit top-left crescent gleam
@@ -1254,11 +1284,14 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
     const sy = s.skyMode === 'sunset' ? 130 : 40;
     const r = s.skyMode === 'sunset' ? 17 : 15;
     ctx.save();
-    ctx.globalAlpha = 0.16;
-    drawSteppedPixelCircle(ctx, sx, sy, r + 4, s.skyMode === 'sunset' ? '#fb923c' : '#fef08a');
-    ctx.globalAlpha = 0.28;
-    drawSteppedPixelCircle(ctx, sx, sy, r + 2, s.skyMode === 'sunset' ? '#facc15' : '#fde047');
-    ctx.restore();
+    try {
+      ctx.globalAlpha = 0.16;
+      drawSteppedPixelCircle(ctx, sx, sy, r + 4, s.skyMode === 'sunset' ? '#fb923c' : '#fef08a');
+      ctx.globalAlpha = 0.28;
+      drawSteppedPixelCircle(ctx, sx, sy, r + 2, s.skyMode === 'sunset' ? '#facc15' : '#fde047');
+    } finally {
+      ctx.restore();
+    }
     drawSteppedPixelCircle(ctx, sx, sy, r, s.skyMode === 'sunset' ? '#f97316' : '#facc15');
     drawSteppedPixelCircle(ctx, sx, sy, r - 2, s.skyMode === 'sunset' ? '#facc15' : '#fde047');
     drawSteppedPixelCircle(ctx, sx - 2, sy - 2, r - 6, '#fef9c3');
@@ -1289,9 +1322,12 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
   // 4. Ambient sky tint + crisp golden-hour rim warmth, evening lantern pools & layered seasonal weather particles
   if (pal.ambA > 0) {
     ctx.save();
-    ctx.globalAlpha = pal.ambA;
-    rect(ctx, 0, 0, WORLD_W, WORLD_H, pal.amb);
-    ctx.restore();
+    try {
+      ctx.globalAlpha = pal.ambA;
+      rect(ctx, 0, 0, WORLD_W, WORLD_H, pal.amb);
+    } finally {
+      ctx.restore();
+    }
   }
   drawGoldenHourRimPass(ctx, WORLD_W, WORLD_H, season, s.skyMode, fxTimeMs, reducedMotion);
   drawEveningLanternPools(ctx, OUTDOOR_ZONE_LANTERN_POOLS[s.zone], s.skyMode, fxTimeMs, reducedMotion);
@@ -1389,48 +1425,57 @@ export function renderIndoorScene(ctx: CanvasRenderingContext2D, s: IndoorRender
           off.height = WORLD_H * 2;
           const octx = off.getContext('2d');
           if (octx) {
-            octx.setTransform(2, 0, 0, 2, 0, 0);
-            octx.imageSmoothingEnabled = false;
-            const drewBase =
-              drawHdSceneBackdrop(octx, targetSceneId, WORLD_W, WORLD_H, s.skyMode, {
-                isIndoor: true,
-                deferTimeTint: true,
-              }) ||
-              (targetSceneId !== 'indoor_living' &&
-                drawHdSceneBackdrop(octx, 'indoor_living', WORLD_W, WORLD_H, s.skyMode, {
+            try {
+              octx.setTransform(2, 0, 0, 2, 0, 0);
+              octx.imageSmoothingEnabled = false;
+              const drewBase =
+                drawHdSceneBackdrop(octx, targetSceneId, WORLD_W, WORLD_H, s.skyMode, {
                   isIndoor: true,
                   deferTimeTint: true,
-                }));
-            if (drewBase) {
-              for (const [slot, rx, ry, rw, rh] of LIVING_MIX_SLOT_RECTS) {
-                const slotTheme = s.decor[slot];
-                if (slotTheme === s.decor.wallFloor) continue;
-                const slotImg = getLoadedHdSceneImage(getLivingThemeSceneId(slotTheme));
-                if (!slotImg) continue;
-                const sx = Math.round((rx / WORLD_W) * slotImg.naturalWidth);
-                const sy = Math.round((ry / WORLD_H) * slotImg.naturalHeight);
-                const sw = Math.round((rw / WORLD_W) * slotImg.naturalWidth);
-                const sh = Math.round((rh / WORLD_H) * slotImg.naturalHeight);
-                octx.drawImage(slotImg, sx, sy, sw, sh, rx, ry, rw, rh);
-              }
-              applyIndoorSkyGlaze(octx, WORLD_W, WORLD_H, s.skyMode);
-              if (livingMixPlateCache.size >= MAX_LIVING_MIX_PLATES) {
-                const oldest = livingMixPlateCache.keys().next().value;
-                if (oldest !== undefined) {
-                  const evicted = livingMixPlateCache.get(oldest);
-                  livingMixPlateCache.delete(oldest);
-                  if (evicted) {
-                    evicted.width = 0;
-                    evicted.height = 0;
+                }) ||
+                (targetSceneId !== 'indoor_living' &&
+                  drawHdSceneBackdrop(octx, 'indoor_living', WORLD_W, WORLD_H, s.skyMode, {
+                    isIndoor: true,
+                    deferTimeTint: true,
+                  }));
+              if (drewBase) {
+                for (const [slot, rx, ry, rw, rh] of LIVING_MIX_SLOT_RECTS) {
+                  const slotTheme = s.decor[slot];
+                  if (slotTheme === s.decor.wallFloor) continue;
+                  const slotImg = getLoadedHdSceneImage(getLivingThemeSceneId(slotTheme));
+                  if (!slotImg) continue;
+                  const sx = Math.round((rx / WORLD_W) * slotImg.naturalWidth);
+                  const sy = Math.round((ry / WORLD_H) * slotImg.naturalHeight);
+                  const sw = Math.round((rw / WORLD_W) * slotImg.naturalWidth);
+                  const sh = Math.round((rh / WORLD_H) * slotImg.naturalHeight);
+                  octx.drawImage(slotImg, sx, sy, sw, sh, rx, ry, rw, rh);
+                }
+                applyIndoorSkyGlaze(octx, WORLD_W, WORLD_H, s.skyMode);
+                if (livingMixPlateCache.size >= MAX_LIVING_MIX_PLATES) {
+                  const oldest = livingMixPlateCache.keys().next().value;
+                  if (oldest !== undefined) {
+                    const evicted = livingMixPlateCache.get(oldest);
+                    livingMixPlateCache.delete(oldest);
+                    if (evicted) {
+                      evicted.width = 0;
+                      evicted.height = 0;
+                    }
                   }
                 }
+                livingMixPlateCache.set(mixKey, off);
+                ctx.drawImage(off, 0, 0, WORLD_W, WORLD_H);
+                hdIndoorDrawn = true;
+              } else {
+                off.width = 0;
+                off.height = 0;
               }
-              livingMixPlateCache.set(mixKey, off);
-              ctx.drawImage(off, 0, 0, WORLD_W, WORLD_H);
-              hdIndoorDrawn = true;
-            } else {
+            } catch {
+              if (livingMixPlateCache.get(mixKey) === off) {
+                livingMixPlateCache.delete(mixKey);
+              }
               off.width = 0;
               off.height = 0;
+              hdIndoorDrawn = false;
             }
           } else {
             off.width = 0;

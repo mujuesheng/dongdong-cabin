@@ -124,6 +124,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    const handleAuthExpired = () => {
+      if (!mountedRef.current) return;
+      authSeqRef.current += 1;
+      setAuth({ authenticated: false, isDefaultPassword: false, loading: false });
+    };
+    window.addEventListener('pkb:auth-expired', handleAuthExpired);
+    return () => {
+      window.removeEventListener('pkb:auth-expired', handleAuthExpired);
+    };
+  }, []);
+
+  useEffect(() => {
     if (EDITION.isPureGame) {
       setAuth((prev) => (prev.loading ? { ...prev, loading: false } : prev));
       return;

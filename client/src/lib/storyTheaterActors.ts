@@ -528,7 +528,11 @@ function fillSculptedShape(
  */
 function stripOuterOutline(src: HTMLCanvasElement): HTMLCanvasElement {
   const cached = cleanStoryBases.get(src);
-  if (cached) return cached;
+  if (cached) {
+    cleanStoryBases.delete(src);
+    cleanStoryBases.set(src, cached);
+    return cached;
+  }
   const w = src.width;
   const h = src.height;
   const out = document.createElement('canvas');
@@ -558,6 +562,17 @@ function stripOuterOutline(src: HTMLCanvasElement): HTMLCanvasElement {
     }
   }
   oCtx.putImageData(img, 0, 0);
+  if (cleanStoryBases.size >= MAX_CLEAN_STORY_BASES) {
+    const oldestKey = cleanStoryBases.keys().next().value;
+    if (oldestKey !== undefined) {
+      const evicted = cleanStoryBases.get(oldestKey);
+      cleanStoryBases.delete(oldestKey);
+      if (evicted) {
+        evicted.width = 0;
+        evicted.height = 0;
+      }
+    }
+  }
   cleanStoryBases.set(src, out);
   return out;
 }
@@ -2057,7 +2072,8 @@ function applyExpressionOverlay72(
 // ============================================================================
 
 const MAX_STORY_ACTOR_SPRITE_CACHE = 360;
-const cleanStoryBases = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
+const MAX_CLEAN_STORY_BASES = 64;
+const cleanStoryBases = new Map<HTMLCanvasElement, HTMLCanvasElement>();
 const storyActorSpriteCache = new Map<string, HTMLCanvasElement>();
 let emptyStorySpriteSentinel: HTMLCanvasElement | null = null;
 
@@ -2069,6 +2085,13 @@ export function disposeStoryActorSpriteCache(): void {
       canvas.height = 0;
     }
     storyActorSpriteCache.clear();
+  }
+  if (cleanStoryBases.size > 0) {
+    for (const canvas of cleanStoryBases.values()) {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
+    cleanStoryBases.clear();
   }
 }
 
@@ -2086,7 +2109,8 @@ function getStoryActorSprite72x96(
   outfitOverride: string | undefined,
   walkPhase: number,
   expr: ExprState
-): HTMLCanvasElement {
+): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
   const meta = ACTOR_META[species] ?? ACTOR_META.snow_fox;
   const outfitHex = outfitOverride || meta.defaultOutfit;
   const key = `${species}|${outfitHex}|${walkPhase}|${expr}`;
@@ -2411,6 +2435,7 @@ export function drawKoiActorBody(
     scale: STAGE_SCALE * kin.scaleMul,
     drawShadow: false,
     speaking: actor.isSpeaking,
+    entityKey: actor.id || `story_${actor.species}`,
   });
 
   if (!drewNb3) {
@@ -2437,7 +2462,7 @@ export function drawKoiActorBody(
       if (actor.facing === 'left') {
         ctx.scale(-1, 1);
       }
-      if (sprite.width > 0 && sprite.height > 0) {
+      if (sprite && sprite.width > 0 && sprite.height > 0) {
         ctx.drawImage(sprite, Math.round(-drawW / 2), Math.round(-drawH + footOff), drawW, drawH);
       }
     } finally {

@@ -2622,7 +2622,9 @@ export function PixelRoomInterior({
         if (root && el.contains(root)) continue;
         if (
           el.getAttribute('aria-modal') === 'false' ||
-          el.matches('[aria-label="小屋菜单"], [data-room-inline-dialog="dialogue"], [data-room-inline-dialog="emote"]')
+          el.matches(
+            '[aria-label="小屋菜单"], [data-room-inline-dialog="dialogue"], [data-room-inline-dialog="emote"], [data-no-scrim="true"], [data-cameo-dialog="true"]',
+          )
         ) {
           continue;
         }

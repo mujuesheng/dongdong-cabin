@@ -18,7 +18,6 @@ import {
   STUDIO_DUNGEON_TRACKS,
   STUDIO_MUSIC_ATTRIBUTION,
 } from './studioMusicCatalog';
-import { IS_STATIC_MODE, isBackendOfflineFallbackActive } from './api';
 import { EDITION } from './editionConfig';
 import {
   resolveDungeonBiomeAmbient,
@@ -44,6 +43,11 @@ const BOSS_PHASE_TEMPO_MULTIPLIERS: Record<DungeonBossPhase, number> = {
 };
 const TEMPO_RAMP_TICK_MS = 25;
 const DEFAULT_TEMPO_RAMP_MS = 420;
+const IS_COMPILE_TIME_STATIC_OR_PURE_GAME =
+  import.meta.env.VITE_STATIC_MODE === 'true' ||
+  import.meta.env.VITE_APP_TARGET === 'steam' ||
+  import.meta.env.VITE_APP_TARGET === 'mobile-game' ||
+  import.meta.env.VITE_APP_TARGET === 'mobile-study';
 
 export interface ActiveBgmStatus {
   biome: BiomeBackdropStyle | null;
@@ -99,6 +103,7 @@ class DungeonBgmEngine {
   private bossPhaseListenerAttached = false;
   private reloadAudioPrefsCleanup: (() => void) | null = null;
   private customTrackDiscoveryAttempted = false;
+  private discoveryGeneration = 0;
   private discoveryAbortController: AbortController | null = null;
   private discoveryTimeoutId: number | null = null;
   private listeners = new Set<(info: ActiveBgmStatus) => void>();
@@ -626,6 +631,7 @@ class DungeonBgmEngine {
   }
 
   private abortCustomTrackDiscovery(): void {
+    this.discoveryGeneration += 1;
     this.clearDiscoveryTimer();
     if (this.discoveryAbortController) {
       this.discoveryAbortController.abort();
@@ -636,63 +642,82 @@ class DungeonBgmEngine {
   private ensureCustomTrackDiscovery(): void {
     if (this.customTrackDiscoveryAttempted) return;
     if (typeof window === 'undefined' || typeof fetch === 'undefined') return;
-    if (IS_STATIC_MODE || EDITION.isPureGame || isBackendOfflineFallbackActive()) {
+    if (IS_COMPILE_TIME_STATIC_OR_PURE_GAME || EDITION.isPureGame || EDITION.target !== 'web') {
+      this.customTrackDiscoveryAttempted = true;
+      return;
+    }
+    const isNativeCapacitor = Boolean(
+      (window as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.()
+    );
+    if (isNativeCapacitor) {
       this.customTrackDiscoveryAttempted = true;
       return;
     }
     this.customTrackDiscoveryAttempted = true;
 
-    const controller = new AbortController();
-    this.discoveryAbortController = controller;
-    this.clearDiscoveryTimer();
-    this.discoveryTimeoutId = window.setTimeout(() => {
-      this.discoveryTimeoutId = null;
-      if (this.discoveryAbortController === controller) {
-        controller.abort();
-        this.discoveryAbortController = null;
-      }
-    }, 2500);
+    const generation = ++this.discoveryGeneration;
+    void import('./api')
+      .then(({ IS_STATIC_MODE, isBackendOfflineFallbackActive }) => {
+        if (
+          this.discoveryGeneration !== generation ||
+          IS_STATIC_MODE ||
+          isBackendOfflineFallbackActive()
+        ) {
+          return;
+        }
+        const controller = new AbortController();
+        this.discoveryAbortController = controller;
+        this.clearDiscoveryTimer();
+        this.discoveryTimeoutId = window.setTimeout(() => {
+          this.discoveryTimeoutId = null;
+          if (this.discoveryAbortController === controller) {
+            controller.abort();
+            this.discoveryAbortController = null;
+          }
+        }, 2500);
 
-    fetch('/api/bgm/list', { signal: controller.signal })
-      .then((r) => {
-        if (!r.ok) return null;
-        const contentType = r.headers.get('content-type') || '';
-        if (!contentType.toLowerCase().includes('application/json')) return null;
-        return r.json();
-      })
-      .then((data) => {
-        if (controller.signal.aborted) return;
-        if (data && data.tracks && typeof data.tracks === 'object' && !Array.isArray(data.tracks)) {
-          const sanitizedTracks: Record<string, string> = Object.create(null);
-          const rawTracks = data.tracks as Record<string, unknown>;
-          for (const k of Object.keys(rawTracks)) {
-            const v = rawTracks[k];
-            if (typeof v === 'string') {
-              sanitizedTracks[k] = v;
+        return fetch('/api/bgm/list', { signal: controller.signal })
+          .then((r) => {
+            if (!r.ok) return null;
+            const contentType = r.headers.get('content-type') || '';
+            if (!contentType.toLowerCase().includes('application/json')) return null;
+            return r.json();
+          })
+          .then((data) => {
+            if (controller.signal.aborted || this.discoveryGeneration !== generation) return;
+            if (data && data.tracks && typeof data.tracks === 'object' && !Array.isArray(data.tracks)) {
+              const sanitizedTracks: Record<string, string> = Object.create(null);
+              const rawTracks = data.tracks as Record<string, unknown>;
+              for (const k of Object.keys(rawTracks)) {
+                const v = rawTracks[k];
+                if (typeof v === 'string') {
+                  sanitizedTracks[k] = v;
+                }
+              }
+              this.customTrackMap = sanitizedTracks;
+              if (this.desiredBiome && this.isRunning) {
+                const key = `${this.desiredBiome}_${this.desiredMood}`;
+                if (
+                  Object.prototype.hasOwnProperty.call(this.customTrackMap, key) &&
+                  this.customTrackMap[key]
+                ) {
+                  const b = this.desiredBiome;
+                  const m = this.desiredMood;
+                  this.currentBiome = null;
+                  this.setTrack(b, m);
+                }
+              }
             }
-          }
-          this.customTrackMap = sanitizedTracks;
-          if (this.desiredBiome && this.isRunning) {
-            const key = `${this.desiredBiome}_${this.desiredMood}`;
-            if (
-              Object.prototype.hasOwnProperty.call(this.customTrackMap, key) &&
-              this.customTrackMap[key]
-            ) {
-              const b = this.desiredBiome;
-              const m = this.desiredMood;
-              this.currentBiome = null;
-              this.setTrack(b, m);
+          })
+          .catch(() => {})
+          .finally(() => {
+            if (this.discoveryAbortController === controller) {
+              this.clearDiscoveryTimer();
+              this.discoveryAbortController = null;
             }
-          }
-        }
+          });
       })
-      .catch(() => {})
-      .finally(() => {
-        if (this.discoveryAbortController === controller) {
-          this.clearDiscoveryTimer();
-          this.discoveryAbortController = null;
-        }
-      });
+      .catch(() => {});
   }
 
   public setTrack(biome: BiomeBackdropStyle, mood: BgmMood, crossfadeSec = 0.85): void {

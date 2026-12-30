@@ -2633,6 +2633,7 @@ export function CabinPage() {
         >
           <Suspense fallback={<LazyModalFallback label="加载支线传说剧场中..." />}>
             <SideQuestTheaterModal
+              key={sideQuestId}
               open={sideQuestId !== null}
               questId={sideQuestId}
               playerName={character.nickname}

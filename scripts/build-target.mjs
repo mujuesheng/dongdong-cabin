@@ -128,12 +128,24 @@ const resolveTargetOutDir = (targetName) => {
 
 const pruneDevOnlyDistFiles = (targetName) => {
   const outDir = resolveTargetOutDir(targetName);
-  const sunoPromptNotesPath = path.join(outDir, 'bgm', 'SUNO_PROMPTS_24_BIOMES.md');
-  if (existsSync(sunoPromptNotesPath)) {
-    unlinkSync(sunoPromptNotesPath);
-    console.log(
-      `[build-target] Removed dev prompt notes from dist: ${path.relative(clientDir, sunoPromptNotesPath)}`
-    );
+  const devOnlyRelPaths = [
+    path.join('bgm', 'SUNO_PROMPTS_24_BIOMES.md'),
+    path.join('audio', 'bard', 'CREDITS.md'),
+    path.join('audio', 'sfx', 'weapons', 'CREDITS.md'),
+  ];
+  for (const relPath of devOnlyRelPaths) {
+    const filePath = path.join(outDir, relPath);
+    if (!existsSync(filePath)) continue;
+    try {
+      unlinkSync(filePath);
+      console.log(
+        `[build-target] Removed dev-only doc from dist: ${path.relative(clientDir, filePath)}`
+      );
+    } catch (err) {
+      if (!err || err.code !== 'ENOENT') {
+        throw err;
+      }
+    }
   }
 };
 

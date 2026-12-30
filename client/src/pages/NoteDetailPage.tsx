@@ -674,7 +674,7 @@ export function NoteDetailPage() {
       setMobileTocOpen(false);
       setMobileDrawerOpen(false);
       if (!IS_STATIC_MODE) {
-        window.history.replaceState(null, '', `#${targetId}`);
+        window.history.replaceState(window.history.state, '', `#${targetId}`);
       }
     }
   }, []);

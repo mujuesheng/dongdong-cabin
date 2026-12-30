@@ -31,6 +31,7 @@ const UNREACHABLE_NON_JSON_STATUSES: ReadonlySet<number> = new Set([200, 404, 40
 
 let backendOfflineUntil = 0;
 let lastKnownAuthenticated = false;
+let lastServedFromStaticFallback = false;
 
 export function isBackendOfflineFallbackActive(): boolean {
   return Date.now() < backendOfflineUntil;
@@ -42,11 +43,12 @@ export function markBackendOffline(durationMs: number = BACKEND_OFFLINE_BREAKER_
 
 export function clearBackendOffline(): void {
   backendOfflineUntil = 0;
+  lastServedFromStaticFallback = false;
 }
 
 export function getNoteDownloadUrl(noteId: number | string): string {
   const safeId = parsePositiveNoteId(noteId);
-  if (IS_STATIC_MODE || isBackendOfflineFallbackActive()) {
+  if (IS_STATIC_MODE || isBackendOfflineFallbackActive() || lastServedFromStaticFallback) {
     return resolveStaticAssetUrl(`static-data/notes/${safeId}.md`);
   }
   return `/api/notes/${safeId}/download`;
@@ -100,7 +102,9 @@ async function withStaticFallback<T>(
 ): Promise<T> {
   if (isBackendOfflineFallbackActive()) {
     try {
-      return await staticFn();
+      const result = await staticFn();
+      lastServedFromStaticFallback = true;
+      return result;
     } catch (staticErr) {
       if (isAbortError(staticErr) || (staticErr instanceof ApiError && staticErr.isJson)) {
         throw staticErr;
@@ -116,7 +120,9 @@ async function withStaticFallback<T>(
     }
     markBackendOffline();
     try {
-      return await staticFn();
+      const result = await staticFn();
+      lastServedFromStaticFallback = true;
+      return result;
     } catch (staticErr) {
       if (isAbortError(staticErr) || (staticErr instanceof ApiError && staticErr.isJson)) {
         throw staticErr;
@@ -168,6 +174,12 @@ async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
           return {};
         })) as { error?: string })
       : {};
+    if (res.status === 401 && url !== '/api/auth/login') {
+      lastKnownAuthenticated = false;
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('pkb:auth-expired'));
+      }
+    }
     throw new ApiError(errData.error || `请求失败 (${res.status})`, res.status, isJson);
   }
 
@@ -462,10 +474,7 @@ const serverApi = {
   // Guestbook Postcard Wall
   getGuestbook: (options?: AbortSignal | RequestSignalOptions) => {
     const liveFn = () => request<GuestbookEntry[]>('/api/guestbook', { signal: resolveSignal(options) });
-    if (!lastKnownAuthenticated) {
-      return withStaticFallback(liveFn, () => staticApi.getGuestbook(options));
-    }
-    return liveFn();
+    return withStaticFallback(liveFn, () => staticApi.getGuestbook(options));
   },
   postGuestbook: (payload: CreateGuestbookPayload) => {
     const liveFn = () =>
@@ -473,20 +482,14 @@ const serverApi = {
         method: 'POST',
         body: JSON.stringify(payload),
       });
-    if (!lastKnownAuthenticated) {
-      return withStaticFallback(liveFn, () => staticApi.postGuestbook(payload));
-    }
-    return liveFn();
+    return withStaticFallback(liveFn, () => staticApi.postGuestbook(payload));
   },
   likeGuestbook: (id: number) => {
     const liveFn = () =>
       request<GuestbookEntry>(`/api/guestbook/${id}/like`, {
         method: 'POST',
       });
-    if (!lastKnownAuthenticated) {
-      return withStaticFallback(liveFn, () => staticApi.likeGuestbook(id));
-    }
-    return liveFn();
+    return withStaticFallback(liveFn, () => staticApi.likeGuestbook(id));
   },
   deleteGuestbook: (id: number) =>
     request<{ ok: boolean }>(`/api/guestbook/${id}`, {

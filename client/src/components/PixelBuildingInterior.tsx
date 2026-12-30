@@ -1931,7 +1931,12 @@ export function PixelBuildingInterior({
       for (let i = 0; i < list.length; i++) {
         const el = list[i];
         if (root && el.contains(root)) continue;
-        if (el.hasAttribute('data-interior-inline-dialog')) continue;
+        if (
+          el.hasAttribute('data-interior-inline-dialog') ||
+          el.matches('[aria-modal="false"], [data-no-scrim="true"], [data-cameo-dialog="true"]')
+        ) {
+          continue;
+        }
         isOccluded = true;
         break;
       }

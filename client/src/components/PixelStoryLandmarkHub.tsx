@@ -1752,7 +1752,8 @@ export function PixelStoryLandmarkHub({
         document.hidden ||
         theaterOpenRef.current ||
         hasCachedVisibleDialog({
-          excludeSelector: '[data-landmark-inline-dialog]',
+          excludeSelector:
+            '[aria-modal="false"], [data-no-scrim="true"], [data-cameo-dialog="true"], [data-landmark-inline-dialog]',
         }) ||
         flag === 'true' ||
         (flag === undefined && Boolean(document.querySelector('[data-title-screen="furry-town"]')))

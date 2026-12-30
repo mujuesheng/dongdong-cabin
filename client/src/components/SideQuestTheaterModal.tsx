@@ -126,6 +126,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
   const completedRef = useRef(false);
   const finishedAtRef = useRef<number>(0);
   const speakerSideMapRef = useRef<Map<string, -1 | 0 | 1>>(new Map());
+  const ownsCutsceneRef = useRef(false);
 
   useEffect(() => {
     if (saveErrorToastTimerRef.current !== null) {
@@ -167,7 +168,10 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
     if (!open) return;
     const onSaveSlotChanged = () => {
       completedRef.current = false;
-      setActiveStoryCutscene(null);
+      if (ownsCutsceneRef.current) {
+        ownsCutsceneRef.current = false;
+        setActiveStoryCutscene(null);
+      }
       onClose();
     };
     window.addEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
@@ -331,9 +335,13 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
   // Broadcast Cutscene Lock while side-quest Guardian-Tales bubbles are open so town NPCs pause calmly
   useEffect(() => {
     if (!open) {
-      setActiveStoryCutscene(null);
+      if (ownsCutsceneRef.current) {
+        ownsCutsceneRef.current = false;
+        setActiveStoryCutscene(null);
+      }
       return;
     }
+    ownsCutsceneRef.current = true;
     setActiveStoryCutscene({
       active: true,
       kind: 'side',
@@ -347,7 +355,10 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
   }, [open, quest.id, activeSpeakerId, castSpeakers]);
 
   useEffect(() => () => {
-    setActiveStoryCutscene(null);
+    if (ownsCutsceneRef.current) {
+      ownsCutsceneRef.current = false;
+      setActiveStoryCutscene(null);
+    }
   }, []);
 
   useEffect(() => {

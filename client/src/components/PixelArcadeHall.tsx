@@ -1048,7 +1048,8 @@ export function PixelArcadeHall({
       return (
         document.hidden ||
         hasCachedVisibleDialog({
-          excludeSelector: '[data-arcade-inline-dialog]',
+          excludeSelector:
+            '[aria-modal="false"], [data-no-scrim="true"], [data-cameo-dialog="true"], [data-arcade-inline-dialog]',
         }) ||
         flag === 'true' ||
         (flag === undefined && Boolean(document.querySelector('[data-title-screen="furry-town"]')))

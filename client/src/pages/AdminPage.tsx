@@ -94,6 +94,7 @@ export function AdminPage() {
   const [footerText, setFooterText] = useState('');
   const [settingsDirty, setSettingsDirty] = useState(false);
   const settingsDirtyRef = useRef(false);
+  const settingsEditSeqRef = useRef(0);
   const [savingSettings, setSavingSettings] = useState(false);
   const [curPwd, setCurPwd] = useState('');
   const [newPwd, setNewPwd] = useState('');
@@ -239,14 +240,27 @@ export function AdminPage() {
     }
   }, [settings]);
 
+  const confirmDiscardSettings = () =>
+    !settingsDirtyRef.current || window.confirm('小屋设置有未保存的修改，确定要离开吗？');
+
+  const handleGuardedLinkClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
+      return;
+    }
+    if (!confirmDiscardSettings()) {
+      e.preventDefault();
+      return;
+    }
+    settingsDirtyRef.current = false;
+    setSettingsDirty(false);
+  };
+
   useEffect(() => {
     if (!settingsDirty) {
       registerNavigationGuard(null);
       return;
     }
-    registerNavigationGuard(
-      () => !settingsDirtyRef.current || window.confirm('小屋设置有未保存的修改，确定要离开吗？')
-    );
+    registerNavigationGuard(confirmDiscardSettings);
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
       if (!settingsDirtyRef.current) return;
       e.preventDefault();
@@ -260,6 +274,7 @@ export function AdminPage() {
   }, [settingsDirty, registerNavigationGuard]);
 
   const handleResetSettings = () => {
+    settingsEditSeqRef.current += 1;
     settingsDirtyRef.current = false;
     setSettingsDirty(false);
     if (settings) {
@@ -298,6 +313,7 @@ export function AdminPage() {
 
   const handleLogout = async () => {
     if (busyActionsRef.current.has('logout')) return;
+    if (!confirmDiscardSettings()) return;
     busyActionsRef.current.add('logout');
     setLoggingOut(true);
     authSessionSeqRef.current += 1;
@@ -475,6 +491,7 @@ export function AdminPage() {
     e.preventDefault();
     if (busyActionsRef.current.has('saveSettings')) return;
     const session = authSessionSeqRef.current;
+    const editSeq = settingsEditSeqRef.current;
     busyActionsRef.current.add('saveSettings');
     setSavingSettings(true);
     try {
@@ -485,8 +502,10 @@ export function AdminPage() {
         footer_text: footerText,
       });
       if (!mountedRef.current || authSessionSeqRef.current !== session) return;
-      settingsDirtyRef.current = false;
-      setSettingsDirty(false);
+      if (settingsEditSeqRef.current === editSeq) {
+        settingsDirtyRef.current = false;
+        setSettingsDirty(false);
+      }
       await refreshSettings();
       if (!mountedRef.current || authSessionSeqRef.current !== session) return;
       notify('站点设置已保存');
@@ -747,6 +766,7 @@ export function AdminPage() {
         <div className="flex items-center gap-2">
           <Link
             to="/admin/notes/new"
+            onClick={handleGuardedLinkClick}
             className="pixel-btn inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-black text-white hover:bg-indigo-500"
           >
             <PenSquare className="h-4 w-4" />
@@ -833,6 +853,7 @@ export function AdminPage() {
                       </div>
                       <Link
                         to={`/notes/${n.id}`}
+                        onClick={handleGuardedLinkClick}
                         className="mt-1 block truncate text-sm font-bold text-zinc-900 hover:text-indigo-600 dark:text-zinc-100 dark:hover:text-indigo-400"
                       >
                         {n.title}
@@ -841,6 +862,7 @@ export function AdminPage() {
                     <div className="flex items-center gap-2">
                       <Link
                         to={`/admin/notes/${n.id}/edit`}
+                        onClick={handleGuardedLinkClick}
                         className="rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
                       >
                         编辑
@@ -1392,6 +1414,7 @@ export function AdminPage() {
                   type="text"
                   value={siteTitle}
                   onChange={(e) => {
+                    settingsEditSeqRef.current += 1;
                     settingsDirtyRef.current = true;
                     setSettingsDirty(true);
                     setSiteTitle(e.target.value);
@@ -1408,6 +1431,7 @@ export function AdminPage() {
                   type="text"
                   value={ownerName}
                   onChange={(e) => {
+                    settingsEditSeqRef.current += 1;
                     settingsDirtyRef.current = true;
                     setSettingsDirty(true);
                     setOwnerName(e.target.value);
@@ -1424,6 +1448,7 @@ export function AdminPage() {
                   rows={2}
                   value={siteSubtitle}
                   onChange={(e) => {
+                    settingsEditSeqRef.current += 1;
                     settingsDirtyRef.current = true;
                     setSettingsDirty(true);
                     setSiteSubtitle(e.target.value);
@@ -1440,6 +1465,7 @@ export function AdminPage() {
                   type="text"
                   value={footerText}
                   onChange={(e) => {
+                    settingsEditSeqRef.current += 1;
                     settingsDirtyRef.current = true;
                     setSettingsDirty(true);
                     setFooterText(e.target.value);

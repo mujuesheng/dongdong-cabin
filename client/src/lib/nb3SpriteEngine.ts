@@ -699,6 +699,24 @@ function computeActionEntrySquash(
 
 const action8fCache = new Map<string, CachedSprite>();
 
+/** Release idle non-loading NB3 sprite/action8f image caches and clear animation trackers. */
+export function disposeNb3SpriteCaches(): void {
+  for (const [key, entry] of Array.from(spriteCache.entries())) {
+    if (entry.status !== 'loading') {
+      spriteCache.delete(key);
+      disposeCachedSprite(entry);
+    }
+  }
+  for (const [key, entry] of Array.from(action8fCache.entries())) {
+    if (entry.status !== 'loading') {
+      action8fCache.delete(key);
+      disposeCachedSprite(entry);
+    }
+  }
+  gaitTracker.clear();
+  actionTransitionTracker.clear();
+}
+
 function getOrLoadAction8f(key: string): CachedSprite | null {
   if (!READY_8F_ACTIONS.has(key)) return null;
   if (typeof Image === 'undefined') return null;

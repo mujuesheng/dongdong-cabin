@@ -800,6 +800,15 @@ function minRgbDist(r: number, g: number, b: number, palette: ReadonlyArray<[num
 const MAX_CACHE_ENTRIES = 64;
 const customSheetCache = new Map<string, HTMLCanvasElement>();
 
+/** Release all cached customized NB3 offscreen sprite sheets to reclaim canvas memory. */
+export function disposeNb3CustomizationCache(): void {
+  for (const canvas of customSheetCache.values()) {
+    canvas.width = 0;
+    canvas.height = 0;
+  }
+  customSheetCache.clear();
+}
+
 function putCache(key: string, canvas: HTMLCanvasElement) {
   const prev = customSheetCache.get(key);
   if (prev) {

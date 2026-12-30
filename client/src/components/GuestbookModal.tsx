@@ -9,6 +9,7 @@ import {
 } from 'react';
 import {
   api,
+  ApiError,
   isAbortError,
   isBackendOfflineFallbackActive,
   isBackendUnreachableError,
@@ -830,7 +831,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
       persistLiked();
     } catch (err: unknown) {
       if (!isMountedRef.current || !openRef.current || gen !== sessionGenRef.current) return;
-      if (isBackendUnreachableError(err) || offlineFallbackRef.current || isBackendOfflineFallbackActive()) {
+      if (!(err instanceof ApiError && err.isJson) && isBackendUnreachableError(err)) {
         offlineFallbackRef.current = true;
         saveLocalGuestbookEntries(entriesRef.current);
         persistLiked();

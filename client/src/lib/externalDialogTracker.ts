@@ -211,7 +211,19 @@ let cachedDialogs: HTMLElement[] = [];
 let cachedModalOrDialogs: HTMLElement[] = [];
 let cachedAllMounted: HTMLElement[] = [];
 let cachedStackingOrder: HTMLElement[] = [];
+let cachedAttrSignature = '';
 const listeners = new Set<Listener>();
+
+function computeModalAttrSignature(els: readonly HTMLElement[]): string {
+  if (els.length === 0) return '';
+  let sig = '';
+  for (let i = 0; i < els.length; i++) {
+    const el = els[i];
+    if (i > 0) sig += '|';
+    sig += `${el.getAttribute('aria-modal') ?? ''},${el.getAttribute('data-no-scrim') ?? ''},${el.getAttribute('data-cameo-dialog') ?? ''}`;
+  }
+  return sig;
+}
 
 function arraysEqual(a: readonly HTMLElement[], b: readonly HTMLElement[]): boolean {
   if (a.length !== b.length) return false;
@@ -233,11 +245,13 @@ function recomputeNow(): boolean {
     const changed =
       cachedDialogs.length > 0 ||
       cachedModalOrDialogs.length > 0 ||
-      cachedStackingOrder.length > 0;
+      cachedStackingOrder.length > 0 ||
+      cachedAttrSignature !== '';
     cachedDialogs = [];
     cachedModalOrDialogs = [];
     cachedAllMounted = [];
     cachedStackingOrder = [];
+    cachedAttrSignature = '';
     return changed;
   }
   const rawAll = Array.from(document.querySelectorAll(MODAL_OR_DIALOG_SELECTOR)).filter(
@@ -248,13 +262,16 @@ function recomputeNow(): boolean {
   const nextDialogs = nextAll.filter((el) => el.matches(DIALOG_SELECTOR));
   const nextStackingOrder =
     nextAll.length > 1 ? [...nextAll].sort(compareDialogStackingOrder) : nextAll;
+  const nextAttrSignature = computeModalAttrSignature(nextAll);
   const changed =
     !arraysEqual(cachedDialogs, nextDialogs) ||
     !arraysEqual(cachedModalOrDialogs, nextAll) ||
-    !arraysEqual(cachedStackingOrder, nextStackingOrder);
+    !arraysEqual(cachedStackingOrder, nextStackingOrder) ||
+    cachedAttrSignature !== nextAttrSignature;
   cachedDialogs = nextDialogs;
   cachedModalOrDialogs = nextAll;
   cachedStackingOrder = nextStackingOrder;
+  cachedAttrSignature = nextAttrSignature;
   return changed;
 }
 
@@ -355,6 +372,8 @@ function ensureInitialized(): void {
           if (
             m.attributeName === 'role' ||
             m.attributeName === 'aria-modal' ||
+            m.attributeName === 'data-no-scrim' ||
+            m.attributeName === 'data-cameo-dialog' ||
             m.attributeName === 'data-px-fullscreen' ||
             m.attributeName === 'data-px-fullscreen-backdrop' ||
             isDirectDialog
@@ -392,6 +411,8 @@ function ensureInitialized(): void {
     attributeFilter: [
       'role',
       'aria-modal',
+      'data-no-scrim',
+      'data-cameo-dialog',
       'data-px-fullscreen',
       'data-px-fullscreen-backdrop',
       'hidden',

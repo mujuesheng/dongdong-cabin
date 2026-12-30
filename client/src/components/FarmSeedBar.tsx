@@ -135,6 +135,7 @@ export function FarmSeedBar({
   const [nowTick, setNowTick] = useState<number>(() => Date.now());
   const toastTimerRef = useRef<number | null>(null);
   const popoverRef = useRef<HTMLDivElement | null>(null);
+  const seedToggleBtnRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     setLocalFarmState(farmState);
@@ -201,12 +202,26 @@ export function FarmSeedBar({
         }
         evt.preventDefault();
         evt.stopPropagation();
+        evt.stopImmediatePropagation();
         setPickerOpen(false);
       }
     };
+    const handlePointerDown = (evt: PointerEvent) => {
+      const target = evt.target;
+      if (!(target instanceof Node)) return;
+      if (
+        popoverRef.current?.contains(target) ||
+        seedToggleBtnRef.current?.contains(target)
+      ) {
+        return;
+      }
+      setPickerOpen(false);
+    };
     window.addEventListener('keydown', handleKeyDown, true);
+    document.addEventListener('pointerdown', handlePointerDown, true);
     return () => {
       window.removeEventListener('keydown', handleKeyDown, true);
+      document.removeEventListener('pointerdown', handlePointerDown, true);
     };
   }, [pickerOpen]);
 
@@ -446,6 +461,7 @@ export function FarmSeedBar({
       {/* Row 1: Compact Seed Picker + Live 鲜蔬入厨 Plate + Auto-Farm + Sprinkler */}
       <div className="px-hud-bar no-scrollbar pointer-events-auto max-w-full flex-nowrap overflow-x-auto max-sm:!gap-1 max-sm:!px-1.5">
         <button
+          ref={seedToggleBtnRef}
           type="button"
           onClick={(e) => {
             blurButtonOnMouseClick(e);

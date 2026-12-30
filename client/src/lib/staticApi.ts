@@ -139,6 +139,10 @@ function awaitWithSignal<T>(promise: Promise<T>, signal?: AbortSignal): Promise<
 const STATIC_READONLY_MSG =
   '当前为 GitHub Pages 纯静态托管版：添加或修改笔记请直接编辑仓库内 content/notes/*.md 并推送至 GitHub，或启动本地 Express 后台管理。';
 
+const IS_PURE_GAME_BUILD =
+  import.meta.env.VITE_APP_TARGET === 'steam' ||
+  import.meta.env.VITE_APP_TARGET === 'mobile-game';
+
 let cachedIndexPromise: Promise<StaticIndexPayload> | null = null;
 const MAX_CACHED_NOTE_DETAILS = 24;
 const cachedNoteDetails = new Map<number, NoteDetail>();
@@ -208,6 +212,32 @@ function resolveNoteContentAssetUrls(content: string): string {
 }
 
 async function loadStaticIndex(): Promise<StaticIndexPayload> {
+  if (IS_PURE_GAME_BUILD) {
+    return {
+      generated_at: '',
+      settings: {
+        site_title: EDITION.appTitle,
+        site_subtitle: EDITION.appEnTitle,
+        owner_name: EDITION.appTitle,
+        footer_text: '',
+        stats: {
+          noteCount: 0,
+          resourceCount: 0,
+          categoryCount: 0,
+          gameCount: 0,
+          totalViews: 0,
+          totalDownloads: 0,
+          totalStorageBytes: 0,
+        },
+      },
+      categories: [],
+      tags: [],
+      notes: [],
+      resources: [],
+      games: [],
+      guestbook: [],
+    };
+  }
   if (!cachedIndexPromise) {
     const url = resolveStaticAssetUrl('static-data/index.json');
     cachedIndexPromise = fetch(url)
@@ -456,11 +486,29 @@ export const staticApi = {
       throw createAbortError();
     }
     const localViews = Object.values(getLocalViewMap()).reduce((a, b) => a + b, 0);
+    const rawSettings =
+      idx.settings && typeof idx.settings === 'object'
+        ? (idx.settings as Partial<SiteSettings>)
+        : {};
+    const rawStats =
+      rawSettings.stats && typeof rawSettings.stats === 'object'
+        ? (rawSettings.stats as Partial<SiteSettings['stats']>)
+        : {};
     return {
-      ...idx.settings,
+      ...rawSettings,
+      site_title: typeof rawSettings.site_title === 'string' ? rawSettings.site_title : '',
+      site_subtitle: typeof rawSettings.site_subtitle === 'string' ? rawSettings.site_subtitle : '',
+      owner_name: typeof rawSettings.owner_name === 'string' ? rawSettings.owner_name : '',
+      footer_text: typeof rawSettings.footer_text === 'string' ? rawSettings.footer_text : '',
       stats: {
-        ...idx.settings.stats,
-        totalViews: idx.settings.stats.totalViews + localViews,
+        ...rawStats,
+        noteCount: Number(rawStats.noteCount) || 0,
+        resourceCount: Number(rawStats.resourceCount) || 0,
+        categoryCount: Number(rawStats.categoryCount) || 0,
+        gameCount: Number(rawStats.gameCount) || 0,
+        totalViews: (Number(rawStats.totalViews) || 0) + localViews,
+        totalDownloads: Number(rawStats.totalDownloads) || 0,
+        totalStorageBytes: Number(rawStats.totalStorageBytes) || 0,
       },
     };
   },
@@ -556,6 +604,10 @@ export const staticApi = {
       throw createAbortError();
     }
 
+    if (IS_PURE_GAME_BUILD) {
+      throw new ApiError('未找到该篇笔记', 404, true);
+    }
+
     const numId = parsePositiveNoteId(id);
 
     let detail = cachedNoteDetails.get(numId);
@@ -591,6 +643,9 @@ export const staticApi = {
           }
           const normalized: NoteDetail = {
             ...raw,
+            tags: Array.isArray(raw.tags) ? raw.tags : [],
+            views: Number(raw.views) || 0,
+            downloads: Number(raw.downloads) || 0,
             content:
               typeof raw.content === 'string' ? resolveNoteContentAssetUrls(raw.content) : '',
             attachments: (Array.isArray(raw.attachments) ? raw.attachments : []).map((a) => ({
