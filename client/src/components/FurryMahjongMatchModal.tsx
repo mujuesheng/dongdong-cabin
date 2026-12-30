@@ -1322,7 +1322,7 @@ export function FurryMahjongMatchModal({
   const [combo, setCombo] = useState<number>(0);
   const [maxCombo, setMaxCombo] = useState<number>(0);
   const [comboUntilMs, setComboUntilMs] = useState<number>(0);
-  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [nowMs, setNowMs] = useState<number>(() => performance.now());
 
   const [bestSave, setBestSave] = useState<MahjongBestSave>(() => loadMahjongBestSave());
   const [honeyCoins, setHoneyCoins] = useState<number>(() => getTownHoneyCoins());
@@ -1575,18 +1575,18 @@ export function FurryMahjongMatchModal({
 
     const pauseClock = () => {
       if (hiddenAtRef.current === null) {
-        hiddenAtRef.current = Date.now();
+        hiddenAtRef.current = performance.now();
       }
       setIsTabHidden(true);
     };
     const resumeClock = () => {
       if (isBlocked()) return;
       if (hiddenAtRef.current !== null) {
-        const pausedDur = Math.max(0, Date.now() - hiddenAtRef.current);
+        const pausedDur = Math.max(0, performance.now() - hiddenAtRef.current);
         hiddenAtRef.current = null;
         if (pausedDur > 0) {
           setComboUntilMs((prev) => (prev > 0 ? prev + pausedDur : prev));
-          setNowMs(Date.now());
+          setNowMs(performance.now());
         }
       }
       setIsTabHidden(false);
@@ -1632,7 +1632,7 @@ export function FurryMahjongMatchModal({
   useEffect(() => {
     if (!open || status !== 'playing' || isTabHidden || combo <= 0) return;
     const tick = window.setInterval(() => {
-      const t = Date.now();
+      const t = performance.now();
       setNowMs(t);
       if (t >= comboUntilMs) {
         setCombo(0);
@@ -1910,7 +1910,7 @@ export function FurryMahjongMatchModal({
 
       // Check match!
       if (firstTile.kindId === tile.kindId) {
-        const now = Date.now();
+        const now = performance.now();
         const nextCombo = now < comboUntilMs ? Math.min(8, combo + 1) : 1;
         const nextMaxCombo = Math.max(maxCombo, nextCombo);
         const isFlower = TILE_KIND_MAP[tile.kindId]?.suit === 'furry';
@@ -2145,6 +2145,7 @@ export function FurryMahjongMatchModal({
       const ownDialog =
         modalCardRef.current?.closest<HTMLElement>('[role="dialog"]') ?? modalCardRef.current;
       if (!isElementTopmostDialog(ownDialog)) return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.key === 'Escape') {
         if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (e.repeat) {
@@ -2168,7 +2169,6 @@ export function FurryMahjongMatchModal({
         onClose();
         return;
       }
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
       const target = e.target as HTMLElement | null;
       if (
         target &&
@@ -2590,7 +2590,7 @@ export function FurryMahjongMatchModal({
                     <span
                       className={`pointer-events-none absolute font-mono font-bold leading-none ${
                         boardMetrics.tileW < 36
-                          ? 'bottom-0 left-0.5 text-[7px]'
+                          ? 'bottom-0 left-0.5 text-[10px] leading-none'
                           : 'bottom-0.5 left-1 text-[10px]'
                       }`}
                       style={{

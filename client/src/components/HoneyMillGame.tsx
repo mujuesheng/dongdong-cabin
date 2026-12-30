@@ -3502,6 +3502,8 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
               {leftExit && (
                 <button
                   type="button"
+                  aria-label="向左切换房间"
+                  title="向左切换房间"
                   onClick={() => enterRoom(leftExit.targetRoom, { fromSide: 'left' })}
                   className={`px-btn !h-8 !px-2 !text-[10px] ${
                     recommendedDoorSide === 'left' ? 'px-btn-accent animate-pulse' : ''
@@ -3513,6 +3515,8 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
               {rightExit && (
                 <button
                   type="button"
+                  aria-label="向右切换房间"
+                  title="向右切换房间"
                   onClick={() => enterRoom(rightExit.targetRoom, { fromSide: 'right' })}
                   className={`px-btn !h-8 !px-2 !text-[10px] ${
                     recommendedDoorSide === 'right' ? 'px-btn-accent animate-pulse' : ''

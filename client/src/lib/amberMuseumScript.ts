@@ -1267,8 +1267,8 @@ export function trySaveAmberMuseumSave(next: AmberMuseumSave): {
   persisted: boolean;
 } {
   const sanitized: AmberMuseumSave = {
-    cleared: Boolean(next.cleared),
-    rewardClaimed: Boolean(next.rewardClaimed),
+    cleared: next.cleared === true,
+    rewardClaimed: next.rewardClaimed === true,
     discoveredClues: sanitizeStringList(next.discoveredClues, VALID_CLUE_IDS),
     collectedTestimonies: sanitizeStringList(next.collectedTestimonies, VALID_TESTIMONY_IDS),
     completedMinigames: sanitizeStringList(

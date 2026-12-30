@@ -472,7 +472,7 @@ export function ResourcesPage() {
                   <button
                     type="button"
                     onClick={clearFilters}
-                    className="inline-flex items-center gap-1 whitespace-nowrap rounded-xl border border-indigo-200 bg-indigo-50/90 px-3 py-1.5 text-xs font-semibold text-indigo-700 transition-colors hover:border-indigo-300 hover:bg-indigo-100 active:scale-[0.98] dark:border-indigo-800/70 dark:bg-indigo-950/60 dark:text-indigo-300 dark:hover:bg-indigo-900/60"
+                    className="inline-flex items-center gap-1 whitespace-nowrap rounded-xl border border-indigo-200 bg-indigo-50/90 px-3 py-1.5 text-xs font-semibold text-indigo-700 transition-colors hover:border-indigo-300 hover:bg-indigo-100 active:scale-[0.98] dark:border-indigo-800/70 dark:bg-indigo-950/60 dark:text-indigo-300 dark:hover:border-indigo-500 dark:hover:bg-indigo-900/60"
                   >
                     <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     <span>一键清空筛选</span>

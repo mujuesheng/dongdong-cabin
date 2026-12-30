@@ -1445,11 +1445,11 @@ export const GlobalWebGL2Runtime: React.FC = () => {
             <div>
               {prefs.enabled ? `WebGL2 运行中 (${activeCount})` : '原版 2D 模式'}
             </div>
-            <div className="mt-0.5 break-words text-[9px] leading-snug opacity-75" title={gpuName}>
+            <div className="mt-0.5 break-words text-[10px] leading-snug opacity-75" title={gpuName}>
               {formattedGpuName}
             </div>
             {reducedMotion && (
-              <div className="mt-0.5 text-[9px] text-amber-200/80">
+              <div className="mt-0.5 text-[10px] text-amber-200/80">
                 已适配系统减弱动态效果
               </div>
             )}

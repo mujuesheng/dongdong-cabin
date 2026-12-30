@@ -440,6 +440,9 @@ export function MidnightTrainGame({
     const nextMuted = !mutedRef.current;
     mutedRef.current = nextMuted;
     setMuted(nextMuted);
+    if (nextMuted) {
+      horrorAudio.stopAll();
+    }
     if (worldBgmEngine.getStatus().muted !== nextMuted) {
       worldBgmEngine.setMuted(nextMuted);
     }
@@ -662,6 +665,9 @@ export function MidnightTrainGame({
         lastGlobalMuted = status.muted;
         mutedRef.current = status.muted;
         setMuted(status.muted);
+        if (status.muted) {
+          horrorAudio.stopAll();
+        }
       }
       const effectiveMuted = Boolean(mutedRef.current || status.muted || status.externalMuted);
       const scaledAmbientVol = Math.max(0, Math.min(1, status.volume * 0.9));
@@ -677,6 +683,7 @@ export function MidnightTrainGame({
       window.removeEventListener('furrytown:save-slot-changed', onSlotChanged);
       unsubBgm();
       clearTimers();
+      horrorAudio.stopAll();
       bgmPlayerRef.current?.dispose(0.15);
       bgmPlayerRef.current = null;
       stopInstanceAmbient(0.3);
@@ -773,12 +780,13 @@ export function MidnightTrainGame({
     (targetZone: WorldZone) => {
       clearTimers();
       cancelCinematicShot(liveRef.current.cinematicCam);
+      horrorAudio.stopAll();
       bgmPlayerRef.current?.stop(0.18);
       stopInstanceAmbient(0.25);
-      if (!muted) horrorAudio.playWoodDoorCreak();
+      if (!mutedRef.current) soundEngine.playDoorOpen();
       onExitToWorld(targetZone);
     },
-    [clearTimers, muted, onExitToWorld]
+    [clearTimers, onExitToWorld]
   );
 
   // Sync death codex pill count whenever a 16+ death sequence opens or closes
@@ -876,6 +884,7 @@ export function MidnightTrainGame({
 
   const handleConfirmReturnToLobby = useCallback(() => {
     clearTimers();
+    horrorAudio.stopAll();
     cancelCinematicShot(liveRef.current.cinematicCam);
     liveRef.current.dawnAnimating = false;
     liveRef.current.endingDawnProgress = 0;
@@ -895,6 +904,7 @@ export function MidnightTrainGame({
   }, [clearTimers]);
 
   onSaveSlotChangedRef.current = () => {
+    horrorAudio.stopAll();
     handleConfirmReturnToLobby();
     const freshSave = loadAnomalyTrainSave();
     setSave(freshSave);
@@ -1588,6 +1598,28 @@ export function MidnightTrainGame({
     [applyBeatChoreography, backlog.pushEntry, enterTrainOtherworld, muted, pushToast]
   );
 
+  const hasCachedExternalDialog = useCallback(() => {
+    const root = rootRef.current;
+    const dialogs = getCachedVisibleDialogs(true);
+    for (let i = 0; i < dialogs.length; i += 1) {
+      const dialog = dialogs[i];
+      if (root && root.contains(dialog)) continue;
+      return true;
+    }
+    return false;
+  }, []);
+
+  const hasFreshExternalDialog = useCallback(() => {
+    const root = rootRef.current;
+    const dialogs = getFreshVisibleDialogs(true);
+    for (let i = 0; i < dialogs.length; i += 1) {
+      const dialog = dialogs[i];
+      if (root && root.contains(dialog)) continue;
+      return true;
+    }
+    return false;
+  }, []);
+
   // ---- Bespoke Tactile Minigame Completion Handlers ----
   const handleMinigameComplete = useCallback(
     (gameId: MysteryMinigameId) => {
@@ -1636,7 +1668,11 @@ export function MidnightTrainGame({
             if (phaseRef.current !== 'playing') {
               return;
             }
-            if (modalOpenRef.current || stageModeRef.current === 'cutscene') {
+            if (
+              modalOpenRef.current ||
+              stageModeRef.current === 'cutscene' ||
+              hasFreshExternalDialog()
+            ) {
               queuedPostMinigameClueRef.current = pendingClue;
               return;
             }
@@ -1648,6 +1684,7 @@ export function MidnightTrainGame({
     [
       enterTrainOtherworld,
       finalizeInspectedClue,
+      hasFreshExternalDialog,
       muted,
       pushToast,
       startClueCutscene,
@@ -1661,6 +1698,7 @@ export function MidnightTrainGame({
       phase !== 'playing' ||
       stageMode !== 'explore' ||
       modalOpenRef.current ||
+      hasFreshExternalDialog() ||
       !queuedPostMinigameClueRef.current
     ) {
       return;
@@ -1680,6 +1718,7 @@ export function MidnightTrainGame({
     activeMinigame,
     activeDeathId,
     mobileMenuOpen,
+    hasFreshExternalDialog,
     startClueCutscene,
   ]);
 
@@ -1967,36 +2006,25 @@ export function MidnightTrainGame({
     activeDeathId,
   ]);
 
-  const hasCachedExternalDialog = useCallback(() => {
-    const root = rootRef.current;
-    const dialogs = getCachedVisibleDialogs(true);
-    for (let i = 0; i < dialogs.length; i += 1) {
-      const dialog = dialogs[i];
-      if (root && root.contains(dialog)) continue;
-      return true;
-    }
-    return false;
-  }, []);
-
-  const hasFreshExternalDialog = useCallback(() => {
-    const root = rootRef.current;
-    const dialogs = getFreshVisibleDialogs(true);
-    for (let i = 0; i < dialogs.length; i += 1) {
-      const dialog = dialogs[i];
-      if (root && root.contains(dialog)) continue;
-      return true;
-    }
-    return false;
-  }, []);
-
   useEffect(() => {
     return subscribeVisibleDialogs(() => {
       if (hasCachedExternalDialog()) {
         liveRef.current.keyLeft = false;
         liveRef.current.keyRight = false;
+        return;
+      }
+      if (
+        phaseRef.current === 'playing' &&
+        stageModeRef.current === 'explore' &&
+        !modalOpenRef.current &&
+        queuedPostMinigameClueRef.current
+      ) {
+        const queued = queuedPostMinigameClueRef.current;
+        queuedPostMinigameClueRef.current = null;
+        startClueCutscene(queued, true);
       }
     });
-  }, [hasCachedExternalDialog]);
+  }, [hasCachedExternalDialog, startClueCutscene]);
 
   // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / Tab / H / L / Esc) ----
   useEffect(() => {
@@ -2765,7 +2793,14 @@ export function MidnightTrainGame({
 
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     toolsMenuRef.current?.removeAttribute('open');
-    if (modalOpenRef.current || liveRef.current.dawnAnimating) return;
+    if (
+      modalOpenRef.current ||
+      liveRef.current.dawnAnimating ||
+      dawnTimerRef.current !== null ||
+      throttleBeatTimerRef.current !== null
+    ) {
+      return;
+    }
     blurFocusedHudControl();
 
     if (stageModeRef.current === 'cutscene') {
@@ -4240,6 +4275,7 @@ export function MidnightTrainGame({
       </main>
 
       {/* MOBILE / COMPACT FULLSCREEN FLOATING HUD + TOP-RIGHT ≡ 更多 MENU */}
+      {!activeDeathId && (
       <div className="hidden max-md:block [@media(max-height:540px)]:block">
         {/* Top-Left Minimal Floating Pill: Compact Exit + Carriage Badge */}
         <div className="fixed top-[max(0.375rem,var(--safe-top))] left-[max(0.375rem,var(--safe-left))] z-30 flex max-w-[calc(100%-92px)] items-center gap-1">
@@ -4546,7 +4582,15 @@ export function MidnightTrainGame({
         )}
 
         {/* Bottom Floating Minimal Controls */}
-        {stageMode === 'cutscene' ? (
+        {!activeMinigame &&
+          !showManual &&
+          !showArchive &&
+          !showBacklog &&
+          !loungeOpen &&
+          !finaleChoiceOpen &&
+          !exitConfirmOpen &&
+          !activeDeathId &&
+          (stageMode === 'cutscene' ? (
           bubbleMode ? (
             <div className="fixed right-[max(0.5rem,var(--safe-right))] bottom-[max(0.5rem,var(--safe-bottom))] z-30 inline-flex items-center gap-1.5 border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)]/95 px-2 py-1 shadow-[3px_3px_0_0_rgba(6,5,12,0.8)] max-md:portrait:hidden">
               <span className="font-mono text-[10px] font-black text-[var(--px-fg)]/80 tabular-nums">
@@ -4686,8 +4730,9 @@ export function MidnightTrainGame({
               )}
             </div>
           </>
-        )}
+        ))}
       </div>
+      )}
 
       {/* SLIM BOTTOM ACTION BAR (Desktop >900px & >540px tall; hidden on mobile/compact fullscreen) */}
       <footer className="px-stage-header z-20 flex shrink-0 items-center justify-between gap-2 border-t-[3px] border-b-0 border-[var(--px-ink)] px-2.5 py-1.5 text-xs sm:px-4 max-md:hidden [@media(max-height:540px)]:hidden">

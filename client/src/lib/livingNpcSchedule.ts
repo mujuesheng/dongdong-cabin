@@ -323,30 +323,29 @@ function readOuterExploreCompletions(): {
 export function readPlayerWorldAchievements(): PlayerWorldAchievements {
   const k404 = safeReadJson('dongdong_anomaly_train_v1') as Record<string, unknown> | null;
   const k404Endings = Array.isArray(k404?.unlockedEndings) ? k404.unlockedEndings : [];
-  const k404Cleared = Boolean(
-    k404?.clearedTrueEnding ||
-      k404Endings.includes('dawn') ||
-      k404Endings.includes('conductor') ||
-      (typeof k404?.runsCleared === 'number' && k404.runsCleared > 0)
-  );
+  const k404Cleared =
+    k404?.clearedTrueEnding === true ||
+    k404Endings.includes('dawn') ||
+    k404Endings.includes('conductor') ||
+    (typeof k404?.runsCleared === 'number' && k404.runsCleared > 0);
   const k404AnomaliesFound = Array.isArray(k404?.discoveredAnomalies)
     ? k404.discoveredAnomalies.length
     : 0;
 
   const lighthouse = safeReadJson('dongdong_lighthouse_mystery_v1') as Record<string, unknown> | null;
-  const lighthouseCleared = Boolean(
-    lighthouse?.cleared || (typeof lighthouse?.clearCount === 'number' && lighthouse.clearCount > 0)
-  );
+  const lighthouseCleared =
+    lighthouse?.cleared === true ||
+    (typeof lighthouse?.clearCount === 'number' && lighthouse.clearCount > 0);
 
   const snowstorm = safeReadJson('dongdong_snowstorm_manor_v1') as Record<string, unknown> | null;
-  const snowstormCleared = Boolean(
-    snowstorm?.cleared || (typeof snowstorm?.clearCount === 'number' && snowstorm.clearCount > 0)
-  );
+  const snowstormCleared =
+    snowstorm?.cleared === true ||
+    (typeof snowstorm?.clearCount === 'number' && snowstorm.clearCount > 0);
 
   const ghostShip = safeReadJson('dongdong_ghost_ship_v1') as Record<string, unknown> | null;
-  const ghostShipCleared = Boolean(
-    ghostShip?.cleared || (typeof ghostShip?.clearCount === 'number' && ghostShip.clearCount > 0)
-  );
+  const ghostShipCleared =
+    ghostShip?.cleared === true ||
+    (typeof ghostShip?.clearCount === 'number' && ghostShip.clearCount > 0);
 
   const dungeonRaw = safeReadJson('dongdong_dungeon_clear_records_v1');
   const dungeonList = Array.isArray(dungeonRaw) ? dungeonRaw : [];

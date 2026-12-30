@@ -20080,7 +20080,7 @@ export function HollowDungeonGame({
                 const spellRejected = soulRejectPulse?.kind === 'spell';
                 const healRejected = soulRejectPulse?.kind === 'heal';
                 return (
-                  <div className="flex flex-col gap-0.5 font-mono text-[10.5px] font-black leading-none [@media(max-height:480px)]:text-[9px]">
+                  <div className="flex flex-col gap-0.5 font-mono text-[10.5px] font-black leading-none [@media(max-height:480px)]:text-[10px]">
                     <span
                       title={`灵魂冲击波：按 ${getActionShortLabel(keybinds, 'spell')} 消耗 25 灵魂`}
                       className={`inline-flex items-center justify-between gap-1.5 rounded-[2px] border px-1.5 py-0.5 transition-colors [@media(max-height:480px)]:px-1 [@media(max-height:480px)]:py-0 ${
@@ -20254,7 +20254,7 @@ export function HollowDungeonGame({
                       >
                         <PixelUiIcon name={synDef.icon} size={10} />
                         <span>{syn.meta.shortName}</span>
-                        <span className="font-mono text-[9.5px] opacity-90">
+                        <span className="font-mono text-[10px] opacity-90">
                           {cappedCount}/4
                         </span>
                         {isActive && (
@@ -20276,7 +20276,7 @@ export function HollowDungeonGame({
                           : 'border-[#09080f] bg-[#1a1626] text-[#3f3856] shadow-[inset_0_2px_0_rgba(0,0,0,0.5)]'
                       }`}
                     >
-                      <span className="text-[7px] leading-none font-black"></span>
+                      <span className="leading-none font-black"></span>
                     </div>
                   ))}
                   {hud.shields > 0 &&
@@ -20352,7 +20352,7 @@ export function HollowDungeonGame({
                     >
                       <PixelUiIcon name="lock" size={11} />
                       <span>{matchedPreset ? matchedPreset.name : `${hudBind.count}锁`}</span>
-                      <span className="ml-0.5 font-mono text-[9px] text-amber-300">
+                      <span className="ml-0.5 font-mono text-[10px] text-amber-300">
                         ×{hudBind.honeyMult.toFixed(2)}
                       </span>
                     </span>
@@ -20399,7 +20399,7 @@ export function HollowDungeonGame({
                         }
                       : undefined
                   }
-                  className={`flex items-center gap-1 whitespace-nowrap rounded-[2px] border-2 px-1.5 py-0.5 text-[10px] font-black transition-all [@media(max-height:480px)]:shrink-0 [@media(max-height:480px)]:px-1 [@media(max-height:480px)]:py-0 [@media(max-height:480px)]:text-[9.5px] ${
+                  className={`flex items-center gap-1 whitespace-nowrap rounded-[2px] border-2 px-1.5 py-0.5 text-[10px] font-black transition-all [@media(max-height:480px)]:shrink-0 [@media(max-height:480px)]:px-1 [@media(max-height:480px)]:py-0 [@media(max-height:480px)]:text-[10px] ${
                     isTrialRelic
                       ? active
                         ? 'border-amber-300 bg-amber-950/90 text-amber-100'
@@ -20496,7 +20496,7 @@ export function HollowDungeonGame({
                 </div>
 
                 {/* Core Stats Chips */}
-                <div className="mt-1.5 flex flex-wrap items-center gap-1 text-[9.5px] font-black">
+                <div className="mt-1.5 flex flex-wrap items-center gap-1 text-[10px] font-black">
                   <span className="inline-flex items-center gap-1 rounded-[2px] border border-rose-400/45 bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-rose-200">
                     <PixelUiIcon name="sword" size={11} />
                     <span>伤害 {effDmgVal}</span>
@@ -20594,13 +20594,13 @@ export function HollowDungeonGame({
         <div className="px-hud-bar fixed z-20 flex-wrap justify-center gap-1.5 px-2.5 py-1.5 sm:top-[76px] xl:top-[52px] sm:right-2 sm:left-auto sm:translate-x-0 sm:max-w-[calc(100%-1rem)] xl:max-w-[calc(100%-33rem)] [@media(max-height:480px)]:!top-[102px] [@media(max-height:480px)]:!max-w-[calc(100%-1rem)] [@media(max-height:480px)]:!gap-1 [@media(max-height:480px)]:!px-2 [@media(max-height:480px)]:!py-1 max-sm:top-auto max-sm:bottom-[calc(50dvh+28.125vw+48px)] max-sm:left-1/2 max-sm:-translate-x-1/2 max-sm:w-max max-sm:max-w-[calc(100%-1rem)] max-sm:gap-1 max-sm:px-2 max-sm:py-1">
           <div className="flex max-w-full flex-wrap items-center justify-center gap-1.5 text-[10px]">
             <div className="flex flex-col items-center rounded-[2px] border border-emerald-400/50 bg-[var(--px-badge-bg)] px-2 py-0.5 [@media(max-height:480px)]:px-1.5">
-              <span className="text-[11px] font-bold text-emerald-300/90 [@media(max-height:480px)]:text-[9.5px]">实时秒伤 DPS</span>
+              <span className="text-[11px] font-bold text-emerald-300/90 [@media(max-height:480px)]:text-[10px]">实时秒伤 DPS</span>
               <span className="font-mono text-xs font-black text-emerald-200">
                 {dpsStats.dps.toFixed(1)}
               </span>
             </div>
             <div className="flex flex-col items-center rounded-[2px] border border-amber-400/50 bg-[var(--px-badge-bg)] px-2 py-0.5 [@media(max-height:480px)]:px-1.5">
-              <span className="text-[11px] font-bold text-amber-300/90 [@media(max-height:480px)]:text-[9.5px]">最高单次伤害</span>
+              <span className="text-[11px] font-bold text-amber-300/90 [@media(max-height:480px)]:text-[10px]">最高单次伤害</span>
               <span className="font-mono text-xs font-black text-amber-200">
                 {dpsStats.maxHit.toFixed(1)}
               </span>
@@ -22075,6 +22075,8 @@ export function HollowDungeonGame({
                   {pickerSearch && (
                     <button
                       type="button"
+                      aria-label="清空搜索"
+                      title="清空搜索"
                       onClick={() => setPickerSearch('')}
                       className="absolute top-1/2 right-2.5 -translate-y-1/2 text-[var(--px-muted)] hover:text-white"
                     >

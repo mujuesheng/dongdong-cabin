@@ -518,8 +518,8 @@ export function trySaveHoneyMillSave(next: HoneyMillSave): {
   persisted: boolean;
 } {
   const sanitized: HoneyMillSave = {
-    cleared: Boolean(next.cleared),
-    rewardClaimed: Boolean(next.rewardClaimed),
+    cleared: next.cleared === true,
+    rewardClaimed: next.rewardClaimed === true,
     discoveredClues: sanitizeStringSet<string>(next.discoveredClues, VALID_CLUE_IDS),
     collectedTestimonies: sanitizeStringSet<string>(
       next.collectedTestimonies,

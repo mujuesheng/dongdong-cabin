@@ -2163,7 +2163,7 @@ function sanitizeAiReport(
               typeof rec.label === 'string' && rec.label.trim()
                 ? rec.label.trim()
                 : localBaseline.stepResults[idx]?.label ?? `关键步骤 ${idx + 1}`,
-            hit: Boolean(rec.hit),
+            hit: typeof rec.hit === 'boolean' ? rec.hit : (localBaseline.stepResults[idx]?.hit ?? false),
             tip: typeof rec.tip === 'string' ? rec.tip.trim() : '',
           };
         })

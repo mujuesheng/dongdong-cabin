@@ -16,7 +16,7 @@ import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay'
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { StorySpeakerPortrait, resolvePlayerPortraitSpeakerId } from './PixelPortrait';
-import { isElementTopmostDialog } from '../lib/externalDialogTracker';
+import { isElementTopmostDialog, subscribeVisibleDialogs } from '../lib/externalDialogTracker';
 
 export interface FurryLiarsBarModalProps {
   open: boolean;
@@ -528,7 +528,7 @@ function TavernPlayingCard({
         <div className="flex flex-col items-center justify-center opacity-85">
           <PixelUiIcon name="paw" size={size === 'sm' ? 14 : 18} className="[@media(max-height:380px)]:!h-3 [@media(max-height:380px)]:!w-3" />
           {size !== 'sm' && (
-            <span className="text-[10px] [@media(max-height:380px)]:text-[8px] font-bold tracking-widest [@media(max-height:380px)]:tracking-normal text-amber-300/80 uppercase mt-0.5 [@media(max-height:380px)]:mt-0">
+            <span className="text-[10px] font-bold tracking-widest [@media(max-height:380px)]:tracking-normal text-amber-300/80 uppercase mt-0.5 [@media(max-height:380px)]:mt-0">
               LIAR
             </span>
           )}
@@ -598,7 +598,7 @@ function TavernPlayingCard({
     >
       {/* Top-left rank */}
       <div className={`w-full flex items-center justify-between leading-none font-black ${rankStyle.text}`}>
-        <span className={size === 'lg' ? 'text-xs [@media(max-height:480px)]:text-[9px] [[data-px-fullscreen=true]_&]:text-sm' : 'text-[11px] [@media(max-height:480px)]:text-[9px]'}>{rankStyle.corner}</span>
+        <span className={size === 'lg' ? 'text-xs [@media(max-height:480px)]:text-[10px] [[data-px-fullscreen=true]_&]:text-sm' : 'text-[11px] [@media(max-height:480px)]:text-[10px]'}>{rankStyle.corner}</span>
         {showHint && targetRank && (
           <span
             className={`w-2 h-2 [@media(max-height:480px)]:w-1.5 [@media(max-height:480px)]:h-1.5 rounded-full px-keep-circle ${
@@ -618,7 +618,7 @@ function TavernPlayingCard({
         ) : null}
         <span
           className={`font-black tracking-tight leading-none mt-0.5 [@media(max-height:480px)]:mt-0 ${rankStyle.text} ${
-            size === 'lg' ? 'text-[11px] sm:text-xs [@media(max-height:480px)]:text-[9px] [[data-px-fullscreen=true]_&]:text-sm' : 'text-[10px] [@media(max-height:480px)]:text-[9px]'
+            size === 'lg' ? 'text-[11px] sm:text-xs [@media(max-height:480px)]:text-[10px] [[data-px-fullscreen=true]_&]:text-sm' : 'text-[10px]'
           }`}
         >
           {isJoker ? 'JOKER' : card.rank}
@@ -628,16 +628,16 @@ function TavernPlayingCard({
       {/* Bottom status / corner */}
       <div className="w-full flex items-center justify-center">
         {revealStatus === 'bluff' ? (
-          <span className="px-1 py-0.5 [@media(max-height:480px)]:px-0.5 [@media(max-height:480px)]:py-0 [@media(max-height:480px)]:text-[8px] bg-rose-600 text-white text-[10px] font-bold leading-none">
+          <span className="px-1 py-0.5 [@media(max-height:480px)]:px-0.5 [@media(max-height:480px)]:py-0 bg-rose-600 text-white text-[10px] font-bold leading-none">
             × 假牌
           </span>
         ) : revealStatus === 'valid' ? (
-          <span className="px-1 py-0.5 [@media(max-height:480px)]:px-0.5 [@media(max-height:480px)]:py-0 [@media(max-height:480px)]:text-[8px] bg-emerald-600 text-white text-[10px] font-bold leading-none">
+          <span className="px-1 py-0.5 [@media(max-height:480px)]:px-0.5 [@media(max-height:480px)]:py-0 bg-emerald-600 text-white text-[10px] font-bold leading-none">
             ✓ 真牌
           </span>
         ) : size === 'lg' && targetRank ? (
           <span
-            className={`px-1.5 py-0.5 [@media(max-height:480px)]:px-0.5 [@media(max-height:480px)]:py-0 [@media(max-height:480px)]:text-[8px] text-[10px] font-bold leading-none ${
+            className={`px-1.5 py-0.5 [@media(max-height:480px)]:px-0.5 [@media(max-height:480px)]:py-0 text-[10px] font-bold leading-none ${
               isJoker
                 ? 'bg-amber-700 text-amber-50'
                 : isValid
@@ -648,7 +648,7 @@ function TavernPlayingCard({
             {isJoker ? '通配' : isValid ? '目标牌' : '虚牌'}
           </span>
         ) : (
-          <span className={`text-[10px] [@media(max-height:480px)]:text-[8px] font-bold opacity-60 ${rankStyle.text}`}>
+          <span className={`text-[10px] font-bold opacity-60 ${rankStyle.text}`}>
             {rankStyle.corner}
           </span>
         )}
@@ -761,7 +761,7 @@ function RivalSeatPanel({
                 />
                 {seat.eliminated && (
                   <span
-                    className="absolute -bottom-1 -right-1 flex h-3.5 w-3.5 sm:h-4 sm:w-4 items-center justify-center border border-[#281308] bg-rose-700 text-[9px] sm:text-[10px] font-black text-white"
+                    className="absolute -bottom-1 -right-1 flex h-3.5 w-3.5 sm:h-4 sm:w-4 items-center justify-center border border-[#281308] bg-rose-700 text-[10px] font-black text-white"
                     title="已被奶油派淘汰"
                   >
                     ×
@@ -772,14 +772,14 @@ function RivalSeatPanel({
                 {seat.shortName}
               </span>
               {isTurn && !seat.eliminated && (
-                <span className="hidden [@media(min-height:381px)_and_(max-height:480px)]:inline-block shrink-0 px-1 py-[1px] border border-[#2b150a] bg-amber-400 text-[#2b150a] text-[9px] font-black leading-none whitespace-nowrap">
+                <span className="hidden [@media(min-height:381px)_and_(max-height:480px)]:inline-block shrink-0 px-1 py-[1px] border border-[#2b150a] bg-amber-400 text-[#2b150a] text-[10px] font-black leading-none whitespace-nowrap">
                   思考中…
                 </span>
               )}
             </div>
 
             {/* Row 2: Full-Width Compact Stats Strip (inline right-aligned at <=380px) */}
-            <div className="mt-1 [@media(min-height:381px)_and_(max-height:480px)]:mt-0.5 [@media(max-height:380px)]:mt-0 [@media(max-height:380px)]:shrink-0 flex items-center justify-between gap-1 text-[10px] [@media(max-height:380px)]:text-[9.5px] whitespace-nowrap">
+            <div className="mt-1 [@media(min-height:381px)_and_(max-height:480px)]:mt-0.5 [@media(max-height:380px)]:mt-0 [@media(max-height:380px)]:shrink-0 flex items-center justify-between gap-1 text-[10px] whitespace-nowrap">
               <div className="flex items-center gap-1 [@media(max-height:380px)]:gap-0.5 min-w-0">
                 {seat.eliminated ? (
                   <span className="text-rose-300 font-bold whitespace-nowrap">已出局</span>
@@ -1056,8 +1056,14 @@ function TavernParticleLayer({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    const modalEl = canvas.closest<HTMLElement>(
+      '.px-modal, [role="dialog"], [role="alertdialog"], [aria-modal="true"]'
+    );
+    const isOccluded = () => Boolean(modalEl && !isElementTopmostDialog(modalEl));
+
     let rafId = 0;
     let disposed = false;
+    let occluded = isOccluded();
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
       canvas.width = Math.max(320, Math.floor(rect.width));
@@ -1081,7 +1087,7 @@ function TavernParticleLayer({
     let lastTs = performance.now();
     const loop = (now: number) => {
       rafId = 0;
-      if (disposed || document.hidden) return;
+      if (disposed || document.hidden || occluded) return;
 
       const dt = Math.min(0.05, Math.max(0, (now - lastTs) / 1000));
       lastTs = now;
@@ -1152,13 +1158,13 @@ function TavernParticleLayer({
         ctx.restore();
       }
 
-      if (!disposed && !document.hidden) {
+      if (!disposed && !document.hidden && !occluded) {
         rafId = window.requestAnimationFrame(loop);
       }
     };
 
     const startLoop = () => {
-      if (disposed || document.hidden || rafId !== 0) return;
+      if (disposed || document.hidden || occluded || rafId !== 0) return;
       lastTs = performance.now();
       rafId = window.requestAnimationFrame(loop);
     };
@@ -1170,20 +1176,23 @@ function TavernParticleLayer({
       }
     };
 
-    const onVisibilityChange = () => {
-      if (document.hidden) {
+    const syncLoopState = () => {
+      occluded = isOccluded();
+      if (document.hidden || occluded) {
         stopLoop();
       } else {
         startLoop();
       }
     };
 
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    startLoop();
+    document.addEventListener('visibilitychange', syncLoopState);
+    const unsubDialogs = subscribeVisibleDialogs(syncLoopState);
+    syncLoopState();
     return () => {
       disposed = true;
       stopLoop();
-      document.removeEventListener('visibilitychange', onVisibilityChange);
+      document.removeEventListener('visibilitychange', syncLoopState);
+      unsubDialogs();
       window.removeEventListener('resize', resize);
       resizeObserver?.disconnect();
     };
@@ -1385,6 +1394,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
   useEffect(() => {
     if (!open) return;
     const handleKey = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (!isElementTopmostDialog(modalRef.current)) return;
       if (e.key === 'Escape') {
@@ -2447,6 +2457,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
               onClick={handleRequestClose}
               className="px-close [@media(max-height:380px)]:!h-6 [@media(max-height:380px)]:!w-6 [@media(max-height:380px)]:!min-h-0"
               aria-label="关闭酒馆"
+              title="关闭 (Esc)"
             >
               <X className="w-4 h-4 [@media(max-height:380px)]:w-3.5 [@media(max-height:380px)]:h-3.5" />
             </button>
@@ -3030,7 +3041,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                   </div>
 
                   {/* Bottom Live Tavern Narration Strip */}
-                  <div className="relative z-10 shrink-0 w-full bg-[#0a1912] border-2 border-amber-500/40 px-2.5 py-1 [@media(max-height:480px)]:px-1.5 [@media(min-height:381px)_and_(max-height:480px)]:py-0.5 [@media(max-height:380px)]:!py-0 text-center text-[11px] [@media(min-height:381px)_and_(max-height:480px)]:text-[10px] [@media(max-height:380px)]:text-[9.5px] font-semibold leading-snug [@media(max-height:480px)]:leading-tight [@media(max-height:480px)]:truncate text-amber-100">
+                  <div className="relative z-10 shrink-0 w-full bg-[#0a1912] border-2 border-amber-500/40 px-2.5 py-1 [@media(max-height:480px)]:px-1.5 [@media(min-height:381px)_and_(max-height:480px)]:py-0.5 [@media(max-height:380px)]:!py-0 text-center text-[11px] [@media(max-height:480px)]:text-[10px] font-semibold leading-snug [@media(max-height:480px)]:leading-tight [@media(max-height:480px)]:truncate text-amber-100">
                     {tableNotice}
                   </div>
                 </div>
@@ -3145,13 +3156,13 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                             </span>
                           )}
                           {playerMustChallenge ? (
-                            <span className="hidden [@media(max-height:380px)]:inline-flex items-center gap-0.5 text-[9.5px] font-bold text-rose-300 truncate min-w-0">
+                            <span className="hidden [@media(max-height:380px)]:inline-flex items-center gap-0.5 text-[10px] font-bold text-rose-300 truncate min-w-0">
                               <PixelUiIcon name="warning" size={10} />
                               <span className="truncate">请直接抓谎！</span>
                             </span>
                           ) : isPlayerTurn && selectedCards.length > 0 ? (
                             <span
-                              className={`hidden [@media(max-height:380px)]:inline-block text-[9.5px] font-bold truncate min-w-0 ${
+                              className={`hidden [@media(max-height:380px)]:inline-block text-[10px] font-bold truncate min-w-0 ${
                                 selectedPlayIsBluff ? 'text-orange-300' : 'text-emerald-300'
                               }`}
                             >

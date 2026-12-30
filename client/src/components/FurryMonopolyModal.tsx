@@ -1041,7 +1041,6 @@ export function FurryMonopolyModal({
 
   useEffect(() => {
     fastModeRef.current = fastMode;
-    saveMonopolyFastMode(fastMode);
   }, [fastMode]);
 
   // Preserve ongoing Monopoly match across ArcadeHub unmount/remount
@@ -1058,7 +1057,10 @@ export function FurryMonopolyModal({
 
   const toggleFastMode = useCallback(() => {
     soundEngine.playClick();
-    setFastMode((v) => !v);
+    const next = !fastModeRef.current;
+    fastModeRef.current = next;
+    saveMonopolyFastMode(next);
+    setFastMode(next);
   }, []);
 
   const clearAllTimers = useCallback(() => {
@@ -1288,6 +1290,9 @@ export function FurryMonopolyModal({
       suspendedMonopolyState = null;
       setHoneyCoins(getTownHoneyCoins());
       setSaveData(loadMonopolySave());
+      const nextFast = loadMonopolyFastMode();
+      fastModeRef.current = nextFast;
+      setFastMode(nextFast);
       setInspectedTile(null);
       const freshLobby = createLobbyState(characterRef.current, selectedDifficultyRef.current);
       stateRef.current = freshLobby;
@@ -1383,6 +1388,7 @@ export function FurryMonopolyModal({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (!isElementTopmostDialog(modalRef.current)) return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.key === 'Escape') {
         if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (e.repeat) {

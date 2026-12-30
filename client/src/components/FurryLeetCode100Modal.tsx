@@ -429,6 +429,7 @@ export function FurryLeetCode100Modal({
   saveRef.current = save;
   const lastPersistedSaveRef = useRef<LC100SaveData>(save);
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const mobileDrawerRef = useRef<HTMLDivElement | null>(null);
   const backdropDownRef = useRef<boolean>(false);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
   const editorRef = useRef<HTMLTextAreaElement | null>(null);
@@ -1131,8 +1132,11 @@ export function FurryLeetCode100Modal({
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       const ownDialog =
         modalRef.current?.closest<HTMLElement>('[role="dialog"]') ?? modalRef.current;
-      if (!isElementTopmostDialog(ownDialog)) return;
+      const activeOwnedDialog =
+        sidebarOpenMobile && mobileDrawerRef.current ? mobileDrawerRef.current : ownDialog;
+      if (!isElementTopmostDialog(activeOwnedDialog)) return;
       if (e.key !== 'Escape') return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.repeat) return;
       if (typeof document !== 'undefined' && document.fullscreenElement) return;
       const target = e.target as HTMLElement | null;
@@ -1675,6 +1679,7 @@ export function FurryLeetCode100Modal({
                 }}
               >
                 <div
+                  ref={mobileDrawerRef}
                   role="dialog"
                   aria-modal="true"
                   aria-label="热题 100 题单"
@@ -2048,6 +2053,7 @@ export function FurryLeetCode100Modal({
                       <button
                         type="button"
                         onClick={handleResetTemplate}
+                        aria-label="重置为初始函数模板"
                         className="inline-flex items-center gap-1 border border-[#cfc4b0] bg-[#fffdf8] hover:border-[#1e6b52] px-2.5 py-1 text-xs font-medium text-[#2a251f] transition-colors cursor-pointer [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[11px]"
                         title="重置为初始函数模板"
                       >

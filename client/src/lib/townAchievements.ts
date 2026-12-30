@@ -179,10 +179,10 @@ function readHollowSaveSnapshot(): HollowSaveSnapshot {
     const raw = window.localStorage.getItem(HOLLOW_SAVE_STORAGE_KEY);
     if (!raw) return { bossDefeated: false };
     const parsed = JSON.parse(raw) as Partial<HollowSaveSnapshot> | null;
-    if (!parsed || typeof parsed !== 'object') {
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       return { bossDefeated: false };
     }
-    return { bossDefeated: Boolean(parsed.bossDefeated) };
+    return { bossDefeated: parsed.bossDefeated === true };
   } catch {
     return { bossDefeated: false };
   }

@@ -63,6 +63,7 @@ import {
   recordSnowstormManorMinigame,
   recordSnowstormManorTestimony,
   saveSnowstormManorSave,
+  tryRecordSnowstormManorMinigame,
   type ManorHotspotDef,
   type ManorRoomDef,
   type ManorRoomId,
@@ -109,6 +110,7 @@ import {
   resetHorrorChase,
   spawnHorrorChaser,
   stepHorrorChase,
+  stopActiveHorrorChaseVoices,
   type HorrorChaseState,
 } from '../lib/horrorChaseEngine';
 import type { StoryRenderActor } from '../lib/storyTheaterTypes';
@@ -446,7 +448,10 @@ export function SnowstormManorGame({
     if (worldBgmEngine.getStatus().muted !== nextMuted) {
       worldBgmEngine.setMuted(nextMuted);
     }
-    if (!nextMuted && phaseRef.current === 'playing') {
+    if (nextMuted) {
+      horrorAudio.stopAll();
+      stopActiveHorrorChaseVoices();
+    } else if (phaseRef.current === 'playing') {
       bgmPlayerRef.current?.unlock();
       unlockInstanceAmbient();
     }
@@ -564,6 +569,16 @@ export function SnowstormManorGame({
     }
     pendingCaskActionRef.current = null;
     queuedPostCaskActionRef.current = null;
+  }, []);
+
+  const hasCachedExternalDialog = useCallback(() => {
+    const root = rootRef.current;
+    return getCachedVisibleDialogs(true).some((el) => !root || !root.contains(el));
+  }, []);
+
+  const hasFreshExternalDialog = useCallback(() => {
+    const root = rootRef.current;
+    return getFreshVisibleDialogs(true).some((el) => !root || !root.contains(el));
   }, []);
 
   const pushToast = useCallback(
@@ -704,6 +719,10 @@ export function SnowstormManorGame({
         lastGlobalMuted = status.muted;
         mutedRef.current = status.muted;
         setMuted(status.muted);
+        if (status.muted) {
+          horrorAudio.stopAll();
+          stopActiveHorrorChaseVoices();
+        }
       }
       const effectiveMuted = Boolean(mutedRef.current || status.muted || status.externalMuted);
       const scaledAmbientVol = Math.max(0, Math.min(1, status.volume * 0.9));
@@ -719,6 +738,7 @@ export function SnowstormManorGame({
       window.removeEventListener('furrytown:save-slot-changed', onSlotChanged);
       unsubBgm();
       clearTimers();
+      horrorAudio.stopAll();
       resetHorrorChase(liveRef.current.chase, false);
       disposeHorrorChaseAudio();
       bgmPlayerRef.current?.dispose(0.15);
@@ -762,11 +782,12 @@ export function SnowstormManorGame({
 
   const handleExitManor = useCallback(() => {
     clearTimers();
+    horrorAudio.stopAll();
     resetHorrorChase(liveRef.current.chase, false);
     disposeHorrorChaseAudio();
     bgmPlayerRef.current?.stop(0.18);
     stopInstanceAmbient(0.25);
-    if (!muted) horrorAudio.playWoodDoorCreak();
+    if (!muted) soundEngine.playDoorOpen();
     onExit();
   }, [clearTimers, muted, onExit]);
 
@@ -1212,6 +1233,32 @@ export function SnowstormManorGame({
     }, 950);
   }, [onCleared, pushToast]);
 
+  const handleOpenRhymeCipher = useCallback(() => {
+    if (
+      phaseRef.current !== 'playing' ||
+      stageModeRef.current !== 'explore' ||
+      modalOpenRef.current ||
+      finaleTimerRef.current !== null ||
+      liveRef.current.dawnAnimating
+    ) {
+      return;
+    }
+    const s = liveRef.current;
+    if (s.chase.phase === 'emerging' || s.chase.phase === 'chasing') {
+      pushToast('血眼诡异正在追击！先逃向左右房门离开当前场景！', 'info', 2200);
+      return;
+    }
+    cancelCinematicShot(s.cinematicCam);
+    s.walkTargetX = null;
+    s.pendingHotspotId = null;
+    s.pendingExitRoom = null;
+    s.pendingExitFromSide = null;
+    s.pendingMechanism = null;
+    s.playerWalking = false;
+    if (!muted) horrorAudio.playButtonPress();
+    setActiveMinigame('manor_rhyme_cipher');
+  }, [muted, pushToast]);
+
   // ---- Handle Tactile Mini-Game Completion ----
   const handleMinigameComplete = useCallback(
     (gameId: MysteryMinigameId) => {
@@ -1220,6 +1267,64 @@ export function SnowstormManorGame({
       const persistedBefore = loadSnowstormManorSave();
       const wasAlreadyPersisted = persistedBefore.completedMinigames.includes(gameId);
       const prevCompletedGames = completedMinigamesRef.current;
+
+      if (gameId === 'manor_rhyme_cipher') {
+        const firstSolve = !wasAlreadyPersisted && !rhymeCipherSolvedRef.current;
+        const { save: persistedSave, persisted } = tryRecordSnowstormManorMinigame(gameId);
+        if (!persisted) {
+          if (!muted) soundEngine.playHurt();
+          pushToast(
+            '浏览器存储空间不足，童谣密匣进度写入失败，奖励暂未入账，请清理存储空间后重试！',
+            'info',
+            4600
+          );
+          return;
+        }
+        let awardedCoins = 0;
+        if (firstSolve) {
+          const credit = tryAddTownHoneyCoins(30, { skipArcadeMultiplier: true });
+          if (!credit.ok) {
+            const rolledBack = saveSnowstormManorSave(persistedBefore);
+            setSave(rolledBack);
+            setCompletedMinigames(prevCompletedGames);
+            completedMinigamesRef.current = prevCompletedGames;
+            if (!muted) soundEngine.playHurt();
+            pushToast(
+              '钱包存档写入失败，童谣密匣奖励暂未入账，请清理存储空间后重试！',
+              'info',
+              4600
+            );
+            return;
+          }
+          awardedCoins = credit.appliedDelta;
+        }
+        const nextGames = prevCompletedGames.includes(gameId)
+          ? prevCompletedGames
+          : [...prevCompletedGames, gameId];
+        setCompletedMinigames(nextGames);
+        completedMinigamesRef.current = nextGames;
+        setSave(persistedSave);
+        rhymeCipherSolvedRef.current = true;
+        setRhymeCipherSolved(true);
+        if (!muted) {
+          horrorAudio.playLockUnlock();
+        }
+        koiRef.current?.burst(0.5, 0.45, '#fbbf24', { count: 28, speed: 130 });
+        pushToast(
+          firstSolve
+            ?`童谣密匣解锁！+${awardedCoins} 蜜罐币 泛黄手记：「暴雪封桥夜未央，六兽听钟各怀霜；杯残余温莫轻信，风自孤炉暗处藏。」`
+            :'童谣密匣已重温！泛黄手记：「雪夜童谣似在警示庄园各处的反常迹象——留心宴席余温、停摆钟声与冷风来处。」',
+          'unlock',
+          5600
+        );
+        pushBacklogEntry({
+          speaker: '支线密匣',
+          text: '童谣铜牌暗锁解开，获泛黄手记：「暴雪封桥夜未央，六兽听钟各怀霜；杯残余温莫轻信，风自孤炉暗处藏。」',
+          chapter: MANOR_ROOMS[liveRef.current.roomId].name,
+          tag: 'clue',
+        });
+        return;
+      }
 
       // Persist minigame completion
       const nextGames = prevCompletedGames.includes(gameId)
@@ -1248,48 +1353,6 @@ export function SnowstormManorGame({
         koiRef.current?.burst(0.45, 0.42, '#38bdf8', { count: 26, speed: 125 });
         pushToast('104.2 MHz 短波密电破译成功！高能反转触发！','unlock', 3800);
         launchCutscene(RADIO_TWIST_BEATS, 'radio_twist', null);
-        return;
-      }
-
-      if (gameId === 'manor_rhyme_cipher') {
-        const firstSolve = !wasAlreadyPersisted && !rhymeCipherSolvedRef.current;
-        let awardedCoins = 0;
-        if (firstSolve) {
-          const credit = tryAddTownHoneyCoins(30, { skipArcadeMultiplier: true });
-          if (!credit.ok) {
-            const rolledBack = saveSnowstormManorSave(persistedBefore);
-            setSave(rolledBack);
-            setCompletedMinigames(prevCompletedGames);
-            completedMinigamesRef.current = prevCompletedGames;
-            if (!muted) soundEngine.playHurt();
-            pushToast(
-              '钱包存档写入失败，童谣密匣奖励暂未入账，请清理存储空间后重试！',
-              'info',
-              4600
-            );
-            return;
-          }
-          awardedCoins = credit.appliedDelta;
-        }
-        rhymeCipherSolvedRef.current = true;
-        setRhymeCipherSolved(true);
-        if (!muted) {
-          horrorAudio.playLockUnlock();
-        }
-        koiRef.current?.burst(0.5, 0.45, '#fbbf24', { count: 28, speed: 130 });
-        pushToast(
-          firstSolve
-            ?`童谣密匣解锁！+${awardedCoins} 蜜罐币 泛黄手记：「暴雪封桥夜未央，六兽听钟各怀霜；杯残余温莫轻信，风自孤炉暗处藏。」`
-            :'童谣密匣已重温！泛黄手记：「雪夜童谣似在警示庄园各处的反常迹象——留心宴席余温、停摆钟声与冷风来处。」',
-          'unlock',
-          5600
-        );
-        pushBacklogEntry({
-          speaker: '支线密匣',
-          text: '童谣铜牌暗锁解开，获泛黄手记：「暴雪封桥夜未央，六兽听钟各怀霜；杯残余温莫轻信，风自孤炉暗处藏。」',
-          chapter: MANOR_ROOMS[liveRef.current.roomId].name,
-          tag: 'clue',
-        });
         return;
       }
 
@@ -1588,7 +1651,7 @@ export function SnowstormManorGame({
           if (phaseRef.current !== 'playing') {
             return;
           }
-          if (stageModeRef.current === 'cutscene' || modalOpenRef.current) {
+          if (stageModeRef.current === 'cutscene' || modalOpenRef.current || hasFreshExternalDialog()) {
             queuedPostCaskActionRef.current = 'finale';
             return;
           }
@@ -1601,7 +1664,7 @@ export function SnowstormManorGame({
           if (phaseRef.current !== 'playing') {
             return;
           }
-          if (stageModeRef.current === 'cutscene' || modalOpenRef.current) {
+          if (stageModeRef.current === 'cutscene' || modalOpenRef.current || hasFreshExternalDialog()) {
             queuedPostCaskActionRef.current = 'hotspot';
             return;
           }
@@ -1618,15 +1681,16 @@ export function SnowstormManorGame({
         }, 2720);
       }
     },
-    [muted, pushToast, startDawnFinale, startHotspotCutscene]
+    [hasFreshExternalDialog, muted, pushToast, startDawnFinale, startHotspotCutscene]
   );
 
-  // Flush any post-cask reveal action that fired while a modal was temporarily open
-  useEffect(() => {
+  // Flush any post-cask reveal action that fired while a modal or external dialog was temporarily open
+  const flushQueuedPostCaskAction = useCallback((freshCheck = false) => {
     if (
-      phase !== 'playing' ||
-      stageMode !== 'explore' ||
+      phaseRef.current !== 'playing' ||
+      stageModeRef.current !== 'explore' ||
       modalOpenRef.current ||
+      (freshCheck ? hasFreshExternalDialog() : hasCachedExternalDialog()) ||
       !queuedPostCaskActionRef.current
     ) {
       return;
@@ -1645,6 +1709,10 @@ export function SnowstormManorGame({
         startHotspotCutscene(caskHs);
       }
     }
+  }, [hasCachedExternalDialog, hasFreshExternalDialog, startDawnFinale, startHotspotCutscene]);
+
+  useEffect(() => {
+    flushQueuedPostCaskAction(true);
   }, [
     phase,
     stageMode,
@@ -1655,8 +1723,7 @@ export function SnowstormManorGame({
     activeMinigame,
     activeDeathId,
     showWineTrapPrompt,
-    startDawnFinale,
-    startHotspotCutscene,
+    flushQueuedPostCaskAction,
   ]);
 
   // ---- Advance Dialogue Beat ----
@@ -1863,6 +1930,8 @@ export function SnowstormManorGame({
 
   const handleConfirmReturnToLobby = useCallback(() => {
     clearTimers();
+    horrorAudio.stopAll();
+    stopActiveHorrorChaseVoices();
     cancelCinematicShot(liveRef.current.cinematicCam);
     resetHorrorChase(liveRef.current.chase, false);
     liveRef.current.dawnAnimating = false;
@@ -1882,6 +1951,7 @@ export function SnowstormManorGame({
 
   onSaveSlotChangedRef.current = () => {
     handleConfirmReturnToLobby();
+    horrorAudio.stopAll();
     disposeHorrorChaseAudio();
     const freshSave = loadSnowstormManorSave();
     setSave(freshSave);
@@ -1971,24 +2041,16 @@ export function SnowstormManorGame({
     }
   }, [closeHeaderDetails, showNotebook, showBacklog, exitConfirmOpen, mobileMenuOpen, activeMinigame, activeDeathId, showWineTrapPrompt]);
 
-  const hasCachedExternalDialog = useCallback(() => {
-    const root = rootRef.current;
-    return getCachedVisibleDialogs(true).some((el) => !root || !root.contains(el));
-  }, []);
-
-  const hasFreshExternalDialog = useCallback(() => {
-    const root = rootRef.current;
-    return getFreshVisibleDialogs(true).some((el) => !root || !root.contains(el));
-  }, []);
-
   useEffect(() => {
     return subscribeVisibleDialogs(() => {
       if (hasCachedExternalDialog()) {
         liveRef.current.keyLeft = false;
         liveRef.current.keyRight = false;
+      } else {
+        flushQueuedPostCaskAction();
       }
     });
-  }, [hasCachedExternalDialog]);
+  }, [flushQueuedPostCaskAction, hasCachedExternalDialog]);
 
   const blurFocusedHudControl = useCallback((): boolean => {
     const active = document.activeElement as HTMLElement | null;
@@ -2352,6 +2414,9 @@ export function SnowstormManorGame({
       const dt = worldPaused ? 0 : rawDt;
       let chaseDt = 0;
       if (chasePaused) {
+        if (!chaseWasPaused) {
+          stopActiveHorrorChaseVoices();
+        }
         chaseWasPaused = true;
       } else if (chaseWasPaused) {
         chaseWasPaused = false;
@@ -2766,6 +2831,9 @@ export function SnowstormManorGame({
 
     const onVisibilityChange = () => {
       if (document.hidden) {
+        if (!chaseWasPaused) {
+          stopActiveHorrorChaseVoices();
+        }
         chaseWasPaused = true;
         if (rafId !== 0) {
           cancelAnimationFrame(rafId);
@@ -4238,7 +4306,7 @@ export function SnowstormManorGame({
               </div>
             </div>
           ) : stageMode === 'explore' ? (
-            <div className="no-scrollbar flex min-h-0 flex-1 flex-col justify-start overflow-y-auto pb-14">
+            <div className="no-scrollbar flex min-h-0 flex-1 flex-col justify-start overflow-y-auto pb-20">
               <div className="flex flex-col gap-2 border-2 border-sky-400/50 bg-[#0d1220]/94 p-3 [@media(max-height:500px)]:p-2 text-slate-50 shadow-[4px_4px_0_0_rgba(6,5,12,0.82)]">
                 <div className="flex items-center justify-between gap-2">
                   <span className="truncate text-xs font-black text-sky-200">
@@ -4389,7 +4457,7 @@ export function SnowstormManorGame({
                   <span className="hidden sm:inline">← {leftExit.label}</span>
                   <span className="sm:hidden">←</span>
                   {recommendedDoorSide === 'left' && (
-                    <span className="px-plate inline-flex items-center gap-0.5 !py-0 !text-[9px]">
+                    <span className="px-plate inline-flex items-center gap-0.5 !py-0 !text-[10px]">
                       <PixelUiIcon name="star" size={10} />
                       <span>推荐</span>
                     </span>
@@ -4406,7 +4474,7 @@ export function SnowstormManorGame({
                   }`}
                 >
                   {recommendedDoorSide === 'right' && (
-                    <span className="px-plate inline-flex items-center gap-0.5 !py-0 !text-[9px]">
+                    <span className="px-plate inline-flex items-center gap-0.5 !py-0 !text-[10px]">
                       <PixelUiIcon name="star" size={10} />
                       <span>推荐</span>
                     </span>
@@ -4423,10 +4491,7 @@ export function SnowstormManorGame({
               {(roomId === 'hall' || roomId === 'corridor') && (
                 <button
                   type="button"
-                  onClick={() => {
-                    if (!muted) horrorAudio.playButtonPress();
-                    setActiveMinigame('manor_rhyme_cipher');
-                  }}
+                  onClick={handleOpenRhymeCipher}
                   className={`px-btn ${rhymeCipherSolved ? '' : 'px-btn-accent'}`}
                   title="破解雪山童谣四枚雕花铜牌暗锁（支线密匣 +30 蜜罐币）"
                 >
@@ -4498,6 +4563,7 @@ export function SnowstormManorGame({
       </footer>
 
       {/* MOBILE / COMPACT LANDSCAPE FULLSCREEN FLOATING HUD + ≡ 更多 DROPDOWN MENU */}
+      {!activeDeathId && (
       <div className="hidden max-md:block [@media(max-height:540px)]:block">
         {/* Top-Left minimal floating pill: ← 返回 + current act/room badge */}
         <div className="fixed top-[max(0.375rem,var(--safe-top))] left-[max(0.375rem,var(--safe-left))] z-30 flex max-w-[calc(100%-88px)] items-center gap-1">
@@ -4736,7 +4802,13 @@ export function SnowstormManorGame({
         )}
 
         {/* Bottom Floating Minimal Controls (overlaying bottom edge without taking vertical space) */}
-        {stageMode === 'cutscene' ? (
+        {!activeMinigame &&
+          !showNotebook &&
+          !showBacklog &&
+          !exitConfirmOpen &&
+          !showWineTrapPrompt &&
+          !activeDeathId &&
+          (stageMode === 'cutscene' ? (
           bubbleMode ? (
             <div className="fixed right-[max(0.5rem,var(--safe-right))] bottom-[max(0.5rem,var(--safe-bottom))] z-30 inline-flex items-center gap-1.5 border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)]/95 px-2 py-1 shadow-[3px_3px_0_0_rgba(6,5,12,0.8)] max-md:portrait:hidden">
               <span className="font-mono text-[10px] font-black text-[var(--px-fg)]/80 tabular-nums">
@@ -4761,7 +4833,7 @@ export function SnowstormManorGame({
         ) : (
           <>
             {/* Bottom-Left: Compact Floating Walk & Door Exit Pills */}
-            <div className="fixed bottom-[max(0.5rem,var(--safe-bottom))] left-[max(0.5rem,var(--safe-left))] z-30 flex items-center gap-1 [@media(max-height:540px)_and_(orientation:landscape)]:flex-col-reverse [@media(max-height:540px)_and_(orientation:landscape)]:items-start">
+            <div className="fixed bottom-[max(0.5rem,var(--safe-bottom))] left-[max(0.5rem,var(--safe-left))] z-30 flex items-center gap-1 max-sm:portrait:flex-col-reverse max-sm:portrait:items-start [@media(max-height:540px)_and_(orientation:landscape)]:flex-col-reverse [@media(max-height:540px)_and_(orientation:landscape)]:items-start">
               <div className="flex items-center gap-1">
                 <button
                   type="button"
@@ -4849,14 +4921,11 @@ export function SnowstormManorGame({
             </div>
 
             {/* Bottom-Right: Contextual Inspect / Cipher / Mechanism / Jump / Finale CTA */}
-            <div className="fixed right-[max(0.5rem,var(--safe-right))] bottom-[max(0.5rem,var(--safe-bottom))] z-30 flex max-w-[min(58%,calc(100%-212px))] flex-wrap items-center justify-end gap-1">
+            <div className="fixed right-[max(0.5rem,var(--safe-right))] bottom-[max(0.5rem,var(--safe-bottom))] z-30 flex max-w-[min(58%,calc(100%-212px))] max-sm:portrait:max-w-[calc(100%-116px)] flex-wrap items-center justify-end gap-1">
               {(roomId === 'hall' || roomId === 'corridor') && (
                 <button
                   type="button"
-                  onClick={() => {
-                    if (!muted) horrorAudio.playButtonPress();
-                    setActiveMinigame('manor_rhyme_cipher');
-                  }}
+                  onClick={handleOpenRhymeCipher}
                   className={`px-btn ${rhymeCipherSolved ? '' : 'px-btn-accent'}`}
                 >
                   <span className="inline-flex items-center gap-1">
@@ -4926,8 +4995,9 @@ export function SnowstormManorGame({
               )}
             </div>
           </>
-        )}
+        ))}
       </div>
+      )}
 
       {renderNotebookModal()}
 

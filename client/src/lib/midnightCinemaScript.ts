@@ -460,8 +460,8 @@ export function trySaveMidnightCinemaSave(next: MidnightCinemaSave): {
   persisted: boolean;
 } {
   const sanitized: MidnightCinemaSave = {
-    cleared: Boolean(next.cleared),
-    rewardClaimed: Boolean(next.rewardClaimed),
+    cleared: next.cleared === true,
+    rewardClaimed: next.rewardClaimed === true,
     discoveredClues: sanitizeStringArray(next.discoveredClues, VALID_CLUE_IDS),
     collectedTestimonies: sanitizeStringArray(next.collectedTestimonies, VALID_TESTIMONY_IDS),
     completedMinigames: sanitizeStringArray(next.completedMinigames, VALID_MINIGAME_IDS),

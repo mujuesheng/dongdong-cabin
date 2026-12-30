@@ -228,7 +228,7 @@ function stopActiveChaseVoices(fadeSec = 0.03): void {
   if (activeChaseVoices.size === 0) return;
   const ctx = chaseAudioCtx;
   const now = ctx && ctx.state !== 'closed' ? ctx.currentTime : 0;
-  const safeFade = Math.max(0.01, fadeSec);
+  const safeFade = Number.isFinite(fadeSec) ? Math.max(0.01, fadeSec) : 0.03;
   const voices = Array.from(activeChaseVoices);
   activeChaseVoices.clear();
   for (const voice of voices) {
@@ -255,6 +255,12 @@ function stopActiveChaseVoices(fadeSec = 0.03): void {
       }
     }
   }
+}
+
+/** Cleanly fades out and stops all active horror-chase SFX voices (roars, heartbeats, slams). */
+export function stopActiveHorrorChaseVoices(fadeSec = 0.03): void {
+  chasePendingResumeFn = null;
+  stopActiveChaseVoices(fadeSec);
 }
 
 function syncChaseMasterGain(vol: number): void {

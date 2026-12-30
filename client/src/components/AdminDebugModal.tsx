@@ -1000,6 +1000,8 @@ export function AdminDebugModal({
                       {weaponSearch && (
                         <button
                           type="button"
+                          aria-label="清空搜索"
+                          title="清空搜索"
                           onClick={() => setWeaponSearch('')}
                           className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer text-[#6B6052] hover:text-[#1F1B16]"
                         >

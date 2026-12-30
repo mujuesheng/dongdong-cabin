@@ -287,8 +287,8 @@ export function trySaveCloudObservatorySave(next: CloudObservatorySave): {
   persisted: boolean;
 } {
   const sanitized: CloudObservatorySave = {
-    cleared: Boolean(next.cleared),
-    rewardClaimed: Boolean(next.rewardClaimed),
+    cleared: next.cleared === true,
+    rewardClaimed: next.rewardClaimed === true,
     discoveredClues: sanitizeIdList(next.discoveredClues, VALID_CLUE_IDS),
     collectedTestimonies: sanitizeIdList(next.collectedTestimonies, VALID_TESTIMONY_IDS),
     completedMinigames: sanitizeIdList(next.completedMinigames, VALID_MINIGAME_IDS),

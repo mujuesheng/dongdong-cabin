@@ -2632,6 +2632,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
       const inInput = isEditable(target) || isEditable(active);
 
       if (e.key === 'Escape') {
+        if (e.altKey || e.ctrlKey || e.metaKey) return;
         if (e.repeat) return;
         if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (inInput) {

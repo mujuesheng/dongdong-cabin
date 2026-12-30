@@ -269,6 +269,12 @@ export function recordHorrorDeath(id: HorrorDeathId): { deaths: HorrorDeathId[];
 // Procedural Zero-Latency 16+ Horror SFX Synthesizer (100% Local WebAudio)
 // ============================================================================
 
+interface ActiveHorrorVoice {
+  sources: AudioScheduledSourceNode[];
+  gain: GainNode;
+  release?: () => void;
+}
+
 class HorrorAudioEngine {
   private static readonly MAX_VOICES = 14;
   private static readonly ACTION_THROTTLE_MS = 35;
@@ -279,6 +285,7 @@ class HorrorAudioEngine {
   private whiteNoiseBuffer: AudioBuffer | null = null;
   private brownNoiseBuffer: AudioBuffer | null = null;
   private activeVoices = 0;
+  private activeTrackedVoices = new Set<ActiveHorrorVoice>();
   private voiceReleaseTimers = new Set<number>();
   private lastActionAt = new Map<string, number>();
   private hiddenSuspendedCtx = false;
@@ -510,11 +517,53 @@ class HorrorAudioEngine {
     this.voiceReleaseTimers.clear();
   }
 
+  /** Cleanly fades out and stops all currently scheduled horror SFX voices. */
+  public stopAll(fadeSec = 0.03): void {
+    this.pendingResumeFns.length = 0;
+    if (this.activeTrackedVoices.size === 0) return;
+    const ctx = this.ctx;
+    const hasLiveCtx = Boolean(ctx && ctx.state !== 'closed');
+    const now = hasLiveCtx && ctx ? ctx.currentTime : 0;
+    const safeFade = Number.isFinite(fadeSec) ? Math.max(0, fadeSec) : 0.03;
+    const voices = Array.from(this.activeTrackedVoices);
+    this.activeTrackedVoices.clear();
+    for (const voice of voices) {
+      try {
+        if (hasLiveCtx) {
+          const param = voice.gain.gain;
+          const current = Math.max(0.0001, Number.isFinite(param.value) ? param.value : 0.0001);
+          param.cancelScheduledValues(now);
+          if (safeFade <= 0) {
+            param.setValueAtTime(0.0001, now);
+          } else {
+            param.setValueAtTime(current, now);
+            param.linearRampToValueAtTime(0.0001, now + safeFade);
+          }
+        }
+      } catch {
+        // Ignore gain fade errors
+      }
+      for (const src of voice.sources) {
+        try {
+          if (hasLiveCtx && safeFade > 0) {
+            src.stop(now + safeFade + 0.005);
+          } else {
+            src.stop();
+          }
+        } catch {
+          // Already stopped
+        }
+      }
+      voice.release?.();
+    }
+  }
+
   /** Releases listeners, master bus, and closes the horror theater AudioContext. */
   public dispose(): void {
     this.disposeGen += 1;
     this.pendingResumeFns.length = 0;
     this.resumePromiseActive = false;
+    this.stopAll(0);
     this.clearVoiceReleaseTimers();
     this.activeVoices = 0;
     this.lastActionAt.clear();
@@ -630,9 +679,13 @@ class HorrorAudioEngine {
   private disconnectOnEnded(
     source: AudioScheduledSourceNode,
     nodes: AudioNode[],
-    onRelease?: () => void
+    onRelease?: () => void,
+    trackedVoice?: ActiveHorrorVoice
   ): void {
     source.onended = () => {
+      if (trackedVoice) {
+        this.activeTrackedVoices.delete(trackedVoice);
+      }
       onRelease?.();
       for (const node of nodes) {
         try {
@@ -670,9 +723,11 @@ class HorrorAudioEngine {
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
         osc.connect(gain);
         gain.connect(dest);
-        this.disconnectOnEnded(osc, [osc, gain], release);
+        const voice: ActiveHorrorVoice = { sources: [osc], gain, release };
+        this.disconnectOnEnded(osc, [osc, gain], release, voice);
         osc.start(now);
         osc.stop(now + 0.07);
+        this.activeTrackedVoices.add(voice);
       } catch {
         release();
         // Guard against WebAudio InvalidStateError
@@ -707,9 +762,11 @@ class HorrorAudioEngine {
         src.connect(hp);
         hp.connect(gain);
         gain.connect(dest);
-        this.disconnectOnEnded(src, [src, hp, gain], release);
+        const voice: ActiveHorrorVoice = { sources: [src], gain, release };
+        this.disconnectOnEnded(src, [src, hp, gain], release, voice);
         src.start(now, Math.random() * 1.4);
         src.stop(now + dur + 0.02);
+        this.activeTrackedVoices.add(voice);
       } catch {
         release();
         // Guard against WebAudio InvalidStateError
@@ -743,9 +800,11 @@ class HorrorAudioEngine {
             gain.gain.exponentialRampToValueAtTime(0.001, now + decay);
             osc.connect(gain);
             gain.connect(dest);
-            this.disconnectOnEnded(osc, [osc, gain], release);
+            const voice: ActiveHorrorVoice = { sources: [osc], gain, release };
+            this.disconnectOnEnded(osc, [osc, gain], release, voice);
             osc.start(now);
             osc.stop(now + decay + 0.02);
+            this.activeTrackedVoices.add(voice);
           } catch {
             release();
           }
@@ -783,9 +842,11 @@ class HorrorAudioEngine {
             gain.gain.exponentialRampToValueAtTime(0.001, now + decay);
             osc.connect(gain);
             gain.connect(dest);
-            this.disconnectOnEnded(osc, [osc, gain], release);
+            const voice: ActiveHorrorVoice = { sources: [osc], gain, release };
+            this.disconnectOnEnded(osc, [osc, gain], release, voice);
             osc.start(now);
             osc.stop(now + decay + 0.03);
+            this.activeTrackedVoices.add(voice);
           } catch {
             release();
           }
@@ -827,9 +888,11 @@ class HorrorAudioEngine {
             gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.075);
             osc.connect(gain);
             gain.connect(dest);
-            this.disconnectOnEnded(osc, [osc, gain], release);
+            const voice: ActiveHorrorVoice = { sources: [osc], gain, release };
+            this.disconnectOnEnded(osc, [osc, gain], release, voice);
             osc.start(now + offset);
             osc.stop(now + offset + 0.085);
+            this.activeTrackedVoices.add(voice);
           } catch {
             release();
           }
@@ -871,9 +934,11 @@ class HorrorAudioEngine {
             tickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
             tick.connect(tickGain);
             tickGain.connect(dest);
-            this.disconnectOnEnded(tick, [tick, tickGain], tickRelease);
+            const tickVoice: ActiveHorrorVoice = { sources: [tick], gain: tickGain, release: tickRelease };
+            this.disconnectOnEnded(tick, [tick, tickGain], tickRelease, tickVoice);
             tick.start(now);
             tick.stop(now + 0.05);
+            this.activeTrackedVoices.add(tickVoice);
           } catch {
             tickRelease();
           }
@@ -897,9 +962,11 @@ class HorrorAudioEngine {
             clunk.connect(lp);
             lp.connect(clunkGain);
             clunkGain.connect(dest);
-            this.disconnectOnEnded(clunk, [clunk, lp, clunkGain], clunkRelease);
+            const clunkVoice: ActiveHorrorVoice = { sources: [clunk], gain: clunkGain, release: clunkRelease };
+            this.disconnectOnEnded(clunk, [clunk, lp, clunkGain], clunkRelease, clunkVoice);
             clunk.start(now + 0.14);
             clunk.stop(now + 0.38);
+            this.activeTrackedVoices.add(clunkVoice);
           } catch {
             clunkRelease();
           }
@@ -946,9 +1013,11 @@ class HorrorAudioEngine {
             noise.connect(lp);
             lp.connect(gain);
             gain.connect(dest);
-            this.disconnectOnEnded(noise, [noise, lp, gain], noiseRelease);
+            const noiseVoice: ActiveHorrorVoice = { sources: [noise], gain, release: noiseRelease };
+            this.disconnectOnEnded(noise, [noise, lp, gain], noiseRelease, noiseVoice);
             noise.start(now, Math.random() * 1.5);
             noise.stop(now + dur + 0.02);
+            this.activeTrackedVoices.add(noiseVoice);
           } catch {
             noiseRelease();
           }
@@ -968,9 +1037,11 @@ class HorrorAudioEngine {
             subGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
             sub.connect(subGain);
             subGain.connect(dest);
-            this.disconnectOnEnded(sub, [sub, subGain], subRelease);
+            const subVoice: ActiveHorrorVoice = { sources: [sub], gain: subGain, release: subRelease };
+            this.disconnectOnEnded(sub, [sub, subGain], subRelease, subVoice);
             sub.start(now);
             sub.stop(now + dur + 0.05);
+            this.activeTrackedVoices.add(subVoice);
           } catch {
             subRelease();
           }
@@ -991,9 +1062,11 @@ class HorrorAudioEngine {
             thudGain.gain.exponentialRampToValueAtTime(0.001, thudTime + 0.22);
             thud.connect(thudGain);
             thudGain.connect(dest);
-            this.disconnectOnEnded(thud, [thud, thudGain], thudRelease);
+            const thudVoice: ActiveHorrorVoice = { sources: [thud], gain: thudGain, release: thudRelease };
+            this.disconnectOnEnded(thud, [thud, thudGain], thudRelease, thudVoice);
             thud.start(thudTime);
             thud.stop(thudTime + 0.24);
+            this.activeTrackedVoices.add(thudVoice);
           } catch {
             thudRelease();
           }
@@ -1036,9 +1109,11 @@ class HorrorAudioEngine {
             gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.075);
             osc.connect(gain);
             gain.connect(dest);
-            this.disconnectOnEnded(osc, [osc, gain], release);
+            const voice: ActiveHorrorVoice = { sources: [osc], gain, release };
+            this.disconnectOnEnded(osc, [osc, gain], release, voice);
             osc.start(t0);
             osc.stop(t0 + 0.08);
+            this.activeTrackedVoices.add(voice);
           } catch {
             release();
           }
@@ -1076,9 +1151,11 @@ class HorrorAudioEngine {
             gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.19);
             osc.connect(gain);
             gain.connect(dest);
-            this.disconnectOnEnded(osc, [osc, gain], release);
+            const voice: ActiveHorrorVoice = { sources: [osc], gain, release };
+            this.disconnectOnEnded(osc, [osc, gain], release, voice);
             osc.start(now + offset);
             osc.stop(now + offset + 0.21);
+            this.activeTrackedVoices.add(voice);
           } catch {
             release();
           }
@@ -1121,12 +1198,14 @@ class HorrorAudioEngine {
         osc2.connect(filter);
         filter.connect(gain);
         gain.connect(dest);
+        const creakVoice: ActiveHorrorVoice = { sources: [osc1, osc2], gain, release };
         this.disconnectOnEnded(osc2, [osc2]);
-        this.disconnectOnEnded(osc1, [osc1, osc2, filter, gain], release);
+        this.disconnectOnEnded(osc1, [osc1, osc2, filter, gain], release, creakVoice);
         osc1.start(now);
         osc2.start(now);
         osc1.stop(now + 0.58);
         osc2.stop(now + 0.58);
+        this.activeTrackedVoices.add(creakVoice);
       } catch {
         release();
         // Guard against WebAudio InvalidStateError
@@ -1158,9 +1237,11 @@ class HorrorAudioEngine {
             gain.gain.exponentialRampToValueAtTime(0.0008, now + 1.4 - idx * 0.18);
             osc.connect(gain);
             gain.connect(dest);
-            this.disconnectOnEnded(osc, [osc, gain], release);
+            const voice: ActiveHorrorVoice = { sources: [osc], gain, release };
+            this.disconnectOnEnded(osc, [osc, gain], release, voice);
             osc.start(now);
             osc.stop(now + 1.45);
+            this.activeTrackedVoices.add(voice);
           } catch {
             release();
           }
@@ -1199,9 +1280,11 @@ class HorrorAudioEngine {
         src.connect(filter);
         filter.connect(gain);
         gain.connect(dest);
-        this.disconnectOnEnded(src, [src, filter, gain], release);
+        const voice: ActiveHorrorVoice = { sources: [src], gain, release };
+        this.disconnectOnEnded(src, [src, filter, gain], release, voice);
         src.start(now, Math.random() * 1.4);
         src.stop(now + dur + 0.02);
+        this.activeTrackedVoices.add(voice);
       } catch {
         release();
         // Guard against WebAudio InvalidStateError
@@ -1237,9 +1320,11 @@ class HorrorAudioEngine {
             osc.connect(lp);
             lp.connect(gain);
             gain.connect(dest);
-            this.disconnectOnEnded(osc, [osc, lp, gain], release);
+            const voice: ActiveHorrorVoice = { sources: [osc], gain, release };
+            this.disconnectOnEnded(osc, [osc, lp, gain], release, voice);
             osc.start(now);
             osc.stop(now + 0.6);
+            this.activeTrackedVoices.add(voice);
           } catch {
             release();
           }
@@ -1279,9 +1364,11 @@ class HorrorAudioEngine {
             humGain.gain.exponentialRampToValueAtTime(0.001, now + 0.84);
             hum.connect(humGain);
             humGain.connect(dest);
-            this.disconnectOnEnded(hum, [hum, humGain], humRelease);
+            const humVoice: ActiveHorrorVoice = { sources: [hum], gain: humGain, release: humRelease };
+            this.disconnectOnEnded(hum, [hum, humGain], humRelease, humVoice);
             hum.start(now);
             hum.stop(now + 0.86);
+            this.activeTrackedVoices.add(humVoice);
           } catch {
             humRelease();
           }
@@ -1301,9 +1388,11 @@ class HorrorAudioEngine {
             beatGain.gain.exponentialRampToValueAtTime(0.001, now + 0.46);
             beat.connect(beatGain);
             beatGain.connect(dest);
-            this.disconnectOnEnded(beat, [beat, beatGain], beatRelease);
+            const beatVoice: ActiveHorrorVoice = { sources: [beat], gain: beatGain, release: beatRelease };
+            this.disconnectOnEnded(beat, [beat, beatGain], beatRelease, beatVoice);
             beat.start(now + 0.22);
             beat.stop(now + 0.48);
+            this.activeTrackedVoices.add(beatVoice);
           } catch {
             beatRelease();
           }
@@ -1323,9 +1412,11 @@ class HorrorAudioEngine {
             boxGain.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
             box.connect(boxGain);
             boxGain.connect(dest);
-            this.disconnectOnEnded(box, [box, boxGain], boxRelease);
+            const boxVoice: ActiveHorrorVoice = { sources: [box], gain: boxGain, release: boxRelease };
+            this.disconnectOnEnded(box, [box, boxGain], boxRelease, boxVoice);
             box.start(now + 0.08);
             box.stop(now + 0.75);
+            this.activeTrackedVoices.add(boxVoice);
           } catch {
             boxRelease();
           }
@@ -1371,9 +1462,11 @@ class HorrorAudioEngine {
             src.connect(bp);
             bp.connect(g);
             g.connect(dest);
-            this.disconnectOnEnded(src, [src, bp, g], release);
+            const crackVoice: ActiveHorrorVoice = { sources: [src], gain: g, release };
+            this.disconnectOnEnded(src, [src, bp, g], release, crackVoice);
             src.start(now + offset, Math.random() * 1.4);
             src.stop(now + offset + dur + 0.015);
+            this.activeTrackedVoices.add(crackVoice);
           } catch {
             release();
           }
@@ -1393,9 +1486,11 @@ class HorrorAudioEngine {
             tg.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
             thud.connect(tg);
             tg.connect(dest);
-            this.disconnectOnEnded(thud, [thud, tg], thudRelease);
+            const thudVoice: ActiveHorrorVoice = { sources: [thud], gain: tg, release: thudRelease };
+            this.disconnectOnEnded(thud, [thud, tg], thudRelease, thudVoice);
             thud.start(now + 0.08);
             thud.stop(now + 0.48);
+            this.activeTrackedVoices.add(thudVoice);
           } catch {
             thudRelease();
           }
@@ -1450,9 +1545,11 @@ class HorrorAudioEngine {
             subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.56);
             sub.connect(subGain);
             subGain.connect(dest);
-            this.disconnectOnEnded(sub, [sub, subGain], subRelease);
+            const subVoice: ActiveHorrorVoice = { sources: [sub], gain: subGain, release: subRelease };
+            this.disconnectOnEnded(sub, [sub, subGain], subRelease, subVoice);
             sub.start(now);
             sub.stop(now + 0.58);
+            this.activeTrackedVoices.add(subVoice);
           } catch {
             subRelease();
           }
@@ -1484,7 +1581,9 @@ class HorrorAudioEngine {
             osc.connect(bp);
             bp.connect(gain);
             gain.connect(shaper);
+            const shriekVoice: ActiveHorrorVoice = { sources: [osc], gain, release };
             osc.onended = () => {
+              this.activeTrackedVoices.delete(shriekVoice);
               release();
               for (const node of [osc, bp, gain]) {
                 try {
@@ -1506,6 +1605,7 @@ class HorrorAudioEngine {
             };
             osc.start(now);
             osc.stop(now + 1.0);
+            this.activeTrackedVoices.add(shriekVoice);
           } catch {
             release();
             remainingShriekVoices -= 1;
@@ -1542,9 +1642,11 @@ class HorrorAudioEngine {
             noise.connect(hp);
             hp.connect(ng);
             ng.connect(dest);
-            this.disconnectOnEnded(noise, [noise, hp, ng], noiseRelease);
+            const noiseVoice: ActiveHorrorVoice = { sources: [noise], gain: ng, release: noiseRelease };
+            this.disconnectOnEnded(noise, [noise, hp, ng], noiseRelease, noiseVoice);
             noise.start(now, Math.random() * 1.2);
             noise.stop(now + dur + 0.02);
+            this.activeTrackedVoices.add(noiseVoice);
           } catch {
             noiseRelease();
           }

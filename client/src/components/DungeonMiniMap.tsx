@@ -1000,7 +1000,7 @@ export function DungeonMiniMap({
   const explorationBadge = (
     <span
       title={`本层房间探索进度：${exploredCount}/${totalRooms}（${exploredPct}%）`}
-      className={`inline-flex shrink-0 items-center gap-0.5 border px-1 py-0.5 font-mono text-[8.5px] font-black leading-none tabular-nums ${
+      className={`inline-flex shrink-0 items-center gap-0.5 border px-1 py-0.5 font-mono text-[10px] font-black leading-none tabular-nums ${
         isFloorFullyExplored
           ? 'border-emerald-400/80 bg-emerald-950/90 text-emerald-200'
           : 'border-[var(--px-card-border)] bg-[var(--px-badge-bg)] text-sky-200'
@@ -1244,23 +1244,25 @@ export function DungeonMiniMap({
         <div className="flex shrink-0 items-center gap-0.5">
           <button
             type="button"
+            aria-label={collapsed ? '展开小地图' : '折叠小地图（放大按键时可收起防遮挡）'}
             title={collapsed ? '展开小地图' : '折叠小地图（放大按键时可收起防遮挡）'}
             onClick={() => {
               soundEngine.playClick();
               setCollapsed((prev) => !prev);
             }}
-            className="flex items-center justify-center border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-1 py-0.5 text-[9px] font-bold text-[var(--px-muted)] hover:border-sky-400 hover:text-[var(--px-fg)]"
+            className="flex items-center justify-center border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-1 py-0.5 text-[10px] font-bold text-[var(--px-muted)] hover:border-sky-400 hover:text-[var(--px-fg)]"
           >
             {collapsed ? <ChevronDown className="h-2.5 w-2.5" /> : <ChevronUp className="h-2.5 w-2.5" />}
           </button>
           <button
             type="button"
+            aria-label={touchOpaque ? '恢复默认半透明（不挡视线）' : '锁定不透明显示'}
             title={touchOpaque ? '恢复默认半透明（不挡视线）' : '锁定不透明显示'}
             onClick={() => {
               soundEngine.playClick();
               setTouchOpaque((prev) => !prev);
             }}
-            className={`flex items-center justify-center border px-1 py-0.5 text-[9px] font-bold transition-colors motion-reduce:transition-none ${
+            className={`flex items-center justify-center border px-1 py-0.5 text-[10px] font-bold transition-colors motion-reduce:transition-none ${
               touchOpaque
                 ? 'border-sky-400/90 bg-sky-500/25 text-sky-100'
                 : 'border-[var(--px-card-border)] bg-[var(--px-badge-bg)] text-[var(--px-muted)] hover:border-sky-400 hover:text-[var(--px-fg)]'
@@ -1270,12 +1272,13 @@ export function DungeonMiniMap({
           </button>
           <button
             type="button"
+            aria-label="放大本层地图与完整图例 (M)"
             title="放大本层地图与完整图例 (M)"
             onClick={() => {
               soundEngine.playClick();
               onToggleExpand();
             }}
-            className="flex shrink-0 items-center gap-0.5 border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-1 py-0.5 font-mono text-[8.5px] font-bold text-[var(--px-fg)] hover:border-sky-400 hover:text-white"
+            className="flex shrink-0 items-center gap-0.5 border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-1 py-0.5 font-mono text-[10px] font-bold text-[var(--px-fg)] hover:border-sky-400 hover:text-white"
           >
             <Maximize2 className="h-2.5 w-2.5" />
             <span className="hidden md:inline [@media(pointer:coarse)]:!hidden">M</span>
@@ -1301,7 +1304,7 @@ export function DungeonMiniMap({
           </div>
 
           {/* Compact Inline Legend Pill / Live Hover Tooltip (zero viewport clutter) */}
-          <div className="mt-1 hidden h-3.5 items-center justify-between gap-1 text-[8px] font-bold sm:flex [@media(max-height:480px)]:hidden">
+          <div className="mt-1 hidden h-3.5 items-center justify-between gap-1 text-[10px] font-bold sm:flex [@media(max-height:480px)]:hidden">
             {hoveredInfo ? (
               <div className="flex min-w-0 flex-1 items-center justify-between gap-1 border border-[var(--px-card-border)] bg-[var(--px-card-bg)] px-1 py-0.5 leading-none">
                 <span className="flex min-w-0 items-center gap-1 truncate">

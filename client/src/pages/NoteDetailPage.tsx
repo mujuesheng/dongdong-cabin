@@ -667,7 +667,7 @@ export function NoteDetailPage() {
           </Link>
           <Link
             to="/"
-            className="inline-flex items-center gap-1.5 rounded-xl border-2 border-amber-950 bg-amber-300 px-4 py-2 text-sm font-bold text-amber-950 shadow-[2px_2px_0_0_#451a03] transition-all hover:-translate-y-0.5 hover:bg-amber-200 dark:border-amber-300/80 dark:bg-amber-400"
+            className="inline-flex items-center gap-1.5 rounded-xl border-2 border-amber-950 bg-amber-300 px-4 py-2 text-sm font-bold text-amber-950 shadow-[2px_2px_0_0_#451a03] transition-all hover:-translate-y-0.5 hover:bg-amber-200 dark:border-amber-300/80 dark:bg-amber-400 dark:hover:bg-amber-300"
           >
             <Home className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>返回东东小屋</span>

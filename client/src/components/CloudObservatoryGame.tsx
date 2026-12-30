@@ -2172,6 +2172,8 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
             </div>
             <button
               type="button"
+              aria-label="关闭调查卷宗"
+              title="关闭调查卷宗"
               onClick={() => setShowNotebook(false)}
               className="px-btn !min-h-[28px] !px-2 !py-1 !text-xs"
             >
@@ -2750,6 +2752,8 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
           </button>
           <button
             type="button"
+            aria-label="打开调查卷宗"
+            title="打开调查卷宗"
             onClick={() => setShowNotebook(true)}
             className="px-btn !min-h-[28px] !px-2 !py-0.5 !text-[10px]"
           >
@@ -3140,6 +3144,8 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
               <span className="text-xs font-black text-amber-200">天文馆快捷操作</span>
               <button
                 type="button"
+                aria-label="关闭快捷菜单"
+                title="关闭快捷菜单"
                 onClick={() => setMobileMenuOpen(false)}
                 className="px-btn !min-h-[26px] !px-2 !py-0.5"
               >

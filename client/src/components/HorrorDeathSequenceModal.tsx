@@ -1252,8 +1252,6 @@ export function HorrorDeathSequenceModal({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const stageWrapRef = useRef<HTMLDivElement | null>(null);
   const lastRecordedRef = useRef<HorrorDeathId | null>(null);
-  const strikeTimerRef = useRef<number | null>(null);
-  const revealTimerRef = useRef<number | null>(null);
   const skippedRef = useRef<boolean>(false);
 
   const [codexCount, setCodexCount] = useState<number>(() => readSeenHorrorDeaths().length);
@@ -1319,14 +1317,6 @@ export function HorrorDeathSequenceModal({
   const revealDeathCardNow = useCallback(
     (completeEpitaph = false) => {
       skippedRef.current = true;
-      if (strikeTimerRef.current !== null) {
-        window.clearTimeout(strikeTimerRef.current);
-        strikeTimerRef.current = null;
-      }
-      if (revealTimerRef.current !== null) {
-        window.clearTimeout(revealTimerRef.current);
-        revealTimerRef.current = null;
-      }
       if (stageWrapRef.current) {
         stageWrapRef.current.style.transform = 'translate3d(0px, 0px, 0)';
       }
@@ -1345,14 +1335,6 @@ export function HorrorDeathSequenceModal({
       setShowDeathCard(false);
       setTypedEpitaphLen(0);
       setIsNewCodex(false);
-      if (strikeTimerRef.current !== null) {
-        window.clearTimeout(strikeTimerRef.current);
-        strikeTimerRef.current = null;
-      }
-      if (revealTimerRef.current !== null) {
-        window.clearTimeout(revealTimerRef.current);
-        revealTimerRef.current = null;
-      }
       if (stageWrapRef.current) {
         stageWrapRef.current.style.transform = 'translate3d(0px, 0px, 0)';
       }
@@ -1371,37 +1353,6 @@ export function HorrorDeathSequenceModal({
 
     setShowDeathCard(false);
     setTypedEpitaphLen(0);
-    strikeTimerRef.current = window.setTimeout(() => {
-      strikeTimerRef.current = null;
-      if (!mutedRef.current) {
-        const kind = HORROR_DEATH_DEFS[deathId]?.visualKind;
-        if (kind === 'poison_shatter') {
-          horrorAudio.playGlassChime();
-        } else if (kind === 'gear_teeth' || kind === 'chimney_blade' || kind === 'seat44_conductor') {
-          horrorAudio.playMetalClank();
-        } else if (kind === 'abyssal_chains' || kind === 'sea_hatch_flood') {
-          horrorAudio.playMetalGateLift(0.9);
-        }
-        horrorAudio.playBoneSnap();
-        horrorAudio.playStaticBurst(0.24);
-      }
-    }, 650);
-
-    revealTimerRef.current = window.setTimeout(() => {
-      revealTimerRef.current = null;
-      setShowDeathCard(true);
-    }, 1750);
-
-    return () => {
-      if (strikeTimerRef.current !== null) {
-        window.clearTimeout(strikeTimerRef.current);
-        strikeTimerRef.current = null;
-      }
-      if (revealTimerRef.current !== null) {
-        window.clearTimeout(revealTimerRef.current);
-        revealTimerRef.current = null;
-      }
-    };
   }, [deathId]);
 
   // Crisp epitaph typewriter reveal (respects reducedMotion & gameSettings.typewriterSpeed)
@@ -1442,35 +1393,41 @@ export function HorrorDeathSequenceModal({
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+    if (!ctx) {
+      setShowDeathCard(true);
+      return;
+    }
 
     let rafId = 0;
     let disposed = false;
-    const startMs = performance.now();
-    let lastMs = startMs;
+    let lastMs = performance.now();
+    let elapsedSec = 0;
     const EXEC_T = 0.65;
     const BUILDUP_T = 0.14;
+    const REVEAL_T = 1.75;
     const STAGE_CX = STAGE_W / 2;
     const STAGE_FLOOR_Y = 220;
 
     const fxMgr = new PixelFxManager(8);
     let buildupFired = false;
     let strikeFired = false;
+    let revealFired = false;
 
     const SETTLED_T = EXEC_T + 0.72;
     const renderFrame = (nowMs: number) => {
       rafId = 0;
       if (disposed || document.hidden) return;
-      const skipped = skippedRef.current;
-      const rawT = (nowMs - startMs) / 1000;
-      const t = skipped ? Math.max(rawT, SETTLED_T) : rawT;
       const dt = Math.min(0.05, Math.max(0, (nowMs - lastMs) / 1000));
       lastMs = nowMs;
+      elapsedSec += dt;
+      const skipped = skippedRef.current;
+      const t = skipped ? Math.max(elapsedSec, SETTLED_T) : elapsedSec;
       ctx.imageSmoothingEnabled = false;
 
       if (skipped) {
         buildupFired = true;
         strikeFired = true;
+        revealFired = true;
         if (fxMgr.count > 0) {
           fxMgr.clear();
         }
@@ -1482,6 +1439,22 @@ export function HorrorDeathSequenceModal({
         if (!strikeFired && t >= EXEC_T) {
           strikeFired = true;
           triggerDeathBeatFx(fxMgr, activeDef.visualKind, 'strike', STAGE_CX, STAGE_FLOOR_Y);
+          if (!mutedRef.current) {
+            const kind = activeDef.visualKind;
+            if (kind === 'poison_shatter') {
+              horrorAudio.playGlassChime();
+            } else if (kind === 'gear_teeth' || kind === 'chimney_blade' || kind === 'seat44_conductor') {
+              horrorAudio.playMetalClank();
+            } else if (kind === 'abyssal_chains' || kind === 'sea_hatch_flood') {
+              horrorAudio.playMetalGateLift(0.9);
+            }
+            horrorAudio.playBoneSnap();
+            horrorAudio.playStaticBurst(0.24);
+          }
+        }
+        if (!revealFired && t >= REVEAL_T) {
+          revealFired = true;
+          setShowDeathCard(true);
         }
         if (fxMgr.count > 0) {
           fxMgr.update(dt);
@@ -1495,7 +1468,7 @@ export function HorrorDeathSequenceModal({
 
       if (stageWrapRef.current) {
         if (shakeAmp > 0.25) {
-          const snapTick = Math.floor(nowMs / 36);
+          const snapTick = Math.floor((elapsedSec * 1000) / 36);
           const sx = Math.round((hash01(snapTick * 0.37) * 2 - 1) * shakeAmp);
           const sy = Math.round((hash01(snapTick * 0.73 + 19) * 2 - 1) * shakeAmp);
           stageWrapRef.current.style.transform = `translate3d(${sx}px, ${sy}px, 0)`;

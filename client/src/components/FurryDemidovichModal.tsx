@@ -318,9 +318,9 @@ function loadProgressSave(): DemidovichProgressSave {
         cleanRecords[key] = {
           bestScore: clampScore(rec.bestScore),
           lastScore: clampScore(rec.lastScore),
-          passed: Boolean(rec.passed),
-          rewarded: Boolean(rec.rewarded),
-          ...(rec.sBonusClaimed !== undefined ? { sBonusClaimed: Boolean(rec.sBonusClaimed) } : {}),
+          passed: rec.passed === true,
+          rewarded: rec.rewarded === true,
+          ...(typeof rec.sBonusClaimed === 'boolean' ? { sBonusClaimed: rec.sBonusClaimed } : {}),
           attempts: clampNonNegInt(rec.attempts),
           updatedAt: clampNonNegInt(rec.updatedAt),
         };
@@ -950,22 +950,16 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
         (!isDesktopViewport && sidebarOpen ? sidebarDialogRef.current : null) ??
         ownDialog;
       if (!isElementTopmostDialog(activeOwnedDialog)) return;
-      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-        if (e.repeat || settingsOpen) return;
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key === 'Enter') {
+        if (e.repeat || settingsOpen || (!isDesktopViewport && sidebarOpen)) return;
         e.preventDefault();
         void handleGrade();
         return;
       }
       if (e.key === 'Escape') {
+        if (e.altKey || e.ctrlKey || e.metaKey) return;
         if (e.repeat) return;
         if (typeof document !== 'undefined' && document.fullscreenElement) return;
-        if (settingsOpen) {
-          e.preventDefault();
-          e.stopPropagation();
-          setSettingsOpen(false);
-          soundEngine.playClick();
-          return;
-        }
         const target = e.target as HTMLElement | null;
         const active = document.activeElement as HTMLElement | null;
         const isEditable = (el: HTMLElement | null) =>
@@ -980,6 +974,13 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
           e.preventDefault();
           e.stopPropagation();
           active?.blur();
+          return;
+        }
+        if (settingsOpen) {
+          e.preventDefault();
+          e.stopPropagation();
+          setSettingsOpen(false);
+          soundEngine.playClick();
           return;
         }
         if (sidebarOpen && typeof window !== 'undefined' && window.innerWidth < 1024) {

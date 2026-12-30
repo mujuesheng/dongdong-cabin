@@ -304,14 +304,29 @@ export function recordSnowstormManorTestimony(testimonyId: string): SnowstormMan
   });
 }
 
-export function recordSnowstormManorMinigame(gameId: string): SnowstormManorSave {
+export function tryRecordSnowstormManorMinigame(gameId: string): {
+  save: SnowstormManorSave;
+  persisted: boolean;
+} {
   const cur = loadSnowstormManorSave();
-  if (typeof gameId !== 'string' || !VALID_MANOR_MINIGAME_IDS.has(gameId)) return cur;
-  if (cur.completedMinigames.includes(gameId)) return cur;
-  return saveSnowstormManorSave({
+  if (typeof gameId !== 'string' || !VALID_MANOR_MINIGAME_IDS.has(gameId)) {
+    return { save: cur, persisted: false };
+  }
+  if (cur.completedMinigames.includes(gameId)) {
+    return { save: cur, persisted: true };
+  }
+  const { save: saved, persisted } = trySaveSnowstormManorSave({
     ...cur,
     completedMinigames: [...cur.completedMinigames, gameId],
   });
+  return {
+    save: persisted ? saved : cur,
+    persisted,
+  };
+}
+
+export function recordSnowstormManorMinigame(gameId: string): SnowstormManorSave {
+  return tryRecordSnowstormManorMinigame(gameId).save;
 }
 
 export function recordSnowstormManorClear(): {

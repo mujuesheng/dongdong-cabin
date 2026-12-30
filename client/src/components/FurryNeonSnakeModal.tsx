@@ -1158,6 +1158,7 @@ export function FurryNeonSnakeModal({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (!isElementTopmostDialog(modalRef.current)) return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       const code = e.code;
       if (code === 'Escape' || e.key === 'Escape') {
         if (typeof document !== 'undefined' && document.fullscreenElement) return;
@@ -1181,7 +1182,7 @@ export function FurryNeonSnakeModal({
         return;
       }
 
-      if (e.altKey || e.ctrlKey || e.metaKey || isTypingTarget(e.target)) {
+      if (isTypingTarget(e.target)) {
         return;
       }
 

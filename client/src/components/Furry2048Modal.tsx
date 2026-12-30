@@ -1206,6 +1206,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (!isElementTopmostDialog(modalRef.current)) return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.key === 'Escape') {
         if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (e.repeat) {
@@ -1230,8 +1231,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
         return;
       }
 
-      // Ignore if typing in an input or holding modifier keys
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      // Ignore if typing in an input
       const target = e.target as HTMLElement | null;
       if (
         target &&

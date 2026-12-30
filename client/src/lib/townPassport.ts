@@ -212,7 +212,12 @@ function readHollowBossDefeated(): boolean {
     const raw = window.localStorage.getItem(HOLLOW_SAVE_STORAGE_KEY);
     if (!raw) return false;
     const parsed = JSON.parse(raw) as { bossDefeated?: unknown } | null;
-    return Boolean(parsed && typeof parsed === 'object' && parsed.bossDefeated);
+    return Boolean(
+      parsed &&
+        typeof parsed === 'object' &&
+        !Array.isArray(parsed) &&
+        (parsed as Record<string, unknown>).bossDefeated === true
+    );
   } catch {
     return false;
   }

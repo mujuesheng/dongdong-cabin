@@ -515,6 +515,9 @@ export function MapleNightParadeGame({
     const nextMuted = !mutedRef.current;
     mutedRef.current = nextMuted;
     setMuted(nextMuted);
+    if (nextMuted) {
+      horrorAudio.stopAll();
+    }
     if (worldBgmEngine.getStatus().muted !== nextMuted) {
       worldBgmEngine.setMuted(nextMuted);
     }
@@ -740,6 +743,9 @@ export function MapleNightParadeGame({
         lastGlobalMuted = status.muted;
         mutedRef.current = status.muted;
         setMuted(status.muted);
+        if (status.muted) {
+          horrorAudio.stopAll();
+        }
       }
       const effectiveMuted = Boolean(mutedRef.current || status.muted || status.externalMuted);
       const scaledAmbientVol = Math.max(0, Math.min(1, status.volume * 0.9));
@@ -755,6 +761,7 @@ export function MapleNightParadeGame({
       window.removeEventListener('furrytown:save-slot-changed', onSlotChanged);
       unsubBgm();
       clearTimers();
+      horrorAudio.stopAll();
       bgmPlayerRef.current?.dispose(0.15);
       bgmPlayerRef.current = null;
       stopInstanceAmbient(0.3);
@@ -797,6 +804,7 @@ export function MapleNightParadeGame({
   const handleExitParade = useCallback(() => {
     setExitConfirmOpen(false);
     clearTimers();
+    horrorAudio.stopAll();
     bgmPlayerRef.current?.stop(0.18);
     stopInstanceAmbient(0.25);
     if (!mutedRef.current) soundEngine.playDoorOpen();
@@ -805,6 +813,7 @@ export function MapleNightParadeGame({
 
   const handleConfirmReturnToLobby = useCallback(() => {
     clearTimers();
+    horrorAudio.stopAll();
     cancelCinematicShot(liveRef.current.cinematicCam);
     liveRef.current.paradeAnimating = false;
     headerRef.current?.querySelectorAll('details[open]').forEach((el) => {
@@ -821,6 +830,7 @@ export function MapleNightParadeGame({
   }, [clearTimers]);
 
   onSaveSlotChangedRef.current = () => {
+    horrorAudio.stopAll();
     handleConfirmReturnToLobby();
     const freshSave = loadMapleParadeSave();
     setSave(freshSave);
@@ -4240,6 +4250,7 @@ export function MapleNightParadeGame({
       </footer>
 
       {/* MOBILE / LANDSCAPE COMPACT FULLSCREEN FLOATING CONTROLS + TOP-RIGHT ≡ 更多 MENU */}
+      {!activeDeathId && (
       <div className="hidden max-md:block [@media(max-height:540px)]:block">
         {/* Top-Left Minimal Floating Pill: Compact ← 返回 + Chapter/Zone Badge */}
         <div className="fixed top-[max(0.375rem,var(--safe-top))] left-[max(0.375rem,var(--safe-left))] z-30 flex max-w-[calc(100%-88px)] items-center gap-1">
@@ -4707,6 +4718,7 @@ export function MapleNightParadeGame({
           )
         )}
       </div>
+      )}
 
       {renderNotebookModal()}
 

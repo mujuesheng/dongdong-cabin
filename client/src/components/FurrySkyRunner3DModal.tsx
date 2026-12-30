@@ -1368,6 +1368,7 @@ export function FurrySkyRunner3DModal({
     const onFallbackKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (!isElementTopmostDialog(modalRef.current)) return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.key === 'Escape') {
         if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (e.repeat) {
@@ -3314,6 +3315,7 @@ export function FurrySkyRunner3DModal({
                   onClose();
                 }}
                 aria-label="关闭窗口"
+                title="关闭 (Esc)"
                 className="px-close shrink-0"
               >
                 <X className="h-4 w-4" />

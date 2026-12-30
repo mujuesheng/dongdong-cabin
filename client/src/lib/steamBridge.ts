@@ -192,7 +192,7 @@ export function getSteamBridgeStatus(): SteamBridgeStatus {
     try {
       const raw = api.getStatusSync();
       if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
-        const steamConnected = Boolean(raw.steamConnected);
+        const steamConnected = raw.steamConnected === true;
         const playerName =
           typeof raw.playerName === 'string' && raw.playerName.trim()
             ? raw.playerName.trim()

@@ -12,7 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
-import { isElementTopmostDialog } from '../lib/externalDialogTracker';
+import { isElementTopmostDialog, subscribeVisibleDialogs } from '../lib/externalDialogTracker';
 import { soundEngine } from '../lib/sound';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
 import { PixelUiIcon } from './PixelUiIcons';
@@ -76,7 +76,7 @@ function loadVaultSave(): VaultSaveState {
       typeof parsed.totalClears === 'number' && Number.isFinite(parsed.totalClears)
         ? Math.max(0, Math.floor(parsed.totalClears))
         : clearedSet.size;
-    const grandMasterClaimed = Boolean(parsed.grandMasterClaimed);
+    const grandMasterClaimed = parsed.grandMasterClaimed === true;
     return {
       clearedIds: Array.from(clearedSet).sort((a, b) => a - b),
       bestStars,
@@ -1024,12 +1024,18 @@ function LaserPuzzleCanvas({
     canvas.width = LASER_CANVAS_SIZE * dpr;
     canvas.height = LASER_CANVAS_SIZE * dpr;
 
+    const modalEl = canvas.closest<HTMLElement>(
+      '.px-modal, [role="dialog"], [role="alertdialog"], [aria-modal="true"]'
+    );
+    const isOccluded = () => Boolean(modalEl && !isElementTopmostDialog(modalEl));
+
     let rafId = 0;
     let disposed = false;
+    let occluded = isOccluded();
 
     const render = (now: number) => {
       rafId = 0;
-      if (disposed || document.hidden) return;
+      if (disposed || document.hidden || occluded) return;
       const t = now * 0.001;
       ctx.save();
       ctx.scale(dpr, dpr);
@@ -1395,13 +1401,13 @@ function LaserPuzzleCanvas({
       }
 
       ctx.restore();
-      if (!disposed && !document.hidden) {
+      if (!disposed && !document.hidden && !occluded) {
         rafId = window.requestAnimationFrame(render);
       }
     };
 
     const startLoop = () => {
-      if (disposed || document.hidden || rafId !== 0) return;
+      if (disposed || document.hidden || occluded || rafId !== 0) return;
       rafId = window.requestAnimationFrame(render);
     };
 
@@ -1412,20 +1418,23 @@ function LaserPuzzleCanvas({
       }
     };
 
-    const onVisibilityChange = () => {
-      if (document.hidden) {
+    const syncLoopState = () => {
+      occluded = isOccluded();
+      if (document.hidden || occluded) {
         stopLoop();
       } else {
         startLoop();
       }
     };
 
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    startLoop();
+    document.addEventListener('visibilitychange', syncLoopState);
+    const unsubDialogs = subscribeVisibleDialogs(syncLoopState);
+    syncLoopState();
     return () => {
       disposed = true;
       stopLoop();
-      document.removeEventListener('visibilitychange', onVisibilityChange);
+      document.removeEventListener('visibilitychange', syncLoopState);
+      unsubDialogs();
     };
   }, [level, mirrors, trace, hintMirrorId, solved]);
 
@@ -1656,6 +1665,7 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (!isElementTopmostDialog(modalRef.current)) return;
       if (e.key === 'Escape') {

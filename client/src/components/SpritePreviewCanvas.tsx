@@ -528,7 +528,7 @@ export function PetPreviewCanvas({ config }: { config: PetConfig }) {
         <button
           type="button"
           onClick={() => setPreviewMode('idle')}
-          className={`inline-flex min-h-[24px] items-center gap-1 rounded-[1px] px-2 py-0.5 [@media(max-height:480px)]:px-1.5 text-[10px] [@media(max-height:480px)]:text-[9.5px] font-black transition-colors ${
+          className={`inline-flex min-h-[24px] items-center gap-1 rounded-[1px] px-2 py-0.5 [@media(max-height:480px)]:px-1.5 text-[10px] [@media(max-height:480px)]:text-[10px] font-black transition-colors ${
             previewMode === 'idle'
               ? 'bg-[#fde08d] text-[#3d2210]'
               : 'text-[#754822] hover:bg-[#f7ebd2]'
@@ -540,7 +540,7 @@ export function PetPreviewCanvas({ config }: { config: PetConfig }) {
         <button
           type="button"
           onClick={() => setPreviewMode('walk')}
-          className={`inline-flex min-h-[24px] items-center gap-1 rounded-[1px] px-2 py-0.5 [@media(max-height:480px)]:px-1.5 text-[10px] [@media(max-height:480px)]:text-[9.5px] font-black transition-colors ${
+          className={`inline-flex min-h-[24px] items-center gap-1 rounded-[1px] px-2 py-0.5 [@media(max-height:480px)]:px-1.5 text-[10px] [@media(max-height:480px)]:text-[10px] font-black transition-colors ${
             previewMode === 'walk'
               ? 'bg-[#fde08d] text-[#3d2210]'
               : 'text-[#754822] hover:bg-[#f7ebd2]'

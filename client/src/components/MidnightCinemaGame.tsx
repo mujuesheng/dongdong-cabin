@@ -3252,6 +3252,8 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
               {leftExit && (
                 <button
                   type="button"
+                  aria-label="向左切换房间"
+                  title="向左切换房间"
                   onClick={() => enterRoom(leftExit.targetRoom, { fromSide: 'left' })}
                   className="px-btn !h-8 !px-2 !text-[10px]"
                 >
@@ -3261,6 +3263,8 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
               {rightExit && (
                 <button
                   type="button"
+                  aria-label="向右切换房间"
+                  title="向右切换房间"
                   onClick={() => enterRoom(rightExit.targetRoom, { fromSide: 'right' })}
                   className="px-btn !h-8 !px-2 !text-[10px]"
                 >

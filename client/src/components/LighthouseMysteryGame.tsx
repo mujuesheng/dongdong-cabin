@@ -483,6 +483,9 @@ export function LighthouseMysteryGame({
     const nextMuted = !mutedRef.current;
     mutedRef.current = nextMuted;
     setMuted(nextMuted);
+    if (nextMuted) {
+      horrorAudio.stopAll();
+    }
     if (worldBgmEngine.getStatus().muted !== nextMuted) {
       worldBgmEngine.setMuted(nextMuted);
     }
@@ -741,6 +744,9 @@ export function LighthouseMysteryGame({
         lastGlobalMuted = status.muted;
         mutedRef.current = status.muted;
         setMuted(status.muted);
+        if (status.muted) {
+          horrorAudio.stopAll();
+        }
       }
       const effectiveMuted = Boolean(mutedRef.current || status.muted || status.externalMuted);
       const scaledAmbientVol = Math.max(0, Math.min(1, status.volume * 0.9));
@@ -756,6 +762,7 @@ export function LighthouseMysteryGame({
       window.removeEventListener('furrytown:save-slot-changed', onSlotChanged);
       unsubBgm();
       clearTimers();
+      horrorAudio.stopAll();
       bgmPlayerRef.current?.dispose(0.15);
       bgmPlayerRef.current = null;
       stopInstanceAmbient(0.3);
@@ -808,6 +815,7 @@ export function LighthouseMysteryGame({
 
   const handleExitLighthouse = useCallback(() => {
     clearTimers();
+    horrorAudio.stopAll();
     bgmPlayerRef.current?.stop(0.18);
     stopInstanceAmbient(0.25);
     if (!mutedRef.current) soundEngine.playDoorOpen();
@@ -880,6 +888,7 @@ export function LighthouseMysteryGame({
 
   const handleConfirmReturnToLobby = useCallback(() => {
     clearTimers();
+    horrorAudio.stopAll();
     cancelCinematicShot(liveRef.current.cinematicCam);
     liveRef.current.symphonyAnimating = false;
     activeMinigameRef.current = null;
@@ -896,6 +905,7 @@ export function LighthouseMysteryGame({
   }, [clearTimers]);
 
   onSaveSlotChangedRef.current = () => {
+    horrorAudio.stopAll();
     handleConfirmReturnToLobby();
     const freshSave = loadLighthouseMysterySave();
     setSave(freshSave);
@@ -1621,6 +1631,16 @@ export function LighthouseMysteryGame({
     [backlog.pushEntry, muted, pushToast]
   );
 
+  const hasCachedExternalDialog = useCallback(() => {
+    const root = rootRef.current;
+    return getCachedVisibleDialogs(true).some((el) => !root || !root.contains(el));
+  }, []);
+
+  const hasFreshExternalDialog = useCallback(() => {
+    const root = rootRef.current;
+    return getFreshVisibleDialogs(true).some((el) => !root || !root.contains(el));
+  }, []);
+
   const launchClockworkPost = useCallback(() => {
     setActiveClueId('counterweight_pin');
     setCutsceneOrigin('clockwork_post');
@@ -1646,6 +1666,7 @@ export function LighthouseMysteryGame({
       phase !== 'playing' ||
       stageMode !== 'explore' ||
       modalOpenRef.current ||
+      hasFreshExternalDialog() ||
       !queuedPostMinigameCutsceneRef.current
     ) {
       return;
@@ -1666,6 +1687,7 @@ export function LighthouseMysteryGame({
     mobileMenuOpen,
     activeMinigame,
     activeDeathId,
+    hasFreshExternalDialog,
     launchClockworkPost,
     launchFinaleCutscene,
   ]);
@@ -1722,7 +1744,11 @@ export function LighthouseMysteryGame({
             if (phaseRef.current !== 'playing') {
               return;
             }
-            if (modalOpenRef.current || stageModeRef.current === 'cutscene') {
+            if (
+              modalOpenRef.current ||
+              stageModeRef.current === 'cutscene' ||
+              hasFreshExternalDialog()
+            ) {
               queuedPostMinigameCutsceneRef.current = 'clockwork_post';
               return;
             }
@@ -1731,7 +1757,11 @@ export function LighthouseMysteryGame({
         } else {
           pendingCinematicCutsceneRef.current = null;
           setCinematicTransitionPending(false);
-          launchClockworkPost();
+          if (hasFreshExternalDialog()) {
+            queuedPostMinigameCutsceneRef.current = 'clockwork_post';
+          } else {
+            launchClockworkPost();
+          }
         }
         return;
       }
@@ -1773,7 +1803,11 @@ export function LighthouseMysteryGame({
             if (phaseRef.current !== 'playing') {
               return;
             }
-            if (modalOpenRef.current || stageModeRef.current === 'cutscene') {
+            if (
+              modalOpenRef.current ||
+              stageModeRef.current === 'cutscene' ||
+              hasFreshExternalDialog()
+            ) {
               queuedPostMinigameCutsceneRef.current = 'finale';
               return;
             }
@@ -1782,12 +1816,17 @@ export function LighthouseMysteryGame({
         } else {
           pendingCinematicCutsceneRef.current = null;
           setCinematicTransitionPending(false);
-          launchFinaleCutscene();
+          if (hasFreshExternalDialog()) {
+            queuedPostMinigameCutsceneRef.current = 'finale';
+          } else {
+            launchFinaleCutscene();
+          }
         }
       }
     },
     [
       backlog.pushEntry,
+      hasFreshExternalDialog,
       launchClockworkPost,
       launchFinaleCutscene,
       muted,
@@ -2006,24 +2045,29 @@ export function LighthouseMysteryGame({
     return false;
   }, []);
 
-  const hasCachedExternalDialog = useCallback(() => {
-    const root = rootRef.current;
-    return getCachedVisibleDialogs(true).some((el) => !root || !root.contains(el));
-  }, []);
-
-  const hasFreshExternalDialog = useCallback(() => {
-    const root = rootRef.current;
-    return getFreshVisibleDialogs(true).some((el) => !root || !root.contains(el));
-  }, []);
-
   useEffect(() => {
     return subscribeVisibleDialogs(() => {
       if (hasCachedExternalDialog()) {
         liveRef.current.keyLeft = false;
         liveRef.current.keyRight = false;
+        return;
+      }
+      if (
+        phaseRef.current === 'playing' &&
+        stageModeRef.current === 'explore' &&
+        !modalOpenRef.current &&
+        queuedPostMinigameCutsceneRef.current
+      ) {
+        const queued = queuedPostMinigameCutsceneRef.current;
+        queuedPostMinigameCutsceneRef.current = null;
+        if (queued === 'clockwork_post') {
+          launchClockworkPost();
+        } else if (queued === 'finale') {
+          launchFinaleCutscene();
+        }
       }
     });
-  }, [hasCachedExternalDialog]);
+  }, [hasCachedExternalDialog, launchClockworkPost, launchFinaleCutscene]);
 
   // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / Tab / H / L / Esc) ----
   useEffect(() => {
@@ -4218,7 +4262,7 @@ export function LighthouseMysteryGame({
               </div>
             </div>
           ) : stageMode === 'explore' ? (
-            <div className="no-scrollbar flex min-h-0 flex-1 flex-col justify-start overflow-y-auto pb-14">
+            <div className="no-scrollbar flex min-h-0 flex-1 flex-col justify-start overflow-y-auto pb-20">
               <div className="flex flex-col gap-2 border-2 border-sky-400/50 bg-[#08151c]/94 p-3 [@media(max-height:500px)]:p-2 text-slate-50 shadow-[4px_4px_0_0_rgba(6,5,12,0.82)]">
                 <div className="flex items-center justify-between gap-2">
                   <span className="truncate text-xs font-black text-sky-200">
@@ -4516,6 +4560,7 @@ export function LighthouseMysteryGame({
       </footer>
 
       {/* MOBILE / LANDSCAPE COMPACT FULLSCREEN FLOATING CONTROLS + TOP-RIGHT ≡ 更多 MENU */}
+      {!activeDeathId && (
       <div className="hidden max-md:block [@media(max-height:540px)]:block">
         {/* Top-Left Minimal Floating Pill: Compact ← 返回 + Chapter/Floor Badge */}
         <div className="fixed top-[max(0.375rem,var(--safe-top))] left-[max(0.375rem,var(--safe-left))] z-30 flex max-w-[calc(100%-88px)] items-center gap-1">
@@ -4757,7 +4802,7 @@ export function LighthouseMysteryGame({
         )}
 
         {/* Bottom Floating Minimal Controls (Overlaying bottom edge without taking vertical space) */}
-        {!activeMinigame && !showNotebook && !showBacklog && !activeDeathId && (
+        {!activeMinigame && !showNotebook && !showBacklog && !exitConfirmOpen && !activeDeathId && (
           stageMode === 'cutscene' ? (
             bubbleMode ? (
               <div className="fixed right-[max(0.5rem,var(--safe-right))] bottom-[max(0.5rem,var(--safe-bottom))] z-30 inline-flex items-center gap-1.5 border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)]/95 px-2 py-1 shadow-[3px_3px_0_0_rgba(6,5,12,0.8)] max-md:portrait:hidden">
@@ -4783,7 +4828,7 @@ export function LighthouseMysteryGame({
           ) : (
             <>
               {/* Bottom-Left: Walk Arrows + Stair Exits */}
-              <div className="fixed bottom-[max(0.5rem,var(--safe-bottom))] left-[max(0.5rem,var(--safe-left))] z-30 flex items-center gap-1 [@media(max-height:540px)_and_(orientation:landscape)]:flex-col-reverse [@media(max-height:540px)_and_(orientation:landscape)]:items-start">
+              <div className="fixed bottom-[max(0.5rem,var(--safe-bottom))] left-[max(0.5rem,var(--safe-left))] z-30 flex items-center gap-1 max-sm:portrait:flex-col-reverse max-sm:portrait:items-start [@media(max-height:540px)_and_(orientation:landscape)]:flex-col-reverse [@media(max-height:540px)_and_(orientation:landscape)]:items-start">
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
@@ -4871,7 +4916,7 @@ export function LighthouseMysteryGame({
               </div>
 
               {/* Bottom-Right: Contextual Inspect / Mechanism / Objective Jump */}
-              <div className="fixed right-[max(0.5rem,var(--safe-right))] bottom-[max(0.5rem,var(--safe-bottom))] z-30 flex max-w-[min(54%,calc(100%-188px))] flex-wrap items-center justify-end gap-1">
+              <div className="fixed right-[max(0.5rem,var(--safe-right))] bottom-[max(0.5rem,var(--safe-bottom))] z-30 flex max-w-[min(54%,calc(100%-188px))] flex-wrap items-center justify-end gap-1 max-sm:portrait:max-w-[calc(100%-116px)]">
                 {nearbyHotspotId === PRISM_LENS_HOTSPOT.id ? (
                   <button
                     type="button"
@@ -4946,6 +4991,7 @@ export function LighthouseMysteryGame({
           )
         )}
       </div>
+      )}
 
       {renderNotebookModal()}
 

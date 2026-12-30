@@ -2642,6 +2642,7 @@ export function FurryLandlordModal({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (!isElementTopmostDialog(modalRef.current)) return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.key === 'Escape') {
         if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (e.repeat) {
@@ -2668,7 +2669,7 @@ export function FurryLandlordModal({
         return;
       }
 
-      if (e.altKey || e.ctrlKey || e.metaKey || e.repeat) return;
+      if (e.repeat) return;
       const target = e.target as HTMLElement | null;
       if (
         target &&
@@ -2977,6 +2978,7 @@ export function FurryLandlordModal({
                 onClose();
               }}
               aria-label="关闭斗地主"
+              title="关闭 (Esc)"
               className="px-close shrink-0"
             >
               <X className="h-4 w-4" />

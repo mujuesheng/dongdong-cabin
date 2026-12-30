@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   CheckCircle2,
@@ -21,8 +21,12 @@ import {
   Zap,
 } from 'lucide-react';
 import { soundEngine as rawSoundEngine } from '../lib/sound';
-import { isElementTopmostDialog } from '../lib/externalDialogTracker';
+import { isElementTopmostDialog, subscribeVisibleDialogs } from '../lib/externalDialogTracker';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
+
+const DEFAULT_OCCLUDED_REF: { readonly current: boolean } = { current: false };
+const MysteryMinigameOccludedContext =
+  createContext<{ readonly current: boolean }>(DEFAULT_OCCLUDED_REF);
 
 // ============================================================================
 // Public Types & Exports
@@ -1031,6 +1035,7 @@ const HELM_STAGES: HelmStage[] = [
 ];
 
 export const GhostHelmWheelGame: React.FC<MinigameInnerProps> = ({ onSuccess }) => {
+  const isOccludedRef = useContext(MysteryMinigameOccludedContext);
   const [stageIdx, setStageIdx] = useState(0);
   const [wheelAngle, setWheelAngle] = useState(0);
   const [lockProgress, setLockProgress] = useState(0); // 0..1
@@ -1085,6 +1090,14 @@ export const GhostHelmWheelGame: React.FC<MinigameInnerProps> = ({ onSuccess }) 
     const tick = (now: number) => {
       rafId = 0;
       if (disposed || document.hidden || completedRef.current) return;
+      if (isOccludedRef.current) {
+        lastTime = now;
+        holdDirRef.current = 0;
+        if (!disposed && !document.hidden && !completedRef.current) {
+          rafId = window.requestAnimationFrame(tick);
+        }
+        return;
+      }
       const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
       lastTime = now;
 
@@ -1147,7 +1160,7 @@ export const GhostHelmWheelGame: React.FC<MinigameInnerProps> = ({ onSuccess }) 
       document.removeEventListener('visibilitychange', onVisibilityChange);
       if (rafId !== 0) window.cancelAnimationFrame(rafId);
     };
-  }, [applyDelta, onSuccess, scheduleTimeout]);
+  }, [applyDelta, onSuccess, scheduleTimeout, isOccludedRef]);
 
   const getPointerAngle = (clientX: number, clientY: number): number => {
     const svg = svgRef.current;
@@ -1741,6 +1754,7 @@ export const GhostAstrolabeDialGame: React.FC<MinigameInnerProps> = ({ onSuccess
 // ============================================================================
 
 export const LighthouseClockworkGame: React.FC<MinigameInnerProps> = ({ onSuccess }) => {
+  const isOccludedRef = useContext(MysteryMinigameOccludedContext);
   const [stage, setStage] = useState<1 | 2>(1);
   const [weightPct, setWeightPct] = useState(20); // 0..100, target 75..95
   const [draggingWeight, setDraggingWeight] = useState(false);
@@ -1770,6 +1784,13 @@ export const LighthouseClockworkGame: React.FC<MinigameInnerProps> = ({ onSucces
     const tick = (now: number) => {
       rafId = 0;
       if (disposed || document.hidden || completedRef.current) return;
+      if (isOccludedRef.current) {
+        lastTime = now;
+        if (!disposed && !document.hidden && !completedRef.current) {
+          rafId = window.requestAnimationFrame(tick);
+        }
+        return;
+      }
       const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
       lastTime = now;
       elapsedSec += dt;
@@ -1806,7 +1827,7 @@ export const LighthouseClockworkGame: React.FC<MinigameInnerProps> = ({ onSucces
       document.removeEventListener('visibilitychange', onVisibilityChange);
       if (rafId !== 0) window.cancelAnimationFrame(rafId);
     };
-  }, [stage]);
+  }, [stage, isOccludedRef]);
 
   const handleStage1Pointer = (e: React.PointerEvent<SVGSVGElement>) => {
     const svg = railRef.current;
@@ -1839,7 +1860,7 @@ export const LighthouseClockworkGame: React.FC<MinigameInnerProps> = ({ onSucces
   }, []);
 
   const handleEngageRatchet = useCallback(() => {
-    if (stage !== 2 || completedRef.current) return;
+    if (stage !== 2 || completedRef.current || isOccludedRef.current) return;
     const curDeg = Math.abs(pendulumRef.current);
     if (curDeg <= 24) {
       soundEngine.playSecretUnlock();
@@ -1857,7 +1878,7 @@ export const LighthouseClockworkGame: React.FC<MinigameInnerProps> = ({ onSucces
       soundEngine.playClick();
       setFeedback('稍早或稍晚了些——待钟摆摆入绿色中心区再点击！');
     }
-  }, [onSuccess, scheduleTimeout, stage]);
+  }, [onSuccess, scheduleTimeout, stage, isOccludedRef]);
 
   // Keyboard Space support in Stage 2 (guarded against editable inputs, modifiers, IME & external dialogs)
   const clockworkContainerRef = useRef<HTMLDivElement | null>(null);
@@ -2121,6 +2142,7 @@ const PRISM_CONFIGS = [
 const HORN_PATTERN: Array<'short' | 'long'> = ['short', 'short', 'long'];
 
 export const LighthouseFresnelGame: React.FC<MinigameInnerProps> = ({ onSuccess }) => {
+  const isOccludedRef = useContext(MysteryMinigameOccludedContext);
   const [stage, setStage] = useState<1 | 2>(1);
   const [prismAngles, setPrismAngles] = useState<number[]>(PRISM_CONFIGS.map((p) => p.initDeg));
   const [hornStep, setHornStep] = useState(0);
@@ -2154,6 +2176,14 @@ export const LighthouseFresnelGame: React.FC<MinigameInnerProps> = ({ onSuccess 
     const tick = (now: number) => {
       rafId = 0;
       if (disposed || document.hidden || completedRef.current || holdStartRef.current === null) return;
+      if (isOccludedRef.current) {
+        lastTime = now;
+        holdStartRef.current = null;
+        holdTriggeredRef.current = false;
+        setHoldingHorn(false);
+        setHoldProgress(0);
+        return;
+      }
       lastTime = now;
       const elapsed = lastTime - holdStartRef.current;
       const requiredType = HORN_PATTERN[hornStep];
@@ -2204,7 +2234,7 @@ export const LighthouseFresnelGame: React.FC<MinigameInnerProps> = ({ onSuccess 
       document.removeEventListener('visibilitychange', onVisibilityChange);
       if (rafId !== 0) window.cancelAnimationFrame(rafId);
     };
-  }, [holdingHorn, hornStep, onSuccess, scheduleTimeout]);
+  }, [holdingHorn, hornStep, onSuccess, scheduleTimeout, isOccludedRef]);
 
   const cancelHornHold = useCallback(() => {
     setHoldingHorn(false);
@@ -2218,7 +2248,7 @@ export const LighthouseFresnelGame: React.FC<MinigameInnerProps> = ({ onSuccess 
   }, [cancelHornHold]);
 
   const startHornPress = () => {
-    if (completedRef.current || hornStep >= HORN_PATTERN.length || holdStartRef.current !== null) return;
+    if (isOccludedRef.current || completedRef.current || hornStep >= HORN_PATTERN.length || holdStartRef.current !== null) return;
     holdStartRef.current = performance.now();
     holdTriggeredRef.current = false;
     setHoldingHorn(true);
@@ -2227,6 +2257,10 @@ export const LighthouseFresnelGame: React.FC<MinigameInnerProps> = ({ onSuccess 
   };
 
   const endHornPress = () => {
+    if (isOccludedRef.current) {
+      cancelHornHold();
+      return;
+    }
     if (holdTriggeredRef.current || holdStartRef.current === null) {
       setHoldingHorn(false);
       setHoldProgress(0);
@@ -2484,6 +2518,7 @@ const TARGET_WHALE_FREQ = 2.6;
 const TARGET_WHALE_AMP = 46;
 
 export const ZooWhaleSonarGame: React.FC<MinigameInnerProps> = ({ onSuccess }) => {
+  const isOccludedRef = useContext(MysteryMinigameOccludedContext);
   const [freq, setFreq] = useState(1.4); // 1.0 .. 4.5
   const [amp, setAmp] = useState(24); // 12 .. 64
   const [phase, setPhase] = useState(0);
@@ -2517,6 +2552,13 @@ export const ZooWhaleSonarGame: React.FC<MinigameInnerProps> = ({ onSuccess }) =
     const tick = (now: number) => {
       rafId = 0;
       if (disposed || document.hidden || completedRef.current) return;
+      if (isOccludedRef.current) {
+        lastTime = now;
+        if (!disposed && !document.hidden && !completedRef.current) {
+          rafId = window.requestAnimationFrame(tick);
+        }
+        return;
+      }
       const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
       lastTime = now;
       setPhase((p) => (p + dt * 3.4) % (Math.PI * 2));
@@ -2571,7 +2613,7 @@ export const ZooWhaleSonarGame: React.FC<MinigameInnerProps> = ({ onSuccess }) =
       document.removeEventListener('visibilitychange', onVisibilityChange);
       if (rafId !== 0) window.cancelAnimationFrame(rafId);
     };
-  }, [onSuccess]);
+  }, [onSuccess, isOccludedRef]);
 
   const buildWavePath = (waveFreq: number, waveAmp: number, wavePhase: number): string => {
     const pts: string[] = [];
@@ -3554,6 +3596,7 @@ const RADIO_LINES = [
 ];
 
 export const ManorRadioTunerGame: React.FC<MinigameInnerProps> = ({ onSuccess }) => {
+  const isOccludedRef = useContext(MysteryMinigameOccludedContext);
   const [wired, setWired] = useState(false);
   const [wireTip, setWireTip] = useState({ x: 76, y: 112 });
   const [draggingWire, setDraggingWire] = useState(false);
@@ -3580,6 +3623,13 @@ export const ManorRadioTunerGame: React.FC<MinigameInnerProps> = ({ onSuccess })
     const tick = (now: number) => {
       rafId = 0;
       if (disposed || document.hidden || completedRef.current) return;
+      if (isOccludedRef.current) {
+        last = now;
+        if (!disposed && !document.hidden && !completedRef.current) {
+          rafId = window.requestAnimationFrame(tick);
+        }
+        return;
+      }
       const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
       last = now;
 
@@ -3629,7 +3679,7 @@ export const ManorRadioTunerGame: React.FC<MinigameInnerProps> = ({ onSuccess })
       document.removeEventListener('visibilitychange', onVisibilityChange);
       if (rafId !== 0) window.cancelAnimationFrame(rafId);
     };
-  }, [wired, onSuccess]);
+  }, [wired, onSuccess, isOccludedRef]);
 
   const connectPowerWire = useCallback(() => {
     if (wired) return;
@@ -4274,6 +4324,7 @@ const K404_WATCH_PINS = [
 ];
 
 export const K404PocketwatchRewindGame: React.FC<MinigameInnerProps> = ({ onSuccess }) => {
+  const isOccludedRef = useContext(MysteryMinigameOccludedContext);
   // 0 = frozen at 00:04, 4 = 00:00, 9 = 23:55 (loop shattered)
   const [rewindProgress, setRewindProgress] = useState(0);
   const [dragging, setDragging] = useState(false);
@@ -4292,18 +4343,13 @@ export const K404PocketwatchRewindGame: React.FC<MinigameInnerProps> = ({ onSucc
   // Ambient eerie ticking while trapped in the 00:04 midnight loop
   useEffect(() => {
     const id = window.setInterval(() => {
-      if (document.hidden) return;
+      if (document.hidden || isOccludedRef.current) return;
       if (completedRef.current) return;
-      const dialogEl =
-        svgRef.current?.closest<HTMLElement>(
-          '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal',
-        ) ?? null;
-      if (dialogEl && !isElementTopmostDialog(dialogEl)) return;
       minigameAudio.playWatchTick(true);
       setStaticPhase((p) => (p + 1) % 4);
     }, 1150);
     return () => window.clearInterval(id);
-  }, []);
+  }, [isOccludedRef]);
 
   const stopHoldRewind = useCallback(() => {
     if (holdTimerRef.current !== null) {
@@ -4329,7 +4375,7 @@ export const K404PocketwatchRewindGame: React.FC<MinigameInnerProps> = ({ onSucc
 
   const applyRewindDelta = useCallback(
     (deltaMin: number) => {
-      if (completedRef.current || deltaMin <= 0) return;
+      if (isOccludedRef.current || completedRef.current || deltaMin <= 0) return;
       const prev = progressRef.current;
       const next = clamp(prev + deltaMin, 0, 9);
       if (next === prev) return;
@@ -4361,7 +4407,7 @@ export const K404PocketwatchRewindGame: React.FC<MinigameInnerProps> = ({ onSucc
         }
       }
     },
-    [onSuccess, scheduleTimeout]
+    [onSuccess, scheduleTimeout, isOccludedRef]
   );
 
   const getPointerDeg = (e: React.PointerEvent<SVGSVGElement>): number => {
@@ -4402,10 +4448,10 @@ export const K404PocketwatchRewindGame: React.FC<MinigameInnerProps> = ({ onSucc
   };
 
   const startHoldRewind = () => {
-    if (completedRef.current || holdTimerRef.current !== null) return;
+    if (isOccludedRef.current || completedRef.current || holdTimerRef.current !== null) return;
     applyRewindDelta(0.45);
     holdTimerRef.current = window.setInterval(() => {
-      if (document.hidden) {
+      if (document.hidden || isOccludedRef.current) {
         stopHoldRewind();
         return;
       }
@@ -5585,6 +5631,7 @@ const VAULT_TARGETS = [5, 19, 51];
 const VAULT_LABELS = ['创始日 05', '交割号 19', '控股线 51'];
 
 export const ZhenjiaVaultEquityGame: React.FC<MinigameInnerProps> = ({ onSuccess }) => {
+  const isOccludedRef = useContext(MysteryMinigameOccludedContext);
   const [stage, setStage] = useState<1 | 2>(1);
   // Stage 1: Heavy Black-Gold Vault Dial (0..59.99)
   const [dialVal, setDialVal] = useState(32);
@@ -5626,6 +5673,13 @@ export const ZhenjiaVaultEquityGame: React.FC<MinigameInnerProps> = ({ onSuccess
     const loop = (now: number) => {
       rafId = 0;
       if (disposed || document.hidden || stepIdxRef.current >= VAULT_TARGETS.length) return;
+      if (isOccludedRef.current) {
+        last = now;
+        if (!disposed && !document.hidden && stepIdxRef.current < VAULT_TARGETS.length) {
+          rafId = window.requestAnimationFrame(loop);
+        }
+        return;
+      }
       const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
       last = now;
 
@@ -5686,7 +5740,7 @@ export const ZhenjiaVaultEquityGame: React.FC<MinigameInnerProps> = ({ onSuccess
       document.removeEventListener('visibilitychange', onVisibilityChange);
       if (rafId !== 0) window.cancelAnimationFrame(rafId);
     };
-  }, [stage, scheduleTimeout]);
+  }, [stage, scheduleTimeout, isOccludedRef]);
 
   const spinDialBy = (deltaUnits: number) => {
     const next = normalizeDial(dialValRef.current + deltaUnits);
@@ -6118,6 +6172,7 @@ const SOLAR_CHANNELS: ReadonlyArray<{ id: number; icon: PixelUiIconName; label: 
 ];
 
 export const MoshiBunkerSealGame: React.FC<MinigameInnerProps> = ({ onSuccess }) => {
+  const isOccludedRef = useContext(MysteryMinigameOccludedContext);
   const [stage, setStage] = useState<1 | 2>(1);
   // Stage 1: 3 Hydraulic Steel Bolts (0..100)
   const [bolts, setBolts] = useState<number[]>([0, 0, 0]);
@@ -6141,19 +6196,14 @@ export const MoshiBunkerSealGame: React.FC<MinigameInnerProps> = ({ onSuccess })
   useEffect(() => {
     if (stage !== 1) return;
     const id = window.setInterval(() => {
-      if (document.hidden) return;
+      if (document.hidden || isOccludedRef.current) return;
       if (boltsRef.current.every((v) => v >= 100)) return;
-      const dialogEl =
-        doorSvgRef.current?.closest<HTMLElement>(
-          '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal',
-        ) ?? null;
-      if (dialogEl && !isElementTopmostDialog(dialogEl)) return;
       setHordeBang(true);
       minigameAudio.playHeavyThunk();
       scheduleTimeout(() => setHordeBang(false), 260);
     }, 2400);
     return () => window.clearInterval(id);
-  }, [stage, scheduleTimeout]);
+  }, [stage, scheduleTimeout, isOccludedRef]);
 
   // Stage 2 stabilization check when all 3 faders are in 65%..85%
   useEffect(() => {
@@ -6166,6 +6216,13 @@ export const MoshiBunkerSealGame: React.FC<MinigameInnerProps> = ({ onSuccess })
     const tick = (now: number) => {
       rafId = 0;
       if (disposed || document.hidden || completedRef.current) return;
+      if (isOccludedRef.current) {
+        last = now;
+        if (!disposed && !document.hidden && !completedRef.current) {
+          rafId = window.requestAnimationFrame(tick);
+        }
+        return;
+      }
       const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
       last = now;
 
@@ -6216,7 +6273,7 @@ export const MoshiBunkerSealGame: React.FC<MinigameInnerProps> = ({ onSuccess })
       document.removeEventListener('visibilitychange', onVisibilityChange);
       if (rafId !== 0) window.cancelAnimationFrame(rafId);
     };
-  }, [stage, onSuccess]);
+  }, [stage, onSuccess, isOccludedRef]);
 
   const setBoltVal = useCallback((idx: number, rawPct: number) => {
     const cur = boltsRef.current[idx];
@@ -6980,7 +7037,7 @@ export const MapleTalismanSealGame: React.FC<MinigameInnerProps> = ({ onSuccess 
         {/* Center Bagua Eye */}
         <div className="w-16 h-16 rounded-full border-2 border-amber-400/70 bg-amber-950/50 flex flex-col items-center justify-center text-amber-200">
           <PixelUiIcon name="compass" size={18} />
-          <span className="text-[9px] font-bold mt-0.5">阵眼</span>
+          <span className="text-[10px] font-bold mt-0.5">阵眼</span>
         </div>
 
         {/* East stone (idx 1) */}
@@ -7040,12 +7097,32 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
   const [resetNonce, setResetNonce] = useState(0);
   const dialogRootRef = useRef<HTMLDivElement | null>(null);
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const occludedRef = useRef(false);
   const firedRef = useRef(false);
   const onCloseRef = useRef(onClose);
   const onCompleteRef = useRef(onComplete);
   onCloseRef.current = onClose;
   onCompleteRef.current = onComplete;
   const { scheduleTimeout, clearAllTimeouts } = useSafeTimeouts();
+
+  // O(1) per-frame external dialog occlusion tracking (zero 60Hz DOM queries or reflow)
+  useEffect(() => {
+    if (!gameId) {
+      occludedRef.current = false;
+      return;
+    }
+    const syncOccluded = () => {
+      occludedRef.current = dialogRootRef.current
+        ? !isElementTopmostDialog(dialogRootRef.current)
+        : false;
+    };
+    syncOccluded();
+    const unsubscribe = subscribeVisibleDialogs(syncOccluded);
+    return () => {
+      unsubscribe();
+      occludedRef.current = false;
+    };
+  }, [gameId]);
 
   useEffect(() => {
     if (!gameId) {
@@ -7269,7 +7346,9 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
           <div className="mb-2 text-center text-[11px] font-medium leading-snug text-slate-300/90">
             {meta.subtitle}
           </div>
-          {renderGame()}
+          <MysteryMinigameOccludedContext.Provider value={occludedRef}>
+            {renderGame()}
+          </MysteryMinigameOccludedContext.Provider>
         </div>
 
         {/* Collapsible Strategy Hint Banner */}
@@ -7299,7 +7378,7 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
             >
               <Lightbulb className="w-3.5 h-3.5 shrink-0" />
               <span>思路提示</span>
-              <kbd className="hidden border border-current/40 px-1 font-mono text-[9px] leading-tight opacity-85 sm:inline">
+              <kbd className="hidden border border-current/40 px-1 font-mono text-[10px] leading-tight opacity-85 sm:inline">
                 H
               </kbd>
             </button>

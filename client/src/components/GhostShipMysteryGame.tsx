@@ -696,7 +696,9 @@ export function GhostShipMysteryGame({
     if (worldBgmEngine.getStatus().muted !== nextMuted) {
       worldBgmEngine.setMuted(nextMuted);
     }
-    if (!nextMuted && phaseRef.current === 'playing') {
+    if (nextMuted) {
+      horrorAudio.stopAll();
+    } else if (phaseRef.current === 'playing') {
       bgmPlayerRef.current?.unlock();
       unlockInstanceAmbient();
     }
@@ -946,6 +948,9 @@ export function GhostShipMysteryGame({
         lastGlobalMuted = status.muted;
         mutedRef.current = status.muted;
         setMuted(status.muted);
+        if (status.muted) {
+          horrorAudio.stopAll();
+        }
       }
       const effectiveMuted = Boolean(mutedRef.current || status.muted || status.externalMuted);
       const scaledAmbientVol = Math.max(0, Math.min(1, status.volume * 0.9));
@@ -961,6 +966,7 @@ export function GhostShipMysteryGame({
       window.removeEventListener('furrytown:save-slot-changed', onSlotChanged);
       unsubBgm();
       clearTimers();
+      horrorAudio.stopAll();
       bgmPlayerRef.current?.dispose(0.15);
       bgmPlayerRef.current = null;
       stopInstanceAmbient(0.3);
@@ -1008,6 +1014,7 @@ export function GhostShipMysteryGame({
 
   const handleExitShip = useCallback(() => {
     clearTimers();
+    horrorAudio.stopAll();
     bgmPlayerRef.current?.stop(0.18);
     stopInstanceAmbient(0.25);
     if (!mutedRef.current) soundEngine.playDoorOpen();
@@ -1342,6 +1349,7 @@ export function GhostShipMysteryGame({
 
   const handleConfirmReturnToLobby = useCallback(() => {
     clearTimers();
+    horrorAudio.stopAll();
     cancelCinematicShot(liveRef.current.cinematicCam);
     liveRef.current.dawnAnimating = false;
     activeMinigameRef.current = null;
@@ -1363,6 +1371,7 @@ export function GhostShipMysteryGame({
 
   onSaveSlotChangedRef.current = () => {
     handleConfirmReturnToLobby();
+    horrorAudio.stopAll();
     const freshSave = loadGhostShipSave();
     setSave(freshSave);
     setSessionClues(freshSave.discoveredClues);
@@ -1625,6 +1634,47 @@ export function GhostShipMysteryGame({
       setPhase('ending');
     }, 950);
   }, [backlog.pushEntry, onCleared, pushToast]);
+
+  const handleOpenMorseLamp = useCallback(
+    (fromMobileMenu = false) => {
+      const otherModalOpen =
+        showNotebookRef.current ||
+        showBacklogRef.current ||
+        exitConfirmOpen ||
+        activeMinigameRef.current !== null ||
+        activeDeathIdRef.current !== null;
+      if (
+        phaseRef.current !== 'playing' ||
+        stageModeRef.current !== 'explore' ||
+        (fromMobileMenu ? otherModalOpen : modalOpenRef.current) ||
+        finaleTimerRef.current !== null ||
+        liveRef.current.dawnAnimating
+      ) {
+        return;
+      }
+      if (fromMobileMenu) {
+        setMobileMenuOpen(false);
+      }
+      const s = liveRef.current;
+      if (!mutedRef.current) {
+        try {
+          soundEngine.playClick();
+        } catch {
+          // ignore
+        }
+      }
+      cancelCinematicShot(s.cinematicCam);
+      s.walkTargetX = null;
+      s.pendingHotspotId = null;
+      s.pendingExitDeck = null;
+      s.pendingExitFromSide = null;
+      s.playerWalking = false;
+      activeMinigameRef.current = 'ship_morse_lamp';
+      modalOpenRef.current = true;
+      setActiveMinigame('ship_morse_lamp');
+    },
+    [exitConfirmOpen]
+  );
 
   // ---- Trigger Hotspot (Narrative Clue, Crew Testimony, or Interactive Minigame) ----
   const startHotspotCutscene = useCallback(
@@ -4242,7 +4292,7 @@ export function GhostShipMysteryGame({
               </div>
             </div>
           ) : stageMode === 'explore' ? (
-            <div className="no-scrollbar flex min-h-0 flex-1 flex-col justify-start overflow-y-auto pb-14">
+            <div className="no-scrollbar flex min-h-0 flex-1 flex-col justify-start overflow-y-auto pb-20">
               <div className="flex flex-col gap-2 border-2 border-cyan-400/50 bg-[#07141d]/94 p-3 [@media(max-height:500px)]:p-2 text-slate-50 shadow-[4px_4px_0_0_rgba(6,5,12,0.82)]">
                 <div className="flex items-center justify-between gap-2">
                   <span className="truncate text-xs font-black text-cyan-200">
@@ -4271,6 +4321,7 @@ export function GhostShipMysteryGame({
       </main>
 
       {/* MOBILE / COMPACT FULLSCREEN FLOATING HUD + TOP-RIGHT ≡ 更多 MENU */}
+      {!activeDeathId && (
       <div className="hidden max-md:block [@media(max-height:540px)]:block">
         {/* Top-Left Minimal Floating Pill: Compact Exit + Current Act/Deck Badge */}
         <div className="fixed top-[max(0.375rem,var(--safe-top))] left-[max(0.375rem,var(--safe-left))] z-30 flex max-w-[calc(100%-92px)] items-center gap-1">
@@ -4491,20 +4542,7 @@ export function GhostShipMysteryGame({
                 {stageMode === 'explore' && deckId === 'quarterdeck' && (
                   <button
                     type="button"
-                    onClick={() => {
-                      setMobileMenuOpen(false);
-                      if (!mutedRef.current) {
-                        try {
-                          soundEngine.playClick();
-                        } catch {
-                          // ignore
-                        }
-                      }
-                      cancelCinematicShot(liveRef.current.cinematicCam);
-                      activeMinigameRef.current = 'ship_morse_lamp';
-                      modalOpenRef.current = true;
-                      setActiveMinigame('ship_morse_lamp');
-                    }}
+                    onClick={() => handleOpenMorseLamp(true)}
                     className={`px-btn min-w-0 w-full overflow-hidden !justify-between ${morseLampSolved ? '' : 'px-btn-accent'}`}
                   >
                     <span className="inline-flex min-w-0 items-center gap-1">
@@ -4587,7 +4625,12 @@ export function GhostShipMysteryGame({
         )}
 
         {/* Bottom Floating Minimal Controls (Overlaying bottom edge without consuming vertical height!) */}
-        {stageMode === 'cutscene' ? (
+        {!activeMinigame &&
+          !showNotebook &&
+          !showBacklog &&
+          !exitConfirmOpen &&
+          !activeDeathId &&
+          (stageMode === 'cutscene' ? (
           bubbleMode ? (
             <div className="fixed right-[max(0.5rem,var(--safe-right))] bottom-[max(0.5rem,var(--safe-bottom))] z-30 inline-flex items-center gap-1.5 border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)]/95 px-2 py-1 shadow-[3px_3px_0_0_rgba(6,5,12,0.8)] max-md:portrait:hidden">
               <span className="font-mono text-[10px] font-black text-[var(--px-fg)]/80 tabular-nums">
@@ -4616,7 +4659,7 @@ export function GhostShipMysteryGame({
         ) : (
           <>
             {/* Bottom-Left Compact Floating Walk & Hatch Pills */}
-            <div className="fixed bottom-[max(0.5rem,var(--safe-bottom))] left-[max(0.5rem,var(--safe-left))] z-30 flex items-center gap-1 [@media(max-height:540px)_and_(orientation:landscape)]:flex-col-reverse [@media(max-height:540px)_and_(orientation:landscape)]:items-start">
+            <div className="fixed bottom-[max(0.5rem,var(--safe-bottom))] left-[max(0.5rem,var(--safe-left))] z-30 flex items-center gap-1 max-sm:portrait:flex-col-reverse max-sm:portrait:items-start [@media(max-height:540px)_and_(orientation:landscape)]:flex-col-reverse [@media(max-height:540px)_and_(orientation:landscape)]:items-start">
               <div className="flex items-center gap-1">
                 <button
                   type="button"
@@ -4714,7 +4757,7 @@ export function GhostShipMysteryGame({
             </div>
 
             {/* Bottom-Right Compact Floating Interact / Cross-Deck / Finale Pill */}
-            <div className="fixed right-[max(0.5rem,var(--safe-right))] bottom-[max(0.5rem,var(--safe-bottom))] z-30 flex max-w-[min(56%,calc(100%-204px))] flex-wrap items-center justify-end gap-1">
+            <div className="fixed right-[max(0.5rem,var(--safe-right))] bottom-[max(0.5rem,var(--safe-bottom))] z-30 flex max-w-[min(56%,calc(100%-204px))] max-sm:portrait:max-w-[calc(100%-116px)] flex-wrap items-center justify-end gap-1">
               {nearbyHotspot && (
                 <button
                   type="button"
@@ -4749,8 +4792,9 @@ export function GhostShipMysteryGame({
               )}
             </div>
           </>
-        )}
+        ))}
       </div>
+      )}
 
       {/* SLIM BOTTOM ACTION BAR (Desktop >900px & >540px tall; hidden on mobile/compact fullscreen) */}
       <footer className="px-stage-header relative z-30 flex shrink-0 items-center justify-between gap-2 border-t-[3px] border-b-0 border-[var(--px-ink)] px-2.5 py-1.5 text-xs sm:px-4 max-md:hidden [@media(max-height:540px)]:hidden">
@@ -4889,19 +4933,7 @@ export function GhostShipMysteryGame({
               {deckId === 'quarterdeck' && (
                 <button
                   type="button"
-                  onClick={() => {
-                    if (!mutedRef.current) {
-                      try {
-                        soundEngine.playClick();
-                      } catch {
-                        // ignore
-                      }
-                    }
-                    cancelCinematicShot(liveRef.current.cinematicCam);
-                    activeMinigameRef.current = 'ship_morse_lamp';
-                    modalOpenRef.current = true;
-                    setActiveMinigame('ship_morse_lamp');
-                  }}
+                  onClick={() => handleOpenMorseLamp(false)}
                   title="船首信号灯 · 冥海摩斯应答（额外隐藏机关 · 首破奖励 +30 蜜罐币）"
                   className={`px-btn ${morseLampSolved ? '' : 'px-btn-accent'}`}
                 >

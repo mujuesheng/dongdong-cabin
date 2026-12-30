@@ -1632,6 +1632,7 @@ export function PomodoroStudyModal({
         modalRef.current?.closest<HTMLElement>('[role="dialog"]') ?? modalRef.current;
       if (!isElementTopmostDialog(ownDialog)) return;
       if (e.key !== 'Escape') return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.repeat) return;
       if (typeof document !== 'undefined' && document.fullscreenElement) return;
       const target = e.target as HTMLElement | null;

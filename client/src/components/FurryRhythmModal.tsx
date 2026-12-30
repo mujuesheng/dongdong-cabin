@@ -3174,10 +3174,13 @@ export function FurryRhythmModal({
       return;
     }
 
+    const nextOffset = loadAudioOffsetMs();
+    setAudioOffsetMs(nextOffset);
+    audioOffsetMsRef.current = nextOffset;
     setHoneyCoins(getTownHoneyCoins());
     setBestRecords(loadBestRecords());
     setResults(null);
-    const previewRt = createInitialRuntime(selectedSong, 'select', audioOffsetMsRef.current);
+    const previewRt = createInitialRuntime(selectedSong, 'select', nextOffset);
     runtimeRef.current = previewRt;
     syncHudFromRuntime(previewRt);
 
@@ -3199,7 +3202,6 @@ export function FurryRhythmModal({
 
   // Reload wallet & records and reset cleanly to song-select on save-slot switch
   useEffect(() => {
-    if (!open) return;
     const handleSaveSlotChanged = () => {
       pointerReleaseTimersRef.current.forEach((tid) => window.clearTimeout(tid));
       pointerReleaseTimersRef.current.clear();
@@ -3223,7 +3225,7 @@ export function FurryRhythmModal({
     return () => {
       window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
     };
-  }, [open, releaseRhythmBgmLock, stopAudioEngine, syncHudFromRuntime]);
+  }, [releaseRhythmBgmLock, stopAudioEngine, syncHudFromRuntime]);
 
   // Update preview backdrop when changing selected song on the select screen
   useEffect(() => {
@@ -3849,6 +3851,7 @@ export function FurryRhythmModal({
                 width={stageCanvasW}
                 height={CANVAS_H}
                 onPointerDown={handleCanvasPointerDown}
+                onContextMenu={(e) => e.preventDefault()}
                 className="block h-full w-full select-none touch-none"
                 style={{ imageRendering: 'pixelated' }}
               />
@@ -4287,6 +4290,7 @@ export function FurryRhythmModal({
                     onPointerUp={() => handleLaneRelease(lane.lane)}
                     onPointerLeave={() => handleLaneRelease(lane.lane)}
                     onPointerCancel={() => handleLaneRelease(lane.lane)}
+                    onContextMenu={(e) => e.preventDefault()}
                     className={`flex flex-col items-center justify-center border-2 bg-gradient-to-b shadow-[0_3px_0_0_#070412] ${lane.padBg} ${lane.padBorder} py-2.5 sm:py-3 [@media(max-height:480px)]:!py-1.5 transition-transform cursor-pointer touch-none ${
                       isDown ? 'translate-y-0.5 brightness-150 ring-2 ring-white/70' : 'hover:brightness-115'
                     }`}
