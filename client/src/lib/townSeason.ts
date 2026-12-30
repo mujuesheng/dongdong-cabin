@@ -195,7 +195,8 @@ export function drawPixelLanternPool(
     !Number.isFinite(y) ||
     !Number.isFinite(radius) ||
     !Number.isFinite(alpha) ||
-    !Number.isFinite(now)
+    !Number.isFinite(now) ||
+    !Number.isFinite(phaseOffset)
   ) {
     return;
   }
@@ -450,7 +451,8 @@ export function drawSeasonalWeatherParticles(
       const h3 = seasonHash(idx, 307);
       const rawX = h1 * w + t * (0.011 + h3 * 0.006) + Math.sin(tSec * 1.1 + idx * 1.4) * 10;
       const px = (((rawX % w) + w) % w) | 0;
-      const py = ((h2 * h + t * (0.010 + h3 * 0.005)) % h) | 0;
+      const rawY = h2 * h + t * (0.010 + h3 * 0.005);
+      const py = (((rawY % h) + h) % h) | 0;
       ctx.fillStyle = (i & 1) === 0 ? '#fbcfe8' : '#f9a8d4';
       ctx.fillRect(px, py, 2, 1);
     }
@@ -463,7 +465,8 @@ export function drawSeasonalWeatherParticles(
       const h3 = seasonHash(idx, 353);
       const rawX = h1 * w + t * (0.018 + h3 * 0.011) + Math.sin(tSec * 1.45 + idx * 1.7) * 16;
       const px = (((rawX % w) + w) % w) | 0;
-      const py = ((h2 * h + t * (0.014 + h3 * 0.008)) % h) | 0;
+      const rawY = h2 * h + t * (0.014 + h3 * 0.008);
+      const py = (((rawY % h) + h) % h) | 0;
       const tumble = ((tSec * (2.2 + h3 * 1.2) + idx) | 0) & 3;
 
       if (tumble === 0) {
@@ -562,7 +565,8 @@ export function drawSeasonalWeatherParticles(
       const gust = Math.sin(tSec * (1.1 + h3 * 0.5) + idx * 1.5) * 18;
       const rawX = h1 * w + t * (0.022 + h3 * 0.012) + gust;
       const lx = (((rawX % w) + w) % w) | 0;
-      const ly = ((h2 * h + t * (0.014 + h3 * 0.009)) % h) | 0;
+      const rawY = h2 * h + t * (0.014 + h3 * 0.009);
+      const ly = (((rawY % h) + h) % h) | 0;
       const rot = ((tSec * (2.0 + h3 * 1.4) + idx) | 0) & 3;
       const colIdx = i % 3;
       const darkCol = MAPLE_DARK_COLORS[colIdx];
@@ -609,7 +613,8 @@ export function drawSeasonalWeatherParticles(
       const h3 = seasonHash(idx, 443);
       const rawX = h1 * w - t * (0.006 + h3 * 0.004) + Math.sin(tSec * 0.85 + idx) * 6;
       const sx = (((rawX % w) + w) % w) | 0;
-      const sy = ((h2 * h + t * (0.011 + h3 * 0.005)) % h) | 0;
+      const rawY = h2 * h + t * (0.011 + h3 * 0.005);
+      const sy = (((rawY % h) + h) % h) | 0;
       ctx.fillStyle = (i & 1) === 0 ? '#bae6fd' : '#e0f2fe';
       ctx.fillRect(sx, sy, 1, 1);
     }
@@ -623,7 +628,8 @@ export function drawSeasonalWeatherParticles(
       const h3 = seasonHash(idx, 461);
       const rawX = h1 * w - t * (0.013 + h3 * 0.008) + Math.sin(tSec * 1.2 + idx * 1.3) * 10;
       const sx = (((rawX % w) + w) % w) | 0;
-      const sy = ((h2 * h + t * (0.019 + h3 * 0.009)) % h) | 0;
+      const rawY = h2 * h + t * (0.019 + h3 * 0.009);
+      const sy = (((rawY % h) + h) % h) | 0;
       if (i % 6 === 0) {
         // Crisp 3x3 pixel snowflake cross
         ctx.fillStyle = '#ffffff';

@@ -412,11 +412,21 @@ function getComputedBgAlpha(el: HTMLElement): number {
   return 0;
 }
 
+const NON_BLOCKING_DIALOG_SELECTOR =
+  '[aria-modal="false"], [data-no-scrim="true"], [data-cameo-dialog="true"]';
+
 function isFullscreenBlockingDialog(el: HTMLElement): boolean {
-  if (el.getAttribute('aria-modal') === 'false') return false;
+  if (
+    el.matches(NON_BLOCKING_DIALOG_SELECTOR) ||
+    Boolean(el.closest(NON_BLOCKING_DIALOG_SELECTOR))
+  ) {
+    return false;
+  }
   if (
     el.getAttribute('data-px-fullscreen') === 'true' ||
-    Boolean(el.querySelector('[data-px-fullscreen="true"]'))
+    Array.from(el.querySelectorAll<HTMLElement>('[data-px-fullscreen="true"]')).some(
+      isOverlayElementVisible
+    )
   ) {
     return true;
   }
@@ -699,7 +709,9 @@ export const GlobalWebGL2Runtime: React.FC = () => {
       s.output.width = 0;
       s.output.height = 0;
       s.output.remove();
-      source.style.opacity = s.prevOpacity;
+      if (!s.contextLostFallback) {
+        source.style.opacity = s.prevOpacity;
+      }
       if (s.parentEl && s.prevParentPosition !== null) {
         let siblingSharingParent: AttachedSurface | undefined;
         for (const other of surfaces.values()) {
@@ -746,7 +758,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
       output.style.position = 'absolute';
       output.style.pointerEvents = 'none';
       output.style.imageRendering = 'pixelated';
-      output.style.display = 'block';
+      output.style.display = 'none';
       output.style.boxSizing = 'border-box';
 
       source.insertAdjacentElement('afterend', output);
@@ -782,7 +794,6 @@ export const GlobalWebGL2Runtime: React.FC = () => {
       }
 
       const prevOpacity = source.style.opacity;
-      source.style.opacity = '0';
 
       const surface: AttachedSurface = {
         source,
@@ -824,7 +835,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
         inViewport: true,
         geomDirty: true,
         contextLost: false,
-        contextLostFallback: false,
+        contextLostFallback: true,
         consecutiveFailures: 0,
         onContextLost: () => {},
         onContextRestored: () => {},
@@ -916,7 +927,8 @@ export const GlobalWebGL2Runtime: React.FC = () => {
         surface.intersectionObserver = io;
       }
       surfaces.set(source, surface);
-      setWebGL2SurfaceActive(source, true);
+      // Leave source opacity untouched, output hidden, and contextLostFallback = true so renderLoop
+      // atomically swaps visibility and activates WebGL2 on Frame 0 success (no blank-canvas flash).
       if (engine.rendererName) {
         setGpuName(engine.rendererName);
       }
@@ -961,7 +973,9 @@ export const GlobalWebGL2Runtime: React.FC = () => {
         for (const s of surfaces.values()) {
           if (!s.source.isConnected) continue;
           if (!s.output.isConnected || s.output.parentElement !== s.source.parentElement) {
-            s.source.style.opacity = s.prevOpacity;
+            if (!s.contextLostFallback) {
+              s.source.style.opacity = s.prevOpacity;
+            }
             s.output.style.display = 'none';
             s.contextLostFallback = true;
             setWebGL2SurfaceActive(s.source, false);
@@ -1033,11 +1047,13 @@ export const GlobalWebGL2Runtime: React.FC = () => {
           } else {
             s.consecutiveFailures = 0;
             if (s.contextLostFallback) {
+              s.prevOpacity = s.source.style.opacity;
               s.source.style.opacity = '0';
               s.output.style.display = 'block';
               s.contextLostFallback = false;
               setWebGL2SurfaceActive(s.source, true);
             } else if (s.source.style.opacity !== '0') {
+              s.prevOpacity = s.source.style.opacity;
               s.source.style.opacity = '0';
             }
           }
@@ -1259,6 +1275,13 @@ export const GlobalWebGL2Runtime: React.FC = () => {
             geomDirty = true;
           }
         } else if (rec.type === 'childList') {
+          if (enabled && target) {
+            for (const s of surfaces.values()) {
+              if (s.parentEl === target) {
+                s.geomDirty = true;
+              }
+            }
+          }
           for (let i = 0; i < rec.addedNodes.length; i++) {
             const added = rec.addedNodes[i];
             if (enabled && nodeTouchesCanvasOrSurface(added)) {
@@ -1298,6 +1321,8 @@ export const GlobalWebGL2Runtime: React.FC = () => {
         'data-title-screen',
         'data-fullscreen-minigame',
         'data-px-fullscreen',
+        'data-no-scrim',
+        'data-cameo-dialog',
         'aria-modal',
         'role',
       ],

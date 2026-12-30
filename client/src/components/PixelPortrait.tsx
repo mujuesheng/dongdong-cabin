@@ -396,13 +396,32 @@ export function preloadFriendPortraits(friendId?: PortraitFriendId | null): void
     PRELOADED_PORTRAITS.add(src);
     const img = new Image();
     img.decoding = 'sync';
+    img.onload = () => {
+      img.onload = img.onerror = null;
+      if (img.naturalWidth > 0) {
+        DECODED_PORTRAITS.add(src);
+      } else {
+        PRELOADED_PORTRAITS.delete(src);
+      }
+    };
+    img.onerror = () => {
+      img.onload = img.onerror = null;
+      PRELOADED_PORTRAITS.delete(src);
+    };
     img.src = src;
     if (img.complete && img.naturalWidth > 0) {
+      img.onload = img.onerror = null;
       DECODED_PORTRAITS.add(src);
     }
     void img.decode?.().then(() => {
+      img.onload = img.onerror = null;
       DECODED_PORTRAITS.add(src);
-    }).catch(() => {});
+    }).catch(() => {
+      img.onload = img.onerror = null;
+      if (!DECODED_PORTRAITS.has(src)) {
+        PRELOADED_PORTRAITS.delete(src);
+      }
+    });
   }
 }
 

@@ -235,7 +235,10 @@ export function GamePauseModal({
 
   // Reset view & refresh state each time modal opens
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      backdropDownRef.current = false;
+      return;
+    }
     openedAtRef.current =
       typeof performance !== 'undefined' ? performance.now() : Date.now();
     setView('main');
@@ -317,6 +320,7 @@ export function GamePauseModal({
       }
     };
     const onSaveSlotChangedEvent = () => {
+      backdropDownRef.current = false;
       refreshSlots();
       setConfirmDeleteSlot(null);
       setNewSlotNames({ 1: '', 2: '', 3: '' });
@@ -718,17 +722,18 @@ export function GamePauseModal({
   };
 
   const handleToggleMute = () => {
-    worldBgmEngine.unlock();
     const nextMuted = worldBgmEngine.toggleMute();
-    if (!nextMuted && worldBgmEngine.isPaused()) {
-      worldBgmEngine.resume();
+    if (!nextMuted) {
+      if (worldBgmEngine.isPaused()) {
+        worldBgmEngine.resume();
+      }
+      worldBgmEngine.unlock();
     }
     setMuted(worldBgmEngine.getStatus().muted);
   };
 
   const handleBgmVolumeChange = (nextVol: number) => {
     const clamped = Math.max(0, Math.min(1, nextVol));
-    worldBgmEngine.unlock();
     if (clamped <= 0.001) {
       worldBgmEngine.setMuted(true);
       setMuted(true);
@@ -743,6 +748,7 @@ export function GamePauseModal({
     if (worldBgmEngine.isPaused()) {
       worldBgmEngine.resume();
     }
+    worldBgmEngine.unlock();
   };
 
   const handleSfxVolumeChange = (nextVol: number) => {

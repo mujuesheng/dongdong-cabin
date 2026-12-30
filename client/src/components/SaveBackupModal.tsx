@@ -527,6 +527,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
 
   useEffect(() => {
     if (!open) {
+      backdropDownRef.current = false;
       fileReadSeqRef.current += 1;
       syncVerifySeqRef.current += 1;
       syncExportSeqRef.current += 1;
@@ -555,6 +556,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
   useEffect(() => {
     if (!open) return;
     const handleSlotChanged = () => {
+      backdropDownRef.current = false;
       fileReadSeqRef.current += 1;
       syncVerifySeqRef.current += 1;
       syncExportSeqRef.current += 1;

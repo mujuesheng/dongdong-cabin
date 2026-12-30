@@ -1663,11 +1663,13 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
   // Sync live state whenever modal opens; clear transient timers/state on close
   useEffect(() => {
     if (!open) {
+      backdropDownRef.current = false;
       clearAllTimers();
       setIsShaking(false);
       setWheelNotice(null);
       return;
     }
+    backdropDownRef.current = false;
     const recovery = !pendingSpinRef.current ? settleStoredPendingWheelReward() : null;
     const latest = recovery ? recovery.state : loadDailyFortuneState();
     const today = getTodayDateStr();
@@ -1714,6 +1716,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
   // Reload daily fortune state cleanly when switching or resetting save slots
   useEffect(() => {
     const onSaveSlotChanged = () => {
+      backdropDownRef.current = false;
       clearAllTimers();
       // Discard in-memory animation handle without crediting the outgoing slot's spin
       // into the incoming slot; the outgoing slot's snapshot already preserved

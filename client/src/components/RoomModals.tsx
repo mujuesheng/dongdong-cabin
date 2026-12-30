@@ -142,6 +142,9 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
         e.isComposing ||
         e.keyCode === 229 ||
         e.repeat ||
+        e.altKey ||
+        e.ctrlKey ||
+        e.metaKey ||
         (typeof document !== 'undefined' && Boolean(document.fullscreenElement))
       ) {
         return;

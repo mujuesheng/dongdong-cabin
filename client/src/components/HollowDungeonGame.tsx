@@ -388,19 +388,36 @@ function getLocalFlashSprite(color: string): HTMLCanvasElement | null {
   off.width = LOCAL_FLASH_SPRITE_SIZE;
   off.height = LOCAL_FLASH_SPRITE_SIZE;
   const sctx = off.getContext('2d');
-  if (!sctx) return null;
+  if (!sctx) {
+    off.width = 0;
+    off.height = 0;
+    return null;
+  }
   const half = LOCAL_FLASH_SPRITE_SIZE / 2;
-  const grad = sctx.createRadialGradient(half, half, 2, half, half, half);
-  grad.addColorStop(0, 'rgba(255, 255, 255, 0.85)');
-  grad.addColorStop(0.45, color);
-  grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
-  sctx.fillStyle = grad;
-  sctx.beginPath();
-  sctx.arc(half, half, half, 0, Math.PI * 2);
-  sctx.fill();
+  try {
+    const grad = sctx.createRadialGradient(half, half, 2, half, half, half);
+    grad.addColorStop(0, 'rgba(255, 255, 255, 0.85)');
+    grad.addColorStop(0.45, color);
+    grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    sctx.fillStyle = grad;
+    sctx.beginPath();
+    sctx.arc(half, half, half, 0, Math.PI * 2);
+    sctx.fill();
+  } catch {
+    off.width = 0;
+    off.height = 0;
+    return null;
+  }
   if (localFlashSpriteCache.size >= LOCAL_FLASH_SPRITE_CACHE_CAP) {
     const oldest = localFlashSpriteCache.keys().next().value;
-    if (oldest !== undefined) localFlashSpriteCache.delete(oldest);
+    if (oldest !== undefined) {
+      const evicted = localFlashSpriteCache.get(oldest);
+      localFlashSpriteCache.delete(oldest);
+      if (evicted) {
+        evicted.width = 0;
+        evicted.height = 0;
+      }
+    }
   }
   localFlashSpriteCache.set(color, off);
   return off;
@@ -1700,44 +1717,53 @@ function drawSilhouetteAfterimage(
   const sCtx = spriteTrailScratchCtx;
   if (!spriteTrailScratchCanvas || !sCtx) {
     ctx.save();
-    ctx.globalAlpha = frac * 0.45;
-    rect(ctx, af.x - 9, af.y - 34, 18, 34, af.color);
-    ctx.restore();
+    try {
+      ctx.globalAlpha = frac * 0.45;
+      rect(ctx, af.x - 9, af.y - 34, 18, 34, af.color);
+    } finally {
+      ctx.restore();
+    }
     return;
   }
 
   sCtx.save();
-  sCtx.globalCompositeOperation = 'source-over';
-  sCtx.clearRect(0, 0, 64, 64);
-  sCtx.imageSmoothingEnabled = false;
-  drawWorldCharacter(
-    sCtx,
-    32,
-    58,
-    charCfg,
-    (af.facing ?? 1) === 1 ? 'right' : 'left',
-    false,
-    af.nowSnap ?? 0
-  );
-  // Recolor exact NB3 character silhouette with a crisp 2-tone stepped pixel tint (zero shadowBlur!)
-  sCtx.globalCompositeOperation = 'source-in';
-  sCtx.fillStyle = af.color;
-  sCtx.fillRect(0, 0, 64, 64);
-  sCtx.fillStyle = af.coreColor || '#e0f2fe';
-  sCtx.fillRect(0, 14, 64, 14);
-  sCtx.restore();
+  try {
+    sCtx.globalCompositeOperation = 'source-over';
+    sCtx.clearRect(0, 0, 64, 64);
+    sCtx.imageSmoothingEnabled = false;
+    drawWorldCharacter(
+      sCtx,
+      32,
+      58,
+      charCfg,
+      (af.facing ?? 1) === 1 ? 'right' : 'left',
+      false,
+      af.nowSnap ?? 0
+    );
+    // Recolor exact NB3 character silhouette with a crisp 2-tone stepped pixel tint (zero shadowBlur!)
+    sCtx.globalCompositeOperation = 'source-in';
+    sCtx.fillStyle = af.color;
+    sCtx.fillRect(0, 0, 64, 64);
+    sCtx.fillStyle = af.coreColor || '#e0f2fe';
+    sCtx.fillRect(0, 14, 64, 14);
+  } finally {
+    sCtx.restore();
+  }
 
   const sx = af.scaleX ?? 1;
   const sy = af.scaleY ?? 1;
   // Crisp 3-tier alpha-stepped ghost decay (authentic 16-bit dash afterimage readout!)
   const steppedAlpha = frac > 0.66 ? 0.62 : frac > 0.33 ? 0.38 : 0.18;
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
-  ctx.globalAlpha = steppedAlpha;
-  ctx.translate(Math.round(af.x), Math.round(af.y));
-  if (sx !== 1 || sy !== 1) ctx.scale(sx, sy);
-  ctx.drawImage(spriteTrailScratchCanvas, -32, -58);
-  ctx.restore();
+  try {
+    ctx.imageSmoothingEnabled = false;
+    ctx.globalAlpha = steppedAlpha;
+    ctx.translate(Math.round(af.x), Math.round(af.y));
+    if (sx !== 1 || sy !== 1) ctx.scale(sx, sy);
+    ctx.drawImage(spriteTrailScratchCanvas, -32, -58);
+  } finally {
+    ctx.restore();
+  }
 }
 
 function pickRoomTransitionPreset(
@@ -2544,6 +2570,11 @@ export function HollowDungeonGame({
         spriteTrailScratchCanvas = null;
         spriteTrailScratchCtx = null;
       }
+      for (const sprite of localFlashSpriteCache.values()) {
+        sprite.width = 0;
+        sprite.height = 0;
+      }
+      localFlashSpriteCache.clear();
     };
   }, []);
   const [mapExpanded, setMapExpanded] = useState(false);
@@ -18870,26 +18901,29 @@ export function HollowDungeonGame({
         // Wave 13: 3rd-Hit Finisher gold-crimson boosted slash arc accent (strictly respects reduceFlash!)
         if (se.comboStep === 2) {
           fxCtx.save();
-          const finAlpha = reduceFlashRef.current ? seLifeRatio * 0.52 : Math.min(1, seLifeRatio * 1.15);
-          const finDir = se.flipDir ?? 1;
-          const arcSpan = 1.42;
-          const finR = Math.max(36, se.radius * 1.06);
-          fxCtx.translate(Math.round(se.x), Math.round(se.y));
-          fxCtx.rotate(se.angle);
-          fxCtx.lineCap = 'butt';
-          fxCtx.globalAlpha = finAlpha * 0.85;
-          fxCtx.strokeStyle = '#f43f5e';
-          fxCtx.lineWidth = Math.max(2, Math.round(7 * seLifeRatio));
-          fxCtx.beginPath();
-          fxCtx.arc(0, 0, finR, -arcSpan * finDir, arcSpan * finDir, finDir < 0);
-          fxCtx.stroke();
-          fxCtx.globalAlpha = finAlpha;
-          fxCtx.strokeStyle = '#fbbf24';
-          fxCtx.lineWidth = Math.max(1, Math.round(3.5 * seLifeRatio));
-          fxCtx.beginPath();
-          fxCtx.arc(0, 0, Math.max(20, finR - 4), -arcSpan * 0.88 * finDir, arcSpan * 0.88 * finDir, finDir < 0);
-          fxCtx.stroke();
-          fxCtx.restore();
+          try {
+            const finAlpha = reduceFlashRef.current ? seLifeRatio * 0.52 : Math.min(1, seLifeRatio * 1.15);
+            const finDir = se.flipDir ?? 1;
+            const arcSpan = 1.42;
+            const finR = Math.max(36, se.radius * 1.06);
+            fxCtx.translate(Math.round(se.x), Math.round(se.y));
+            fxCtx.rotate(se.angle);
+            fxCtx.lineCap = 'butt';
+            fxCtx.globalAlpha = finAlpha * 0.85;
+            fxCtx.strokeStyle = '#f43f5e';
+            fxCtx.lineWidth = Math.max(2, Math.round(7 * seLifeRatio));
+            fxCtx.beginPath();
+            fxCtx.arc(0, 0, finR, -arcSpan * finDir, arcSpan * finDir, finDir < 0);
+            fxCtx.stroke();
+            fxCtx.globalAlpha = finAlpha;
+            fxCtx.strokeStyle = '#fbbf24';
+            fxCtx.lineWidth = Math.max(1, Math.round(3.5 * seLifeRatio));
+            fxCtx.beginPath();
+            fxCtx.arc(0, 0, Math.max(20, finR - 4), -arcSpan * 0.88 * finDir, arcSpan * 0.88 * finDir, finDir < 0);
+            fxCtx.stroke();
+          } finally {
+            fxCtx.restore();
+          }
         }
         if (se.slashMotif) {
           drawWarriorSlashMotif(

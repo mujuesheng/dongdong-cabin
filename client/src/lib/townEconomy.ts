@@ -899,8 +899,9 @@ function sanitizeSizeMap(
     }
     if (validKeySet && !validKeySet.has(k)) continue;
     if (typeof v !== 'number' || !Number.isFinite(v) || v <= 0) continue;
-    const rounded = Math.round(v * 10) / 10;
-    if (rounded > 0) result[k] = rounded;
+    const clamped = Math.min(10000, v);
+    const rounded = Math.round(clamped * 10) / 10;
+    if (Number.isFinite(rounded) && rounded > 0) result[k] = rounded;
   }
   return result;
 }

@@ -945,17 +945,25 @@ export function CommandPaletteModal({
       setLiveRevision((rev) => rev + 1);
       setRecentIds(loadRecentCommandIds());
     };
-    window.addEventListener('furrytown:save-slot-changed', handleLiveRefresh);
+    const handleSaveSlotChanged = () => {
+      backdropDownRef.current = false;
+      handleLiveRefresh();
+    };
+    window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
     window.addEventListener(MAIN_STORY_CHANGED_EVENT, handleLiveRefresh);
     return () => {
-      window.removeEventListener('furrytown:save-slot-changed', handleLiveRefresh);
+      window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
       window.removeEventListener(MAIN_STORY_CHANGED_EVENT, handleLiveRefresh);
     };
   }, [open]);
 
   // Reset state, capture previous opener focus, refresh recent history & autofocus input whenever the palette opens
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      backdropDownRef.current = false;
+      return;
+    }
+    backdropDownRef.current = false;
 
     dialogRef.current?.removeAttribute('data-no-focus-restore');
     const activeEl = document.activeElement;

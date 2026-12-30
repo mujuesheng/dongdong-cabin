@@ -49,7 +49,11 @@ import {
   type TouchLayoutPresetId,
   type TouchSafeAreaInsets,
 } from '../lib/touchControlsLayout';
-import { isElementTopmostDialog } from '../lib/externalDialogTracker';
+import {
+  isElementOccludedByBlockingDialog,
+  isElementTopmostDialog,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 import { soundEngine } from '../lib/sound';
 import type { FurryClassId, WeaponRarity, WeaponShape } from '../lib/furryWeapons';
 import {
@@ -252,6 +256,17 @@ function HoldActionButton({
 
   useEffect(() => {
     if (disabledInteraction) {
+      if (buttonRef.current) {
+        for (const pid of pointerIdsRef.current) {
+          try {
+            if (buttonRef.current.hasPointerCapture(pid)) {
+              buttonRef.current.releasePointerCapture(pid);
+            }
+          } catch {
+            // Ignore unsupported capture release
+          }
+        }
+      }
       pointerIdsRef.current.clear();
       setPressedState(false);
     }
@@ -296,6 +311,7 @@ function HoldActionButton({
 
   const handlePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (disabledInteraction) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
     try {
@@ -373,6 +389,17 @@ function TapActionButton({
 
   useEffect(() => {
     if (disabledInteraction || action.disabled) {
+      if (buttonRef.current) {
+        for (const pid of pointerIdsRef.current) {
+          try {
+            if (buttonRef.current.hasPointerCapture(pid)) {
+              buttonRef.current.releasePointerCapture(pid);
+            }
+          } catch {
+            // Ignore unsupported capture release
+          }
+        }
+      }
       pointerIdsRef.current.clear();
       setPressed(false);
     }
@@ -415,6 +442,7 @@ function TapActionButton({
 
   const handlePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (disabledInteraction || action.disabled) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
     try {
@@ -570,6 +598,7 @@ function DraggableControlWrapper({
 
   const handleEditPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!editMode) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
     onSelect(id);
@@ -591,6 +620,10 @@ function DraggableControlWrapper({
 
   const handleEditPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!editMode || !dragStateRef.current || dragStateRef.current.pointerId !== e.pointerId) return;
+    if (e.pointerType === 'mouse' && (e.buttons & 1) === 0) {
+      handleEditPointerEnd(e);
+      return;
+    }
     e.preventDefault();
     e.stopPropagation();
     const localNow = toContainerLocalPoint(e.clientX, e.clientY);
@@ -736,6 +769,7 @@ export function DungeonTouchControls({
   const [knobOffset, setKnobOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [stickActive, setStickActive] = useState(false);
   const [activeDirs, setActiveDirs] = useState<TouchDirectionState>(ZERO_DIRS);
+  const [occludedByBlockingDialog, setOccludedByBlockingDialog] = useState(false);
 
   const loadLayoutForViewport = useCallback(
     (
@@ -1005,9 +1039,31 @@ export function DungeonTouchControls({
 
   useEffect(() => {
     if (editMode || !isVisible) {
+      setOccludedByBlockingDialog(false);
+      return;
+    }
+    const syncOcclusion = () => {
+      setOccludedByBlockingDialog(isElementOccludedByBlockingDialog(rootRef.current));
+    };
+    syncOcclusion();
+    return subscribeVisibleDialogs(syncOcclusion);
+  }, [editMode, isVisible]);
+
+  useEffect(() => {
+    if (editMode || !isVisible || occludedByBlockingDialog) {
+      const activePointerId = stickPointerIdRef.current;
+      if (activePointerId !== null && stickBaseRef.current) {
+        try {
+          if (stickBaseRef.current.hasPointerCapture(activePointerId)) {
+            stickBaseRef.current.releasePointerCapture(activePointerId);
+          }
+        } catch {
+          // Ignore unsupported capture release
+        }
+      }
       resetStick();
     }
-  }, [editMode, isVisible, resetStick]);
+  }, [editMode, isVisible, occludedByBlockingDialog, resetStick]);
 
   useEffect(() => {
     const handleBlur = () => resetStick();
@@ -1085,7 +1141,12 @@ export function DungeonTouchControls({
   );
 
   const handleStickPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (editMode) return;
+    if (editMode || occludedByBlockingDialog) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (isElementOccludedByBlockingDialog(rootRef.current, { fresh: true })) {
+      setOccludedByBlockingDialog(true);
+      return;
+    }
     if (stickPointerIdRef.current !== null && stickPointerIdRef.current !== e.pointerId) {
       return;
     }
@@ -1102,8 +1163,19 @@ export function DungeonTouchControls({
   };
 
   const handleStickPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (editMode) return;
+    if (editMode || occludedByBlockingDialog) return;
     if (stickPointerIdRef.current !== e.pointerId) return;
+    if (e.pointerType === 'mouse' && (e.buttons & 1) === 0) {
+      try {
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+          e.currentTarget.releasePointerCapture(e.pointerId);
+        }
+      } catch {
+        // Ignore capture release errors
+      }
+      resetStick();
+      return;
+    }
     e.preventDefault();
     e.stopPropagation();
     updateStickFromClientPoint(e.clientX, e.clientY);
@@ -1415,7 +1487,7 @@ export function DungeonTouchControls({
             touchAction: 'none',
           }}
           className={`relative flex touch-none items-center justify-center ${
-            editMode ? 'pointer-events-none' : ''
+            editMode || occludedByBlockingDialog ? 'pointer-events-none' : ''
           }`}
         >
           {/* Warm Oak Octagonal Pixel Compass Base + 4 Cardinal Lamps */}
@@ -1455,7 +1527,7 @@ export function DungeonTouchControls({
             <HoldActionButton
               action="switchWeapon"
               onActionChange={onActionChange}
-              disabledInteraction={editMode}
+              disabledInteraction={editMode || occludedByBlockingDialog}
               reducedMotion={reducedMotion}
               ariaLabel="切换武器"
               className={`px-touch-pill min-h-[44px] min-w-[84px] px-2.5 ${
@@ -1491,7 +1563,7 @@ export function DungeonTouchControls({
             <HoldActionButton
               action="heal"
               onActionChange={onActionChange}
-              disabledInteraction={editMode}
+              disabledInteraction={editMode || occludedByBlockingDialog}
               reducedMotion={reducedMotion}
               ariaLabel="灵魂回血"
               className={`px-touch-pill min-h-[44px] min-w-[60px] px-1.5 ${
@@ -1526,7 +1598,7 @@ export function DungeonTouchControls({
             <HoldActionButton
               action="spell"
               onActionChange={onActionChange}
-              disabledInteraction={editMode}
+              disabledInteraction={editMode || occludedByBlockingDialog}
               reducedMotion={reducedMotion}
               ariaLabel="灵魂冲击波"
               className={`px-touch-pill min-h-[44px] min-w-[60px] px-1.5 ${
@@ -1561,7 +1633,7 @@ export function DungeonTouchControls({
             <HoldActionButton
               action="dash"
               onActionChange={onActionChange}
-              disabledInteraction={editMode}
+              disabledInteraction={editMode || occludedByBlockingDialog}
               reducedMotion={reducedMotion}
               ariaLabel="暗影冲刺"
               className="px-touch-key px-touch-berry h-[56px] w-[56px] gap-0.5 pb-1"
@@ -1594,7 +1666,7 @@ export function DungeonTouchControls({
             <HoldActionButton
               action="interact"
               onActionChange={onActionChange}
-              disabledInteraction={editMode}
+              disabledInteraction={editMode || occludedByBlockingDialog}
               reducedMotion={reducedMotion}
               ariaLabel="互动交互"
               className="px-touch-key px-touch-honey h-[54px] w-[54px] gap-0.5 pb-1"
@@ -1627,7 +1699,7 @@ export function DungeonTouchControls({
             <HoldActionButton
               action="jump"
               onActionChange={onActionChange}
-              disabledInteraction={editMode}
+              disabledInteraction={editMode || occludedByBlockingDialog}
               reducedMotion={reducedMotion}
               ariaLabel="跳跃或二段跳"
               className="px-touch-key px-touch-sky h-[62px] w-[62px] gap-0.5 pb-1"
@@ -1660,7 +1732,7 @@ export function DungeonTouchControls({
             <HoldActionButton
               action="attack"
               onActionChange={onActionChange}
-              disabledInteraction={editMode}
+              disabledInteraction={editMode || occludedByBlockingDialog}
               reducedMotion={reducedMotion}
               ariaLabel="武器攻击（支持长按蓄力与连射）"
               className="px-touch-key px-touch-carmine h-[76px] w-[76px] gap-0.5 pb-1"
@@ -1704,7 +1776,7 @@ export function DungeonTouchControls({
               <TapActionButton
                 key={act.id}
                 action={act}
-                disabledInteraction={editMode}
+                disabledInteraction={editMode || occludedByBlockingDialog}
                 reducedMotion={reducedMotion}
                 minButtonHeightPx={dormMinButtonHeightPx}
               />

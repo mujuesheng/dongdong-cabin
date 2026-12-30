@@ -21,7 +21,11 @@ import {
   Zap,
 } from 'lucide-react';
 import { soundEngine as rawSoundEngine } from '../lib/sound';
-import { isElementTopmostDialog, subscribeVisibleDialogs } from '../lib/externalDialogTracker';
+import {
+  isElementOccludedByBlockingDialog,
+  isElementTopmostDialog,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
 const DEFAULT_OCCLUDED_REF: { readonly current: boolean } = { current: false };
@@ -7424,9 +7428,7 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
       return;
     }
     const syncOccluded = () => {
-      occludedRef.current = dialogRootRef.current
-        ? !isElementTopmostDialog(dialogRootRef.current)
-        : false;
+      occludedRef.current = isElementOccludedByBlockingDialog(dialogRootRef.current);
     };
     syncOccluded();
     const unsubscribe = subscribeVisibleDialogs(syncOccluded);

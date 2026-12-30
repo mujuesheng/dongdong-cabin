@@ -1699,6 +1699,7 @@ export function giftCookedDishToFriend(
   };
 
   const bondState = loadFriendBondState();
+  const prevBondState: typeof bondState = { ...bondState };
   const prevRec = bondState[canonicalId] ?? { xp: 0, giftsGiven: 0 };
   const prevLevel = computeBondLevelFromXp(prevRec.xp);
   const nextXp = prevRec.xp + xpGained;
@@ -1721,7 +1722,32 @@ export function giftCookedDishToFriend(
     };
   }
 
-  decrementCookedPantryCount(recipeId, 1);
+  const cookStateBefore = loadCookingState();
+  const cookedPantryBefore = cookStateBefore.cookedPantry ?? {};
+  const prevCookedCount = Object.prototype.hasOwnProperty.call(cookedPantryBefore, recipeId)
+    ? Math.max(0, Math.floor(cookedPantryBefore[recipeId] ?? 0))
+    : 0;
+  if (prevCookedCount > 0) {
+    const nextCookedPantry: Record<string, number> = { ...cookedPantryBefore };
+    const nextCookedCount = Math.max(0, prevCookedCount - 1);
+    if (nextCookedCount > 0) {
+      nextCookedPantry[recipeId] = nextCookedCount;
+    } else {
+      delete nextCookedPantry[recipeId];
+    }
+    if (!saveCookingState({ ...cookStateBefore, cookedPantry: nextCookedPantry })) {
+      // Rollback friend bond and gameplay loop pantry if cooking pantry sync failed
+      saveFriendBondState(prevBondState);
+      saveGameplayLoopState(prevSnapshot);
+      return {
+        ok: false,
+        isFavorite: false,
+        xpGained: 0,
+        reply: '厨房便当盒存档写入失败，请稍后重试！',
+        recipeName: recipe.name,
+      };
+    }
+  }
 
   const nextLevel = computeBondLevelFromXp(nextXp);
   const leveledUp = nextLevel > prevLevel;

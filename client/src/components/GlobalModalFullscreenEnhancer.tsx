@@ -115,7 +115,10 @@ function getFocusableElements(container: HTMLElement): FocusableDomElement[] {
     ) {
       return false;
     }
-    if (style.display !== 'contents' && el.getClientRects().length === 0) {
+    if (style.display === 'contents') {
+      const rect = el.getBoundingClientRect();
+      if (rect.width <= 0 && rect.height <= 0) return false;
+    } else if (el.getClientRects().length === 0) {
       if (el instanceof SVGElement) {
         const rect = el.getBoundingClientRect();
         if (rect.width <= 0 && rect.height <= 0) return false;
@@ -164,7 +167,7 @@ const NON_TEXT_INPUT_TYPES = new Set([
   'hidden',
 ]);
 
-function isEditableElement(target: EventTarget | null): boolean {
+function isTextEditableElement(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   if (target.isContentEditable) return true;
   const tag = target.tagName;
@@ -172,7 +175,12 @@ function isEditableElement(target: EventTarget | null): boolean {
     const inputType = ((target as HTMLInputElement).type || 'text').toLowerCase();
     return !NON_TEXT_INPUT_TYPES.has(inputType);
   }
-  return tag === 'TEXTAREA' || tag === 'SELECT';
+  return tag === 'TEXTAREA';
+}
+
+function isEditableElement(target: EventTarget | null): boolean {
+  if (isTextEditableElement(target)) return true;
+  return target instanceof HTMLElement && target.tagName === 'SELECT';
 }
 
 function getTopmostActiveOverlay(requireModal = false): HTMLElement | null {
@@ -947,7 +955,7 @@ export function GlobalModalFullscreenEnhancer() {
         if (topOverlay.getAttribute('data-esc-substate') === 'true') {
           return;
         }
-        if (isEditableElement(e.target) || isEditableElement(document.activeElement)) {
+        if (isTextEditableElement(e.target) || isTextEditableElement(document.activeElement)) {
           return;
         }
         suppressEscapeUntilKeyUp = true;
@@ -966,6 +974,17 @@ export function GlobalModalFullscreenEnhancer() {
         topOverlay &&
         (topOverlay.getAttribute('data-keybind-capturing') === 'true' ||
           Boolean(topOverlay.closest('[data-keybind-capturing="true"]')))
+      ) {
+        return;
+      }
+
+      const activeEl = isFocusableDomElement(document.activeElement)
+        ? document.activeElement
+        : null;
+      if (
+        topOverlay?.getAttribute('aria-modal') === 'false' &&
+        activeEl &&
+        topOverlay.contains(activeEl)
       ) {
         return;
       }
@@ -999,9 +1018,6 @@ export function GlobalModalFullscreenEnhancer() {
 
       const first = focusables[0];
       const last = focusables[focusables.length - 1];
-      const activeEl = isFocusableDomElement(document.activeElement)
-        ? document.activeElement
-        : null;
       const insideOverlay = Boolean(activeEl && trapOverlay.contains(activeEl));
 
       if (!insideOverlay) {
@@ -1073,6 +1089,7 @@ export function GlobalModalFullscreenEnhancer() {
         .querySelectorAll<HTMLElement>('[data-px-fullscreen-backdrop="true"]')
         .forEach((el) => el.removeAttribute('data-px-fullscreen-backdrop'));
       focusStack.length = 0;
+      mountedModalsCache.length = 0;
       lastFocusedEl = null;
     };
   }, []);

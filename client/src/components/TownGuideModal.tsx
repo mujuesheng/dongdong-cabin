@@ -776,17 +776,25 @@ export function TownGuideModal({
   const tabButtonRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      backdropDownRef.current = false;
+      return;
+    }
+    backdropDownRef.current = false;
     setLiveRev((v) => v + 1);
     const bumpLive = () => setLiveRev((v) => v + 1);
+    const handleSaveSlotChanged = () => {
+      backdropDownRef.current = false;
+      bumpLive();
+    };
     window.addEventListener('storage', bumpLive);
-    window.addEventListener('furrytown:save-slot-changed', bumpLive);
+    window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
     window.addEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, bumpLive);
     window.addEventListener(ARCADE_META_UPDATED_EVENT, bumpLive);
     window.addEventListener(MAIN_STORY_CHANGED_EVENT, bumpLive);
     return () => {
       window.removeEventListener('storage', bumpLive);
-      window.removeEventListener('furrytown:save-slot-changed', bumpLive);
+      window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
       window.removeEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, bumpLive);
       window.removeEventListener(ARCADE_META_UPDATED_EVENT, bumpLive);
       window.removeEventListener(MAIN_STORY_CHANGED_EVENT, bumpLive);

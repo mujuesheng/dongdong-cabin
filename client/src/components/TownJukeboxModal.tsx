@@ -13,6 +13,7 @@ import {
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import type { SkyMode } from './PixelCabinExterior';
 import {
+  isElementOccludedByBlockingDialog,
   isElementTopmostDialog,
   subscribeVisibleDialogs,
 } from '../lib/externalDialogTracker';
@@ -1049,7 +1050,7 @@ export function TownJukeboxModal({
     let inTick = false;
     let rafId = 0;
     let lastTs = performance.now();
-    let occluded = !isElementTopmostDialog(modalRef.current);
+    let occluded = isElementOccludedByBlockingDialog(modalRef.current);
 
     const drawFrame = (now: number) => {
       rafId = 0;
@@ -1118,7 +1119,7 @@ export function TownJukeboxModal({
 
     const unsubDialogs = subscribeVisibleDialogs(() => {
       if (!mounted) return;
-      const nextOccluded = !isElementTopmostDialog(modalRef.current);
+      const nextOccluded = isElementOccludedByBlockingDialog(modalRef.current);
       if (nextOccluded === occluded) return;
       occluded = nextOccluded;
       if (occluded) {
@@ -1154,7 +1155,6 @@ export function TownJukeboxModal({
   }, [open, reducedMotion, bgmStatus, bgmVolume, renderJukeboxFrame]);
 
   const handleToggleMute = () => {
-    worldBgmEngine.unlock();
     if (bgmStatus.muted || bgmVolume <= 0.001) {
       if (bgmVolume <= 0.001) {
         setBgmVolume(0.52);
@@ -1163,6 +1163,10 @@ export function TownJukeboxModal({
       if (bgmStatus.muted) {
         worldBgmEngine.setMuted(false);
       }
+      if (worldBgmEngine.isPaused()) {
+        worldBgmEngine.resume();
+      }
+      worldBgmEngine.unlock();
     } else {
       worldBgmEngine.setMuted(true);
     }
@@ -1171,7 +1175,6 @@ export function TownJukeboxModal({
 
   const handleBgmVolumeChange = (nextVal: number) => {
     const clamped = Math.max(0, Math.min(1, nextVal));
-    worldBgmEngine.unlock();
     if (clamped <= 0.001) {
       // Mute cleanly without wiping previous non-zero volume so unmuting restores it
       worldBgmEngine.setMuted(true);
@@ -1182,6 +1185,10 @@ export function TownJukeboxModal({
     if (bgmStatus.muted) {
       worldBgmEngine.setMuted(false);
     }
+    if (worldBgmEngine.isPaused()) {
+      worldBgmEngine.resume();
+    }
+    worldBgmEngine.unlock();
   };
 
   const handleSfxVolumeChange = (nextVal: number) => {
@@ -1201,19 +1208,23 @@ export function TownJukeboxModal({
 
   const handleSelectAmbience = (id: TownAmbienceId) => {
     soundEngine.playClick();
-    worldBgmEngine.unlock();
     if (id !== 'off' && ambienceVolume <= 0.001) {
       setAmbienceVolume(0.45);
       worldBgmEngine.setAmbienceVolume(0.45);
     }
     worldBgmEngine.setAmbience(id);
+    if (id !== 'off' && !worldBgmEngine.getStatus().muted) {
+      worldBgmEngine.unlock();
+    }
   };
 
   const handleAmbienceVolumeChange = (nextVal: number) => {
     const clamped = Math.max(0, Math.min(1, nextVal));
     setAmbienceVolume(clamped);
-    worldBgmEngine.unlock();
     worldBgmEngine.setAmbienceVolume(clamped);
+    if (clamped > 0.001 && bgmStatus.ambience !== 'off' && !worldBgmEngine.getStatus().muted) {
+      worldBgmEngine.unlock();
+    }
   };
 
   const handlePreviewSfx = () => {
@@ -1250,7 +1261,6 @@ export function TownJukeboxModal({
   const handleSelectTrack = (track: WorldBgmCatalogItem) => {
     soundEngine.playClick();
     if (isBlockedByExternalBgmOwner()) return;
-    worldBgmEngine.unlock();
     if (bgmStatus.muted) {
       worldBgmEngine.setMuted(false);
     }
@@ -1262,6 +1272,7 @@ export function TownJukeboxModal({
       worldBgmEngine.setVolume(0.52);
     }
     worldBgmEngine.lockZone(track.id);
+    worldBgmEngine.unlock();
   };
 
   const handleUnlockAutoSwitch = () => {

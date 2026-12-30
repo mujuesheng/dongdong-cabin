@@ -870,6 +870,8 @@ export function isSpeciesNicknameLocked(species: CharacterSpecies): boolean {
   );
 }
 
+export const MAX_CHARACTER_NICKNAME_LEN = 18;
+
 export function resolveSpeciesNickname(
   species: CharacterSpecies,
   speciesNicknames?: Partial<Record<CharacterSpecies, string>>
@@ -883,7 +885,10 @@ export function resolveSpeciesNickname(
     speciesNicknames && Object.prototype.hasOwnProperty.call(speciesNicknames, species)
       ? speciesNicknames[species]
       : undefined;
-  const custom = typeof rawCustom === 'string' ? rawCustom.trim() : '';
+  const custom =
+    typeof rawCustom === 'string'
+      ? rawCustom.trim().slice(0, MAX_CHARACTER_NICKNAME_LEN)
+      : '';
   const defaultName = Object.prototype.hasOwnProperty.call(DEFAULT_CHARACTER_NAMES, species)
     ? DEFAULT_CHARACTER_NAMES[species]
     : undefined;
@@ -905,9 +910,13 @@ export function applySpeciesSwitch(
     for (const [key, val] of Object.entries(prev.speciesNicknames)) {
       if (
         Object.prototype.hasOwnProperty.call(DEFAULT_CHARACTER_NAMES, key) &&
+        !isSpeciesNicknameLocked(key as CharacterSpecies) &&
         typeof val === 'string'
       ) {
-        nextMap[key as CharacterSpecies] = val;
+        const trimmedVal = val.trim().slice(0, MAX_CHARACTER_NICKNAME_LEN);
+        if (trimmedVal && trimmedVal !== DEFAULT_CHARACTER_NAMES[key as CharacterSpecies]) {
+          nextMap[key as CharacterSpecies] = trimmedVal;
+        }
       }
     }
   }
@@ -916,7 +925,7 @@ export function applySpeciesSwitch(
     Object.prototype.hasOwnProperty.call(DEFAULT_CHARACTER_NAMES, prev.species);
   // Persist previous non-locked character's current custom name independently
   if (prevSpeciesValid && !isSpeciesNicknameLocked(prev.species)) {
-    const prevTrimmed = (prev.nickname ?? '').trim();
+    const prevTrimmed = (prev.nickname ?? '').trim().slice(0, MAX_CHARACTER_NICKNAME_LEN);
     if (prevTrimmed && prevTrimmed !== DEFAULT_CHARACTER_NAMES[prev.species]) {
       nextMap[prev.species] = prevTrimmed;
     } else {
@@ -940,22 +949,29 @@ export function updateSpeciesNickname(prev: CharacterConfig, rawInput: string): 
       nickname: LOCKED_CHARACTER_NAMES[prev.species]!,
     };
   }
-  const safeInput = typeof rawInput === 'string' ? rawInput : '';
+  const safeInput =
+    typeof rawInput === 'string'
+      ? rawInput.slice(0, MAX_CHARACTER_NICKNAME_LEN)
+      : '';
   const nextMap: Partial<Record<CharacterSpecies, string>> = {};
   if (prev.speciesNicknames && typeof prev.speciesNicknames === 'object') {
     for (const [key, val] of Object.entries(prev.speciesNicknames)) {
       if (
         Object.prototype.hasOwnProperty.call(DEFAULT_CHARACTER_NAMES, key) &&
+        !isSpeciesNicknameLocked(key as CharacterSpecies) &&
         typeof val === 'string'
       ) {
-        nextMap[key as CharacterSpecies] = val;
+        const trimmedVal = val.trim().slice(0, MAX_CHARACTER_NICKNAME_LEN);
+        if (trimmedVal && trimmedVal !== DEFAULT_CHARACTER_NAMES[key as CharacterSpecies]) {
+          nextMap[key as CharacterSpecies] = trimmedVal;
+        }
       }
     }
   }
   const prevSpeciesValid =
     typeof prev.species === 'string' &&
     Object.prototype.hasOwnProperty.call(DEFAULT_CHARACTER_NAMES, prev.species);
-  const trimmed = safeInput.trim();
+  const trimmed = safeInput.trim().slice(0, MAX_CHARACTER_NICKNAME_LEN);
   if (prevSpeciesValid) {
     if (trimmed && trimmed !== DEFAULT_CHARACTER_NAMES[prev.species]) {
       nextMap[prev.species] = trimmed;
@@ -1067,7 +1083,7 @@ export function sanitizeCharacterConfig(raw: unknown): CharacterConfig {
         !isSpeciesNicknameLocked(key as CharacterSpecies) &&
         typeof val === 'string'
       ) {
-        const trimmed = val.trim();
+        const trimmed = val.trim().slice(0, MAX_CHARACTER_NICKNAME_LEN);
         if (trimmed && trimmed !== DEFAULT_CHARACTER_NAMES[key as CharacterSpecies]) {
           nextMap[key as CharacterSpecies] = trimmed;
         }
@@ -1079,7 +1095,10 @@ export function sanitizeCharacterConfig(raw: unknown): CharacterConfig {
   if (isSpeciesNicknameLocked(species)) {
     nickname = LOCKED_CHARACTER_NAMES[species]!;
   } else {
-    const curName = typeof obj.nickname === 'string' ? obj.nickname.trim() : '';
+    const curName =
+      typeof obj.nickname === 'string'
+        ? obj.nickname.trim().slice(0, MAX_CHARACTER_NICKNAME_LEN)
+        : '';
     if (curName && !nextMap[species] && curName !== DEFAULT_CHARACTER_NAMES[species]) {
       nextMap[species] = curName;
     }

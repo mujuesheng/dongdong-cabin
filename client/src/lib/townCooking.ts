@@ -161,7 +161,7 @@ export interface StartCookingResult {
 
 export interface CookOutcomeResult {
   readonly ok: boolean;
-  readonly reason?: 'unknown_recipe' | 'invalid_grade' | 'save_failed';
+  readonly reason?: 'unknown_recipe' | 'invalid_grade' | 'invalid_action' | 'save_failed';
   readonly recipe?: CookingRecipeDef;
   readonly grade: CookGrade;
   readonly action: CookAction;
@@ -509,8 +509,18 @@ export const COOKING_RECIPES: readonly CookingRecipeDef[] = [
 // ---------------------------------------------------------------------------
 
 function toSafeNonNegInt(value: unknown, fallback = 0): number {
-  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
-  return Math.max(0, Math.floor(value));
+  const safeFallback =
+    typeof fallback === 'number' && Number.isFinite(fallback)
+      ? Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.floor(fallback)))
+      : 0;
+  if (typeof value !== 'number' || !Number.isFinite(value)) return safeFallback;
+  return Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.floor(value)));
+}
+
+function addSafeNonNegInt(a: number, b: number): number {
+  const safeA = toSafeNonNegInt(a, 0);
+  const safeB = toSafeNonNegInt(b, 0);
+  return Math.min(Number.MAX_SAFE_INTEGER, safeA + safeB);
 }
 
 const VALID_RECIPE_ID_SET = new Set<string>(COOKING_RECIPES.map((r) => r.id));
@@ -606,7 +616,10 @@ export function loadCookingState(): CookingState {
     const cookedCounts = sanitizeCountMap(obj.cookedCounts);
     const perfectCounts = sanitizeCountMap(obj.perfectCounts);
     const cookedPantry = sanitizeCountMap(obj.cookedPantry);
-    const computedTotal = Object.values(cookedCounts).reduce((a, b) => a + b, 0);
+    const computedTotal = Object.values(cookedCounts).reduce(
+      (a, b) => addSafeNonNegInt(a, b),
+      0
+    );
     const storedTotal = toSafeNonNegInt(obj.totalCooked, computedTotal);
     const dailySellDate = sanitizeDateStr(obj.dailySellDate);
     const dailySellCount = dailySellDate ? toSafeNonNegInt(obj.dailySellCount, 0) : undefined;
@@ -615,7 +628,7 @@ export function loadCookingState(): CookingState {
       cookedCounts,
       perfectCounts,
       cookedPantry,
-      totalCooked: Math.max(storedTotal, computedTotal),
+      totalCooked: Math.min(Number.MAX_SAFE_INTEGER, Math.max(storedTotal, computedTotal)),
       chefXp: toSafeNonNegInt(obj.chefXp, 0),
       ...(dailySellDate ? { dailySellDate, dailySellCount: dailySellCount ?? 0 } : {}),
     };
@@ -628,14 +641,20 @@ function sanitizeCookingState(state: CookingState): CookingState {
   const cookedCounts = sanitizeCountMap(state.cookedCounts);
   const perfectCounts = sanitizeCountMap(state.perfectCounts);
   const cookedPantry = sanitizeCountMap(state.cookedPantry);
-  const computedTotal = Object.values(cookedCounts).reduce((a, b) => a + b, 0);
+  const computedTotal = Object.values(cookedCounts).reduce(
+    (a, b) => addSafeNonNegInt(a, b),
+    0
+  );
   const dailySellDate = sanitizeDateStr(state.dailySellDate);
   const dailySellCount = dailySellDate ? toSafeNonNegInt(state.dailySellCount, 0) : undefined;
   return {
     cookedCounts,
     perfectCounts,
     cookedPantry,
-    totalCooked: Math.max(toSafeNonNegInt(state.totalCooked, 0), computedTotal),
+    totalCooked: Math.min(
+      Number.MAX_SAFE_INTEGER,
+      Math.max(toSafeNonNegInt(state.totalCooked, 0), computedTotal)
+    ),
     chefXp: toSafeNonNegInt(state.chefXp, 0),
     ...(dailySellDate ? { dailySellDate, dailySellCount: dailySellCount ?? 0 } : {}),
   };
@@ -951,7 +970,7 @@ export function recordDishCooked(
   const prev = current[safeId];
   const nextRecord: DishMasteryRecord = {
     dishId: safeId,
-    cookCount: (prev?.cookCount ?? 0) + 1,
+    cookCount: addSafeNonNegInt(prev?.cookCount ?? 0, 1),
     bestStars: prev
       ? (Math.max(prev.bestStars, safeStars) as DishMasteryStars)
       : safeStars,
@@ -986,7 +1005,7 @@ export function computeKitchenMasterySummary(
     if (count <= 0) continue;
     seenValidDishes.add(dishId);
     discoveredDishes += 1;
-    totalCooked += count;
+    totalCooked = addSafeNonNegInt(totalCooked, count);
     if (
       typeof rec.bestStars === 'number' &&
       Number.isFinite(rec.bestStars) &&
@@ -1027,6 +1046,15 @@ function isValidCookGrade(grade: unknown): grade is CookGrade {
   return (
     typeof grade === 'string' &&
     Object.prototype.hasOwnProperty.call(COOK_GRADE_META, grade)
+  );
+}
+
+function isValidCookAction(action: unknown): action is CookAction {
+  return (
+    action === 'sell' ||
+    action === 'pantry' ||
+    action === 'giftPet' ||
+    action === 'feed'
   );
 }
 
@@ -1195,17 +1223,22 @@ export function recordCookOutcome(
 ): CookOutcomeResult {
   const recipe = getCookingRecipeById(recipeId);
 
-  if (!recipe || !isValidCookGrade(grade)) {
+  if (!recipe || !isValidCookGrade(grade) || !isValidCookAction(action)) {
     const currentState = loadCookingState();
     const prevChefTitle = getChefTitle(currentState.totalCooked);
     const prevSellStatus = getTodayCookSellStatus(currentState);
     const safeGrade: CookGrade = isValidCookGrade(grade) ? grade : 'ok';
+    const safeAction: CookAction = isValidCookAction(action) ? action : 'sell';
     return {
       ok: false,
-      reason: !recipe ? 'unknown_recipe' : 'invalid_grade',
+      reason: !recipe
+        ? 'unknown_recipe'
+        : !isValidCookGrade(grade)
+          ? 'invalid_grade'
+          : 'invalid_action',
       ...(recipe ? { recipe } : {}),
       grade: safeGrade,
-      action,
+      action: safeAction,
       state: currentState,
       isFirstCook: false,
       isFirstPerfect: false,

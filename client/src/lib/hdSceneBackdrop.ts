@@ -442,6 +442,8 @@ function createCachedSceneEntry(id: HdSceneId, retries: number): CachedSceneImg 
   img.decoding = 'async';
   const entry: CachedSceneImg = { img, status: 'loading', retries };
   img.onload = () => {
+    img.onload = null;
+    img.onerror = null;
     if (img.naturalWidth > 0 && img.naturalHeight > 0) {
       entry.status = 'ready';
       entry.retryAfterMs = undefined;
@@ -451,6 +453,8 @@ function createCachedSceneEntry(id: HdSceneId, retries: number): CachedSceneImg 
     }
   };
   img.onerror = () => {
+    img.onload = null;
+    img.onerror = null;
     entry.status = 'error';
     entry.retryAfterMs = nowSceneMs() + HD_SCENE_RETRY_BASE_MS * Math.pow(2, retries);
   };
@@ -493,6 +497,7 @@ function getOrLoadHdScene(id: HdSceneId): CachedSceneImg | null {
     if (canRetryCachedScene(entry)) {
       entry.img.onload = null;
       entry.img.onerror = null;
+      entry.img.src = '';
       entry = createCachedSceneEntry(id, entry.retries + 1);
       sceneCache.delete(id);
       sceneCache.set(id, entry);

@@ -113,19 +113,36 @@ function isEditableElementFocused(): boolean {
   );
 }
 
+const NON_BLOCKING_OVERLAY_SELECTOR = '[aria-modal="false"]';
+
 function isUiOverlayActive(): boolean {
   if (typeof document === 'undefined') return false;
-  if (hasCachedVisibleDialog({ includePxModal: true })) return true;
+  if (
+    hasCachedVisibleDialog({
+      includePxModal: true,
+      excludeSelector: NON_BLOCKING_OVERLAY_SELECTOR,
+    })
+  ) {
+    return true;
+  }
   const extraOverlays = document.querySelectorAll<HTMLElement>(
     '[data-gamepad-scope="modal"], [data-title-screen]',
   );
   for (const el of extraOverlays) {
     if (
-      el.isConnected &&
-      !el.hidden &&
-      !el.closest('[aria-hidden="true"], [inert], [hidden]') &&
-      el.style.display !== 'none' &&
-      el.style.visibility !== 'hidden'
+      !el.isConnected ||
+      el.hidden ||
+      el.closest('[aria-hidden="true"], [inert], [hidden]')
+    ) {
+      continue;
+    }
+    if (el.getClientRects().length === 0) continue;
+    const style = window.getComputedStyle(el);
+    if (
+      style.display !== 'none' &&
+      style.visibility !== 'hidden' &&
+      style.visibility !== 'collapse' &&
+      Number.parseFloat(style.opacity || '1') > 0.01
     ) {
       return true;
     }
@@ -354,6 +371,7 @@ class GamepadEngine {
   private directInputConsumerCount = 0;
   private suppressedUntilRelease = new Set<number>();
   private suppressedActionsUntilRelease = new Set<GamepadButtonAction>();
+  private suppressedNavDirsUntilRelease = new Set<NavDir>();
   private suppressEdgesOnNextResume = false;
   private suppressSynthEdgesOnNextResume = false;
 
@@ -438,6 +456,7 @@ class GamepadEngine {
       this.releaseAllSynthKeys();
       this.suppressedUntilRelease.clear();
       this.suppressedActionsUntilRelease.clear();
+      this.suppressedNavDirsUntilRelease.clear();
       if (this.isDocumentVisible() && (this.isDocumentFocused() || hasActiveVirtualGamepad())) {
         this.suppressEdgesOnNextResume = false;
         this.suppressSynthEdgesOnNextResume = false;
@@ -485,6 +504,7 @@ class GamepadEngine {
       this.releaseAllSynthKeys();
       this.suppressedUntilRelease.clear();
       this.suppressedActionsUntilRelease.clear();
+      this.suppressedNavDirsUntilRelease.clear();
       if (this.isDocumentVisible() && (this.isDocumentFocused() || hasActiveVirtualGamepad())) {
         this.suppressEdgesOnNextResume = false;
         this.suppressSynthEdgesOnNextResume = false;
@@ -507,6 +527,12 @@ class GamepadEngine {
   private stepNavRepeat(dir: NavDir, active: boolean, now: number): boolean {
     const st = this.navState[dir];
     if (!active) {
+      this.suppressedNavDirsUntilRelease.delete(dir);
+      st.held = false;
+      st.nextRepeatAt = 0;
+      return false;
+    }
+    if (this.suppressedNavDirsUntilRelease.has(dir)) {
       st.held = false;
       st.nextRepeatAt = 0;
       return false;
@@ -529,7 +555,7 @@ class GamepadEngine {
     }
   }
 
-  private resetNavRepeats(): void {
+  public resetNavRepeats(): void {
     this.navState.up.held = false;
     this.navState.up.nextRepeatAt = 0;
     this.navState.down.held = false;
@@ -538,6 +564,22 @@ class GamepadEngine {
     this.navState.left.nextRepeatAt = 0;
     this.navState.right.held = false;
     this.navState.right.nextRepeatAt = 0;
+  }
+
+  public suppressHeldGamepadNavUntilRelease(): void {
+    const snap = this.latestSnapshot;
+    const activeDirs: Array<[NavDir, boolean]> = [
+      ['up', this.navState.up.held || snap.held.dpadUp || snap.moveY <= -NAV_AXIS_THRESHOLD],
+      ['down', this.navState.down.held || snap.held.dpadDown || snap.moveY >= NAV_AXIS_THRESHOLD],
+      ['left', this.navState.left.held || snap.held.dpadLeft || snap.moveX <= -NAV_AXIS_THRESHOLD],
+      ['right', this.navState.right.held || snap.held.dpadRight || snap.moveX >= NAV_AXIS_THRESHOLD],
+    ];
+    for (const [dir, isActive] of activeDirs) {
+      if (isActive) {
+        this.suppressedNavDirsUntilRelease.add(dir);
+      }
+    }
+    this.resetNavRepeats();
   }
 
   public getConnectedGamepadName(): string | null {
@@ -980,8 +1022,10 @@ class GamepadEngine {
     let navRight = false;
 
     if (connected) {
+      let resumedFromSuppress = false;
       if (this.suppressEdgesOnNextResume) {
         this.suppressEdgesOnNextResume = false;
+        resumedFromSuppress = true;
         for (const action of ALL_BUTTON_ACTIONS) {
           if (held[action]) {
             this.suppressedActionsUntilRelease.add(action);
@@ -1016,6 +1060,13 @@ class GamepadEngine {
       const activeLeft = held.dpadLeft || moveX <= -NAV_AXIS_THRESHOLD;
       const activeRight = held.dpadRight || moveX >= NAV_AXIS_THRESHOLD;
 
+      if (resumedFromSuppress) {
+        if (activeUp) this.suppressedNavDirsUntilRelease.add('up');
+        if (activeDown) this.suppressedNavDirsUntilRelease.add('down');
+        if (activeLeft) this.suppressedNavDirsUntilRelease.add('left');
+        if (activeRight) this.suppressedNavDirsUntilRelease.add('right');
+      }
+
       navUp = this.stepNavRepeat('up', activeUp && !activeDown, now);
       navDown = this.stepNavRepeat('down', activeDown && !activeUp, now);
       navLeft = this.stepNavRepeat('left', activeLeft && !activeRight, now);
@@ -1023,6 +1074,7 @@ class GamepadEngine {
     } else {
       this.clearPrevHeld();
       this.resetNavRepeats();
+      this.suppressedNavDirsUntilRelease.clear();
     }
 
     const snapshot: GamepadSnapshot = {
@@ -1046,7 +1098,8 @@ class GamepadEngine {
 
   private tick = (now: number) => {
     this.rafId = null;
-    const overlayBefore = isUiOverlayActive();
+    const overlayBefore =
+      this.synthStarted && this.directInputConsumerCount === 0 ? isUiOverlayActive() : false;
 
     const isVisible = this.isDocumentVisible();
     if (
@@ -1296,4 +1349,12 @@ export function startGamepadEngine(): void {
 
 export function stopGamepadEngine(): void {
   gamepadEngine.stopGamepadEngine();
+}
+
+export function resetGamepadNavRepeats(): void {
+  gamepadEngine.resetNavRepeats();
+}
+
+export function suppressHeldGamepadNavUntilRelease(): void {
+  gamepadEngine.suppressHeldGamepadNavUntilRelease();
 }

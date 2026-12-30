@@ -582,6 +582,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
   // Always-active save-slot change sync: cancel in-flight requests, clear draft/filter state, reload slot-scoped state
   useEffect(() => {
     const onSaveSlotChanged = () => {
+      backdropDownRef.current = false;
       fetchSeqRef.current += 1;
       sessionGenRef.current += 1;
       fetchAbortRef.current?.abort();
@@ -617,6 +618,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
   // Sync character info, equipped title, liked set, and fetch latest postcards when opened
   useEffect(() => {
     if (!open) {
+      backdropDownRef.current = false;
       fetchSeqRef.current += 1;
       sessionGenRef.current += 1;
       fetchAbortRef.current?.abort();

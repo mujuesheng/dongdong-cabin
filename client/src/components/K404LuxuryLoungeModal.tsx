@@ -4,6 +4,7 @@ import { Sparkles, TrainFront, Volume2, VolumeX, X } from 'lucide-react';
 import type { CharacterConfig, PetConfig } from '../lib/character';
 import { EDITION } from '../lib/editionConfig';
 import {
+  isElementOccludedByBlockingDialog,
   isElementTopmostDialog,
   subscribeVisibleDialogs,
 } from '../lib/externalDialogTracker';
@@ -1326,8 +1327,8 @@ export function K404LuxuryLoungeModal({
     if (player) {
       const effectiveMuted =
         nextMuted || worldBgmEngine.hasExternalMuteOtherThan('k404_lounge');
-      if (!effectiveMuted) player.unlock();
       player.setMuted(effectiveMuted, 0.12);
+      if (!effectiveMuted) player.unlock();
     }
   }, [loungeMuted]);
 
@@ -1355,6 +1356,7 @@ export function K404LuxuryLoungeModal({
   // Reset slot-scoped lounge state unconditionally on save-slot switch (even when closed)
   useEffect(() => {
     const handleSlotChanged = () => {
+      backdropPointerDownRef.current = false;
       setCoins(getTownHoneyCoins());
       setDailyRewardClaimed(hasClaimedDailyActivityToday('k404_lounge_drink'));
       setActiveDrink(null);
@@ -1395,7 +1397,10 @@ export function K404LuxuryLoungeModal({
     keysRef.current.clear();
     touchMovePointersRef.current.clear();
 
-    if (!open) return;
+    if (!open) {
+      backdropPointerDownRef.current = false;
+      return;
+    }
     setCoins(getTownHoneyCoins());
     setDailyRewardClaimed(hasClaimedDailyActivityToday('k404_lounge_drink'));
     pathQueueRef.current = [];
@@ -1530,8 +1535,7 @@ export function K404LuxuryLoungeModal({
   // 60fps Koi-Density Walkable Lounge Simulation & Render Loop (2x native 1280x720)
   useEffect(() => {
     if (!open) return;
-    const isOccluded = () =>
-      Boolean(modalRef.current) && !isElementTopmostDialog(modalRef.current);
+    const isOccluded = () => isElementOccludedByBlockingDialog(modalRef.current);
 
     let rafId = 0;
     let lastTs = performance.now();
@@ -1814,6 +1818,7 @@ export function K404LuxuryLoungeModal({
             </span>
             <button
               type="button"
+              data-bgm-mute-toggle="true"
               onClick={handleToggleLoungeMute}
               aria-pressed={!loungeMuted}
               aria-label={loungeMuted ? '开启留声机爵士配乐 (M)' : '静音留声机配乐 (M)'}

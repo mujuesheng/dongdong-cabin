@@ -102,27 +102,65 @@ const UNSAFE_STATIC_UPLOAD_EXTS = new Set([
   '.mjs',
   '.cjs',
   '.svg',
+  '.exe',
+  '.bat',
+  '.cmd',
+  '.ps1',
+  '.msi',
+  '.dll',
+  '.hta',
+  '.vbs',
+  '.scr',
+  '.sh',
 ]);
-const DANGEROUS_SVG_RE =
-  /<(?:[a-z0-9_.-]+:)?(?:script|foreignobject|iframe|embed|object|animate|animatemotion|animatetransform|set|handler|use|feimage|a|meta|link|base|form|input|button|style|math|discard|audio|video)\b|<(?:[a-z0-9_.-]+:)?image\b[^>]*\b(?:[a-z0-9_.-]+:)?href\s*=\s*["']?\s*(?:https?:)?\/\/|https?:\/\/www\.w3\.org\/1999\/xhtml|<!(?:entity|doctype)\b|<\?xml-stylesheet\b|encoding\s*=(?!\s*["']?utf-8(?=["'\s?>]|$))|\bon\w+\s*=|(?:javascript|vbscript)\s*:|data\s*:\s*(?:text\/html|image\/svg\+xml|application\/xhtml\+xml|text\/xml|application\/xml)|&#/i;
 
-function isSafeStaticUpload(filePath, ext) {
-  if (!UNSAFE_STATIC_UPLOAD_EXTS.has(ext)) return true;
-  if (ext !== '.svg') return false;
-  try {
-    const buf = fs.readFileSync(filePath);
-    if (
-      buf.includes(0) ||
-      (buf.length >= 2 &&
-        ((buf[0] === 0xff && buf[1] === 0xfe) || (buf[0] === 0xfe && buf[1] === 0xff)))
-    ) {
-      return false;
-    }
-    const content = buf.toString('utf8');
-    return !DANGEROUS_SVG_RE.test(content);
-  } catch {
-    return false;
-  }
+const SAFE_STATIC_UPLOAD_EXTS = new Set([
+  '.pdf',
+  '.png',
+  '.jpg',
+  '.jpeg',
+  '.webp',
+  '.gif',
+  '.bmp',
+  '.ico',
+  '.avif',
+  '.doc',
+  '.docx',
+  '.rtf',
+  '.odt',
+  '.ppt',
+  '.pptx',
+  '.ppsx',
+  '.odp',
+  '.xls',
+  '.xlsx',
+  '.csv',
+  '.ods',
+  '.txt',
+  '.md',
+  '.markdown',
+  '.json',
+  '.yaml',
+  '.yml',
+  '.zip',
+  '.rar',
+  '.7z',
+  '.tar',
+  '.gz',
+  '.mp3',
+  '.wav',
+  '.ogg',
+  '.flac',
+  '.m4a',
+  '.mp4',
+  '.webm',
+]);
+
+function isSafeStaticUpload(_filePath, ext) {
+  if (typeof ext !== 'string') return false;
+  const normalizedExt = ext.trim().toLowerCase();
+  if (!normalizedExt || UNSAFE_STATIC_UPLOAD_EXTS.has(normalizedExt)) return false;
+  return SAFE_STATIC_UPLOAD_EXTS.has(normalizedExt);
 }
 
 const FORBIDDEN_FM_KEYS = new Set(['__proto__', 'constructor', 'prototype']);

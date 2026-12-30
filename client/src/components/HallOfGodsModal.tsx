@@ -224,6 +224,10 @@ export function HallOfGodsModal({
       setSummary(getHallOfGodsSummary());
       setSelectedBindings(loadSavedBindingPrefs());
     };
+    const handleSaveSlotChanged = () => {
+      backdropDownRef.current = false;
+      refresh();
+    };
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (!isElementTopmostDialog(modalRef.current)) return;
@@ -336,12 +340,13 @@ export function HallOfGodsModal({
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('storage', refresh);
     window.addEventListener('focus', refresh);
-    window.addEventListener('furrytown:save-slot-changed', refresh);
+    window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
     return () => {
+      backdropDownRef.current = false;
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('storage', refresh);
       window.removeEventListener('focus', refresh);
-      window.removeEventListener('furrytown:save-slot-changed', refresh);
+      window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
     };
   }, []);
 

@@ -1000,6 +1000,7 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
 
   // Reset theater state whenever opened, closed, or friend changes
   useEffect(() => {
+    backdropDownRef.current = false;
     if (!open || !friendId) {
       syncedFriendIdRef.current = null;
       setStepIndex(0);
@@ -1043,6 +1044,7 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
   useEffect(() => {
     if (!open) return;
     const handleSaveSlotChanged = () => {
+      backdropDownRef.current = false;
       syncedFriendIdRef.current = null;
       completionSavedRef.current = false;
       setStepIndex(0);

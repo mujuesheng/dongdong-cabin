@@ -23,7 +23,11 @@ import {
   resolvePlayerNb3SpriteId,
 } from '../lib/nb3Customization';
 import { drawNb3ActionPose, drawNb3Sprite, preloadNb3Sprites } from '../lib/nb3SpriteEngine';
-import { isElementTopmostDialog } from '../lib/externalDialogTracker';
+import {
+  isElementOccludedByBlockingDialog,
+  isElementTopmostDialog,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 
 export interface HorrorDeathSequenceModalProps {
   deathId: HorrorDeathId | null;
@@ -1366,6 +1370,9 @@ export function HorrorDeathSequenceModal({
     }
     const charMs = gameSettings.typewriterSpeed === 'fast' ? 14 : 26;
     const timer = window.setInterval(() => {
+      if (document.hidden || isElementOccludedByBlockingDialog(dialogRef.current)) {
+        return;
+      }
       setTypedEpitaphLen((prev) => {
         if (prev >= fullLen) {
           window.clearInterval(timer);
@@ -1401,6 +1408,7 @@ export function HorrorDeathSequenceModal({
 
     let rafId = 0;
     let disposed = false;
+    let pausedByOcclusion = isElementOccludedByBlockingDialog(dialogRef.current);
     let lastMs = performance.now();
     let elapsedSec = 0;
     const EXEC_T = 0.65;
@@ -1417,7 +1425,7 @@ export function HorrorDeathSequenceModal({
     const SETTLED_T = EXEC_T + 0.72;
     const renderFrame = (nowMs: number) => {
       rafId = 0;
-      if (disposed || document.hidden) return;
+      if (disposed || document.hidden || pausedByOcclusion) return;
       const dt = Math.min(0.05, Math.max(0, (nowMs - lastMs) / 1000));
       lastMs = nowMs;
       elapsedSec += dt;
@@ -1487,13 +1495,13 @@ export function HorrorDeathSequenceModal({
         characterRef.current,
         reducedMotionRef.current
       );
-      if (!disposed && !document.hidden) {
+      if (!disposed && !document.hidden && !pausedByOcclusion) {
         rafId = window.requestAnimationFrame(renderFrame);
       }
     };
 
     const startLoop = () => {
-      if (disposed || rafId || document.hidden) return;
+      if (disposed || rafId || document.hidden || pausedByOcclusion) return;
       lastMs = performance.now();
       rafId = window.requestAnimationFrame(renderFrame);
     };
@@ -1505,18 +1513,30 @@ export function HorrorDeathSequenceModal({
       }
     };
 
-    const onVisibilityChange = () => {
-      if (document.hidden) {
+    const syncLoopState = () => {
+      if (disposed) return;
+      if (document.hidden || pausedByOcclusion) {
         stopLoop();
       } else {
         startLoop();
       }
     };
 
+    const onVisibilityChange = () => {
+      syncLoopState();
+    };
+
+    const unsubscribeDialogs = subscribeVisibleDialogs(() => {
+      if (disposed) return;
+      pausedByOcclusion = isElementOccludedByBlockingDialog(dialogRef.current);
+      syncLoopState();
+    });
+
     document.addEventListener('visibilitychange', onVisibilityChange);
-    startLoop();
+    syncLoopState();
     return () => {
       disposed = true;
+      unsubscribeDialogs();
       document.removeEventListener('visibilitychange', onVisibilityChange);
       stopLoop();
       fxMgr.dispose();

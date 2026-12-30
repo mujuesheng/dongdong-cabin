@@ -1211,7 +1211,11 @@ function createUnitRadialSprite(
   off.width = size;
   off.height = size;
   const sctx = off.getContext('2d');
-  if (!sctx) return null;
+  if (!sctx) {
+    off.width = 0;
+    off.height = 0;
+    return null;
+  }
   const half = size / 2;
   const grad = sctx.createRadialGradient(half, half, innerRadius, half, half, half);
   for (let i = 0; i < stops.length; i++) {
@@ -1244,9 +1248,27 @@ function getPacmanLightSprites(): PacmanLightSprites | null {
     [0.55, 'rgba(254,215,128,0.45)'],
     [1, 'rgba(254,215,128,0)'],
   ]);
-  if (!lantern || !orbCutout || !beamCutout || !volBeam) return null;
+  if (!lantern || !orbCutout || !beamCutout || !volBeam) {
+    for (const sprite of [lantern, orbCutout, beamCutout, volBeam]) {
+      if (sprite) {
+        sprite.width = 0;
+        sprite.height = 0;
+      }
+    }
+    return null;
+  }
   cachedPacmanLightSprites = { lantern, orbCutout, beamCutout, volBeam };
   return cachedPacmanLightSprites;
+}
+
+function disposePacmanLightSprites(): void {
+  if (!cachedPacmanLightSprites) return;
+  const { lantern, orbCutout, beamCutout, volBeam } = cachedPacmanLightSprites;
+  for (const sprite of [lantern, orbCutout, beamCutout, volBeam]) {
+    sprite.width = 0;
+    sprite.height = 0;
+  }
+  cachedPacmanLightSprites = null;
 }
 
 function spawnBurst(
@@ -3171,6 +3193,7 @@ export function SpookyPacManModal({
         lightCanvasRef.current.height = 0;
         lightCanvasRef.current = null;
       }
+      disposePacmanLightSprites();
     };
   }, [open, character, syncHudFromWorld]);
 

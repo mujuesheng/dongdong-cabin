@@ -3,6 +3,7 @@ import { Search, X } from 'lucide-react';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { EDITION } from '../lib/editionConfig';
 import {
+  isElementOccludedByBlockingDialog,
   isElementTopmostDialog,
   subscribeVisibleDialogs,
 } from '../lib/externalDialogTracker';
@@ -735,6 +736,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
   // Sync wallet, cooking progress, farm/pond pantry totals, friend perks, and pet level when modal opens
   useEffect(() => {
     if (!open) {
+      backdropDownRef.current = false;
       if (toastTimerRef.current !== null) {
         window.clearTimeout(toastTimerRef.current);
         toastTimerRef.current = null;
@@ -773,6 +775,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
     const onSaveSlotChanged = () => {
       // Synchronously clear active cook refs BEFORE React unmounts/remounts on slot switch
       // so unmount cleanup NEVER writes outgoing Slot 1's refund or dish into incoming Slot 2.
+      backdropDownRef.current = false;
       phaseRef.current = 'idle';
       lockedGradeRef.current = null;
       usedFreshFishRef.current = false;
@@ -1306,7 +1309,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
     let rafId = 0;
     let lastTs = performance.now();
     let steamAccum = 0;
-    let pausedByOcclusion = !isElementTopmostDialog(
+    let pausedByOcclusion = isElementOccludedByBlockingDialog(
       modalRef.current ?? dialogRootRef.current
     );
 
@@ -1467,7 +1470,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
 
     const unsubscribeDialogs = subscribeVisibleDialogs(() => {
       if (!mounted) return;
-      pausedByOcclusion = !isElementTopmostDialog(
+      pausedByOcclusion = isElementOccludedByBlockingDialog(
         modalRef.current ?? dialogRootRef.current
       );
       syncLoopState();

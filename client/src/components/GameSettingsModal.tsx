@@ -721,7 +721,6 @@ export function GameSettingsModal({
   const handleBgmVolumeChange = useCallback(
     (nextVol: number) => {
       const clamped = Math.max(0, Math.min(1, nextVol));
-      worldBgmEngine.unlock();
       if (clamped <= 0.001) {
         // Mute without wiping previous non-zero volume so unmuting restores it
         worldBgmEngine.setMuted(true);
@@ -735,20 +734,23 @@ export function GameSettingsModal({
       if (worldBgmEngine.isPaused()) {
         worldBgmEngine.resume();
       }
+      worldBgmEngine.unlock();
     },
     [bgmStatus.muted],
   );
 
   const handleToggleBgmMute = useCallback(() => {
     const nextMuted = !bgmStatus.muted;
-    worldBgmEngine.unlock();
     if (!nextMuted && worldBgmEngine.getVolume() <= 0.001) {
       worldBgmEngine.setVolume(0.52);
       setBgmVolume(0.52);
     }
     worldBgmEngine.setMuted(nextMuted);
-    if (!nextMuted && worldBgmEngine.isPaused()) {
-      worldBgmEngine.resume();
+    if (!nextMuted) {
+      if (worldBgmEngine.isPaused()) {
+        worldBgmEngine.resume();
+      }
+      worldBgmEngine.unlock();
     }
     playTactileSwitch(!nextMuted);
   }, [bgmStatus.muted, playTactileSwitch]);
@@ -792,11 +794,16 @@ export function GameSettingsModal({
   const handleAmbienceVolumeChange = useCallback(
     (nextVol: number) => {
       const clamped = Math.max(0, Math.min(1, nextVol));
-      worldBgmEngine.unlock();
       worldBgmEngine.setAmbienceVolume(clamped);
       setAmbienceVolume(clamped);
-      if (clamped > 0 && bgmStatus.muted && bgmStatus.ambience !== 'off') {
+      if (clamped > 0.001 && bgmStatus.muted && bgmStatus.ambience !== 'off') {
         worldBgmEngine.setMuted(false);
+      }
+      if (clamped > 0.001 && bgmStatus.ambience !== 'off') {
+        if (worldBgmEngine.isPaused()) {
+          worldBgmEngine.resume();
+        }
+        worldBgmEngine.unlock();
       }
     },
     [bgmStatus.muted, bgmStatus.ambience],
@@ -804,7 +811,6 @@ export function GameSettingsModal({
 
   const handleSelectAmbience = useCallback(
     (id: TownAmbienceId) => {
-      worldBgmEngine.unlock();
       if (id !== 'off') {
         if (bgmStatus.muted) {
           worldBgmEngine.setMuted(false);
@@ -818,6 +824,9 @@ export function GameSettingsModal({
         }
       }
       worldBgmEngine.setAmbience(id);
+      if (id !== 'off') {
+        worldBgmEngine.unlock();
+      }
       playTactileSwitch(id !== 'off');
     },
     [ambienceVolume, bgmStatus.muted, playTactileSwitch],

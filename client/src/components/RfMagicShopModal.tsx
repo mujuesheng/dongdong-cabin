@@ -1152,6 +1152,7 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
       setCoins(getTownHoneyCoins());
     };
     const syncSlot = () => {
+      backdropPointerDownRef.current = false;
       const freshSave = loadMagicShopSave();
       saveRef.current = freshSave;
       setSave(freshSave);
@@ -1171,6 +1172,7 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
     window.addEventListener('storage', syncCoins);
     window.addEventListener('furrytown:save-slot-changed', syncSlot);
     return () => {
+      backdropPointerDownRef.current = false;
       window.removeEventListener('dongdong:coins-changed', syncCoins);
       window.removeEventListener('storage', syncCoins);
       window.removeEventListener('furrytown:save-slot-changed', syncSlot);

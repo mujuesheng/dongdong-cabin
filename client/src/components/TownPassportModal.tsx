@@ -479,6 +479,7 @@ export function TownPassportModal({
   // Recompute live data whenever the Passport opens or storage updates
   useEffect(() => {
     if (!open) {
+      backdropDownRef.current = false;
       clearToastTimers();
       setSelectedLoreId(null);
       setReplayCameo(null);
@@ -493,6 +494,7 @@ export function TownPassportModal({
       setBondVersion((v) => v + 1);
     };
     const handleSaveSlotChanged = () => {
+      backdropDownRef.current = false;
       clearToastTimers();
       setSelectedLoreId(null);
       setSelectedFriendId(null);

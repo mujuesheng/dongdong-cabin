@@ -207,6 +207,7 @@ export function FarmSeedBar({
       }
     };
     const handlePointerDown = (evt: PointerEvent) => {
+      if (evt.button !== 0) return;
       const target = evt.target;
       if (!(target instanceof Node)) return;
       if (

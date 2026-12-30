@@ -182,6 +182,7 @@ export function KeybindSettingsModal({
     };
 
     const onSaveSlotChanged = () => {
+      backdropDownRef.current = false;
       setListening(null);
       setNotice(null);
       syncExternal(loadKeybinds());
@@ -206,6 +207,7 @@ export function KeybindSettingsModal({
 
   useEffect(() => {
     return () => {
+      backdropDownRef.current = false;
       clickSuppressCleanupRef.current?.();
       clickSuppressCleanupRef.current = null;
     };

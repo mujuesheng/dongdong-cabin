@@ -1095,20 +1095,28 @@ export function TownDailyNewsModal({
 
   // Sync live progress when modal opens or localStorage/window updates
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      backdropDownRef.current = false;
+      return;
+    }
+    backdropDownRef.current = false;
     refreshLive();
     setGameOffset(0);
     setStudyOffset(0);
     setSecretOffset(0);
 
     const onSync = () => refreshLive();
+    const onSaveSlotChanged = () => {
+      backdropDownRef.current = false;
+      refreshLive();
+    };
     window.addEventListener('storage', onSync);
     window.addEventListener('focus', onSync);
     window.addEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, onSync);
     window.addEventListener(FRIEND_BOND_CHANGED_EVENT, onSync);
     window.addEventListener(ARCADE_META_UPDATED_EVENT, onSync);
     window.addEventListener(MAIN_STORY_CHANGED_EVENT, onSync);
-    window.addEventListener('furrytown:save-slot-changed', onSync);
+    window.addEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
     window.addEventListener('dongdong:coins-changed', onSync);
     window.addEventListener('dongdong:pet-bond-changed', onSync);
     window.addEventListener('dongdong:photo-album-changed', onSync);
@@ -1120,7 +1128,7 @@ export function TownDailyNewsModal({
       window.removeEventListener(FRIEND_BOND_CHANGED_EVENT, onSync);
       window.removeEventListener(ARCADE_META_UPDATED_EVENT, onSync);
       window.removeEventListener(MAIN_STORY_CHANGED_EVENT, onSync);
-      window.removeEventListener('furrytown:save-slot-changed', onSync);
+      window.removeEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
       window.removeEventListener('dongdong:coins-changed', onSync);
       window.removeEventListener('dongdong:pet-bond-changed', onSync);
       window.removeEventListener('dongdong:photo-album-changed', onSync);

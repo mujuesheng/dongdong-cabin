@@ -370,6 +370,7 @@ export function AdminDebugModal({
   }, [currentBiomeId]);
 
   useEffect(() => {
+    backdropDownRef.current = false;
     if (!unlocked) {
       // Only auto-focus on desktop fine-pointer devices; on mobile/Android APK let the user tap the input smoothly without soft-keyboard resize bounce
       const isTouch =
@@ -384,6 +385,7 @@ export function AdminDebugModal({
     isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
+      backdropDownRef.current = false;
       if (toastTimerRef.current) {
         window.clearTimeout(toastTimerRef.current);
         toastTimerRef.current = null;
@@ -400,6 +402,7 @@ export function AdminDebugModal({
       setTownCoinsInput(String(getTownHoneyCoins()));
     };
     const handleSaveSlotChanged = () => {
+      backdropDownRef.current = false;
       setTownCoinsInput(String(getTownHoneyCoins()));
       if (toastTimerRef.current !== null) {
         window.clearTimeout(toastTimerRef.current);

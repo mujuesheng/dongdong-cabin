@@ -324,7 +324,8 @@ function ensurePetAccSheet(): LoadedSheet | null {
         petAccSheet = null;
       }
     };
-    img.src = resolvePublicAssetUrl(`sprites/nb3/sheets/pet_accessories_256.webp?v=${NB3_PET_HD_VER}`);
+    const retrySuffix = petAccRetryCount > 0 ? `&retry=${petAccRetryCount}` : '';
+    img.src = resolvePublicAssetUrl(`sprites/nb3/sheets/pet_accessories_256.webp?v=${NB3_PET_HD_VER}${retrySuffix}`);
     petAccSheet = entry;
   }
   return petAccSheet;
@@ -373,7 +374,8 @@ function ensureCharAccSheet(): LoadedSheet | null {
         charAccSheet = null;
       }
     };
-    img.src = resolvePublicAssetUrl(`sprites/nb3/sheets/nb3_accessories_64.webp?v=${NB3_ASSET_VER}`);
+    const retrySuffix = charAccRetryCount > 0 ? `&retry=${charAccRetryCount}` : '';
+    img.src = resolvePublicAssetUrl(`sprites/nb3/sheets/nb3_accessories_64.webp?v=${NB3_ASSET_VER}${retrySuffix}`);
     charAccSheet = entry;
   }
   return charAccSheet;

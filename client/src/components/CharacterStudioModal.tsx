@@ -674,12 +674,14 @@ export function CharacterStudioModal({
   // Sync active tab only on closed -> open transition so changing species never kicks back to 'pet'
   useEffect(() => {
     if (!open) {
+      backdropDownRef.current = false;
       if (exportResetTimerRef.current !== null) {
         window.clearTimeout(exportResetTimerRef.current);
         exportResetTimerRef.current = null;
       }
       setExportJustDone(false);
     } else if (!wasOpenRef.current) {
+      backdropDownRef.current = false;
       setTab(initialTab);
       setWardrobeSlots(loadWardrobeSlots());
     }
@@ -689,6 +691,7 @@ export function CharacterStudioModal({
   // Reload saved wardrobe slots and reset transient UI state on save-slot switches
   useEffect(() => {
     const handleSaveSlotChanged = () => {
+      backdropDownRef.current = false;
       if (exportResetTimerRef.current !== null) {
         window.clearTimeout(exportResetTimerRef.current);
         exportResetTimerRef.current = null;
