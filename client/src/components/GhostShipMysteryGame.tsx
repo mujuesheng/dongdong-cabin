@@ -2541,7 +2541,7 @@ export function GhostShipMysteryGame({
       }
 
       if (phaseRef.current !== 'playing') return;
-      if (finaleTimerRef.current !== null || liveRef.current.dawnAnimating) return;
+      if (finaleTimerRef.current !== null) return;
 
       const target = e.target as HTMLElement | null;
       const inInput = Boolean(
@@ -2614,6 +2614,7 @@ export function GhostShipMysteryGame({
         !e.metaKey &&
         !e.altKey &&
         e.key === 'Tab' &&
+        !liveRef.current.dawnAnimating &&
         !showNotebook &&
         !mobileMenuOpen &&
         activeMinigame === null &&
@@ -2643,6 +2644,8 @@ export function GhostShipMysteryGame({
         }
         return;
       }
+
+      if (liveRef.current.dawnAnimating) return;
 
       const s = liveRef.current;
       if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') {

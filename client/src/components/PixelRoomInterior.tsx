@@ -746,6 +746,45 @@ export function PixelRoomInterior({
   const activeEmoteRef = useRef<ActivePlayerEmote | null>(null);
   const [emotePickerOpen, setEmotePickerOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const backdropDownRef = useRef(false);
+  const handleBackdropMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    backdropDownRef.current =
+      e.button === 0 &&
+      e.target === e.currentTarget &&
+      !e.currentTarget.querySelector('.px-modal[data-px-fullscreen="true"]');
+  };
+  const handleBackdropClick = (
+    e: React.MouseEvent<HTMLDivElement>,
+    onClose: () => void
+  ) => {
+    const startedOnBackdrop = backdropDownRef.current;
+    backdropDownRef.current = false;
+    if (
+      startedOnBackdrop &&
+      e.target === e.currentTarget &&
+      !e.currentTarget.querySelector('.px-modal[data-px-fullscreen="true"]')
+    ) {
+      onClose();
+    }
+  };
+  useEffect(() => {
+    if (!emotePickerOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as Element | null;
+      if (
+        target?.closest(
+          '[data-room-inline-dialog="emote"], [data-room-emote-toggle="true"]'
+        )
+      ) {
+        return;
+      }
+      setEmotePickerOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true);
+    };
+  }, [emotePickerOpen]);
   const roomRootRef = useRef<HTMLDivElement | null>(null);
   const stageScrollRef = useRef<HTMLDivElement | null>(null);
   const needsRoomCameraSnapRef = useRef<boolean>(true);
@@ -2335,7 +2374,6 @@ export function PixelRoomInterior({
         h.csDialogOpen ||
         h.ddDialogOpen ||
         h.mobileMenuOpen ||
-        h.emotePickerOpen ||
         hasExternalDialog()
       ) {
         keysRef.current.clear();
@@ -2363,6 +2401,7 @@ export function PixelRoomInterior({
         return;
       }
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
+        if (h.emotePickerOpen) setEmotePickerOpen(false);
         const activeEl = document.activeElement as HTMLElement | null;
         if (
           activeEl &&
@@ -2478,7 +2517,8 @@ export function PixelRoomInterior({
       const isTitleScreenOpen =
         document.documentElement.dataset.titleScreenOpen === 'true';
       const hasOtherDialog = hasCachedVisibleDialog({
-        excludeSelector: '[aria-label="小屋菜单"], [data-room-inline-dialog="dialogue"]',
+        excludeSelector:
+          '[aria-label="小屋菜单"], [data-room-inline-dialog="dialogue"], [data-room-inline-dialog="emote"]',
       });
       if (isTitleScreenOpen || h.modalOpen || hasOtherDialog) {
         clearGamepadDirs();
@@ -2518,7 +2558,7 @@ export function PixelRoomInterior({
           if (!focusedDialogueBtn) {
             setDialogue(null);
           }
-        } else if (h.nearbyId) {
+        } else if (h.nearbyId && !h.emotePickerOpen) {
           h.triggerNearby();
         }
       }
@@ -2527,9 +2567,17 @@ export function PixelRoomInterior({
         setEmotePickerOpen((v) => !v);
       }
 
-      if (h.hasDialogue || h.emotePickerOpen) {
+      if (h.hasDialogue) {
         clearGamepadDirs();
         return;
+      }
+
+      const moveLeft = snap.moveX < -0.25;
+      const moveRight = snap.moveX > 0.25;
+      const moveUp = snap.moveY < -0.35;
+      const moveDown = snap.moveY > 0.35;
+      if (h.emotePickerOpen && (moveLeft || moveRight || moveUp || moveDown)) {
+        setEmotePickerOpen(false);
       }
 
       const gp = gamepadDirsRef.current;
@@ -2545,10 +2593,10 @@ export function PixelRoomInterior({
         }
       };
 
-      syncDir('left', 'gp_left', snap.moveX < -0.25);
-      syncDir('right', 'gp_right', snap.moveX > 0.25);
-      syncDir('up', 'gp_up', snap.moveY < -0.35);
-      syncDir('down', 'gp_down', snap.moveY > 0.35);
+      syncDir('left', 'gp_left', moveLeft);
+      syncDir('right', 'gp_right', moveRight);
+      syncDir('up', 'gp_up', moveUp);
+      syncDir('down', 'gp_down', moveDown);
     }, { claimDirectInput: true });
 
     return () => {
@@ -2574,16 +2622,24 @@ export function PixelRoomInterior({
         if (root && el.contains(root)) continue;
         if (
           el.getAttribute('aria-modal') === 'false' ||
-          el.matches('[aria-label="小屋菜单"], [data-room-inline-dialog="dialogue"]')
+          el.matches('[aria-label="小屋菜单"], [data-room-inline-dialog="dialogue"], [data-room-inline-dialog="emote"]')
         ) {
           continue;
         }
         isOccluded = true;
         break;
       }
+      const visibleDialogs = getCachedVisibleDialogs(false);
+      let hasBlockingDialog = false;
+      for (let i = 0; i < visibleDialogs.length; i++) {
+        if (!visibleDialogs[i].closest('[data-room-inline-dialog="emote"]')) {
+          hasBlockingDialog = true;
+          break;
+        }
+      }
       return {
         occluded: isOccluded,
-        anyDialog: getCachedVisibleDialogs(false).length > 0,
+        anyDialog: hasBlockingDialog,
       };
     };
     let { occluded, anyDialog } = computeDialogState();
@@ -2629,7 +2685,6 @@ export function PixelRoomInterior({
         kh.ddDialogOpen ||
         kh.mobileMenuOpen ||
         Boolean(kh.dialogue) ||
-        kh.emotePickerOpen ||
         (typeof document !== 'undefined' &&
           (document.documentElement.dataset.titleScreenOpen === 'true' || anyDialog));
 
@@ -3541,7 +3596,7 @@ export function PixelRoomInterior({
     ) ||
     document.documentElement.dataset.titleScreenOpen === 'true' ||
     getFreshVisibleDialogs(true).some(
-      (el) => !el.closest('[data-room-inline-dialog="dialogue"]')
+      (el) => !el.closest('[data-room-inline-dialog="dialogue"], [data-room-inline-dialog="emote"]')
     ) ||
     getActiveStoryCutscene().active;
 
@@ -3551,6 +3606,7 @@ export function PixelRoomInterior({
       e.preventDefault();
       return;
     }
+    setEmotePickerOpen(false);
     const targetEl = e.target as Element | null;
     // Explicit clickable floating tag pills always keep top priority
     if (targetEl?.closest?.('[data-indoor-tag="true"]')) return;
@@ -3569,6 +3625,7 @@ export function PixelRoomInterior({
 
   const handleFloorClick = (e: React.MouseEvent<SVGRectElement>) => {
     if (isSceneClickBlocked()) return;
+    setEmotePickerOpen(false);
     if (resting) setResting(false);
     clearActiveAction();
     const svg = e.currentTarget.ownerSVGElement;
@@ -3977,11 +4034,8 @@ export function PixelRoomInterior({
           <div
             data-px-theme="cabin"
             className="safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-black/55 md:items-start md:justify-end md:bg-black/25 md:pt-[max(3.5rem,calc(var(--safe-top)+3rem))] md:pr-[max(0.875rem,var(--safe-right))] [@media(max-height:520px)]:items-center [@media(max-height:520px)]:justify-center"
-            onMouseDown={(e) => {
-              if (e.target === e.currentTarget) {
-                setMobileMenuOpen(false);
-              }
-            }}
+            onMouseDown={handleBackdropMouseDown}
+            onClick={(e) => handleBackdropClick(e, () => setMobileMenuOpen(false))}
             role="dialog"
             aria-modal="true"
             aria-label="小屋菜单"
@@ -3990,7 +4044,7 @@ export function PixelRoomInterior({
             <div
               data-no-fullscreen="true"
               className="px-modal safe-pb max-h-[min(86dvh,calc(100dvh-24px))] md:max-h-[calc(100dvh-4.5rem)] w-full max-w-md [@media(max-height:520px)]:max-h-[calc(100dvh-16px)] [@media(max-height:520px)]:max-w-lg"
-              onMouseDown={(e) => e.stopPropagation()}
+              onClick={(e) => e.stopPropagation()}
             >
             <div className="px-modal-head flex-nowrap">
               <div className="flex min-w-0 items-center gap-2 text-xs font-black sm:text-sm">
@@ -4567,7 +4621,7 @@ export function PixelRoomInterior({
                   role="dialog"
                   aria-modal="false"
                   aria-label="表情动作"
-                  data-room-inline-dialog="true"
+                  data-room-inline-dialog="emote"
                   className="stardew-wood absolute bottom-full left-0 mb-2 flex max-h-[calc(100dvh-120px)] w-40 flex-col gap-1 overflow-y-auto overscroll-contain p-1.5 [@media(max-height:460px)]:grid [@media(max-height:460px)]:w-72 [@media(max-height:460px)]:grid-cols-2"
                 >
                   {PLAYER_EMOTES.map((em) => (
@@ -4605,6 +4659,7 @@ export function PixelRoomInterior({
               )}
               <button
                 type="button"
+                data-room-emote-toggle="true"
                 onClick={() => {
                   soundEngine.playClick();
                   setEmotePickerOpen((v) => !v);
@@ -4653,7 +4708,7 @@ export function PixelRoomInterior({
                 role="dialog"
                 aria-modal="false"
                 aria-label="表情动作"
-                data-room-inline-dialog="true"
+                data-room-inline-dialog="emote"
                 className="stardew-wood absolute right-0 bottom-full mb-2 flex max-h-[calc(100dvh-96px)] w-40 flex-col gap-1 overflow-y-auto overscroll-contain p-1.5"
               >
                 {PLAYER_EMOTES.map((em) => (
@@ -4691,6 +4746,7 @@ export function PixelRoomInterior({
             )}
             <button
               type="button"
+              data-room-emote-toggle="true"
               onClick={() => {
                 soundEngine.playClick();
                 setEmotePickerOpen((v) => !v);
@@ -4860,9 +4916,8 @@ export function PixelRoomInterior({
           <div
             data-px-theme="cabin"
             className="safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-[#06050c]/75"
-            onMouseDown={(e) => {
-              if (e.target === e.currentTarget) setChestModalOpen(false);
-            }}
+            onMouseDown={handleBackdropMouseDown}
+            onClick={(e) => handleBackdropClick(e, () => setChestModalOpen(false))}
             role="dialog"
             aria-modal="true"
             aria-label="角落里的神秘木箱"
@@ -4870,7 +4925,7 @@ export function PixelRoomInterior({
           >
             <div
               className={`stardew-wood max-h-[92dvh] w-full max-w-sm overflow-y-auto p-5 sm:p-6 ${chestShake ? 'translate-x-1' : ''}`}
-              onMouseDown={(e) => e.stopPropagation()}
+              onClick={(e) => e.stopPropagation()}
             >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-base font-black">
@@ -4949,9 +5004,8 @@ export function PixelRoomInterior({
           <div
             data-px-theme="cabin"
             className="safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-[#06050c]/75"
-            onMouseDown={(e) => {
-              if (e.target === e.currentTarget) setJournalOpen(false);
-            }}
+            onMouseDown={handleBackdropMouseDown}
+            onClick={(e) => handleBackdropClick(e, () => setJournalOpen(false))}
             role="dialog"
             aria-modal="true"
             aria-label="小屋探索图鉴"
@@ -4959,7 +5013,7 @@ export function PixelRoomInterior({
           >
             <div
               className="stardew-wood max-h-[92dvh] w-full max-w-md overflow-y-auto p-4 sm:p-5"
-              onMouseDown={(e) => e.stopPropagation()}
+              onClick={(e) => e.stopPropagation()}
             >
             <div className="flex items-center justify-between border-b-2 border-[#c89454] pb-3">
               <div className="flex items-center gap-2 text-base font-black">
@@ -5055,9 +5109,8 @@ export function PixelRoomInterior({
           <div
             data-px-theme="cabin"
             className="safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-[#06050c]/80"
-            onMouseDown={(e) => {
-              if (e.target === e.currentTarget) setObservatoryOpen(false);
-            }}
+            onMouseDown={handleBackdropMouseDown}
+            onClick={(e) => handleBackdropClick(e, () => setObservatoryOpen(false))}
             role="dialog"
             aria-modal="true"
             aria-label="穹顶观星与流星许愿台"
@@ -5065,7 +5118,7 @@ export function PixelRoomInterior({
           >
             <div
               className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden border-[3px] border-amber-400 bg-[#0d1333] text-amber-50 shadow-[6px_6px_0_0_rgba(6,5,12,0.85)]"
-              onMouseDown={(e) => e.stopPropagation()}
+              onClick={(e) => e.stopPropagation()}
             >
               {/* Header */}
               <div className="flex shrink-0 items-center justify-between border-b border-amber-400/30 bg-[#171f4d]/85 px-4 py-3">
@@ -5284,9 +5337,8 @@ export function PixelRoomInterior({
           <div
             data-px-theme="cabin"
             className="safe-modal-pad fixed inset-0 z-[70] flex items-end justify-center bg-[#1c120a]/50 sm:items-center"
-            onMouseDown={(e) => {
-              if (e.target === e.currentTarget) setCsDialogOpen(false);
-            }}
+            onMouseDown={handleBackdropMouseDown}
+            onClick={(e) => handleBackdropClick(e, () => setCsDialogOpen(false))}
             role="dialog"
             aria-modal="true"
             aria-label={CUICUISHA_PROFILE.name}
@@ -5294,7 +5346,7 @@ export function PixelRoomInterior({
           >
             <div
               className="max-h-[92dvh] w-full max-w-md overflow-y-auto border-[3px] border-[#5C3B22] bg-[#F8F3E8] p-4 text-[#1F1B16] shadow-[6px_6px_0_0_rgba(42,23,11,0.55)]"
-              onMouseDown={(e) => e.stopPropagation()}
+              onClick={(e) => e.stopPropagation()}
             >
             <div className="flex items-start justify-between gap-3 border-b-2 border-[#5C3B22]/25 pb-3">
               <div className="flex items-center gap-3">
@@ -5402,9 +5454,8 @@ export function PixelRoomInterior({
           <div
             data-px-theme="cabin"
             className="safe-modal-pad fixed inset-0 z-[70] flex items-end justify-center bg-[#1c120a]/50 sm:items-center"
-            onMouseDown={(e) => {
-              if (e.target === e.currentTarget) setDdDialogOpen(false);
-            }}
+            onMouseDown={handleBackdropMouseDown}
+            onClick={(e) => handleBackdropClick(e, () => setDdDialogOpen(false))}
             role="dialog"
             aria-modal="true"
             aria-label={DONGDONG_PROFILE.name}
@@ -5412,7 +5463,7 @@ export function PixelRoomInterior({
           >
             <div
               className="max-h-[92dvh] w-full max-w-md overflow-y-auto border-[3px] border-[#5C3B22] bg-[#F8F3E8] p-4 text-[#1F1B16] shadow-[6px_6px_0_0_rgba(42,23,11,0.55)]"
-              onMouseDown={(e) => e.stopPropagation()}
+              onClick={(e) => e.stopPropagation()}
             >
             <div className="flex items-start justify-between gap-3 border-b-2 border-[#5C3B22]/25 pb-3">
               <div className="flex items-center gap-3">

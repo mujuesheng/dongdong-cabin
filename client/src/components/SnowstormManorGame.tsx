@@ -1172,6 +1172,8 @@ export function SnowstormManorGame({
   // ---- Launch Act 5 Ultimate Counter-Trap Finale ----
   const startDawnFinale = useCallback(() => {
     if (finaleTimerRef.current !== null || liveRef.current.dawnAnimating) return;
+    stopActiveHorrorChaseVoices();
+    resetHorrorChase(liveRef.current.chase, false);
     setExitConfirmOpen(false);
     const s = liveRef.current;
     cancelCinematicShot(s.cinematicCam);

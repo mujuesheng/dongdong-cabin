@@ -1412,12 +1412,16 @@ export function FurryMonopolyModal({
         e.preventDefault();
         e.stopPropagation();
         soundEngine.playClick();
+        if (inspectedTile !== null) {
+          setInspectedTile(null);
+          return;
+        }
         onClose();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+  }, [open, onClose, inspectedTile]);
 
   // Helper: settle cash deduction with automatic property liquidation if needed
   const applyCashCharge = useCallback(

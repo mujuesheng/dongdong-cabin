@@ -763,11 +763,17 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
   // Sync unified town wallet and initial discovered tiles whenever modal opens; clear timers on close/unmount
   useEffect(() => {
     backdropDownRef.current = false;
+    pointerStartRef.current = null;
     if (!open) {
       clearAllTimers();
       setBoardShake(false);
       return;
     }
+    const clearPointerStart = () => {
+      pointerStartRef.current = null;
+    };
+    window.addEventListener('blur', clearPointerStart);
+    document.addEventListener('visibilitychange', clearPointerStart);
     setHoneyCoins(getTownHoneyCoins());
     const freshSave = loadSaveData();
     const initialVals = stateRef.current.tiles.map((t) => t.value);
@@ -795,6 +801,9 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
       setSaveData(freshSave);
     }
     return () => {
+      window.removeEventListener('blur', clearPointerStart);
+      document.removeEventListener('visibilitychange', clearPointerStart);
+      pointerStartRef.current = null;
       clearAllTimers();
     };
   }, [open, clearAllTimers]);
@@ -802,6 +811,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
   // Reload fresh slot save + wallet and reset board whenever the active save slot changes
   useEffect(() => {
     const onSaveSlotChanged = () => {
+      pointerStartRef.current = null;
       clearAllTimers();
       setToasts([]);
       setBoardShake(false);
@@ -850,6 +860,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
   }, [clearAllTimers, createInitialTiles]);
 
   const handleRestart = useCallback(() => {
+    pointerStartRef.current = null;
     clearAllTimers();
     setToasts([]);
     setBoardShake(false);
@@ -1226,6 +1237,11 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
         e.preventDefault();
         e.stopPropagation();
         soundEngine.playClick();
+        if (stateRef.current.showVictoryOverlay) {
+          stateRef.current.showVictoryOverlay = false;
+          setShowVictoryOverlay(false);
+          return;
+        }
         onClose();
         return;
       }

@@ -1316,10 +1316,10 @@ export function getHoneyUpgradeCost(spec: HoneyUpgradeSpec, currentLevel: number
   return spec.baseCost + lv * spec.costStep;
 }
 
-function toSafeNonNegInt(value: unknown, fallback: number, max?: number): number {
+function toSafeNonNegInt(value: unknown, fallback: number, max = Number.MAX_SAFE_INTEGER): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
   const clamped = Math.max(0, Math.floor(value));
-  return max !== undefined ? Math.min(max, clamped) : clamped;
+  return Math.min(max, clamped);
 }
 
 function sanitizeOwnedSkins(raw: unknown): DormSkinId[] {
@@ -1360,9 +1360,9 @@ export function loadLyingFlatSave(): LyingFlatShopState {
         : 'default';
 
     return {
-      honeyCoins: toSafeNonNegInt(obj.honeyCoins, DEFAULT_LYING_FLAT_SAVE.honeyCoins),
-      wins: toSafeNonNegInt(obj.wins, DEFAULT_LYING_FLAT_SAVE.wins),
-      bestWave: toSafeNonNegInt(obj.bestWave, DEFAULT_LYING_FLAT_SAVE.bestWave),
+      honeyCoins: toSafeNonNegInt(obj.honeyCoins, DEFAULT_LYING_FLAT_SAVE.honeyCoins, 999_999_999),
+      wins: toSafeNonNegInt(obj.wins, DEFAULT_LYING_FLAT_SAVE.wins, Number.MAX_SAFE_INTEGER),
+      bestWave: toSafeNonNegInt(obj.bestWave, DEFAULT_LYING_FLAT_SAVE.bestWave, Number.MAX_SAFE_INTEGER),
       startGoldLv: toSafeNonNegInt(obj.startGoldLv, 0, 8),
       doorArmorLv: toSafeNonNegInt(obj.doorArmorLv, 0, 8),
       turretHasteLv: toSafeNonNegInt(obj.turretHasteLv, 0, 8),
@@ -1386,9 +1386,9 @@ export function saveLyingFlatSave(state: LyingFlatShopState): boolean {
         ? state.equippedSkin
         : 'default';
     const sanitized: LyingFlatShopState = {
-      honeyCoins: toSafeNonNegInt(state.honeyCoins, 0),
-      wins: toSafeNonNegInt(state.wins, 0),
-      bestWave: toSafeNonNegInt(state.bestWave, 0),
+      honeyCoins: toSafeNonNegInt(state.honeyCoins, 0, 999_999_999),
+      wins: toSafeNonNegInt(state.wins, 0, Number.MAX_SAFE_INTEGER),
+      bestWave: toSafeNonNegInt(state.bestWave, 0, Number.MAX_SAFE_INTEGER),
       startGoldLv: toSafeNonNegInt(state.startGoldLv, 0, 8),
       doorArmorLv: toSafeNonNegInt(state.doorArmorLv, 0, 8),
       turretHasteLv: toSafeNonNegInt(state.turretHasteLv, 0, 8),

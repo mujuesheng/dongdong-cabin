@@ -64,7 +64,11 @@ import {
 } from '../lib/worldInteractions';
 import { soundEngine } from '../lib/sound';
 import { subscribeGamepadFrame } from '../lib/gamepadEngine';
-import { getFreshVisibleDialogs, hasCachedVisibleDialog } from '../lib/externalDialogTracker';
+import {
+  getFreshVisibleDialogs,
+  hasCachedVisibleDialog,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 import { worldBgmEngine, type WorldBgmStatus } from '../lib/worldBgm';
 import { disposeFoliageCache } from '../lib/pixelFoliageEngine';
 import { disposePixelcoreLightingResources } from '../lib/pixelcoreLighting2D';
@@ -1383,7 +1387,10 @@ export function PixelStoryLandmarkHub({
 
   const inlineBackdropDownRef = useRef(false);
   const handleInlineBackdropMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
-    inlineBackdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
+    inlineBackdropDownRef.current =
+      e.button === 0 &&
+      e.target === e.currentTarget &&
+      !e.currentTarget.querySelector('.px-modal[data-px-fullscreen="true"]');
   };
   const handleInlineBackdropClick = (
     e: React.MouseEvent<HTMLDivElement>,
@@ -1391,7 +1398,11 @@ export function PixelStoryLandmarkHub({
   ) => {
     const startedOnBackdrop = inlineBackdropDownRef.current;
     inlineBackdropDownRef.current = false;
-    if (startedOnBackdrop && e.target === e.currentTarget) {
+    if (
+      startedOnBackdrop &&
+      e.target === e.currentTarget &&
+      !e.currentTarget.querySelector('.px-modal[data-px-fullscreen="true"]')
+    ) {
       onClose();
     }
   };
@@ -1740,6 +1751,9 @@ export function PixelStoryLandmarkHub({
       return (
         document.hidden ||
         theaterOpenRef.current ||
+        hasCachedVisibleDialog({
+          excludeSelector: '[data-landmark-inline-dialog]',
+        }) ||
         flag === 'true' ||
         (flag === undefined && Boolean(document.querySelector('[data-title-screen="furry-town"]')))
       );
@@ -2065,6 +2079,7 @@ export function PixelStoryLandmarkHub({
     syncLoopPauseStateRef.current = syncLoopPauseState;
     document.addEventListener('visibilitychange', syncLoopPauseState);
     window.addEventListener('furrytown:title-screen-changed', syncLoopPauseState);
+    const unsubVisibleDialogs = subscribeVisibleDialogs(syncLoopPauseState);
     if (!isLoopPaused()) {
       rafId = window.requestAnimationFrame(loop);
     }
@@ -2073,6 +2088,7 @@ export function PixelStoryLandmarkHub({
       syncLoopPauseStateRef.current = null;
       document.removeEventListener('visibilitychange', syncLoopPauseState);
       window.removeEventListener('furrytown:title-screen-changed', syncLoopPauseState);
+      unsubVisibleDialogs();
       if (rafId) {
         window.cancelAnimationFrame(rafId);
         rafId = 0;
@@ -2900,73 +2916,80 @@ export function PixelStoryLandmarkHub({
       </div>
 
       {/* ========== QUICK EMOTE PICKER POPOVER ========== */}
-      {emoteBarOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="角色气泡表情"
-          data-landmark-inline-dialog="true"
-          className="safe-modal-pad fixed inset-0 z-[70] flex items-end justify-center bg-black/35 md:items-start md:justify-end md:pt-[max(4rem,calc(var(--safe-top)+3.25rem))] md:pr-[max(1rem,var(--safe-right))]"
-          onMouseDown={handleInlineBackdropMouseDown}
-          onClick={(e) =>
-            handleInlineBackdropClick(e, () => {
-              soundEngine.playClick();
-              setEmoteBarOpen(false);
-            })
-          }
-        >
+      {emoteBarOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
           <div
-            data-no-fullscreen="true"
-            className="px-modal max-h-[96%] w-full max-w-xs"
-            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label="角色气泡表情"
+            data-landmark-inline-dialog="true"
+            data-px-theme={landmark}
+            className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[70] flex items-end justify-center bg-black/35 md:items-start md:justify-end md:pt-[max(4rem,calc(var(--safe-top)+3.25rem))] md:pr-[max(1rem,var(--safe-right))]"
+            onMouseDown={handleInlineBackdropMouseDown}
+            onClick={(e) =>
+              handleInlineBackdropClick(e, () => {
+                soundEngine.playClick();
+                setEmoteBarOpen(false);
+              })
+            }
           >
-            <div className="px-modal-head flex-nowrap [@media(max-height:660px)]:!py-1.5">
-              <h3 className="inline-flex min-w-0 items-center gap-1.5 text-xs font-black">
-                <PixelUiIcon name="emote" size={14} className="shrink-0" />
-                <span className="truncate whitespace-nowrap">角色气泡表情</span>
-              </h3>
-              <button
-                type="button"
-                onClick={() => setEmoteBarOpen(false)}
-                aria-label="关闭"
-                className="px-close shrink-0"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="min-h-0 flex-1 flex flex-wrap gap-1.5 overflow-y-auto p-2.5">
-              {PLAYER_EMOTES.map((em) => (
+            <div
+              data-no-fullscreen="true"
+              className="px-modal max-h-[96%] w-full max-w-xs"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="px-modal-head flex-nowrap [@media(max-height:660px)]:!py-1.5">
+                <h3 className="inline-flex min-w-0 items-center gap-1.5 text-xs font-black">
+                  <PixelUiIcon name="emote" size={14} className="shrink-0" />
+                  <span className="truncate whitespace-nowrap">角色气泡表情</span>
+                </h3>
                 <button
-                  key={em.id}
                   type="button"
-                  onClick={() => triggerEmote(em.id)}
-                  className="px-btn gap-1"
+                  onClick={() => setEmoteBarOpen(false)}
+                  aria-label="关闭"
+                  className="px-close shrink-0"
                 >
-                  <PixelUiIcon name={getPlayerEmoteIconName(em.id)} size={13} />
-                  <span>{em.label}</span>
+                  <X className="h-4 w-4" />
                 </button>
-              ))}
+              </div>
+              <div className="min-h-0 flex-1 flex flex-wrap gap-1.5 overflow-y-auto p-2.5">
+                {PLAYER_EMOTES.map((em) => (
+                  <button
+                    key={em.id}
+                    type="button"
+                    onClick={() => triggerEmote(em.id)}
+                    className="px-btn gap-1"
+                  >
+                    <PixelUiIcon name={getPlayerEmoteIconName(em.id)} size={13} />
+                    <span>{em.label}</span>
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
 
       {/* ========== UNIFIED "更多" COLLAPSED DRAWER ========== */}
-      {moreMenuOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={`${meta.name} 快捷工具与地标传送`}
-          data-landmark-inline-dialog="true"
-          className="safe-modal-pad fixed inset-0 z-50 flex items-end justify-center bg-black/60 md:items-start md:justify-end md:bg-black/30 md:pt-[max(4rem,calc(var(--safe-top)+3.25rem))] md:pr-[max(1rem,var(--safe-right))] [@media(max-height:520px)]:items-center [@media(max-height:520px)]:justify-center"
-          onMouseDown={handleInlineBackdropMouseDown}
-          onClick={(e) =>
-            handleInlineBackdropClick(e, () => {
-              soundEngine.playClick();
-              setMoreMenuOpen(false);
-            })
-          }
-        >
+      {moreMenuOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`${meta.name} 快捷工具与地标传送`}
+            data-landmark-inline-dialog="true"
+            data-px-theme={landmark}
+            className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[70] flex items-end justify-center bg-black/60 md:items-start md:justify-end md:bg-black/30 md:pt-[max(4rem,calc(var(--safe-top)+3.25rem))] md:pr-[max(1rem,var(--safe-right))] [@media(max-height:520px)]:items-center [@media(max-height:520px)]:justify-center"
+            onMouseDown={handleInlineBackdropMouseDown}
+            onClick={(e) =>
+              handleInlineBackdropClick(e, () => {
+                soundEngine.playClick();
+                setMoreMenuOpen(false);
+              })
+            }
+          >
           <div
             data-no-fullscreen="true"
             className="px-modal safe-pb max-h-[96%] w-full max-w-sm [@media(max-height:520px)]:max-w-lg"
@@ -3138,24 +3161,29 @@ export function PixelStoryLandmarkHub({
                 })}
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
 
       {/* =====================================================================
           INTERACTIVE HOTSPOT MODALS
          ===================================================================== */}
 
       {/* ---------- SCHOOL: 苏晴 · 《重启高三》入口对话 ---------- */}
-      {landmark === 'school' && activeModal === 'story_npc' && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="苏晴 · 《重启高三》"
-          data-landmark-inline-dialog="true"
-          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/70"
-          onMouseDown={handleInlineBackdropMouseDown}
-          onClick={(e) => handleInlineBackdropClick(e, () => setActiveModal(null))}
-        >
+      {landmark === 'school' &&
+        activeModal === 'story_npc' &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="苏晴 · 《重启高三》"
+            data-landmark-inline-dialog="true"
+            data-px-theme={landmark}
+            className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-black/70"
+            onMouseDown={handleInlineBackdropMouseDown}
+            onClick={(e) => handleInlineBackdropClick(e, () => setActiveModal(null))}
+          >
           <div
             className="px-modal flex max-h-[96%] w-full max-w-xl flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
@@ -3268,20 +3296,25 @@ export function PixelStoryLandmarkHub({
               </button>
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
 
       {/* ---------- SCHOOL: 高考倒计时牌 ---------- */}
-      {landmark === 'school' && activeModal === 'countdown_board' && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="绒谷第一学园 · 高考倒计时牌"
-          data-landmark-inline-dialog="true"
-          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
-          onMouseDown={handleInlineBackdropMouseDown}
-          onClick={(e) => handleInlineBackdropClick(e, () => setActiveModal(null))}
-        >
+      {landmark === 'school' &&
+        activeModal === 'countdown_board' &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="绒谷第一学园 · 高考倒计时牌"
+            data-landmark-inline-dialog="true"
+            data-px-theme={landmark}
+            className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-black/65"
+            onMouseDown={handleInlineBackdropMouseDown}
+            onClick={(e) => handleInlineBackdropClick(e, () => setActiveModal(null))}
+          >
           <div
             data-no-fullscreen="true"
             className="px-modal max-h-[96%] w-full max-w-md"
@@ -3348,20 +3381,25 @@ export function PixelStoryLandmarkHub({
               </button>
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
 
       {/* ---------- SCHOOL: 学园光荣榜 ---------- */}
-      {landmark === 'school' && activeModal === 'honor_roll' && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="学园光荣榜 · 荣誉展示柜"
-          data-landmark-inline-dialog="true"
-          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
-          onMouseDown={handleInlineBackdropMouseDown}
-          onClick={(e) => handleInlineBackdropClick(e, () => setActiveModal(null))}
-        >
+      {landmark === 'school' &&
+        activeModal === 'honor_roll' &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="学园光荣榜 · 荣誉展示柜"
+            data-landmark-inline-dialog="true"
+            data-px-theme={landmark}
+            className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-black/65"
+            onMouseDown={handleInlineBackdropMouseDown}
+            onClick={(e) => handleInlineBackdropClick(e, () => setActiveModal(null))}
+          >
           <div
             data-no-fullscreen="true"
             className="px-modal max-h-[96%] w-full max-w-md"
@@ -3423,20 +3461,25 @@ export function PixelStoryLandmarkHub({
               </button>
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
 
       {/* ---------- SCHOOL: 校门公交站牌 ---------- */}
-      {landmark === 'school' && activeModal === 'back_map' && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="校门 404 路公交站牌"
-          data-landmark-inline-dialog="true"
-          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
-          onMouseDown={handleInlineBackdropMouseDown}
-          onClick={(e) => handleInlineBackdropClick(e, () => setActiveModal(null))}
-        >
+      {landmark === 'school' &&
+        activeModal === 'back_map' &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="校门 404 路公交站牌"
+            data-landmark-inline-dialog="true"
+            data-px-theme={landmark}
+            className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-black/65"
+            onMouseDown={handleInlineBackdropMouseDown}
+            onClick={(e) => handleInlineBackdropClick(e, () => setActiveModal(null))}
+          >
           <div
             data-no-fullscreen="true"
             className="px-modal max-h-[96%] w-full max-w-sm"
@@ -3509,20 +3552,25 @@ export function PixelStoryLandmarkHub({
               </div>
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
 
       {/* ---------- ZHAOSHENG: 沈昭宁 · 《真假千金》剧情副本档案 ---------- */}
-      {landmark === 'zhaosheng' && activeModal === 'story_npc' && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="沈昭宁 · 《真假千金》"
-          data-landmark-inline-dialog="true"
-          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/70"
-          onMouseDown={handleInlineBackdropMouseDown}
-          onClick={(e) => handleInlineBackdropClick(e, () => setActiveModal(null))}
-        >
+      {landmark === 'zhaosheng' &&
+        activeModal === 'story_npc' &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="沈昭宁 · 《真假千金》"
+            data-landmark-inline-dialog="true"
+            data-px-theme={landmark}
+            className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-black/70"
+            onMouseDown={handleInlineBackdropMouseDown}
+            onClick={(e) => handleInlineBackdropClick(e, () => setActiveModal(null))}
+          >
           <div
             className="px-modal flex max-h-[96%] w-full max-w-xl flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
@@ -3656,20 +3704,25 @@ export function PixelStoryLandmarkHub({
               </button>
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
 
       {/* ---------- ZHAOSHENG: 星光许愿喷泉 ---------- */}
-      {landmark === 'zhaosheng' && activeModal === 'fountain' && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="昭盛星光许愿喷泉"
-          data-landmark-inline-dialog="true"
-          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
-          onMouseDown={handleInlineBackdropMouseDown}
-          onClick={(e) => handleInlineBackdropClick(e, () => setActiveModal(null))}
-        >
+      {landmark === 'zhaosheng' &&
+        activeModal === 'fountain' &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="昭盛星光许愿喷泉"
+            data-landmark-inline-dialog="true"
+            data-px-theme={landmark}
+            className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-black/65"
+            onMouseDown={handleInlineBackdropMouseDown}
+            onClick={(e) => handleInlineBackdropClick(e, () => setActiveModal(null))}
+          >
           <div
             data-no-fullscreen="true"
             className="px-modal max-h-[96%] w-full max-w-md"
@@ -3734,20 +3787,25 @@ export function PixelStoryLandmarkHub({
               </button>
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
 
       {/* ---------- ZHAOSHENG: 星穹总裁专车 ---------- */}
-      {landmark === 'zhaosheng' && activeModal === 'luxury_car' && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="星穹紫金总裁专车 · Z-404"
-          data-landmark-inline-dialog="true"
-          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
-          onMouseDown={handleInlineBackdropMouseDown}
-          onClick={(e) => handleInlineBackdropClick(e, () => setActiveModal(null))}
-        >
+      {landmark === 'zhaosheng' &&
+        activeModal === 'luxury_car' &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="星穹紫金总裁专车 · Z-404"
+            data-landmark-inline-dialog="true"
+            data-px-theme={landmark}
+            className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-black/65"
+            onMouseDown={handleInlineBackdropMouseDown}
+            onClick={(e) => handleInlineBackdropClick(e, () => setActiveModal(null))}
+          >
           <div
             data-no-fullscreen="true"
             className="px-modal max-h-[96%] w-full max-w-md"
@@ -3797,20 +3855,25 @@ export function PixelStoryLandmarkHub({
               </button>
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
 
       {/* ---------- ZHAOSHENG: 昭盛大厅股权公示屏 ---------- */}
-      {landmark === 'zhaosheng' && activeModal === 'tower_lobby' && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="昭盛大厅 · 实时股权与商战线索"
-          data-landmark-inline-dialog="true"
-          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
-          onMouseDown={handleInlineBackdropMouseDown}
-          onClick={(e) => handleInlineBackdropClick(e, () => setActiveModal(null))}
-        >
+      {landmark === 'zhaosheng' &&
+        activeModal === 'tower_lobby' &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="昭盛大厅 · 实时股权与商战线索"
+            data-landmark-inline-dialog="true"
+            data-px-theme={landmark}
+            className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-black/65"
+            onMouseDown={handleInlineBackdropMouseDown}
+            onClick={(e) => handleInlineBackdropClick(e, () => setActiveModal(null))}
+          >
           <div
             data-no-fullscreen="true"
             className="px-modal max-h-[96%] w-full max-w-md"
@@ -3876,20 +3939,25 @@ export function PixelStoryLandmarkHub({
               </button>
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
 
       {/* ---------- FORTRESS: 林越与爷爷 · 《末世重生》剧情副本档案 ---------- */}
-      {landmark === 'fortress' && activeModal === 'story_npc' && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="林越与爷爷 · 《末世重生》"
-          data-landmark-inline-dialog="true"
-          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/70"
-          onMouseDown={handleInlineBackdropMouseDown}
-          onClick={(e) => handleInlineBackdropClick(e, () => setActiveModal(null))}
-        >
+      {landmark === 'fortress' &&
+        activeModal === 'story_npc' &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="林越与爷爷 · 《末世重生》"
+            data-landmark-inline-dialog="true"
+            data-px-theme={landmark}
+            className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-black/70"
+            onMouseDown={handleInlineBackdropMouseDown}
+            onClick={(e) => handleInlineBackdropClick(e, () => setActiveModal(null))}
+          >
           <div
             className="px-modal max-h-[96%] w-full max-w-xl flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
@@ -4015,20 +4083,25 @@ export function PixelStoryLandmarkHub({
               </button>
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
 
       {/* ---------- FORTRESS: 72小时物资囤积箱 ---------- */}
-      {landmark === 'fortress' && activeModal === 'supply_crates' && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="72小时物资囤积箱"
-          data-landmark-inline-dialog="true"
-          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
-          onMouseDown={handleInlineBackdropMouseDown}
-          onClick={(e) => handleInlineBackdropClick(e, () => setActiveModal(null))}
-        >
+      {landmark === 'fortress' &&
+        activeModal === 'supply_crates' &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="72小时物资囤积箱"
+            data-landmark-inline-dialog="true"
+            data-px-theme={landmark}
+            className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-black/65"
+            onMouseDown={handleInlineBackdropMouseDown}
+            onClick={(e) => handleInlineBackdropClick(e, () => setActiveModal(null))}
+          >
           <div
             data-no-fullscreen="true"
             className="px-modal max-h-[96%] w-full max-w-md"
@@ -4091,20 +4164,25 @@ export function PixelStoryLandmarkHub({
               </button>
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
 
       {/* ---------- FORTRESS: 屋顶太阳能菜园 ---------- */}
-      {landmark === 'fortress' && activeModal === 'solar_garden' && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="屋顶太阳能菜园监控终端"
-          data-landmark-inline-dialog="true"
-          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
-          onMouseDown={handleInlineBackdropMouseDown}
-          onClick={(e) => handleInlineBackdropClick(e, () => setActiveModal(null))}
-        >
+      {landmark === 'fortress' &&
+        activeModal === 'solar_garden' &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="屋顶太阳能菜园监控终端"
+            data-landmark-inline-dialog="true"
+            data-px-theme={landmark}
+            className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-black/65"
+            onMouseDown={handleInlineBackdropMouseDown}
+            onClick={(e) => handleInlineBackdropClick(e, () => setActiveModal(null))}
+          >
           <div
             data-no-fullscreen="true"
             className="px-modal max-h-[96%] w-full max-w-md"
@@ -4163,20 +4241,25 @@ export function PixelStoryLandmarkHub({
               </button>
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
 
       {/* ---------- FORTRESS: 焊死钢铁大门 ---------- */}
-      {landmark === 'fortress' && activeModal === 'gate_barricade' && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="焊死钢铁大门 · 堡垒防御读数"
-          data-landmark-inline-dialog="true"
-          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
-          onMouseDown={handleInlineBackdropMouseDown}
-          onClick={(e) => handleInlineBackdropClick(e, () => setActiveModal(null))}
-        >
+      {landmark === 'fortress' &&
+        activeModal === 'gate_barricade' &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="焊死钢铁大门 · 堡垒防御读数"
+            data-landmark-inline-dialog="true"
+            data-px-theme={landmark}
+            className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-black/65"
+            onMouseDown={handleInlineBackdropMouseDown}
+            onClick={(e) => handleInlineBackdropClick(e, () => setActiveModal(null))}
+          >
           <div
             data-no-fullscreen="true"
             className="px-modal max-h-[96%] w-full max-w-md"
@@ -4231,8 +4314,9 @@ export function PixelStoryLandmarkHub({
               </button>
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
 
       {/* ========== FULLSCREEN STORY THEATER OVERLAY (ALL 3 PLAYABLE 11-ACT STORY DUNGEONS!) ========== */}
       {theaterOpen &&

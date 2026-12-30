@@ -1041,6 +1041,8 @@ export function FurryBubbleShooterModal({
     nextSeed: 1,
   });
   const wakeLoopRef = useRef<(() => void) | null>(null);
+  const stopLoopRef = useRef<(() => void) | null>(null);
+  const occludedRef = useRef(false);
 
   useEffect(() => {
     mutedRef.current = muted;
@@ -1364,10 +1366,19 @@ export function FurryBubbleShooterModal({
   useVisibilityPause(pauseOnVisibilityHide, open, { includeBlur: true });
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      occludedRef.current = false;
+      return;
+    }
     const checkOcclusion = () => {
-      if (modalRef.current && !isElementTopmostDialog(modalRef.current)) {
+      const occluded = Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
+      const wasOccluded = occludedRef.current;
+      occludedRef.current = occluded;
+      if (occluded) {
         pauseOnVisibilityHide();
+        stopLoopRef.current?.();
+      } else if (wasOccluded) {
+        wakeLoopRef.current?.();
       }
     };
     checkOcclusion();
@@ -2688,7 +2699,7 @@ export function FurryBubbleShooterModal({
 
     const tick = (now: number) => {
       rafId = 0;
-      if (disposed || document.hidden) return;
+      if (disposed || document.hidden || occludedRef.current) return;
       inTick = true;
       try {
         const s = stateRef.current;
@@ -2705,7 +2716,13 @@ export function FurryBubbleShooterModal({
         lastTime = now;
         update(dt);
         render(now);
-        if (!disposed && !document.hidden && stateRef.current.phase !== 'paused' && rafId === 0) {
+        if (
+          !disposed &&
+          !document.hidden &&
+          !occludedRef.current &&
+          stateRef.current.phase !== 'paused' &&
+          rafId === 0
+        ) {
           rafId = window.requestAnimationFrame(tick);
         }
       } finally {
@@ -2714,7 +2731,7 @@ export function FurryBubbleShooterModal({
     };
 
     const startLoop = () => {
-      if (disposed || inTick || document.hidden) return;
+      if (disposed || inTick || document.hidden || occludedRef.current) return;
       if (stateRef.current.phase === 'paused') {
         pausedFrameDrawn = false;
       }
@@ -2725,12 +2742,16 @@ export function FurryBubbleShooterModal({
     };
 
     wakeLoopRef.current = startLoop;
+    stopLoopRef.current = stopLoop;
 
     const handleVisibilityChange = () => {
       if (document.hidden) {
         stopLoop();
       } else {
-        startLoop();
+        occludedRef.current = Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
+        if (!occludedRef.current) {
+          startLoop();
+        }
       }
     };
 
@@ -2741,13 +2762,15 @@ export function FurryBubbleShooterModal({
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
     window.addEventListener('resize', handleResize);
-    if (!document.hidden) {
+    occludedRef.current = Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
+    if (!document.hidden && !occludedRef.current) {
       startLoop();
     }
 
     return () => {
       disposed = true;
       wakeLoopRef.current = null;
+      stopLoopRef.current = null;
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('resize', handleResize);
       stopLoop();

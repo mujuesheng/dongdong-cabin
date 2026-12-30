@@ -22,7 +22,7 @@ import {
   drawSteppedPixelWaterSurface,
 } from './steppedPixelWater';
 import type { TownSeason } from './townSeason';
-import type { RarityTier } from './townEconomy';
+import { isValidCalendarDateKey, type RarityTier } from './townEconomy';
 import { getPetBondBonus } from './petBonding';
 import { getActiveFriendPerks, loadGameplayLoopState } from './townGameplayLoop';
 import { drawWorldCharacter, drawWorldPet, hash2d } from './pixelRenderer';
@@ -479,10 +479,8 @@ function sanitizeFishMap(raw: unknown): Record<string, SeasideFishRecord> {
   return out;
 }
 
-const SEASIDE_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-
 function isActiveSeasideDate(storedDate: unknown, today: string): storedDate is string {
-  return typeof storedDate === 'string' && SEASIDE_DATE_RE.test(storedDate) && storedDate >= today;
+  return isValidCalendarDateKey(storedDate) && storedDate >= today;
 }
 
 export function loadSeasideSave(): SeasideSaveState {
@@ -500,7 +498,7 @@ export function loadSeasideSave(): SeasideSaveState {
     return {
       treasures: sanitizePositiveIntMap(parsed.treasures, VALID_TREASURE_IDS),
       caughtFish: sanitizeFishMap(parsed.caughtFish),
-      lastWishDate: typeof parsed.lastWishDate === 'string' ? parsed.lastWishDate : null,
+      lastWishDate: isValidCalendarDateKey(parsed.lastWishDate) ? parsed.lastWishDate : null,
       lastWishFortune: typeof parsed.lastWishFortune === 'string' ? parsed.lastWishFortune : null,
       cafeTreatDate: sameCafeDay && typeof parsed.cafeTreatDate === 'string' ? parsed.cafeTreatDate : null,
       cafeTreatCountToday:

@@ -704,14 +704,25 @@ export function validateSaveBackupJson(rawText: string): SaveBackupValidationRes
     };
   }
 
-  if (
-    parsed.version !== undefined &&
-    (typeof parsed.version !== 'number' || !Number.isFinite(parsed.version))
-  ) {
-    return {
-      ok: false,
-      error: '存档校验失败：version 版本字段格式异常。',
-    };
+  if (parsed.version !== undefined) {
+    if (typeof parsed.version !== 'number' || !Number.isFinite(parsed.version)) {
+      return {
+        ok: false,
+        error: '存档校验失败：version 版本字段格式异常。',
+      };
+    }
+    if (parsed.version !== 1 && parsed.version !== 2) {
+      return {
+        ok: false,
+        error: `存档校验失败：不支持的存档版本 version=${parsed.version}，请升级应用或确认来自官方导出。`,
+      };
+    }
+    if (hasValidSchema && parsed.version !== 2) {
+      return {
+        ok: false,
+        error: `存档校验失败：v2 存档格式不支持 version=${parsed.version}。`,
+      };
+    }
   }
 
   // Support both `data` (legacy v1 & v2 canonical) and `entries` (v2 alias)

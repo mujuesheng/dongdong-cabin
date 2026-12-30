@@ -37,7 +37,7 @@ import {
 } from './worldInteractions';
 import { drawPetSpeechBubble } from './petEmotes';
 import { drawPlayerEmote, type ActivePlayerEmote } from './playerEmotes';
-import { getTownHoneyCoins, tryAddTownHoneyCoins } from './townEconomy';
+import { getTownHoneyCoins, isValidCalendarDateKey, tryAddTownHoneyCoins } from './townEconomy';
 import { drawNb3ActionPose, drawNb3Sprite } from './nb3SpriteEngine';
 import {
   resolveTavernPatronActionPose,
@@ -1768,13 +1768,14 @@ export function claimInteriorNpcDailyGift(
   const safeNpcId = typeof npcId === 'string' ? npcId.trim() : '';
   const safeCoins =
     typeof coins === 'number' && Number.isFinite(coins)
-      ? Math.max(0, Math.floor(coins))
+      ? Math.min(100, Math.max(0, Math.floor(coins)))
       : 0;
   if (
     !safeNpcId ||
     safeNpcId === '__proto__' ||
     safeNpcId === 'constructor' ||
     safeNpcId === 'prototype' ||
+    safeNpcId in Object.prototype ||
     safeCoins <= 0
   ) {
     return { granted: false, coinsEarned: 0, coinsTotal: getTownHoneyCoins() };
@@ -1791,7 +1792,7 @@ export function claimInteriorNpcDailyGift(
         const parsed = JSON.parse(prevRaw) as { date?: unknown; claimed?: unknown };
         const parsedDate = typeof parsed?.date === 'string' ? parsed.date : '';
         const isActiveDate =
-          /^\d{4}-\d{2}-\d{2}$/.test(parsedDate) && parsedDate >= today;
+          isValidCalendarDateKey(parsedDate) && parsedDate >= today;
         if (
           parsed &&
           typeof parsed === 'object' &&
@@ -1804,7 +1805,14 @@ export function claimInteriorNpcDailyGift(
           activeDate = parsedDate;
           const src = parsed.claimed as Record<string, unknown>;
           for (const key of Object.keys(src)) {
-            if (key === '__proto__' || key === 'constructor' || key === 'prototype') continue;
+            if (
+              key === '__proto__' ||
+              key === 'constructor' ||
+              key === 'prototype' ||
+              key in Object.prototype
+            ) {
+              continue;
+            }
             if (src[key] === true) {
               claimed[key] = true;
             }

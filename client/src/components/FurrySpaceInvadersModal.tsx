@@ -1295,6 +1295,28 @@ export function FurrySpaceInvadersModal({
   const wakeLoopRef = useRef<(() => void) | null>(null);
   const stopLoopRef = useRef<(() => void) | null>(null);
   const occludedRef = useRef<boolean>(false);
+  const heldKeysRef = useRef({
+    left: new Set<string>(),
+    right: new Set<string>(),
+    up: new Set<string>(),
+    down: new Set<string>(),
+    fire: new Set<string>(),
+  });
+
+  const clearHeldKeys = useCallback(() => {
+    const held = heldKeysRef.current;
+    held.left.clear();
+    held.right.clear();
+    held.up.clear();
+    held.down.clear();
+    held.fire.clear();
+    const s = stateRef.current;
+    s.keys.up = false;
+    s.keys.down = false;
+    s.keys.left = false;
+    s.keys.right = false;
+    s.keys.fire = false;
+  }, []);
 
   const syncHudNow = useCallback(() => {
     const s = stateRef.current;
@@ -1487,11 +1509,18 @@ export function FurrySpaceInvadersModal({
       s.wingmen = 0;
       s.sessionCoins = 0;
       s.lastRewardCoins = 0;
+      s.victoryClearedWave = 0;
       s.playerX = PLAYER_START_X;
       s.playerY = PLAYER_START_Y;
       s.invulnTimer = 1.2;
       s.fireCooldown = 0;
       s.wingmanCooldown = 0;
+      clearHeldKeys();
+      s.mouseDown = false;
+      activePointerIdRef.current = null;
+      s.shakeTime = 0;
+      s.shakeMag = 0;
+      s.flashAlpha = 0;
       s.playerBullets = [];
       s.enemyBullets = [];
       s.drops = [];
@@ -1507,7 +1536,7 @@ export function FurrySpaceInvadersModal({
       wakeLoopRef.current?.();
       playSfx('door');
     },
-    [loadWave, playSfx]
+    [clearHeldKeys, loadWave, playSfx]
   );
 
   const continueEndless = useCallback(() => {
@@ -1528,39 +1557,34 @@ export function FurrySpaceInvadersModal({
     pausedFrameDrawnRef.current = false;
     if (s.phase === 'playing') {
       s.phase = 'paused';
-      s.keys.up = false;
-      s.keys.down = false;
-      s.keys.left = false;
-      s.keys.right = false;
-      s.keys.fire = false;
+      clearHeldKeys();
       activePointerIdRef.current = null;
       s.mouseDown = false;
       playSfx('click');
       syncHudNow();
       wakeLoopRef.current?.();
     } else if (s.phase === 'paused') {
+      clearHeldKeys();
+      activePointerIdRef.current = null;
+      s.mouseDown = false;
       s.phase = 'playing';
       playSfx('click');
       syncHudNow();
       wakeLoopRef.current?.();
     }
-  }, [playSfx, syncHudNow]);
+  }, [clearHeldKeys, playSfx, syncHudNow]);
 
   const pauseIfPlaying = useCallback(() => {
     const s = stateRef.current;
     if (s.phase !== 'playing') return;
     pausedFrameDrawnRef.current = false;
     s.phase = 'paused';
-    s.keys.up = false;
-    s.keys.down = false;
-    s.keys.left = false;
-    s.keys.right = false;
-    s.keys.fire = false;
+    clearHeldKeys();
     activePointerIdRef.current = null;
     s.mouseDown = false;
     syncHudNow();
     wakeLoopRef.current?.();
-  }, [syncHudNow]);
+  }, [clearHeldKeys, syncHudNow]);
 
   useVisibilityPause(pauseIfPlaying, open, { includeBlur: true });
 
@@ -1791,11 +1815,7 @@ export function FurrySpaceInvadersModal({
       s.wingmanCooldown = 0;
       activePointerIdRef.current = null;
       s.mouseDown = false;
-      s.keys.up = false;
-      s.keys.down = false;
-      s.keys.left = false;
-      s.keys.right = false;
-      s.keys.fire = false;
+      clearHeldKeys();
       s.playerBullets = [];
       s.enemyBullets = [];
       s.drops = [];
@@ -1814,7 +1834,7 @@ export function FurrySpaceInvadersModal({
     return () => {
       window.removeEventListener('furrytown:save-slot-changed', resetToReadyPreview);
     };
-  }, [open, loadWave]);
+  }, [open, clearHeldKeys, loadWave]);
 
   useEffect(() => {
     backdropDownRef.current = false;
@@ -1860,9 +1880,11 @@ export function FurrySpaceInvadersModal({
       if (e.altKey || e.ctrlKey || e.metaKey || isTypingTarget(e.target)) return;
 
       if (e.code === 'KeyP') {
-        e.preventDefault();
-        if (!e.repeat) {
-          togglePause();
+        if (s.phase === 'playing' || s.phase === 'paused') {
+          e.preventDefault();
+          if (!e.repeat) {
+            togglePause();
+          }
         }
         return;
       }
@@ -1920,43 +1942,59 @@ export function FurrySpaceInvadersModal({
         return;
       }
 
+      if (s.phase === 'paused') return;
+
+      const held = heldKeysRef.current;
       if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
         e.preventDefault();
+        held.left.add(e.code);
         s.keys.left = true;
         s.mouseActive = false;
       } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
         e.preventDefault();
+        held.right.add(e.code);
         s.keys.right = true;
         s.mouseActive = false;
       } else if (e.code === 'ArrowUp' || e.code === 'KeyW') {
         e.preventDefault();
+        held.up.add(e.code);
         s.keys.up = true;
         s.mouseActive = false;
       } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
         e.preventDefault();
+        held.down.add(e.code);
         s.keys.down = true;
         s.mouseActive = false;
       } else if (e.code === 'KeyZ' || e.code === 'KeyJ') {
+        held.fire.add(e.code);
         s.keys.fire = true;
       }
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
       const s = stateRef.current;
-      if (e.code === 'ArrowLeft' || e.code === 'KeyA') s.keys.left = false;
-      else if (e.code === 'ArrowRight' || e.code === 'KeyD') s.keys.right = false;
-      else if (e.code === 'ArrowUp' || e.code === 'KeyW') s.keys.up = false;
-      else if (e.code === 'ArrowDown' || e.code === 'KeyS') s.keys.down = false;
-      else if (e.code === 'KeyZ' || e.code === 'KeyJ') s.keys.fire = false;
+      const held = heldKeysRef.current;
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+        held.left.delete(e.code);
+        s.keys.left = held.left.size > 0;
+      } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+        held.right.delete(e.code);
+        s.keys.right = held.right.size > 0;
+      } else if (e.code === 'ArrowUp' || e.code === 'KeyW') {
+        held.up.delete(e.code);
+        s.keys.up = held.up.size > 0;
+      } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+        held.down.delete(e.code);
+        s.keys.down = held.down.size > 0;
+      } else if (e.code === 'KeyZ' || e.code === 'KeyJ') {
+        held.fire.delete(e.code);
+        s.keys.fire = held.fire.size > 0;
+      }
     };
 
     const onBlur = () => {
       const s = stateRef.current;
-      s.keys.up = false;
-      s.keys.down = false;
-      s.keys.left = false;
-      s.keys.right = false;
-      s.keys.fire = false;
+      clearHeldKeys();
       activePointerIdRef.current = null;
       s.mouseDown = false;
     };
@@ -1970,7 +2008,7 @@ export function FurrySpaceInvadersModal({
       window.removeEventListener('blur', onBlur);
       onBlur();
     };
-  }, [open, onClose, playSfx, togglePause, startFreshRun, continueEndless, triggerSmartBomb]);
+  }, [open, onClose, clearHeldKeys, playSfx, togglePause, startFreshRun, continueEndless, triggerSmartBomb]);
 
   // Main 60fps Arcade Loop
   useEffect(() => {

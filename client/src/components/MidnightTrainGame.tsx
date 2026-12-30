@@ -1884,8 +1884,26 @@ export function MidnightTrainGame({
   }, [enterCarriage, muted]);
 
   const handleJumpToCarriage = useCallback(
-    (targetIdx: number) => {
-      if (modalOpenRef.current || liveRef.current.dawnAnimating) return;
+    (targetIdx: number, fromMobileMenu = false) => {
+      const otherModalOpen = fromMobileMenu
+        ? showManual ||
+          showArchive ||
+          showBacklog ||
+          exitConfirmOpen ||
+          finaleChoiceOpen ||
+          loungeOpen ||
+          activeMinigame !== null ||
+          activeDeathId !== null
+        : modalOpenRef.current;
+      if (
+        otherModalOpen ||
+        stageModeRef.current === 'cutscene' ||
+        liveRef.current.dawnAnimating ||
+        dawnTimerRef.current !== null ||
+        throttleBeatTimerRef.current !== null
+      ) {
+        return;
+      }
       const curIdx = liveRef.current.carriageIndex;
       if (targetIdx === curIdx) return;
       const isUnlocked =
@@ -1907,7 +1925,20 @@ export function MidnightTrainGame({
         skipIntroIfVisited: true,
       });
     },
-    [enterCarriage, muted, pushToast, save.checkpointCarriage]
+    [
+      activeDeathId,
+      activeMinigame,
+      enterCarriage,
+      exitConfirmOpen,
+      finaleChoiceOpen,
+      loungeOpen,
+      muted,
+      pushToast,
+      save.checkpointCarriage,
+      showArchive,
+      showBacklog,
+      showManual,
+    ]
   );
 
   const handleTriggerHint = useCallback(() => {
@@ -4015,20 +4046,23 @@ export function MidnightTrainGame({
               <button
                 key={ch.index}
                 type="button"
+                disabled={stageMode === 'cutscene' || !isUnlocked}
                 onClick={() => handleJumpToCarriage(idx)}
                 data-active={isCurrent}
                 title={
-                  isUnlocked
-                    ? `${ch.code} · ${ch.name}${isCleared ? '（已通关，点击快捷切换）' : '（当前目标车厢）'}`
-                    : `${ch.code} · ${ch.name}（查清前节线索后解锁）`
+                  stageMode === 'cutscene'
+                    ? '剧情演出中，结束后可切换车厢'
+                    : isUnlocked
+                      ? `${ch.code} · ${ch.name}${isCleared ? '（已通关，点击快捷切换）' : '（当前目标车厢）'}`
+                      : `${ch.code} · ${ch.name}（查清前节线索后解锁）`
                 }
                 className={`px-btn shrink-0 !min-h-[24px] !px-1.5 !py-0.5 !text-[10px] ${
                   isCurrent
                     ? 'px-btn-accent'
                     : isUnlocked
                       ? ''
-                      : 'cursor-not-allowed opacity-50'
-                }`}
+                      : 'opacity-50'
+                } disabled:cursor-not-allowed disabled:opacity-50`}
               >
                 <PixelUiIcon
                   name={isCleared ? 'check' : isTarget ? 'star' : 'lock'}
@@ -4472,8 +4506,9 @@ export function MidnightTrainGame({
                       <button
                         key={ch.index}
                         type="button"
+                        disabled={stageMode === 'cutscene' || !isUnlocked}
                         onClick={() => {
-                          handleJumpToCarriage(idx);
+                          handleJumpToCarriage(idx, true);
                           setMobileMenuOpen(false);
                         }}
                         data-active={isCurrent}
@@ -4483,7 +4518,7 @@ export function MidnightTrainGame({
                             : isUnlocked
                               ? ''
                               : 'opacity-50'
-                        }`}
+                        } disabled:cursor-not-allowed disabled:opacity-50`}
                       >
                         <PixelUiIcon
                           name={isCleared ? 'check' : isTarget ? 'star' : 'lock'}

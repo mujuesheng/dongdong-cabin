@@ -725,7 +725,7 @@ export function switchToSaveSlot(slotId: SaveSlotId): SaveSlotSummary {
 
   if (currentSlot === slotId) {
     if (hasLiveData) {
-      return saveActiveSlotSnapshot();
+      return saveActiveSlotSnapshot({ allowCreateIfEmpty: true });
     }
     const existing = readSlotEnvelope(slotId);
     if (existing) {
@@ -745,9 +745,10 @@ export function switchToSaveSlot(slotId: SaveSlotId): SaveSlotSummary {
     return createEmptySlotSummary(slotId);
   }
 
-  // Save previous active slot first ONLY if it already exists and holds live data
-  if (hasLiveData && readSlotEnvelope(currentSlot) !== null) {
-    const outgoingSnap = saveActiveSlotSnapshot();
+  // Save previous active slot whenever meaningful live gameplay data exists
+  // (even if the outgoing slot envelope was still empty/uninitialized)
+  if (hasLiveData) {
+    const outgoingSnap = saveActiveSlotSnapshot({ allowCreateIfEmpty: true });
     if (outgoingSnap.persisted === false) {
       return outgoingSnap;
     }
@@ -804,18 +805,14 @@ export function createNewSaveInSlot(
   }
   ensureSlotsInitialized();
   const prevSlot = getActiveSlotId();
-  if (
-    prevSlot !== slotId &&
-    readSlotEnvelope(prevSlot) !== null &&
-    hasMeaningfulLegacySaveData(collectLiveDongdongData())
-  ) {
-    const outgoingSnap = saveActiveSlotSnapshot();
+  const prevLiveData = collectLiveDongdongData();
+  const hasLiveData = hasMeaningfulLegacySaveData(prevLiveData);
+  if (prevSlot !== slotId && hasLiveData) {
+    const outgoingSnap = saveActiveSlotSnapshot({ allowCreateIfEmpty: true });
     if (outgoingSnap.persisted === false) {
       return outgoingSnap;
     }
   }
-
-  const prevLiveData = collectLiveDongdongData();
 
   if (!setActiveSlotPointer(slotId)) {
     return { ...createEmptySlotSummary(slotId), persisted: false };

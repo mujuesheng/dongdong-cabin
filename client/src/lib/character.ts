@@ -1189,13 +1189,28 @@ export function savePet(cfg: PetConfig) {
   }
 }
 
+const DANGEROUS_EXPLORATION_KEYS: ReadonlySet<string> = new Set([
+  '__proto__',
+  'constructor',
+  'prototype',
+  'toString',
+  'valueOf',
+  'hasOwnProperty',
+]);
+
 export function loadExplorationProgress(): string[] {
   try {
     const raw = localStorage.getItem(EXPLORE_STORAGE_KEY);
     if (raw) {
       const parsed: unknown = JSON.parse(raw);
       if (Array.isArray(parsed)) {
-        return parsed.filter((x): x is string => typeof x === 'string');
+        return parsed.filter(
+          (x): x is string =>
+            typeof x === 'string' &&
+            x.trim().length > 0 &&
+            !DANGEROUS_EXPLORATION_KEYS.has(x) &&
+            !DANGEROUS_EXPLORATION_KEYS.has(x.trim())
+        );
       }
     }
   } catch {
@@ -1203,14 +1218,6 @@ export function loadExplorationProgress(): string[] {
   }
   return [];
 }
-
-const DANGEROUS_EXPLORATION_KEYS: ReadonlySet<string> = new Set([
-  '__proto__',
-  'constructor',
-  'prototype',
-  'toString',
-  'valueOf',
-]);
 
 export function markExplorationDone(key: string): string[] {
   const current = loadExplorationProgress();

@@ -1319,7 +1319,14 @@ export function LighthouseMysteryGame({
       window.clearTimeout(cinematicCutsceneTimerRef.current);
       cinematicCutsceneTimerRef.current = null;
       if (pendingCinematicCutsceneRef.current) {
-        queuedPostMinigameCutsceneRef.current = pendingCinematicCutsceneRef.current;
+        if (
+          !(
+            pendingCinematicCutsceneRef.current === 'finale' &&
+            fresnelCompletedRef.current
+          )
+        ) {
+          queuedPostMinigameCutsceneRef.current = pendingCinematicCutsceneRef.current;
+        }
         pendingCinematicCutsceneRef.current = null;
       }
       setCinematicTransitionPending(false);
@@ -1699,6 +1706,8 @@ export function LighthouseMysteryGame({
       phase !== 'playing' ||
       stageMode !== 'explore' ||
       modalOpenRef.current ||
+      finaleTimerRef.current !== null ||
+      liveRef.current.symphonyAnimating ||
       hasFreshExternalDialog() ||
       !queuedPostMinigameCutsceneRef.current
     ) {
@@ -2135,6 +2144,8 @@ export function LighthouseMysteryGame({
         phaseRef.current === 'playing' &&
         stageModeRef.current === 'explore' &&
         !modalOpenRef.current &&
+        finaleTimerRef.current === null &&
+        !liveRef.current.symphonyAnimating &&
         queuedPostMinigameCutsceneRef.current
       ) {
         const queued = queuedPostMinigameCutsceneRef.current;
@@ -2304,6 +2315,24 @@ export function LighthouseMysteryGame({
           e.preventDefault();
           if (e.repeat) return;
           advanceBeat();
+        }
+        return;
+      }
+
+      if (cinematicCutsceneTimerRef.current !== null) {
+        if (
+          e.key === 'e' ||
+          e.key === 'E' ||
+          e.key === ' ' ||
+          e.key === 'Enter' ||
+          e.key === 'w' ||
+          e.key === 'W' ||
+          e.key === 's' ||
+          e.key === 'S' ||
+          e.key === 'ArrowUp' ||
+          e.key === 'ArrowDown'
+        ) {
+          e.preventDefault();
         }
         return;
       }
@@ -4751,7 +4780,8 @@ export function LighthouseMysteryGame({
                         disabled={
                           stageMode !== 'explore' ||
                           activeMinigame !== null ||
-                          liveRef.current.symphonyAnimating
+                          liveRef.current.symphonyAnimating ||
+                          cinematicTransitionPending
                         }
                         onClick={() => {
                           setMobileMenuOpen(false);

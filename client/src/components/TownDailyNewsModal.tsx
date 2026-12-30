@@ -198,6 +198,7 @@ const DUNGEON_GRADE_RANK: Readonly<Record<DungeonRunGradeTier, number>> = {
 const WEEKDAY_ZH = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'] as const;
 const DAILY_FORTUNE_STORAGE_KEY = 'dongdong_daily_fortune_v1';
 const DAILY_NPC_GIFT_STORAGE_KEY = 'dongdong_npc_gift_v1';
+const INTERIOR_NPC_GIFT_STORAGE_KEY = 'dongdong_interior_npc_gift_v1';
 const SUNROOM_TEA_STORAGE_KEY = 'dongdong_sunroom_tea_v1';
 const DAILY_ACTIVITY_REWARDS_STORAGE_KEY = 'dongdong_daily_activity_rewards_v1';
 
@@ -783,21 +784,54 @@ function isDateAtOrAfter(raw: unknown, todayKey: string): boolean {
 }
 
 function readDailyNpcGiftClaimed(todayKey: string): boolean {
+  if (typeof window === 'undefined' || !window.localStorage) return false;
   try {
-    if (typeof window === 'undefined' || !window.localStorage) return false;
     const raw = window.localStorage.getItem(DAILY_NPC_GIFT_STORAGE_KEY);
-    if (!raw) return false;
-    if (isDateAtOrAfter(raw.trim(), todayKey)) return true;
-    const parsed = JSON.parse(raw) as { date?: unknown } | null;
-    return Boolean(
-      parsed &&
+    if (raw) {
+      if (isDateAtOrAfter(raw.trim(), todayKey)) return true;
+      const parsed = JSON.parse(raw) as { date?: unknown } | null;
+      if (
+        parsed &&
         typeof parsed === 'object' &&
         !Array.isArray(parsed) &&
         isDateAtOrAfter(parsed.date, todayKey)
-    );
+      ) {
+        return true;
+      }
+    }
   } catch {
-    return false;
+    // ignore malformed outdoor NPC gift entry and continue checking interior NPC gifts
   }
+  try {
+    const interiorRaw = window.localStorage.getItem(INTERIOR_NPC_GIFT_STORAGE_KEY);
+    if (interiorRaw) {
+      const parsed = JSON.parse(interiorRaw) as {
+        date?: unknown;
+        claimed?: Record<string, unknown>;
+      } | null;
+      if (
+        parsed &&
+        typeof parsed === 'object' &&
+        !Array.isArray(parsed) &&
+        isDateAtOrAfter(parsed.date, todayKey) &&
+        parsed.claimed &&
+        typeof parsed.claimed === 'object' &&
+        !Array.isArray(parsed.claimed)
+      ) {
+        const hasClaimedInteriorNpc = Object.keys(parsed.claimed).some(
+          (key) =>
+            key !== '__proto__' &&
+            key !== 'constructor' &&
+            key !== 'prototype' &&
+            parsed.claimed?.[key] === true
+        );
+        if (hasClaimedInteriorNpc) return true;
+      }
+    }
+  } catch {
+    // ignore malformed interior NPC gift entry
+  }
+  return false;
 }
 
 function readSunroomTeaClaimed(todayKey: string): boolean {

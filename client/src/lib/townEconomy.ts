@@ -851,7 +851,7 @@ export const DEFAULT_TOWN_META: Readonly<TownMetaState> = {
 
 function toSafeNonNegInt(value: unknown, fallback = 0): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
-  return Math.max(0, Math.floor(value));
+  return Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.floor(value)));
 }
 
 const VALID_FISH_ID_SET = new Set<string>(FISH_SPECIES.map((f) => f.id));
@@ -983,7 +983,7 @@ export function loadTownMeta(): TownMetaState {
       farmHarvests: toSafeNonNegInt(obj.farmHarvests, 0),
       hotSpringSoaks: toSafeNonNegInt(obj.hotSpringSoaks, 0),
       gachaSpins: toSafeNonNegInt(obj.gachaSpins, 0),
-      lastGachaSpinDate: typeof obj.lastGachaSpinDate === 'string' ? obj.lastGachaSpinDate : '',
+      lastGachaSpinDate: isValidCalendarDateKey(obj.lastGachaSpinDate) ? obj.lastGachaSpinDate : '',
       dailyGachaSpins: toSafeNonNegInt(obj.dailyGachaSpins, 0),
       gachaPityEpic: toSafeNonNegInt(obj.gachaPityEpic, 0),
       gachaPityLegendary: toSafeNonNegInt(obj.gachaPityLegendary, 0),
@@ -1015,7 +1015,7 @@ export function saveTownMeta(meta: TownMetaState): boolean {
       farmHarvests: toSafeNonNegInt(meta.farmHarvests, 0),
       hotSpringSoaks: toSafeNonNegInt(meta.hotSpringSoaks, 0),
       gachaSpins: toSafeNonNegInt(meta.gachaSpins, 0),
-      lastGachaSpinDate: typeof meta.lastGachaSpinDate === 'string' ? meta.lastGachaSpinDate : '',
+      lastGachaSpinDate: isValidCalendarDateKey(meta.lastGachaSpinDate) ? meta.lastGachaSpinDate : '',
       dailyGachaSpins: toSafeNonNegInt(meta.dailyGachaSpins, 0),
       gachaPityEpic: toSafeNonNegInt(meta.gachaPityEpic, 0),
       gachaPityLegendary: toSafeNonNegInt(meta.gachaPityLegendary, 0),
@@ -1145,7 +1145,7 @@ function hasBuiltProsperityProjectDirect(projectId: string): boolean {
   }
 }
 
-function isValidCalendarDateKey(raw: unknown): raw is string {
+export function isValidCalendarDateKey(raw: unknown): raw is string {
   if (typeof raw !== 'string') return false;
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
   if (!m) return false;
@@ -1278,7 +1278,10 @@ export function addTownHoneyCoins(
  */
 export function setTownHoneyCoins(amount: number): number {
   const save = loadLyingFlatSave();
-  const nextCoins = Number.isFinite(amount) ? Math.max(0, Math.min(999_999_999, Math.trunc(amount))) : 0;
+  if (typeof amount !== 'number' || !Number.isFinite(amount)) {
+    return save.honeyCoins;
+  }
+  const nextCoins = Math.max(0, Math.min(999_999_999, Math.trunc(amount)));
   const persisted = saveLyingFlatSave({
     ...save,
     honeyCoins: nextCoins,
@@ -1783,7 +1786,10 @@ export interface GachaSpinResult {
  * and automatic duplicate Honey Coin refunds, updates the collection codex, and returns the outcome.
  */
 export function spinGachapon(cost = 15): GachaSpinResult {
-  const safeCost = typeof cost === 'number' && Number.isFinite(cost) && cost >= 0 ? Math.floor(cost) : 15;
+  const safeCost =
+    typeof cost === 'number' && Number.isFinite(cost) && Math.floor(cost) > 0
+      ? Math.floor(cost)
+      : 15;
   const currentCoins = getTownHoneyCoins();
   const meta = loadTownMeta();
   if (currentCoins < safeCost) {
@@ -1844,7 +1850,8 @@ export function spinGachapon(cost = 15): GachaSpinResult {
 
   const prevCount = meta.gachaOwned[item.id] ?? 0;
   const isNew = prevCount === 0;
-  const duplicateRefundCoins = isNew ? 0 : GACHA_DUPLICATE_REFUND_COINS[item.rarity];
+  const duplicateRefundCoins =
+    safeCost > 0 && !isNew ? GACHA_DUPLICATE_REFUND_COINS[item.rarity] : 0;
 
   const prevMetaSnapshot: TownMetaState = {
     ...meta,

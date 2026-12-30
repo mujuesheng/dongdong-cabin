@@ -466,6 +466,7 @@ export async function previewCompactSyncCode(rawInput: string): Promise<SyncCode
       typeof k === 'string' &&
       isManagedSaveKey(k) &&
       !EXCLUDED_SECRET_KEYS.has(k) &&
+      !DEVICE_CALIBRATED_PREF_KEYS.has(k) &&
       typeof v === 'string'
     ) {
       safeData[k] = v;
@@ -564,7 +565,12 @@ export function applyCompactSyncData(
   try {
     const validEntries: Array<[string, string]> = [];
     for (const [key, value] of Object.entries(data)) {
-      if (isManagedSaveKey(key) && !EXCLUDED_SECRET_KEYS.has(key) && typeof value === 'string') {
+      if (
+        isManagedSaveKey(key) &&
+        !EXCLUDED_SECRET_KEYS.has(key) &&
+        !DEVICE_CALIBRATED_PREF_KEYS.has(key) &&
+        typeof value === 'string'
+      ) {
         validEntries.push([key, value]);
       }
     }

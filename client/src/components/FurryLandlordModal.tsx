@@ -1667,6 +1667,7 @@ export function FurryLandlordModal({
   const [tableShaking, setTableShaking] = useState<boolean>(false);
   const [settlement, setSettlement] = useState<SettlementSummary | null>(null);
   const [turnTransitioning, setTurnTransitioning] = useState<boolean>(false);
+  const [confirmExit, setConfirmExit] = useState<boolean>(false);
 
   // Refs for timers, drag selection & stale-callback prevention
   const timersRef = useRef<number[]>([]);
@@ -1902,6 +1903,7 @@ export function FurryLandlordModal({
       settleForfeitIfActive(false);
       matchIdRef.current += 1;
       turnActionLockRef.current = false;
+      dragModeRef.current = null;
       clearTimers();
       activeMatchRef.current.phase = 'lobby';
       setPhase('lobby');
@@ -1909,6 +1911,7 @@ export function FurryLandlordModal({
       setVfxBanner(null);
       setSelectedIds(new Set());
       setTurnTransitioning(false);
+      setConfirmExit(false);
     }
   }, [open, clearTimers, settleForfeitIfActive]);
 
@@ -1917,6 +1920,7 @@ export function FurryLandlordModal({
     const handleSaveSlotChanged = () => {
       matchIdRef.current += 1;
       turnActionLockRef.current = false;
+      dragModeRef.current = null;
       clearTimers();
       activeMatchRef.current = {
         phase: 'lobby',
@@ -1951,6 +1955,7 @@ export function FurryLandlordModal({
       setVfxBanner(null);
       setToastMsg(null);
       setTurnTransitioning(false);
+      setConfirmExit(false);
     };
     window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
     return () => {
@@ -1960,7 +1965,10 @@ export function FurryLandlordModal({
 
   // Global pointer-up / cancel / blur listener to end drag-select cleanly
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      dragModeRef.current = null;
+      return;
+    }
     const handlePointerEnd = () => {
       dragModeRef.current = null;
     };
@@ -1968,6 +1976,7 @@ export function FurryLandlordModal({
     window.addEventListener('pointercancel', handlePointerEnd);
     window.addEventListener('blur', handlePointerEnd);
     return () => {
+      dragModeRef.current = null;
       window.removeEventListener('pointerup', handlePointerEnd);
       window.removeEventListener('pointercancel', handlePointerEnd);
       window.removeEventListener('blur', handlePointerEnd);
@@ -1993,6 +2002,7 @@ export function FurryLandlordModal({
       clearTimers();
       matchIdRef.current += 1;
       turnActionLockRef.current = false;
+      dragModeRef.current = null;
 
       const deck = shuffleDeck(createDeck());
       const h0 = sortCardsDesc(deck.slice(0, 17));
@@ -2026,6 +2036,7 @@ export function FurryLandlordModal({
       setSettlement(null);
       setVfxBanner(null);
       setTurnTransitioning(false);
+      setConfirmExit(false);
       setPhase('bidding');
       const entryCoins = getTownHoneyCoins();
       setCoins(entryCoins);
@@ -2287,6 +2298,7 @@ export function FurryLandlordModal({
         coinSaveFailed: !credit.ok,
       });
       setTurnTransitioning(false);
+      setConfirmExit(false);
       setPhase('settled');
     },
     [arena.baseStake, flashToast, seatMetas, triggerVfx]
@@ -2636,6 +2648,22 @@ export function FurryLandlordModal({
   const canPass = phase === 'playing' && currentTurn === 0 && !turnTransitioning && lastPlay !== null;
   const isPlayerTurn = currentTurn === 0 && !turnTransitioning;
 
+  const isActivePlayingForfeit = useCallback(() => {
+    const m = activeMatchRef.current;
+    return m.phase === 'playing' && m.landlordSeat !== null && !m.settled;
+  }, []);
+
+  const confirmExitTargetRef = useRef<'close' | 'lobby'>('close');
+  const handleRequestClose = useCallback(() => {
+    soundEngine.playClick();
+    if (isActivePlayingForfeit()) {
+      confirmExitTargetRef.current = 'close';
+      setConfirmExit(true);
+      return;
+    }
+    onClose();
+  }, [isActivePlayingForfeit, onClose]);
+
   useEffect(() => {
     backdropDownRef.current = false;
   }, [open]);
@@ -2655,6 +2683,11 @@ export function FurryLandlordModal({
         }
         e.preventDefault();
         e.stopPropagation();
+        if (confirmExit) {
+          soundEngine.playClick();
+          setConfirmExit(false);
+          return;
+        }
         if (showRules) {
           soundEngine.playClick();
           setShowRules(false);
@@ -2668,10 +2701,18 @@ export function FurryLandlordModal({
           window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
           return;
         }
+        if (isActivePlayingForfeit()) {
+          soundEngine.playClick();
+          confirmExitTargetRef.current = 'close';
+          setConfirmExit(true);
+          return;
+        }
         soundEngine.playClick();
         onClose();
         return;
       }
+
+      if (confirmExit) return;
 
       if (e.repeat) return;
       const target = e.target as HTMLElement | null;
@@ -2745,6 +2786,8 @@ export function FurryLandlordModal({
   }, [
     open,
     onClose,
+    confirmExit,
+    isActivePlayingForfeit,
     showRules,
     phase,
     arenaId,
@@ -2820,8 +2863,7 @@ export function FurryLandlordModal({
           modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
         backdropDownRef.current = false;
         if (shouldClose) {
-          soundEngine.playClick();
-          onClose();
+          handleRequestClose();
         }
       }}
     >
@@ -2868,6 +2910,7 @@ export function FurryLandlordModal({
 
       <div
         ref={modalRef}
+        data-esc-substate={confirmExit || showRules ? 'true' : undefined}
         className={`px-modal h-[min(95dvh,760px)] max-h-[96dvh] [@media(max-height:480px)]:h-full [@media(max-height:480px)]:max-h-full w-full max-w-5xl text-amber-50 ${
           tableShaking ? 'landlord-table-shake' : ''
         }`}
@@ -2958,6 +3001,11 @@ export function FurryLandlordModal({
                 type="button"
                 onClick={() => {
                   soundEngine.playClick();
+                  if (isActivePlayingForfeit()) {
+                    confirmExitTargetRef.current = 'lobby';
+                    setConfirmExit(true);
+                    return;
+                  }
                   settleForfeitIfActive(false);
                   matchIdRef.current += 1;
                   clearTimers();
@@ -2965,6 +3013,7 @@ export function FurryLandlordModal({
                   setPhase('lobby');
                   setSettlement(null);
                   setVfxBanner(null);
+                  setConfirmExit(false);
                 }}
                 aria-label="换场馆"
                 title="换场馆"
@@ -2977,10 +3026,7 @@ export function FurryLandlordModal({
 
             <button
               type="button"
-              onClick={() => {
-                soundEngine.playClick();
-                onClose();
-              }}
+              onClick={handleRequestClose}
               aria-label="关闭斗地主"
               title="关闭 (Esc)"
               className="px-close shrink-0"
@@ -2989,6 +3035,54 @@ export function FurryLandlordModal({
             </button>
           </div>
         </div>
+
+        {/* Active Playing Phase Exit Confirmation Bar */}
+        {confirmExit && (
+          <div
+            role="alert"
+            className="relative z-30 flex flex-wrap items-center justify-between gap-2 border-b-2 border-amber-400/80 bg-[#33130e] px-4 py-2.5 text-xs text-amber-50"
+          >
+            <div className="flex min-w-0 items-center gap-2">
+              <PixelUiIcon name="warning" size={16} className="shrink-0" />
+              <span className="font-bold leading-snug">
+                对局进行中，现在退出将按当前倍率认输结算，确定要退出吗？
+              </span>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  setConfirmExit(false);
+                }}
+                className="px-btn px-btn-accent whitespace-nowrap text-xs"
+              >
+                继续对局
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  setConfirmExit(false);
+                  if (confirmExitTargetRef.current === 'lobby') {
+                    settleForfeitIfActive(false);
+                    matchIdRef.current += 1;
+                    clearTimers();
+                    activeMatchRef.current.phase = 'lobby';
+                    setPhase('lobby');
+                    setSettlement(null);
+                    setVfxBanner(null);
+                    return;
+                  }
+                  onClose();
+                }}
+                className="px-btn whitespace-nowrap border-rose-400/70 bg-rose-950/80 text-xs text-rose-100 hover:bg-rose-900/90"
+              >
+                认输退出
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* =================================================================== */}
         {/* COLLAPSIBLE RULES POPOVER                                           */}

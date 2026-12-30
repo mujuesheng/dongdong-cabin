@@ -2361,6 +2361,28 @@ export function PixelBuildingInterior({
       emoteBarOpen
   );
 
+  const backdropDownRef = useRef(false);
+  const handleBackdropMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    backdropDownRef.current =
+      e.button === 0 &&
+      e.target === e.currentTarget &&
+      !e.currentTarget.querySelector('.px-modal[data-px-fullscreen="true"]');
+  };
+  const handleBackdropClick = (
+    e: React.MouseEvent<HTMLDivElement>,
+    onClose: () => void
+  ) => {
+    const startedOnBackdrop = backdropDownRef.current;
+    backdropDownRef.current = false;
+    if (
+      startedOnBackdrop &&
+      e.target === e.currentTarget &&
+      !e.currentTarget.querySelector('.px-modal[data-px-fullscreen="true"]')
+    ) {
+      onClose();
+    }
+  };
+
   useEffect(() => {
     if (interiorOverlayOpen) {
       setHoveredId(null);
@@ -2891,52 +2913,55 @@ export function PixelBuildingInterior({
       </div>
 
       {/* ========== QUICK EMOTE PICKER POPOVER ========== */}
-      {emoteBarOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="角色气泡表情"
-          data-interior-inline-dialog="true"
-          className="safe-modal-pad fixed inset-0 z-[70] flex items-end justify-center bg-black/35 md:items-start md:justify-end md:pt-[max(4rem,calc(var(--safe-top)+3.25rem))] md:pr-[max(1rem,var(--safe-right))]"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setEmoteBarOpen(false);
-          }}
-        >
+      {emoteBarOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
           <div
-            data-no-fullscreen="true"
-            className="px-modal max-h-[calc(100%-16px)] w-full max-w-xs"
-            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label="角色气泡表情"
+            data-interior-inline-dialog="true"
+            data-px-theme={pxTheme}
+            className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[70] flex items-end justify-center bg-black/35 md:items-start md:justify-end md:pt-[max(4rem,calc(var(--safe-top)+3.25rem))] md:pr-[max(1rem,var(--safe-right))]"
+            onMouseDown={handleBackdropMouseDown}
+            onClick={(e) => handleBackdropClick(e, () => setEmoteBarOpen(false))}
           >
-            <div className="px-modal-head shrink-0 flex-nowrap gap-2">
-              <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-black">
-                <PixelUiIcon name="emote" size={14} className="shrink-0" />
-                <span className="truncate">角色气泡表情</span>
-              </span>
-              <button
-                type="button"
-                onClick={() => setEmoteBarOpen(false)}
-                aria-label="关闭"
-                className="px-close shrink-0"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="min-h-0 flex-1 overflow-y-auto flex flex-wrap gap-1.5 p-3">
-              {PLAYER_EMOTES.map((em) => (
+            <div
+              data-no-fullscreen="true"
+              className="px-modal max-h-[calc(100%-16px)] w-full max-w-xs"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="px-modal-head shrink-0 flex-nowrap gap-2">
+                <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-black">
+                  <PixelUiIcon name="emote" size={14} className="shrink-0" />
+                  <span className="truncate">角色气泡表情</span>
+                </span>
                 <button
-                  key={em.id}
                   type="button"
-                  onClick={() => triggerEmote(em.id)}
-                  className="px-btn gap-1"
+                  onClick={() => setEmoteBarOpen(false)}
+                  aria-label="关闭"
+                  className="px-close shrink-0"
                 >
-                  <PixelUiIcon name={getPlayerEmoteIconName(em.id)} size={13} />
-                  <span>{em.label}</span>
+                  <X className="h-4 w-4" />
                 </button>
-              ))}
+              </div>
+              <div className="min-h-0 flex-1 overflow-y-auto flex flex-wrap gap-1.5 p-3">
+                {PLAYER_EMOTES.map((em) => (
+                  <button
+                    key={em.id}
+                    type="button"
+                    onClick={() => triggerEmote(em.id)}
+                    className="px-btn gap-1"
+                  >
+                    <PixelUiIcon name={getPlayerEmoteIconName(em.id)} size={13} />
+                    <span>{em.label}</span>
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
 
       {/* ========== EXCLUSIVE INTERIOR NPC DIALOGUE MODAL ========== */}
       {activeNpcDialog &&
@@ -2949,9 +2974,8 @@ export function PixelBuildingInterior({
             data-interior-inline-dialog="true"
             data-px-theme={pxTheme}
             className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[70] flex items-end justify-center bg-black/68 backdrop-blur-[2px] sm:items-center [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-1"
-            onMouseDown={(e) => {
-              if (e.target === e.currentTarget) setActiveNpcDialog(null);
-            }}
+            onMouseDown={handleBackdropMouseDown}
+            onClick={(e) => handleBackdropClick(e, () => setActiveNpcDialog(null))}
           >
             <div
               data-no-fullscreen="true"
@@ -3143,9 +3167,8 @@ export function PixelBuildingInterior({
             data-interior-inline-dialog="true"
             data-px-theme="cabin"
             className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-black/65"
-            onMouseDown={(e) => {
-              if (e.target === e.currentTarget) setTavernBoardOpen(false);
-            }}
+            onMouseDown={handleBackdropMouseDown}
+            onClick={(e) => handleBackdropClick(e, () => setTavernBoardOpen(false))}
           >
             <div
               className="px-modal w-full max-w-lg max-h-[88%]"
@@ -3370,70 +3393,74 @@ export function PixelBuildingInterior({
         )}
 
       {/* ========== LIGHTHOUSE NAUTICAL LOGBOOK MODAL ========== */}
-      {logbookModalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="雾海守夜人航海志"
-          data-interior-inline-dialog="true"
-          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/60"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setLogbookModalOpen(false);
-          }}
-        >
+      {logbookModalOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="雾海守夜人航海志"
+            data-interior-inline-dialog="true"
             data-px-theme="lighthouse"
-            data-no-fullscreen="true"
-            className="px-modal max-h-[calc(100%-16px)] w-full max-w-md"
+            className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-black/60"
+            onMouseDown={handleBackdropMouseDown}
+            onClick={(e) => handleBackdropClick(e, () => setLogbookModalOpen(false))}
           >
-            <div className="px-modal-head shrink-0 flex-nowrap gap-2">
-              <div className="flex min-w-0 items-center gap-2 text-sm font-black">
-                <PixelUiIcon name="compass" size={15} className="shrink-0" />
-                <span className="truncate">《雾海守夜人航海志》</span>
+            <div
+              data-px-theme="lighthouse"
+              data-no-fullscreen="true"
+              className="px-modal max-h-[calc(100%-16px)] w-full max-w-md"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="px-modal-head shrink-0 flex-nowrap gap-2">
+                <div className="flex min-w-0 items-center gap-2 text-sm font-black">
+                  <PixelUiIcon name="compass" size={15} className="shrink-0" />
+                  <span className="truncate">《雾海守夜人航海志》</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setLogbookModalOpen(false)}
+                  aria-label="关闭"
+                  className="px-close shrink-0"
+                >
+                  <X className="h-4 w-4" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setLogbookModalOpen(false)}
-                aria-label="关闭"
-                className="px-close shrink-0"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="min-h-0 flex-1 overflow-y-auto space-y-3 p-4 text-[var(--px-fg)]">
-              <p className="px-card p-3 text-xs leading-relaxed font-bold">
-                泛黄的航海羊皮纸上密密麻麻记着潮汐时刻与航标倾角，夹页里留着老海鸥船长「白帆」手绘的星穹罗盘——每当浓雾笼罩绒海，古灯塔顶层的菲涅耳透镜便会映出一段来自旧时光的温暖回声……
-              </p>
-              <div className="flex flex-wrap items-center justify-end gap-2">
-                {onTriggerSpecial && (
+              <div className="min-h-0 flex-1 overflow-y-auto space-y-3 p-4 text-[var(--px-fg)]">
+                <p className="px-card p-3 text-xs leading-relaxed font-bold">
+                  泛黄的航海羊皮纸上密密麻麻记着潮汐时刻与航标倾角，夹页里留着老海鸥船长「白帆」手绘的星穹罗盘——每当浓雾笼罩绒海，古灯塔顶层的菲涅耳透镜便会映出一段来自旧时光的温暖回声……
+                </p>
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  {onTriggerSpecial && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playSecretUnlock();
+                        setLogbookModalOpen(false);
+                        onTriggerSpecial('lighthouse_mystery');
+                      }}
+                      className="px-btn px-btn-accent inline-flex items-center gap-1 px-3.5 py-1.5 text-xs"
+                    >
+                      <PixelUiIcon name="compass" size={13} />
+                      <span>探索《雾海灯塔》</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => {
-                      soundEngine.playSecretUnlock();
+                      soundEngine.playClick();
                       setLogbookModalOpen(false);
-                      onTriggerSpecial('lighthouse_mystery');
                     }}
-                    className="px-btn px-btn-accent inline-flex items-center gap-1 px-3.5 py-1.5 text-xs"
+                    className="px-btn px-3 py-1.5 text-xs"
                   >
-                    <PixelUiIcon name="compass" size={13} />
-                    <span>探索《雾海灯塔》</span>
+                    合上航海志
                   </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundEngine.playClick();
-                    setLogbookModalOpen(false);
-                  }}
-                  className="px-btn px-3 py-1.5 text-xs"
-                >
-                  合上航海志
-                </button>
+                </div>
               </div>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
 
       {typeof document !== 'undefined' &&
         createPortal(

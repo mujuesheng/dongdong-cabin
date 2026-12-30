@@ -1077,8 +1077,9 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
     if (songIdx < 0 || songIdx >= unlockedSongCount) return;
     const song = BARD_HEAL_SONGS[songIdx % BARD_HEAL_SONGS.length];
     setActiveSongIdx(songIdx);
-    setPlayingSongIdx(songIdx);
     startMagicShopBardBgm(songIdx);
+    const st = getMagicShopBardStatus();
+    setPlayingSongIdx(st.playing ? st.songIdx : null);
     const res = claimDailyActivityReward('rf_bard_heal' as DailyCozyActivityId, 10, 2);
     setCoins(res.coinsTotal);
     onCoinsChange(res.coinsTotal);
@@ -1091,9 +1092,14 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
       saveRef.current = latest;
       setSave(latest);
     }
-    const rewardSuffix = res.granted
+    const baseRewardSuffix = res.granted
       ? `（每日吟游治愈礼 +${res.coinsEarned} 蜜罐币 · ${res.usedToday}/${res.dailyLimit}）`
-      : '（已切换为当前星弦魔法铺背景吟唱曲！）';
+      : st.muted
+        ? ''
+        : '（已切换为当前星弦魔法铺背景吟唱曲！）';
+    const rewardSuffix = st.muted
+      ? `${baseRewardSuffix}（当前背景音乐已静音，点右上角音乐图标即可聆听）`
+      : baseRewardSuffix;
     const msg = `${song.title}：${song.lyric} ${rewardSuffix}`;
     setFeedback(msg);
     onCastVfx(`已点播 ${song.title} · 治愈祝福生效！`, '#34d399', true);
@@ -1107,7 +1113,7 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
       aria-label="星弦魔法铺"
       data-px-theme="magic"
       style={MAGIC_THEME_VARS}
-      className="pixel-ui-scope safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#06050e]/82 [@media(max-height:480px)]:pt-[max(0.25rem,var(--safe-top))] [@media(max-height:480px)]:pr-[max(0.25rem,var(--safe-right))] [@media(max-height:480px)]:pb-[max(0.25rem,var(--safe-bottom))] [@media(max-height:480px)]:pl-[max(0.25rem,var(--safe-left))]"
+      className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-[#06050e]/82 [@media(max-height:480px)]:pt-[max(0.25rem,var(--safe-top))] [@media(max-height:480px)]:pr-[max(0.25rem,var(--safe-right))] [@media(max-height:480px)]:pb-[max(0.25rem,var(--safe-bottom))] [@media(max-height:480px)]:pl-[max(0.25rem,var(--safe-left))]"
       onPointerDown={(e) => {
         backdropPointerDownRef.current =
           e.button === 0 &&

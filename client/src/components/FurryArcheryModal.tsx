@@ -1810,6 +1810,8 @@ export function FurryArcheryModal({
 
   const pausedFrameDrawnRef = useRef<boolean>(false);
   const wakeLoopRef = useRef<(() => void) | null>(null);
+  const stopLoopRef = useRef<(() => void) | null>(null);
+  const occludedRef = useRef<boolean>(false);
 
   const startFreshMatch = useCallback(() => {
     const fresh = createInitialEngine();
@@ -1857,10 +1859,20 @@ export function FurryArcheryModal({
   useVisibilityPause(pauseOnVisibilityHide, open, { includeBlur: true });
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      occludedRef.current = false;
+      return;
+    }
     const checkOcclusion = () => {
-      if (modalRef.current && !isElementTopmostDialog(modalRef.current)) {
+      const occluded = Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
+      const wasOccluded = occludedRef.current;
+      occludedRef.current = occluded;
+      if (occluded) {
         pauseOnVisibilityHide();
+        stopLoopRef.current?.();
+      } else if (wasOccluded) {
+        pausedFrameDrawnRef.current = false;
+        wakeLoopRef.current?.();
       }
     };
     checkOcclusion();
@@ -2187,7 +2199,7 @@ export function FurryArcheryModal({
 
     const tick = (now: number) => {
       rafId = 0;
-      if (disposed || document.hidden) return;
+      if (disposed || document.hidden || occludedRef.current) return;
       inTick = true;
       try {
       const st = engineRef.current;
@@ -2902,7 +2914,13 @@ export function FurryArcheryModal({
         }
       }
 
-      if (!disposed && !document.hidden && engineRef.current.phase !== 'paused' && rafId === 0) {
+      if (
+        !disposed &&
+        !document.hidden &&
+        !occludedRef.current &&
+        engineRef.current.phase !== 'paused' &&
+        rafId === 0
+      ) {
         rafId = window.requestAnimationFrame(tick);
       }
       } finally {
@@ -2911,7 +2929,7 @@ export function FurryArcheryModal({
     };
 
     const startLoop = () => {
-      if (disposed || inTick || document.hidden) return;
+      if (disposed || inTick || document.hidden || occludedRef.current) return;
       if (engineRef.current.phase === 'paused') {
         pausedFrameDrawnRef.current = false;
       }
@@ -2921,12 +2939,16 @@ export function FurryArcheryModal({
     };
 
     wakeLoopRef.current = startLoop;
+    stopLoopRef.current = stopLoop;
 
     const handleVisibilityChange = () => {
       if (document.hidden) {
         stopLoop();
       } else {
-        startLoop();
+        occludedRef.current = Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
+        if (!occludedRef.current) {
+          startLoop();
+        }
       }
     };
 
@@ -2937,13 +2959,15 @@ export function FurryArcheryModal({
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
     window.addEventListener('resize', handleResize);
-    if (!document.hidden) {
+    occludedRef.current = Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
+    if (!document.hidden && !occludedRef.current) {
       startLoop();
     }
 
     return () => {
       disposed = true;
       wakeLoopRef.current = null;
+      stopLoopRef.current = null;
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('resize', handleResize);
       stopLoop();

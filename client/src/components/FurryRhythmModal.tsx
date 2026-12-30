@@ -2599,6 +2599,9 @@ export function FurryRhythmModal({
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const occludedRef = useRef<boolean>(false);
+  const stopLoopRef = useRef<(() => void) | null>(null);
+  const wakeLoopRef = useRef<(() => void) | null>(null);
   const audioRef = useRef<RhythmAudioController | null>(null);
   const runtimeRef = useRef<RuntimeEngineState>(createInitialRuntime(SONGS[0], 'select', loadAudioOffsetMs()));
   const wasTownBgmPlayingRef = useRef(false);
@@ -3204,6 +3207,12 @@ export function FurryRhythmModal({
         pausedAtPerfRef.current = 0;
       }
       pausedRenderNowRef.current = 0;
+      while (
+        rt.nextAudioIdx > 0 &&
+        rt.audioEvents[rt.nextAudioIdx - 1].timeMs >= rt.songTimeMs - 20
+      ) {
+        rt.nextAudioIdx -= 1;
+      }
       audioRef.current?.resume(rt.songTimeMs);
       if (!mutedRef.current) soundEngine.playClick();
       syncHudFromRuntime(rt);
@@ -3220,10 +3229,19 @@ export function FurryRhythmModal({
   useVisibilityPause(pauseOnVisibilityHide, open, { includeBlur: true });
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      occludedRef.current = false;
+      return;
+    }
     const checkOcclusion = () => {
-      if (modalRef.current && !isElementTopmostDialog(modalRef.current)) {
+      const occluded = Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
+      const wasOccluded = occludedRef.current;
+      occludedRef.current = occluded;
+      if (occluded) {
         pauseOnVisibilityHide();
+        stopLoopRef.current?.();
+      } else if (wasOccluded) {
+        wakeLoopRef.current?.();
       }
     };
     checkOcclusion();
@@ -3556,7 +3574,7 @@ export function FurryRhythmModal({
         return;
       }
 
-      if (typeof document !== 'undefined' && document.hidden) {
+      if ((typeof document !== 'undefined' && document.hidden) || occludedRef.current) {
         return;
       }
 
@@ -3751,14 +3769,23 @@ export function FurryRhythmModal({
       if (
         !cancelled &&
         runtimeRef.current.phase !== 'paused' &&
-        !(typeof document !== 'undefined' && document.hidden)
+        !(typeof document !== 'undefined' && document.hidden) &&
+        !occludedRef.current
       ) {
         rafId = window.requestAnimationFrame(tick);
       }
     };
 
+    const stopLoop = () => {
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
     const startLoopIfActive = () => {
       if (cancelled || rafId !== 0) return;
+      if (occludedRef.current) return;
       if (runtimeRef.current.phase === 'paused') {
         renderPausedFrame(performance.now());
         return;
@@ -3768,13 +3795,13 @@ export function FurryRhythmModal({
       rafId = window.requestAnimationFrame(tick);
     };
 
+    stopLoopRef.current = stopLoop;
+    wakeLoopRef.current = startLoopIfActive;
+
     const onVisibilityChange = () => {
       if (cancelled) return;
       if (document.hidden) {
-        if (rafId !== 0) {
-          window.cancelAnimationFrame(rafId);
-          rafId = 0;
-        }
+        stopLoop();
         if (runtimeRef.current.phase === 'playing') {
           pauseOnVisibilityHide();
         } else {
@@ -3793,13 +3820,12 @@ export function FurryRhythmModal({
 
     return () => {
       cancelled = true;
+      stopLoopRef.current = null;
+      wakeLoopRef.current = null;
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', onVisibilityChange);
       }
-      if (rafId !== 0) {
-        window.cancelAnimationFrame(rafId);
-        rafId = 0;
-      }
+      stopLoop();
     };
   }, [open, hud.phase, character, finishSongAndAward, pauseOnVisibilityHide, spawnHitVfx, syncHudFromRuntime]);
 

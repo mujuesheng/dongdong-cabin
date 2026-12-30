@@ -58,7 +58,10 @@ import {
 } from '../lib/townGameplayLoop';
 import { soundEngine } from '../lib/sound';
 import { subscribeGamepadFrame } from '../lib/gamepadEngine';
-import { hasCachedVisibleDialog } from '../lib/externalDialogTracker';
+import {
+  hasCachedVisibleDialog,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 import { getActiveStoryCutscene } from '../lib/storyArcs/worldOverlayHelper';
 import { worldBgmEngine, type WorldBgmStatus } from '../lib/worldBgm';
 import { EDITION } from '../lib/editionConfig';
@@ -325,6 +328,24 @@ export function PixelArcadeHall({
   const [showAllTags, setShowAllTags] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [emotePickerOpen, setEmotePickerOpen] = useState(false);
+  useEffect(() => {
+    if (!emotePickerOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as Element | null;
+      if (
+        target?.closest(
+          '[data-arcade-inline-dialog="emote"], [data-arcade-emote-toggle="true"]'
+        )
+      ) {
+        return;
+      }
+      setEmotePickerOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true);
+    };
+  }, [emotePickerOpen]);
   const [coins, setCoins] = useState<number>(() => getTownHoneyCoins());
   const [hasTrophyKiosk, setHasTrophyKiosk] = useState<boolean>(() =>
     loadGameplayLoopState().builtProjects.includes('arcade_neon_arch')
@@ -713,6 +734,7 @@ export function PixelArcadeHall({
 
   const handleStationClick = (station: ArcadeStationDef, immediate = false) => {
     if (isSceneClickBlocked()) return;
+    setEmotePickerOpen(false);
     const av = avatarRef.current;
     const dist = Math.hypot(av.x - station.walkX, av.y - station.walkY);
 
@@ -844,7 +866,7 @@ export function PixelArcadeHall({
         return;
       }
 
-      if (ui.moreMenuOpen || ui.emotePickerOpen) {
+      if (ui.moreMenuOpen) {
         keysRef.current.clear();
         clearGamepadDirs();
         return;
@@ -854,6 +876,7 @@ export function PixelArcadeHall({
         if (ui.pickerStation && isCompactPickerViewport()) {
           return;
         }
+        if (ui.emotePickerOpen) setEmotePickerOpen(false);
         const active = document.activeElement as HTMLElement | null;
         if (active && active !== document.body && active.closest('button, a[href], [role="button"]')) {
           active.blur();
@@ -955,13 +978,13 @@ export function PixelArcadeHall({
 
         const ui = stateRef.current;
 
-        if (ui.moreMenuOpen || ui.pickerStation || ui.emotePickerOpen) {
+        if (ui.moreMenuOpen || ui.pickerStation) {
           clearGamepadDirs();
           // GlobalGamepadFocusNavigator owns B -> synthetic Escape -> onEscapeCapture for inline dialogs
           return;
         }
 
-        if (snap.justPressed.confirm && ui.nearbyId) {
+        if (snap.justPressed.confirm && ui.nearbyId && !ui.emotePickerOpen) {
           const stationsPool = ui.hasTrophyKiosk
             ? [...BASE_ARCADE_STATIONS, ARCADE_TROPHY_KIOSK_STATION]
             : BASE_ARCADE_STATIONS;
@@ -970,6 +993,14 @@ export function PixelArcadeHall({
             handleStationClickRef.current(st, true);
             return;
           }
+        }
+
+        const moveLeft = snap.moveX < -0.25;
+        const moveRight = snap.moveX > 0.25;
+        const moveUp = snap.moveY < -0.35;
+        const moveDown = snap.moveY > 0.35;
+        if (ui.emotePickerOpen && (moveLeft || moveRight || moveUp || moveDown)) {
+          setEmotePickerOpen(false);
         }
 
         const gp = gamepadDirsRef.current;
@@ -989,10 +1020,10 @@ export function PixelArcadeHall({
           }
         };
 
-        syncDir('left', 'gp_left', snap.moveX < -0.25);
-        syncDir('right', 'gp_right', snap.moveX > 0.25);
-        syncDir('up', 'gp_up', snap.moveY < -0.35);
-        syncDir('down', 'gp_down', snap.moveY > 0.35);
+        syncDir('left', 'gp_left', moveLeft);
+        syncDir('right', 'gp_right', moveRight);
+        syncDir('up', 'gp_up', moveUp);
+        syncDir('down', 'gp_down', moveDown);
       },
       { claimDirectInput: true },
     );
@@ -1016,6 +1047,9 @@ export function PixelArcadeHall({
       const flag = document.documentElement.dataset.titleScreenOpen;
       return (
         document.hidden ||
+        hasCachedVisibleDialog({
+          excludeSelector: '[data-arcade-inline-dialog]',
+        }) ||
         flag === 'true' ||
         (flag === undefined && Boolean(document.querySelector('[data-title-screen="furry-town"]')))
       );
@@ -1415,6 +1449,7 @@ export function PixelArcadeHall({
 
     document.addEventListener('visibilitychange', syncLoopPauseState);
     window.addEventListener('furrytown:title-screen-changed', syncLoopPauseState);
+    const unsubVisibleDialogs = subscribeVisibleDialogs(syncLoopPauseState);
     if (!isLoopPaused()) {
       raf = window.requestAnimationFrame(loop);
     }
@@ -1422,6 +1457,7 @@ export function PixelArcadeHall({
       mounted = false;
       document.removeEventListener('visibilitychange', syncLoopPauseState);
       window.removeEventListener('furrytown:title-screen-changed', syncLoopPauseState);
+      unsubVisibleDialogs();
       if (raf) {
         window.cancelAnimationFrame(raf);
         raf = 0;
@@ -1432,6 +1468,7 @@ export function PixelArcadeHall({
 
   const handleFloorClick = (e: React.MouseEvent<SVGRectElement>) => {
     if (isSceneClickBlocked()) return;
+    setEmotePickerOpen(false);
     setPickerStation(null);
     pendingStationRef.current = null;
     const svg = e.currentTarget.ownerSVGElement;
@@ -2249,6 +2286,7 @@ export function PixelArcadeHall({
           )}
           <button
             type="button"
+            data-arcade-emote-toggle="true"
             onClick={(e) => {
               if (e.detail > 0) e.currentTarget.blur();
               soundEngine.playClick();
@@ -2330,6 +2368,7 @@ export function PixelArcadeHall({
             )}
             <button
               type="button"
+              data-arcade-emote-toggle="true"
               onClick={(e) => {
                 if (e.detail > 0) e.currentTarget.blur();
                 soundEngine.playClick();

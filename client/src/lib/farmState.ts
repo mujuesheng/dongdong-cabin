@@ -12,6 +12,7 @@ import {
   type FarmCropDef,
   getFarmCropById,
   getTownHoneyCoins,
+  isValidCalendarDateKey,
   loadTownMeta,
   saveTownMeta,
   tryAddTownHoneyCoins,
@@ -337,7 +338,7 @@ function sanitizeFarmSave(raw: unknown): FarmSaveState {
   if (typeof obj.lastAutoTickAt === 'number' && Number.isFinite(obj.lastAutoTickAt)) {
     sanitized.lastAutoTickAt = Math.max(0, Math.floor(obj.lastAutoTickAt));
   }
-  if (typeof obj.dailyHarvestDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(obj.dailyHarvestDate)) {
+  if (isValidCalendarDateKey(obj.dailyHarvestDate)) {
     sanitized.dailyHarvestDate = obj.dailyHarvestDate;
   }
   if (typeof obj.dailyHarvestCount === 'number' && Number.isFinite(obj.dailyHarvestCount)) {

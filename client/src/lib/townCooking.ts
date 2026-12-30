@@ -1308,7 +1308,7 @@ export function recordCookOutcome(
     const effectivePaidCost =
       typeof options?.paidIngredientCost === 'number' &&
       Number.isFinite(options.paidIngredientCost)
-        ? Math.max(0, Math.floor(options.paidIngredientCost))
+        ? Math.min(recipe.ingredientCost, Math.max(0, Math.floor(options.paidIngredientCost)))
         : options?.usedFreshIngredient
           ? 0
           : recipe.ingredientCost;

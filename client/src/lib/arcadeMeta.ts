@@ -7,7 +7,7 @@
  */
 
 import { EDITION } from './editionConfig';
-import { tryAddTownHoneyCoins } from './townEconomy';
+import { isValidCalendarDateKey, tryAddTownHoneyCoins } from './townEconomy';
 import { recordDailyLoopPillar } from './townGameplayLoop';
 
 export const ARCADE_META_STORAGE_KEY = 'dongdong_arcade_meta_v1';
@@ -180,7 +180,7 @@ function normalizeDailyChallenge(
       Object.prototype.hasOwnProperty.call(obj, 'claimed') && obj.claimed === true;
 
     const isStoredDateActive =
-      /^\d{4}-\d{2}-\d{2}$/.test(storedDate) && storedDate >= today;
+      isValidCalendarDateKey(storedDate) && storedDate >= today;
 
     if (isStoredDateActive) {
       const activeDate = storedDate;
@@ -271,7 +271,7 @@ export function saveArcadeMeta(state: ArcadeMetaState): boolean {
       playedCounts: sanitizePlayedCounts(state.playedCounts),
       dailyChallenge: {
         date:
-          typeof state.dailyChallenge?.date === 'string' && state.dailyChallenge.date
+          isValidCalendarDateKey(state.dailyChallenge?.date)
             ? state.dailyChallenge.date
             : getLocalArcadeDateStr(),
         gameId: typeof state.dailyChallenge?.gameId === 'string' ? state.dailyChallenge.gameId : '',
@@ -312,7 +312,7 @@ export function recordArcadeGameLaunch(
     ? state.playedCounts[safeId]
     : 0;
   const activeDate =
-    /^\d{4}-\d{2}-\d{2}$/.test(state.dailyChallenge.date) && state.dailyChallenge.date >= today
+    isValidCalendarDateKey(state.dailyChallenge.date) && state.dailyChallenge.date >= today
       ? state.dailyChallenge.date
       : today;
   const featuredId = state.dailyChallenge.gameId || getDailyFeaturedArcadeId(allGameIds, activeDate);

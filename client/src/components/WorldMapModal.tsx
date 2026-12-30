@@ -27,6 +27,7 @@ import {
   getCurrentActiveStoryNode,
   getStoryNodeStatus,
   getWorldZoneLockInfo,
+  getZoneRegionId,
   isStoryRegionUnlocked,
   loadMainStoryState,
   MAIN_STORY_CHANGED_EVENT,
@@ -1518,14 +1519,27 @@ export function WorldMapModal({
                 actionLabel: playerInSeaside ? '返回森林车站' : '乘车直达海滨镇',
                 onAction: () => handleGo(playerInSeaside ? 'station' : 'seaside'),
               }
-            : {
-                id: 'dongdong_default',
-                emoji: '◆',
-                title: zoneMeta.name,
-                desc: getWorldZoneDesc(zoneMeta),
-                badgeText: zoneMeta.id === currentZone ? '当前所在' : '点击地标瞬移',
-                badgeTone: zoneMeta.id === currentZone ? 'current' : 'open',
-              };
+            : getZoneRegionId(currentZone) === 'valley' &&
+                currentZone !== 'train' &&
+                playerInDongdong
+              ? {
+                  id: 'dongdong_default',
+                  emoji: '◆',
+                  title: zoneMeta.name,
+                  desc: getWorldZoneDesc(zoneMeta),
+                  badgeText: zoneMeta.id === currentZone ? '当前所在' : '点击地标瞬移',
+                  badgeTone: zoneMeta.id === currentZone ? 'current' : 'open',
+                }
+              : {
+                  id: 'dongdong_default',
+                  emoji: '◆',
+                  title: `${TOWN_DISPLAY_NAME} · 内部全图`,
+                  desc: `点击湖畔钓台、果蔬农场、森林温泉、福瑞夜市或${EDITION.isPureGame ? '树屋小屋' : '东东的小屋'}即可瞬移直达。`,
+                  badgeText: '点击地标瞬移',
+                  badgeTone: 'open',
+                  actionLabel: `前往${TOWN_DISPLAY_NAME}`,
+                  onAction: () => handleGo('yard'),
+                };
 
   const buildHoveredZoneInfo = (zoneId: WorldZone): InspectedNode => {
     const meta = WORLD_ZONES.find((z) => z.id === zoneId) ?? WORLD_ZONES[0];
@@ -4056,12 +4070,30 @@ export function WorldMapModal({
           onClick={(e) => {
             e.stopPropagation();
             focusCloudObservatory();
-            handleGo('aurora');
+            if (auroraRegionOpen) {
+              handleGo('aurora');
+            } else {
+              soundEngine.playHurt();
+              const lockInfo = getWorldZoneLockInfo('cloud_observatory', loadMainStoryState());
+              setLockNotice(
+                `停摆的云钟天文馆尚未解锁 · ${lockInfo.lockReason || '推进主线解锁极光雪松镇后即可乘缆车登顶。'}`
+              );
+              setFocusedRegionCrumb({ label: '停摆的云钟天文馆', locked: true });
+            }
           }}
           onKeyDown={(e) =>
             handleSvgNodeKeyDown(e, () => {
               focusCloudObservatory();
-              handleGo('aurora');
+              if (auroraRegionOpen) {
+                handleGo('aurora');
+              } else {
+                soundEngine.playHurt();
+                const lockInfo = getWorldZoneLockInfo('cloud_observatory', loadMainStoryState());
+                setLockNotice(
+                  `停摆的云钟天文馆尚未解锁 · ${lockInfo.lockReason || '推进主线解锁极光雪松镇后即可乘缆车登顶。'}`
+                );
+                setFocusedRegionCrumb({ label: '停摆的云钟天文馆', locked: true });
+              }
             })
           }
           onMouseEnter={focusCloudObservatory}

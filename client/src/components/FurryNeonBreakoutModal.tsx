@@ -1046,6 +1046,21 @@ export function FurryNeonBreakoutModal({
     lastHudSyncAt: 0,
   });
   const wakeLoopRef = useRef<(() => void) | null>(null);
+  const stopLoopRef = useRef<(() => void) | null>(null);
+  const occludedRef = useRef<boolean>(false);
+  const heldKeysRef = useRef({
+    left: new Set<string>(),
+    right: new Set<string>(),
+  });
+
+  const clearHeldKeys = useCallback(() => {
+    heldKeysRef.current.left.clear();
+    heldKeysRef.current.right.clear();
+    const s = stateRef.current;
+    s.keys.left = false;
+    s.keys.right = false;
+    s.keys.space = false;
+  }, []);
   const isCoarsePointerRef = useRef<boolean>(
     typeof window !== 'undefined' && Boolean(window.matchMedia?.('(pointer: coarse)').matches)
   );
@@ -1258,6 +1273,11 @@ export function FurryNeonBreakoutModal({
       s.laserCooldown = 0;
       s.bossSpawnTimer = 6.5;
       s.bossChargeTime = 0;
+      s.shakeTime = 0;
+      s.shakeMag = 0;
+      s.flashAlpha = 0;
+      s.hitstopTimer = 0;
+      clearHeldKeys();
       s.drops = [];
       s.lasers = [];
       s.particles = [];
@@ -1272,7 +1292,7 @@ export function FurryNeonBreakoutModal({
       syncHudNow();
       wakeLoopRef.current?.();
     },
-    [allocId, createStuckBall, syncHudNow, updateBestIfNeeded]
+    [allocId, clearHeldKeys, createStuckBall, syncHudNow, updateBestIfNeeded]
   );
 
   const startFreshRun = useCallback(
@@ -1317,36 +1337,42 @@ export function FurryNeonBreakoutModal({
     const s = stateRef.current;
     if (s.phase === 'playing') {
       s.phase = 'paused';
-      s.keys.left = false;
-      s.keys.right = false;
-      s.keys.space = false;
+      clearHeldKeys();
       playSfx('click');
       syncHudNow();
     } else if (s.phase === 'paused') {
+      clearHeldKeys();
       s.phase = 'playing';
       playSfx('click');
       syncHudNow();
       wakeLoopRef.current?.();
     }
-  }, [playSfx, syncHudNow]);
+  }, [clearHeldKeys, playSfx, syncHudNow]);
 
   const pauseIfPlaying = useCallback(() => {
     const s = stateRef.current;
-    s.keys.left = false;
-    s.keys.right = false;
-    s.keys.space = false;
+    clearHeldKeys();
     if (s.phase !== 'playing') return;
     s.phase = 'paused';
     syncHudNow();
-  }, [syncHudNow]);
+  }, [clearHeldKeys, syncHudNow]);
 
   useVisibilityPause(pauseIfPlaying, open, { includeBlur: true });
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      occludedRef.current = false;
+      return;
+    }
     const checkOcclusion = () => {
-      if (modalRef.current && !isElementTopmostDialog(modalRef.current)) {
+      const occluded = Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
+      const wasOccluded = occludedRef.current;
+      occludedRef.current = occluded;
+      if (occluded) {
         pauseIfPlaying();
+        stopLoopRef.current?.();
+      } else if (wasOccluded) {
+        wakeLoopRef.current?.();
       }
     };
     checkOcclusion();
@@ -1526,9 +1552,7 @@ export function FurryNeonBreakoutModal({
       s.runStartBestScore = freshBest.bestScore;
       s.isNewBest = false;
       s.gameOverRewardPaid = false;
-      s.keys.left = false;
-      s.keys.right = false;
-      s.keys.space = false;
+      clearHeldKeys();
       loadStage(0, 0, 'ready');
     };
 
@@ -1537,7 +1561,7 @@ export function FurryNeonBreakoutModal({
     return () => {
       window.removeEventListener('furrytown:save-slot-changed', resetToReadyPreview);
     };
-  }, [open, loadStage]);
+  }, [open, clearHeldKeys, loadStage]);
 
   // Keyboard Listeners (A/D, Left/Right, Space, P, R, Esc)
   useEffect(() => {
@@ -1601,12 +1625,16 @@ export function FurryNeonBreakoutModal({
         }
         return;
       }
+      if (s.phase === 'paused') return;
+
       if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
         e.preventDefault();
+        heldKeysRef.current.left.add(e.code);
         s.keys.left = true;
         s.mouseActive = false;
       } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
         e.preventDefault();
+        heldKeysRef.current.right.add(e.code);
         s.keys.right = true;
         s.mouseActive = false;
       } else if (e.code === 'Space') {
@@ -1650,19 +1678,18 @@ export function FurryNeonBreakoutModal({
     const onKeyUp = (e: KeyboardEvent) => {
       const s = stateRef.current;
       if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
-        s.keys.left = false;
+        heldKeysRef.current.left.delete(e.code);
+        s.keys.left = heldKeysRef.current.left.size > 0;
       } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
-        s.keys.right = false;
+        heldKeysRef.current.right.delete(e.code);
+        s.keys.right = heldKeysRef.current.right.size > 0;
       } else if (e.code === 'Space') {
         s.keys.space = false;
       }
     };
 
     const onBlur = () => {
-      const s = stateRef.current;
-      s.keys.left = false;
-      s.keys.right = false;
-      s.keys.space = false;
+      clearHeldKeys();
     };
 
     window.addEventListener('keydown', onKeyDown);
@@ -1672,12 +1699,9 @@ export function FurryNeonBreakoutModal({
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
-      const s = stateRef.current;
-      s.keys.left = false;
-      s.keys.right = false;
-      s.keys.space = false;
+      clearHeldKeys();
     };
-  }, [open, onClose, playSfx, togglePause, startFreshRun, handlePrimaryAction]);
+  }, [open, onClose, clearHeldKeys, playSfx, togglePause, startFreshRun, handlePrimaryAction]);
 
   // Main 60fps Game & Render Loop
   useEffect(() => {
@@ -3228,7 +3252,7 @@ export function FurryNeonBreakoutModal({
 
     const tick = (now: number) => {
       rafId = 0;
-      if (disposed || document.hidden) return;
+      if (disposed || document.hidden || occludedRef.current) return;
       inTick = true;
       try {
         const s = stateRef.current;
@@ -3252,7 +3276,13 @@ export function FurryNeonBreakoutModal({
           syncHudNow();
         }
 
-        if (!disposed && !document.hidden && stateRef.current.phase !== 'paused' && rafId === 0) {
+        if (
+          !disposed &&
+          !document.hidden &&
+          !occludedRef.current &&
+          stateRef.current.phase !== 'paused' &&
+          rafId === 0
+        ) {
           rafId = window.requestAnimationFrame(tick);
         }
       } finally {
@@ -3261,7 +3291,7 @@ export function FurryNeonBreakoutModal({
     };
 
     const startLoop = () => {
-      if (disposed || inTick || document.hidden) return;
+      if (disposed || inTick || document.hidden || occludedRef.current) return;
       if (stateRef.current.phase === 'paused') {
         pausedFrameDrawn = false;
       }
@@ -3271,6 +3301,7 @@ export function FurryNeonBreakoutModal({
       }
     };
 
+    stopLoopRef.current = stopLoop;
     wakeLoopRef.current = startLoop;
 
     const handleVisibilityChange = () => {
@@ -3288,12 +3319,13 @@ export function FurryNeonBreakoutModal({
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
     window.addEventListener('resize', handleResize);
-    if (!document.hidden) {
+    if (!document.hidden && !occludedRef.current) {
       startLoop();
     }
 
     return () => {
       disposed = true;
+      stopLoopRef.current = null;
       wakeLoopRef.current = null;
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('resize', handleResize);

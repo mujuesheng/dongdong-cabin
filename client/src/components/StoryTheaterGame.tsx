@@ -352,6 +352,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
   const [save, setSave] = useState<StoryTheaterSaveState>(() => loadStoryTheaterSave());
   const [phase, setPhase] = useState<TheaterPhase>('lobby');
   const [actIndex, setActIndex] = useState<number>(0);
+  const [actRunNonce, setActRunNonce] = useState(0);
   const [actStep, setActStep] = useState<ActStep>('intro');
   const [beatIndex, setBeatIndex] = useState<number>(0);
   const [successBeats, setSuccessBeats] = useState<StoryDialogueBeat[]>([]);
@@ -789,6 +790,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
       const updatedSave = saveStoryCheckpoint(book.id, clampedIdx);
       setSave(updatedSave);
       setActIndex(clampedIdx);
+      setActRunNonce((n) => n + 1);
       setSuccessBeats([]);
       setActiveDeath(null);
       setDeathCardReady(false);
@@ -908,7 +910,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
 
     // Play material-accurate foley SFX
     if (!isAudioMuted()) playBeatFoleySfx(currentBeat);
-  }, [currentBeat, phase, currentAct]);
+  }, [currentBeat, phase, currentAct, actRunNonce]);
 
   // ---- Typewriter Effect ----
   const fullBeatText = currentBeat?.text ?? '';

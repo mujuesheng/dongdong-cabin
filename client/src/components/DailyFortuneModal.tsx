@@ -609,8 +609,27 @@ function getYesterdayDateStr(): string {
   return formatLocalDate(d);
 }
 
+function isValidCalendarDateKey(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return false;
+  const y = Number(match[1]);
+  const m = Number(match[2]);
+  const d = Number(match[3]);
+  const maxYear = new Date().getFullYear() + 1;
+  if (y < 2000 || y > maxYear || m < 1 || m > 12 || d < 1 || d > 31) {
+    return false;
+  }
+  const probe = new Date(y, m - 1, d);
+  return (
+    probe.getFullYear() === y &&
+    probe.getMonth() === m - 1 &&
+    probe.getDate() === d
+  );
+}
+
 function isDateAtOrAfter(stored: string | null | undefined, today: string): boolean {
-  return typeof stored === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(stored) && stored >= today;
+  return isValidCalendarDateKey(stored) && isValidCalendarDateKey(today) && stored >= today;
 }
 
 function normalizeAngle(rad: number): number {
@@ -650,20 +669,15 @@ function loadDailyFortuneState(): DailyFortuneStorageState {
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object') return fallback;
     const obj = parsed as Record<string, unknown>;
-    const lastFreeDate =
-      typeof obj.lastFreeDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(obj.lastFreeDate)
-        ? obj.lastFreeDate
-        : null;
-    const lastFreeSpinDate =
-      typeof obj.lastFreeSpinDate === 'string' &&
-      /^\d{4}-\d{2}-\d{2}$/.test(obj.lastFreeSpinDate)
-        ? obj.lastFreeSpinDate
-        : null;
-    const extraSpinsDate =
-      typeof obj.extraSpinsDate === 'string' &&
-      /^\d{4}-\d{2}-\d{2}$/.test(obj.extraSpinsDate)
-        ? obj.extraSpinsDate
-        : null;
+    const lastFreeDate = isValidCalendarDateKey(obj.lastFreeDate)
+      ? obj.lastFreeDate
+      : null;
+    const lastFreeSpinDate = isValidCalendarDateKey(obj.lastFreeSpinDate)
+      ? obj.lastFreeSpinDate
+      : null;
+    const extraSpinsDate = isValidCalendarDateKey(obj.extraSpinsDate)
+      ? obj.extraSpinsDate
+      : null;
     const extraSpinsUsed =
       typeof obj.extraSpinsUsed === 'number' && Number.isFinite(obj.extraSpinsUsed)
         ? Math.max(0, Math.floor(obj.extraSpinsUsed))

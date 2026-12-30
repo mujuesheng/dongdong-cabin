@@ -1273,6 +1273,9 @@ export function FurrySkyRunner3DModal({
 }) {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const wakeLoopRef = useRef<(() => void) | null>(null);
+  const stopLoopRef = useRef<(() => void) | null>(null);
+  const occludedRef = useRef<boolean>(false);
   const [webglError, setWebglError] = useState<string | null>(null);
   const contextLostRef = useRef(false);
   const [muted, setMuted] = useState(false);
@@ -1345,10 +1348,19 @@ export function FurrySkyRunner3DModal({
   );
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      occludedRef.current = false;
+      return;
+    }
     const checkOcclusion = () => {
-      if (modalRef.current && !isElementTopmostDialog(modalRef.current)) {
+      const occluded = Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
+      const wasOccluded = occludedRef.current;
+      occludedRef.current = occluded;
+      if (occluded) {
         controlsRef.current.pauseIfPlaying();
+        stopLoopRef.current?.();
+      } else if (wasOccluded) {
+        wakeLoopRef.current?.();
       }
     };
     checkOcclusion();
@@ -2526,7 +2538,7 @@ export function FurrySkyRunner3DModal({
       camera.updateProjectionMatrix();
       renderer.setPixelRatio(dpr);
       renderer.setSize(w, h, false);
-      if (!pausedByVisibility) {
+      if (!pausedByVisibility && !occludedRef.current) {
         renderer.render(scene, camera);
         if (sim.phase === 'paused') {
           renderedPausedFrame = true;
@@ -2578,7 +2590,7 @@ export function FurrySkyRunner3DModal({
     let thrusterAccum = 0;
 
     const animate = (now: number) => {
-      if (destroyed || contextLost || pausedByVisibility) {
+      if (destroyed || contextLost || pausedByVisibility || occludedRef.current) {
         rafId = 0;
         return;
       }
@@ -3038,10 +3050,16 @@ export function FurrySkyRunner3DModal({
     };
 
     startAnimationLoop = () => {
-      if (destroyed || contextLost || pausedByVisibility || rafId) return;
+      if (destroyed || contextLost || pausedByVisibility || occludedRef.current || rafId) return;
       lastTime = performance.now();
       rafId = window.requestAnimationFrame(animate);
     };
+
+    wakeLoopRef.current = () => {
+      renderedPausedFrame = false;
+      startAnimationLoop();
+    };
+    stopLoopRef.current = stopAnimationLoop;
 
     const onVisibilityChange = () => {
       if (destroyed) return;
@@ -3052,6 +3070,11 @@ export function FurrySkyRunner3DModal({
           renderedPausedFrame = false;
         }
       } else if (!contextLost) {
+        occludedRef.current = Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
+        if (occludedRef.current) {
+          stopAnimationLoop();
+          return;
+        }
         if (sim.phase === 'paused') {
           if (!renderedPausedFrame) {
             renderedPausedFrame = true;
@@ -3085,7 +3108,7 @@ export function FurrySkyRunner3DModal({
       setWebglError(null);
       lastTime = performance.now();
       syncFromContainer();
-      if (!pausedByVisibility && sim.phase !== 'paused') {
+      if (!pausedByVisibility && !occludedRef.current && sim.phase !== 'paused') {
         startAnimationLoop();
       }
     };
@@ -3130,7 +3153,7 @@ export function FurrySkyRunner3DModal({
       sim.bestScore = nextBest.bestScore;
       sim.walletCoins = getTownHoneyCoins();
       syncHudNow();
-      if (!pausedByVisibility && !contextLost) {
+      if (!pausedByVisibility && !contextLost && !occludedRef.current) {
         startAnimationLoop();
       }
     };
@@ -3151,7 +3174,8 @@ export function FurrySkyRunner3DModal({
     canvasEl.addEventListener('webglcontextlost', onContextLost, false);
     canvasEl.addEventListener('webglcontextrestored', onContextRestored, false);
 
-    if (!pausedByVisibility) {
+    occludedRef.current = Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
+    if (!pausedByVisibility && !occludedRef.current) {
       startAnimationLoop();
     }
 
@@ -3159,6 +3183,8 @@ export function FurrySkyRunner3DModal({
     return () => {
       destroyed = true;
       contextLostRef.current = false;
+      wakeLoopRef.current = null;
+      stopLoopRef.current = null;
       stopAnimationLoop();
       if (fsResizeRaf1) window.cancelAnimationFrame(fsResizeRaf1);
       if (fsResizeRaf2) window.cancelAnimationFrame(fsResizeRaf2);

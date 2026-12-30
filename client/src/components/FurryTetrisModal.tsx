@@ -857,6 +857,8 @@ export function FurryTetrisModal({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const pausedFrameDrawnRef = useRef(false);
   const wakeLoopRef = useRef<(() => void) | null>(null);
+  const stopLoopRef = useRef<(() => void) | null>(null);
+  const occludedRef = useRef(false);
   const mutedRef = useRef(false);
   const bestRef = useRef<TetrisBestRecord>(loadTetrisBest());
   const kbLeftRef = useRef<Set<string>>(new Set());
@@ -2074,10 +2076,20 @@ export function FurryTetrisModal({
   useVisibilityPause(pauseOnVisibilityHide, open, { includeBlur: true });
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      occludedRef.current = false;
+      return;
+    }
     const checkOcclusion = () => {
-      if (modalRef.current && !isElementTopmostDialog(modalRef.current)) {
+      const occluded = Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
+      const wasOccluded = occludedRef.current;
+      occludedRef.current = occluded;
+      if (occluded) {
         pauseOnVisibilityHide();
+        stopLoopRef.current?.();
+      } else if (wasOccluded) {
+        pausedFrameDrawnRef.current = false;
+        wakeLoopRef.current?.();
       }
     };
     checkOcclusion();
@@ -2551,7 +2563,7 @@ export function FurryTetrisModal({
       inTick = true;
       try {
         rafId = 0;
-        if (disposed || (typeof document !== 'undefined' && document.hidden)) {
+        if (disposed || (typeof document !== 'undefined' && document.hidden) || occludedRef.current) {
           return;
         }
         const st = stateRef.current;
@@ -2689,7 +2701,12 @@ export function FurryTetrisModal({
         }
         pausedFrameDrawnRef.current = false;
 
-        if (!disposed && !(typeof document !== 'undefined' && document.hidden) && rafId === 0) {
+        if (
+          !disposed &&
+          !(typeof document !== 'undefined' && document.hidden) &&
+          !occludedRef.current &&
+          rafId === 0
+        ) {
           rafId = window.requestAnimationFrame(tick);
         }
       } finally {
@@ -2699,17 +2716,20 @@ export function FurryTetrisModal({
 
     const startRaf = () => {
       if (disposed || inTick || rafId !== 0) return;
-      if (typeof document !== 'undefined' && document.hidden) return;
+      if ((typeof document !== 'undefined' && document.hidden) || occludedRef.current) return;
       lastTime = performance.now();
       rafId = window.requestAnimationFrame(tick);
     };
 
     wakeLoopRef.current = startRaf;
+    stopLoopRef.current = stopRaf;
 
     const onVisibilityChange = () => {
       if (typeof document !== 'undefined' && document.hidden) {
         stopRaf();
       } else {
+        occludedRef.current = Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
+        if (occludedRef.current) return;
         pausedFrameDrawnRef.current = false;
         startRaf();
       }
@@ -2724,10 +2744,12 @@ export function FurryTetrisModal({
       document.addEventListener('visibilitychange', onVisibilityChange);
     }
     window.addEventListener('resize', onResize);
+    occludedRef.current = Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
     startRaf();
     return () => {
       disposed = true;
       wakeLoopRef.current = null;
+      stopLoopRef.current = null;
       stopRaf();
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', onVisibilityChange);
