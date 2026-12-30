@@ -987,7 +987,11 @@ class LatexMathParser {
 
       if (tok.kind === 'num') {
         this.consume();
-        return this.createNode({ type: 'num', value: parseFloat(tok.value) });
+        const val = parseFloat(tok.value);
+        if (!Number.isFinite(val)) {
+          throw new Error('Numeric literal overflow');
+        }
+        return this.createNode({ type: 'num', value: val });
       }
 
       if (tok.kind === 'const') {

@@ -1299,26 +1299,57 @@ export function FurrySpaceInvadersModal({
   const syncHudNow = useCallback(() => {
     const s = stateRef.current;
     const boss = s.enemies.find((e) => e.kind === 'boss');
-    setHud({
-      phase: s.phase,
-      waveNumber: s.waveNumber,
-      score: s.score,
-      isNewRecord: s.score > 0 && s.score > s.previousBest,
-      lives: s.lives,
-      bombs: s.bombs,
-      combo: s.combo,
-      maxCombo: s.maxCombo,
-      shotLevel: s.shotLevel,
-      laserTimer: Math.max(0, s.laserTimer),
-      hasShield: s.hasShield,
-      wingmen: s.wingmen,
-      enemiesRemaining: s.enemies.length,
-      bossHp: boss ? boss.hp : 0,
-      bossMaxHp: boss ? boss.maxHp : 0,
-      bossPhase: boss ? boss.bossPhase : 1,
-      sessionCoins: s.sessionCoins,
-      lastRewardCoins: s.lastRewardCoins,
-      victoryClearedWave: s.victoryClearedWave,
+    const isNewRecord = s.score > 0 && s.score > s.previousBest;
+    const laserTimer = Math.max(0, s.laserTimer);
+    const enemiesRemaining = s.enemies.length;
+    const bossHp = boss ? boss.hp : 0;
+    const bossMaxHp = boss ? boss.maxHp : 0;
+    const bossPhase = boss ? boss.bossPhase : 1;
+    setHud((prev) => {
+      if (
+        prev.phase === s.phase &&
+        prev.waveNumber === s.waveNumber &&
+        prev.score === s.score &&
+        prev.isNewRecord === isNewRecord &&
+        prev.lives === s.lives &&
+        prev.bombs === s.bombs &&
+        prev.combo === s.combo &&
+        prev.maxCombo === s.maxCombo &&
+        prev.shotLevel === s.shotLevel &&
+        prev.laserTimer === laserTimer &&
+        prev.hasShield === s.hasShield &&
+        prev.wingmen === s.wingmen &&
+        prev.enemiesRemaining === enemiesRemaining &&
+        prev.bossHp === bossHp &&
+        prev.bossMaxHp === bossMaxHp &&
+        prev.bossPhase === bossPhase &&
+        prev.sessionCoins === s.sessionCoins &&
+        prev.lastRewardCoins === s.lastRewardCoins &&
+        prev.victoryClearedWave === s.victoryClearedWave
+      ) {
+        return prev;
+      }
+      return {
+        phase: s.phase,
+        waveNumber: s.waveNumber,
+        score: s.score,
+        isNewRecord,
+        lives: s.lives,
+        bombs: s.bombs,
+        combo: s.combo,
+        maxCombo: s.maxCombo,
+        shotLevel: s.shotLevel,
+        laserTimer,
+        hasShield: s.hasShield,
+        wingmen: s.wingmen,
+        enemiesRemaining,
+        bossHp,
+        bossMaxHp,
+        bossPhase,
+        sessionCoins: s.sessionCoins,
+        lastRewardCoins: s.lastRewardCoins,
+        victoryClearedWave: s.victoryClearedWave,
+      };
     });
     pausedFrameDrawnRef.current = false;
     wakeLoopRef.current?.();
@@ -3095,7 +3126,7 @@ export function FurrySpaceInvadersModal({
         }
         renderScene(nowMs);
 
-        if (nowMs - s.lastHudSyncAt > 110) {
+        if (s.phase === 'playing' && nowMs - s.lastHudSyncAt > 110) {
           s.lastHudSyncAt = nowMs;
           syncHudNow();
         }

@@ -1204,9 +1204,25 @@ export function loadExplorationProgress(): string[] {
   return [];
 }
 
+const DANGEROUS_EXPLORATION_KEYS: ReadonlySet<string> = new Set([
+  '__proto__',
+  'constructor',
+  'prototype',
+  'toString',
+  'valueOf',
+]);
+
 export function markExplorationDone(key: string): string[] {
   const current = loadExplorationProgress();
-  if (typeof key !== 'string' || !key.trim()) {
+  if (typeof key !== 'string') {
+    return current;
+  }
+  const trimmed = key.trim();
+  if (
+    !trimmed ||
+    DANGEROUS_EXPLORATION_KEYS.has(key) ||
+    DANGEROUS_EXPLORATION_KEYS.has(trimmed)
+  ) {
     return current;
   }
   if (!current.includes(key)) {

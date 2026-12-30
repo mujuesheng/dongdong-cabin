@@ -297,7 +297,9 @@ const INACTIVE_CUTSCENE: ActiveStoryCutsceneState = Object.freeze({
 });
 
 let currentCutscene: ActiveStoryCutsceneState = INACTIVE_CUTSCENE;
-let speakerPositions: Record<string, { x: number; y: number }> = {};
+let speakerPositions: Record<string, { x: number; y: number }> = Object.create(
+  null,
+) as Record<string, { x: number; y: number }>;
 let saveSlotListenerBound = false;
 
 export function getActiveStoryCutscene(): ActiveStoryCutsceneState {
@@ -317,9 +319,9 @@ export function setActiveStoryCutscene(next: ActiveStoryCutsceneState | null): v
           zone: next.zone,
           triggerX: Number.isFinite(next.triggerX) ? next.triggerX : 320,
           triggerY: Number.isFinite(next.triggerY) ? next.triggerY : 274,
-          targetNpcIds: next.targetNpcIds,
+          targetNpcIds: Array.isArray(next.targetNpcIds) ? next.targetNpcIds : [],
           activeSpeakerId: next.activeSpeakerId,
-          castSpeakers: next.castSpeakers ?? [],
+          castSpeakers: Array.isArray(next.castSpeakers) ? next.castSpeakers : [],
         }
       : INACTIVE_CUTSCENE;
 
@@ -358,7 +360,7 @@ export function setActiveStoryCutscene(next: ActiveStoryCutsceneState | null): v
 
   if (shouldClearSpeakerPositions) {
     const hadSpeakerPositions = Object.keys(speakerPositions).length > 0;
-    speakerPositions = {};
+    speakerPositions = Object.create(null) as Record<string, { x: number; y: number }>;
     if (hadSpeakerPositions && typeof window !== 'undefined') {
       window.dispatchEvent(
         new CustomEvent(STORY_SPEAKER_POSITIONS_EVENT, { detail: speakerPositions }),
@@ -394,17 +396,34 @@ export function setActiveStoryCutscene(next: ActiveStoryCutsceneState | null): v
 export function reportCutsceneSpeakerPositions(
   nextPositions: Readonly<Record<string, { x: number; y: number }>>,
 ): void {
+  const sanitized = Object.create(null) as Record<string, { x: number; y: number }>;
+  if (nextPositions && typeof nextPositions === 'object') {
+    for (const k of Object.keys(nextPositions)) {
+      const pt = Object.prototype.hasOwnProperty.call(nextPositions, k)
+        ? nextPositions[k]
+        : undefined;
+      if (
+        pt &&
+        typeof pt === 'object' &&
+        typeof pt.x === 'number' &&
+        Number.isFinite(pt.x) &&
+        typeof pt.y === 'number' &&
+        Number.isFinite(pt.y)
+      ) {
+        sanitized[k] = { x: pt.x, y: pt.y };
+      }
+    }
+  }
+
   const prevKeys = Object.keys(speakerPositions);
-  const nextKeys = Object.keys(nextPositions);
+  const nextKeys = Object.keys(sanitized);
   let diff = prevKeys.length !== nextKeys.length;
   if (!diff) {
     for (const k of nextKeys) {
       const a = Object.prototype.hasOwnProperty.call(speakerPositions, k)
         ? speakerPositions[k]
         : undefined;
-      const b = Object.prototype.hasOwnProperty.call(nextPositions, k)
-        ? nextPositions[k]
-        : undefined;
+      const b = sanitized[k];
       if (!a || !b || Math.abs(a.x - b.x) > 1.5 || Math.abs(a.y - b.y) > 1.5) {
         diff = true;
         break;
@@ -413,7 +432,7 @@ export function reportCutsceneSpeakerPositions(
   }
   if (!diff) return;
 
-  speakerPositions = { ...nextPositions };
+  speakerPositions = sanitized;
   if (typeof window !== 'undefined') {
     window.dispatchEvent(
       new CustomEvent(STORY_SPEAKER_POSITIONS_EVENT, { detail: speakerPositions }),
@@ -432,7 +451,15 @@ export function getCutsceneSpeakerAnchor(
     return null;
   }
   const pt = speakerPositions[speakerId];
-  if (!pt) return null;
+  if (
+    !pt ||
+    typeof pt.x !== 'number' ||
+    !Number.isFinite(pt.x) ||
+    typeof pt.y !== 'number' ||
+    !Number.isFinite(pt.y)
+  ) {
+    return null;
+  }
   return {
     xPct: (pt.x / 640) * 100,
     yPct: (pt.y / 360) * 100,

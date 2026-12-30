@@ -1199,11 +1199,12 @@ export function recordCookOutcome(
     const currentState = loadCookingState();
     const prevChefTitle = getChefTitle(currentState.totalCooked);
     const prevSellStatus = getTodayCookSellStatus(currentState);
+    const safeGrade: CookGrade = isValidCookGrade(grade) ? grade : 'ok';
     return {
       ok: false,
       reason: !recipe ? 'unknown_recipe' : 'invalid_grade',
       ...(recipe ? { recipe } : {}),
-      grade,
+      grade: safeGrade,
       action,
       state: currentState,
       isFirstCook: false,

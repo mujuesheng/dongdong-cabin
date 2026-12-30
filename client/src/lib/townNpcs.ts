@@ -768,7 +768,10 @@ export function createZoneNpcs(
     return chosen;
   };
 
-  const placements = ZONE_PLACEMENTS[zone].filter(
+  const rawPlacements = Object.prototype.hasOwnProperty.call(ZONE_PLACEMENTS, zone)
+    ? ZONE_PLACEMENTS[zone]
+    : [];
+  const placements = rawPlacements.filter(
     (p) => !snapshot.npcsInTavern.has(p.id) && !isPlayerClone(p.id)
   );
 
@@ -4488,6 +4491,22 @@ function getNpcSprite(id: TownNpcId, pose: NpcPose, blink: boolean): HTMLCanvasE
   }
 }
 
+const NPC_NAMEPLATE_WIDTH_CACHE = new Map<string, number>();
+const NPC_NAMEPLATE_WIDTH_CACHE_MAX = 512;
+
+function measureTownNpcLabelWidth(ctx: CanvasRenderingContext2D, label: string): number {
+  const key = `${ctx.font}|${label}`;
+  const cached = NPC_NAMEPLATE_WIDTH_CACHE.get(key);
+  if (cached !== undefined) return cached;
+  const width = Math.ceil(ctx.measureText(label).width);
+  if (NPC_NAMEPLATE_WIDTH_CACHE.size >= NPC_NAMEPLATE_WIDTH_CACHE_MAX) {
+    const oldestKey = NPC_NAMEPLATE_WIDTH_CACHE.keys().next().value;
+    if (oldestKey !== undefined) NPC_NAMEPLATE_WIDTH_CACHE.delete(oldestKey);
+  }
+  NPC_NAMEPLATE_WIDTH_CACHE.set(key, width);
+  return width;
+}
+
 /**
  * Draws a wandering Town NPC at feet-centered `(npc.x, npc.y)` in `640×360`
  * world coordinates (matching `drawWorldCharacter`), rendering native `72×96`
@@ -4625,7 +4644,7 @@ export function drawTownNpc(
       ? 'bold 6.4px "Microsoft YaHei", "PingFang SC", sans-serif'
       : 'bold 5.6px "Microsoft YaHei", "PingFang SC", sans-serif';
 
-    const textW = Math.ceil(ctx.measureText(label).width);
+    const textW = measureTownNpcLabelWidth(ctx, label);
     const padX = isHovered ? 4 : 3;
     const boxW = Math.max(isHovered ? 38 : 26, textW + padX * 2);
     const boxH = isHovered ? 11 : 9;

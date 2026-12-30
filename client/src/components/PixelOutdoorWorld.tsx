@@ -412,6 +412,7 @@ function resolveOutdoorQuickInteractTarget(params: {
   hasAquarium: boolean;
   cutsceneActive: boolean;
   precomputedStorySpot?: ReturnType<typeof getActiveStoryGroundSpotForZone>;
+  precomputedLorePickups?: ReturnType<typeof getUncollectedLorePickupsForZone>;
 }): OutdoorQuickInteractTarget | null {
   const {
     zone,
@@ -425,6 +426,7 @@ function resolveOutdoorQuickInteractTarget(params: {
     hasAquarium,
     cutsceneActive,
     precomputedStorySpot,
+    precomputedLorePickups,
   } = params;
 
   if (cutsceneActive) return null;
@@ -434,7 +436,7 @@ function resolveOutdoorQuickInteractTarget(params: {
   if (resolvedBeacon && Math.hypot(x - resolvedBeacon.x, y - resolvedBeacon.y) <= 64) {
     return { kind: 'story_beacon', beacon: resolvedBeacon };
   }
-  const lorePickups = getUncollectedLorePickupsForZone(zone);
+  const lorePickups = precomputedLorePickups ?? getUncollectedLorePickupsForZone(zone);
   for (const item of lorePickups) {
     if (Math.hypot(x - item.spot.x, y - item.spot.y) <= 64) {
       return { kind: 'lore_pickup', eggId: item.egg.id };
@@ -2552,7 +2554,21 @@ export function PixelOutdoorWorld({
   const stageScrollRef = useRef<HTMLDivElement | null>(null);
   const needsZoneCameraSnapRef = useRef(true);
   const wasScrollableRef = useRef(false);
-  const lastScrollMetricsRef = useRef({ scrollW: 0, clientW: 0, scrollL: -1 });
+  const lastScrollMetricsRef = useRef({
+    scrollW: 0,
+    clientW: 0,
+    scrollL: 0,
+    maxScroll: 0,
+    measured: false,
+    canPanLeft: false,
+    canPanRight: false,
+    visMin: 0,
+    visMax: 640,
+    visClipped: false,
+    lastVisCommitAt: 0,
+    lastScrollMoveAt: 0,
+    visSettleTimer: null as number | null,
+  });
   const [canPan, setCanPan] = useState<{ left: boolean; right: boolean }>({
     left: false,
     right: false,
@@ -2569,39 +2585,121 @@ export function PixelOutdoorWorld({
     width: 0,
     height: 0,
   });
-  const syncVisWorldX = (scrollEl?: HTMLDivElement | null) => {
+  const measureScrollMetrics = (scrollEl?: HTMLDivElement | null) => {
     const el = scrollEl ?? stageScrollRef.current;
-    if (!el || el.scrollWidth <= el.clientWidth + 2) {
-      setCanPan((prev) => (prev.left || prev.right ? { left: false, right: false } : prev));
-      setVisWorldX((prev) =>
-        prev.clipped || prev.min !== 0 || prev.max !== 640
-          ? { min: 0, max: 640, clipped: false }
-          : prev
-      );
+    const m = lastScrollMetricsRef.current;
+    if (!el) {
+      m.scrollW = 0;
+      m.clientW = 0;
+      m.scrollL = 0;
+      m.maxScroll = 0;
+      m.measured = false;
+      return m;
+    }
+    const sw = el.scrollWidth;
+    const cw = el.clientWidth;
+    m.scrollW = sw;
+    m.clientW = cw;
+    m.scrollL = el.scrollLeft;
+    m.maxScroll = Math.max(0, sw - cw);
+    m.measured = sw > 0 && cw > 0;
+    return m;
+  };
+  const syncVisWorldXFromCache = (forceCommit = false) => {
+    const m = lastScrollMetricsRef.current;
+    if (m.scrollW <= m.clientW + 2) {
+      if (m.visSettleTimer !== null) {
+        window.clearTimeout(m.visSettleTimer);
+        m.visSettleTimer = null;
+      }
+      if (m.canPanLeft || m.canPanRight) {
+        m.canPanLeft = false;
+        m.canPanRight = false;
+        setCanPan({ left: false, right: false });
+      }
+      if (m.visClipped || m.visMin !== 0 || m.visMax !== 640) {
+        m.visMin = 0;
+        m.visMax = 640;
+        m.visClipped = false;
+        m.lastVisCommitAt =
+          typeof performance !== 'undefined' && typeof performance.now === 'function'
+            ? performance.now()
+            : Date.now();
+        setVisWorldX((prev) =>
+          prev.clipped || prev.min !== 0 || prev.max !== 640
+            ? { min: 0, max: 640, clipped: false }
+            : prev
+        );
+      }
       return;
     }
-    const maxScroll = el.scrollWidth - el.clientWidth;
-    const nextLeft = el.scrollLeft > 12;
-    const nextRight = el.scrollLeft < maxScroll - 12;
-    setCanPan((prev) =>
-      prev.left === nextLeft && prev.right === nextRight
-        ? prev
-        : { left: nextLeft, right: nextRight }
-    );
-    const nextMin = Math.round(((el.scrollLeft / el.scrollWidth) * 640) * 2) / 2;
+    const nextLeft = m.scrollL > 12;
+    const nextRight = m.scrollL < m.maxScroll - 12;
+    if (nextLeft !== m.canPanLeft || nextRight !== m.canPanRight) {
+      m.canPanLeft = nextLeft;
+      m.canPanRight = nextRight;
+      setCanPan({ left: nextLeft, right: nextRight });
+    }
+    const nextMin = Math.round(((m.scrollL / m.scrollW) * 640) * 2) / 2;
     const nextMax =
-      Math.round((((el.scrollLeft + el.clientWidth) / el.scrollWidth) * 640) * 2) / 2;
-    setVisWorldX((prev) =>
-      prev.clipped && prev.min === nextMin && prev.max === nextMax
-        ? prev
-        : { min: nextMin, max: nextMax, clipped: true }
-    );
+      Math.round((((m.scrollL + m.clientW) / m.scrollW) * 640) * 2) / 2;
+    if (m.visClipped && m.visMin === nextMin && m.visMax === nextMax) {
+      return;
+    }
+    const now =
+      typeof performance !== 'undefined' && typeof performance.now === 'function'
+        ? performance.now()
+        : Date.now();
+    const clippedFlipped = !m.visClipped;
+    const deltaEnough =
+      Math.abs(nextMin - m.visMin) >= 10 || Math.abs(nextMax - m.visMax) >= 10;
+    const timeReady = now - m.lastVisCommitAt >= 100;
+    if (forceCommit || clippedFlipped || (deltaEnough && timeReady)) {
+      if (m.visSettleTimer !== null) {
+        window.clearTimeout(m.visSettleTimer);
+        m.visSettleTimer = null;
+      }
+      m.visMin = nextMin;
+      m.visMax = nextMax;
+      m.visClipped = true;
+      m.lastVisCommitAt = now;
+      setVisWorldX((prev) =>
+        prev.clipped && prev.min === nextMin && prev.max === nextMax
+          ? prev
+          : { min: nextMin, max: nextMax, clipped: true }
+      );
+    } else {
+      m.lastScrollMoveAt = now;
+      if (m.visSettleTimer === null) {
+        const scheduleSettle = (delayMs: number) => {
+          m.visSettleTimer = window.setTimeout(() => {
+            m.visSettleTimer = null;
+            const tNow =
+              typeof performance !== 'undefined' && typeof performance.now === 'function'
+                ? performance.now()
+                : Date.now();
+            const sinceMove = tNow - m.lastScrollMoveAt;
+            if (sinceMove < 110) {
+              scheduleSettle(Math.max(30, 120 - sinceMove));
+            } else {
+              syncOutdoorViewportRef.current(true);
+            }
+          }, delayMs);
+        };
+        scheduleSettle(140);
+      }
+    }
   };
   const panOutdoorBy = (dir: -1 | 1) => {
     const el = stageScrollRef.current;
-    if (!el || el.scrollWidth <= el.clientWidth) return;
+    if (!el) return;
+    const m = lastScrollMetricsRef.current;
+    if (!m.measured || m.scrollW <= 0 || m.clientW <= 0) {
+      measureScrollMetrics(el);
+    }
+    if (m.scrollW <= m.clientW) return;
     needsZoneCameraSnapRef.current = false;
-    const step = Math.max(160, Math.round(el.clientWidth * 0.65));
+    const step = Math.max(160, Math.round(m.clientW * 0.65));
     el.scrollBy({ left: dir * step, behavior: 'smooth' });
   };
   const refreshStageSvgRect = (svgEl?: SVGSVGElement | null) => {
@@ -2615,31 +2713,31 @@ export function PixelOutdoorWorld({
   const centerCameraOnPlayer = () => {
     const el = stageScrollRef.current;
     if (!el) return;
-    if (el.scrollWidth > el.clientWidth + 2) {
-      const maxScroll = el.scrollWidth - el.clientWidth;
+    const m = measureScrollMetrics(el);
+    if (m.scrollW > m.clientW + 2) {
       const targetLeft = Math.round(
-        (avatarRef.current.x / 640) * el.scrollWidth - el.clientWidth / 2
+        (avatarRef.current.x / 640) * m.scrollW - m.clientW / 2
       );
-      const clamped = Math.max(0, Math.min(maxScroll, targetLeft));
+      const clamped = Math.max(0, Math.min(m.maxScroll, targetLeft));
       try {
         el.scrollTo({ left: clamped, behavior: 'instant' as ScrollBehavior });
       } catch {
         el.scrollLeft = clamped;
       }
-      if (Math.abs(el.scrollLeft - clamped) > 1) el.scrollLeft = clamped;
+      m.scrollL = clamped;
       wasScrollableRef.current = true;
     }
     refreshStageSvgRect();
-    syncVisWorldX(el);
+    syncVisWorldXFromCache(true);
   };
-  const syncOutdoorViewportRef = useRef(() => {
-    refreshStageSvgRect();
-    syncVisWorldX();
+  const syncOutdoorViewportRef = useRef((forceCommit = false) => {
+    syncVisWorldXFromCache(forceCommit);
   });
-  syncOutdoorViewportRef.current = () => {
-    refreshStageSvgRect();
-    syncVisWorldX();
+  syncOutdoorViewportRef.current = (forceCommit = false) => {
+    syncVisWorldXFromCache(forceCommit);
   };
+  const measureOutdoorScrollRef = useRef(measureScrollMetrics);
+  measureOutdoorScrollRef.current = measureScrollMetrics;
   const centerCameraOnPlayerRef = useRef(centerCameraOnPlayer);
   centerCameraOnPlayerRef.current = centerCameraOnPlayer;
   const interactionVfxRef = useRef<WorldInteractionVfxManager>(new WorldInteractionVfxManager());
@@ -2685,12 +2783,13 @@ export function PixelOutdoorWorld({
     };
   }, []);
 
-  // Cache stage <svg> bounding rect via ResizeObserver + window resize + passive stage scroll to avoid getScreenCTM() layout thrash on mousemove
+  // Cache stage <svg> bounding rect + scroll metrics via ResizeObserver + window resize + passive stage scroll (zero 60Hz DOM layout thrashing)
   useEffect(() => {
     const svgEl = stageSvgRef.current;
     const scrollEl = stageScrollRef.current;
     const syncRect = () => {
-      const isScrollable = Boolean(scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth + 2);
+      const m = measureOutdoorScrollRef.current(scrollEl);
+      const isScrollable = m.scrollW > m.clientW + 2;
       const becameScrollable = isScrollable && !wasScrollableRef.current;
       wasScrollableRef.current = isScrollable;
       if (isScrollable && (needsZoneCameraSnapRef.current || becameScrollable)) {
@@ -2699,14 +2798,32 @@ export function PixelOutdoorWorld({
         return;
       }
       refreshStageSvgRect(svgEl);
-      syncVisWorldX(scrollEl);
+      syncOutdoorViewportRef.current(true);
     };
     const syncScrollOnly = () => {
-      refreshStageSvgRect(svgEl);
-      syncVisWorldX(scrollEl);
+      if (!scrollEl) return;
+      const m = lastScrollMetricsRef.current;
+      const prevScrollL = m.scrollL;
+      if (!m.measured || m.scrollW <= 0 || m.clientW <= 0) {
+        measureOutdoorScrollRef.current(scrollEl);
+        refreshStageSvgRect(svgEl);
+      } else {
+        const nextScrollL = scrollEl.scrollLeft;
+        m.scrollL = nextScrollL;
+        if (Math.abs(nextScrollL - prevScrollL) > 1.5) {
+          refreshStageSvgRect(svgEl);
+        } else if (stageSvgRectRef.current.width > 0) {
+          stageSvgRectRef.current.left -= nextScrollL - prevScrollL;
+        }
+      }
+      syncOutdoorViewportRef.current(false);
     };
     const cancelPendingSnap = () => {
-      if (scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth + 2) {
+      const m = lastScrollMetricsRef.current;
+      if (scrollEl && (!m.measured || m.scrollW <= 0 || m.clientW <= 0)) {
+        measureOutdoorScrollRef.current(scrollEl);
+      }
+      if (m.scrollW > m.clientW + 2) {
         needsZoneCameraSnapRef.current = false;
       }
     };
@@ -2732,6 +2849,10 @@ export function PixelOutdoorWorld({
       scrollEl?.removeEventListener('scroll', syncScrollOnly);
       scrollEl?.removeEventListener('pointerdown', cancelPendingSnap);
       scrollEl?.removeEventListener('touchstart', cancelPendingSnap);
+      if (lastScrollMetricsRef.current.visSettleTimer !== null) {
+        window.clearTimeout(lastScrollMetricsRef.current.visSettleTimer);
+        lastScrollMetricsRef.current.visSettleTimer = null;
+      }
     };
   }, []);
 
@@ -3585,13 +3706,15 @@ export function PixelOutdoorWorld({
     const trySnap = (allowClear: boolean) => {
       if (!needsZoneCameraSnapRef.current) return;
       const el = stageScrollRef.current;
-      if (el && el.scrollWidth > el.clientWidth + 2) {
+      const m = measureOutdoorScrollRef.current(el);
+      if (el && m.scrollW > m.clientW + 2) {
         centerCameraOnPlayerRef.current();
         if (allowClear) {
           needsZoneCameraSnapRef.current = false;
         }
       } else {
-        syncOutdoorViewportRef.current();
+        refreshStageSvgRect();
+        syncOutdoorViewportRef.current(true);
       }
     };
     trySnap(false);
@@ -4292,54 +4415,61 @@ export function PixelOutdoorWorld({
         av.moving = false;
       }
 
+      const scrollEl = stageScrollRef.current;
+      const m = lastScrollMetricsRef.current;
+      if (scrollEl && (!m.measured || m.scrollW <= 0 || m.clientW <= 0)) {
+        const sw = scrollEl.scrollWidth;
+        const cw = scrollEl.clientWidth;
+        if (sw > 0 && cw > 0) {
+          m.scrollW = sw;
+          m.clientW = cw;
+          m.scrollL = scrollEl.scrollLeft;
+          m.maxScroll = Math.max(0, sw - cw);
+          m.measured = true;
+          const isScrollable = sw > cw + 2;
+          const becameScrollable = isScrollable && !wasScrollableRef.current;
+          wasScrollableRef.current = isScrollable;
+          if (isScrollable && (needsZoneCameraSnapRef.current || becameScrollable)) {
+            centerCameraOnPlayerRef.current();
+            needsZoneCameraSnapRef.current = false;
+          } else {
+            syncOutdoorViewportRef.current(true);
+          }
+        }
+      }
+
       if (av.moving) {
-        const scrollEl = stageScrollRef.current;
-        if (scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth + 2) {
+        if (scrollEl && m.scrollW > m.clientW + 2) {
           needsZoneCameraSnapRef.current = false;
-          const maxScroll = scrollEl.scrollWidth - scrollEl.clientWidth;
           const targetLeft = Math.max(
             0,
-            Math.min(maxScroll, (av.x / 640) * scrollEl.scrollWidth - scrollEl.clientWidth / 2)
+            Math.min(m.maxScroll, (av.x / 640) * m.scrollW - m.clientW / 2)
           );
-          const diff = targetLeft - scrollEl.scrollLeft;
+          const diff = targetLeft - m.scrollL;
           if (Math.abs(diff) > 0.5) {
             const alpha = Math.min(1, 1 - Math.exp(-9 * dtSec));
-            scrollEl.scrollLeft += diff * alpha;
+            const prevScrollL = m.scrollL;
+            const nextScrollL = Math.max(0, Math.min(m.maxScroll, prevScrollL + diff * alpha));
+            scrollEl.scrollLeft = nextScrollL;
+            m.scrollL = nextScrollL;
+            if (stageSvgRectRef.current.width > 0) {
+              stageSvgRectRef.current.left -= nextScrollL - prevScrollL;
+            }
+            syncOutdoorViewportRef.current(false);
           }
         }
         soundEngine.playFootstep(
           s.zone === 'hotspring' || s.zone === 'pond' ? 'stone' : 'grass'
         );
-      }
-
-      const stageElForMetrics = stageScrollRef.current;
-      if (stageElForMetrics) {
-        const m = lastScrollMetricsRef.current;
-        const curScrollW = stageElForMetrics.scrollWidth;
-        const curClientW = stageElForMetrics.clientWidth;
-        const curScrollL = stageElForMetrics.scrollLeft;
-        const isScrollable = curScrollW > curClientW + 2;
-        const becameScrollable = isScrollable && !wasScrollableRef.current;
-        wasScrollableRef.current = isScrollable;
-        if (isScrollable && (needsZoneCameraSnapRef.current || becameScrollable)) {
-          centerCameraOnPlayerRef.current();
-          needsZoneCameraSnapRef.current = false;
-          m.scrollW = stageElForMetrics.scrollWidth;
-          m.clientW = stageElForMetrics.clientWidth;
-          m.scrollL = stageElForMetrics.scrollLeft;
-        } else if (
-          Math.abs(curScrollW - m.scrollW) > 2 ||
-          Math.abs(curClientW - m.clientW) > 2 ||
-          Math.abs(curScrollL - m.scrollL) > 2
-        ) {
-          m.scrollW = curScrollW;
-          m.clientW = curClientW;
-          m.scrollL = curScrollL;
-          syncOutdoorViewportRef.current();
-        }
+      } else if (scrollEl && m.scrollW > m.clientW + 2 && needsZoneCameraSnapRef.current) {
+        centerCameraOnPlayerRef.current();
+        needsZoneCameraSnapRef.current = false;
       }
 
       interactionVfxRef.current.update(dtMs / 1000, activeActionRef.current);
+
+      // Compute uncollected lore pickups once per tick and reuse in both quick-interact proximity & canvas render pass
+      const activeZoneLorePickups = getUncollectedLorePickupsForZone(s.zone);
 
       // 0ms-latency proximity detection synced 100% with quickInteractRef (shared Priority 1/2/3 resolver)
       const resolvedTarget = resolveOutdoorQuickInteractTarget({
@@ -4354,6 +4484,7 @@ export function PixelOutdoorWorld({
         hasAquarium: s.hasAquarium,
         cutsceneActive: activeCutscene.active,
         precomputedStorySpot: activeZoneStorySpot,
+        precomputedLorePickups: activeZoneLorePickups,
       });
       const near = resolvedTarget?.kind === 'prop' ? resolvedTarget.id : null;
       if (near !== nearbyIdRef.current) {
@@ -4824,7 +4955,7 @@ export function PixelOutdoorWorld({
 
         if (!shot) {
           // 1. Draw uncollected Lore Scrolls / Book pickups cleanly lifted above any overlapping NPC nametag (e.g. 阿橘 in Yard, 叮当 in Night Market!)
-          const lorePickups = getUncollectedLorePickupsForZone(s.zone);
+          const lorePickups = activeZoneLorePickups;
           const hoverPt = hoverCanvasPosRef.current;
           for (const item of lorePickups) {
             const drawBaseY = resolveLiftedLoreBaseY(item.spot, npcsRef.current);
@@ -4842,18 +4973,13 @@ export function PixelOutdoorWorld({
           if (resolvedBeacon) {
             const { spot: activeSpot, x: beaconX, y: beaconY, shortLabel: beaconLabel, npcNear: npcNearStorySpot } =
               resolvedBeacon;
-            const stageEl = stageScrollRef.current;
-            const hasViewportClip = Boolean(
-              stageEl && stageEl.scrollWidth > stageEl.clientWidth + 2
-            );
-            const visMinX =
-              hasViewportClip && stageEl
-                ? (stageEl.scrollLeft / stageEl.scrollWidth) * 640
-                : 0;
-            const visMaxX =
-              hasViewportClip && stageEl
-                ? ((stageEl.scrollLeft + stageEl.clientWidth) / stageEl.scrollWidth) * 640
-                : 640;
+            const hasViewportClip = m.scrollW > m.clientW + 2;
+            const visMinX = hasViewportClip
+              ? (m.scrollL / m.scrollW) * 640
+              : 0;
+            const visMaxX = hasViewportClip
+              ? ((m.scrollL + m.clientW) / m.scrollW) * 640
+              : 640;
             if (npcNearStorySpot) {
               const sx = Math.round(beaconX);
               const sy = Math.round(beaconY);

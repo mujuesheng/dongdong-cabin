@@ -228,13 +228,16 @@ export function trySaveMidnightZooSave(next: MidnightZooSave): {
   save: MidnightZooSave;
   persisted: boolean;
 } {
+  const src =
+    next && typeof next === 'object' && !Array.isArray(next)
+      ? next
+      : DEFAULT_MIDNIGHT_ZOO_SAVE;
   const sanitized: MidnightZooSave = {
-    ...next,
-    cleared: next.cleared === true,
-    rewardClaimed: next.rewardClaimed === true,
-    discoveredClues: sanitizeZooClues(next.discoveredClues),
-    collectedTestimonies: sanitizeZooTestimonies(next.collectedTestimonies),
-    clearCount: sanitizeZooClearCount(next.clearCount),
+    cleared: hasOwnTrue(src, 'cleared'),
+    rewardClaimed: hasOwnTrue(src, 'rewardClaimed'),
+    discoveredClues: sanitizeZooClues(src.discoveredClues),
+    collectedTestimonies: sanitizeZooTestimonies(src.collectedTestimonies),
+    clearCount: sanitizeZooClearCount(src.clearCount),
   };
   try {
     localStorage.setItem(MIDNIGHT_ZOO_SAVE_KEY, JSON.stringify(sanitized));

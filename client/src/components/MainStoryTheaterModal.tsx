@@ -167,6 +167,8 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
   const [puzzleSolved, setPuzzleSolved] = useState(false);
   const [completionResult, setCompletionResult] =
     useState<CompleteStoryNodeResult | null>(null);
+  const [saveErrorToast, setSaveErrorToast] = useState<string | null>(null);
+  const saveErrorToastTimerRef = useRef<number | null>(null);
   const [titleEquipped, setTitleEquipped] = useState(false);
   const [backlogOpen, setBacklogOpen] = useState(false);
   const [autoPlay, setAutoPlay] = useState(false);
@@ -216,6 +218,10 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
 
   useEffect(() => {
     return () => {
+      if (saveErrorToastTimerRef.current !== null) {
+        window.clearTimeout(saveErrorToastTimerRef.current);
+        saveErrorToastTimerRef.current = null;
+      }
       if (launchedFireworksRef.current) {
         launchedFireworksRef.current = false;
         if (!isOutdoorWorldMounted()) {
@@ -226,6 +232,11 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
   }, []);
 
   useEffect(() => {
+    if (saveErrorToastTimerRef.current !== null) {
+      window.clearTimeout(saveErrorToastTimerRef.current);
+      saveErrorToastTimerRef.current = null;
+    }
+    setSaveErrorToast(null);
     if (!open) {
       setAutoPlay(false);
       lastCueKeyRef.current = '';
@@ -624,12 +635,29 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
   const finalizeNode = useCallback(
     (choiceOverride?: string) => {
       if (completedRef.current) return;
+      const result = completeStoryNode(node.id, choiceOverride ?? chosenId);
+      if ('persisted' in result && result.persisted === false) {
+        setAutoPlay(false);
+        setSaveErrorToast('存储空间不足，进度保存失败，请清理空间后重试');
+        if (saveErrorToastTimerRef.current !== null) {
+          window.clearTimeout(saveErrorToastTimerRef.current);
+        }
+        saveErrorToastTimerRef.current = window.setTimeout(() => {
+          setSaveErrorToast(null);
+          saveErrorToastTimerRef.current = null;
+        }, 4500);
+        return;
+      }
+      if (saveErrorToastTimerRef.current !== null) {
+        window.clearTimeout(saveErrorToastTimerRef.current);
+        saveErrorToastTimerRef.current = null;
+      }
+      setSaveErrorToast(null);
       completedRef.current = true;
       setPuzzleOpen(false);
       setAutoPlay(false);
       finishedAtRef.current =
         typeof performance !== 'undefined' ? performance.now() : Date.now();
-      const result = completeStoryNode(node.id, choiceOverride ?? chosenId);
       setCompletionResult(result);
       if (node.id === 'q06_6') {
         soundEngine.playSecretUnlock();
@@ -1330,6 +1358,19 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
           <X className="h-3 w-3" />
         </button>
       </div>
+
+      {/* Storage Save Failure Retry Toast */}
+      {saveErrorToast && (
+        <div
+          role="alert"
+          aria-live="assertive"
+          onClick={(e) => e.stopPropagation()}
+          style={{ top: `${toolbarBottom + 8}px` }}
+          className="pointer-events-auto fixed left-1/2 z-50 max-w-[calc(100vw-24px)] -translate-x-1/2 border-2 border-rose-300 bg-[#3b1219]/96 px-3 py-1.5 text-center text-xs font-black text-rose-100 shadow-[3px_3px_0_rgba(8,5,3,0.8)]"
+        >
+          {saveErrorToast}
+        </div>
+      )}
 
       {/* Persistent Choice Consequence Toast (Telltale / Detective Case Note feedback) */}
       {consequenceToast && !finished && !puzzleOpen && (

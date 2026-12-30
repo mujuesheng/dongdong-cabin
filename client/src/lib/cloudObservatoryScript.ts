@@ -1391,6 +1391,7 @@ export function computeObservatoryAct(
   const gearDone = minigames.includes('clock_gear_sync');
   const prismDone = minigames.includes('star_prism_align');
   if (gearDone && prismDone) return 4;
+  if (prismDone && !gearDone) return 2;
   if (gearDone || clues.includes('clue_star_key_note')) return 3;
   if (clues.includes('clue_cloud_whale_log') || clues.includes('clue_pendulum_notch')) {
     return 2;

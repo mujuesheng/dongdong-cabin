@@ -372,6 +372,7 @@ interface RuntimeEngineState {
   notes: BeatNote[];
   audioEvents: ScheduledAudioEvent[];
   nextAudioIdx: number;
+  nextMissCheckIdx: number;
   durationMs: number;
   beatMs: number;
   songTimeMs: number;
@@ -1653,6 +1654,18 @@ function createStagePetals(song: SongDefinition): StagePetal[] {
   return list;
 }
 
+const MAX_RHYTHM_PARTICLES = 180;
+const MAX_RHYTHM_PIXELFX = 24;
+const MAX_RHYTHM_CALLOUTS = 16;
+const MAX_RHYTHM_MASCOT_NOTES = 24;
+
+function pushRhythmCapped<T>(list: T[], item: T, maxLen: number): void {
+  if (list.length >= maxLen) {
+    list.splice(0, list.length - maxLen + 1);
+  }
+  list.push(item);
+}
+
 function createInitialRuntime(
   song: SongDefinition,
   phase: GamePhase = 'select',
@@ -1665,6 +1678,7 @@ function createInitialRuntime(
     notes: chart.notes,
     audioEvents: chart.audioEvents,
     nextAudioIdx: 0,
+    nextMissCheckIdx: 0,
     durationMs: chart.durationMs,
     beatMs: chart.beatMs,
     songTimeMs: -LEAD_IN_SEC * 1000,
@@ -2802,7 +2816,7 @@ export function FurryRhythmModal({
       if (judgment === 'MISS') {
         rt.laneMissShake[lane] = 0.25;
         rt.mascotMissTimer = 0.45;
-        rt.callouts.push({
+        pushRhythmCapped(rt.callouts, {
           text: 'MISS',
           subText: '',
           color: '#fb7185',
@@ -2810,11 +2824,11 @@ export function FurryRhythmModal({
           y: 254,
           life: 0.55,
           maxLife: 0.55,
-        });
+        }, MAX_RHYTHM_CALLOUTS);
         for (let i = 0; i < 6; i++) {
           const ang = (Math.PI * 2 * i) / 6 + Math.random() * 0.3;
           const spd = 45 + Math.random() * 55;
-          rt.particles.push({
+          pushRhythmCapped(rt.particles, {
             x: cx,
             y: cy,
             vx: Math.cos(ang) * spd,
@@ -2823,7 +2837,7 @@ export function FurryRhythmModal({
             color: '#fb7185',
             life: 0.28,
             maxLife: 0.28,
-          });
+          }, MAX_RHYTHM_PARTICLES);
         }
         for (let i = 0; i < 3; i++) {
           spawnKoiParticle(rt.koiParticles, {
@@ -2849,7 +2863,7 @@ export function FurryRhythmModal({
       // Spawn real pixelfx explosion + koi-density micro-pixel burst right on the receptor!
       rt.seedCounter += 1;
       if (judgment === 'PERFECT') {
-        rt.pixelfxList.push({
+        pushRhythmCapped(rt.pixelfxList, {
           kind: isFever ? 'magicNova' : 'critImpact',
           x: cx,
           y: cy,
@@ -2860,7 +2874,7 @@ export function FurryRhythmModal({
           life: 0.34,
           maxLife: 0.34,
           seed: rt.seedCounter,
-        });
+        }, MAX_RHYTHM_PIXELFX);
         // Radiant golden starGlint + shockRing + optional pawPrint when combo >= 10
         emitKoiBurst(rt.koiParticles, cx, cy, isFever ? '#facc15' : '#fde047', {
           kind: 'starGlint',
@@ -2891,7 +2905,7 @@ export function FurryRhythmModal({
           });
         }
       } else if (judgment === 'GREAT') {
-        rt.pixelfxList.push({
+        pushRhythmCapped(rt.pixelfxList, {
           kind: 'magicNova',
           x: cx,
           y: cy,
@@ -2902,7 +2916,7 @@ export function FurryRhythmModal({
           life: 0.28,
           maxLife: 0.28,
           seed: rt.seedCounter,
-        });
+        }, MAX_RHYTHM_PIXELFX);
         // Vibrant cyan/pink electric hit + crystalShard burst
         const accentCol = lane % 2 === 0 ? '#38bdf8' : '#f472b6';
         emitKoiElectricHit(rt.koiParticles, cx, cy, accentCol, 9);
@@ -2940,7 +2954,7 @@ export function FurryRhythmModal({
       for (let i = 0; i < count; i++) {
         const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.25;
         const spd = (judgment === 'PERFECT' ? 95 : 65) + Math.random() * 115;
-        rt.particles.push({
+        pushRhythmCapped(rt.particles, {
           x: cx,
           y: cy,
           vx: Math.cos(ang) * spd,
@@ -2954,12 +2968,12 @@ export function FurryRhythmModal({
               : style.primary,
           life: 0.32 + Math.random() * 0.18,
           maxLife: 0.5,
-        });
+        }, MAX_RHYTHM_PARTICLES);
       }
 
       // Mascot musical note pop
       if (judgment === 'PERFECT' || rt.combo % 3 === 0) {
-        rt.mascotNotes.push({
+        pushRhythmCapped(rt.mascotNotes, {
           x: 68 + Math.random() * 58,
           y: 172 + Math.random() * 24,
           vy: -36 - Math.random() * 22,
@@ -2967,7 +2981,7 @@ export function FurryRhythmModal({
           color: isFever ? '#fde047' : style.light,
           life: 0.72,
           maxLife: 0.72,
-        });
+        }, MAX_RHYTHM_MASCOT_NOTES);
       }
 
       // Callout banner (with EARLY/LATE micro-label on GREAT and GOOD)
@@ -2983,7 +2997,7 @@ export function FurryRhythmModal({
         : undefined;
       const timingColor =
         timingText === 'EARLY' ? '#7dd3fc' : timingText === 'LATE' ? '#fb8a6b' : undefined;
-      rt.callouts.push({
+      pushRhythmCapped(rt.callouts, {
         text: calloutText,
         subText: `+${ptsAwarded}${isFever ? ' (×2)' : ''}`,
         timingText,
@@ -2993,7 +3007,7 @@ export function FurryRhythmModal({
         y: 254,
         life: 0.52,
         maxLife: 0.52,
-      });
+      }, MAX_RHYTHM_CALLOUTS);
     },
     []
   );
@@ -3683,16 +3697,22 @@ export function FurryRhythmModal({
         }
 
         // Auto-miss any note that passed > 190ms past judgment bar (with audio offset applied)
+        // Amortized O(1) via monotonic cursor (rt.notes is sorted ascending by timeMs)
         const judgeTimeMs = rt.songTimeMs - rt.audioOffsetMs;
-        for (const note of rt.notes) {
-          if (note.judged) continue;
+        while (rt.nextMissCheckIdx < rt.notes.length) {
+          const note = rt.notes[rt.nextMissCheckIdx];
+          if (note.judged) {
+            rt.nextMissCheckIdx += 1;
+            continue;
+          }
           if (judgeTimeMs - note.timeMs > MISS_WINDOW_MS) {
             note.judged = true;
             note.result = 'MISS';
             rt.miss += 1;
             rt.combo = 0;
             spawnHitVfx(rt, note.lane, 'MISS', 0, false);
-          } else if (note.timeMs > judgeTimeMs) {
+            rt.nextMissCheckIdx += 1;
+          } else {
             break;
           }
         }

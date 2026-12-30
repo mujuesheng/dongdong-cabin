@@ -770,17 +770,24 @@ export function spawnHorrorChaser(
   if (chase.phase === 'emerging' || chase.phase === 'chasing') {
     return false;
   }
+  const originX = Number.isFinite(opts.originX) ? opts.originX : 320;
+  const originY = Number.isFinite(opts.originY) ? opts.originY : 260;
+  const playerX = Number.isFinite(opts.playerX) ? opts.playerX : originX;
+  const speed =
+    typeof opts.speed === 'number' && Number.isFinite(opts.speed)
+      ? Math.max(0, opts.speed)
+      : 102;
   chase.phase = 'emerging';
   chase.kind = opts.kind;
   chase.roomId = opts.roomId;
-  chase.originX = opts.originX;
-  chase.originY = opts.originY;
-  chase.x = opts.originX;
-  chase.y = opts.originY;
-  chase.facing = opts.playerX >= opts.originX ? 1 : -1;
+  chase.originX = originX;
+  chase.originY = originY;
+  chase.x = originX;
+  chase.y = originY;
+  chase.facing = playerX >= originX ? 1 : -1;
   chase.elapsed = 0;
   chase.emergeDur = 0.95;
-  chase.speed = opts.speed ?? 102;
+  chase.speed = speed;
   chase.heartbeatCd = 0.35;
   chase.roarCd = 2.6;
   chase.proximity = 0.3;
@@ -788,8 +795,8 @@ export function spawnHorrorChaser(
     opts.bannerText ?? '! 诡异破壁而出！快逃向左右房门离开当前场景！';
   chase.bloodDropCount = 0;
   chase.burstShake = 1.0;
-  chase.lastDist = Math.abs(opts.playerX - opts.originX);
-  chase.lastPlayerX = opts.playerX;
+  chase.lastDist = Math.abs(playerX - originX);
+  chase.lastPlayerX = playerX;
   chase.playerSpeed = 0;
   chase.lastMoveDir = 0;
   chase.isSprinting = false;
@@ -875,7 +882,7 @@ export function stepHorrorChase(
 
   const sprinting = opts?.sprinting !== undefined ? opts.sprinting : chase.playerSpeed > 115;
   chase.isSprinting = sprinting;
-  if (opts?.stamina !== undefined) {
+  if (typeof opts?.stamina === 'number' && Number.isFinite(opts.stamina)) {
     chase.stamina = opts.stamina < 0 ? 0 : opts.stamina > 1 ? 1 : opts.stamina;
   } else if (sprinting) {
     chase.stamina = Math.max(0.14, chase.stamina - dt * 0.24);

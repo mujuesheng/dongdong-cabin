@@ -221,11 +221,17 @@ export function resolveModeParams(
   mode: WebGL2QualityMode,
   reducedMotion = false
 ): WebGL2SceneShaderParams {
-  const key = `${profileId}|${mode}|${reducedMotion ? 1 : 0}`;
+  const hasProfile = Object.prototype.hasOwnProperty.call(WEBGL2_SCENE_PROFILES, profileId);
+  const safeProfileId: WebGL2SceneProfileId = hasProfile ? profileId : 'vivid_outdoor';
+  const safeMode: WebGL2QualityMode =
+    mode === 'cinematic' || mode === 'crisp' || mode === 'hd2d' ? mode : 'hd2d';
+  const key = `${safeProfileId}|${safeMode}|${reducedMotion ? 1 : 0}`;
   const cached = resolvedModeParamsCache.get(key);
   if (cached) return cached;
 
-  const base = WEBGL2_SCENE_PROFILES[profileId] ?? WEBGL2_SCENE_PROFILES.vivid_outdoor;
+  const base = hasProfile
+    ? WEBGL2_SCENE_PROFILES[profileId]
+    : WEBGL2_SCENE_PROFILES.vivid_outdoor;
   let resolved: WebGL2SceneShaderParams;
   if (mode === 'cinematic') {
     resolved = {

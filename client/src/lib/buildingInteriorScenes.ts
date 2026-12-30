@@ -657,7 +657,25 @@ export const INTERIOR_PLAYER_CLONE_NPC_ID: Readonly<
 };
 
 export function getInteriorPlayerCloneNpcId(species: CharacterConfig['species']): string | null {
-  return INTERIOR_PLAYER_CLONE_NPC_ID[species] ?? null;
+  return Object.prototype.hasOwnProperty.call(INTERIOR_PLAYER_CLONE_NPC_ID, species)
+    ? (INTERIOR_PLAYER_CLONE_NPC_ID[species] ?? null)
+    : null;
+}
+
+const INTERIOR_LABEL_WIDTH_CACHE = new Map<string, number>();
+const INTERIOR_LABEL_WIDTH_CACHE_MAX = 512;
+
+function measureInteriorLabelWidth(ctx: CanvasRenderingContext2D, text: string): number {
+  const key = `${ctx.font}|${text}`;
+  const cached = INTERIOR_LABEL_WIDTH_CACHE.get(key);
+  if (cached !== undefined) return cached;
+  const width = Math.ceil(ctx.measureText(text).width);
+  if (INTERIOR_LABEL_WIDTH_CACHE.size >= INTERIOR_LABEL_WIDTH_CACHE_MAX) {
+    const oldestKey = INTERIOR_LABEL_WIDTH_CACHE.keys().next().value;
+    if (oldestKey !== undefined) INTERIOR_LABEL_WIDTH_CACHE.delete(oldestKey);
+  }
+  INTERIOR_LABEL_WIDTH_CACHE.set(key, width);
+  return width;
 }
 
 export const BUILDING_INTERIOR_COLLISIONS: Readonly<Record<BuildingInteriorId, ZoneCollisionMap>> = {
@@ -2772,7 +2790,7 @@ function drawInteriorNpc(
   ctx.font = hovered
     ? 'bold 6.2px "Microsoft YaHei", "PingFang SC", sans-serif'
     : 'bold 5.5px "Microsoft YaHei", "PingFang SC", sans-serif';
-  const tw = Math.ceil(ctx.measureText(label).width);
+  const tw = measureInteriorLabelWidth(ctx, label);
   const pw = tw + 6;
   const ph = 8.5;
   const px0 = Math.round(npc.x - pw / 2);
@@ -6425,7 +6443,7 @@ function drawTavernPatron(
     ctx.font = hovered
       ? 'bold 6.2px "Microsoft YaHei", "PingFang SC", sans-serif'
       : 'bold 5.5px "Microsoft YaHei", "PingFang SC", sans-serif';
-    const tw = Math.ceil(ctx.measureText(label).width);
+    const tw = measureInteriorLabelWidth(ctx, label);
     const pw = tw + 6;
     const ph = 8.5;
     const px0 = Math.round(patron.x - pw / 2);

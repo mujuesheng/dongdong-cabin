@@ -1578,7 +1578,7 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
 
       // Dual-layer Day / Starlight clue reaction
       if (hs.requiresSkyMode && skyModeRef.current !== hs.requiresSkyMode && hs.wrongSkyBeats) {
-        launchCutscene(hs.wrongSkyBeats, 'hotspot', hs);
+        launchCutscene(hs.wrongSkyBeats, 'hotspot', null);
         return;
       }
       if (hs.starlightBonusBeats && skyModeRef.current === 'starlight') {
@@ -1689,7 +1689,13 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
         ? 'sky_bridge'
         : OBSERVATORY_ACTS[targetAct].targetRoom;
       setRoomId(startRoomId);
-      liveRef.current = createRoomLiveState(OBSERVATORY_ROOMS[startRoomId], 'day');
+      liveRef.current = createRoomLiveState(
+        OBSERVATORY_ROOMS[startRoomId],
+        'day',
+        undefined,
+        'right',
+        startRoomId === 'star_terrace' && targetAct === 4
+      );
       clearAllWalkInputs();
       setPhase('playing');
       if (!mutedRef.current) unlockInstanceAmbient();

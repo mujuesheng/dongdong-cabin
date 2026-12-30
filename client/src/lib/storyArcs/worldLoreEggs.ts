@@ -115,10 +115,12 @@ export function drawCanvasLorePickup(
   label: string,
   hovered = false,
 ): void {
+  if (!Number.isFinite(cx) || !Number.isFinite(baseY)) return;
+  const safeT = Number.isFinite(tSec) ? tSec : 0;
   const x = Math.round(cx);
   const y = Math.round(baseY);
-  const bob = Math.round(Math.sin(tSec * 3.6 + cx * 0.1) * 2.2);
-  const pulse = 0.55 + 0.45 * Math.sin(tSec * 4.5);
+  const bob = Math.round(Math.sin(safeT * 3.6 + cx * 0.1) * 2.2);
+  const pulse = 0.55 + 0.45 * Math.sin(safeT * 4.5);
 
   ctx.save();
   // Ground stardust ring
@@ -148,7 +150,7 @@ export function drawCanvasLorePickup(
   ctx.fillRect(x - 1, sy - 1, 2, 2);
 
   // Twinkling pixel sparkles
-  const sp = Math.round(Math.sin(tSec * 6.0) * 2);
+  const sp = Math.round(Math.sin(safeT * 6.0) * 2);
   ctx.fillStyle = '#fef08a';
   ctx.fillRect(x - 9, sy - 8 + sp, 2, 2);
   ctx.fillRect(x + 7, sy - 7 - sp, 2, 2);
@@ -430,7 +432,7 @@ const zoneLorePickupsCache = new Map<
 let worldLoreListenersBound = false;
 
 export function invalidateWorldLoreCache(): void {
-  cachedWorldLoreRaw = undefined;
+  cachedWorldLoreRaw = null;
   cachedWorldLoreState = null;
   worldLoreStateRevision += 1;
   zoneLorePickupsCache.clear();
@@ -471,14 +473,12 @@ export function loadWorldLoreState(): WorldLoreSaveState {
       return createDefaultWorldLoreState();
     }
     ensureWorldLoreCacheListeners();
-    const raw = window.localStorage.getItem(WORLD_LORE_STORAGE_KEY);
-    if (cachedWorldLoreState !== null && raw === cachedWorldLoreRaw) {
+    if (cachedWorldLoreState !== null) {
       return cachedWorldLoreState;
     }
-    if (raw !== cachedWorldLoreRaw) {
-      worldLoreStateRevision += 1;
-      zoneLorePickupsCache.clear();
-    }
+    const raw = window.localStorage.getItem(WORLD_LORE_STORAGE_KEY);
+    worldLoreStateRevision += 1;
+    zoneLorePickupsCache.clear();
     if (!raw) {
       const def = createDefaultWorldLoreState();
       cachedWorldLoreRaw = raw;

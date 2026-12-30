@@ -660,7 +660,7 @@ export function interactFarmPlot(idx: number): FarmPlotInteractResult {
     const fallbackPlot = current.plots[0];
     return {
       action: 'invalid',
-      plotIndex: idx,
+      plotIndex: -1,
       state: current,
       plot: fallbackPlot,
       crop: resolveFarmCrop(fallbackPlot.cropId),

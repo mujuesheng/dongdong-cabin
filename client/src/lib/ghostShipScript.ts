@@ -245,7 +245,12 @@ export function loadGhostShipSave(): GhostShipSave {
 
     const cleared = hasOwnTrue(parsed, 'cleared');
     const isV2 = parsed.saveVersion === CURRENT_SAVE_VERSION;
-    const completedMinigames = sanitizeGhostShipMinigames(parsed.completedMinigames);
+    const completedMinigames: GhostShipMinigameKey[] =
+      !isV2 && !cleared
+        ? []
+        : cleared && !isV2
+          ? ['ghost_helm_wheel', 'ghost_astrolabe_dial']
+          : sanitizeGhostShipMinigames(parsed.completedMinigames);
 
     // Migrate legacy v1 mid-run saves cleanly so players experience the new 5-Act thriller
     // without skipping the two interactive mini-games, while preserving clear & reward status.
@@ -253,16 +258,27 @@ export function loadGhostShipSave(): GhostShipSave {
     const collectedTestimonies =
       isV2 || cleared ? sanitizeGhostShipTestimonies(parsed.collectedTestimonies) : [];
 
+    // Reconcile paired minigame clues so a completed minigame is never orphaned without its clue.
+    if (
+      completedMinigames.includes('ghost_helm_wheel') &&
+      !discoveredClues.includes('wheel_notch_clue')
+    ) {
+      discoveredClues.push('wheel_notch_clue');
+    }
+    if (
+      completedMinigames.includes('ghost_astrolabe_dial') &&
+      !discoveredClues.includes('star_chart_pin')
+    ) {
+      discoveredClues.push('star_chart_pin');
+    }
+
     return {
       saveVersion: CURRENT_SAVE_VERSION,
       cleared,
       rewardClaimed: hasOwnTrue(parsed, 'rewardClaimed'),
       discoveredClues,
       collectedTestimonies,
-      completedMinigames:
-        cleared && !isV2
-          ? ['ghost_helm_wheel', 'ghost_astrolabe_dial']
-          : completedMinigames,
+      completedMinigames,
       clearCount: sanitizeGhostShipClearCount(parsed.clearCount),
     };
   } catch {
@@ -279,15 +295,18 @@ export function trySaveGhostShipSave(next: GhostShipSave): {
   save: GhostShipSave;
   persisted: boolean;
 } {
+  const src =
+    next && typeof next === 'object' && !Array.isArray(next)
+      ? next
+      : DEFAULT_GHOST_SHIP_SAVE;
   const stamped: GhostShipSave = {
-    ...next,
     saveVersion: CURRENT_SAVE_VERSION,
-    cleared: next.cleared === true,
-    rewardClaimed: next.rewardClaimed === true,
-    discoveredClues: sanitizeGhostShipClues(next.discoveredClues),
-    collectedTestimonies: sanitizeGhostShipTestimonies(next.collectedTestimonies),
-    completedMinigames: sanitizeGhostShipMinigames(next.completedMinigames),
-    clearCount: sanitizeGhostShipClearCount(next.clearCount),
+    cleared: hasOwnTrue(src, 'cleared'),
+    rewardClaimed: hasOwnTrue(src, 'rewardClaimed'),
+    discoveredClues: sanitizeGhostShipClues(src.discoveredClues),
+    collectedTestimonies: sanitizeGhostShipTestimonies(src.collectedTestimonies),
+    completedMinigames: sanitizeGhostShipMinigames(src.completedMinigames),
+    clearCount: sanitizeGhostShipClearCount(src.clearCount),
   };
   try {
     localStorage.setItem(GHOST_SHIP_SAVE_KEY, JSON.stringify(stamped));
@@ -334,6 +353,11 @@ export function recordGhostShipTestimony(testimonyId: string): GhostShipSave {
   });
 }
 
+const GHOST_SHIP_MINIGAME_PAIRED_CLUES: Readonly<Record<GhostShipMinigameKey, string>> = {
+  ghost_helm_wheel: 'wheel_notch_clue',
+  ghost_astrolabe_dial: 'star_chart_pin',
+};
+
 export function recordGhostShipMinigame(gameId: GhostShipMinigameKey): GhostShipSave {
   const cur = loadGhostShipSave();
   if (!isValidMinigameKey(gameId)) return cur;
@@ -342,6 +366,39 @@ export function recordGhostShipMinigame(gameId: GhostShipMinigameKey): GhostShip
   return saveGhostShipSave({
     ...cur,
     completedMinigames: [...prev, gameId],
+  });
+}
+
+export function recordGhostShipMinigameWithClue(
+  minigameId: string,
+  clueId?: string,
+): GhostShipSave {
+  const cur = loadGhostShipSave();
+  const validGame = isValidMinigameKey(minigameId) ? minigameId : null;
+  const resolvedClue =
+    typeof clueId === 'string' && VALID_GHOST_SHIP_CLUE_IDS.has(clueId)
+      ? clueId
+      : validGame
+        ? GHOST_SHIP_MINIGAME_PAIRED_CLUES[validGame]
+        : null;
+  if (!validGame && !resolvedClue) return cur;
+
+  const prevGames = cur.completedMinigames ?? [];
+  const nextGames =
+    validGame && !prevGames.includes(validGame) ? [...prevGames, validGame] : prevGames;
+  const nextClues =
+    resolvedClue && !cur.discoveredClues.includes(resolvedClue)
+      ? [...cur.discoveredClues, resolvedClue]
+      : cur.discoveredClues;
+
+  if (nextGames === prevGames && nextClues === cur.discoveredClues) {
+    return cur;
+  }
+
+  return saveGhostShipSave({
+    ...cur,
+    completedMinigames: nextGames,
+    discoveredClues: nextClues,
   });
 }
 

@@ -2,7 +2,7 @@ export function sanitizeSafeResourceUrl(
   rawUrl: string | undefined | null,
   options?: { allowDataImage?: boolean }
 ): string {
-  if (!rawUrl) return '';
+  if (typeof rawUrl !== 'string' || !rawUrl) return '';
   const trimmed = rawUrl.trim();
   if (!trimmed || /[\u0000-\u001f\u007f]/.test(trimmed)) return '';
   if (/^[/\\]{2}/.test(trimmed) || trimmed.startsWith('\\')) return '';
@@ -25,5 +25,6 @@ export function sanitizeSafeResourceUrl(
 }
 
 export function sanitizePreviewUrl(raw: string | null | undefined): string {
+  if (typeof raw !== 'string' || !raw) return '';
   return sanitizeSafeResourceUrl(raw, { allowDataImage: false });
 }

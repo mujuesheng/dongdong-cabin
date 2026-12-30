@@ -1443,34 +1443,73 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
   const syncHud = useCallback(() => {
     const s = stateRef.current;
     const waitingLaunch = s.balls.some((b) => !b.inPlayfield);
-    setHud({
-      phase: s.phase,
-      score: s.score,
-      bestScore: s.bestScore,
-      isNewRecord: s.score > 0 && s.score > s.previousBest,
-      ballsLeft: s.ballsLeft,
-      multiplier: MULTIPLIER_STEPS[s.multIndex],
-      maxMultiplier: s.maxMultiplier,
-      difficultyTier: s.difficultyTier,
-      activeBalls: s.balls.length,
-      isMultiball: s.balls.filter((b) => b.inPlayfield).length >= 2,
-      multiballCount: s.multiballCount,
-      bumperHits: s.bumperHits,
-      rolloversLit: [s.rolloversLit[0], s.rolloversLit[1], s.rolloversLit[2]],
-      dropTargetsDown: [
-        s.dropTargetsDown[0],
-        s.dropTargetsDown[1],
-        s.dropTargetsDown[2],
-        s.dropTargetsDown[3],
-      ],
-      ballSaveTimer: s.ballSaveTimer,
-      ballSaveArmed: s.ballSaveArmed,
-      nudgeCooldown: s.nudgeCooldown,
-      plungerCharge: s.plungerCharge,
-      waitingLaunch,
-      leftPressed: s.leftFlipperPressed,
-      rightPressed: s.rightFlipperPressed,
-      sessionCoinsAwarded: s.sessionCoinsAwarded,
+    const isNewRecord = s.score > 0 && s.score > s.previousBest;
+    const multiplier = MULTIPLIER_STEPS[s.multIndex];
+    const activeBalls = s.balls.length;
+    const isMultiball = s.balls.filter((b) => b.inPlayfield).length >= 2;
+    const r0 = s.rolloversLit[0];
+    const r1 = s.rolloversLit[1];
+    const r2 = s.rolloversLit[2];
+    const d0 = s.dropTargetsDown[0];
+    const d1 = s.dropTargetsDown[1];
+    const d2 = s.dropTargetsDown[2];
+    const d3 = s.dropTargetsDown[3];
+    setHud((prev) => {
+      if (
+        prev.phase === s.phase &&
+        prev.score === s.score &&
+        prev.bestScore === s.bestScore &&
+        prev.isNewRecord === isNewRecord &&
+        prev.ballsLeft === s.ballsLeft &&
+        prev.multiplier === multiplier &&
+        prev.maxMultiplier === s.maxMultiplier &&
+        prev.difficultyTier === s.difficultyTier &&
+        prev.activeBalls === activeBalls &&
+        prev.isMultiball === isMultiball &&
+        prev.multiballCount === s.multiballCount &&
+        prev.bumperHits === s.bumperHits &&
+        prev.rolloversLit[0] === r0 &&
+        prev.rolloversLit[1] === r1 &&
+        prev.rolloversLit[2] === r2 &&
+        prev.dropTargetsDown[0] === d0 &&
+        prev.dropTargetsDown[1] === d1 &&
+        prev.dropTargetsDown[2] === d2 &&
+        prev.dropTargetsDown[3] === d3 &&
+        prev.ballSaveTimer === s.ballSaveTimer &&
+        prev.ballSaveArmed === s.ballSaveArmed &&
+        prev.nudgeCooldown === s.nudgeCooldown &&
+        prev.plungerCharge === s.plungerCharge &&
+        prev.waitingLaunch === waitingLaunch &&
+        prev.leftPressed === s.leftFlipperPressed &&
+        prev.rightPressed === s.rightFlipperPressed &&
+        prev.sessionCoinsAwarded === s.sessionCoinsAwarded
+      ) {
+        return prev;
+      }
+      return {
+        phase: s.phase,
+        score: s.score,
+        bestScore: s.bestScore,
+        isNewRecord,
+        ballsLeft: s.ballsLeft,
+        multiplier,
+        maxMultiplier: s.maxMultiplier,
+        difficultyTier: s.difficultyTier,
+        activeBalls,
+        isMultiball,
+        multiballCount: s.multiballCount,
+        bumperHits: s.bumperHits,
+        rolloversLit: [r0, r1, r2],
+        dropTargetsDown: [d0, d1, d2, d3],
+        ballSaveTimer: s.ballSaveTimer,
+        ballSaveArmed: s.ballSaveArmed,
+        nudgeCooldown: s.nudgeCooldown,
+        plungerCharge: s.plungerCharge,
+        waitingLaunch,
+        leftPressed: s.leftFlipperPressed,
+        rightPressed: s.rightFlipperPressed,
+        sessionCoinsAwarded: s.sessionCoinsAwarded,
+      };
     });
   }, []);
 
@@ -3682,10 +3721,14 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
 
         renderNow(now);
 
-        hudAccumulator += dt;
-        if (hudAccumulator >= 0.08) {
+        if (s.phase === 'playing') {
+          hudAccumulator += dt;
+          if (hudAccumulator >= 0.08) {
+            hudAccumulator = 0;
+            syncHud();
+          }
+        } else {
           hudAccumulator = 0;
-          syncHud();
         }
       } finally {
         inTick = false;

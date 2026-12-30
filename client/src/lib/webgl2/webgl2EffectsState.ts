@@ -116,6 +116,12 @@ function sanitizeOriginUv(originUv?: [number, number]): [number, number] {
   return [ox, oy];
 }
 
+function resolveTransitionTypeId(style: WebGL2TransitionStyle): number {
+  return Object.prototype.hasOwnProperty.call(WEBGL2_TRANSITION_TYPE_ID, style)
+    ? WEBGL2_TRANSITION_TYPE_ID[style]
+    : 0;
+}
+
 /**
  * Trigger a crisp GPU retro pixel reveal wipe (progress 1.0 -> 0.0) on a scene canvas.
  * Ideal for room-to-room dungeon doors, minimap warps, and instant restarts.
@@ -130,7 +136,7 @@ export function triggerWebGL2Reveal(
     originUv?: [number, number];
   }
 ): void {
-  if (!canvas || opts.style === 'none') return;
+  if (!canvas || !opts || resolveTransitionTypeId(opts.style) === 0) return;
   const rawDurationMs =
     typeof opts.durationMs === 'number' && Number.isFinite(opts.durationMs)
       ? opts.durationMs
@@ -160,9 +166,10 @@ export function setWebGL2ManualTransition(
   } | null
 ): void {
   if (!canvas) return;
+  const typeId = opts ? resolveTransitionTypeId(opts.style) : 0;
   if (
     !opts ||
-    opts.style === 'none' ||
+    typeId === 0 ||
     !Number.isFinite(opts.progress) ||
     opts.progress <= 0.001
   ) {
@@ -170,7 +177,7 @@ export function setWebGL2ManualTransition(
     return;
   }
   manualTransitions.set(canvas, {
-    typeId: WEBGL2_TRANSITION_TYPE_ID[opts.style],
+    typeId,
     progress: Math.max(0, Math.min(1, opts.progress)),
     origin: sanitizeOriginUv(opts.originUv),
     fillColor: hexToRgb01(opts.fillHex ?? '#050814', [0.02, 0.03, 0.08]),
@@ -285,6 +292,11 @@ export function resolveWebGL2Transition(
   const anim = revealAnims.get(canvas);
   if (!anim) return EMPTY_TRANSITION;
 
+  const typeId = resolveTransitionTypeId(anim.style);
+  if (typeId === 0) {
+    revealAnims.delete(canvas);
+    return EMPTY_TRANSITION;
+  }
   const safeNowMs = Number.isFinite(nowMs) ? nowMs : performance.now();
   const t = (safeNowMs - anim.startMs) / anim.durationMs;
   if (t >= 1) {
@@ -295,7 +307,7 @@ export function resolveWebGL2Transition(
   // Crisp ease-out reveal: progress slides cleanly from 1.0 -> 0.0
   const eased = 1 - Math.pow(1 - clamped, 2.15);
   return {
-    typeId: WEBGL2_TRANSITION_TYPE_ID[anim.style],
+    typeId,
     progress: Math.max(0, 1 - eased),
     origin: anim.origin,
     fillColor: anim.fillColor,

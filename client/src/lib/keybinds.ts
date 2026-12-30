@@ -357,7 +357,7 @@ export function normalizeMouseButton(button: number): InputCode | null {
 }
 
 export function formatInputCode(code: InputCode | null): string {
-  if (!code) return '未绑定';
+  if (typeof code !== 'string' || !code) return '未绑定';
   switch (code) {
     case 'mouse0':
       return '鼠标左键';

@@ -453,13 +453,16 @@ export function getQuestionsForChapter(
   subjectId: GaokaoSubjectId,
   chapterId: string,
 ): GaokaoQuestion[] {
-  const exact = GAOKAO_QUESTIONS_BY_SUBJECT[subjectId].filter(
-    (q) => q.chapterId === chapterId,
-  );
+  const pool = Object.prototype.hasOwnProperty.call(
+    GAOKAO_QUESTIONS_BY_SUBJECT,
+    subjectId,
+  )
+    ? GAOKAO_QUESTIONS_BY_SUBJECT[subjectId]
+    : [];
+  if (pool.length === 0) return [];
+  const exact = pool.filter((q) => q.chapterId === chapterId);
   if (exact.length > 0) return exact;
-  return [...GAOKAO_QUESTIONS_BY_SUBJECT[subjectId]].sort(
-    (a, b) => a.difficulty - b.difficulty,
-  );
+  return [...pool].sort((a, b) => a.difficulty - b.difficulty);
 }
 
 /** 首次攻克新题的即时高额收益（按难度分档，不受每日轮次上限限制） */
@@ -502,9 +505,11 @@ export function getGaokaoLevelInfo(xp: number): {
     { minXp: 13800, title: '星穹状元' },
   ];
 
+  const safeXp = typeof xp === 'number' && Number.isFinite(xp) ? Math.max(0, xp) : 0;
+
   let idx = 0;
   for (let i = LEVELS.length - 1; i >= 0; i--) {
-    if (xp >= LEVELS[i].minXp) {
+    if (safeXp >= LEVELS[i].minXp) {
       idx = i;
       break;
     }
@@ -515,12 +520,12 @@ export function getGaokaoLevelInfo(xp: number): {
   const pct =
     idx === LEVELS.length - 1
       ? 100
-      : Math.min(100, Math.round(((xp - curMin) / span) * 100));
+      : Math.max(0, Math.min(100, Math.round(((safeXp - curMin) / span) * 100)));
 
   return {
     level: idx + 1,
     title: LEVELS[idx].title,
-    currentLevelXp: xp - curMin,
+    currentLevelXp: Math.max(0, safeXp - curMin),
     nextLevelXp: span,
     pct,
   };

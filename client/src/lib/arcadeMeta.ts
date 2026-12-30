@@ -432,12 +432,13 @@ export function getArcadeHubSummary(
   allGameIds: readonly string[],
   dateStr?: string
 ): ArcadeHubSummary {
-  const state = loadArcadeMeta(allGameIds, dateStr);
+  const safeIds = Array.isArray(allGameIds) ? allGameIds : [];
+  const state = loadArcadeMeta(safeIds, dateStr);
   let playedGames = 0;
   let totalLaunches = 0;
   let totalStars = 0;
 
-  for (const id of allGameIds) {
+  for (const id of safeIds) {
     const count = Object.prototype.hasOwnProperty.call(state.playedCounts, id)
       ? state.playedCounts[id]
       : 0;
@@ -449,11 +450,11 @@ export function getArcadeHubSummary(
   }
 
   return {
-    totalGames: allGameIds.length,
+    totalGames: safeIds.length,
     playedGames,
     totalLaunches,
     totalStars,
-    maxStars: allGameIds.length * 3,
+    maxStars: safeIds.length * 3,
     playedCounts: { ...state.playedCounts },
     dailyChallenge: { ...state.dailyChallenge },
   };

@@ -96,8 +96,18 @@ export function resolveChestKind(chest: DungeonChest): ChestKind {
   return chest.kind ?? 'weapon';
 }
 
+const VALID_CHEST_RARITIES: ReadonlySet<string> = new Set([
+  'common',
+  'fine',
+  'epic',
+  'legendary',
+]);
+
 export function resolveChestRarity(chest: DungeonChest): ChestRarity {
-  if (chest.rarity) return chest.rarity;
+  if (!chest || typeof chest !== 'object') return 'common';
+  if (typeof chest.rarity === 'string' && VALID_CHEST_RARITIES.has(chest.rarity)) {
+    return chest.rarity as ChestRarity;
+  }
   if (chest.tier === 'legendary') return 'legendary';
   if (chest.tier === 'elite') return 'epic';
   if (chest.tier === 'starter') return 'fine';

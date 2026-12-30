@@ -301,9 +301,12 @@ export function drawGoldenHourRimPass(
   const prevFill = ctx.fillStyle;
   const safeNow = Number.isFinite(now) ? now : 0;
   const tSec = reducedMotion ? 0 : safeNow * 0.001;
+  const safeSeason: TownSeason = Object.prototype.hasOwnProperty.call(DUSK_RIM_PALETTES, season)
+    ? season
+    : 'spring';
 
   if (isDuskPhase(timePhase)) {
-    const pal = DUSK_RIM_PALETTES[season];
+    const pal = DUSK_RIM_PALETTES[safeSeason];
     const y0 = (h * 0.22) | 0;
     const bandH = Math.max(8, (h * 0.055) | 0);
 
@@ -377,7 +380,7 @@ export function drawGoldenHourRimPass(
     }
   } else {
     // Daylight: whisper-subtle diagonal upper-sky sun shafts
-    const shaftCol = DAY_SHAFT_COLORS[season];
+    const shaftCol = DAY_SHAFT_COLORS[safeSeason];
     const maxShaftY = (h * 0.44) | 0;
     ctx.fillStyle = shaftCol;
     for (let b = 0; b < DAY_SHAFT_DEFS.length; b++) {

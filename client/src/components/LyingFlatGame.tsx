@@ -273,6 +273,17 @@ const BUILD_MENU_ORDER: readonly BuildingKind[] = [
 ] as const;
 
 const QUICK_BUILD_KEYS = ['Q', 'E', 'R', 'F'] as const;
+const MAX_PROJECTILES = 160;
+
+function pushProjectileCapped(
+  projectiles: LyingFlatProjectile[],
+  projectile: LyingFlatProjectile
+): void {
+  if (projectiles.length >= MAX_PROJECTILES) {
+    projectiles.splice(0, projectiles.length - MAX_PROJECTILES + 1);
+  }
+  projectiles.push(projectile);
+}
 
 const OFFENSIVE_TURRET_KINDS: ReadonlySet<BuildingKind> = new Set([
   'turret',
@@ -4805,7 +4816,7 @@ export function LyingFlatGame({
                   b.recoil = 1;
                   b.fireCdMs = Math.max(0, b.fireCdMs + sp.fireCooldownMs / effHaste);
                   fired = true;
-                  sim.projectiles.push({
+                  pushProjectileCapped(sim.projectiles, {
                     id: `pr_${sim.uidSeq++}`,
                     x: bPos.x,
                     y: bPos.y,
@@ -4835,7 +4846,7 @@ export function LyingFlatGame({
                   b.recoil = 1;
                   b.fireCdMs = Math.max(0, b.fireCdMs + (sp.cooldownMs ?? 1250) / effHaste);
                   fired = true;
-                  sim.projectiles.push({
+                  pushProjectileCapped(sim.projectiles, {
                     id: `pr_${sim.uidSeq++}`,
                     x: bPos.x,
                     y: bPos.y,
@@ -4866,7 +4877,7 @@ export function LyingFlatGame({
                   b.fireCdMs = Math.max(0, b.fireCdMs + (sp.cooldownMs ?? 420) / effHaste);
                   fired = true;
                   // Instant lightning arc hit + visible projectile streak!
-                  sim.projectiles.push({
+                  pushProjectileCapped(sim.projectiles, {
                     id: `pr_${sim.uidSeq++}`,
                     x: bPos.x,
                     y: bPos.y,
@@ -4895,7 +4906,7 @@ export function LyingFlatGame({
                   b.fireCdMs = Math.max(0, b.fireCdMs + (sp.cooldownMs ?? 8000) / effHaste);
                   fired = true;
                   const pctDmg = Math.round(sim.hunter.maxHp * (sp.pctMaxHpDamage ?? 0.045));
-                  sim.projectiles.push({
+                  pushProjectileCapped(sim.projectiles, {
                     id: `pr_${sim.uidSeq++}`,
                     x: bPos.x,
                     y: bPos.y,
@@ -4924,7 +4935,7 @@ export function LyingFlatGame({
                   b.recoil = 1;
                   b.fireCdMs = Math.max(0, b.fireCdMs + (sp.cooldownMs ?? 1350) / effHaste);
                   fired = true;
-                  sim.projectiles.push({
+                  pushProjectileCapped(sim.projectiles, {
                     id: `pr_${sim.uidSeq++}`,
                     x: bPos.x,
                     y: bPos.y,
@@ -4954,7 +4965,7 @@ export function LyingFlatGame({
                   b.recoil = 0.9;
                   b.fireCdMs = Math.max(0, b.fireCdMs + (sp.cooldownMs ?? 520) / effHaste);
                   fired = true;
-                  sim.projectiles.push({
+                  pushProjectileCapped(sim.projectiles, {
                     id: `pr_${sim.uidSeq++}`,
                     x: bPos.x,
                     y: bPos.y,
@@ -4982,7 +4993,7 @@ export function LyingFlatGame({
                   b.recoil = 1;
                   b.fireCdMs = Math.max(0, b.fireCdMs + (sp.cooldownMs ?? 640) / effHaste);
                   fired = true;
-                  sim.projectiles.push({
+                  pushProjectileCapped(sim.projectiles, {
                     id: `pr_${sim.uidSeq++}`,
                     x: bPos.x,
                     y: bPos.y,
@@ -5010,7 +5021,7 @@ export function LyingFlatGame({
                   b.recoil = 1;
                   b.fireCdMs = Math.max(0, b.fireCdMs + (sp.cooldownMs ?? 2600) / effHaste);
                   fired = true;
-                  sim.projectiles.push({
+                  pushProjectileCapped(sim.projectiles, {
                     id: `pr_${sim.uidSeq++}`,
                     x: bPos.x,
                     y: bPos.y,

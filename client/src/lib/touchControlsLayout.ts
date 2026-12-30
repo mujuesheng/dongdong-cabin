@@ -256,8 +256,12 @@ const STORAGE_KEY = 'dongdong_touch_controls_layout_v1';
 const LAYOUT_CHANGE_EVENT = 'dongdong-touch-layout-changed';
 
 export function clampNumber(value: number, min: number, max: number): number {
-  if (!Number.isFinite(value)) return min;
-  return Math.max(min, Math.min(max, value));
+  const safeMin = Number.isFinite(min) ? min : 0;
+  const safeMax = Number.isFinite(max) ? max : safeMin;
+  const lo = Math.min(safeMin, safeMax);
+  const hi = Math.max(safeMin, safeMax);
+  if (!Number.isFinite(value)) return lo;
+  return Math.max(lo, Math.min(hi, value));
 }
 
 function sanitizeViewportDim(v: number, fallback: number): number {
@@ -281,8 +285,11 @@ export function resolveAccessibleControlScale(
   viewportScale: number
 ): number {
   const cleanScale = clampNumber(slotScale, TOUCH_CONTROL_SCALE_MIN, TOUCH_CONTROL_SCALE_MAX);
-  const rawCombined = cleanScale * viewportScale;
-  const minDimension = Math.max(1, Math.min(meta.baseWidth, meta.baseHeight));
+  const safeViewportScale =
+    Number.isFinite(viewportScale) && viewportScale > 0 ? viewportScale : 1;
+  const rawCombined = cleanScale * safeViewportScale;
+  const rawMinDim = Math.min(meta.baseWidth, meta.baseHeight);
+  const minDimension = Number.isFinite(rawMinDim) ? Math.max(1, rawMinDim) : 1;
   const minAccessibleScale = TOUCH_TARGET_MIN_PX / minDimension;
   return Math.max(rawCombined, minAccessibleScale);
 }

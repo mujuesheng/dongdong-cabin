@@ -1046,6 +1046,22 @@ export function FurryNeonBreakoutModal({
     lastHudSyncAt: 0,
   });
   const wakeLoopRef = useRef<(() => void) | null>(null);
+  const isCoarsePointerRef = useRef<boolean>(
+    typeof window !== 'undefined' && Boolean(window.matchMedia?.('(pointer: coarse)').matches)
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(pointer: coarse)');
+    isCoarsePointerRef.current = mq.matches;
+    const handleChange = (event: MediaQueryListEvent) => {
+      isCoarsePointerRef.current = event.matches;
+    };
+    mq.addEventListener('change', handleChange);
+    return () => {
+      mq.removeEventListener('change', handleChange);
+    };
+  }, []);
 
   useEffect(() => {
     mutedRef.current = muted;
@@ -1118,27 +1134,58 @@ export function FurryNeonBreakoutModal({
     const s = stateRef.current;
     const boss = s.bricks.find((b) => b.kind === 'boss');
     const breakable = s.bricks.filter((b) => !b.indestructible).length;
-    setHud({
-      phase: s.phase,
-      stageIndex: s.stageIndex,
-      loop: s.loop,
-      score: s.score,
-      lives: s.lives,
-      combo: s.combo,
-      maxCombo: s.maxCombo,
-      ballCount: s.balls.length,
-      bricksRemaining: breakable,
-      bossHp: boss ? boss.hp : 0,
-      bossMaxHp: boss ? boss.maxHp : 0,
-      buffs: {
-        wide: Math.max(0, s.wideTimer),
-        fire: Math.max(0, s.fireTimer),
-        laser: Math.max(0, s.laserTimer),
-        magnet: Math.max(0, s.magnetTimer),
-      },
-      lastRewardCoins: s.lastRewardCoins,
-      totalSessionCoins: s.totalSessionCoins,
-      isNewBest: s.isNewBest,
+    const ballCount = s.balls.length;
+    const bossHp = boss ? boss.hp : 0;
+    const bossMaxHp = boss ? boss.maxHp : 0;
+    const wide = Math.max(0, s.wideTimer);
+    const fire = Math.max(0, s.fireTimer);
+    const laser = Math.max(0, s.laserTimer);
+    const magnet = Math.max(0, s.magnetTimer);
+    setHud((prev) => {
+      if (
+        prev.phase === s.phase &&
+        prev.stageIndex === s.stageIndex &&
+        prev.loop === s.loop &&
+        prev.score === s.score &&
+        prev.lives === s.lives &&
+        prev.combo === s.combo &&
+        prev.maxCombo === s.maxCombo &&
+        prev.ballCount === ballCount &&
+        prev.bricksRemaining === breakable &&
+        prev.bossHp === bossHp &&
+        prev.bossMaxHp === bossMaxHp &&
+        prev.buffs.wide === wide &&
+        prev.buffs.fire === fire &&
+        prev.buffs.laser === laser &&
+        prev.buffs.magnet === magnet &&
+        prev.lastRewardCoins === s.lastRewardCoins &&
+        prev.totalSessionCoins === s.totalSessionCoins &&
+        prev.isNewBest === s.isNewBest
+      ) {
+        return prev;
+      }
+      return {
+        phase: s.phase,
+        stageIndex: s.stageIndex,
+        loop: s.loop,
+        score: s.score,
+        lives: s.lives,
+        combo: s.combo,
+        maxCombo: s.maxCombo,
+        ballCount,
+        bricksRemaining: breakable,
+        bossHp,
+        bossMaxHp,
+        buffs: {
+          wide,
+          fire,
+          laser,
+          magnet,
+        },
+        lastRewardCoins: s.lastRewardCoins,
+        totalSessionCoins: s.totalSessionCoins,
+        isNewBest: s.isNewBest,
+      };
     });
   }, []);
 
@@ -3167,7 +3214,7 @@ export function FurryNeonBreakoutModal({
         ctx.textBaseline = 'middle';
         const isTouchOrNarrow =
           typeof window !== 'undefined' &&
-          (window.innerWidth < 768 || Boolean(window.matchMedia?.('(pointer: coarse)').matches));
+          (window.innerWidth < 768 || isCoarsePointerRef.current);
         ctx.fillText(
           isTouchOrNarrow ? '轻触画面发射弹球' : '按 Space 或点击画面发射弹球',
           CANVAS_W / 2,
@@ -3200,7 +3247,7 @@ export function FurryNeonBreakoutModal({
         if (dt > 0) stepSimulation(dt);
         renderScene(now);
 
-        if (!document.hidden && now - s.lastHudSyncAt > 100) {
+        if (!document.hidden && s.phase === 'playing' && now - s.lastHudSyncAt > 100) {
           s.lastHudSyncAt = now;
           syncHudNow();
         }

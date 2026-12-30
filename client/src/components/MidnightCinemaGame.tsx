@@ -1449,12 +1449,50 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
         sessionCluesRef.current = nextClues;
       }
 
+      const hasReelSplice = completedMinigamesRef.current.includes('cinema_reel_splice');
+      const hasPrismSync = completedMinigamesRef.current.includes('cinema_prism_sync');
+      const bothDone = hasReelSplice && hasPrismSync;
+
       if (gameId === 'cinema_reel_splice') {
-        pushToast('✓ 35mm 母带拼帧完成！前往「碳弧放映机房」校准三色棱镜！', 'unlock', 3800);
-        launchCutscene(REEL_SPLICE_SUCCESS_BEATS, 'minigame_win', null);
-      } else {
+        if (bothDone) {
+          pushToast('✓ 35mm 母带拼帧完成！双机关联动就绪，「银幕后台片场」已解锁！', 'unlock', 4000);
+          const reelUnlockBeats: CinemaStoryBeat[] = [
+            ...REEL_SPLICE_SUCCESS_BEATS.slice(0, 2),
+            {
+              speakerId: 'player',
+              speakerName: '主角',
+              text: '母带拼帧与三色棱镜都已就位！听见了吗？「银幕后台片场」金色侧门现已解锁，切至【3 童话绘本】滤镜去迎接老放映员吧！',
+              actions: [{ actorId: 'player', hop: true }],
+              sfxCue: 'door',
+              suggestFilter: 'storybook',
+            },
+          ];
+          launchCutscene(reelUnlockBeats, 'minigame_win', null);
+        } else {
+          pushToast('✓ 35mm 母带拼帧完成！前往「碳弧放映机房」校准三色棱镜！', 'unlock', 3800);
+          launchCutscene(REEL_SPLICE_SUCCESS_BEATS, 'minigame_win', null);
+        }
+      } else if (bothDone) {
         pushToast('✓ 三色棱镜黄金锁相！右侧「银幕后台片场」已解锁！', 'unlock', 4000);
         launchCutscene(PRISM_SYNC_SUCCESS_BEATS, 'minigame_win', null);
+      } else {
+        pushToast(
+          '✓ 三色棱镜黄金锁相！前往「硝酸暗房剪辑室」完成 35mm 母带拼帧即可解锁后台！',
+          'unlock',
+          4000
+        );
+        const prismPartialBeats: CinemaStoryBeat[] = [
+          PRISM_SYNC_SUCCESS_BEATS[0]!,
+          {
+            speakerId: 'player',
+            speakerName: '主角',
+            text: '三色滤镜已经校准同频！但「银幕后台片场」的铜栓还没松动——还差「硝酸暗房剪辑室」里的 35mm 母带拼帧没有复原！',
+            actions: [{ actorId: 'player', facing: 'right' }],
+            sfxCue: 'click',
+            suggestFilter: 'silent_bw',
+          },
+        ];
+        launchCutscene(prismPartialBeats, 'minigame_win', null);
       }
     },
     [launchCutscene, pushToast]

@@ -73,10 +73,10 @@ import {
   loadGhostShipSave,
   recordGhostShipClear,
   recordGhostShipClue,
-  recordGhostShipMinigame,
   recordGhostShipTestimony,
   resolveGhostShipChapter,
   saveGhostShipSave,
+  trySaveGhostShipSave,
   type GhostShipClueTag,
   type GhostShipDeckDef,
   type GhostShipDeckId,
@@ -1498,7 +1498,7 @@ export function GhostShipMysteryGame({
             helmCalibrated: initialHelm,
             astrolabeAligned: initialAstrolabe,
             vaultUnlocked: upperAlreadyDone,
-          }).targetDeckId ?? 'compass_vault');
+          }).targetDeckId ?? (upperAlreadyDone ? 'compass_vault' : 'quarterdeck'));
       const spawnDeck = GHOST_SHIP_DECKS[spawnDeckId];
 
       setVisitedCabin(
@@ -1640,6 +1640,7 @@ export function GhostShipMysteryGame({
     } else {
       setSave(updated);
       setEarnedFirstClearCoins(0);
+      onCleared?.();
     }
 
     if (!mutedRef.current) soundEngine.playSecretUnlock();
@@ -1866,18 +1867,33 @@ export function GhostShipMysteryGame({
       }
 
       if (gameId === 'ghost_helm_wheel') {
+        const curSave = loadGhostShipSave();
+        const prevMinigames = curSave.completedMinigames ?? [];
+        const nextPersistedMinigames = prevMinigames.includes('ghost_helm_wheel')
+          ? prevMinigames
+          : ([...prevMinigames, 'ghost_helm_wheel'] as NonNullable<
+              GhostShipSave['completedMinigames']
+            >);
+        const nextPersistedClues = curSave.discoveredClues.includes('wheel_notch_clue')
+          ? curSave.discoveredClues
+          : [...curSave.discoveredClues, 'wheel_notch_clue'];
+        const { save: atomicSave, persisted } = trySaveGhostShipSave({
+          ...curSave,
+          completedMinigames: nextPersistedMinigames,
+          discoveredClues: nextPersistedClues,
+        });
+        setSave(persisted ? atomicSave : curSave);
+
         setHelmCalibrated(true);
         helmCalibratedRef.current = true;
         setSailMechanismOpen(true);
         sailMechanismOpenRef.current = true;
-        setSave(recordGhostShipMinigame('ghost_helm_wheel'));
 
         let nextClues = sessionCluesRef.current;
         if (!nextClues.includes('wheel_notch_clue')) {
           nextClues = [...nextClues, 'wheel_notch_clue'];
           setSessionClues(nextClues);
           sessionCluesRef.current = nextClues;
-          setSave(recordGhostShipClue('wheel_notch_clue'));
           const helmClue = GHOST_SHIP_CLUES.find((c) => c.id === 'wheel_notch_clue');
           if (helmClue) {
             backlog.pushEntry({
@@ -1903,22 +1919,43 @@ export function GhostShipMysteryGame({
           soundEngine.playSecretUnlock();
         }
         koiRef.current?.burst(0.45, 0.42, '#fbbf24', { count: 34, speed: 150 });
-        pushToast('星潮舵破雾归位！鬼雾散去，百艘幽灵舰队在暗海中现形！','unlock', 3800);
+        pushToast(
+          persisted
+            ? '星潮舵破雾归位！鬼雾散去，百艘幽灵舰队在暗海中现形！'
+            : '星潮舵破雾归位！但本地存档写入失败（存储空间不足），本步进度暂仅在当前会话生效。',
+          persisted ? 'unlock' : 'info',
+          persisted ? 3800 : 4800
+        );
         launchCutscene('helm_postgame', HELM_STORM_BREAK_BEATS, null);
         return;
       }
 
       if (gameId === 'ghost_astrolabe_dial') {
+        const curSave = loadGhostShipSave();
+        const prevMinigames = curSave.completedMinigames ?? [];
+        const nextPersistedMinigames = prevMinigames.includes('ghost_astrolabe_dial')
+          ? prevMinigames
+          : ([...prevMinigames, 'ghost_astrolabe_dial'] as NonNullable<
+              GhostShipSave['completedMinigames']
+            >);
+        const nextPersistedClues = curSave.discoveredClues.includes('star_chart_pin')
+          ? curSave.discoveredClues
+          : [...curSave.discoveredClues, 'star_chart_pin'];
+        const { save: atomicSave, persisted } = trySaveGhostShipSave({
+          ...curSave,
+          completedMinigames: nextPersistedMinigames,
+          discoveredClues: nextPersistedClues,
+        });
+        setSave(persisted ? atomicSave : curSave);
+
         setAstrolabeAligned(true);
         astrolabeAlignedRef.current = true;
-        setSave(recordGhostShipMinigame('ghost_astrolabe_dial'));
 
         let nextClues = sessionCluesRef.current;
         if (!nextClues.includes('star_chart_pin')) {
           nextClues = [...nextClues, 'star_chart_pin'];
           setSessionClues(nextClues);
           sessionCluesRef.current = nextClues;
-          setSave(recordGhostShipClue('star_chart_pin'));
           const starClue = GHOST_SHIP_CLUES.find((c) => c.id === 'star_chart_pin');
           if (starClue) {
             backlog.pushEntry({
@@ -1946,7 +1983,13 @@ export function GhostShipMysteryGame({
           soundEngine.playSecretUnlock();
         }
         koiRef.current?.burst(0.46, 0.42, '#fbbf24', { count: 34, speed: 150 });
-        pushToast('血蚀星盘三环归位天顶！底舱血盐暗码已破解！','unlock', 3800);
+        pushToast(
+          persisted
+            ? '血蚀星盘三环归位天顶！底舱血盐暗码已破解！'
+            : '血蚀星盘三环归位天顶！但本地存档写入失败（存储空间不足），本步进度暂仅在当前会话生效。',
+          persisted ? 'unlock' : 'info',
+          persisted ? 3800 : 4800
+        );
         launchCutscene('astrolabe_postgame', ASTROLABE_ALIGNED_BEATS, null);
       }
     },

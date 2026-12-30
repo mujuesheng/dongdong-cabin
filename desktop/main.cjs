@@ -53,10 +53,26 @@ if (!gotSingleInstanceLock) {
 // ---------------------------------------------------------------------------
 
 const DEFAULT_STEAM_APP_ID = 480; // Spacewar dev AppID
-const resolvedAppId = (() => {
-  const parsed = Number.parseInt(String(process.env.STEAM_APP_ID || ''), 10);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_STEAM_APP_ID;
-})();
+
+function parseExplicitSteamAppId() {
+  const candidates = [
+    process.env.STEAM_APP_ID,
+    process.env.SteamAppId,
+    process.env.SteamGameId,
+  ];
+  for (const raw of candidates) {
+    const trimmed = String(raw || '').trim();
+    if (!/^\d+$/.test(trimmed)) continue;
+    const parsed = Number.parseInt(trimmed, 10);
+    if (Number.isSafeInteger(parsed) && parsed > 0) {
+      return parsed;
+    }
+  }
+  return null;
+}
+
+const explicitSteamAppId = parseExplicitSteamAppId();
+let resolvedAppId = explicitSteamAppId ?? (app.isPackaged ? 0 : DEFAULT_STEAM_APP_ID);
 
 let steamClient = null;
 let steamConnected = false;
@@ -69,8 +85,26 @@ function initSteamworks() {
   try {
     // Optional native dependency — app runs cleanly even if not installed or Steam is closed
     const steamworks = require('steamworks.js');
-    steamClient = steamworks.init(resolvedAppId);
+    if (explicitSteamAppId !== null) {
+      steamClient = steamworks.init(explicitSteamAppId);
+    } else if (app.isPackaged) {
+      // In packaged SteamPipe builds without an explicit env override, let Steamworks
+      // resolve the AppID from Steam's launch context or steam_appid.txt instead of 480.
+      steamClient = steamworks.init();
+    } else {
+      steamClient = steamworks.init(DEFAULT_STEAM_APP_ID);
+    }
     steamConnected = Boolean(steamClient);
+    if (steamConnected && steamClient.utils && typeof steamClient.utils.getAppId === 'function') {
+      try {
+        const liveAppId = steamClient.utils.getAppId();
+        if (typeof liveAppId === 'number' && Number.isFinite(liveAppId) && Number.isInteger(liveAppId) && liveAppId > 0) {
+          resolvedAppId = liveAppId;
+        }
+      } catch {
+        // Ignore utils.getAppId errors in mock/dev environments
+      }
+    }
     if (steamConnected && typeof steamworks.electronEnableSteamOverlay === 'function') {
       try {
         steamworks.electronEnableSteamOverlay();
@@ -855,18 +889,32 @@ function parseSingleByteRange(rangeHeader, fileSize) {
 }
 
 function registerAppProtocolHandler() {
-  const distSteamDir = resolveDistSteamDir();
-  const realDistSteamDir = (() => {
-    try {
-      return fs.realpathSync(distSteamDir);
-    } catch {
-      return distSteamDir;
+  let distSteamDir = resolveDistSteamDir();
+  let realDistSteamDir = '';
+  let realDistSteamDirConfirmed = false;
+  const ensureRealDistSteamDir = () => {
+    if (realDistSteamDirConfirmed) {
+      return realDistSteamDir;
     }
-  })();
+    distSteamDir = resolveDistSteamDir();
+    try {
+      realDistSteamDir = fs.realpathSync(distSteamDir);
+      realDistSteamDirConfirmed = true;
+      return realDistSteamDir;
+    } catch {
+      return '';
+    }
+  };
   const norm = (p) => (process.platform === 'win32' ? p.toLowerCase() : p);
   const nosniffHeaders = { 'X-Content-Type-Options': 'nosniff' };
 
   protocol.handle(APP_PROTOCOL_SCHEME, async (request) => {
+    let isDocumentRequest = request.destination === 'document';
+    const failRequest = (status, body) =>
+      isDocumentRequest
+        ? Response.error()
+        : new Response(body, { status, headers: nosniffHeaders });
+
     try {
       const method = (request.method || 'GET').toUpperCase();
       if (method !== 'GET' && method !== 'HEAD') {
@@ -878,45 +926,50 @@ function registerAppProtocolHandler() {
 
       const parsed = new URL(request.url);
       if (!isAppOriginUrl(parsed)) {
-        return new Response('Forbidden', { status: 403, headers: nosniffHeaders });
+        return failRequest(403, 'Forbidden');
       }
 
       let decodedPath;
       try {
         decodedPath = decodeURIComponent(parsed.pathname);
       } catch {
-        return new Response('Forbidden', { status: 403, headers: nosniffHeaders });
+        return failRequest(403, 'Forbidden');
       }
 
       if (decodedPath.includes('\0') || decodedPath.includes('\\') || decodedPath.includes(':')) {
-        return new Response('Forbidden', { status: 403, headers: nosniffHeaders });
+        return failRequest(403, 'Forbidden');
       }
 
       let relPath = decodedPath.replace(/^\/+/, '');
       if (!relPath) {
         relPath = 'index.html';
       }
+      if (relPath === 'index.html') {
+        isDocumentRequest = true;
+      }
 
+      const currentRealDistDir = ensureRealDistSteamDir();
       const resolved = path.resolve(distSteamDir, relPath);
       const relFromDist = path.relative(norm(distSteamDir), norm(resolved));
       if (isPathOutsideBase(relFromDist)) {
-        return new Response('Forbidden', { status: 403, headers: nosniffHeaders });
+        return failRequest(403, 'Forbidden');
       }
 
-      if (!fs.existsSync(resolved)) {
-        return new Response('Not Found', { status: 404, headers: nosniffHeaders });
+      if (!currentRealDistDir || !fs.existsSync(resolved)) {
+        return failRequest(404, 'Not Found');
       }
 
       const realResolved = fs.realpathSync(resolved);
-      const realRel = path.relative(norm(realDistSteamDir), norm(realResolved));
+      const realRel = path.relative(norm(currentRealDistDir), norm(realResolved));
       if (isPathOutsideBase(realRel)) {
-        return new Response('Forbidden', { status: 403, headers: nosniffHeaders });
+        return failRequest(403, 'Forbidden');
       }
 
       const stat = await fs.promises.stat(realResolved);
       if (!stat.isFile()) {
-        return new Response('Not Found', { status: 404, headers: nosniffHeaders });
+        return failRequest(404, 'Not Found');
       }
+      await fs.promises.access(realResolved, fs.constants.R_OK);
 
       const ext = path.extname(realResolved).toLowerCase();
       const contentType = CONTENT_TYPES[ext] || 'application/octet-stream';
@@ -970,7 +1023,7 @@ function registerAppProtocolHandler() {
         headers,
       });
     } catch {
-      return new Response('Not Found', { status: 404, headers: nosniffHeaders });
+      return failRequest(404, 'Not Found');
     }
   });
 }

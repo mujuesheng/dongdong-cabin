@@ -221,13 +221,16 @@ export function trySaveMapleParadeSave(next: MapleParadeSave): {
   save: MapleParadeSave;
   persisted: boolean;
 } {
+  const src =
+    next && typeof next === 'object' && !Array.isArray(next)
+      ? next
+      : DEFAULT_MAPLE_PARADE_SAVE;
   const sanitized: MapleParadeSave = {
-    ...next,
-    cleared: next.cleared === true,
-    rewardClaimed: next.rewardClaimed === true,
-    discoveredRules: sanitizeMapleRules(next.discoveredRules),
-    collectedNotes: sanitizeMapleNotes(next.collectedNotes),
-    clearCount: sanitizeMapleClearCount(next.clearCount),
+    cleared: hasOwnTrue(src, 'cleared'),
+    rewardClaimed: hasOwnTrue(src, 'rewardClaimed'),
+    discoveredRules: sanitizeMapleRules(src.discoveredRules),
+    collectedNotes: sanitizeMapleNotes(src.collectedNotes),
+    clearCount: sanitizeMapleClearCount(src.clearCount),
   };
   try {
     localStorage.setItem(MAPLE_PARADE_SAVE_KEY, JSON.stringify(sanitized));

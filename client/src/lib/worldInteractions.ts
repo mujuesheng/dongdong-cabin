@@ -1030,7 +1030,7 @@ export class WorldInteractionVfxManager {
       ctx.save();
       ctx.globalAlpha = alpha;
       ctx.font = 'bold 6.2px "Microsoft YaHei", "PingFang SC", sans-serif';
-      const tw = Math.ceil(ctx.measureText(pl.text).width);
+      const tw = measureInteractionPillTextWidth(ctx, pl.text);
       const pw = tw + 8;
       const ph = 11;
       const px0 = Math.max(6, Math.min(634 - pw, Math.round(pl.x - pw / 2)));
@@ -1047,6 +1047,22 @@ export class WorldInteractionVfxManager {
       ctx.restore();
     }
   }
+}
+
+const INTERACTION_PILL_WIDTH_CACHE = new Map<string, number>();
+const INTERACTION_PILL_WIDTH_CACHE_MAX = 256;
+
+function measureInteractionPillTextWidth(ctx: CanvasRenderingContext2D, text: string): number {
+  const key = `${ctx.font}|${text}`;
+  const cached = INTERACTION_PILL_WIDTH_CACHE.get(key);
+  if (cached !== undefined) return cached;
+  const width = Math.ceil(ctx.measureText(text).width);
+  if (INTERACTION_PILL_WIDTH_CACHE.size >= INTERACTION_PILL_WIDTH_CACHE_MAX) {
+    const oldestKey = INTERACTION_PILL_WIDTH_CACHE.keys().next().value;
+    if (oldestKey !== undefined) INTERACTION_PILL_WIDTH_CACHE.delete(oldestKey);
+  }
+  INTERACTION_PILL_WIDTH_CACHE.set(key, width);
+  return width;
 }
 
 /**

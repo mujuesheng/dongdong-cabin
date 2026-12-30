@@ -673,7 +673,9 @@ export function getOutdoorPetCollision(
       };
     }
   }
-  return OUTDOOR_COLLISIONS[zone];
+  return Object.prototype.hasOwnProperty.call(OUTDOOR_COLLISIONS, zone)
+    ? OUTDOOR_COLLISIONS[zone]
+    : OUTDOOR_COLLISIONS.yard;
 }
 
 /**

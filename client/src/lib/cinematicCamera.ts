@@ -62,6 +62,7 @@ export interface CinematicCameraState {
 }
 
 function clamp01(v: number): number {
+  if (!Number.isFinite(v)) return 0;
   return v < 0 ? 0 : v > 1 ? 1 : v;
 }
 
@@ -114,13 +115,27 @@ export function triggerCinematicShot(
   cfg: CinematicShotConfig
 ): void {
   const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  const focusX = Number.isFinite(cfg.focusX) ? cfg.focusX : 320;
+  const focusY = Number.isFinite(cfg.focusY) ? cfg.focusY : 180;
+  const durationSec =
+    typeof cfg.durationSec === 'number' && Number.isFinite(cfg.durationSec)
+      ? cfg.durationSec
+      : 2.6;
+  const zoom =
+    typeof cfg.zoom === 'number' && Number.isFinite(cfg.zoom) ? cfg.zoom : 1.62;
+  const shakeAmp =
+    typeof cfg.shakeAmp === 'number' && Number.isFinite(cfg.shakeAmp)
+      ? cfg.shakeAmp
+      : 2.8;
   const key =
-    cfg.shotKey ?? `${Math.round(cfg.focusX / 24)}_${Math.round(cfg.focusY / 24)}_${cfg.caption ?? ''}`;
+    cfg.shotKey ?? `${Math.round(focusX / 24)}_${Math.round(focusY / 24)}_${cfg.caption ?? ''}`;
 
   // Prevent repeated/stuttering re-zooms when player clicks the same mechanism twice or rapid-clicks dialogue!
   if (!cfg.force) {
+    const curFocusX = Number.isFinite(cam.focusX) ? cam.focusX : 320;
+    const curFocusY = Number.isFinite(cam.focusY) ? cam.focusY : 180;
     const sameSpot =
-      Math.hypot(cam.focusX - cfg.focusX, cam.focusY - cfg.focusY) < 44 ||
+      Math.hypot(curFocusX - focusX, curFocusY - focusY) < 44 ||
       (key.length > 0 && key === cam.lastShotKey);
     if (cam.active && (sameSpot || cam.elapsed < cam.duration * 0.65)) {
       return;
@@ -131,15 +146,15 @@ export function triggerCinematicShot(
   }
 
   // Smoothly inherit current zoom/letterbox if already mid-transition (zero jarring snap back to 1.0!)
-  cam.startZoom = cam.active ? cam.currentZoom : 1;
-  cam.startLetterbox = cam.active ? cam.letterbox : 0;
+  cam.startZoom = cam.active && Number.isFinite(cam.currentZoom) ? cam.currentZoom : 1;
+  cam.startLetterbox = cam.active && Number.isFinite(cam.letterbox) ? clamp01(cam.letterbox) : 0;
   cam.active = true;
   cam.elapsed = 0;
-  cam.duration = Math.max(1.4, cfg.durationSec ?? 2.6);
-  cam.focusX = cfg.focusX;
-  cam.focusY = cfg.focusY;
-  cam.targetZoom = Math.min(2.0, Math.max(1.2, cfg.zoom ?? 1.62));
-  cam.shakeAmp = Math.max(0, cfg.shakeAmp ?? 2.8);
+  cam.duration = Math.max(1.4, durationSec);
+  cam.focusX = focusX;
+  cam.focusY = focusY;
+  cam.targetZoom = Math.min(2.0, Math.max(1.2, zoom));
+  cam.shakeAmp = Math.max(0, shakeAmp);
   cam.caption = cfg.caption ?? '';
   cam.accentHex = cfg.accentHex ?? '#fbbf24';
   cam.rimTint = cfg.rimTint ?? '#0f172a';
@@ -160,21 +175,32 @@ export function stepCinematicCamera(cam: CinematicCameraState, dt: number): void
   }
 
   // Strict dt clamp (<= 45ms) so tab-switches or GC spikes NEVER cut an animation short halfway!
-  cam.elapsed += Math.min(0.045, Math.max(0, dt));
-  const u = clamp01(cam.elapsed / cam.duration);
+  const safeDuration = Number.isFinite(cam.duration) && cam.duration > 0 ? cam.duration : 2.5;
+  cam.duration = safeDuration;
+  const safeElapsed = Number.isFinite(cam.elapsed) && cam.elapsed >= 0 ? cam.elapsed : 0;
+  const safeDt = Number.isFinite(dt) ? Math.min(0.045, Math.max(0, dt)) : 0;
+  cam.elapsed = safeElapsed + safeDt;
+  const u = clamp01(cam.elapsed / safeDuration);
   cam.progress = u;
+
+  const startZoom = Number.isFinite(cam.startZoom) ? cam.startZoom : 1;
+  const targetZoom = Number.isFinite(cam.targetZoom)
+    ? Math.min(2.0, Math.max(1.2, cam.targetZoom))
+    : 1.6;
+  const startLetterbox = clamp01(cam.startLetterbox);
+  const shakeAmp = Number.isFinite(cam.shakeAmp) ? Math.max(0, cam.shakeAmp) : 0;
 
   // Envelope: 0..0.22 smooth zoom-in from startZoom, 0.22..0.78 hold close-up, 0.78..1.0 smooth zoom-out to 1.0
   if (u < 0.22) {
     const e = easeInOutCubic(u / 0.22);
-    cam.currentZoom = cam.startZoom + (cam.targetZoom - cam.startZoom) * e;
-    cam.letterbox = cam.startLetterbox + (1 - cam.startLetterbox) * e;
+    cam.currentZoom = startZoom + (targetZoom - startZoom) * e;
+    cam.letterbox = startLetterbox + (1 - startLetterbox) * e;
   } else if (u > 0.78) {
     const e = 1 - easeInOutCubic((u - 0.78) / 0.22);
-    cam.currentZoom = 1 + (cam.targetZoom - 1) * e;
+    cam.currentZoom = 1 + (targetZoom - 1) * e;
     cam.letterbox = e;
   } else {
-    cam.currentZoom = cam.targetZoom;
+    cam.currentZoom = targetZoom;
     cam.letterbox = 1;
   }
 
@@ -184,12 +210,12 @@ export function stepCinematicCamera(cam: CinematicCameraState, dt: number): void
     const local = (u - 0.1) / 0.68;
     shakeEnv = Math.sin(local * Math.PI) * (0.65 + 0.35 * Math.cos(local * Math.PI * 5));
   }
-  const amp = cam.shakeAmp * shakeEnv;
+  const amp = shakeAmp * shakeEnv;
   const t = cam.elapsed;
   cam.shakeX = Math.sin(t * 43.7 + cam.seed) * amp + Math.cos(t * 29.1) * amp * 0.45;
   cam.shakeY = Math.cos(t * 51.3 + cam.seed * 0.7) * amp * 0.85;
 
-  if (cam.elapsed >= cam.duration) {
+  if (cam.elapsed >= safeDuration) {
     cam.active = false;
     cam.startZoom = 1;
     cam.startLetterbox = 0;
@@ -334,7 +360,12 @@ export function approachMechanismProgress(
   speed = 0.55
 ): number {
   const target = targetOpen ? 1 : 0;
-  if (Math.abs(current - target) < 0.002) return target;
-  const step = Math.min(0.08, Math.max(0, dt)) * speed;
-  return current < target ? Math.min(target, current + step) : Math.max(target, current - step);
+  const safeCurrent = clamp01(current);
+  if (Math.abs(safeCurrent - target) < 0.002) return target;
+  const safeDt = Number.isFinite(dt) ? Math.min(0.08, Math.max(0, dt)) : 0;
+  const safeSpeed = Number.isFinite(speed) ? Math.max(0, speed) : 0.55;
+  const step = safeDt * safeSpeed;
+  return safeCurrent < target
+    ? Math.min(target, safeCurrent + step)
+    : Math.max(target, safeCurrent - step);
 }

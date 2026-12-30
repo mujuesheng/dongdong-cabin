@@ -1290,6 +1290,7 @@ export function MidnightZooGame({
     } else {
       setSave(updated);
       setEarnedFirstClearCoins(0);
+      onCleared?.();
     }
 
     if (!mutedRef.current) soundEngine.playSecretUnlock();

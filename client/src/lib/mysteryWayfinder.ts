@@ -44,7 +44,7 @@ export function computeLinearDoorDirection(
   targetId: string | null | undefined,
   vertical = false
 ): WayfinderDoorSide | null {
-  if (!targetId || currentId === targetId) return null;
+  if (!Array.isArray(orderedIds) || !targetId || currentId === targetId) return null;
   const curIdx = orderedIds.indexOf(currentId);
   const tgtIdx = orderedIds.indexOf(targetId);
   if (curIdx < 0 || tgtIdx < 0 || curIdx === tgtIdx) return null;
@@ -107,7 +107,7 @@ export function renderCanvasWayfinder(
     strongPulse?: boolean;
   }
 ): void {
-  if (!opts.enabled) return;
+  if (!opts || !opts.enabled) return;
   if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) return;
   if (
     ctx.canvas &&
@@ -128,14 +128,15 @@ export function renderCanvasWayfinder(
     // 1. Cross-Room Doorway Signpost Arrow (slim vertical edge plaque for left/right doors so it NEVER covers room hotspots!)
     if (opts.doorTarget) {
       const { side, targetRoomName } = opts.doorTarget;
+      const safeRoomName = typeof targetRoomName === 'string' ? targetRoomName : '';
       const arrowChar =
         side === 'left' ? '◄' : side === 'right' ? '►' : side === 'up' ? '▲' : '▼';
 
       if (side === 'left' || side === 'right') {
         // Condense "下一节·02餐车" -> "02餐车" for ultra-clean vertical typography hugged tight to the outer door frame
-        const rawShort = targetRoomName.includes('·')
-          ? (targetRoomName.split('·').pop() ?? targetRoomName)
-          : targetRoomName;
+        const rawShort = safeRoomName.includes('·')
+          ? (safeRoomName.split('·').pop() ?? safeRoomName)
+          : safeRoomName;
         const cleanName = rawShort.replace(/^[^\u4e00-\u9fffA-Za-z0-9]+/, '').trim() || '下一区';
         // Group ASCII digits/letters into compact 2-char lines (e.g. "02") and put CJK chars 1 per line
         const tokens: string[] = [];
@@ -189,8 +190,8 @@ export function renderCanvasWayfinder(
       } else {
         const labelText =
           side === 'up'
-            ? `${arrowChar} 上楼·${targetRoomName}`
-            : `${arrowChar} 下楼·${targetRoomName}`;
+            ? `${arrowChar} 上楼·${safeRoomName}`
+            : `${arrowChar} 下楼·${safeRoomName}`;
         ctx.font = 'bold 10px "Microsoft YaHei", monospace';
         const textW = Math.ceil(ctx.measureText(labelText).width);
         const pillW = Math.min(168, textW + 16);

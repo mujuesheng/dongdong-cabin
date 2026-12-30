@@ -7,6 +7,15 @@ import { worldBgmEngine } from './worldBgm';
 
 const EXIT_DOUBLE_PRESS_WINDOW_MS = 2000;
 const TOAST_ELEMENT_ID = 'dd-android-back-toast';
+const ANDROID_SYNTHETIC_BACK_PROP = '__furryAndroidBack' as const;
+
+type AndroidBackKeyboardEvent = KeyboardEvent & {
+  [ANDROID_SYNTHETIC_BACK_PROP]?: boolean;
+};
+
+export function isAndroidSyntheticBackEscape(event: KeyboardEvent): boolean {
+  return Boolean((event as AndroidBackKeyboardEvent)[ANDROID_SYNTHETIC_BACK_PROP]);
+}
 const NON_TEXT_INPUT_TYPES = new Set([
   'checkbox',
   'radio',
@@ -115,7 +124,8 @@ function dispatchEscapeToCloseModal(): boolean {
     which: 27,
     bubbles: true,
     cancelable: true,
-  });
+  }) as AndroidBackKeyboardEvent;
+  ev[ANDROID_SYNTHETIC_BACK_PROP] = true;
 
   const notCanceled = target.dispatchEvent(ev);
   return !notCanceled || ev.defaultPrevented;

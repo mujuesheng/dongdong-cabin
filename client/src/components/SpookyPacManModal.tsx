@@ -697,6 +697,8 @@ interface GameWorld {
   eatenBfsDist: Int16Array;
   // Items (0=none, 1=pellet, 2=powerOrb)
   itemGrid: Uint8Array;
+  // Active uncollected Power Orb coordinates (avoids per-frame ROWS*COLS scan)
+  powerOrbs: Array<{ col: number; row: number }>;
   endedAtPerfMs: number;
   player: PlayerEntity;
   ghosts: GhostEntity[];
@@ -1017,6 +1019,7 @@ function buildStageWorld(
   const eatenBfsDist = PRECOMPUTED_EATEN_BFS[`${layoutKey}_${config.warpOpen ? 1 : 0}`];
   const wallGrid = new Uint8Array(COLS * ROWS);
   const itemGrid = new Uint8Array(COLS * ROWS);
+  const powerOrbs: Array<{ col: number; row: number }> = [];
 
   let playerStartCol = 10;
   let playerStartRow = 11;
@@ -1046,6 +1049,7 @@ function buildStageWorld(
       } else if (ch === 'o') {
         wallGrid[idx] = 0;
         itemGrid[idx] = 2;
+        powerOrbs.push({ col: c, row: r });
         totalPellets++;
       } else {
         wallGrid[idx] = 0;
@@ -1085,6 +1089,7 @@ function buildStageWorld(
     wallGrid,
     eatenBfsDist,
     itemGrid,
+    powerOrbs,
     endedAtPerfMs: 0,
     player: {
       x: playerStartCol * TILE + TILE / 2,
@@ -1155,6 +1160,80 @@ function isTileWalkableForGhost(
 // Particle & Popup Spawners
 // ---------------------------------------------------------------------------
 
+const MAX_PACMAN_PARTICLES = 140;
+const MAX_PACMAN_POPUPS = 20;
+
+function pushPacmanParticle(particles: Particle[], particle: Particle): void {
+  if (particles.length >= MAX_PACMAN_PARTICLES) {
+    particles.splice(0, particles.length - MAX_PACMAN_PARTICLES + 1);
+  }
+  particles.push(particle);
+}
+
+function pushPacmanPopup(popups: FloatingPopup[], popup: FloatingPopup): void {
+  if (popups.length >= MAX_PACMAN_POPUPS) {
+    popups.splice(0, popups.length - MAX_PACMAN_POPUPS + 1);
+  }
+  popups.push(popup);
+}
+
+interface PacmanLightSprites {
+  lantern: HTMLCanvasElement;
+  orbCutout: HTMLCanvasElement;
+  beamCutout: HTMLCanvasElement;
+  volBeam: HTMLCanvasElement;
+}
+
+let cachedPacmanLightSprites: PacmanLightSprites | null = null;
+
+function createUnitRadialSprite(
+  size: number,
+  innerRadius: number,
+  stops: ReadonlyArray<readonly [number, string]>
+): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
+  const off = document.createElement('canvas');
+  off.width = size;
+  off.height = size;
+  const sctx = off.getContext('2d');
+  if (!sctx) return null;
+  const half = size / 2;
+  const grad = sctx.createRadialGradient(half, half, innerRadius, half, half, half);
+  for (let i = 0; i < stops.length; i++) {
+    grad.addColorStop(stops[i][0], stops[i][1]);
+  }
+  sctx.fillStyle = grad;
+  sctx.fillRect(0, 0, size, size);
+  return off;
+}
+
+function getPacmanLightSprites(): PacmanLightSprites | null {
+  if (cachedPacmanLightSprites) return cachedPacmanLightSprites;
+  const lantern = createUnitRadialSprite(64, 3, [
+    [0, 'rgba(0,0,0,0.96)'],
+    [0.55, 'rgba(0,0,0,0.68)'],
+    [1, 'rgba(0,0,0,0)'],
+  ]);
+  const orbCutout = createUnitRadialSprite(64, 2, [
+    [0, 'rgba(0,0,0,0.72)'],
+    [1, 'rgba(0,0,0,0)'],
+  ]);
+  const beamCutout = createUnitRadialSprite(128, 4, [
+    [0, 'rgba(0,0,0,1)'],
+    [0.62, 'rgba(0,0,0,0.92)'],
+    [0.88, 'rgba(0,0,0,0.42)'],
+    [1, 'rgba(0,0,0,0)'],
+  ]);
+  const volBeam = createUnitRadialSprite(128, 3, [
+    [0, 'rgba(255,244,196,1)'],
+    [0.55, 'rgba(254,215,128,0.45)'],
+    [1, 'rgba(254,215,128,0)'],
+  ]);
+  if (!lantern || !orbCutout || !beamCutout || !volBeam) return null;
+  cachedPacmanLightSprites = { lantern, orbCutout, beamCutout, volBeam };
+  return cachedPacmanLightSprites;
+}
+
 function spawnBurst(
   world: GameWorld,
   x: number,
@@ -1170,7 +1249,7 @@ function spawnBurst(
     const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.45;
     const spd = speedMin + Math.random() * (speedMax - speedMin);
     const maxLife = 0.32 + Math.random() * 0.36;
-    world.particles.push({
+    pushPacmanParticle(world.particles, {
       x,
       y,
       vx: Math.cos(ang) * spd,
@@ -1191,7 +1270,7 @@ function spawnPopup(
   color: string,
   scale = 1
 ) {
-  world.popups.push({
+  pushPacmanPopup(world.popups, {
     x,
     y,
     text,
@@ -2018,7 +2097,7 @@ export function SpookyPacManModal({
               );
             }
           } else {
-            w.particles.push({
+            pushPacmanParticle(w.particles, {
               x: p.x - DIR_VEC[p.dir].dx * 8 + (Math.random() - 0.5) * 4,
               y: p.y - DIR_VEC[p.dir].dy * 8 + 8,
               vx: -DIR_VEC[p.dir].dx * 14 + (Math.random() - 0.5) * 10,
@@ -2054,6 +2133,13 @@ export function SpookyPacManModal({
             spawnBurst(w, cx, cy, ['#fde68a', '#fbbf24', '#ffffff'], 4, 25, 70, 1.8, 2.8);
             emitKoiTrail(w.koiParticles, cx, cy, '#fde68a', 'starGlint', 3.2);
           } else {
+            // Prune collected orb from cached powerOrbs list
+            for (let oi = w.powerOrbs.length - 1; oi >= 0; oi--) {
+              if (w.powerOrbs[oi].col === eatCol && w.powerOrbs[oi].row === eatRow) {
+                w.powerOrbs.splice(oi, 1);
+                break;
+              }
+            }
             // Power Orb! Flood the maze with golden radiance for 7 seconds!
             w.score += 50;
             w.powerTimer = POWER_DURATION;
@@ -2750,6 +2836,8 @@ export function SpookyPacManModal({
         castRayDDA(px, py, angle, effectiveLanternRange, w.wallGrid, w.lanternPoly[i]);
       }
 
+      const lightSprites = getPacmanLightSprites();
+
       // 6. Compose Offscreen Dynamic Shadow Mask
       if (lightCtx && lightCanvas && lightCanvas.width > 0 && lightCanvas.height > 0) {
         lightCtx.clearRect(0, 0, CANVAS_W, CANVAS_H);
@@ -2771,20 +2859,8 @@ export function SpookyPacManModal({
         const screenPx = OFFSET_X + px;
         const screenPy = OFFSET_Y + py;
 
-        // 6a. Personal 360° Lantern Polygon
-        const lanternGrad = lightCtx.createRadialGradient(
-          screenPx,
-          screenPy,
-          8,
-          screenPx,
-          screenPy,
-          effectiveLanternRange
-        );
-        lanternGrad.addColorStop(0, 'rgba(0,0,0,0.96)');
-        lanternGrad.addColorStop(0.55, 'rgba(0,0,0,0.68)');
-        lanternGrad.addColorStop(1, 'rgba(0,0,0,0)');
-
-        lightCtx.fillStyle = lanternGrad;
+        // 6a. Personal 360° Lantern Polygon (pre-baked unit radial sprite)
+        lightCtx.save();
         lightCtx.beginPath();
         for (let i = 0; i < LANTERN_RAYS; i++) {
           const rx = OFFSET_X + w.lanternPoly[i].x;
@@ -2793,44 +2869,56 @@ export function SpookyPacManModal({
           else lightCtx.lineTo(rx, ry);
         }
         lightCtx.closePath();
-        lightCtx.fill();
+        if (lightSprites && lightSprites.lantern.width > 0 && lightSprites.lantern.height > 0) {
+          lightCtx.clip();
+          lightCtx.drawImage(
+            lightSprites.lantern,
+            screenPx - effectiveLanternRange,
+            screenPy - effectiveLanternRange,
+            effectiveLanternRange * 2,
+            effectiveLanternRange * 2
+          );
+        } else {
+          lightCtx.fillStyle = 'rgba(0,0,0,0.85)';
+          lightCtx.fill();
+        }
+        lightCtx.restore();
 
-        // 6b. Directional Flashlight Cone Polygon
-        const beamGrad = lightCtx.createRadialGradient(
-          screenPx,
-          screenPy,
-          10,
-          screenPx,
-          screenPy,
-          effectiveBeamRange
-        );
-        const coreStrength = Math.min(1, 0.99 * w.flickerLevel + 0.12);
-        beamGrad.addColorStop(0, `rgba(0,0,0,${coreStrength.toFixed(2)})`);
-        beamGrad.addColorStop(0.62, `rgba(0,0,0,${(0.92 * w.flickerLevel).toFixed(2)})`);
-        beamGrad.addColorStop(0.88, `rgba(0,0,0,${(0.42 * w.flickerLevel).toFixed(2)})`);
-        beamGrad.addColorStop(1, 'rgba(0,0,0,0)');
-
-        lightCtx.fillStyle = beamGrad;
+        // 6b. Directional Flashlight Cone Polygon (pre-baked unit radial sprite)
+        lightCtx.save();
         lightCtx.beginPath();
         lightCtx.moveTo(screenPx, screenPy);
         for (let i = 0; i < CONE_RAYS; i++) {
           lightCtx.lineTo(OFFSET_X + w.conePoly[i].x, OFFSET_Y + w.conePoly[i].y);
         }
         lightCtx.closePath();
-        lightCtx.fill();
+        if (lightSprites && lightSprites.beamCutout.width > 0 && lightSprites.beamCutout.height > 0) {
+          lightCtx.clip();
+          lightCtx.globalAlpha = Math.min(1, Math.max(0.12, w.flickerLevel));
+          lightCtx.drawImage(
+            lightSprites.beamCutout,
+            screenPx - effectiveBeamRange,
+            screenPy - effectiveBeamRange,
+            effectiveBeamRange * 2,
+            effectiveBeamRange * 2
+          );
+        } else {
+          lightCtx.fillStyle = `rgba(0,0,0,${Math.min(1, 0.92 * w.flickerLevel).toFixed(2)})`;
+          lightCtx.fill();
+        }
+        lightCtx.restore();
 
-        // 6c. Subtle distant glimmer cutouts for uncollected Power Orbs
-        for (let r = 0; r < ROWS; r++) {
-          for (let c = 0; c < COLS; c++) {
-            if (w.itemGrid[r * COLS + c] !== 2) continue;
-            const ox = OFFSET_X + c * TILE + TILE / 2;
-            const oy = OFFSET_Y + r * TILE + TILE / 2;
-            const orbGrad = lightCtx.createRadialGradient(ox, oy, 2, ox, oy, 30);
-            orbGrad.addColorStop(0, 'rgba(0,0,0,0.72)');
-            orbGrad.addColorStop(1, 'rgba(0,0,0,0)');
-            lightCtx.fillStyle = orbGrad;
+        // 6c. Subtle distant glimmer cutouts for remaining Power Orbs (cached list + pre-baked sprite)
+        for (let i = 0; i < w.powerOrbs.length; i++) {
+          const orb = w.powerOrbs[i];
+          const ox = OFFSET_X + orb.col * TILE + TILE / 2;
+          const oy = OFFSET_Y + orb.row * TILE + TILE / 2;
+          if (lightSprites && lightSprites.orbCutout.width > 0 && lightSprites.orbCutout.height > 0) {
+            lightCtx.drawImage(lightSprites.orbCutout, ox - 30, oy - 30, 60, 60);
+          } else {
+            lightCtx.fillStyle = 'rgba(0,0,0,0.5)';
             lightCtx.beginPath();
-            lightCtx.arc(ox, oy, 30, 0, Math.PI * 2);
+            lightCtx.arc(ox, oy, 24, 0, Math.PI * 2);
             lightCtx.fill();
           }
         }
@@ -2856,21 +2944,23 @@ export function SpookyPacManModal({
           ctx.closePath();
           ctx.clip();
 
-          // Subtle volumetric warm beam cone glow
-          const volGrad = ctx.createRadialGradient(
-            screenPx,
-            screenPy,
-            6,
-            screenPx,
-            screenPy,
-            effectiveBeamRange
-          );
+          // Subtle volumetric warm beam cone glow (pre-baked unit radial sprite)
           const beamTintAlpha = (w.powerTimer > 0 ? 0.18 : 0.14) * w.flickerLevel;
-          volGrad.addColorStop(0, `rgba(255, 244, 196, ${beamTintAlpha.toFixed(3)})`);
-          volGrad.addColorStop(0.55, `rgba(254, 215, 128, ${(beamTintAlpha * 0.45).toFixed(3)})`);
-          volGrad.addColorStop(1, 'rgba(254, 215, 128, 0)');
-          ctx.fillStyle = volGrad;
-          ctx.fillRect(OFFSET_X, OFFSET_Y, MAZE_W, MAZE_H);
+          if (lightSprites && lightSprites.volBeam.width > 0 && lightSprites.volBeam.height > 0) {
+            const prevAlpha = ctx.globalAlpha;
+            ctx.globalAlpha = beamTintAlpha;
+            ctx.drawImage(
+              lightSprites.volBeam,
+              screenPx - effectiveBeamRange,
+              screenPy - effectiveBeamRange,
+              effectiveBeamRange * 2,
+              effectiveBeamRange * 2
+            );
+            ctx.globalAlpha = prevAlpha;
+          } else {
+            ctx.fillStyle = `rgba(255, 244, 196, ${(beamTintAlpha * 0.65).toFixed(3)})`;
+            ctx.fillRect(OFFSET_X, OFFSET_Y, MAZE_W, MAZE_H);
+          }
 
           // Floating dust motes illuminated inside the flashlight beam!
           for (const m of w.dustMotes) {

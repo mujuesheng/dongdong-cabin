@@ -238,7 +238,9 @@ export interface FloorDifficultyProfile {
 }
 
 export function getFloorDifficultyProfile(floorDepth: number): FloorDifficultyProfile {
-  const depth = Math.max(1, Math.min(15, Math.round(floorDepth || 1)));
+  const safeDepth =
+    typeof floorDepth === 'number' && Number.isFinite(floorDepth) ? floorDepth : 1;
+  const depth = Math.max(1, Math.min(15, Math.round(safeDepth)));
   const stage: 1 | 2 | 3 = depth <= 5 ? 1 : depth <= 10 ? 2 : 3;
   // Normalized 0..1 progress from 1-1 (0) to 3-5 (1)
   const t = (depth - 1) / 14;

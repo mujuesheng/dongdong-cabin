@@ -376,6 +376,52 @@ import {
 
 export type { FurryWeaponId as WeaponId };
 
+const LOCAL_FLASH_SPRITE_CACHE_CAP = 32;
+const LOCAL_FLASH_SPRITE_SIZE = 64;
+const localFlashSpriteCache = new Map<string, HTMLCanvasElement>();
+
+function getLocalFlashSprite(color: string): HTMLCanvasElement | null {
+  const cached = localFlashSpriteCache.get(color);
+  if (cached) return cached;
+  if (typeof document === 'undefined') return null;
+  const off = document.createElement('canvas');
+  off.width = LOCAL_FLASH_SPRITE_SIZE;
+  off.height = LOCAL_FLASH_SPRITE_SIZE;
+  const sctx = off.getContext('2d');
+  if (!sctx) return null;
+  const half = LOCAL_FLASH_SPRITE_SIZE / 2;
+  const grad = sctx.createRadialGradient(half, half, 2, half, half, half);
+  grad.addColorStop(0, 'rgba(255, 255, 255, 0.85)');
+  grad.addColorStop(0.45, color);
+  grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  sctx.fillStyle = grad;
+  sctx.beginPath();
+  sctx.arc(half, half, half, 0, Math.PI * 2);
+  sctx.fill();
+  if (localFlashSpriteCache.size >= LOCAL_FLASH_SPRITE_CACHE_CAP) {
+    const oldest = localFlashSpriteCache.keys().next().value;
+    if (oldest !== undefined) localFlashSpriteCache.delete(oldest);
+  }
+  localFlashSpriteCache.set(color, off);
+  return off;
+}
+
+const MEASURE_TEXT_CACHE_CAP = 256;
+const measureTextWidthCache = new Map<string, number>();
+
+function measureTextWidthMemoized(ctx: CanvasRenderingContext2D, text: string): number {
+  const key = `${ctx.font}|${text}`;
+  const cached = measureTextWidthCache.get(key);
+  if (cached !== undefined) return cached;
+  const width = ctx.measureText(text).width;
+  if (measureTextWidthCache.size >= MEASURE_TEXT_CACHE_CAP) {
+    const oldest = measureTextWidthCache.keys().next().value;
+    if (oldest !== undefined) measureTextWidthCache.delete(oldest);
+  }
+  measureTextWidthCache.set(key, width);
+  return width;
+}
+
 function getClassPixelIcon(classId: FurryClassId): PixelUiIconName {
   switch (classId) {
     case 'ranger':
@@ -18114,7 +18160,7 @@ export function HollowDungeonGame({
             const label = `[${interactKey}] 替换 [${rMeta.label}] ${wDef.name}${dw.forgeLv > 0 ? ` +${dw.forgeLv}` : ''}`;
             ctx.save();
             ctx.font = 'bold 10.5px "Microsoft YaHei", "PingFang SC", sans-serif';
-            const tw = Math.ceil(ctx.measureText(label).width);
+            const tw = Math.ceil(measureTextWidthMemoized(ctx, label));
             const pw0 = tw + 16;
             bevelRect(ctx, Math.round(dw.x - pw0 / 2), Math.round(dw.y - 48 + bob), pw0, 19, '#0f172a', rMeta.hex);
             ctx.fillStyle = rMeta.hex;
@@ -19196,16 +19242,23 @@ export function HollowDungeonGame({
       for (const lf of sim.localFlashes) {
         const t = Math.max(0, lf.life / lf.maxLife);
         const r = lf.radius * (1.12 - t * 0.28);
+        if (r <= 0.5 || t <= 0.005) continue;
         ctx.save();
-        const grad = ctx.createRadialGradient(lf.x, lf.y, 2, lf.x, lf.y, r);
-        grad.addColorStop(0, `rgba(255, 255, 255, ${(t * 0.72).toFixed(2)})`);
-        grad.addColorStop(0.45, lf.color);
-        grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
         ctx.globalAlpha = t * 0.78;
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.arc(lf.x, lf.y, r, 0, Math.PI * 2);
-        ctx.fill();
+        const flashSprite = getLocalFlashSprite(lf.color);
+        if (flashSprite && flashSprite.width > 0 && flashSprite.height > 0) {
+          ctx.drawImage(flashSprite, lf.x - r, lf.y - r, r * 2, r * 2);
+        } else {
+          ctx.fillStyle = lf.color;
+          ctx.beginPath();
+          ctx.arc(lf.x, lf.y, r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = t * 0.56;
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(lf.x, lf.y, r * 0.45, 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.restore();
       }
 

@@ -247,13 +247,20 @@ export function trySaveLighthouseMysterySave(next: LighthouseMysterySave): {
   save: LighthouseMysterySave;
   persisted: boolean;
 } {
+  const src =
+    next && typeof next === 'object' && !Array.isArray(next)
+      ? next
+      : DEFAULT_LIGHTHOUSE_SAVE;
   const sanitized: LighthouseMysterySave = {
-    ...next,
-    cleared: next.cleared === true,
-    firstClearRewarded: next.firstClearRewarded === true,
-    clearCount: sanitizeLighthouseClearCount(next.clearCount),
-    discoveredClues: sanitizeLighthouseClues(next.discoveredClues),
-    visitedFloors: sanitizeLighthouseFloors(next.visitedFloors),
+    cleared: hasOwnTrue(src, 'cleared'),
+    firstClearRewarded: hasOwnTrue(src, 'firstClearRewarded'),
+    clearCount: sanitizeLighthouseClearCount(src.clearCount),
+    discoveredClues: sanitizeLighthouseClues(src.discoveredClues),
+    visitedFloors: sanitizeLighthouseFloors(src.visitedFloors),
+    ...(Object.prototype.hasOwnProperty.call(src, 'lastClearedAt') &&
+    typeof src.lastClearedAt === 'string'
+      ? { lastClearedAt: src.lastClearedAt }
+      : {}),
   };
   if (typeof window === 'undefined') {
     return { save: sanitized, persisted: false };

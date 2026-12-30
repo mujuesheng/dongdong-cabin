@@ -256,14 +256,17 @@ export function trySaveSnowstormManorSave(next: SnowstormManorSave): {
   save: SnowstormManorSave;
   persisted: boolean;
 } {
+  const src =
+    next && typeof next === 'object' && !Array.isArray(next)
+      ? next
+      : DEFAULT_SNOWSTORM_MANOR_SAVE;
   const sanitized: SnowstormManorSave = {
-    ...next,
-    cleared: next.cleared === true,
-    rewardClaimed: next.rewardClaimed === true,
-    discoveredClues: sanitizeManorClues(next.discoveredClues),
-    collectedTestimonies: sanitizeManorTestimonies(next.collectedTestimonies),
-    completedMinigames: sanitizeManorMinigames(next.completedMinigames),
-    clearCount: sanitizeManorClearCount(next.clearCount),
+    cleared: hasOwnTrue(src, 'cleared'),
+    rewardClaimed: hasOwnTrue(src, 'rewardClaimed'),
+    discoveredClues: sanitizeManorClues(src.discoveredClues),
+    collectedTestimonies: sanitizeManorTestimonies(src.collectedTestimonies),
+    completedMinigames: sanitizeManorMinigames(src.completedMinigames),
+    clearCount: sanitizeManorClearCount(src.clearCount),
   };
   try {
     localStorage.setItem(SNOWSTORM_MANOR_SAVE_KEY, JSON.stringify(sanitized));

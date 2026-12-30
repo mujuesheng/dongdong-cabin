@@ -462,7 +462,21 @@ export function PixelCoralIsland({
   const stageScrollRef = useRef<HTMLDivElement | null>(null);
   const needsCameraSnapRef = useRef<boolean>(true);
   const wasScrollableRef = useRef(false);
-  const lastScrollMetricsRef = useRef({ scrollW: 0, clientW: 0, scrollL: -1 });
+  const lastScrollMetricsRef = useRef({
+    scrollW: 0,
+    clientW: 0,
+    scrollL: 0,
+    maxScroll: 0,
+    measured: false,
+    canPanLeft: false,
+    canPanRight: false,
+    visMin: 0,
+    visMax: CORAL_W,
+    visClipped: false,
+    lastVisCommitAt: 0,
+    lastScrollMoveAt: 0,
+    visSettleTimer: null as number | null,
+  });
   const [canPan, setCanPan] = useState<{ left: boolean; right: boolean }>({
     left: false,
     right: false,
@@ -829,55 +843,133 @@ export function PixelCoralIsland({
     };
   }, []);
 
-  const syncCoralViewport = useCallback(() => {
-    refreshStageSvgRect();
-    const el = stageScrollRef.current;
-    if (!el || el.scrollWidth <= el.clientWidth + 2) {
-      setCanPan((prev) => (prev.left || prev.right ? { left: false, right: false } : prev));
-      setVisWorldX((prev) =>
-        prev.clipped || prev.min !== 0 || prev.max !== CORAL_W
-          ? { min: 0, max: CORAL_W, clipped: false }
-          : prev
-      );
+  const measureScrollMetrics = useCallback((scrollEl?: HTMLDivElement | null) => {
+    const el = scrollEl ?? stageScrollRef.current;
+    const m = lastScrollMetricsRef.current;
+    if (!el) {
+      m.scrollW = 0;
+      m.clientW = 0;
+      m.scrollL = 0;
+      m.maxScroll = 0;
+      m.measured = false;
+      return m;
+    }
+    const sw = el.scrollWidth;
+    const cw = el.clientWidth;
+    m.scrollW = sw;
+    m.clientW = cw;
+    m.scrollL = el.scrollLeft;
+    m.maxScroll = Math.max(0, sw - cw);
+    m.measured = sw > 0 && cw > 0;
+    return m;
+  }, []);
+
+  const syncCoralViewport = useCallback((forceCommit = false) => {
+    const m = lastScrollMetricsRef.current;
+    if (m.scrollW <= m.clientW + 2) {
+      if (m.visSettleTimer !== null) {
+        window.clearTimeout(m.visSettleTimer);
+        m.visSettleTimer = null;
+      }
+      if (m.canPanLeft || m.canPanRight) {
+        m.canPanLeft = false;
+        m.canPanRight = false;
+        setCanPan({ left: false, right: false });
+      }
+      if (m.visClipped || m.visMin !== 0 || m.visMax !== CORAL_W) {
+        m.visMin = 0;
+        m.visMax = CORAL_W;
+        m.visClipped = false;
+        m.lastVisCommitAt =
+          typeof performance !== 'undefined' && typeof performance.now === 'function'
+            ? performance.now()
+            : Date.now();
+        setVisWorldX((prev) =>
+          prev.clipped || prev.min !== 0 || prev.max !== CORAL_W
+            ? { min: 0, max: CORAL_W, clipped: false }
+            : prev
+        );
+      }
       return;
     }
-    const maxScroll = el.scrollWidth - el.clientWidth;
-    const nextLeft = el.scrollLeft > 12;
-    const nextRight = el.scrollLeft < maxScroll - 12;
-    setCanPan((prev) =>
-      prev.left === nextLeft && prev.right === nextRight
-        ? prev
-        : { left: nextLeft, right: nextRight }
-    );
-    const nextMin = Math.round(((el.scrollLeft / el.scrollWidth) * CORAL_W) * 2) / 2;
+    const nextLeft = m.scrollL > 12;
+    const nextRight = m.scrollL < m.maxScroll - 12;
+    if (nextLeft !== m.canPanLeft || nextRight !== m.canPanRight) {
+      m.canPanLeft = nextLeft;
+      m.canPanRight = nextRight;
+      setCanPan({ left: nextLeft, right: nextRight });
+    }
+    const nextMin = Math.round(((m.scrollL / m.scrollW) * CORAL_W) * 2) / 2;
     const nextMax =
-      Math.round((((el.scrollLeft + el.clientWidth) / el.scrollWidth) * CORAL_W) * 2) / 2;
-    setVisWorldX((prev) =>
-      prev.clipped && prev.min === nextMin && prev.max === nextMax
-        ? prev
-        : { min: nextMin, max: nextMax, clipped: true }
-    );
-  }, [refreshStageSvgRect]);
+      Math.round((((m.scrollL + m.clientW) / m.scrollW) * CORAL_W) * 2) / 2;
+    if (m.visClipped && m.visMin === nextMin && m.visMax === nextMax) {
+      return;
+    }
+    const now =
+      typeof performance !== 'undefined' && typeof performance.now === 'function'
+        ? performance.now()
+        : Date.now();
+    const clippedFlipped = !m.visClipped;
+    const deltaEnough =
+      Math.abs(nextMin - m.visMin) >= 10 || Math.abs(nextMax - m.visMax) >= 10;
+    const timeReady = now - m.lastVisCommitAt >= 100;
+    if (forceCommit || clippedFlipped || (deltaEnough && timeReady)) {
+      if (m.visSettleTimer !== null) {
+        window.clearTimeout(m.visSettleTimer);
+        m.visSettleTimer = null;
+      }
+      m.visMin = nextMin;
+      m.visMax = nextMax;
+      m.visClipped = true;
+      m.lastVisCommitAt = now;
+      setVisWorldX((prev) =>
+        prev.clipped && prev.min === nextMin && prev.max === nextMax
+          ? prev
+          : { min: nextMin, max: nextMax, clipped: true }
+      );
+    } else {
+      m.lastScrollMoveAt = now;
+      if (m.visSettleTimer === null) {
+        const scheduleSettle = (delayMs: number) => {
+          m.visSettleTimer = window.setTimeout(() => {
+            m.visSettleTimer = null;
+            const tNow =
+              typeof performance !== 'undefined' && typeof performance.now === 'function'
+                ? performance.now()
+                : Date.now();
+            const sinceMove = tNow - m.lastScrollMoveAt;
+            if (sinceMove < 110) {
+              scheduleSettle(Math.max(30, 120 - sinceMove));
+            } else {
+              syncCoralViewportRef.current(true);
+            }
+          }, delayMs);
+        };
+        scheduleSettle(140);
+      }
+    }
+  }, []);
 
   const centerCameraOnPlayer = useCallback(() => {
     const el = stageScrollRef.current;
     if (!el) return;
-    if (el.scrollWidth > el.clientWidth + 2) {
-      const maxScroll = el.scrollWidth - el.clientWidth;
+    const m = measureScrollMetrics(el);
+    if (m.scrollW > m.clientW + 2) {
       const targetLeft = Math.round(
-        (avatarRef.current.x / CORAL_W) * el.scrollWidth - el.clientWidth / 2
+        (avatarRef.current.x / CORAL_W) * m.scrollW - m.clientW / 2
       );
-      const clamped = Math.max(0, Math.min(maxScroll, targetLeft));
+      const clamped = Math.max(0, Math.min(m.maxScroll, targetLeft));
       try {
         el.scrollTo({ left: clamped, behavior: 'instant' as ScrollBehavior });
       } catch {
         el.scrollLeft = clamped;
       }
-      if (Math.abs(el.scrollLeft - clamped) > 1) el.scrollLeft = clamped;
+      m.scrollL = clamped;
       wasScrollableRef.current = true;
     }
-    syncCoralViewport();
-  }, [syncCoralViewport]);
+    refreshStageSvgRect();
+    syncCoralViewport(true);
+  }, [measureScrollMetrics, refreshStageSvgRect, syncCoralViewport]);
 
   const syncCoralViewportRef = useRef(syncCoralViewport);
   syncCoralViewportRef.current = syncCoralViewport;
@@ -886,13 +978,18 @@ export function PixelCoralIsland({
 
   const panBy = useCallback((dir: -1 | 1) => {
     const el = stageScrollRef.current;
-    if (!el || el.scrollWidth <= el.clientWidth) return;
+    if (!el) return;
+    const m = lastScrollMetricsRef.current;
+    if (!m.measured || m.scrollW <= 0 || m.clientW <= 0) {
+      measureScrollMetrics(el);
+    }
+    if (m.scrollW <= m.clientW) return;
     needsCameraSnapRef.current = false;
-    const step = Math.max(160, Math.round(el.clientWidth * 0.65));
+    const step = Math.max(160, Math.round(m.clientW * 0.65));
     el.scrollBy({ left: dir * step, behavior: 'smooth' });
-  }, []);
+  }, [measureScrollMetrics]);
 
-  // Center panoramic viewport on player + keep SVG rect & visWorldX synced across resize/scroll
+  // Center panoramic viewport on player + keep SVG rect & visWorldX synced across resize/scroll (zero 60Hz DOM layout thrashing)
   useEffect(() => {
     const svgEl = stageSvgRef.current;
     const scrollEl = stageScrollRef.current;
@@ -900,17 +997,20 @@ export function PixelCoralIsland({
     const trySnap = (allowClear: boolean) => {
       if (!needsCameraSnapRef.current) return;
       const el = stageScrollRef.current;
-      if (el && el.scrollWidth > el.clientWidth + 2) {
+      const m = measureScrollMetrics(el);
+      if (el && m.scrollW > m.clientW + 2) {
         centerCameraOnPlayer();
         if (allowClear) {
           needsCameraSnapRef.current = false;
         }
       } else {
-        syncCoralViewport();
+        refreshStageSvgRect(svgEl);
+        syncCoralViewport(true);
       }
     };
     const syncViewport = () => {
-      const isScrollable = Boolean(scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth + 2);
+      const m = measureScrollMetrics(scrollEl);
+      const isScrollable = m.scrollW > m.clientW + 2;
       const becameScrollable = isScrollable && !wasScrollableRef.current;
       wasScrollableRef.current = isScrollable;
       if (isScrollable && (needsCameraSnapRef.current || becameScrollable)) {
@@ -918,10 +1018,33 @@ export function PixelCoralIsland({
         needsCameraSnapRef.current = false;
         return;
       }
-      syncCoralViewport();
+      refreshStageSvgRect(svgEl);
+      syncCoralViewport(true);
+    };
+    const onStageScroll = () => {
+      if (!scrollEl) return;
+      const m = lastScrollMetricsRef.current;
+      const prevScrollL = m.scrollL;
+      if (!m.measured || m.scrollW <= 0 || m.clientW <= 0) {
+        measureScrollMetrics(scrollEl);
+        refreshStageSvgRect(svgEl);
+      } else {
+        const nextScrollL = scrollEl.scrollLeft;
+        m.scrollL = nextScrollL;
+        if (Math.abs(nextScrollL - prevScrollL) > 1.5) {
+          refreshStageSvgRect(svgEl);
+        } else if (stageSvgRectRef.current.width > 0) {
+          stageSvgRectRef.current.left -= nextScrollL - prevScrollL;
+        }
+      }
+      syncCoralViewport(false);
     };
     const cancelPendingSnap = () => {
-      if (scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth + 2) {
+      const m = lastScrollMetricsRef.current;
+      if (scrollEl && (!m.measured || m.scrollW <= 0 || m.clientW <= 0)) {
+        measureScrollMetrics(scrollEl);
+      }
+      if (m.scrollW > m.clientW + 2) {
         needsCameraSnapRef.current = false;
       }
     };
@@ -947,7 +1070,7 @@ export function PixelCoralIsland({
       if (svgEl) ro.observe(svgEl);
     }
     window.addEventListener('resize', syncViewport, { passive: true });
-    scrollEl?.addEventListener('scroll', syncCoralViewport, { passive: true });
+    scrollEl?.addEventListener('scroll', onStageScroll, { passive: true });
     scrollEl?.addEventListener('pointerdown', cancelPendingSnap, { passive: true });
     scrollEl?.addEventListener('touchstart', cancelPendingSnap, { passive: true });
     return () => {
@@ -956,11 +1079,15 @@ export function PixelCoralIsland({
       window.clearTimeout(fallbackTimer);
       ro?.disconnect();
       window.removeEventListener('resize', syncViewport);
-      scrollEl?.removeEventListener('scroll', syncCoralViewport);
+      scrollEl?.removeEventListener('scroll', onStageScroll);
       scrollEl?.removeEventListener('pointerdown', cancelPendingSnap);
       scrollEl?.removeEventListener('touchstart', cancelPendingSnap);
+      if (lastScrollMetricsRef.current.visSettleTimer !== null) {
+        window.clearTimeout(lastScrollMetricsRef.current.visSettleTimer);
+        lastScrollMetricsRef.current.visSettleTimer = null;
+      }
     };
-  }, [centerCameraOnPlayer, syncCoralViewport]);
+  }, [centerCameraOnPlayer, measureScrollMetrics, refreshStageSvgRect, syncCoralViewport]);
 
   const triggerEmote = useCallback((emoteId: PlayerEmoteId) => {
     soundEngine.playClick();
@@ -1793,49 +1920,53 @@ export function PixelCoralIsland({
         av.moving = false;
       }
 
+      const stageEl = stageScrollRef.current;
+      const m = lastScrollMetricsRef.current;
+      if (stageEl && (!m.measured || m.scrollW <= 0 || m.clientW <= 0)) {
+        const sw = stageEl.scrollWidth;
+        const cw = stageEl.clientWidth;
+        if (sw > 0 && cw > 0) {
+          m.scrollW = sw;
+          m.clientW = cw;
+          m.scrollL = stageEl.scrollLeft;
+          m.maxScroll = Math.max(0, sw - cw);
+          m.measured = true;
+          const isScrollable = sw > cw + 2;
+          const becameScrollable = isScrollable && !wasScrollableRef.current;
+          wasScrollableRef.current = isScrollable;
+          if (isScrollable && (needsCameraSnapRef.current || becameScrollable)) {
+            centerCameraOnPlayerRef.current();
+            needsCameraSnapRef.current = false;
+          } else {
+            syncCoralViewportRef.current(true);
+          }
+        }
+      }
+
       if (av.moving) {
-        const scrollEl = stageScrollRef.current;
-        if (scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth + 2) {
+        if (stageEl && m.scrollW > m.clientW + 2) {
           needsCameraSnapRef.current = false;
-          const maxScroll = scrollEl.scrollWidth - scrollEl.clientWidth;
           const targetLeft = Math.max(
             0,
-            Math.min(maxScroll, (av.x / CORAL_W) * scrollEl.scrollWidth - scrollEl.clientWidth / 2)
+            Math.min(m.maxScroll, (av.x / CORAL_W) * m.scrollW - m.clientW / 2)
           );
-          const diff = targetLeft - scrollEl.scrollLeft;
+          const diff = targetLeft - m.scrollL;
           if (Math.abs(diff) > 0.5) {
             const alpha = Math.min(1, 1 - Math.exp(-9 * dt));
-            scrollEl.scrollLeft += diff * alpha;
+            const prevScrollL = m.scrollL;
+            const nextScrollL = Math.max(0, Math.min(m.maxScroll, prevScrollL + diff * alpha));
+            stageEl.scrollLeft = nextScrollL;
+            m.scrollL = nextScrollL;
+            if (stageSvgRectRef.current.width > 0) {
+              stageSvgRectRef.current.left -= nextScrollL - prevScrollL;
+            }
+            syncCoralViewportRef.current(false);
           }
         }
         soundEngine.playFootstep('sand');
-      }
-
-      const stageEl = stageScrollRef.current;
-      if (stageEl) {
-        const m = lastScrollMetricsRef.current;
-        const curScrollW = stageEl.scrollWidth;
-        const curClientW = stageEl.clientWidth;
-        const curScrollL = stageEl.scrollLeft;
-        const isScrollable = curScrollW > curClientW + 2;
-        const becameScrollable = isScrollable && !wasScrollableRef.current;
-        wasScrollableRef.current = isScrollable;
-        if (isScrollable && (needsCameraSnapRef.current || becameScrollable)) {
-          centerCameraOnPlayerRef.current();
-          needsCameraSnapRef.current = false;
-          m.scrollW = stageEl.scrollWidth;
-          m.clientW = stageEl.clientWidth;
-          m.scrollL = stageEl.scrollLeft;
-        } else if (
-          Math.abs(curScrollW - m.scrollW) > 2 ||
-          Math.abs(curClientW - m.clientW) > 2 ||
-          Math.abs(curScrollL - m.scrollL) > 2
-        ) {
-          m.scrollW = curScrollW;
-          m.clientW = curClientW;
-          m.scrollL = curScrollL;
-          syncCoralViewportRef.current();
-        }
+      } else if (stageEl && m.scrollW > m.clientW + 2 && needsCameraSnapRef.current) {
+        centerCameraOnPlayerRef.current();
+        needsCameraSnapRef.current = false;
       }
 
       // Collision-aware companion pet beach follow (Schmitt-trigger hysteresis + speed matching + throttled A*)
@@ -1996,21 +2127,16 @@ export function PixelCoralIsland({
             },
           ];
 
-          const cameoStageEl = stageScrollRef.current;
           const cameoVisBounds =
-            cameoStageEl && cameoStageEl.scrollWidth > cameoStageEl.clientWidth + 2
+            m.scrollW > m.clientW + 2
               ? {
                   minX: Math.max(
                     4,
-                    Math.ceil((cameoStageEl.scrollLeft / cameoStageEl.scrollWidth) * CORAL_W) + 4
+                    Math.ceil((m.scrollL / m.scrollW) * CORAL_W) + 4
                   ),
                   maxX: Math.min(
                     CORAL_W - 4,
-                    Math.floor(
-                      ((cameoStageEl.scrollLeft + cameoStageEl.clientWidth) /
-                        cameoStageEl.scrollWidth) *
-                        CORAL_W
-                    ) - 4
+                    Math.floor(((m.scrollL + m.clientW) / m.scrollW) * CORAL_W) - 4
                   ),
                 }
               : { minX: 4, maxX: CORAL_W - 4 };

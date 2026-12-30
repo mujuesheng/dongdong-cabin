@@ -616,16 +616,25 @@ export const STUDIO_DUNGEON_TRACKS: Readonly<
 export const TOTAL_STUDIO_DUNGEON_TRACKS = 120;
 
 export function getStudioWorldTrack(id: StudioWorldTrackId): StudioWorldTrackDef {
-  return STUDIO_WORLD_TRACKS[id];
+  return Object.prototype.hasOwnProperty.call(STUDIO_WORLD_TRACKS, id)
+    ? STUDIO_WORLD_TRACKS[id]
+    : STUDIO_WORLD_TRACKS.yard;
 }
 
 export function getStudioDungeonTrack(
   biome: BiomeBackdropStyle,
   mood: BgmMood
 ): StudioDungeonTrackDef {
-  return STUDIO_DUNGEON_TRACKS[biome][mood];
+  const biomeTracks = Object.prototype.hasOwnProperty.call(STUDIO_DUNGEON_TRACKS, biome)
+    ? STUDIO_DUNGEON_TRACKS[biome]
+    : STUDIO_DUNGEON_TRACKS.forest;
+  return Object.prototype.hasOwnProperty.call(biomeTracks, mood)
+    ? biomeTracks[mood]
+    : biomeTracks.explore;
 }
 
 export function getStudioDungeonFallbackTrack(mood: BgmMood): StudioDungeonFallbackDef {
-  return STUDIO_DUNGEON_FALLBACK_TRACKS[mood];
+  return Object.prototype.hasOwnProperty.call(STUDIO_DUNGEON_FALLBACK_TRACKS, mood)
+    ? STUDIO_DUNGEON_FALLBACK_TRACKS[mood]
+    : STUDIO_DUNGEON_FALLBACK_TRACKS.explore;
 }

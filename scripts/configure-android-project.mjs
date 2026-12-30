@@ -123,6 +123,8 @@ import android.view.Window;
 import android.view.WindowManager;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
@@ -134,6 +136,7 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         applyImmersiveFullscreen();
+        applyImeInsets();
         configureWebViewMedia();
     }
 
@@ -196,6 +199,27 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
+    private void applyImeInsets() {
+        View contentView = findViewById(android.R.id.content);
+        if (contentView == null) {
+            return;
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(contentView, (view, insets) -> {
+            Insets imeInsets = insets.getInsets(WindowInsetsCompat.Type.ime());
+            int imeBottom = imeInsets != null ? imeInsets.bottom : 0;
+            if (
+                view.getPaddingLeft() != 0
+                    || view.getPaddingTop() != 0
+                    || view.getPaddingRight() != 0
+                    || view.getPaddingBottom() != imeBottom
+            ) {
+                view.setPadding(0, 0, 0, imeBottom);
+            }
+            return insets;
+        });
+        ViewCompat.requestApplyInsets(contentView);
+    }
+
     private void configureWebViewMedia() {
         if (this.bridge == null) {
             return;
@@ -215,7 +239,7 @@ public class MainActivity extends BridgeActivity {
 `;
 
   fs.writeFileSync(mainActivityPath, patchedJava, 'utf8');
-  console.log(`[configure-android] Patched ${path.relative(ROOT_DIR, mainActivityPath)} (immersive sticky fullscreen + instant WebAudio).`);
+  console.log(`[configure-android] Patched ${path.relative(ROOT_DIR, mainActivityPath)} (immersive sticky fullscreen + IME insets + instant WebAudio).`);
 }
 
 function installAppIcons() {

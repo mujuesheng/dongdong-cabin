@@ -211,7 +211,7 @@ let cachedStoryState: MainStorySaveState | null = null;
 let mainStoryCacheListenersBound = false;
 let suppressSelfStoryInvalidate = false;
 
-const ACTIVE_STORY_SPOT_CACHE_TTL_MS = 450;
+const ACTIVE_STORY_SPOT_CACHE_TTL_MS = 5000;
 const activeStorySpotCache = new Map<
   WorldZone,
   { expiresAt: number; spot: ActiveStoryGroundSpot | null }
@@ -222,7 +222,7 @@ function invalidateActiveStorySpotCache(): void {
 }
 
 export function invalidateMainStoryCache(): void {
-  cachedStoryRaw = undefined;
+  cachedStoryRaw = null;
   cachedStoryState = null;
   activeStorySpotCache.clear();
 }
@@ -253,13 +253,11 @@ export function loadMainStoryState(): MainStorySaveState {
       return createDefaultState();
     }
     ensureMainStoryCacheListeners();
-    const raw = window.localStorage.getItem(MAIN_STORY_STORAGE_KEY);
-    if (cachedStoryState !== null && raw === cachedStoryRaw) {
+    if (cachedStoryState !== null) {
       return cachedStoryState;
     }
-    if (raw !== cachedStoryRaw) {
-      activeStorySpotCache.clear();
-    }
+    const raw = window.localStorage.getItem(MAIN_STORY_STORAGE_KEY);
+    activeStorySpotCache.clear();
     if (!raw) {
       const def = createDefaultState();
       cachedStoryRaw = raw;
@@ -1047,6 +1045,7 @@ export interface CompleteStoryNodeResult {
   newlyMetCast: StoryCastEntry[];
   unlockedRegion: StoryRegionArcDef | null;
   nextNode: StoryQuestNode | null;
+  persisted: boolean;
 }
 
 export function completeStoryNode(
@@ -1062,6 +1061,7 @@ export function completeStoryNode(
       newlyMetCast: [],
       unlockedRegion: null,
       nextNode: getCurrentActiveStoryNode(prev),
+      persisted: false,
     };
   }
   const node = STORY_NODE_MAP[nodeId];
@@ -1145,6 +1145,7 @@ export function completeStoryNode(
       newlyMetCast: [],
       unlockedRegion: null,
       nextNode: getCurrentActiveStoryNode(prev),
+      persisted: false,
     };
   }
   let rewardCoinsGranted = 0;
@@ -1176,6 +1177,7 @@ export function completeStoryNode(
     newlyMetCast,
     unlockedRegion,
     nextNode,
+    persisted: true,
   };
 }
 

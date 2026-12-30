@@ -1,4 +1,5 @@
 import type { PoseBackdrop } from '../lib/photoCapture';
+import { isAndroidSyntheticBackEscape } from '../lib/androidBridge';
 import { EDITION } from '../lib/editionConfig';
 import { FurryTownTitleScreen } from '../components/FurryTownTitleScreen';
 import { GamePauseModal } from '../components/GamePauseModal';
@@ -1342,6 +1343,7 @@ export function CabinPage() {
         canOpenPauseMenu()
       ) {
         if (document.fullscreenElement) return;
+        if (isAndroidSyntheticBackEscape(e) && !EDITION.showTitleScreen) return;
         e.preventDefault();
         setPauseOpen(true);
         return;

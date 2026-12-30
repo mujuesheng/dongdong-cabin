@@ -144,6 +144,10 @@ interface FloatingPopup {
   maxLife: number;
 }
 
+const MAX_RACER_FX = 24;
+const MAX_RACER_POPUPS = 16;
+const MAX_RACER_CONFETTI = 120;
+
 interface ConfettiBit {
   x: number;
   y: number;
@@ -1811,6 +1815,9 @@ export function FurryPixelRacerModal({
   const spawnVfx = useCallback(
     (kind: PixelfxKind, x: number, y: number, colorOuter: string, colorCore: string, scale = 1.0, angle = 0) => {
       const eng = engineRef.current;
+      if (eng.fx.length >= MAX_RACER_FX) {
+        eng.fx.splice(0, eng.fx.length - MAX_RACER_FX + 1);
+      }
       eng.fx.push({
         kind,
         x,
@@ -1829,6 +1836,9 @@ export function FurryPixelRacerModal({
 
   const spawnPopup = useCallback((x: number, y: number, text: string, color: string, subtext?: string) => {
     const eng = engineRef.current;
+    if (eng.popups.length >= MAX_RACER_POPUPS) {
+      eng.popups.splice(0, eng.popups.length - MAX_RACER_POPUPS + 1);
+    }
     eng.popups.push({
       id: eng.nextId++,
       x,
@@ -2051,6 +2061,9 @@ export function FurryPixelRacerModal({
     // Celebration confetti & starburst VFX!
     const confettiColors = ['#fde047', '#38bdf8', '#f472b6', '#4ade80', '#f97316', '#ffffff'];
     for (let i = 0; i < 64; i++) {
+      if (eng.confetti.length >= MAX_RACER_CONFETTI) {
+        eng.confetti.splice(0, eng.confetti.length - MAX_RACER_CONFETTI + 1);
+      }
       eng.confetti.push({
         x: CANVAS_W * (0.15 + Math.random() * 0.7),
         y: 60 + Math.random() * 80,

@@ -529,10 +529,16 @@ function getOrLoadSprite(file: string): CachedSprite | null {
   return entry;
 }
 
+function getNb3SpriteMeta(id: string): Nb3SpriteEntry | undefined {
+  return Object.prototype.hasOwnProperty.call(NB3_SPRITE_MANIFEST, id)
+    ? NB3_SPRITE_MANIFEST[id]
+    : undefined;
+}
+
 /** Pre-warm a list of NB3 sprite IDs (including Front/Back & Action Pose strips) so they appear immediately */
 export function preloadNb3Sprites(ids: readonly string[]): void {
   for (const id of ids) {
-    const meta = NB3_SPRITE_MANIFEST[id];
+    const meta = getNb3SpriteMeta(id);
     if (meta) {
       getOrLoadSprite(meta.file);
       if (meta.frontFile) getOrLoadSprite(meta.frontFile);
@@ -725,7 +731,7 @@ function resolveAction8fSkinKey(id: string, characterConfig?: CharacterConfig): 
   if (characterConfig) {
     return `${characterConfig.species}_${characterConfig.outfitStyle}`;
   }
-  if (TOWN_NPC_DEFAULT_8F_SKIN[id]) {
+  if (Object.prototype.hasOwnProperty.call(TOWN_NPC_DEFAULT_8F_SKIN, id)) {
     return TOWN_NPC_DEFAULT_8F_SKIN[id];
   }
   if (id.startsWith('player_')) {
@@ -791,7 +797,7 @@ export function drawNb3ActionPose(
   }
 ): boolean {
   if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
-  const meta = NB3_SPRITE_MANIFEST[id];
+  const meta = getNb3SpriteMeta(id);
   if (!meta) return false;
 
   const scale = typeof opts.scale === 'number' && Number.isFinite(opts.scale) && opts.scale > 0 ? opts.scale : 1;
@@ -940,7 +946,7 @@ export function drawNb3SleepingHead(
   } = {}
 ): boolean {
   if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
-  const meta = NB3_SPRITE_MANIFEST[id];
+  const meta = getNb3SpriteMeta(id);
   if (!meta) return false;
 
   const scale = typeof opts.scale === 'number' && Number.isFinite(opts.scale) && opts.scale > 0 ? opts.scale : 1.0;
@@ -1066,7 +1072,7 @@ export function drawNb3SleepingHead(
 
 /** Returns true if an NB3 sprite is registered AND loaded ready for zero-flicker drawing */
 export function isNb3SpriteReady(id: string): boolean {
-  const meta = NB3_SPRITE_MANIFEST[id];
+  const meta = getNb3SpriteMeta(id);
   if (!meta) return false;
   const cached = getOrLoadSprite(meta.file);
   return cached !== null && cached.status === 'ready';
@@ -1078,7 +1084,7 @@ export function isNb3ActionPoseReady(
   pose: Nb3ActionPose,
   characterConfig?: CharacterConfig
 ): boolean {
-  const meta = NB3_SPRITE_MANIFEST[id];
+  const meta = getNb3SpriteMeta(id);
   if (!meta) return false;
   const skinKey = resolveAction8fSkinKey(id, characterConfig);
   const act8 = ACTION_POSE_TO_8F[pose];
@@ -1099,7 +1105,7 @@ export function isNb3SleepingHeadReady(
   id: string,
   characterConfig?: CharacterConfig
 ): boolean {
-  const meta = NB3_SPRITE_MANIFEST[id];
+  const meta = getNb3SpriteMeta(id);
   if (!meta) return false;
   const sleepSkinKey = resolveAction8fSkinKey(id, characterConfig);
   if (sleepSkinKey && READY_8F_ACTIONS.has(`${sleepSkinKey}_sleep_breathe`)) {
@@ -1162,7 +1168,7 @@ export function drawNb3Sprite(
   opts: Nb3DrawOpts
 ): boolean {
   if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
-  const meta = NB3_SPRITE_MANIFEST[id];
+  const meta = getNb3SpriteMeta(id);
   if (!meta) return false;
   const isDeterministicStatic = Boolean(opts.deterministicStatic || opts.staticFrame !== undefined);
   const cached = getOrLoadSprite(meta.file);

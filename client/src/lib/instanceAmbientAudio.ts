@@ -77,9 +77,10 @@ const DUNGEON_BIOME_AMBIENT_MAP: Readonly<Record<string, InstanceAmbientId>> = {
  * the 4 tailored dungeon ambient beds.
  */
 export function resolveDungeonBiomeAmbient(biomeId: string): InstanceAmbientId {
-  const key = (biomeId || '').trim().toLowerCase();
-  const direct = DUNGEON_BIOME_AMBIENT_MAP[key];
-  if (direct) return direct;
+  const key = (typeof biomeId === 'string' ? biomeId : '').trim().toLowerCase();
+  if (Object.prototype.hasOwnProperty.call(DUNGEON_BIOME_AMBIENT_MAP, key)) {
+    return DUNGEON_BIOME_AMBIENT_MAP[key];
+  }
 
   if (
     key.includes('volcan') ||
