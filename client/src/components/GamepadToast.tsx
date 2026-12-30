@@ -100,7 +100,7 @@ export function GamepadToast() {
       role="status"
       aria-live="polite"
       data-gamepad-toast={toast.connected ? 'connected' : 'disconnected'}
-      className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[120] pointer-events-none select-none"
+      className="fixed bottom-[max(1rem,var(--safe-bottom))] left-1/2 -translate-x-1/2 z-[120] pointer-events-none select-none"
     >
       <div className="flex items-center gap-2.5 border-2 border-[#2a170b] bg-[#3a2212] px-3.5 py-2 text-[#fef3c7] shadow-[0_3px_0_#1a0d05,inset_0_2px_0_#6b3f20]">
         <PixelGamepadIcon connected={toast.connected} />

@@ -1847,7 +1847,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
                     {rec.bestTimeSec !== null ? ` · ${formatTime(rec.bestTimeSec)}` : ''}
                   </span>
                   <span
-                    className={`inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap border px-1 py-0.25 text-[10px] sm:text-[11px] font-extrabold leading-tight tabular-nums ${
+                    className={`inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap border px-1 py-[1px] text-[10px] sm:text-[11px] font-extrabold leading-tight tabular-nums ${
                       active
                         ? 'border-[#2a170b]/40 bg-[#fff8e6]/80 text-[#6e3b09]'
                         : 'border-[#c89957] bg-[#fff5db] text-[#8c5210]'

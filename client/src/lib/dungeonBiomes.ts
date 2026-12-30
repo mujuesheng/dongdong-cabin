@@ -1466,18 +1466,21 @@ export function getStageBiomes(stage: DungeonStage): BiomeDef[] {
  * Secret biomes have an exciting ~16% trigger chance; remaining 84% is split evenly across standard biomes.
  */
 export function rollBiomeForStage(stage: DungeonStage, seed: number): BiomeDef {
-  const candidates = getStageBiomes(stage);
+  const safeStage = (
+    Number.isFinite(stage) ? Math.max(1, Math.min(3, Math.trunc(stage))) : 1
+  ) as DungeonStage;
+  const candidates = getStageBiomes(safeStage);
   const secrets = candidates.filter((b) => b.isSecret);
   const normals = candidates.filter((b) => !b.isSecret);
 
-  const rollSecret = seededFloat(seed, stage * 97 + 13);
+  const rollSecret = seededFloat(seed, safeStage * 97 + 13);
   if (secrets.length > 0 && rollSecret < 0.16) {
-    const idx = Math.floor(seededFloat(seed, stage * 131 + 7) * secrets.length);
-    return secrets[idx];
+    const idx = Math.floor(seededFloat(seed, safeStage * 131 + 7) * secrets.length);
+    return secrets[idx] ?? DUNGEON_BIOMES[0];
   }
   const pool = normals.length > 0 ? normals : candidates;
-  const idx = Math.floor(seededFloat(seed, stage * 193 + 29) * pool.length);
-  return pool[idx];
+  const idx = Math.floor(seededFloat(seed, safeStage * 193 + 29) * pool.length);
+  return pool[idx] ?? DUNGEON_BIOMES[0];
 }
 
 export function rollRunBiomes(seed?: number): Record<DungeonStage, BiomeDef> {

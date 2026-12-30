@@ -64,7 +64,13 @@ export function spawnSecretWallForRoom(
   hasLeft: boolean,
   hasRight: boolean
 ): SecretWallEntity | null {
-  if (!ELIGIBLE_ROOM_KINDS.has(roomKind)) {
+  if (
+    !ELIGIBLE_ROOM_KINDS.has(roomKind) ||
+    !Number.isFinite(roomWidth) ||
+    roomWidth < SECRET_WALL_W * 2 ||
+    !Number.isFinite(floorY) ||
+    floorY < 76
+  ) {
     return null;
   }
 

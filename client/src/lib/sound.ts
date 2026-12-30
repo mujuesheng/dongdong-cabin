@@ -166,7 +166,6 @@ class PixelSoundEngine {
           this.ensureContext();
         }
         this.syncBgmBusGain(0.06);
-        this.startBgmTimer();
       }
     };
     document.addEventListener('visibilitychange', onVisibilityChange);
@@ -189,7 +188,10 @@ class PixelSoundEngine {
       this.clearBgmTimer();
       return;
     }
-    if (!this.isBgmAudible()) return;
+    if (!this.isBgmAudible()) {
+      this.clearBgmTimer();
+      return;
+    }
     if (!this.ctx || this.ctx.state !== 'running') return;
     const idx = this.bgmStep % PixelSoundEngine.BGM_MELODY.length;
     this.playTone(PixelSoundEngine.BGM_MELODY[idx], 0.34, 'triangle', 0.042, 0, this.bgmGain);
@@ -200,7 +202,7 @@ class PixelSoundEngine {
   };
 
   private startBgmTimer(): void {
-    if (!this.bgmPlaying || this.bgmTimer !== null || typeof window === 'undefined') return;
+    if (!this.bgmPlaying || !this.isBgmAudible() || this.bgmTimer !== null || typeof window === 'undefined') return;
     if (typeof document !== 'undefined' && document.hidden) {
       this.bgmPausedByVisibility = true;
       return;
@@ -258,8 +260,14 @@ class PixelSoundEngine {
   }
 
   private syncBgmBusGain(rampSec = 0.03): void {
+    const audible = this.isBgmAudible();
+    if (!audible) {
+      this.clearBgmTimer();
+    } else if (this.bgmPlaying && !(typeof document !== 'undefined' && document.hidden)) {
+      this.startBgmTimer();
+    }
     if (!this.ctx || !this.bgmGain || this.ctx.state === 'closed') return;
-    const target = this.isBgmAudible() ? this.bgmVolume : 0.0001;
+    const target = audible ? this.bgmVolume : 0.0001;
     this.smoothGainTo(this.bgmGain.gain, target, rampSec);
   }
 
@@ -574,8 +582,17 @@ class PixelSoundEngine {
     return release;
   }
 
-  private ensureContext(): AudioContext | null {
+  public getSharedAudioContext(resumeIfSuspended = true): AudioContext | null {
+    return this.ensureContext(resumeIfSuspended);
+  }
+
+  public resumeSharedAudioContext(): void {
+    this.resumeContextIfResumable();
+  }
+
+  private ensureContext(resumeIfSuspended = true): AudioContext | null {
     if (typeof window === 'undefined') return null;
+    this.bindVisibilityListener();
     if (this.ctx && this.ctx.state === 'closed') {
       this.clearSynthVoiceTimers();
       this.activeSynthVoices = 0;
@@ -654,6 +671,7 @@ class PixelSoundEngine {
     ) {
       this.suspendContextForHiddenTab(this.ctx);
     } else if (
+      resumeIfSuspended &&
       (this.isAudible() || this.isBgmAudible()) &&
       !(typeof document !== 'undefined' && document.hidden) &&
       (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted')
@@ -1491,8 +1509,10 @@ class PixelSoundEngine {
       return;
     }
     // Cozy pentatonic 8-bit music-box arpeggio (C major / A minor warm loop)
-    this.tickBgmStep();
-    this.startBgmTimer();
+    if (this.isBgmAudible()) {
+      this.tickBgmStep();
+      this.startBgmTimer();
+    }
   }
 
   /** Tasteful procedural dramatic audio cues for Main Story beats & live Cross-Examinations. */
@@ -1595,3 +1615,17 @@ class PixelSoundEngine {
 }
 
 export const soundEngine = new PixelSoundEngine();
+
+/**
+ * Shared lazy Web Audio `AudioContext` for all SFX engines (`soundEngine`, `pixelfxAudio`,
+ * `earshotAudio`) so browsers with strict per-tab `AudioContext` pool limits never exhaust
+ * slots across multiple SFX buses.
+ */
+export function getSharedSfxAudioContext(resumeIfSuspended = true): AudioContext | null {
+  return soundEngine.getSharedAudioContext(resumeIfSuspended);
+}
+
+/** Resumes the shared SFX `AudioContext` when suspended/interrupted in a visible tab. */
+export function resumeSharedSfxAudioContext(): void {
+  soundEngine.resumeSharedAudioContext();
+}

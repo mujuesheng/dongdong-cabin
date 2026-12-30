@@ -722,7 +722,12 @@ export function GamePauseModal({
   };
 
   const handleToggleMute = () => {
-    const nextMuted = worldBgmEngine.toggleMute();
+    const nextMuted = !worldBgmEngine.getStatus().muted;
+    if (!nextMuted && worldBgmEngine.getVolume() <= 0.001) {
+      worldBgmEngine.setVolume(0.52);
+      setBgmVolume(worldBgmEngine.getStatus().volume);
+    }
+    worldBgmEngine.setMuted(nextMuted);
     if (!nextMuted) {
       if (worldBgmEngine.isPaused()) {
         worldBgmEngine.resume();

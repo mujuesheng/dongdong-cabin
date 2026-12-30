@@ -175,10 +175,18 @@ export function screenToWorld(
   camY: number,
   zoom: number
 ): { x: number; y: number } {
-  const safeZoom = Math.max(0.25, zoom);
+  const safeSx = Number.isFinite(sx) ? sx : 0;
+  const safeSy = Number.isFinite(sy) ? sy : 0;
+  const safeViewW = Number.isFinite(viewW) ? viewW : 0;
+  const safeViewH = Number.isFinite(viewH) ? viewH : 0;
+  const safeCamX = Number.isFinite(camX) ? camX : 0;
+  const safeCamY = Number.isFinite(camY) ? camY : 0;
+  const safeZoom = Math.max(0.25, Number.isFinite(zoom) ? zoom : 1);
+  const wx = (safeSx - safeViewW / 2) / safeZoom + safeCamX;
+  const wy = (safeSy - safeViewH / 2) / safeZoom + safeCamY;
   return {
-    x: (sx - viewW / 2) / safeZoom + camX,
-    y: (sy - viewH / 2) / safeZoom + camY,
+    x: Number.isFinite(wx) ? wx : safeCamX,
+    y: Number.isFinite(wy) ? wy : safeCamY,
   };
 }
 

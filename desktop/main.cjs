@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { Readable } = require('node:stream');
 const zlib = require('node:zlib');
-const { app, BrowserWindow, dialog, ipcMain, protocol, screen, session, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, Menu, protocol, screen, session, shell } = require('electron');
 
 const APP_PROTOCOL_SCHEME = 'app';
 const APP_PROTOCOL_HOST = 'furry-town';
@@ -192,7 +192,8 @@ function isValidSyncCodeFormat(text) {
   return decodeSyncCodePayload(text) !== null;
 }
 
-function extractSyncCodeTimestamp(text) {
+function decodeValidatedSyncEnvelope(text) {
+  if (!isValidSyncCodeFormat(text)) return null;
   const decoded = decodeSyncCodePayload(text);
   if (!decoded) return null;
   try {
@@ -207,17 +208,31 @@ function extractSyncCodeTimestamp(text) {
     }
     const parsed = JSON.parse(utf8Buffer.toString('utf8'));
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
-    if (typeof parsed.t === 'number' && Number.isFinite(parsed.t) && parsed.t > 0) {
-      return parsed.t;
-    }
-    if (typeof parsed.exportedAt === 'string') {
-      const ts = Date.parse(parsed.exportedAt);
-      if (Number.isFinite(ts) && ts > 0) return ts;
-    }
-    return null;
+    if (parsed.v !== undefined && parsed.v !== 1) return null;
+    const appId = parsed.a ?? parsed.app;
+    if (appId !== 'dongdong-cabin') return null;
+    const data = parsed.d ?? parsed.data;
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
+    return parsed;
   } catch {
     return null;
   }
+}
+
+function extractSyncCodeTimestamp(textOrEnvelope) {
+  const parsed =
+    textOrEnvelope && typeof textOrEnvelope === 'object'
+      ? textOrEnvelope
+      : decodeValidatedSyncEnvelope(textOrEnvelope);
+  if (!parsed) return null;
+  if (typeof parsed.t === 'number' && Number.isFinite(parsed.t) && parsed.t > 0) {
+    return parsed.t;
+  }
+  if (typeof parsed.exportedAt === 'string') {
+    const ts = Date.parse(parsed.exportedAt);
+    if (Number.isFinite(ts) && ts > 0) return ts;
+  }
+  return null;
 }
 
 function sanitizeSaveFilename(filename) {
@@ -421,7 +436,7 @@ function writeCloudSave(filename, content) {
       error: 'PAYLOAD_TOO_LARGE',
     };
   }
-  if (!isValidSyncCodeFormat(text)) {
+  if (decodeValidatedSyncEnvelope(text) === null) {
     return {
       ok: false,
       viaSteamCloud: false,
@@ -458,7 +473,7 @@ function writeCloudSave(filename, content) {
     const fallbackPath = getFallbackSavePath(safeName);
     const bakPath = `${fallbackPath}.bak`;
     const existingContent = readLocalFileNonEmpty(fallbackPath);
-    if (existingContent !== null && isValidSyncCodeFormat(existingContent)) {
+    if (existingContent !== null && decodeValidatedSyncEnvelope(existingContent) !== null) {
       const bakTmpPath = makeUniqueTempPath(bakPath);
       try {
         fs.writeFileSync(bakTmpPath, existingContent, { encoding: 'utf8', flag: 'wx' });
@@ -525,7 +540,9 @@ function readLocalFileNonEmpty(filePath) {
 function readCloudSave(filename) {
   const safeName = sanitizeSaveFilename(filename);
   let steamContent = null;
+  let steamEnvelope = null;
   let localContent = null;
+  let localEnvelope = null;
   let localReadError = '';
 
   if (steamConnected && steamClient && steamClient.cloud && typeof steamClient.cloud.readFile === 'function') {
@@ -537,15 +554,19 @@ function readCloudSave(filename) {
             : true;
         if (exists) {
           const content = steamClient.cloud.readFile(safeName);
-          if (
+          const validatedSteamEnvelope =
             typeof content === 'string' &&
             content.length <= MAX_CLOUD_SAVE_BYTES &&
-            Buffer.byteLength(content, 'utf8') <= MAX_CLOUD_SAVE_BYTES &&
-            isValidSyncCodeFormat(content)
-          ) {
+            Buffer.byteLength(content, 'utf8') <= MAX_CLOUD_SAVE_BYTES
+              ? decodeValidatedSyncEnvelope(content)
+              : null;
+          if (validatedSteamEnvelope !== null) {
             steamContent = content;
+            steamEnvelope = validatedSteamEnvelope;
           } else if (typeof content === 'string' && content.length > 0) {
-            console.warn('[FurryTown] Steam Cloud save failed size/format/CRC32 validation, trying local fallback');
+            console.warn(
+              '[FurryTown] Steam Cloud save failed size/format/CRC32/envelope validation, trying local fallback'
+            );
           }
         }
       }
@@ -557,16 +578,22 @@ function readCloudSave(filename) {
   try {
     const fallbackPath = getFallbackSavePath(safeName);
     const primary = readLocalFileNonEmpty(fallbackPath);
-    if (primary !== null && isValidSyncCodeFormat(primary)) {
+    const primaryEnvelope = primary !== null ? decodeValidatedSyncEnvelope(primary) : null;
+    if (primary !== null && primaryEnvelope !== null) {
       localContent = primary;
+      localEnvelope = primaryEnvelope;
     } else {
       if (primary !== null) {
-        console.warn('[FurryTown] Local primary cloud save failed format/CRC32 validation, trying .bak fallback');
+        console.warn(
+          '[FurryTown] Local primary cloud save failed format/CRC32/envelope validation, trying .bak fallback'
+        );
       }
       const bakContent = readLocalFileNonEmpty(`${fallbackPath}.bak`);
-      if (bakContent !== null && isValidSyncCodeFormat(bakContent)) {
+      const bakEnvelope = bakContent !== null ? decodeValidatedSyncEnvelope(bakContent) : null;
+      if (bakContent !== null && bakEnvelope !== null) {
         console.warn('[FurryTown] Recovered local cloud save from .bak fallback');
         localContent = bakContent;
+        localEnvelope = bakEnvelope;
       }
     }
   } catch (err) {
@@ -574,8 +601,8 @@ function readCloudSave(filename) {
   }
 
   if (steamContent !== null && localContent !== null) {
-    const steamTs = extractSyncCodeTimestamp(steamContent);
-    const localTs = extractSyncCodeTimestamp(localContent);
+    const steamTs = extractSyncCodeTimestamp(steamEnvelope || steamContent);
+    const localTs = extractSyncCodeTimestamp(localEnvelope || localContent);
     if (localTs !== null && (steamTs === null || localTs > steamTs)) {
       console.warn(
         `[FurryTown] Local fallback save (t=${localTs}) is newer than Steam Cloud save (t=${steamTs}); preferring local fallback`
@@ -805,6 +832,7 @@ let rendererLoaded = false;
 const PREPARE_QUIT_TIMEOUT_MS = 3000;
 const APP_HTML_CSP =
   "default-src 'self' app: data: blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' app: data: blob:; media-src 'self' app: data: blob:; font-src 'self' app: data:; connect-src 'self' app: data: blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'";
+const APP_SVG_CSP = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
 
 function resolveEntryHtmlPath() {
   const candidates = [
@@ -983,7 +1011,11 @@ function registerAppProtocolHandler() {
         'Accept-Ranges': 'bytes',
         'Content-Type': contentType,
         'X-Content-Type-Options': 'nosniff',
-        ...(ext === '.html' ? { 'Content-Security-Policy': APP_HTML_CSP } : {}),
+        ...(ext === '.html'
+          ? { 'Content-Security-Policy': APP_HTML_CSP }
+          : ext === '.svg'
+            ? { 'Content-Security-Policy': APP_SVG_CSP }
+            : {}),
       };
       const rangeHeader = request.headers.get('range');
 
@@ -1107,6 +1139,7 @@ function loadEntryIntoWindow(win, devUrl) {
 
 function createMainWindow() {
   allowWindowClose = false;
+  isAppQuitting = false;
   prepareQuitInFlight = false;
   isShowingRecoveryDialog = false;
   windowStateRestored = false;
@@ -1170,6 +1203,7 @@ function createMainWindow() {
       webSecurity: true,
       allowRunningInsecureContent: false,
       navigateOnDragDrop: false,
+      devTools: !app.isPackaged,
     },
   });
 
@@ -1193,6 +1227,16 @@ function createMainWindow() {
 
   mainWindow.once('ready-to-show', () => {
     restoreWindowPresentation();
+  });
+
+  mainWindow.webContents.on('did-start-navigation', (event, _url, isInPlace, isMainFrame) => {
+    const inPlace =
+      typeof isInPlace === 'boolean' ? isInPlace : Boolean(event && event.isInPlace);
+    const mainFrame =
+      typeof isMainFrame === 'boolean' ? isMainFrame : Boolean(event && event.isMainFrame);
+    if (mainFrame && !inPlace) {
+      rendererLoaded = false;
+    }
   });
 
   mainWindow.webContents.on('did-finish-load', () => {
@@ -1458,11 +1502,6 @@ function registerIpcHandlers() {
     if (!isTrustedIpcEvent(event)) return;
     app.quit();
   });
-  ipcMain.handle('desktop:quit', (event) => {
-    if (!isTrustedIpcEvent(event)) return false;
-    app.quit();
-    return true;
-  });
   ipcMain.on('desktop:quitReady', (event) => {
     if (!isTrustedIpcEvent(event)) return;
     if (prepareQuitInFlight) {
@@ -1616,11 +1655,18 @@ if (gotSingleInstanceLock) {
     .then(() => {
       if (session && session.defaultSession) {
         const ALLOWED_SESSION_PERMISSIONS = new Set(['fullscreen', 'clipboard-sanitized-write']);
-        session.defaultSession.setPermissionRequestHandler((wc, permission, cb) => {
+        session.defaultSession.setPermissionRequestHandler((wc, permission, cb, details) => {
           const isMain = Boolean(
             mainWindow && !mainWindow.isDestroyed() && wc === mainWindow.webContents
           );
-          cb(isMain && ALLOWED_SESSION_PERMISSIONS.has(permission));
+          const requestingUrl =
+            (details && typeof details.requestingUrl === 'string' && details.requestingUrl) ||
+            (wc && typeof wc.getURL === 'function' ? wc.getURL() : '');
+          cb(
+            isMain &&
+              ALLOWED_SESSION_PERMISSIONS.has(permission) &&
+              isAllowedNavigationUrl(requestingUrl)
+          );
         });
         session.defaultSession.setPermissionCheckHandler(
           (webContents, permission, requestingOrigin) => {
@@ -1641,6 +1687,27 @@ if (gotSingleInstanceLock) {
             return true;
           }
         );
+      }
+      if (process.platform === 'darwin') {
+        Menu.setApplicationMenu(
+          Menu.buildFromTemplate([
+            {
+              label: app.name,
+              submenu: [{ role: 'quit' }],
+            },
+            {
+              label: 'Edit',
+              submenu: [
+                { role: 'cut' },
+                { role: 'copy' },
+                { role: 'paste' },
+                { role: 'selectAll' },
+              ],
+            },
+          ])
+        );
+      } else {
+        Menu.setApplicationMenu(null);
       }
       registerAppProtocolHandler();
       registerIpcHandlers();

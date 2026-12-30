@@ -7500,7 +7500,7 @@ export function LyingFlatGame({
                 aria-modal="true"
                 aria-label="暂停菜单"
                 data-gamepad-scope="modal"
-                className="px-float-drawer fixed top-12 right-2 z-[65] flex max-h-[calc(100%-56px)] w-48 flex-col gap-1.5 overflow-y-auto p-2 [@media(max-height:540px)]:grid [@media(max-height:540px)]:w-[min(320px,calc(100%-20px))] [@media(max-height:540px)]:grid-cols-2 [@media(max-height:540px)]:gap-1.5"
+                className="px-float-drawer fixed top-[calc(3rem+var(--safe-top))] right-[max(0.5rem,var(--safe-right))] z-[65] flex max-h-[calc(100%-3.5rem-var(--safe-top)-var(--safe-bottom))] w-48 flex-col gap-1.5 overflow-y-auto p-2 [@media(max-height:540px)]:grid [@media(max-height:540px)]:w-[min(320px,calc(100%-20px))] [@media(max-height:540px)]:grid-cols-2 [@media(max-height:540px)]:gap-1.5"
               >
               {hud.phase === 'playing' && (
                 <button
@@ -7512,7 +7512,7 @@ export function LyingFlatGame({
                     <PixelUiIcon name="play" size={14} />
                     <span>继续守夜</span>
                   </span>
-                  <span className="hidden rounded-[2px] border border-slate-950/35 bg-slate-950/20 px-1 py-0.2 text-[11px] font-black md:inline [@media(pointer:coarse)]:hidden">
+                  <span className="hidden rounded-[2px] border border-slate-950/35 bg-slate-950/20 px-1 py-[1px] text-[11px] font-black md:inline [@media(pointer:coarse)]:hidden">
                     Esc
                   </span>
                 </button>
@@ -7666,7 +7666,7 @@ export function LyingFlatGame({
                   type="button"
                   onClick={() => setCameraDockCollapsed((v) => !v)}
                   title={cameraDockCollapsed ? '展开视角切换面板' : '收起视角切换面板'}
-                  className="rounded-[2px] border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-1 py-0.2 text-[11px] font-black text-[var(--px-fg)] hover:border-amber-300"
+                  className="rounded-[2px] border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-1 py-[1px] text-[11px] font-black text-[var(--px-fg)] hover:border-amber-300"
                 >
                   {cameraDockCollapsed ? '展开' : '收起'}
                 </button>
@@ -8682,7 +8682,7 @@ export function LyingFlatGame({
                           <span>升级床铺</span>
                         </span>
                         <span
-                          className={`hidden rounded-[2px] border px-1.5 py-0.2 text-[10px] font-black leading-tight md:inline [@media(pointer:coarse)]:hidden ${
+                          className={`hidden rounded-[2px] border px-1.5 py-[1px] text-[10px] font-black leading-tight md:inline [@media(pointer:coarse)]:hidden ${
                             canUpgradeBed
                               ? 'border-slate-950/35 bg-slate-950/20 text-slate-950'
                               : 'border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-amber-300'
@@ -8752,7 +8752,7 @@ export function LyingFlatGame({
                           <span>升级铁门</span>
                           {doorLowHp && (
                             <span
-                              className={`ml-1 hidden rounded-[2px] px-1 py-0.2 text-[11px] font-black sm:inline ${
+                              className={`ml-1 hidden rounded-[2px] px-1 py-[1px] text-[11px] font-black sm:inline ${
                                 canUpgradeDoor
                                   ? 'bg-slate-950/20 text-slate-950'
                                   : 'bg-amber-400/25 text-amber-200'
@@ -8763,7 +8763,7 @@ export function LyingFlatGame({
                           )}
                         </span>
                         <span
-                          className={`hidden rounded-[2px] border px-1.5 py-0.2 text-[10px] font-black leading-tight md:inline [@media(pointer:coarse)]:hidden ${
+                          className={`hidden rounded-[2px] border px-1.5 py-[1px] text-[10px] font-black leading-tight md:inline [@media(pointer:coarse)]:hidden ${
                             canUpgradeDoor
                               ? 'border-slate-950/35 bg-slate-950/20 text-slate-950'
                               : doorLowHp
@@ -8863,7 +8863,7 @@ export function LyingFlatGame({
                           <span>紧急维修门</span>
                         </span>
                         <span
-                          className={`hidden rounded-[2px] border px-1.5 py-0.2 text-[10px] font-black leading-tight md:inline [@media(pointer:coarse)]:hidden ${
+                          className={`hidden rounded-[2px] border px-1.5 py-[1px] text-[10px] font-black leading-tight md:inline [@media(pointer:coarse)]:hidden ${
                             (!repairOnCd && doorLowHp) || hud.repairBoostMs > 0
                               ? 'border-slate-950/35 bg-slate-950/20 text-slate-950'
                               : 'border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-emerald-300'
@@ -9322,7 +9322,7 @@ export function LyingFlatGame({
                     className="px-btn px-btn-accent px-5 py-2 text-xs"
                   >
                     <span>再来一局</span>
-                    <span className="hidden rounded-[2px] border border-slate-950/35 bg-slate-950/20 px-1 py-0.2 text-[11px] font-black text-slate-950 md:inline [@media(pointer:coarse)]:hidden">
+                    <span className="hidden rounded-[2px] border border-slate-950/35 bg-slate-950/20 px-1 py-[1px] text-[11px] font-black text-slate-950 md:inline [@media(pointer:coarse)]:hidden">
                       [Enter/R]
                     </span>
                   </button>
@@ -9777,7 +9777,7 @@ export function LyingFlatGame({
                                 <div className="min-w-0">
                                   <div className="flex flex-wrap items-center gap-1 text-xs font-black text-white">
                                     <span>防御炮台</span>
-                                    <span className="rounded-[2px] bg-rose-500/25 px-1 py-0.2 text-[11px] font-bold text-rose-200">
+                                    <span className="rounded-[2px] bg-rose-500/25 px-1 py-[1px] text-[11px] font-bold text-rose-200">
                                       Lv.1~{MAX_TURRET_LEVEL}
                                     </span>
                                   </div>
@@ -9829,7 +9829,7 @@ export function LyingFlatGame({
                                 <div className="min-w-0">
                                   <div className="flex flex-wrap items-center gap-1 text-xs font-black text-white">
                                     <span>游戏机</span>
-                                    <span className="rounded-[2px] bg-sky-500/25 px-1 py-0.2 text-[11px] font-bold text-sky-200">
+                                    <span className="rounded-[2px] bg-sky-500/25 px-1 py-[1px] text-[11px] font-bold text-sky-200">
                                       Lv.1~{MAX_CONSOLE_LEVEL}
                                     </span>
                                   </div>
@@ -9920,7 +9920,7 @@ export function LyingFlatGame({
                               <div className="min-w-0">
                                 <div className="flex flex-wrap items-center gap-1 text-xs font-black text-white">
                                   <span>{sp.name}</span>
-                                  <span className={`rounded-[2px] px-1 py-0.2 text-[11px] font-bold ${catCls}`}>
+                                  <span className={`rounded-[2px] px-1 py-[1px] text-[11px] font-bold ${catCls}`}>
                                     {catLabel}
                                   </span>
                                 </div>
@@ -10133,7 +10133,7 @@ export function LyingFlatGame({
                                   <td className="px-2 py-0.5 font-black text-rose-300">
                                     Lv.{st.level}
                                     {lv === 5 && (
-                                      <span className="ml-1 rounded-[2px] bg-fuchsia-600/40 px-1 py-0.2 text-[11px] text-fuchsia-200">
+                                      <span className="ml-1 rounded-[2px] bg-fuchsia-600/40 px-1 py-[1px] text-[11px] text-fuchsia-200">
                                         解锁震慑
                                       </span>
                                     )}

@@ -319,6 +319,7 @@ export function SteamAchievementToast() {
       role="status"
       aria-live="polite"
       aria-atomic="true"
+      data-achievement-toast="true"
       className="pointer-events-none fixed left-[max(0.75rem,var(--safe-left))] right-[max(0.75rem,var(--safe-right))] top-[max(3.5rem,calc(var(--safe-top)+3rem))] z-[120] flex justify-center sm:left-auto sm:top-[max(3.75rem,calc(var(--safe-top)+3.25rem))] sm:right-[max(1rem,var(--safe-right))] sm:justify-end"
     >
       {active && style && (

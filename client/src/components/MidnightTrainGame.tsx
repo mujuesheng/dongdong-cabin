@@ -5297,10 +5297,10 @@ export function MidnightTrainGame({
         >
           <div
             data-no-fullscreen="true"
-            className="px-modal w-full max-w-md"
+            className="px-modal flex max-h-full w-full max-w-md flex-col"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head flex-nowrap">
+            <div className="px-modal-head shrink-0 flex-nowrap">
               <div className="flex min-w-0 items-center gap-1.5">
                 <PixelUiIcon name="warning" size={15} className="shrink-0" />
                 <span className="truncate text-sm font-black tracking-wide">确认返回大厅</span>
@@ -5314,7 +5314,7 @@ export function MidnightTrainGame({
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="space-y-3 p-3.5 text-xs">
+            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3.5 text-xs">
               <p className="px-card p-3 leading-relaxed text-[var(--px-fg)]">
                 返回大厅？当前房间的未结算线索进度将暂存/重置
               </p>

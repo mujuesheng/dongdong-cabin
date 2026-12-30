@@ -132,6 +132,8 @@ import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
 
+    private boolean imeWasVisible = false;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -215,6 +217,11 @@ public class MainActivity extends BridgeActivity {
             ) {
                 view.setPadding(0, 0, 0, imeBottom);
             }
+            boolean imeVisible = insets.isVisible(WindowInsetsCompat.Type.ime()) || imeBottom > 0;
+            if (imeWasVisible && !imeVisible) {
+                view.post(this::applyImmersiveFullscreen);
+            }
+            imeWasVisible = imeVisible;
             return insets;
         });
         ViewCompat.requestApplyInsets(contentView);
@@ -321,7 +328,7 @@ function patchAppBuildGradle() {
     if (aaptNeedle.test(gradle)) {
       gradle = gradle.replace(
         aaptNeedle,
-        `aaptOptions {\n            noCompress 'mp3', 'ogg', 'wav', 'm4a', 'png', 'jpg', 'jpeg', 'webp', 'docx', 'pptx', 'zip'`
+        `aaptOptions {\n            noCompress 'mp3', 'ogg', 'wav', 'm4a', 'png', 'jpg', 'jpeg', 'webp', 'docx', 'pptx', 'zip', 'pdf', 'woff2', 'mp4', 'webm'`
       );
       changed = true;
       console.log('[configure-android] Patched app/build.gradle with aaptOptions.noCompress for media/docs.');

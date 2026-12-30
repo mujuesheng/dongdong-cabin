@@ -2527,8 +2527,10 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
         role="alertdialog"
         aria-modal="true"
         aria-label={def.title}
-        style={{ backgroundColor: def.bgHex }}
-        className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-opacity-95 text-rose-50"
+        style={{
+          backgroundColor: /^#[0-9a-fA-F]{6}$/.test(def.bgHex) ? `${def.bgHex}f2` : def.bgHex,
+        }}
+        className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center text-rose-50"
       >
         <div
           style={{ borderColor: def.accentHex }}

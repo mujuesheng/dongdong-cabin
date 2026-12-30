@@ -10,7 +10,11 @@
  * and Offline Android Capacitor APK.
  */
 
-import { soundEngine } from './sound';
+import {
+  getSharedSfxAudioContext,
+  resumeSharedSfxAudioContext,
+  soundEngine,
+} from './sound';
 import { resolvePublicAudioUrl } from './studioAudioPlayer';
 
 export type PixelFxSfxId =
@@ -147,14 +151,11 @@ class PixelFxAudioEngine {
   private cachedSfxVolume: number | null = null;
   private volumeListenerBound = false;
   private volumeListenerCleanup: (() => void) | null = null;
-  private hiddenSuspendedCtx = false;
-  private visibilityCleanup: (() => void) | null = null;
   private warmListenersCleanup: (() => void) | null = null;
   private generation = 0;
 
   constructor() {
     this.bindVolumeListener();
-    this.bindVisibilityListener();
     this.bindWarmListeners();
   }
 
@@ -223,12 +224,7 @@ class PixelFxAudioEngine {
         this.ctx &&
         (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted')
       ) {
-        this.hiddenSuspendedCtx = false;
-        try {
-          this.ctx.resume().catch(() => {});
-        } catch {
-          // Ignore resume errors
-        }
+        resumeSharedSfxAudioContext();
       }
     };
     window.addEventListener('dongdong:sfx-volume-changed', onVolumeChanged);
@@ -237,65 +233,31 @@ class PixelFxAudioEngine {
     };
   }
 
-  private suspendContextForHiddenTab(ctx: AudioContext): void {
-    this.hiddenSuspendedCtx = true;
-    try {
-      const res = ctx.suspend();
-      if (res && typeof res.then === 'function') {
-        res
-          .then(() => {
-            if (
-              typeof document !== 'undefined' &&
-              !document.hidden &&
-              this.ctx === ctx &&
-              (ctx.state === 'suspended' || (ctx.state as string) === 'interrupted')
-            ) {
-              this.hiddenSuspendedCtx = false;
-              if (this.getEffectiveSfxVolume() > 0.001) {
-                try {
-                  ctx.resume().catch(() => {});
-                } catch {
-                  // Ignore resume errors
-                }
-              }
-            }
-          })
-          .catch(() => {});
+  private detachLocalBus(): void {
+    if (this.warmFilter) {
+      try {
+        this.warmFilter.disconnect();
+      } catch {
+        // Ignore teardown errors
       }
-    } catch {
-      // Ignore suspend errors
+      this.warmFilter = null;
     }
-  }
-
-  private bindVisibilityListener(): void {
-    if (typeof document === 'undefined' || this.visibilityCleanup) return;
-    const onVisibilityChange = () => {
-      if (document.hidden) {
-        if (this.ctx && this.ctx.state === 'running') {
-          this.suspendContextForHiddenTab(this.ctx);
-        }
-        return;
+    if (this.masterGain) {
+      try {
+        this.masterGain.disconnect();
+      } catch {
+        // Ignore teardown errors
       }
-      if (
-        this.ctx &&
-        this.hiddenSuspendedCtx &&
-        (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted') &&
-        this.getEffectiveSfxVolume() > 0.001
-      ) {
-        this.hiddenSuspendedCtx = false;
-        try {
-          this.ctx.resume().catch(() => {});
-        } catch {
-          // Ignore resume errors
-        }
-      } else {
-        this.hiddenSuspendedCtx = false;
+      this.masterGain = null;
+    }
+    if (this.compressor) {
+      try {
+        this.compressor.disconnect();
+      } catch {
+        // Ignore teardown errors
       }
-    };
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    this.visibilityCleanup = () => {
-      document.removeEventListener('visibilitychange', onVisibilityChange);
-    };
+      this.compressor = null;
+    }
   }
 
   private getEffectiveSfxVolume(): number {
@@ -322,31 +284,20 @@ class PixelFxAudioEngine {
 
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
-    this.bindVisibilityListener();
-    if (this.ctx && this.ctx.state === 'closed') {
-      this.ctx = null;
-      this.masterGain = null;
-      this.compressor = null;
-      this.warmFilter = null;
-      this.activeVoices = 0;
-      this.hiddenSuspendedCtx = false;
-      this.clearVoiceReleaseTimers();
-    }
-    if (!this.ctx) {
-      const AudioCtx =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (!AudioCtx) return null;
-      let ctx: AudioContext;
-      try {
-        ctx = new AudioCtx({ latencyHint: 'interactive' });
-      } catch {
-        try {
-          ctx = new AudioCtx();
-        } catch {
-          return null;
-        }
+    const ctx = getSharedSfxAudioContext(true);
+    if (!ctx || ctx.state === 'closed') {
+      if (this.ctx) {
+        this.detachLocalBus();
+        this.ctx = null;
+        this.activeVoices = 0;
+        this.clearVoiceReleaseTimers();
       }
+      return null;
+    }
+    if (this.ctx !== ctx) {
+      this.detachLocalBus();
+      this.activeVoices = 0;
+      this.clearVoiceReleaseTimers();
       try {
         const now = ctx.currentTime;
         let compressor: DynamicsCompressorNode | null = null;
@@ -378,35 +329,17 @@ class PixelFxAudioEngine {
         this.compressor = compressor;
         this.warmFilter = warmFilter;
       } catch {
-        try {
-          void ctx.close().catch(() => {});
-        } catch {
-          // Ignore close errors
-        }
+        this.detachLocalBus();
         this.ctx = null;
-        this.masterGain = null;
-        this.compressor = null;
-        this.warmFilter = null;
         return null;
       }
     }
     if (
-      typeof document !== 'undefined' &&
-      document.hidden &&
-      this.ctx &&
-      this.ctx.state === 'running'
-    ) {
-      this.suspendContextForHiddenTab(this.ctx);
-    } else if (
       !(typeof document !== 'undefined' && document.hidden) &&
       this.getEffectiveSfxVolume() > 0.001 &&
-      (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted')
+      (ctx.state === 'suspended' || (ctx.state as string) === 'interrupted')
     ) {
-      try {
-        this.ctx.resume().catch(() => {});
-      } catch {
-        // Ignore resume errors
-      }
+      resumeSharedSfxAudioContext();
     }
     return this.ctx;
   }
@@ -618,7 +551,7 @@ class PixelFxAudioEngine {
     }
   }
 
-  /** Releases listeners, cached buffers, and closes the AudioContext cleanly. */
+  /** Releases listeners, cached buffers, and detaches the local SFX sub-bus (without closing the shared AudioContext). */
   public dispose(): void {
     this.generation += 1;
     this.unbindWarmListeners();
@@ -628,11 +561,6 @@ class PixelFxAudioEngine {
     }
     this.volumeListenerBound = false;
     this.cachedSfxVolume = null;
-    if (this.visibilityCleanup) {
-      this.visibilityCleanup();
-      this.visibilityCleanup = null;
-    }
-    this.hiddenSuspendedCtx = false;
     this.clearVoiceReleaseTimers();
     this.activeVoices = 0;
     this.preloadedCore = false;
@@ -642,41 +570,8 @@ class PixelFxAudioEngine {
     this.failCounts.clear();
     this.retryAfterMs.clear();
     this.lastPlayedAt.clear();
-    if (this.warmFilter) {
-      try {
-        this.warmFilter.disconnect();
-      } catch {
-        // Ignore teardown errors
-      }
-      this.warmFilter = null;
-    }
-    if (this.masterGain) {
-      try {
-        this.masterGain.disconnect();
-      } catch {
-        // Ignore teardown errors
-      }
-      this.masterGain = null;
-    }
-    if (this.compressor) {
-      try {
-        this.compressor.disconnect();
-      } catch {
-        // Ignore teardown errors
-      }
-      this.compressor = null;
-    }
-    if (this.ctx) {
-      const ctxToClose = this.ctx;
-      this.ctx = null;
-      if (ctxToClose.state !== 'closed') {
-        try {
-          void ctxToClose.close().catch(() => {});
-        } catch {
-          // Ignore teardown errors
-        }
-      }
-    }
+    this.detachLocalBus();
+    this.ctx = null;
   }
 }
 

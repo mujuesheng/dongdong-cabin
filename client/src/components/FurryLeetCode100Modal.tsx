@@ -1346,14 +1346,14 @@ export function FurryLeetCode100Modal({
           aria-label="按算法专题筛选题目"
           className="w-full border border-[#d8cebc] bg-[#fffdf8] px-2.5 py-1.5 text-xs font-medium text-[#1f1b16] focus:border-[#1e6b52] focus:outline-none"
         >
-          <option value="all">全部分类（15 大专题 · 100 题）</option>
+          <option value="all" className="bg-[#fffdf8] text-[#1f1b16]">全部分类（15 大专题 · 100 题）</option>
           {LEETCODE_CATEGORIES.map((cat) => {
             const totalInCat = LEETCODE_HOT_100.filter((p) => p.categoryId === cat.id).length;
             const doneInCat = LEETCODE_HOT_100.filter(
               (p) => p.categoryId === cat.id && solvedSet.has(p.id),
             ).length;
             return (
-              <option key={cat.id} value={cat.id}>
+              <option key={cat.id} value={cat.id} className="bg-[#fffdf8] text-[#1f1b16]">
                 {cat.name} ({doneInCat}/{totalInCat})
               </option>
             );
@@ -2084,7 +2084,7 @@ export function FurryLeetCode100Modal({
                         className="border border-[#cfc4b0] bg-[#fffdf8] px-2.5 py-1 text-xs font-semibold text-[#1f1b16] focus:border-[#1e6b52] focus:outline-none [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[11px]"
                       >
                         {LANG_OPTIONS.map((opt) => (
-                          <option key={opt.id} value={opt.id}>
+                          <option key={opt.id} value={opt.id} className="bg-[#fffdf8] text-[#1f1b16]">
                             {opt.label}
                           </option>
                         ))}

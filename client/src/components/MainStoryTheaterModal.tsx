@@ -1246,7 +1246,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
         onClick={(e) => e.stopPropagation()}
         onMouseDown={(e) => e.stopPropagation()}
         onPointerDown={(e) => e.stopPropagation()}
-        className="pointer-events-auto fixed top-[calc(max(0.5rem,var(--safe-top))+46px)] left-1/2 z-50 flex w-max max-w-[calc(100vw-24px)] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-[#3b210e]/95 px-2.5 py-1 text-[#fff3d1] shadow-[3px_3px_0_rgba(8,5,3,0.75)] lg:flex-nowrap [@media(max-height:500px)]:top-[max(0.375rem,var(--safe-top))] [@media(max-height:460px)]:flex-nowrap [@media(max-height:460px)]:overflow-x-auto [@media(max-height:460px)]:gap-1 [@media(max-height:460px)]:px-1.5 [@media(max-height:460px)]:py-0.5"
+        className="pointer-events-auto fixed top-[calc(max(0.5rem,var(--safe-top))+46px)] left-1/2 z-50 flex w-max max-w-[calc(100%-24px)] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-[#3b210e]/95 px-2.5 py-1 text-[#fff3d1] shadow-[3px_3px_0_rgba(8,5,3,0.75)] lg:flex-nowrap [@media(max-height:500px)]:top-[max(0.375rem,var(--safe-top))] [@media(max-height:460px)]:flex-nowrap [@media(max-height:460px)]:overflow-x-auto [@media(max-height:460px)]:gap-1 [@media(max-height:460px)]:px-1.5 [@media(max-height:460px)]:py-0.5"
       >
         <span
           className="inline-flex shrink-0 items-center gap-1 border border-[#2a170b] px-1.5 py-0.5 font-mono text-[10px] font-black text-[#fffbeb]"
@@ -1395,7 +1395,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
           aria-live="assertive"
           onClick={(e) => e.stopPropagation()}
           style={{ top: `${toolbarBottom + 8}px` }}
-          className="pointer-events-auto fixed left-1/2 z-50 max-w-[calc(100vw-24px)] -translate-x-1/2 border-2 border-rose-300 bg-[#3b1219]/96 px-3 py-1.5 text-center text-xs font-black text-rose-100 shadow-[3px_3px_0_rgba(8,5,3,0.8)]"
+          className="pointer-events-auto fixed left-1/2 z-50 max-w-[calc(100%-24px)] -translate-x-1/2 border-2 border-rose-300 bg-[#3b1219]/96 px-3 py-1.5 text-center text-xs font-black text-rose-100 shadow-[3px_3px_0_rgba(8,5,3,0.8)]"
         >
           {saveErrorToast}
         </div>
@@ -1406,7 +1406,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
         <div
           ref={bannerRef}
           style={{ top: `${toolbarBottom + 8}px` }}
-          className="pointer-events-none fixed left-1/2 z-30 w-max max-w-[calc(100vw-24px)] -translate-x-1/2 px-3"
+          className="pointer-events-none fixed left-1/2 z-30 w-max max-w-[calc(100%-24px)] -translate-x-1/2 px-3"
         >
           <div
             className={`inline-flex items-center gap-1.5 border-2 px-3 py-1 text-[11px] font-black shadow-[3px_3px_0_rgba(8,5,3,0.78)] ${
@@ -1429,7 +1429,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
         <div
           ref={bannerRef}
           style={{ top: `${toolbarBottom + 8}px` }}
-          className="pointer-events-none fixed left-1/2 z-20 w-max max-w-[calc(100vw-24px)] -translate-x-1/2 px-3"
+          className="pointer-events-none fixed left-1/2 z-20 w-max max-w-[calc(100%-24px)] -translate-x-1/2 px-3"
         >
           <div className="inline-flex items-center gap-2 border-y-2 border-[#facc15]/85 bg-[#120b06]/85 px-4 py-1 text-xs font-black tracking-widest text-[#fef08a] shadow-[0_3px_0_rgba(0,0,0,0.65)]">
             <PixelUiIcon name="sparkle" size={11} />
@@ -1664,12 +1664,12 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
                 }
               : {
                   '--narrator-top': `${narratorTopPx}px`,
-                  left: `clamp(calc(min(410px, calc(100vw - 24px)) / 2 + max(12px, var(--safe-left))), ${bubblePos.leftPct}%, calc(100% - min(410px, calc(100vw - 24px)) / 2 - max(12px, var(--safe-right))))`,
+                  left: `clamp(calc(min(410px, calc(100% - 24px)) / 2 + max(12px, var(--safe-left))), ${bubblePos.leftPct}%, calc(100% - min(410px, calc(100% - 24px)) / 2 - max(12px, var(--safe-right))))`,
                   bottom: isShortViewport
                     ? 'max(8px, var(--safe-bottom))'
                     : `max(${bubblePos.bottomPct}%, calc(var(--safe-bottom) + 8px))`,
                   transform: 'translateX(-50%)',
-                  width: 'min(410px, calc(100vw - 24px))',
+                  width: 'min(410px, calc(100% - 24px))',
                   maxHeight: isShortViewport
                     ? `calc(100% - ${narratorTopPx + 16}px)`
                     : `calc(100% - max(${bubblePos.bottomPct}%, calc(var(--safe-bottom) + 8px)) - ${narratorTopPx}px)`,
@@ -1749,7 +1749,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
                   </div>
                   <span className="inline-flex shrink-0 items-center gap-1 text-[10px] font-black opacity-75 tabular-nums">
                     {autoPlay && !waitingForChoice && (
-                      <span className="border border-amber-500/55 bg-amber-500/15 px-1 py-0.2 font-mono text-[10px]">
+                      <span className="border border-amber-500/55 bg-amber-500/15 px-1 py-[1px] font-mono text-[10px]">
                         自动 {autoSpeed}×
                       </span>
                     )}

@@ -844,6 +844,7 @@ export class StudioAudioPlayer {
     this.pendingUnlock = false;
     this.pausedByVisibility = false;
     this.desiredSource = null;
+    this.currentTrackId = null;
     this.usingFallback = false;
     this.clearGestureHook();
 

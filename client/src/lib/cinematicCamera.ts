@@ -265,19 +265,30 @@ export function screenToCinematicWorld(
   stageW = 640,
   stageH = 360
 ): { x: number; y: number } {
-  if (!cam || !cam.active || cam.currentZoom <= 1.001) {
-    return { x: sx, y: sy };
+  const safeSx = Number.isFinite(sx) ? sx : 0;
+  const safeSy = Number.isFinite(sy) ? sy : 0;
+  const safeStageW = Number.isFinite(stageW) && stageW > 0 ? stageW : 640;
+  const safeStageH = Number.isFinite(stageH) && stageH > 0 ? stageH : 360;
+
+  if (!cam || !cam.active || !Number.isFinite(cam.currentZoom) || cam.currentZoom <= 1.001) {
+    return { x: safeSx, y: safeSy };
   }
 
   const z = cam.currentZoom;
-  const halfViewW = stageW / (2 * z);
-  const halfViewH = stageH / (2 * z);
-  const clampedX = Math.max(halfViewW, Math.min(stageW - halfViewW, cam.focusX));
-  const clampedY = Math.max(halfViewH, Math.min(stageH - halfViewH, cam.focusY));
+  const focusX = Number.isFinite(cam.focusX) ? cam.focusX : safeStageW / 2;
+  const focusY = Number.isFinite(cam.focusY) ? cam.focusY : safeStageH / 2;
+  const shakeX = Number.isFinite(cam.shakeX) ? cam.shakeX : 0;
+  const shakeY = Number.isFinite(cam.shakeY) ? cam.shakeY : 0;
+  const halfViewW = safeStageW / (2 * z);
+  const halfViewH = safeStageH / (2 * z);
+  const clampedX = Math.max(halfViewW, Math.min(safeStageW - halfViewW, focusX));
+  const clampedY = Math.max(halfViewH, Math.min(safeStageH - halfViewH, focusY));
 
+  const wx = (safeSx - safeStageW / 2 - shakeX) / z + clampedX;
+  const wy = (safeSy - safeStageH / 2 - shakeY) / z + clampedY;
   return {
-    x: (sx - stageW / 2 - cam.shakeX) / z + clampedX,
-    y: (sy - stageH / 2 - cam.shakeY) / z + clampedY,
+    x: Number.isFinite(wx) ? wx : clampedX,
+    y: Number.isFinite(wy) ? wy : clampedY,
   };
 }
 

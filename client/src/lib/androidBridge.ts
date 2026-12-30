@@ -319,6 +319,7 @@ export function disposeAndroidBridge(): void {
   if (appSuspended) {
     resumeAppFromBackground();
   }
+  worldBgmEngine.setExternalMute(false, 'android_background');
 }
 
 /**
@@ -408,18 +409,13 @@ export function initAndroidBridge(): void {
     const now = Date.now();
     if (now - lastBackPressAt < EXIT_DOUBLE_PRESS_WINDOW_MS) {
       resetBackExitConfirmation();
-      flushSaveBeforeSuspend();
-      worldBgmEngine.setExternalMute(true, 'android_background');
+      suspendAppForBackground();
       try {
         void CapApp.exitApp().catch(() => {
-          if (!appSuspended) {
-            worldBgmEngine.setExternalMute(false, 'android_background');
-          }
+          resumeAppFromBackground();
         });
       } catch {
-        if (!appSuspended) {
-          worldBgmEngine.setExternalMute(false, 'android_background');
-        }
+        resumeAppFromBackground();
       }
       return;
     }

@@ -633,8 +633,9 @@ function buildStaticDataFromContent() {
           ? `uploads/${encodeURIComponent(safeStoredName)}`
           : null;
       const hasValidNote = r.note_id != null && noteTitleById.has(r.note_id);
+      const { stored_name: _ignoredStoredName, ...publicResource } = r;
       return {
-        ...r,
+        ...publicResource,
         file_type: normalizeFileType(r.file_type),
         note_id: hasValidNote ? r.note_id : null,
         note_title: hasValidNote ? noteTitleById.get(r.note_id) : null,

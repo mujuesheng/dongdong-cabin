@@ -1351,28 +1351,39 @@ export function FurryTownTitleScreen({
 
   const toggleMute = () => {
     if (enteringRef.current || cloudBusyRef.current) return;
-    worldBgmEngine.toggleMute();
-    const nextMuted = worldBgmEngine.getStatus().muted;
+    const nextMuted = !worldBgmEngine.getStatus().muted;
+    if (!nextMuted && worldBgmEngine.getVolume() <= 0.001) {
+      worldBgmEngine.setVolume(0.52);
+      setBgmVolume(worldBgmEngine.getStatus().volume);
+    }
+    worldBgmEngine.setMuted(nextMuted);
     if (!nextMuted) {
+      if (worldBgmEngine.isPaused()) {
+        worldBgmEngine.resume();
+      }
       worldBgmEngine.unlock();
     }
-    setMuted(nextMuted);
+    setMuted(worldBgmEngine.getStatus().muted);
   };
 
   const handleBgmVolumeChange = (nextVol: number) => {
     const clamped = Math.max(0, Math.min(1, nextVol));
     if (clamped <= 0.001) {
+      // Mute without wiping previous non-zero volume so unmuting restores it
       worldBgmEngine.setMuted(true);
       setMuted(true);
       return;
     }
-    worldBgmEngine.unlock();
     worldBgmEngine.setVolume(clamped);
     setBgmVolume(worldBgmEngine.getStatus().volume);
-    if (muted) {
+    if (muted || worldBgmEngine.getStatus().muted) {
       worldBgmEngine.setMuted(false);
       setMuted(false);
     }
+    if (worldBgmEngine.isPaused()) {
+      worldBgmEngine.resume();
+    }
+    worldBgmEngine.unlock();
   };
 
   const handleSfxVolumeChange = (nextVol: number) => {

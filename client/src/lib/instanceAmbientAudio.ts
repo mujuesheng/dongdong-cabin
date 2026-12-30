@@ -327,7 +327,13 @@ class InstanceAmbientAudioEngine {
   }
 
   private resumeActiveGraphTimers(): void {
-    if (typeof document !== 'undefined' && document.hidden) return;
+    if (
+      (typeof document !== 'undefined' && document.hidden) ||
+      this.isEffectivelyMuted() ||
+      this.volumeScale <= 0.001
+    ) {
+      return;
+    }
     const graph = this.activeGraph;
     if (!graph || graph.disposed) return;
     for (const resumeFn of graph.recurringResumeFns) {
@@ -690,6 +696,7 @@ class InstanceAmbientAudioEngine {
     this.rampGainSmoothly(this.masterGain.gain, target, now, rampSec, 0.0001, MAX_MASTER_GAIN);
 
     if (this.isEffectivelyMuted() || this.volumeScale <= 0.001) {
+      this.pauseActiveGraphTimers();
       const delayMs = Math.ceil((Math.max(0.02, rampSec) + 0.08) * 1000);
       const suspendIfSilent = () => {
         this.idleSuspendTimer = null;
@@ -1252,7 +1259,11 @@ class InstanceAmbientAudioEngine {
 
     const scheduleNext = (lo: number, hi: number) => {
       if (graph.disposed || timerId !== null) return;
-      if (typeof document !== 'undefined' && document.hidden) {
+      if (
+        (typeof document !== 'undefined' && document.hidden) ||
+        this.isEffectivelyMuted() ||
+        this.volumeScale <= 0.001
+      ) {
         pausedByHidden = true;
         return;
       }
@@ -1262,11 +1273,20 @@ class InstanceAmbientAudioEngine {
         if (timerId === id) timerId = null;
         removeTimerId(id);
         if (graph.disposed) return;
-        if (typeof document !== 'undefined' && document.hidden) {
+        if (
+          (typeof document !== 'undefined' && document.hidden) ||
+          this.isEffectivelyMuted() ||
+          this.volumeScale <= 0.001
+        ) {
           pausedByHidden = true;
           return;
         }
-        if (this.ctx && this.ctx.state === 'running' && !this.isEffectivelyMuted()) {
+        if (
+          this.ctx &&
+          this.ctx.state === 'running' &&
+          !this.isEffectivelyMuted() &&
+          this.volumeScale > 0.001
+        ) {
           try {
             fn();
           } catch {
@@ -1290,7 +1310,13 @@ class InstanceAmbientAudioEngine {
 
     graph.recurringResumeFns.push(() => {
       if (graph.disposed || !pausedByHidden || timerId !== null) return;
-      if (typeof document !== 'undefined' && document.hidden) return;
+      if (
+        (typeof document !== 'undefined' && document.hidden) ||
+        this.isEffectivelyMuted() ||
+        this.volumeScale <= 0.001
+      ) {
+        return;
+      }
       scheduleNext(minMs * 0.45, maxMs * 0.85);
     });
 
@@ -1732,17 +1758,26 @@ class InstanceAmbientAudioEngine {
     };
     const startTickInterval = () => {
       if (graph.disposed || tickIntervalId !== null) return;
-      if (typeof document !== 'undefined' && document.hidden) return;
+      if (
+        (typeof document !== 'undefined' && document.hidden) ||
+        this.isEffectivelyMuted() ||
+        this.volumeScale <= 0.001
+      ) {
+        return;
+      }
       const id = window.setInterval(() => {
-        if (typeof document !== 'undefined' && document.hidden) {
+        if (
+          (typeof document !== 'undefined' && document.hidden) ||
+          this.isEffectivelyMuted() ||
+          this.volumeScale <= 0.001
+        ) {
           stopTickInterval();
           return;
         }
         if (
           graph.disposed ||
           this.ctx !== ctx ||
-          ctx.state !== 'running' ||
-          this.isEffectivelyMuted()
+          ctx.state !== 'running'
         ) {
           return;
         }

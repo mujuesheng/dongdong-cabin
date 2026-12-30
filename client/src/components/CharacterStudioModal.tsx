@@ -1582,7 +1582,7 @@ export function CharacterStudioModal({
                               </span>
                               {slot ? (
                                 <span className="inline-flex shrink-0 items-center gap-1">
-                                  <span className="bg-[#fde08d] px-1 py-0.25 text-[10px] font-black text-[#451a03]">
+                                  <span className="bg-[#fde08d] px-1 py-[1px] text-[10px] font-black text-[#451a03]">
                                     {slot.speciesLabel}
                                   </span>
                                 </span>

@@ -1470,12 +1470,12 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                     className="border border-[#d8cebc] bg-[#fffdf8] px-1.5 py-0.5 text-[11px] font-medium text-[#2a251f] outline-none focus:border-[#1e6b52]"
                     aria-label="筛选难度"
                   >
-                    <option value={0}>全难度</option>
-                    <option value={1}>★1 基础</option>
-                    <option value={2}>★2 标准</option>
-                    <option value={3}>★3 进阶</option>
-                    <option value={4}>★4 竞赛</option>
-                    <option value={5}>★5 大师</option>
+                    <option value={0} className="bg-[#fffdf8] text-[#1f1b16]">全难度</option>
+                    <option value={1} className="bg-[#fffdf8] text-[#1f1b16]">★1 基础</option>
+                    <option value={2} className="bg-[#fffdf8] text-[#1f1b16]">★2 标准</option>
+                    <option value={3} className="bg-[#fffdf8] text-[#1f1b16]">★3 进阶</option>
+                    <option value={4} className="bg-[#fffdf8] text-[#1f1b16]">★4 竞赛</option>
+                    <option value={5} className="bg-[#fffdf8] text-[#1f1b16]">★5 大师</option>
                   </select>
                 </div>
               </div>

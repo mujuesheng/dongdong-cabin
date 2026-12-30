@@ -3072,7 +3072,7 @@ export function PixelBuildingInterior({
                 />
               </div>
 
-              <div className="shrink-0 border-t border-[var(--px-border)]/40 px-4 py-2.5 text-[var(--px-fg)] [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-1.5">
+              <div className="shrink-0 border-t border-[var(--px-card-border)]/40 px-4 py-2.5 text-[var(--px-fg)] [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-1.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
                     {buildingId === 'ramen_interior' && (

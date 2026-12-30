@@ -559,7 +559,11 @@ class PinballSynth {
             ctx
               .suspend()
               .then(() => {
-                if (!document.hidden && this.ctx === ctx && ctx.state === 'suspended') {
+                if (
+                  !document.hidden &&
+                  this.ctx === ctx &&
+                  (ctx.state === 'suspended' || (ctx.state as string) === 'interrupted')
+                ) {
                   this.suspendedByVisibility = false;
                   if (!this._muted && soundEngine.getEffectiveSfxVolume() > 0.001) {
                     ctx.resume().catch(() => {});
@@ -625,7 +629,9 @@ class PinballSynth {
         this.compressor = comp;
         this.bindListeners();
       } catch {
-        ctx?.close().catch(() => {});
+        if (ctx && ctx.state !== 'closed') {
+          ctx.close().catch(() => {});
+        }
         this.ctx = null;
         this.masterGain = null;
         this.compressor = null;
@@ -650,6 +656,7 @@ class PinballSynth {
     delay = 0
   ) {
     if (this._muted) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
     const master = soundEngine.getEffectiveSfxVolume();
     if (master <= 0.001) return;
     if (this.activeVoices >= PinballSynth.MAX_VOICES) return;
@@ -857,8 +864,11 @@ class PinballSynth {
       this.compressor = null;
     }
     if (this.ctx) {
-      this.ctx.close().catch(() => {});
+      const toClose = this.ctx;
       this.ctx = null;
+      if (toClose.state !== 'closed') {
+        toClose.close().catch(() => {});
+      }
     }
   }
 }

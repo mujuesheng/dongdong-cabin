@@ -93,7 +93,8 @@ export interface DungeonChest {
 }
 
 export function resolveChestKind(chest: DungeonChest): ChestKind {
-  return chest.kind ?? 'weapon';
+  if (!chest || typeof chest !== 'object') return 'weapon';
+  return chest.kind === 'gold' ? 'gold' : 'weapon';
 }
 
 const VALID_CHEST_RARITIES: ReadonlySet<string> = new Set([

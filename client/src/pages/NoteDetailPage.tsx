@@ -1155,7 +1155,7 @@ export function NoteDetailPage() {
 
         {/* Floating Mobile / Tablet TOC Trigger & Back-to-Top (< 1024px) */}
         {((showFloatingToc && headings.length > 0) || scrollProgress > 12) && (
-          <div className="no-print fixed right-3.5 bottom-[max(1rem,env(safe-area-inset-bottom))] z-30 flex items-center gap-2 lg:hidden">
+          <div className="no-print fixed right-[max(0.875rem,var(--safe-right))] bottom-[max(1rem,env(safe-area-inset-bottom))] z-30 flex items-center gap-2 lg:hidden">
             {scrollProgress > 12 && (
               <button
                 type="button"

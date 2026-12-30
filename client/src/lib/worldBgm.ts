@@ -283,6 +283,7 @@ class WorldBgmEngine {
   private subBgmPrefsCleanup: (() => void) | null = null;
   private reloadAudioPrefsCleanup: (() => void) | null = null;
   private visibilityCleanup: (() => void) | null = null;
+  private ctxStateChangeCleanup: (() => void) | null = null;
   private syncingSubEngines = false;
   private ambienceSuspendedByVisibility = false;
   private ducked = false;
@@ -1083,7 +1084,42 @@ class WorldBgmEngine {
   // Web Audio Ambience Context Initialization & Autoplay-Safe `.unlock()`
   // --------------------------------------------------------------------------
 
+  private detachAmbienceContextStateListener(): void {
+    if (this.ctxStateChangeCleanup) {
+      try {
+        this.ctxStateChangeCleanup();
+      } catch {
+        // Ignore listener cleanup errors
+      }
+      this.ctxStateChangeCleanup = null;
+    }
+  }
+
+  private attachAmbienceContextStateListener(ctx: AudioContext): void {
+    this.detachAmbienceContextStateListener();
+    if (typeof ctx.addEventListener !== 'function') return;
+    const onStateChange = () => {
+      if (this.ctx !== ctx) return;
+      if (ctx.state === 'running' && !(typeof document !== 'undefined' && document.hidden)) {
+        this.activeAmbienceRig?.resumeTimers();
+      }
+    };
+    try {
+      ctx.addEventListener('statechange', onStateChange);
+      this.ctxStateChangeCleanup = () => {
+        try {
+          ctx.removeEventListener('statechange', onStateChange);
+        } catch {
+          // Ignore listener removal errors
+        }
+      };
+    } catch {
+      // Ignore environments without EventTarget support on AudioContext
+    }
+  }
+
   private resetAmbienceContextRefs(): void {
+    this.detachAmbienceContextStateListener();
     this.ctx = null;
     this.ambienceGain = null;
     this.nightMasterGain = null;
@@ -1153,6 +1189,7 @@ class WorldBgmEngine {
       this.analyserBins = analyserBins;
       this.whiteNoiseBuffer = whiteNoiseBuffer;
       this.pinkNoiseBuffer = pinkNoiseBuffer;
+      this.attachAmbienceContextStateListener(ctx);
       this.suspendAmbienceForHiddenTab();
       return true;
     } catch {
@@ -2333,6 +2370,7 @@ class WorldBgmEngine {
       this.activeAmbienceRig.preset === preset &&
       !this.activeAmbienceRig.disposed
     ) {
+      this.activeAmbienceRig.resumeTimers();
       return;
     }
 
@@ -2449,8 +2487,16 @@ class WorldBgmEngine {
 
     const scheduleRigTimer = (delayMs: number, fn: () => void) => {
       if (rig.disposed || typeof window === 'undefined') return;
+      if (!this.ctx || this.ctx.state === 'closed') return;
       if (typeof document !== 'undefined' && document.hidden) {
         pausedTimers.set(fn, delayMs);
+        return;
+      }
+      if (this.ctx.state !== 'running') {
+        pausedTimers.set(fn, delayMs);
+        if (this.isAmbienceContextResumable()) {
+          this.hookFirstUserGesture();
+        }
         return;
       }
       const id = window.setTimeout(() => {
@@ -2463,7 +2509,10 @@ class WorldBgmEngine {
           return;
         }
         if (this.ctx.state !== 'running') {
-          scheduleRigTimer(1000, fn);
+          pausedTimers.set(fn, delayMs);
+          if (this.isAmbienceContextResumable()) {
+            this.hookFirstUserGesture();
+          }
           return;
         }
         try {
@@ -2495,6 +2544,7 @@ class WorldBgmEngine {
     rig.resumeTimers = () => {
       if (rig.disposed || typeof window === 'undefined') return;
       if (typeof document !== 'undefined' && document.hidden) return;
+      if (!this.ctx || this.ctx.state !== 'running') return;
       if (pausedTimers.size === 0) return;
       const pending = Array.from(pausedTimers.entries());
       pausedTimers.clear();

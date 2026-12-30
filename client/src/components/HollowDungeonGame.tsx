@@ -22210,7 +22210,7 @@ export function HollowDungeonGame({
 
       {/* Slim Bottom Dynamic Controls Bar (Collapsible into a tiny right-edge arrow so pits & floor traps are 100% visible!) */}
       {selectedClass && !showTouchGamepad && (
-        <div className="pointer-events-none fixed right-2 bottom-2 left-2 z-20 flex items-center justify-end gap-1.5 lg:justify-between">
+        <div className="pointer-events-none fixed right-[max(0.5rem,var(--safe-right))] bottom-[max(0.5rem,var(--safe-bottom))] left-[max(0.5rem,var(--safe-left))] z-20 flex items-center justify-end gap-1.5 lg:justify-between">
           {!bottomBarCollapsed && !menuOpen && !(hud.bossMaxHp > 0 && hud.bossHp > 0) ? (
             <div className="px-plate pointer-events-auto hidden min-w-0 max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 !px-2.5 !py-1 text-[11px] font-semibold text-slate-200 lg:flex">
               <span>

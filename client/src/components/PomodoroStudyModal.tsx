@@ -495,14 +495,15 @@ class StudyAmbientSynth {
   private externalMuteActive = false;
   private visibilityCleanup: (() => void) | null = null;
   private bgmUnsub: (() => void) | null = null;
-  private sfxVolumeCleanup: (() => void) | null = null;
+  private graphTeardownTimerId: number | null = null;
+  private flushGraphTeardown: (() => void) | null = null;
+  private closeCtxTimerId: number | null = null;
+  private flushCloseCtx: (() => void) | null = null;
 
   private isGloballyMuted(): boolean {
     return (
       worldBgmEngine.getStatus().muted ||
-      worldBgmEngine.hasExternalMuteOtherThan('pomodoro_ambient', 'rf_bard') ||
-      soundEngine.isSfxMuted() ||
-      soundEngine.getEffectiveSfxVolume() <= 0.001
+      worldBgmEngine.hasExternalMuteOtherThan('pomodoro_ambient', 'rf_bard')
     );
   }
 
@@ -510,11 +511,10 @@ class StudyAmbientSynth {
     if (!this.ctx || !this.masterGain || this.ctx.state === 'closed') return;
     try {
       const muted = this.isGloballyMuted();
-      const sfxScale = Math.min(1, Math.max(0, soundEngine.getEffectiveSfxVolume()));
       const target =
         this.mode === 'off' || muted
           ? 0
-          : this.volume * 0.36 * sfxScale;
+          : this.volume * 0.36;
       this.masterGain.gain.setTargetAtTime(target, this.ctx.currentTime, timeConstant);
       if (this.mode === 'off' || muted) {
         if (this.ambientTimerId !== null) {
@@ -588,15 +588,6 @@ class StudyAmbientSynth {
         this.syncMasterGain(0.05);
       });
     }
-    if (!this.sfxVolumeCleanup) {
-      const onSfxVolumeChanged = () => {
-        this.syncMasterGain(0.05);
-      };
-      window.addEventListener('dongdong:sfx-volume-changed', onSfxVolumeChanged);
-      this.sfxVolumeCleanup = () => {
-        window.removeEventListener('dongdong:sfx-volume-changed', onSfxVolumeChanged);
-      };
-    }
   }
 
   private unbindGlobalAudioListeners(): void {
@@ -607,14 +598,6 @@ class StudyAmbientSynth {
         // ignore
       }
       this.bgmUnsub = null;
-    }
-    if (this.sfxVolumeCleanup) {
-      try {
-        this.sfxVolumeCleanup();
-      } catch {
-        // ignore
-      }
-      this.sfxVolumeCleanup = null;
     }
   }
 
@@ -740,7 +723,36 @@ class StudyAmbientSynth {
     return buffer;
   }
 
+  private cancelPendingGraphTeardown(): void {
+    if (this.graphTeardownTimerId !== null) {
+      if (typeof window !== 'undefined') {
+        window.clearTimeout(this.graphTeardownTimerId);
+      }
+      this.graphTeardownTimerId = null;
+    }
+    const flush = this.flushGraphTeardown;
+    this.flushGraphTeardown = null;
+    if (flush) {
+      flush();
+    }
+  }
+
+  private cancelPendingCloseCtx(): void {
+    if (this.closeCtxTimerId !== null) {
+      if (typeof window !== 'undefined') {
+        window.clearTimeout(this.closeCtxTimerId);
+      }
+      this.closeCtxTimerId = null;
+    }
+    const flush = this.flushCloseCtx;
+    this.flushCloseCtx = null;
+    if (flush) {
+      flush();
+    }
+  }
+
   private clearActiveGraph(): boolean {
+    this.cancelPendingGraphTeardown();
     if (this.ambientTimerId !== null) {
       window.clearTimeout(this.ambientTimerId);
       this.ambientTimerId = null;
@@ -776,28 +788,41 @@ class StudyAmbientSynth {
           // already stopped
         }
       }
-      if (typeof window !== 'undefined') {
-        window.setTimeout(() => {
-          for (const src of oldSources) {
-            try {
-              src.disconnect();
-            } catch {
-              // ignore
-            }
-          }
-          for (const node of oldNodes) {
-            try {
-              node.disconnect();
-            } catch {
-              // ignore
-            }
+      const teardownGraph = () => {
+        for (const src of oldSources) {
+          try {
+            src.stop();
+          } catch {
+            // already stopped
           }
           try {
-            oldGraphGain.disconnect();
+            src.disconnect();
           } catch {
             // ignore
           }
+        }
+        for (const node of oldNodes) {
+          try {
+            node.disconnect();
+          } catch {
+            // ignore
+          }
+        }
+        try {
+          oldGraphGain.disconnect();
+        } catch {
+          // ignore
+        }
+      };
+      if (typeof window !== 'undefined') {
+        this.flushGraphTeardown = teardownGraph;
+        this.graphTeardownTimerId = window.setTimeout(() => {
+          this.graphTeardownTimerId = null;
+          this.flushGraphTeardown = null;
+          teardownGraph();
         }, 60);
+      } else {
+        teardownGraph();
       }
       return true;
     }
@@ -847,6 +872,7 @@ class StudyAmbientSynth {
     }
 
     if (typeof window === 'undefined') return;
+    this.cancelPendingCloseCtx();
     this.clearActiveGraph();
     this.mode = mode;
 
@@ -872,7 +898,9 @@ class StudyAmbientSynth {
         this.ctx = ctx;
         this.masterGain = masterGain;
       } catch {
-        ctx?.close().catch(() => {});
+        if (ctx && ctx.state !== 'closed') {
+          ctx.close().catch(() => {});
+        }
         this.ctx = null;
         this.masterGain = null;
         this.dispose();
@@ -929,17 +957,21 @@ class StudyAmbientSynth {
 
     this.syncMasterGain(0.12);
 
-    const graphGain = ctx.createGain();
-    graphGain.gain.setValueAtTime(1, ctx.currentTime);
-    graphGain.connect(master);
-    this.graphGain = graphGain;
+    try {
+      const graphGain = ctx.createGain();
+      graphGain.gain.setValueAtTime(1, ctx.currentTime);
+      graphGain.connect(master);
+      this.graphGain = graphGain;
 
-    if (mode === 'rain') {
-      this.buildRain(ctx, graphGain);
-    } else if (mode === 'fireplace') {
-      this.buildFireplace(ctx, graphGain);
-    } else if (mode === 'stream') {
-      this.buildStream(ctx, graphGain);
+      if (mode === 'rain') {
+        this.buildRain(ctx, graphGain);
+      } else if (mode === 'fireplace') {
+        this.buildFireplace(ctx, graphGain);
+      } else if (mode === 'stream') {
+        this.buildStream(ctx, graphGain);
+      }
+    } catch {
+      this.dispose();
     }
   }
 
@@ -1240,6 +1272,7 @@ class StudyAmbientSynth {
     this.unbindVisibilityListener();
     this.unbindGlobalAudioListeners();
     this.setTownExternalMute(false);
+    this.cancelPendingCloseCtx();
     const fading = this.clearActiveGraph();
     const closingMaster = this.masterGain;
     const closingCtx = this.ctx;
@@ -1257,22 +1290,25 @@ class StudyAmbientSynth {
           // ignore
         }
       }
-      if (typeof window !== 'undefined') {
-        window.setTimeout(() => {
-          try {
-            closingMaster?.disconnect();
-          } catch {
-            // ignore
-          }
-          closingCtx.close().catch(() => {});
-        }, 55);
-      } else {
+      const finalizeClose = () => {
         try {
           closingMaster?.disconnect();
         } catch {
           // ignore
         }
-        closingCtx.close().catch(() => {});
+        if (closingCtx.state !== 'closed') {
+          closingCtx.close().catch(() => {});
+        }
+      };
+      if (typeof window !== 'undefined') {
+        this.flushCloseCtx = finalizeClose;
+        this.closeCtxTimerId = window.setTimeout(() => {
+          this.closeCtxTimerId = null;
+          this.flushCloseCtx = null;
+          finalizeClose();
+        }, 55);
+      } else {
+        finalizeClose();
       }
       return;
     }
@@ -1284,7 +1320,7 @@ class StudyAmbientSynth {
         // ignore
       }
     }
-    if (closingCtx) {
+    if (closingCtx && closingCtx.state !== 'closed') {
       closingCtx.close().catch(() => {});
     }
   }

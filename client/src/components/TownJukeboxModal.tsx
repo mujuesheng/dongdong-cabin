@@ -464,7 +464,7 @@ export function TownJukeboxModal({
     const progressTimer = window.setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
       const latest = bgmStatusRef.current;
-      if (Boolean((latest as { paused?: boolean }).paused)) return;
+      if (!latest.playing) return;
       setProgress(worldBgmEngine.getPlaybackProgress());
     }, 500);
     return () => {

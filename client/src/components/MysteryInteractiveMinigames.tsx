@@ -1311,7 +1311,7 @@ export const GhostHelmWheelGame: React.FC<MinigameInnerProps> = ({ onSuccess }) 
         <svg
           ref={svgRef}
           viewBox="0 0 260 260"
-          className="w-[min(248px,38vh)] h-[min(248px,38vh)] min-w-[144px] min-h-[144px] touch-none cursor-grab active:cursor-grabbing"
+          className="w-[min(248px,38dvh)] h-[min(248px,38dvh)] min-w-[144px] min-h-[144px] touch-none cursor-grab active:cursor-grabbing"
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
@@ -1700,7 +1700,7 @@ export const GhostAstrolabeDialGame: React.FC<MinigameInnerProps> = ({ onSuccess
       <svg
         ref={svgRef}
         viewBox="0 0 260 260"
-        className="w-[min(220px,36vh)] h-[min(220px,36vh)] touch-none select-none cursor-grab active:cursor-grabbing"
+        className="w-[min(220px,36dvh)] h-[min(220px,36dvh)] touch-none select-none cursor-grab active:cursor-grabbing"
         onPointerDown={handleSvgPointerDown}
         onPointerMove={handleSvgPointerMove}
         onPointerUp={handleSvgPointerUp}
@@ -2040,7 +2040,7 @@ export const LighthouseClockworkGame: React.FC<MinigameInnerProps> = ({ onSucces
           <svg
             ref={railRef}
             viewBox="0 0 180 230"
-            className="w-[min(148px,26vh)] sm:w-[min(170px,28vh)] h-[min(220px,36vh)] touch-none select-none cursor-ns-resize"
+            className="w-[min(148px,26dvh)] sm:w-[min(170px,28dvh)] h-[min(220px,36dvh)] touch-none select-none cursor-ns-resize"
             onPointerDown={(e) => {
               e.currentTarget.setPointerCapture(e.pointerId);
               setDraggingWeight(true);
@@ -2143,7 +2143,7 @@ export const LighthouseClockworkGame: React.FC<MinigameInnerProps> = ({ onSucces
         </div>
       ) : (
         <div className="flex flex-col items-center gap-3 w-full">
-          <svg viewBox="0 0 280 185" className="w-[min(270px,46vh)] h-[min(178px,30vh)] select-none">
+          <svg viewBox="0 0 280 185" className="w-[min(270px,46dvh)] h-[min(178px,30dvh)] select-none">
             <rect x="8" y="8" width="264" height="169" rx="14" fill="#13161c" stroke="#926b32" strokeWidth="2" />
 
             {/* Decorative Spinning Brass Gears */}
@@ -3560,7 +3560,7 @@ export const MapleLanternSealGame: React.FC<MinigameInnerProps> = ({ onSuccess }
       <svg
         ref={svgRef}
         viewBox="0 0 280 260"
-        className="w-[min(248px,40vh)] h-[min(230px,37vh)] touch-none select-none cursor-crosshair"
+        className="w-[min(248px,40dvh)] h-[min(230px,37dvh)] touch-none select-none cursor-crosshair"
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
@@ -4301,7 +4301,7 @@ export const ManorClockDeductionGame: React.FC<MinigameInnerProps> = ({ onSucces
           <svg
             ref={clockRef}
             viewBox="0 0 240 240"
-            className={`w-[min(224px,36vh)] h-[min(224px,36vh)] touch-none select-none ${
+            className={`w-[min(224px,36dvh)] h-[min(224px,36dvh)] touch-none select-none ${
               hairpinRemoved ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'
             }`}
             onPointerDown={handleClockPointerDown}
@@ -4717,7 +4717,7 @@ export const K404PocketwatchRewindGame: React.FC<MinigameInnerProps> = ({ onSucc
       <svg
         ref={svgRef}
         viewBox="0 0 260 276"
-        className="w-[min(228px,36vh)] h-[min(242px,38vh)] touch-none select-none cursor-grab active:cursor-grabbing"
+        className="w-[min(228px,36dvh)] h-[min(242px,38dvh)] touch-none select-none cursor-grab active:cursor-grabbing"
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
@@ -6149,7 +6149,7 @@ export const ZhenjiaVaultEquityGame: React.FC<MinigameInnerProps> = ({ onSuccess
           <svg
             ref={dialSvgRef}
             viewBox="0 0 260 260"
-            className="w-[min(220px,36vh)] h-[min(220px,36vh)] touch-none select-none cursor-grab active:cursor-grabbing"
+            className="w-[min(220px,36dvh)] h-[min(220px,36dvh)] touch-none select-none cursor-grab active:cursor-grabbing"
             onPointerDown={(e) => {
               e.currentTarget.setPointerCapture(e.pointerId);
               lastAngleRef.current = getDialAngle(e);
@@ -6847,7 +6847,7 @@ export const MoshiBunkerSealGame: React.FC<MinigameInnerProps> = ({ onSuccess })
 
                   {/* Interactive Vertical Fader Rail (Pointer-Captured Drag) */}
                   <div
-                    className="relative w-12 h-[min(136px,24vh)] min-h-[104px] rounded-none bg-[#09110e] border border-emerald-900/85 touch-none select-none cursor-ns-resize overflow-hidden"
+                    className="relative w-12 h-[min(136px,24dvh)] min-h-[104px] rounded-none bg-[#09110e] border border-emerald-900/85 touch-none select-none cursor-ns-resize overflow-hidden"
                     onPointerDown={(e) => {
                       const rect = e.currentTarget.getBoundingClientRect();
                       if (rect.width <= 0 || rect.height <= 0) return;
@@ -7107,7 +7107,7 @@ export const ZooMirrorMazeGame: React.FC<MinigameInnerProps> = ({ onSuccess }) =
         已校准折射镜：{alignedCount} / 3 {m3Ok ? '· 光路已贯通！' : '· 点击旋转三枚黄铜棱镜'}
       </div>
       <div className="w-full max-w-md rounded-none border-2 border-fuchsia-400/35 bg-[#090814] p-2">
-        <svg viewBox="0 0 360 205" className="w-full h-[min(200px,36vh)] min-h-[136px] select-none">
+        <svg viewBox="0 0 360 205" className="w-full h-[min(200px,36dvh)] min-h-[136px] select-none">
           {/* Optical guide grid */}
           <line x1="25" y1="60" x2="110" y2="60" stroke="#3b0764" strokeWidth="2" strokeDasharray="4 4" />
           <line x1="110" y1="60" x2="110" y2="155" stroke="#3b0764" strokeWidth="2" strokeDasharray="4 4" />
@@ -7744,7 +7744,7 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
 
         {/* Celebratory Completion Stamp Overlay */}
         {completedBanner && (
-          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#080612]/88 animate-fadeIn">
+          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#080612]/88">
             <div className="px-7 py-5 border-2 border-amber-300 bg-[#1a132c] text-center shadow-[inset_0_2px_0_rgba(253,224,71,0.28),5px_5px_0_#090714]">
               <CheckCircle2 className="w-11 h-11 text-emerald-300 mx-auto mb-2" />
               <div className="text-lg font-extrabold text-amber-100 tracking-wider">机关校准完成！</div>

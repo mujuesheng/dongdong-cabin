@@ -212,7 +212,7 @@ export function PreviewModal({ resource, imageUrl, onClose }: PreviewModalProps)
             imgError ? (
               <div
                 role="alert"
-                className="flex min-h-[50vh] flex-col items-center justify-center gap-4 p-10 text-center [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:gap-2.5 [@media(max-height:480px)]:p-4"
+                className="flex min-h-[50dvh] flex-col items-center justify-center gap-4 p-10 text-center [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:gap-2.5 [@media(max-height:480px)]:p-4"
               >
                 <div className="flex h-12 w-12 items-center justify-center rounded-full bg-rose-100 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400">
                   <AlertCircle className="h-6 w-6" aria-hidden="true" />
@@ -261,7 +261,7 @@ export function PreviewModal({ resource, imageUrl, onClose }: PreviewModalProps)
                 </div>
               </div>
             ) : (
-              <div className="flex min-h-[50vh] items-center justify-center p-6 [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:p-2.5">
+              <div className="flex min-h-[50dvh] items-center justify-center p-6 [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:p-2.5">
                 <img
                   key={imgRetryKey}
                   src={imageViewUrl}

@@ -149,13 +149,8 @@ class DungeonBgmEngine {
               this.muted = prefs.bgmMuted;
               loadedMuted = true;
             }
-            if (
-              typeof prefs.bgmVolume === 'number' &&
-              Number.isFinite(prefs.bgmVolume) &&
-              prefs.bgmVolume >= 0 &&
-              prefs.bgmVolume <= 1
-            ) {
-              this.volume = prefs.bgmVolume;
+            if (typeof prefs.bgmVolume === 'number' && Number.isFinite(prefs.bgmVolume)) {
+              this.volume = Math.max(0, Math.min(1, prefs.bgmVolume));
               loadedVolume = true;
             }
           }
@@ -171,8 +166,8 @@ class DungeonBgmEngine {
         const rawVol = window.localStorage.getItem('dongdong_dungeon_bgm_vol');
         if (rawVol !== null && rawVol.trim() !== '') {
           const savedVol = Number(rawVol);
-          if (Number.isFinite(savedVol) && savedVol >= 0 && savedVol <= 1) {
-            this.volume = savedVol;
+          if (Number.isFinite(savedVol)) {
+            this.volume = Math.max(0, Math.min(1, savedVol));
           }
         }
       }
@@ -703,8 +698,7 @@ class DungeonBgmEngine {
                 ) {
                   const b = this.desiredBiome;
                   const m = this.desiredMood;
-                  this.currentBiome = null;
-                  this.setTrack(b, m);
+                  this.setTrack(b, m, 0.85, true);
                 }
               }
             }
@@ -720,7 +714,12 @@ class DungeonBgmEngine {
       .catch(() => {});
   }
 
-  public setTrack(biome: BiomeBackdropStyle, mood: BgmMood, crossfadeSec = 0.85): void {
+  public setTrack(
+    biome: BiomeBackdropStyle,
+    mood: BgmMood,
+    crossfadeSec = 0.85,
+    forceReload = false
+  ): void {
     this.desiredBiome = biome;
     this.desiredMood = mood;
 
@@ -730,7 +729,7 @@ class DungeonBgmEngine {
     this.ensureCustomTrackDiscovery();
 
     const key = `${biome}_${mood}`;
-    if (this.isRunning && this.currentBiome === biome && this.currentMood === mood) {
+    if (!forceReload && this.isRunning && this.currentBiome === biome && this.currentMood === mood) {
       return;
     }
 

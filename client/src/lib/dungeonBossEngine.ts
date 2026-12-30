@@ -2776,6 +2776,101 @@ function pointToSegmentDist(
   return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
 }
 
+function isBossHazardFinite(h: BossArenaHazard | null | undefined): boolean {
+  if (!h || typeof h !== 'object') return false;
+  if (
+    !Number.isFinite(h.ageMs) ||
+    !Number.isFinite(h.telegraphMs) ||
+    !Number.isFinite(h.activeMs)
+  ) {
+    return false;
+  }
+  switch (h.kind) {
+    case 'laser_line':
+      return (
+        Number.isFinite(h.x1) &&
+        Number.isFinite(h.y1) &&
+        Number.isFinite(h.x2) &&
+        Number.isFinite(h.y2) &&
+        Number.isFinite(h.width) &&
+        h.width >= 0
+      );
+    case 'sweep_beam':
+      return (
+        Number.isFinite(h.ox) &&
+        Number.isFinite(h.oy) &&
+        Number.isFinite(h.startAngle) &&
+        Number.isFinite(h.endAngle) &&
+        Number.isFinite(h.length) &&
+        h.length >= 0 &&
+        Number.isFinite(h.width) &&
+        h.width >= 0
+      );
+    case 'pillar':
+      return (
+        Number.isFinite(h.x) &&
+        Number.isFinite(h.floorY) &&
+        Number.isFinite(h.width) &&
+        h.width >= 0 &&
+        Number.isFinite(h.height) &&
+        h.height >= 0
+      );
+    case 'rift_circle':
+    case 'time_stop_field':
+      return (
+        Number.isFinite(h.x) &&
+        Number.isFinite(h.y) &&
+        Number.isFinite(h.radius) &&
+        h.radius >= 0
+      );
+    case 'dash_rail':
+      return (
+        Number.isFinite(h.x1) &&
+        Number.isFinite(h.y1) &&
+        Number.isFinite(h.x2) &&
+        Number.isFinite(h.y2)
+      );
+    case 'arc_rail':
+      return (
+        Array.isArray(h.points) &&
+        h.points.every((pt) => pt && Number.isFinite(pt.x) && Number.isFinite(pt.y))
+      );
+    case 'gravity_vortex':
+      return (
+        Number.isFinite(h.x) &&
+        Number.isFinite(h.y) &&
+        Number.isFinite(h.radius) &&
+        h.radius >= 0 &&
+        Number.isFinite(h.pullStrength)
+      );
+    case 'floor_zone':
+      return (
+        Number.isFinite(h.x1) &&
+        Number.isFinite(h.x2) &&
+        Number.isFinite(h.floorY) &&
+        Number.isFinite(h.height) &&
+        h.height >= 0
+      );
+    case 'sweeper_wheel':
+      return (
+        Number.isFinite(h.x) &&
+        Number.isFinite(h.y) &&
+        Number.isFinite(h.vx) &&
+        Number.isFinite(h.radius) &&
+        h.radius >= 0
+      );
+    case 'phantom_clone':
+      return (
+        Number.isFinite(h.x) &&
+        Number.isFinite(h.y) &&
+        Number.isFinite(h.vx) &&
+        Number.isFinite(h.vy)
+      );
+    default:
+      return false;
+  }
+}
+
 export function updateAndCheckBossHazards(
   hazards: BossArenaHazard[],
   boss: ActiveEnemy | undefined,
@@ -2825,11 +2920,7 @@ export function updateAndCheckBossHazards(
 
   for (let i = hazards.length - 1; i >= 0; i--) {
     const h = hazards[i]!;
-    if (
-      !Number.isFinite(h.ageMs) ||
-      !Number.isFinite(h.telegraphMs) ||
-      !Number.isFinite(h.activeMs)
-    ) {
+    if (!isBossHazardFinite(h)) {
       hazards.splice(i, 1);
       continue;
     }
@@ -2853,7 +2944,14 @@ export function updateAndCheckBossHazards(
       }
     }
 
-    if (h.kind === 'sweep_beam' && boss && boss.hp > 0 && h.followBossId === boss.id) {
+    if (
+      h.kind === 'sweep_beam' &&
+      boss &&
+      boss.hp > 0 &&
+      h.followBossId === boss.id &&
+      Number.isFinite(boss.x) &&
+      Number.isFinite(boss.y)
+    ) {
       h.ox = boss.x;
       h.oy = boss.y - 28;
     }
@@ -2875,6 +2973,10 @@ export function updateAndCheckBossHazards(
     // Dynamic hazard motion & special arena interactions (runs even during dash i-frames!)
     if (h.kind === 'sweeper_wheel') {
       h.x += h.vx * step;
+      if (!Number.isFinite(h.x) || !Number.isFinite(h.vx)) {
+        hazards.splice(i, 1);
+        continue;
+      }
       const minX = 36 + h.radius * 0.5;
       const maxX = Math.max(minX + 40, safeRoomWidth - 36 - h.radius * 0.5);
       if (h.x < minX) {
@@ -2887,7 +2989,7 @@ export function updateAndCheckBossHazards(
     } else if (h.kind === 'phantom_clone') {
       h.x += h.vx * step;
       h.y += h.vy * step;
-      if (h.x < 28 || h.x > safeRoomWidth - 28) {
+      if (!Number.isFinite(h.x) || !Number.isFinite(h.y) || h.x < 28 || h.x > safeRoomWidth - 28) {
         hazards.splice(i, 1);
         continue;
       }
@@ -2896,12 +2998,14 @@ export function updateAndCheckBossHazards(
         const gdx = h.x - pCx;
         const gdy = h.y - pCy;
         const gdist = Math.hypot(gdx, gdy);
-        if (gdist > 18 && gdist < 360) {
+        if (Number.isFinite(gdist) && gdist > 18 && gdist < 360) {
           const falloff = 1 - gdist / 360;
           // Gentle, escapable suction: strictly weaker than player walk accel (0.88) and gravity (0.36)
           const strength = h.pullStrength * (0.38 + falloff * 0.62);
-          pullX += (gdx / gdist) * strength * step;
-          pullY += (gdy / gdist) * Math.min(0.20, strength * 0.36) * step;
+          const dxPull = (gdx / gdist) * strength * step;
+          const dyPull = (gdy / gdist) * Math.min(0.20, strength * 0.36) * step;
+          if (Number.isFinite(dxPull)) pullX += dxPull;
+          if (Number.isFinite(dyPull)) pullY += dyPull;
         }
       }
     }
@@ -2972,7 +3076,13 @@ export function updateAndCheckBossHazards(
     }
   }
 
-  return { hit, sourceX, hitKind, pullX, pullY };
+  return {
+    hit,
+    sourceX: Number.isFinite(sourceX) ? sourceX : safePx,
+    hitKind,
+    pullX: Number.isFinite(pullX) ? pullX : 0,
+    pullY: Number.isFinite(pullY) ? pullY : 0,
+  };
 }
 
 // ============================================================================

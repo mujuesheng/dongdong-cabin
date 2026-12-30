@@ -680,6 +680,10 @@
 /* Warm-Paper Editorial Reading Surface:
  * Keeps outer pixel-wood frame & HUD authentic while restoring smooth anti-aliased
  * typography & ink-crisp KaTeX inside long-form study/catalog modals. */
+.editorial-surface {
+  color-scheme: light;
+}
+
 .editorial-surface,
 .editorial-surface button:not(.font-mono),
 .editorial-surface input:not(.font-mono),
@@ -775,6 +779,16 @@
 .editorial-surface::-webkit-scrollbar-corner,
 .editorial-surface ::-webkit-scrollbar-corner {
   background: #f1eadc;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .px-modal .editorial-surface:not(.no-scrollbar),
+  .px-modal .editorial-surface *:not(.no-scrollbar),
+  .editorial-surface:not(.no-scrollbar),
+  .editorial-surface *:not(.no-scrollbar) {
+    scrollbar-width: thin;
+    scrollbar-color: #cbbda6 #f1eadc;
+  }
 }
 
 /* Reduced-Motion Accessibility Guard: pause decorative infinite keyframe loops

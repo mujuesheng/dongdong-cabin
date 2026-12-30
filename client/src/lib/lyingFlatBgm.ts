@@ -770,13 +770,8 @@ class LyingFlatBgmEngine {
               this.muted = prefs.bgmMuted;
               loadedMuted = true;
             }
-            if (
-              typeof prefs.bgmVolume === 'number' &&
-              Number.isFinite(prefs.bgmVolume) &&
-              prefs.bgmVolume >= 0 &&
-              prefs.bgmVolume <= 1
-            ) {
-              this.volume = prefs.bgmVolume;
+            if (typeof prefs.bgmVolume === 'number' && Number.isFinite(prefs.bgmVolume)) {
+              this.volume = Math.max(0, Math.min(1, prefs.bgmVolume));
               loadedVolume = true;
             }
           }
@@ -792,8 +787,8 @@ class LyingFlatBgmEngine {
         const rawVol = window.localStorage.getItem(STORAGE_VOL_KEY);
         if (rawVol !== null && rawVol.trim() !== '') {
           const savedVol = Number(rawVol);
-          if (Number.isFinite(savedVol) && savedVol >= 0 && savedVol <= 1) {
-            this.volume = savedVol;
+          if (Number.isFinite(savedVol)) {
+            this.volume = Math.max(0, Math.min(1, savedVol));
           }
         }
       }

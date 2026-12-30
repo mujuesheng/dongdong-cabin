@@ -810,7 +810,7 @@ export function NoteEditorPage() {
 
         {/* Split Editor & Preview */}
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <div className="pixel-panel flex h-[440px] min-w-0 flex-col overflow-hidden rounded-2xl bg-white lg:h-[calc(100dvh-290px)] lg:min-h-[400px] lg:max-h-[680px] dark:bg-zinc-900">
+          <div className="pixel-panel flex h-[440px] min-w-0 flex-col overflow-hidden rounded-2xl bg-white focus-within:ring-2 focus-within:ring-indigo-500 lg:h-[calc(100dvh-290px)] lg:min-h-[400px] lg:max-h-[680px] dark:bg-zinc-900">
             <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-zinc-100 px-4 py-2 text-xs font-bold text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
               <span>Markdown 编辑（支持直接粘贴截图）</span>
               <span

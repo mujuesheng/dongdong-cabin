@@ -3308,7 +3308,7 @@ export function CabinPage() {
       )}
       {zone === 'farm' && (
         <style>{`
-          .world-viewport > [role="status"][aria-live="polite"].safe-pt {
+          .world-viewport > [data-achievement-toast="true"] {
             top: auto !important;
             bottom: calc(max(0.75rem, var(--safe-bottom)) + 3.5rem) !important;
             left: auto !important;

@@ -264,8 +264,27 @@ export function isHazardSafeFromZones(
   bh: number,
   safeZones: SafeZoneRect[]
 ): boolean {
+  if (
+    !Number.isFinite(bx) ||
+    !Number.isFinite(by) ||
+    !Number.isFinite(bw) ||
+    !Number.isFinite(bh) ||
+    bw < 0 ||
+    bh < 0
+  ) {
+    return false;
+  }
   for (let i = 0; i < safeZones.length; i++) {
     const z = safeZones[i];
+    if (
+      !z ||
+      !Number.isFinite(z.x) ||
+      !Number.isFinite(z.y) ||
+      !Number.isFinite(z.w) ||
+      !Number.isFinite(z.h)
+    ) {
+      continue;
+    }
     if (bx < z.x + z.w && bx + bw > z.x && by < z.y + z.h && by + bh > z.y) {
       return false;
     }
@@ -275,62 +294,118 @@ export function isHazardSafeFromZones(
 
 function getTrapFullBounds(trap: BiomeTrap): { x: number; y: number; w: number; h: number } | null {
   if (!trap || typeof trap !== 'object') return null;
+  let bounds: { x: number; y: number; w: number; h: number } | null = null;
   switch (trap.kind) {
     case 'pendulum': {
+      if (
+        !Number.isFinite(trap.pivotX) ||
+        !Number.isFinite(trap.pivotY) ||
+        !Number.isFinite(trap.armLength) ||
+        !Number.isFinite(trap.ballRadius) ||
+        trap.armLength < 0 ||
+        trap.ballRadius < 0
+      ) {
+        return null;
+      }
       const reach = trap.armLength + trap.ballRadius;
-      return {
+      bounds = {
         x: trap.pivotX - reach,
         y: trap.pivotY,
         w: 2 * reach,
         h: reach + 12,
       };
+      break;
     }
     case 'flameVent': {
+      if (
+        !Number.isFinite(trap.x) ||
+        !Number.isFinite(trap.y) ||
+        !Number.isFinite(trap.width) ||
+        !Number.isFinite(trap.jetHeight) ||
+        trap.width < 0 ||
+        trap.jetHeight < 0
+      ) {
+        return null;
+      }
       if (trap.dir === 'up') {
-        return {
+        bounds = {
           x: trap.x - 4,
           y: trap.y - 6 - trap.jetHeight,
           w: trap.width + 8,
           h: trap.jetHeight + 12,
         };
+      } else {
+        bounds = {
+          x: trap.x - 4,
+          y: trap.y - 6,
+          w: trap.width + 8,
+          h: trap.jetHeight + 12,
+        };
       }
-      return {
-        x: trap.x - 4,
-        y: trap.y - 6,
-        w: trap.width + 8,
-        h: trap.jetHeight + 12,
-      };
+      break;
     }
     case 'laserGate': {
+      if (
+        !Number.isFinite(trap.x1) ||
+        !Number.isFinite(trap.y1) ||
+        !Number.isFinite(trap.x2) ||
+        !Number.isFinite(trap.y2)
+      ) {
+        return null;
+      }
       const minX = Math.min(trap.x1, trap.x2) - 16;
       const minY = Math.min(trap.y1, trap.y2) - 16;
       const maxX = Math.max(trap.x1, trap.x2) + 16;
       const maxY = Math.max(trap.y1, trap.y2) + 16;
-      return {
+      bounds = {
         x: minX,
         y: minY,
         w: maxX - minX,
         h: maxY - minY,
       };
+      break;
     }
     case 'crusher': {
-      return {
+      if (
+        !Number.isFinite(trap.x) ||
+        !Number.isFinite(trap.topY) ||
+        !Number.isFinite(trap.bottomY) ||
+        !Number.isFinite(trap.w) ||
+        !Number.isFinite(trap.h) ||
+        trap.w < 0 ||
+        trap.h < 0
+      ) {
+        return null;
+      }
+      bounds = {
         x: trap.x - 8,
         y: trap.topY,
         w: trap.w + 16,
         h: trap.bottomY - trap.topY + trap.h + 7,
       };
+      break;
     }
     default:
       return null;
   }
+  if (
+    !bounds ||
+    !Number.isFinite(bounds.x) ||
+    !Number.isFinite(bounds.y) ||
+    !Number.isFinite(bounds.w) ||
+    !Number.isFinite(bounds.h) ||
+    bounds.w < 0 ||
+    bounds.h < 0
+  ) {
+    return null;
+  }
+  return bounds;
 }
 
 /**
  * Filters out any BiomeTrap whose full motion envelope or active area intersects a SafeZoneRect.
  */
 export function filterTrapsSafe(traps: BiomeTrap[], safeZones: SafeZoneRect[]): BiomeTrap[] {
-  if (safeZones.length === 0) return traps.slice();
   return traps.filter((trap) => {
     const b = getTrapFullBounds(trap);
     if (!b) return false;
@@ -346,9 +421,6 @@ export function filterSpikesAndTrapsSafe<T extends { x: number; y: number; w: nu
   traps: BiomeTrap[],
   safeZones: SafeZoneRect[]
 ): { spikes: T[]; traps: BiomeTrap[] } {
-  if (safeZones.length === 0) {
-    return { spikes: spikes.slice(), traps: traps.slice() };
-  }
   return {
     spikes: spikes.filter((sp) => isHazardSafeFromZones(sp.x, sp.y, sp.w, sp.h, safeZones)),
     traps: filterTrapsSafe(traps, safeZones),

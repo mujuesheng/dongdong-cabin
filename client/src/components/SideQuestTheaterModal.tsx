@@ -890,7 +890,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
         data-story-toolbar="true"
         onClick={(e) => e.stopPropagation()}
         onMouseDown={(e) => e.stopPropagation()}
-        className="pointer-events-auto fixed top-[calc(max(0.5rem,var(--safe-top))+46px)] left-1/2 z-40 flex w-max max-w-[calc(100vw-24px)] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-[#4c2b56]/94 px-2.5 py-1 text-[#fdf4ff] shadow-[3px_3px_0_rgba(8,5,3,0.75)] lg:flex-nowrap [@media(max-height:500px)]:top-[max(0.375rem,var(--safe-top))]"
+        className="pointer-events-auto fixed top-[calc(max(0.5rem,var(--safe-top))+46px)] left-1/2 z-40 flex w-max max-w-[calc(100%-24px)] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-[#4c2b56]/94 px-2.5 py-1 text-[#fdf4ff] shadow-[3px_3px_0_rgba(8,5,3,0.75)] lg:flex-nowrap [@media(max-height:500px)]:top-[max(0.375rem,var(--safe-top))]"
       >
         <span className="inline-flex shrink-0 items-center gap-1 border border-[#2a170b] bg-[#fde047] px-1.5 py-0.5 text-[10px] font-black text-[#3b1b06]">
           <PixelUiIcon name="sparkle" size={10} />
@@ -964,7 +964,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
           aria-live="assertive"
           onClick={(e) => e.stopPropagation()}
           style={{ top: `${toolbarBottom + 8}px` }}
-          className="pointer-events-auto fixed left-1/2 z-50 max-w-[calc(100vw-24px)] -translate-x-1/2 border-2 border-rose-300 bg-[#3b1219]/96 px-3 py-1.5 text-center text-xs font-black text-rose-100 shadow-[3px_3px_0_rgba(8,5,3,0.8)]"
+          className="pointer-events-auto fixed left-1/2 z-50 max-w-[calc(100%-24px)] -translate-x-1/2 border-2 border-rose-300 bg-[#3b1219]/96 px-3 py-1.5 text-center text-xs font-black text-rose-100 shadow-[3px_3px_0_rgba(8,5,3,0.8)]"
         >
           {saveErrorToast}
         </div>
@@ -1066,10 +1066,10 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
                 }
               : {
                   '--narrator-top': `${narratorTopPx}px`,
-                  left: `clamp(calc(min(410px, 92vw) / 2 + max(8px, var(--safe-left))), ${bubblePos.leftPct}%, calc(100% - min(410px, 92vw) / 2 - max(8px, var(--safe-right))))`,
+                  left: `clamp(calc(min(410px, 92%) / 2 + max(8px, var(--safe-left))), ${bubblePos.leftPct}%, calc(100% - min(410px, 92%) / 2 - max(8px, var(--safe-right))))`,
                   bottom: `max(${bubblePos.bottomPct}%, calc(var(--safe-bottom) + 8px))`,
                   transform: 'translateX(-50%)',
-                  width: 'min(410px, 92vw)',
+                  width: 'min(410px, 92%)',
                   maxHeight: `calc(100% - max(${bubblePos.bottomPct}%, calc(var(--safe-bottom) + 8px)) - ${narratorTopPx}px)`,
                 }) as React.CSSProperties & Record<'--narrator-top', string>
           }
