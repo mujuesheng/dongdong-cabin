@@ -13,6 +13,7 @@
 import type { CharacterConfig } from './character';
 import { drawWorldCharacter, hash2d, px, rect, shadeHex } from './pixelRenderer';
 import { drawMysteryCastSprite } from './mysteryCastSprites';
+import { drawHdInstanceBackdrop, preloadHdScenes, type HdSceneId } from './hdSceneBackdrop';
 import {
   applyPixelcoreSceneLighting,
   isPixelcoreReducedMotion,
@@ -29,6 +30,16 @@ import type {
 export const OBS_W = 640;
 export const OBS_H = 360;
 export const OBS_FLOOR_Y = 282;
+
+const OBS_HD_SCENE_IDS: Record<ObservatoryRoomId, HdSceneId> = {
+  sky_bridge: 'inst_obs_sky_bridge',
+  clock_hall: 'inst_obs_clock_hall',
+  weather_archive: 'inst_obs_weather_archive',
+  dome_chamber: 'inst_obs_dome_chamber',
+  star_terrace: 'inst_obs_star_terrace',
+};
+
+let obsPreloaded = false;
 
 export interface ObservatoryHitRect {
   x: number;
@@ -1248,6 +1259,196 @@ function buildObservatoryLightingPreset(state: ObservatoryRenderState): Pixelcor
 }
 
 // ============================================================================
+// HD Backdrop Live Overlay Props (crisp state cues on top of 1280×720 HD art)
+// ============================================================================
+
+function drawObservatoryHdLiveProps(
+  ctx: CanvasRenderingContext2D,
+  state: ObservatoryRenderState
+): void {
+  const reduced = isPixelcoreReducedMotion();
+  const animT = reduced ? 0 : state.time;
+  const dawn = clamp01(state.dawnProgress);
+  const isStar = state.skyMode === 'starlight' && dawn < 0.45;
+
+  if (state.roomId === 'sky_bridge') {
+    // Subtle drifting starlight dust / cloud wisps across sky band
+    for (let i = 0; i < 12; i++) {
+      const speed = isStar ? 9 : 14;
+      const sx = Math.round(((hash2d(i * 19, 7) * OBS_W + animT * speed) % (OBS_W + 24)) - 12);
+      const sy = Math.round(32 + hash2d(i * 31, 13) * 144);
+      if (isStar) {
+        const tw = reduced ? 0.72 : 0.45 + 0.45 * Math.sin(state.time * 2.8 + i * 1.4);
+        ctx.fillStyle = `rgba(186, 230, 253, ${tw.toFixed(2)})`;
+        ctx.fillRect(sx, sy, 2, 2);
+      } else {
+        ctx.fillStyle = dawn > 0.2 ? 'rgba(254, 243, 199, 0.26)' : 'rgba(255, 247, 237, 0.22)';
+        ctx.fillRect(sx, sy, 14 + (i % 3) * 6, 2);
+      }
+    }
+
+    // Glowing 3-0-3 starlight buoy aura in starlight mode (x=454, y=218)
+    if (isStar) {
+      const pulse = reduced ? 0.34 : 0.26 + 0.12 * Math.sin(state.time * 3.4);
+      drawSteppedGlow(ctx, 454, 188, 22, 18, '56, 189, 248', pulse, 3);
+      drawSteppedGlow(ctx, 454, 218, 34, 18, '56, 189, 248', pulse, 3);
+      rect(ctx, 432, 208, 44, 18, 'rgba(9, 22, 46, 0.82)');
+      pixelFrame(ctx, 432, 208, 44, 18, '#38bdf8', 1);
+      ctx.fillStyle = '#67e8f9';
+      ctx.font = 'bold 9px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('3-0-3 ✦', 454, 220);
+    } else {
+      drawSteppedGlow(ctx, 454, 188, 16, 14, '253, 224, 71', 0.2, 2);
+    }
+    return;
+  }
+
+  if (state.roomId === 'clock_hall') {
+    // Animated pendulum glow / swing shimmer around central escapement
+    const swingAngle =
+      dawn > 0.1 || state.gearSynced
+        ? Math.sin((reduced ? 0.4 : state.time) * (dawn > 0.1 ? 2.2 : 1.4)) * (dawn > 0.1 ? 0.32 : 0.12)
+        : -0.22;
+    const bobX = Math.round(320 + Math.sin(swingAngle) * 110);
+    const bobY = Math.round(112 + Math.cos(swingAngle) * 110);
+    const pendPulse = reduced ? 0.24 : 0.18 + 0.1 * Math.sin(state.time * 3.2);
+    drawPixelLine(ctx, 320, 124, bobX, bobY, 'rgba(254, 240, 138, 0.48)', 2);
+    drawSteppedGlow(
+      ctx,
+      bobX,
+      bobY,
+      20,
+      20,
+      dawn > 0.1 ? '254, 240, 138' : '251, 191, 36',
+      pendPulse,
+      3
+    );
+    drawPixelRing(ctx, bobX, bobY, 12, 1, 'rgba(254, 249, 195, 0.72)');
+
+    // Gear-sync resonance halo on 3-ring console (x=422, y=228)
+    const consoleRgb = state.gearSynced ? '52, 211, 153' : '251, 191, 36';
+    const syncPulse = reduced ? 0.3 : 0.22 + 0.12 * Math.sin(state.time * 3.8);
+    drawSteppedGlow(ctx, 422, 228, 30, 26, consoleRgb, syncPulse, 3);
+    drawPixelRing(
+      ctx,
+      422,
+      228,
+      state.gearSynced ? 20 : 16,
+      2,
+      state.gearSynced ? 'rgba(52, 211, 153, 0.78)' : 'rgba(251, 191, 36, 0.65)'
+    );
+
+    // Subtle crimson abyss-pit warning pulse when trap is active
+    if (!state.gearSynced) {
+      const pit = CLOCK_ABYSS_PIT_RECT;
+      const warnPulse = reduced ? 0.24 : 0.14 + 0.14 * Math.sin(state.time * 4.5);
+      drawSteppedGlow(
+        ctx,
+        pit.x + pit.w / 2,
+        pit.y + pit.h / 2,
+        30,
+        30,
+        '239, 68, 68',
+        warnPulse,
+        3
+      );
+      pixelFrame(ctx, pit.x, pit.y, pit.w, pit.h, 'rgba(248, 113, 113, 0.58)', 1);
+    }
+    return;
+  }
+
+  if (state.roomId === 'weather_archive') {
+    // Glowing starlight phosphor shimmer over star-chart area & barometer in starlight mode
+    if (isStar) {
+      const pulse = reduced ? 0.36 : 0.26 + 0.14 * Math.sin(state.time * 3.4);
+      drawSteppedGlow(ctx, 472, 227, 44, 24, '56, 189, 248', pulse, 4);
+      drawPixelLine(ctx, 446, 220, 464, 234, 'rgba(103, 232, 249, 0.85)', 1);
+      drawPixelLine(ctx, 464, 234, 486, 218, 'rgba(103, 232, 249, 0.85)', 1);
+      drawPixelLine(ctx, 486, 218, 498, 232, 'rgba(253, 224, 71, 0.88)', 1);
+      for (const [sx, sy] of [
+        [446, 220],
+        [464, 234],
+        [486, 218],
+        [498, 232],
+      ]) {
+        rect(ctx, sx - 1, sy - 1, 3, 3, '#e0f2fe');
+      }
+      // Barometer phosphor marginalia shimmer
+      drawSteppedGlow(ctx, 334, 222, 30, 16, '56, 189, 248', pulse * 0.8, 3);
+    }
+    return;
+  }
+
+  if (state.roomId === 'dome_chamber') {
+    // Golden/cyan aligned prism starlight beams when solved
+    if (state.prismAligned) {
+      const beamAlpha = reduced ? 0.82 : 0.68 + 0.24 * Math.sin(state.time * 4.4);
+      const beamCol = `rgba(103, 232, 249, ${beamAlpha.toFixed(2)})`;
+      drawPixelLine(ctx, 276, 134, 376, 134, beamCol, 2);
+      drawPixelLine(ctx, 276, 134, 262, 186, beamCol, 2);
+      drawPixelLine(ctx, 376, 134, 390, 186, beamCol, 2);
+      drawPixelLine(ctx, 262, 186, 326, 206, beamCol, 3);
+      drawPixelLine(ctx, 390, 186, 326, 206, beamCol, 3);
+      drawPixelLine(ctx, 326, 186, 326, 14, `rgba(254, 240, 138, ${beamAlpha.toFixed(2)})`, 4);
+      drawSteppedGlow(ctx, 326, 206, 48, 36, '103, 232, 249', 0.36, 4);
+    } else if (isStar) {
+      const pulse = reduced ? 0.22 : 0.16 + 0.1 * Math.sin(state.time * 3.0);
+      drawSteppedGlow(ctx, 326, 206, 28, 22, '129, 140, 248', pulse, 3);
+    }
+
+    // Subtle eclipse eyepiece glow at DOME_ECLIPSE_EYEPIECE_RECT
+    const eye = DOME_ECLIPSE_EYEPIECE_RECT;
+    if (!state.prismAligned) {
+      const glare = reduced ? 0.3 : 0.18 + 0.16 * Math.sin(state.time * 5.2);
+      drawSteppedGlow(ctx, eye.x + 14, eye.y + 34, 22, 22, '56, 189, 248', glare, 3);
+      rect(ctx, eye.x + 6, eye.y + 52, 44, 12, 'rgba(69, 10, 10, 0.86)');
+      pixelFrame(ctx, eye.x + 6, eye.y + 52, 44, 12, '#f87171', 1);
+      ctx.fillStyle = '#fca5a5';
+      ctx.font = 'bold 7px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('勿直视!', eye.x + 28, eye.y + 61);
+    } else {
+      drawSteppedGlow(ctx, eye.x + 14, eye.y + 34, 16, 16, '52, 211, 153', 0.2, 2);
+    }
+    return;
+  }
+
+  if (state.roomId === 'star_terrace') {
+    // Golden dawn rays as dawnProgress rises
+    if (dawn > 0.05) {
+      const rayAlpha = (0.1 + dawn * 0.22).toFixed(3);
+      for (let r = 0; r < 6; r++) {
+        const rx = 120 + r * 84;
+        drawPixelLine(ctx, 492, 76, rx, 268, `rgba(254, 240, 138, ${rayAlpha})`, 12);
+      }
+      drawSteppedGlow(ctx, 492, 82, 54 + dawn * 34, 40 + dawn * 24, '254, 240, 138', 0.22 + dawn * 0.18, 4);
+    }
+
+    // Subtle Morse beacon pulse on storm airlock porthole (x=458, y=198)
+    const ready = state.gearSynced && state.prismAligned;
+    if (!state.hatchOpened) {
+      const morseOn = reduced ? true : Math.sin(state.time * 6.2) > -0.15;
+      if (morseOn || ready) {
+        drawSteppedGlow(
+          ctx,
+          458,
+          198,
+          30,
+          26,
+          ready ? '52, 211, 153' : '253, 224, 71',
+          ready ? 0.32 : 0.3,
+          3
+        );
+        fillPixelCircle(ctx, 458, 198, 6, ready ? '#6ee7b7' : '#fef08a');
+      }
+    } else {
+      drawSteppedGlow(ctx, 458, 208, 46, 46, '254, 240, 138', 0.36, 4);
+    }
+  }
+}
+
+// ============================================================================
 // Main Exported Renderer Entrypoint
 // ============================================================================
 
@@ -1255,27 +1456,41 @@ export function renderCloudObservatoryRoom(
   ctx: CanvasRenderingContext2D,
   state: ObservatoryRenderState
 ): void {
+  if (ctx.canvas && (ctx.canvas.width <= 0 || ctx.canvas.height <= 0)) return;
+  if (!obsPreloaded) {
+    obsPreloaded = true;
+    preloadHdScenes(Object.values(OBS_HD_SCENE_IDS));
+  }
+
   ctx.save();
   try {
     ctx.imageSmoothingEnabled = false;
 
-    // 1. Room-specific pixel architecture (reacts live to day / starlight / dawnProgress)
-    switch (state.roomId) {
-      case 'sky_bridge':
-        drawSkyBridgeRoom(ctx, state);
-        break;
-      case 'clock_hall':
-        drawClockHallRoom(ctx, state);
-        break;
-      case 'weather_archive':
-        drawWeatherArchiveRoom(ctx, state);
-        break;
-      case 'dome_chamber':
-        drawDomeChamberRoom(ctx, state);
-        break;
-      case 'star_terrace':
-        drawStarTerraceRoom(ctx, state);
-        break;
+    // 1. HD 1280×720 pixel-art backdrop + live reactive overlay props (procedural fallback while loading)
+    const drewHd = drawHdInstanceBackdrop(ctx, OBS_HD_SCENE_IDS[state.roomId], OBS_W, OBS_H, {
+      darkenAlpha: state.skyMode === 'starlight' ? 0.24 : 0,
+      dawnProgress: Math.max(0, Math.min(1, state.dawnProgress)),
+    });
+    if (drewHd) {
+      drawObservatoryHdLiveProps(ctx, state);
+    } else {
+      switch (state.roomId) {
+        case 'sky_bridge':
+          drawSkyBridgeRoom(ctx, state);
+          break;
+        case 'clock_hall':
+          drawClockHallRoom(ctx, state);
+          break;
+        case 'weather_archive':
+          drawWeatherArchiveRoom(ctx, state);
+          break;
+        case 'dome_chamber':
+          drawDomeChamberRoom(ctx, state);
+          break;
+        case 'star_terrace':
+          drawStarTerraceRoom(ctx, state);
+          break;
+      }
     }
 
     // 2. Left/right doorway indicators

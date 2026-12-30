@@ -2101,13 +2101,13 @@ export function CabinPage() {
         <ErrorBoundary
           label="停摆的云钟天文馆"
           resetKey={`${zone}-${saveSlotEpoch}`}
-          onClose={() => recoverToZone('yard')}
+          onClose={() => recoverToZone('aurora')}
         >
           <Suspense fallback={<LazyModalFallback label="搭乘蒸汽云梯登临云钟天文馆..." />}>
             <CloudObservatoryGame
               key={`cloud-observatory-${saveSlotEpoch}`}
               character={character}
-              onExit={() => navigateToZone('yard')}
+              onExit={() => navigateToZone('aurora')}
               onCleared={() => {
                 handleMarkExplored('cloud_observatory');
                 refreshAchievements();
@@ -2119,13 +2119,13 @@ export function CabinPage() {
         <ErrorBoundary
           label="第 0 号展厅 · 琥珀回声"
           resetKey={`${zone}-${saveSlotEpoch}`}
-          onClose={() => recoverToZone('yard')}
+          onClose={() => recoverToZone('seaside')}
         >
           <Suspense fallback={<LazyModalFallback label="点亮手电步入地下第 0 号展厅..." />}>
             <AmberMuseumGame
               key={`amber-museum-${saveSlotEpoch}`}
               character={character}
-              onExit={() => navigateToZone('yard')}
+              onExit={() => navigateToZone('seaside')}
               onCleared={() => {
                 handleMarkExplored('amber_museum');
                 refreshAchievements();
@@ -2137,13 +2137,13 @@ export function CabinPage() {
         <ErrorBoundary
           label="午夜加映 · 胶片第 13 排"
           resetKey={`${zone}-${saveSlotEpoch}`}
-          onClose={() => recoverToZone('yard')}
+          onClose={() => recoverToZone('market')}
         >
           <Suspense fallback={<LazyModalFallback label="检票步入午夜胶片第 13 排..." />}>
             <MidnightCinemaGame
               key={`midnight-cinema-${saveSlotEpoch}`}
               character={character}
-              onExit={() => navigateToZone('yard')}
+              onExit={() => navigateToZone('market')}
               onCleared={() => {
                 handleMarkExplored('midnight_cinema');
                 refreshAchievements();
@@ -2155,13 +2155,13 @@ export function CabinPage() {
         <ErrorBoundary
           label="百年蜜酵失窃案 · 风车蜜坊谷"
           resetKey={`${zone}-${saveSlotEpoch}`}
-          onClose={() => recoverToZone('yard')}
+          onClose={() => recoverToZone('farm')}
         >
           <Suspense fallback={<LazyModalFallback label="漫步金麦风车蜜坊谷中..." />}>
             <HoneyMillGame
               key={`honey-mill-${saveSlotEpoch}`}
               character={character}
-              onExit={() => navigateToZone('yard')}
+              onExit={() => navigateToZone('farm')}
               onCleared={() => {
                 handleMarkExplored('honey_mill');
                 refreshAchievements();
@@ -2181,10 +2181,12 @@ export function CabinPage() {
               character={character}
               pet={pet}
               skyMode={skyMode}
+              spawnFromZone={lastZoneRef.current}
               onCycleSky={handleCycleSky}
               onOpenMap={() => setMapOpen(true)}
               onReturnStation={() => navigateToZone('station')}
               onOpenSnowstormManor={() => navigateToZone('snowstorm_manor')}
+              onOpenCloudObservatory={() => navigateToZone('cloud_observatory')}
               onOpenArcade={openArcadeHub}
               onTakePhoto={openPhotoStudio}
             />

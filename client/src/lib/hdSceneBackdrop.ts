@@ -167,7 +167,32 @@ export type HdSceneId =
   | 'inst_dungeon_astral'
   | 'inst_dungeon_graveyard'
   | 'inst_dungeon_palace'
-  | 'inst_dungeon_matrix';
+  | 'inst_dungeon_matrix'
+  // ── 20 Expansion Instance Room HD Backdrops (Observatory / Amber / Cinema / Honey) ──
+  // Cloud Observatory (5)
+  | 'inst_obs_sky_bridge'
+  | 'inst_obs_clock_hall'
+  | 'inst_obs_weather_archive'
+  | 'inst_obs_dome_chamber'
+  | 'inst_obs_star_terrace'
+  // Amber Museum (5)
+  | 'inst_amber_sub_platform'
+  | 'inst_amber_crystal_foyer'
+  | 'inst_amber_amber_gallery'
+  | 'inst_amber_echo_archive'
+  | 'inst_amber_vault_zero'
+  // Midnight Cinema (5)
+  | 'inst_cinema_velvet_lobby'
+  | 'inst_cinema_auditorium_13'
+  | 'inst_cinema_projection_booth'
+  | 'inst_cinema_darkroom_splice'
+  | 'inst_cinema_silver_backstage'
+  // Honey Mill (5)
+  | 'inst_honey_windmill_plaza'
+  | 'inst_honey_brew_house'
+  | 'inst_honey_oak_cellar'
+  | 'inst_honey_ledger_loft'
+  | 'inst_honey_creek_pavilion';
 
 /**
  * Auto-maintained by `scripts/ingest_gpt_scenes.py`.
@@ -321,6 +346,30 @@ export const READY_HD_SCENES: ReadonlySet<HdSceneId> = new Set<HdSceneId>([
   'inst_dungeon_graveyard',
   'inst_dungeon_palace',
   'inst_dungeon_matrix',
+  // Batch 5A: Cloud Observatory (5 HD side-scrolling rooms)
+  'inst_obs_sky_bridge',
+  'inst_obs_clock_hall',
+  'inst_obs_weather_archive',
+  'inst_obs_dome_chamber',
+  'inst_obs_star_terrace',
+  // Batch 5B: Amber Museum (5 HD side-scrolling rooms)
+  'inst_amber_sub_platform',
+  'inst_amber_crystal_foyer',
+  'inst_amber_amber_gallery',
+  'inst_amber_echo_archive',
+  'inst_amber_vault_zero',
+  // Batch 5C: Midnight Cinema (5 HD side-scrolling rooms)
+  'inst_cinema_velvet_lobby',
+  'inst_cinema_auditorium_13',
+  'inst_cinema_projection_booth',
+  'inst_cinema_darkroom_splice',
+  'inst_cinema_silver_backstage',
+  // Batch 5D: Honey Mill (5 HD side-scrolling rooms)
+  'inst_honey_windmill_plaza',
+  'inst_honey_brew_house',
+  'inst_honey_oak_cellar',
+  'inst_honey_ledger_loft',
+  'inst_honey_creek_pavilion',
   // AUTO-READY-SCENES-END
 ]);
 

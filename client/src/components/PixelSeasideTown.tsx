@@ -29,6 +29,7 @@ import {
   SEASIDE_W,
   SEASIDE_WISH_FORTUNES,
   disposeSeasideSceneCaches,
+  drawSeasideAmberSubwayEntrance,
   getSeasideTodayKey,
   loadSeasideSave,
   recordBeachcombFind,
@@ -83,6 +84,7 @@ import {
   type TrainSkinId,
 } from '../lib/anomalyTrainData';
 import { isLighthouseMysteryCleared } from '../lib/lighthouseStoryScript';
+import { isAmberMuseumCleared } from '../lib/amberMuseumScript';
 import { soundEngine } from '../lib/sound';
 import { isPixelcoreReducedMotion } from '../lib/pixelcoreLighting2D';
 import { subscribeGamepadFrame } from '../lib/gamepadEngine';
@@ -235,7 +237,14 @@ export interface PixelSeasideTownProps {
   equippedTitleLabel?: string;
 }
 
-type ActivePanel = null | 'beachcomb' | 'fishing' | 'lighthouse' | 'cafe' | 'station_confirm';
+type ActivePanel =
+  | null
+  | 'beachcomb'
+  | 'fishing'
+  | 'lighthouse'
+  | 'cafe'
+  | 'station_confirm'
+  | 'amber_entrance';
 type TrainCutsceneMode = null | 'arrival' | 'departure';
 type FishingPhase = 'idle' | 'waiting' | 'bite' | 'caught' | 'missed';
 
@@ -260,6 +269,24 @@ const SEASIDE_DIRECT_DOORS = [
   { id: 'door_cafe', zone: 'seaside_cafe' as WorldZone, walkX: 537, walkY: 268, radius: 34 },
   { id: 'door_lighthouse', zone: 'lighthouse_interior' as WorldZone, walkX: 578, walkY: 262, radius: 18 },
 ] as const;
+
+const SEASIDE_AMBER_ENTRANCE: SeasideHotspotDef = {
+  id: 'amber_museum',
+  action: 'amber_museum',
+  emoji: '◈',
+  label: '第0号展厅 · SUB-0 入口',
+  shortLabel: 'SUB-0 入口',
+  subLabel: '步入观海站地下琥珀月台',
+  accent: '#f59e0b',
+  x: 44,
+  y: 292,
+  w: 60,
+  h: 48,
+  walkX: 106,
+  walkY: 328,
+  tagX: 74,
+  tagY: 280,
+};
 
 interface SeasideCameoSpot {
   readonly id: FriendCameoId;
@@ -660,6 +687,7 @@ export function PixelSeasideTown({
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [railwayUnlocked, setRailwayUnlocked] = useState<boolean>(() => isRailwayUnlocked());
   const [lighthouseCleared, setLighthouseCleared] = useState<boolean>(() => isLighthouseMysteryCleared());
+  const [amberCleared, setAmberCleared] = useState<boolean>(() => isAmberMuseumCleared());
   const [trainSkin, setTrainSkin] = useState<TrainSkinId>(() => getEquippedTrainSkin());
   const [k404LoungeOpen, setK404LoungeOpen] = useState(false);
   const [playerAction, setPlayerAction] = useState<WorldPlayerActionState | null>(null);
@@ -708,7 +736,7 @@ export function PixelSeasideTown({
     rewarded: boolean;
   } | null>(null);
 
-  // Smart spawn point based on where the player came from (doorstep when exiting café/lighthouse, pier from coral island, station otherwise)
+  // Smart spawn point based on where the player came from (doorstep when exiting café/lighthouse, pier from coral island, SUB-0 from amber museum, station otherwise)
   const initialSpawn =
     spawnFromZone === 'seaside_cafe'
       ? { x: 526, y: 268, facing: 'left' as const }
@@ -716,7 +744,9 @@ export function PixelSeasideTown({
         ? { x: 584, y: 282, facing: 'left' as const }
         : spawnFromZone === 'coral_island'
           ? { x: 408, y: 244, facing: 'right' as const }
-          : { x: 102, y: 282, facing: 'right' as const };
+          : spawnFromZone === 'amber_museum'
+            ? { x: 108, y: 326, facing: 'right' as const }
+            : { x: 102, y: 282, facing: 'right' as const };
   const initialPetSpawn =
     findNearestWalkable(
       Math.max(36, initialSpawn.x - 24),
@@ -792,6 +822,7 @@ export function PixelSeasideTown({
   const characterRef = useRef<CharacterConfig>(character);
   const petConfigRef = useRef<PetConfig>(pet);
   const lighthouseClearedRef = useRef<boolean>(lighthouseCleared);
+  const amberClearedRef = useRef<boolean>(amberCleared);
 
   hoveredIdRef.current = hoveredId;
   diggingPoolRef.current = diggingPool;
@@ -806,6 +837,7 @@ export function PixelSeasideTown({
   characterRef.current = character;
   petConfigRef.current = pet;
   lighthouseClearedRef.current = lighthouseCleared;
+  amberClearedRef.current = amberCleared;
 
   // Refs for fishing RAF loop
   const barCursorRef = useRef(50);
@@ -984,9 +1016,10 @@ export function PixelSeasideTown({
   const triggerSeasideCameoRef = useRef(triggerSeasideCameo);
   triggerSeasideCameoRef.current = triggerSeasideCameo;
 
-  // Refresh lighthouse purification status on mount & whenever returning from lighthouse_mystery
+  // Refresh lighthouse & amber museum cleared status on mount & whenever returning from a linked zone
   useEffect(() => {
     setLighthouseCleared(isLighthouseMysteryCleared());
+    setAmberCleared(isAmberMuseumCleared());
   }, [spawnFromZone]);
 
   // Subscribe to BGM, season & coin sync
@@ -997,6 +1030,7 @@ export function PixelSeasideTown({
       setRailwayUnlocked(isRailwayUnlocked());
       setTrainSkin(getEquippedTrainSkin());
       setLighthouseCleared(isLighthouseMysteryCleared());
+      setAmberCleared(isAmberMuseumCleared());
       const nextSave = loadSeasideSave();
       setSeasideSave((prev) =>
         JSON.stringify(prev) === JSON.stringify(nextSave) ? prev : nextSave
@@ -1062,6 +1096,7 @@ export function PixelSeasideTown({
       setWishBanner(null);
     };
     window.addEventListener('dongdong:coins-changed', onCoinsChanged);
+    window.addEventListener('dongdong:amber-museum-changed', onCoinsChanged);
     window.addEventListener('dongdong:season-changed', onSeasonChanged);
     window.addEventListener('furrytown:save-slot-changed', onSlotChanged);
     window.addEventListener('storage', onCoinsChanged);
@@ -1073,6 +1108,7 @@ export function PixelSeasideTown({
     return () => {
       unsubBgm();
       window.removeEventListener('dongdong:coins-changed', onCoinsChanged);
+      window.removeEventListener('dongdong:amber-museum-changed', onCoinsChanged);
       window.removeEventListener('dongdong:season-changed', onSeasonChanged);
       window.removeEventListener('furrytown:save-slot-changed', onSlotChanged);
       window.removeEventListener('storage', onCoinsChanged);
@@ -1490,6 +1526,19 @@ export function PixelSeasideTown({
             propId: 'otter_cafe',
           });
           vfxRef.current.spawnFeedbackPill(552, 224, '海盐焦糖拿铁配海风，超治愈～', '#fed7aa');
+        } else if (spot.action === 'amber_museum') {
+          // 第 0 号展厅 · SUB-0 地下琥珀月台入口
+          soundEngine.playClick();
+          const clearedNow = isAmberMuseumCleared();
+          setAmberCleared(clearedNow);
+          vfxRef.current.spawnSparkBurst(
+            74,
+            312,
+            clearedNow ? '#fde047' : '#c084fc',
+            14,
+            clearedNow ? 'SUB-0 地下琥珀月台传来温暖共鸣…' : '地下阶梯深处泛起琥珀与紫晶微光…'
+          );
+          setActivePanel('amber_entrance');
         }
       } finally {
         markSeasideSpotDiscovered(spot.id);
@@ -1628,6 +1677,14 @@ export function PixelSeasideTown({
         best = d;
         closest = sp;
       }
+    }
+    const amberDist = Math.hypot(
+      av.x - SEASIDE_AMBER_ENTRANCE.walkX,
+      av.y - SEASIDE_AMBER_ENTRANCE.walkY
+    );
+    if (amberDist < best) {
+      best = amberDist;
+      closest = SEASIDE_AMBER_ENTRANCE;
     }
     if (closestCameo && (!closestDoor || bestCameo <= bestDoor) && (!closest || bestCameo <= best)) {
       lastInteractAtRef.current = now;
@@ -2241,6 +2298,14 @@ export function PixelSeasideTown({
             near = sp.id;
           }
         }
+        const amberNearDist = Math.hypot(
+          av.x - SEASIDE_AMBER_ENTRANCE.walkX,
+          av.y - SEASIDE_AMBER_ENTRANCE.walkY
+        );
+        if (amberNearDist < best) {
+          best = amberNearDist;
+          near = SEASIDE_AMBER_ENTRANCE.id;
+        }
         for (const door of SEASIDE_DIRECT_DOORS) {
           const d = Math.hypot(av.x - door.walkX, av.y - door.walkY);
           if (d < door.radius && d <= best) {
@@ -2291,6 +2356,18 @@ export function PixelSeasideTown({
                   hoveredIdRef.current === 'cafe' || activeAction?.propId === 'otter_cafe'
                 );
               },
+            },
+            {
+              y: 336,
+              draw: () =>
+                drawSeasideAmberSubwayEntrance(
+                  ctx,
+                  74,
+                  336,
+                  now,
+                  hoveredIdRef.current === 'amber_museum',
+                  amberClearedRef.current
+                ),
             },
             {
               y: pt.y,
@@ -3268,6 +3345,87 @@ export function PixelSeasideTown({
                           : lighthouseCleared
                             ? '进星光灯塔'
                             : '进雾海灯塔'}
+                      </text>
+                    </>
+                  );
+                })()}
+            </g>
+
+            {/* SUB-0 Underground Amber Museum Physical Entrance Hitbox & Floating Tag */}
+            <g
+              className="cursor-pointer"
+              onMouseEnter={() => setHoveredId('amber_museum')}
+              onMouseLeave={() => setHoveredId((prev) => (prev === 'amber_museum' ? null : prev))}
+              onClick={(e) => {
+                e.stopPropagation();
+                handleHotspotClick(SEASIDE_AMBER_ENTRANCE);
+              }}
+            >
+              <rect x="44" y="292" width="60" height="48" rx="4" fill="transparent">
+                <title>{amberCleared ? '第0号展厅（已共鸣）' : '第0号展厅 · SUB-0 入口'}</title>
+              </rect>
+              {!playerAction &&
+                (!visWorldX.clipped || (74 >= visWorldX.min + 4 && 74 <= visWorldX.max - 4)) &&
+                (showAllTags || hoveredId === 'amber_museum' || nearbyId === 'amber_museum') &&
+                (() => {
+                  const isNearAmber = nearbyId === 'amber_museum';
+                  const isHoverAmber = hoveredId === 'amber_museum';
+                  const amberLabel = amberCleared
+                    ? '第0号展厅（已共鸣）'
+                    : '第0号展厅 · SUB-0 入口';
+                  const tagText = isNearAmber ? `[E] ${amberLabel}` : amberLabel;
+                  const boxW = Math.min(118, measureCompactTagWidth(tagText, 5.2));
+                  const cxMin = visWorldX.clipped ? visWorldX.min + boxW / 2 + 6 : boxW / 2 + 5;
+                  const cxMax = visWorldX.clipped
+                    ? visWorldX.max - boxW / 2 - 6
+                    : SEASIDE_W - boxW / 2 - 5;
+                  const cx =
+                    cxMin <= cxMax
+                      ? Math.max(cxMin, Math.min(cxMax, SEASIDE_AMBER_ENTRANCE.tagX))
+                      : (visWorldX.min + visWorldX.max) / 2;
+                  const ty = SEASIDE_AMBER_ENTRANCE.tagY;
+                  const borderCol =
+                    isHoverAmber || isNearAmber
+                      ? '#fef08a'
+                      : amberCleared
+                        ? '#fbbf24'
+                        : '#c084fc';
+                  return (
+                    <>
+                      <rect
+                        x={cx - boxW / 2 + 1.1}
+                        y={ty + 1.2}
+                        width={boxW}
+                        height="11.5"
+                        rx="0"
+                        fill="#090712"
+                        opacity="0.68"
+                      />
+                      <rect
+                        x={cx - boxW / 2}
+                        y={ty}
+                        width={boxW}
+                        height="11.5"
+                        rx="0"
+                        fill={amberCleared ? '#2d1c0a' : '#1b102a'}
+                        fillOpacity="0.95"
+                        stroke={borderCol}
+                        strokeWidth={isHoverAmber || isNearAmber ? '1.1' : '0.85'}
+                      />
+                      <polygon
+                        points={`${cx - 2.3},${ty + 11.5} ${cx + 2.3},${ty + 11.5} ${cx},${ty + 14.2}`}
+                        fill={borderCol}
+                      />
+                      <text
+                        x={cx}
+                        y={ty + 7.6}
+                        textAnchor="middle"
+                        fontSize="5.2"
+                        fontWeight="800"
+                        fill={amberCleared ? '#fef3c7' : '#f3e8ff'}
+                        style={{ userSelect: 'none' }}
+                      >
+                        {tagText}
                       </text>
                     </>
                   );
@@ -4798,6 +4956,124 @@ export function PixelSeasideTown({
                     );
                   })}
                 </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================
+          MINI-PANEL 6: 第 0 号展厅：琥珀回声 · SUB-0 地下琥珀月台入口确认
+         ======================================================================== */}
+      {activePanel === 'amber_entrance' && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="第 0 号展厅：琥珀回声"
+          data-seaside-inline-dialog="true"
+          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/70"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setActivePanel(null);
+          }}
+        >
+          <div
+            data-no-fullscreen="true"
+            className="px-modal game-no-select max-h-[calc(100%-16px)] w-full max-w-md"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-modal-head shrink-0 flex-nowrap gap-2">
+              <div className="flex min-w-0 items-center gap-2 text-sm font-black">
+                <PixelUiIcon name="sparkle" size={15} className="shrink-0" />
+                <span className="truncate">第 0 号展厅：琥珀回声</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActivePanel(null)}
+                aria-label="关闭"
+                className="px-close shrink-0"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="min-h-0 flex-1 overflow-y-auto space-y-3.5 p-4 text-[var(--px-fg)]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] font-bold text-[var(--px-muted)]">
+                  观海车站西侧 · SUB-0 地下琥珀月台
+                </span>
+                <span
+                  className={`px-plate inline-flex items-center gap-1 text-[10px] font-black ${
+                    amberCleared ? 'text-amber-300' : 'text-fuchsia-300'
+                  }`}
+                >
+                  <PixelUiIcon name={amberCleared ? 'sparkle' : 'dungeon'} size={11} />
+                  <span>{amberCleared ? '已共鸣 · 真迹归位' : '未探索 · 封存异象'}</span>
+                </span>
+              </div>
+
+              <div className="px-card p-3 text-xs leading-relaxed font-semibold">
+                {amberCleared
+                  ? '观海车站地底深处的 SUB-0 晶洞月台已恢复清澈回响！琥珀与紫晶灯柱正散发温暖共鸣，你可以随时沿石阶重返第 0 号展厅，再次检阅地下博物奇观与紫外验真卷宗！'
+                  : '在观海车站栈道尽头，一道被海雾与铁栅封存的风化石阶通向地底深处的「SUB-0 晶洞月台」。传闻闭馆后的第 0 号展厅藏着违背规章的琥珀回声——带上暖光与紫外验真手电，踏入地底揭开谜团吧……'}
+              </div>
+
+              <div className="grid grid-cols-3 gap-2 text-center text-[11px] font-black">
+                {amberCleared ? (
+                  <>
+                    <div className="px-card inline-flex items-center justify-center gap-1 px-2 py-2">
+                      <PixelUiIcon name="sparkle" size={13} />
+                      <span>琥珀共鸣</span>
+                    </div>
+                    <div className="px-card inline-flex items-center justify-center gap-1 px-2 py-2">
+                      <PixelUiIcon name="compass" size={13} />
+                      <span>晶洞开放</span>
+                    </div>
+                    <div className="px-card inline-flex items-center justify-center gap-1 px-2 py-2">
+                      <PixelUiIcon name="trophy" size={13} />
+                      <span>鉴真馆长</span>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="px-card inline-flex items-center justify-center gap-1 px-2 py-2">
+                      <PixelUiIcon name="dungeon" size={13} />
+                      <span>SUB-0 晶洞</span>
+                    </div>
+                    <div className="px-card inline-flex items-center justify-center gap-1 px-2 py-2">
+                      <PixelUiIcon name="sparkle" size={13} />
+                      <span>紫外验真光</span>
+                    </div>
+                    <div className="px-card inline-flex items-center justify-center gap-1 px-2 py-2">
+                      <PixelUiIcon name="guide" size={13} />
+                      <span>夜班守则</span>
+                    </div>
+                  </>
+                )}
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setActivePanel(null);
+                  }}
+                  className="px-btn px-3.5 py-1.5 text-xs"
+                >
+                  稍后再来
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playDoorOpen();
+                    setActivePanel(null);
+                    onChangeZone('amber_museum');
+                  }}
+                  className="px-btn px-btn-accent inline-flex items-center gap-1 px-4 py-1.5 text-xs"
+                >
+                  <PixelUiIcon name={amberCleared ? 'sparkle' : 'door'} size={13} />
+                  <span>步入 SUB-0 地下月台</span>
+                </button>
               </div>
             </div>
           </div>

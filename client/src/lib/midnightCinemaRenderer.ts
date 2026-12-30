@@ -13,6 +13,11 @@
 import type { CharacterConfig } from './character';
 import { drawWorldCharacter } from './pixelRenderer';
 import { isPixelcoreReducedMotion } from './pixelcoreLighting2D';
+import {
+  drawHdInstanceBackdrop,
+  preloadHdScenes,
+  type HdSceneId,
+} from './hdSceneBackdrop';
 import type {
   CinemaCastDef,
   CinemaFilterId,
@@ -22,6 +27,16 @@ import type {
 export const CINEMA_W = 640;
 export const CINEMA_H = 360;
 export const CINEMA_FLOOR_Y = 278;
+
+const CINEMA_HD_SCENE_IDS: Record<CinemaRoomId, HdSceneId> = {
+  velvet_lobby: 'inst_cinema_velvet_lobby',
+  auditorium_13: 'inst_cinema_auditorium_13',
+  projection_booth: 'inst_cinema_projection_booth',
+  darkroom_splice: 'inst_cinema_darkroom_splice',
+  silver_backstage: 'inst_cinema_silver_backstage',
+};
+
+let cinemaPreloaded = false;
 
 export interface CinemaHitRect {
   x: number;
@@ -1411,6 +1426,394 @@ function applyFilmFilterPostPass(
 }
 
 // ============================================================================
+// Crisp Live Overlays & 3-Filter Reveals atop HD Cinema Backdrops
+// ============================================================================
+
+function drawCinemaHdLiveOverlays(
+  ctx: CanvasRenderingContext2D,
+  state: CinemaRenderState,
+  reducedMotion: boolean
+): void {
+  const { roomId, filterId, timeSec, reelSpliceDone, prismSyncDone, finaleProgress } = state;
+
+  if (roomId === 'velvet_lobby') {
+    // Chasing Art Deco marquee bulbs along the HD ticket kiosk canopy
+    const phase = reducedMotion ? 0 : Math.floor(timeSec * 4) % 2;
+    for (let i = 0; i < 12; i++) {
+      const bx = 250 + i * 12;
+      const lit = (i + phase) % 2 === 0;
+      const col =
+        filterId === 'retro_arcade'
+          ? lit
+            ? '#f472b6'
+            : '#22d3ee'
+          : filterId === 'silent_bw'
+            ? lit
+              ? '#ffffff'
+              : '#94a3b8'
+            : lit
+              ? '#fef08a'
+              : '#b45309';
+      fillBox(ctx, bx, 139, 4, 4, col);
+      if (lit) {
+        fillBox(ctx, bx - 1, 138, 6, 6, 'rgba(254, 240, 138, 0.22)');
+      }
+    }
+
+    // Subtle warm sconce glimmer pulses flanking the velvet lobby
+    const sconceAlpha = reducedMotion ? 0.16 : 0.12 + 0.08 * Math.sin(timeSec * 3.2);
+    const sconceRgb =
+      filterId === 'retro_arcade'
+        ? '34, 211, 238'
+        : filterId === 'silent_bw'
+          ? '226, 232, 240'
+          : '253, 224, 71';
+    fillPixelEllipse(ctx, 110, 152, 16, 18, `rgba(${sconceRgb}, ${sconceAlpha.toFixed(2)})`);
+    fillPixelEllipse(ctx, 530, 152, 16, 18, `rgba(${sconceRgb}, ${sconceAlpha.toFixed(2)})`);
+
+    // Ticket booth window secret reveal (silent_bw silver-salt 13-13 ticket shimmer)
+    if (filterId === 'silent_bw') {
+      const pulse = reducedMotion ? 0.85 : 0.72 + 0.28 * Math.sin(timeSec * 4.2);
+      fillBox(ctx, 286, 178, 68, 42, 'rgba(9, 9, 11, 0.88)');
+      drawPixelBorder(
+        ctx,
+        288,
+        180,
+        64,
+        38,
+        `rgba(248, 250, 252, ${pulse.toFixed(2)})`,
+        2
+      );
+      const scanY = reducedMotion ? 196 : 184 + (Math.floor(timeSec * 18) % 30);
+      fillBox(ctx, 290, scanY, 60, 2, 'rgba(248, 250, 252, 0.28)');
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 11px monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('13-13', 320, 193);
+      ctx.font = 'bold 9px monospace';
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillText('00:13', 320, 207);
+    } else {
+      // Faint cross-reality silver shimmer hinting silent_bw reveal
+      const shimmer = reducedMotion ? 0.16 : 0.1 + 0.1 * Math.sin(timeSec * 3.5);
+      fillBox(ctx, 296, 188, 48, 22, `rgba(226, 232, 240, ${shimmer.toFixed(2)})`);
+      fillBox(ctx, 316, 195, 8, 8, `rgba(255, 255, 255, ${(shimmer * 1.4).toFixed(2)})`);
+    }
+    return;
+  }
+
+  if (roomId === 'auditorium_13') {
+    // 1. Dynamic diagonal projector light cone from top-left window to right silver screen
+    ctx.save();
+    try {
+      ctx.fillStyle =
+        filterId === 'retro_arcade'
+          ? 'rgba(56, 189, 248, 0.11)'
+          : filterId === 'storybook'
+            ? 'rgba(253, 224, 71, 0.11)'
+            : 'rgba(248, 250, 252, 0.12)';
+      ctx.beginPath();
+      ctx.moveTo(4, 80);
+      ctx.lineTo(14, 80);
+      ctx.lineTo(516, 108);
+      ctx.lineTo(516, 230);
+      ctx.lineTo(4, 104);
+      ctx.closePath();
+      ctx.fill();
+    } finally {
+      ctx.restore();
+    }
+
+    // Floating dust motes drifting inside projector light cone
+    if (!reducedMotion) {
+      const moteCol =
+        filterId === 'retro_arcade'
+          ? 'rgba(103, 232, 249, 0.55)'
+          : filterId === 'storybook'
+            ? 'rgba(254, 240, 138, 0.55)'
+            : 'rgba(248, 250, 252, 0.52)';
+      for (let i = 0; i < 10; i++) {
+        const u = ((timeSec * 0.12 + i * 0.11) % 1);
+        const mx = Math.round(32 + u * 456);
+        const my = Math.round(88 + u * 96 + Math.sin(timeSec * 2.2 + i * 1.7) * 14);
+        fillBox(ctx, mx, my, 2, 2, moteCol);
+      }
+    }
+
+    // 2. Live 3-filter screen tint & motifs mapped onto the HD silver screen
+    ctx.save();
+    try {
+      ctx.beginPath();
+      ctx.moveTo(514, 114);
+      ctx.lineTo(608, 98);
+      ctx.lineTo(614, 244);
+      ctx.lineTo(514, 224);
+      ctx.closePath();
+      ctx.clip();
+
+      if (filterId === 'silent_bw') {
+        fillBox(ctx, 512, 96, 104, 152, 'rgba(15, 23, 42, 0.34)');
+        drawPixelBorder(ctx, 522, 120, 82, 98, 'rgba(248, 250, 252, 0.72)', 2);
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = 'bold 10px monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('ACT XIII', 563, 156);
+        ctx.font = 'bold 8px monospace';
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillText('1928 REEL', 563, 174);
+      } else if (filterId === 'retro_arcade') {
+        fillBox(ctx, 512, 96, 104, 152, 'rgba(14, 6, 40, 0.48)');
+        fillPixelEllipse(ctx, 564, 152, 20, 18, 'rgba(244, 63, 94, 0.75)');
+        for (let gy = 174; gy < 236; gy += 10) {
+          fillBox(ctx, 514, gy, 100, 2, 'rgba(34, 211, 238, 0.78)');
+        }
+        ctx.fillStyle = '#fde047';
+        ctx.font = 'bold 9px monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('SYNC 60Hz', 564, 128);
+      } else {
+        fillBox(ctx, 512, 96, 104, 152, 'rgba(245, 158, 11, 0.28)');
+        fillPixelEllipse(ctx, 550, 138, 12, 12, 'rgba(254, 249, 195, 0.65)');
+        for (let vx = 520; vx < 606; vx += 14) {
+          fillBox(ctx, vx, 210, 10, 6, 'rgba(34, 197, 94, 0.8)');
+          fillBox(ctx, vx + 3, 206, 4, 4, '#fef08a');
+        }
+      }
+    } finally {
+      ctx.restore();
+    }
+
+    // 3. Seat 13-13 eerie glow pulse (aligned with taboo hotspot x=416, y=242)
+    const warnPulse = reducedMotion ? 0.72 : 0.42 + 0.58 * Math.abs(Math.sin(timeSec * 3.4));
+    fillPixelEllipse(
+      ctx,
+      416,
+      244,
+      24,
+      14,
+      `rgba(251, 113, 133, ${(0.18 + warnPulse * 0.2).toFixed(2)})`
+    );
+    drawPixelBorder(
+      ctx,
+      394,
+      220,
+      44,
+      44,
+      warnPulse > 0.55 ? '#fb7185' : '#9f1239',
+      2
+    );
+    fillBox(ctx, 398, 206, 36, 13, 'rgba(24, 6, 14, 0.88)');
+    ctx.fillStyle = '#fef08a';
+    ctx.font = 'bold 9px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('13-13', 416, 212);
+
+    // 4. Retro-arcade neon aisle dot-matrix clue shimmer (hs_popcorn_reel at x=212, y=244)
+    if (filterId === 'retro_arcade') {
+      const mPulse = reducedMotion ? 0.8 : 0.55 + 0.45 * Math.sin(timeSec * 5.2);
+      fillBox(ctx, 174, 222, 76, 40, 'rgba(14, 116, 144, 0.36)');
+      drawPixelBorder(ctx, 174, 222, 76, 40, '#22d3ee', 2);
+      for (let i = 0; i < 5; i++) {
+        const col = i % 2 === 0 ? '#f472b6' : '#38bdf8';
+        fillBox(ctx, 182 + i * 13, 232, 9, 14, col);
+        if (mPulse > 0.5 || i % 2 === 0) {
+          fillBox(ctx, 184 + i * 13, 248, 5, 4, '#fde047');
+        }
+      }
+    }
+
+    // 5. Storybook golden vine & script shimmer (hs_storybook_script at x=342, y=176 + stage lip)
+    if (filterId === 'storybook') {
+      const glow = reducedMotion ? 0.78 : 0.55 + 0.45 * Math.sin(timeSec * 3.8);
+      fillPixelEllipse(
+        ctx,
+        342,
+        178,
+        46,
+        22,
+        `rgba(253, 224, 71, ${(0.16 + glow * 0.14).toFixed(2)})`
+      );
+      for (let vx = 296; vx < 388; vx += 14) {
+        const lift = reducedMotion ? 0 : Math.round(Math.sin(timeSec * 3 + vx) * 2);
+        fillBox(ctx, vx, 192 + lift, 10, 5, '#22c55e');
+        fillBox(ctx, vx + 3, 187 + lift, 4, 4, '#fde047');
+      }
+      fillBox(ctx, 314, 166, 56, 22, 'rgba(255, 251, 235, 0.92)');
+      drawPixelBorder(ctx, 314, 166, 56, 22, '#b45309', 2);
+      fillBox(ctx, 320, 172, 42, 2, '#92400e');
+      fillBox(ctx, 320, 178, 32, 2, '#92400e');
+      // Sparkling golden vines hugging the right stage lip
+      for (let sx = 474; sx < 604; sx += 18) {
+        fillBox(ctx, sx, 238, 8, 4, '#22c55e');
+        fillBox(ctx, sx + 2, 234, 4, 4, '#fef08a');
+      }
+    }
+    return;
+  }
+
+  if (roomId === 'projection_booth') {
+    // 1. Spinning metallic/gold reel highlights on the 4 HD projector reels
+    const spin = reducedMotion ? 0 : Math.floor(timeSec * 8) % 4;
+    const reelCenters: readonly [number, number][] = [
+      [184, 126],
+      [188, 234],
+      [524, 126],
+      [528, 234],
+    ];
+    for (const [cx, cy] of reelCenters) {
+      const dx = spin === 0 ? 14 : spin === 1 ? 10 : spin === 2 ? -10 : -14;
+      const dy = spin === 0 ? -4 : spin === 1 ? 10 : spin === 2 ? 10 : -4;
+      fillBox(ctx, cx + dx - 3, cy + dy - 3, 6, 6, 'rgba(254, 240, 138, 0.55)');
+      fillBox(ctx, cx - dx - 2, cy - dy - 2, 4, 4, 'rgba(226, 232, 240, 0.45)');
+      fillPixelEllipse(ctx, cx, cy, 4, 4, 'rgba(251, 191, 36, 0.55)');
+    }
+
+    // 2. Tri-color RGB prism laser beams across the central prism bench (hs_prism_sync x=326, y=204)
+    if (prismSyncDone || filterId === 'retro_arcade') {
+      const wave = reducedMotion || prismSyncDone ? 0 : Math.round(Math.sin(timeSec * 5.4) * 5);
+      // Left-to-center RGB beams
+      fillBox(ctx, 224, 192 + wave, 96, 3, prismSyncDone ? '#fef08a' : '#f43f5e');
+      fillBox(ctx, 224, 202, 96, 3, prismSyncDone ? '#fde047' : '#22d3ee');
+      fillBox(ctx, 224, 212 - wave, 96, 3, prismSyncDone ? '#fffbeb' : '#a855f7');
+      // Right-to-center RGB beams
+      fillBox(ctx, 332, 192 - wave, 114, 3, prismSyncDone ? '#fef08a' : '#f8fafc');
+      fillBox(ctx, 332, 202, 114, 3, prismSyncDone ? '#fde047' : '#22d3ee');
+      fillBox(ctx, 332, 212 + wave, 114, 3, prismSyncDone ? '#fffbeb' : '#fbbf24');
+      // Central glowing optical prism crystal
+      fillPixelEllipse(
+        ctx,
+        326,
+        202,
+        18,
+        18,
+        prismSyncDone ? 'rgba(254, 240, 138, 0.34)' : 'rgba(56, 189, 248, 0.28)'
+      );
+      fillBox(ctx, 320, 188, 12, 28, prismSyncDone ? '#fef08a' : '#a855f7');
+      drawPixelBorder(ctx, 320, 188, 12, 28, '#ffffff', 2);
+    }
+    return;
+  }
+
+  if (roomId === 'darkroom_splice') {
+    // 1. Backlit amber / cold-light splicing table frame shimmer (aligned with HD lightbox x=198..288, y=210..226)
+    const tablePulse = reducedMotion ? 0.78 : 0.58 + 0.42 * Math.sin(timeSec * 4.2);
+    const frameCol = reelSpliceDone
+      ? `rgba(52, 211, 153, ${(0.32 + tablePulse * 0.26).toFixed(2)})`
+      : filterId === 'silent_bw'
+        ? `rgba(248, 250, 252, ${(0.35 + tablePulse * 0.28).toFixed(2)})`
+        : `rgba(251, 191, 36, ${(0.22 + tablePulse * 0.22).toFixed(2)})`;
+    fillBox(ctx, 198, 210, 90, 16, frameCol);
+    // Illuminated 35mm film frame divisions along the lightbox
+    for (let i = 0; i < 5; i++) {
+      const fx = 203 + i * 17;
+      drawPixelBorder(
+        ctx,
+        fx,
+        212,
+        13,
+        12,
+        reelSpliceDone ? '#a7f3d0' : filterId === 'silent_bw' ? '#ffffff' : '#fef08a',
+        1
+      );
+    }
+
+    // Overhead safelight subtle glow pulse
+    const lampAlpha = reducedMotion ? 0.14 : 0.1 + 0.06 * Math.sin(timeSec * 2.8);
+    fillPixelEllipse(ctx, 122, 86, 28, 18, `rgba(251, 191, 36, ${lampAlpha.toFixed(2)})`);
+    fillPixelEllipse(ctx, 320, 86, 28, 18, `rgba(251, 191, 36, ${lampAlpha.toFixed(2)})`);
+    fillPixelEllipse(
+      ctx,
+      516,
+      86,
+      30,
+      20,
+      filterId === 'silent_bw'
+        ? `rgba(226, 232, 240, ${lampAlpha.toFixed(2)})`
+        : `rgba(239, 68, 68, ${(lampAlpha + 0.06).toFixed(2)})`
+    );
+
+    // 2. Subtle carbon-arc sparks & overheating ember pulse at taboo hotspot (x=416, y=214)
+    const hotPulse = reducedMotion ? 0.72 : 0.45 + 0.55 * Math.abs(Math.sin(timeSec * 6.2));
+    fillPixelEllipse(
+      ctx,
+      416,
+      214,
+      22,
+      14,
+      `rgba(249, 115, 22, ${(0.14 + hotPulse * 0.18).toFixed(2)})`
+    );
+    if (!reducedMotion) {
+      for (let s = 0; s < 5; s++) {
+        const sy = 212 - ((Math.floor(timeSec * 26 + s * 11) % 38));
+        const sx = 400 + s * 8 + Math.round(Math.sin(timeSec * 5.5 + s * 1.3) * 4);
+        fillBox(ctx, sx, sy, 3, 3, s % 2 === 0 ? '#fef08a' : '#fb923c');
+      }
+    }
+    return;
+  }
+
+  if (roomId === 'silver_backstage') {
+    // 1. Golden stage floor spotlight cones & warm dust motes
+    const spotAlpha = 0.09 + finaleProgress * 0.16;
+    ctx.save();
+    try {
+      ctx.fillStyle = `rgba(253, 224, 71, ${spotAlpha.toFixed(2)})`;
+      // Left floor spotlight fanning up-right
+      ctx.beginPath();
+      ctx.moveTo(148, 222);
+      ctx.lineTo(156, 214);
+      ctx.lineTo(380, 108);
+      ctx.lineTo(340, 268);
+      ctx.closePath();
+      ctx.fill();
+      // Right floor spotlight fanning up-left
+      ctx.beginPath();
+      ctx.moveTo(576, 218);
+      ctx.lineTo(568, 210);
+      ctx.lineTo(280, 108);
+      ctx.lineTo(332, 268);
+      ctx.closePath();
+      ctx.fill();
+    } finally {
+      ctx.restore();
+    }
+
+    // Golden spotlight dust motes drifting across backstage
+    if (!reducedMotion) {
+      for (let i = 0; i < 12; i++) {
+        const mx = 110 + ((i * 53 + Math.floor(timeSec * 14)) % 430);
+        const my = 76 + ((i * 31 + Math.round(Math.sin(timeSec * 1.8 + i) * 14)) % 184);
+        fillBox(
+          ctx,
+          mx,
+          my,
+          i % 3 === 0 ? 3 : 2,
+          i % 3 === 0 ? 3 : 2,
+          i % 2 === 0 ? 'rgba(254, 240, 138, 0.72)' : 'rgba(255, 255, 255, 0.52)'
+        );
+      }
+    }
+
+    // 2. Rising finale curtain radiance & golden credits starlight motes
+    if (finaleProgress > 0.02) {
+      const glowAlpha = Math.min(0.42, 0.1 + finaleProgress * 0.32);
+      fillPixelEllipse(ctx, 320, 192, Math.round(90 + finaleProgress * 160), Math.round(70 + finaleProgress * 90), `rgba(253, 224, 71, ${glowAlpha.toFixed(2)})`);
+      // Radiant shimmer along left velvet curtain edge
+      fillBox(ctx, 0, 0, Math.round(96 * (1 - finaleProgress * 0.35)), CINEMA_H, `rgba(254, 240, 138, ${(finaleProgress * 0.16).toFixed(2)})`);
+      for (let i = 0; i < 20; i++) {
+        const mx = 24 + ((i * 73 + Math.floor((reducedMotion ? 0 : timeSec) * 28)) % (CINEMA_W - 48));
+        const my = 260 - ((i * 47 + Math.floor((reducedMotion ? 0 : timeSec) * 40)) % 228);
+        fillBox(ctx, mx, my, 4, 4, i % 2 === 0 ? '#fef08a' : '#ffffff');
+      }
+    }
+  }
+}
+
+// ============================================================================
 // Main Stage Entry Point (Renders at 640×360 Logical Coords)
 // ============================================================================
 
@@ -1419,6 +1822,10 @@ export function renderMidnightCinemaRoom(
   state: CinemaRenderState
 ): void {
   if (ctx.canvas.width <= 0 || ctx.canvas.height <= 0) return;
+  if (!cinemaPreloaded) {
+    cinemaPreloaded = true;
+    preloadHdScenes(Object.values(CINEMA_HD_SCENE_IDS));
+  }
   const reducedMotion = isPixelcoreReducedMotion();
   const pal = FILTER_PALETTES[state.filterId];
 
@@ -1426,26 +1833,43 @@ export function renderMidnightCinemaRoom(
   try {
     ctx.imageSmoothingEnabled = false;
 
-    // 1. Base architectural room shell
-    drawBaseCinemaShell(ctx, pal, state.filterId);
+    const drewHd = drawHdInstanceBackdrop(
+      ctx,
+      CINEMA_HD_SCENE_IDS[state.roomId],
+      CINEMA_W,
+      CINEMA_H,
+      {
+        otherworldAlpha: state.filterId === 'retro_arcade' ? 0.35 : 0,
+        darkenAlpha: state.filterId === 'silent_bw' ? 0.18 : 0,
+        dawnProgress: state.finaleProgress,
+      }
+    );
 
-    // 2. Room-specific handcrafted pixel set
-    switch (state.roomId) {
-      case 'velvet_lobby':
-        drawVelvetLobbyRoom(ctx, pal, state, reducedMotion);
-        break;
-      case 'auditorium_13':
-        drawAuditorium13Room(ctx, pal, state, reducedMotion);
-        break;
-      case 'projection_booth':
-        drawProjectionBoothRoom(ctx, pal, state, reducedMotion);
-        break;
-      case 'darkroom_splice':
-        drawDarkroomSpliceRoom(ctx, pal, state, reducedMotion);
-        break;
-      case 'silver_backstage':
-        drawSilverBackstageRoom(ctx, pal, state, reducedMotion);
-        break;
+    if (!drewHd) {
+      // 1. Base architectural room shell (procedural fallback while HD loads)
+      drawBaseCinemaShell(ctx, pal, state.filterId);
+
+      // 2. Room-specific handcrafted pixel set
+      switch (state.roomId) {
+        case 'velvet_lobby':
+          drawVelvetLobbyRoom(ctx, pal, state, reducedMotion);
+          break;
+        case 'auditorium_13':
+          drawAuditorium13Room(ctx, pal, state, reducedMotion);
+          break;
+        case 'projection_booth':
+          drawProjectionBoothRoom(ctx, pal, state, reducedMotion);
+          break;
+        case 'darkroom_splice':
+          drawDarkroomSpliceRoom(ctx, pal, state, reducedMotion);
+          break;
+        case 'silver_backstage':
+          drawSilverBackstageRoom(ctx, pal, state, reducedMotion);
+          break;
+      }
+    } else {
+      // 2b. Crisp live animated overlays & 3-filter clues atop HD artwork
+      drawCinemaHdLiveOverlays(ctx, state, reducedMotion);
     }
 
     // 3. Left / Right Cinema Archway Doors

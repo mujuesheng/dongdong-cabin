@@ -6,6 +6,7 @@ import { PixelUiIcon } from './PixelUiIcons';
 import { EDITION } from '../lib/editionConfig';
 import { PixelPortrait, PixelTypewriterText, StorySpeakerPortrait } from './PixelPortrait';
 import { DEFAULT_CHARACTER_NAMES, type CharacterConfig, type PetConfig } from '../lib/character';
+import type { WorldZone } from '../lib/world';
 import type { SkyMode } from './PixelCabinExterior';
 import {
   computeWalkPath,
@@ -24,6 +25,7 @@ import {
   AURORA_NPCS,
   AURORA_W,
   disposeAuroraTownSceneCaches,
+  drawAuroraCloudCableStation,
   drawAuroraCocoaStool,
   drawAuroraLakesideBench,
   drawAuroraSnowman,
@@ -66,6 +68,10 @@ import { getFreshVisibleDialogs, hasCachedVisibleDialog } from '../lib/externalD
 import { drawNb3Sprite, preloadNb3Sprites } from '../lib/nb3SpriteEngine';
 import { worldBgmEngine, type WorldBgmStatus } from '../lib/worldBgm';
 import { isSnowstormManorCleared } from '../lib/snowstormManorScript';
+import {
+  CLOUD_OBSERVATORY_CHANGED_EVENT,
+  isCloudObservatoryCleared,
+} from '../lib/cloudObservatoryScript';
 import { getLivingWorldSnapshot } from '../lib/livingNpcSchedule';
 import {
   FRIEND_CAMEO_CHANGED_EVENT,
@@ -92,10 +98,13 @@ export interface PixelAuroraTownProps {
   character: CharacterConfig;
   pet: PetConfig;
   skyMode: SkyMode;
+  spawnFromZone?: WorldZone;
   onCycleSky: () => void;
   onOpenMap: () => void;
   onReturnStation: () => void;
   onOpenSnowstormManor: () => void;
+  onOpenCloudObservatory?: () => void;
+  onChangeZone?: (zone: WorldZone) => void;
   onOpenArcade?: () => void;
   onOpenPhoto?: () => void;
   onTakePhoto?: TakePhoto;
@@ -105,6 +114,7 @@ type ActiveAuroraPanel =
   | null
   | 'cocoa_menu'
   | 'manor_entrance'
+  | 'observatory_entrance'
   | 'station_confirm'
   | 'npc_penguin'
   | 'npc_ranger'
@@ -464,10 +474,13 @@ export function PixelAuroraTown({
   character,
   pet,
   skyMode,
+  spawnFromZone,
   onCycleSky,
   onOpenMap,
   onReturnStation,
   onOpenSnowstormManor,
+  onOpenCloudObservatory,
+  onChangeZone,
   onOpenArcade: _onOpenArcade,
   onOpenPhoto,
   onTakePhoto,
@@ -510,6 +523,9 @@ export function PixelAuroraTown({
   const [coins, setCoins] = useState<number>(() => getTownHoneyCoins());
   const [exploreState, setExploreState] = useState<AuroraExploreState>(() => loadAuroraExploreState());
   const [manorCleared, setManorCleared] = useState<boolean>(() => isSnowstormManorCleared());
+  const [observatoryCleared, setObservatoryCleared] = useState<boolean>(() =>
+    isCloudObservatoryCleared()
+  );
   const [bgmStatus, setBgmStatus] = useState<WorldBgmStatus>(() => worldBgmEngine.getStatus());
   const [showAllTags, setShowAllTags] = useState(false);
   const [emoteBarOpen, setEmoteBarOpen] = useState(false);
@@ -522,12 +538,25 @@ export function PixelAuroraTown({
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [cameoResult, setCameoResult] = useState<TriggerCameoResult | null>(null);
 
+  // Smart spawn point based on where the player arrived from
+  const initialSpawn =
+    spawnFromZone === 'cloud_observatory'
+      ? { x: 536, y: 336, facing: 'left' as const, petX: 510, petY: 338 }
+      : spawnFromZone === 'snowstorm_manor'
+        ? { x: 556, y: 284, facing: 'left' as const, petX: 530, petY: 288 }
+        : { x: 112, y: 292, facing: 'right' as const, petX: 84, petY: 298 };
+
   // Mutable animation refs for silky 60fps loop
-  const avatarRef = useRef({ x: 112, y: 292, facing: 'right' as 'left' | 'right', moving: false });
+  const avatarRef = useRef({
+    x: initialSpawn.x,
+    y: initialSpawn.y,
+    facing: initialSpawn.facing as 'left' | 'right',
+    moving: false,
+  });
   const petRef = useRef({
-    x: 84,
-    y: 298,
-    facing: 'right' as 'left' | 'right',
+    x: initialSpawn.petX,
+    y: initialSpawn.petY,
+    facing: initialSpawn.facing as 'left' | 'right',
     state: 'idle' as 'idle' | 'walking' | 'sleeping' | 'happy',
   });
   const pathQueueRef = useRef<WalkPoint[]>([]);
@@ -659,6 +688,7 @@ export function PixelAuroraTown({
   const characterRef = useRef<CharacterConfig>(character);
   const petConfigRef = useRef<PetConfig>(pet);
   const manorClearedRef = useRef<boolean>(manorCleared);
+  const observatoryClearedRef = useRef<boolean>(observatoryCleared);
 
   hoveredIdRef.current = hoveredId;
   exploreStateRef.current = exploreState;
@@ -669,6 +699,7 @@ export function PixelAuroraTown({
   characterRef.current = character;
   petConfigRef.current = pet;
   manorClearedRef.current = manorCleared;
+  observatoryClearedRef.current = observatoryCleared;
 
   const showToast = useCallback((msg: string) => {
     setToastMsg(msg);
@@ -772,12 +803,19 @@ export function PixelAuroraTown({
   const clearPlayerActionRef = useRef(clearPlayerAction);
   clearPlayerActionRef.current = clearPlayerAction;
 
-  // Subscribe to BGM status, unified Honey Coin updates & Snowstorm Manor purification state
+  // Refresh observatory & manor cleared status on mount & whenever returning from a linked zone
+  useEffect(() => {
+    setObservatoryCleared(isCloudObservatoryCleared());
+    setManorCleared(isSnowstormManorCleared());
+  }, [spawnFromZone]);
+
+  // Subscribe to BGM status, unified Honey Coin updates & Snowstorm Manor / Cloud Observatory state
   useEffect(() => {
     const unsubBgm = worldBgmEngine.subscribe((st) => setBgmStatus(st));
     const syncProgress = () => {
       setCoins(getTownHoneyCoins());
       setManorCleared(isSnowstormManorCleared());
+      setObservatoryCleared(isCloudObservatoryCleared());
       const nextExplore = loadAuroraExploreState();
       exploreStateRef.current = nextExplore;
       setExploreState((prev) =>
@@ -828,6 +866,7 @@ export function PixelAuroraTown({
     syncGameSettings();
     window.addEventListener('dongdong:coins-changed', syncProgress);
     window.addEventListener('dongdong:snowstorm-manor-changed', syncProgress);
+    window.addEventListener(CLOUD_OBSERVATORY_CHANGED_EVENT, syncProgress);
     window.addEventListener(GAME_SETTINGS_CHANGED_EVENT, syncGameSettings);
     window.addEventListener('furrytown:save-slot-changed', onSlotChanged);
     window.addEventListener('storage', syncProgress);
@@ -842,6 +881,7 @@ export function PixelAuroraTown({
       unsubBgm();
       window.removeEventListener('dongdong:coins-changed', syncProgress);
       window.removeEventListener('dongdong:snowstorm-manor-changed', syncProgress);
+      window.removeEventListener(CLOUD_OBSERVATORY_CHANGED_EVENT, syncProgress);
       window.removeEventListener(GAME_SETTINGS_CHANGED_EVENT, syncGameSettings);
       window.removeEventListener('furrytown:save-slot-changed', onSlotChanged);
       window.removeEventListener('storage', syncProgress);
@@ -1169,6 +1209,22 @@ export function PixelAuroraTown({
         );
         setActivePanel('manor_entrance');
         recordAuroraExploreSpot('snowstormManor');
+        return;
+      }
+
+      if (spot.id === 'cloudObservatory') {
+        // 云钟天文馆 · 星轨缆车站
+        soundEngine.playClick();
+        const clearedNow = isCloudObservatoryCleared();
+        setObservatoryCleared(clearedNow);
+        vfxRef.current.spawnSparkBurst(
+          554,
+          304,
+          clearedNow ? '#fde047' : '#38bdf8',
+          14,
+          clearedNow ? '云钟天文馆星轨缆车正鸣响迎接你…' : '星轨缆车站的黄铜齿轮缓缓亮起…'
+        );
+        setActivePanel('observatory_entrance');
       }
     },
     [recordAuroraExploreSpot, showToast, startPlayerAction]
@@ -2242,6 +2298,20 @@ export function PixelAuroraTown({
                   hoveredIdRef.current === 'snowman' || activeAction?.propId === 'snowman'
                 ),
             },
+            // East Starlight Ridge: Cloud Observatory Starlight Cable-Car Station
+            {
+              y: 334,
+              draw: () =>
+                drawAuroraCloudCableStation(
+                  ctx,
+                  554,
+                  334,
+                  fxSec,
+                  skyModeRef.current,
+                  hoveredIdRef.current === 'cloudObservatory',
+                  observatoryClearedRef.current
+                ),
+            },
             // Companion Pet
             {
               y: pt.y,
@@ -2749,10 +2819,16 @@ export function PixelAuroraTown({
               className="cursor-pointer"
             />
 
-            {/* 7 Interactive Aurora Pine Town Hotspots */}
+            {/* Interactive Aurora Pine Town Hotspots */}
             {AURORA_HOTSPOTS.map((sp) => {
               const tooltipText =
-                sp.id === 'snowstormManor' && manorCleared ? '雪松暖庄（已净化）' : sp.label;
+                sp.id === 'snowstormManor' && manorCleared
+                  ? '雪松暖庄（已净化）'
+                  : sp.id === 'cloudObservatory'
+                    ? observatoryCleared
+                      ? '云钟天文馆（已重鸣）'
+                      : '云钟天文馆 · 缆车站'
+                    : sp.label;
               return (
                 <rect
                   key={sp.id}
@@ -2807,17 +2883,42 @@ export function PixelAuroraTown({
               const isFocused = isHover || (!hoveredId && isNear);
               const useDetail = isHover || (isFocused && !showAllTags);
               const isPurifiedManor = sp.id === 'snowstormManor' && manorCleared;
-              const tagLabel = isPurifiedManor ? '雪松暖庄（已净化）' : sp.label;
-              const tagShort = isPurifiedManor ? '雪松暖庄（已净化）' : sp.shortLabel;
-              const tagSub = isPurifiedManor ? '重温《雪松古堡密室录》' : sanitizeAuroraTagText(sp.subLabel);
-              const tagAccent = isPurifiedManor ? '#fbbf24' : sp.accent;
+              const isObservatory = sp.id === 'cloudObservatory';
+              const tagLabel = isPurifiedManor
+                ? '雪松暖庄（已净化）'
+                : isObservatory
+                  ? observatoryCleared
+                    ? '云钟天文馆（已重鸣）'
+                    : '云钟天文馆 · 缆车站'
+                  : sp.label;
+              const tagShort = isPurifiedManor
+                ? '雪松暖庄（已净化）'
+                : isObservatory
+                  ? observatoryCleared
+                    ? '云钟天文馆（已重鸣）'
+                    : '云钟天文馆 · 缆车站'
+                  : sp.shortLabel;
+              const tagSub = isPurifiedManor
+                ? '重温《雪松古堡密室录》'
+                : isObservatory
+                  ? observatoryCleared
+                    ? '重温《停摆的云钟天文馆》'
+                    : '搭乘星轨缆车直上云端'
+                  : sanitizeAuroraTagText(sp.subLabel);
+              const tagAccent = isPurifiedManor
+                ? '#fbbf24'
+                : isObservatory
+                  ? observatoryCleared
+                    ? '#fde047'
+                    : '#38bdf8'
+                  : sp.accent;
 
               const titleText = useDetail ? tagLabel : tagShort;
               const hintText = isNear ? '按 E / 点击互动' : tagSub;
 
               const titleFs = useDetail ? 6.2 : 5.4;
               const hintFs = 4.6;
-              const maxCompactW = isPurifiedManor ? 82 : 60;
+              const maxCompactW = isPurifiedManor ? 82 : isObservatory ? 86 : 60;
               const boxW = Math.min(
                 useDetail ? 114 : maxCompactW,
                 Math.max(
@@ -2835,6 +2936,15 @@ export function PixelAuroraTown({
                   ? Math.max(cxMin, Math.min(cxMax, sp.tagX))
                   : (visWorldX.min + visWorldX.max) / 2;
               const ty = Math.max(6, Math.min(AURORA_H - boxH - 6, sp.tagY));
+              const tagStroke = isFocused
+                ? tagAccent
+                : isPurifiedManor
+                  ? '#fbbf24'
+                  : isObservatory
+                    ? observatoryCleared
+                      ? '#fbbf24'
+                      : '#38bdf8'
+                    : '#34d399';
 
               return (
                 <g
@@ -2863,9 +2973,17 @@ export function PixelAuroraTown({
                     width={boxW}
                     height={boxH}
                     rx="0"
-                    fill={isPurifiedManor ? '#33200c' : '#0b1d36'}
+                    fill={
+                      isPurifiedManor
+                        ? '#33200c'
+                        : isObservatory
+                          ? observatoryCleared
+                            ? '#1e2433'
+                            : '#0a2238'
+                          : '#0b1d36'
+                    }
                     fillOpacity={isFocused ? '0.98' : '0.92'}
-                    stroke={isFocused ? tagAccent : isPurifiedManor ? '#fbbf24' : '#34d399'}
+                    stroke={tagStroke}
                     strokeWidth={isFocused ? '1.15' : '0.85'}
                   />
                   <rect
@@ -2878,7 +2996,7 @@ export function PixelAuroraTown({
                   />
                   <polygon
                     points={`${cx - 2.3},${ty + boxH} ${cx + 2.3},${ty + boxH} ${cx},${ty + boxH + 2.7}`}
-                    fill={isFocused ? tagAccent : isPurifiedManor ? '#fbbf24' : '#34d399'}
+                    fill={tagStroke}
                   />
                   <text
                     x={cx}
@@ -2886,7 +3004,15 @@ export function PixelAuroraTown({
                     textAnchor="middle"
                     fontSize={titleFs}
                     fontWeight="800"
-                    fill={isPurifiedManor ? '#fef3c7' : '#ecfeff'}
+                    fill={
+                      isPurifiedManor
+                        ? '#fef3c7'
+                        : isObservatory
+                          ? observatoryCleared
+                            ? '#fef9c3'
+                            : '#e0f2fe'
+                          : '#ecfeff'
+                    }
                     style={{ userSelect: 'none' }}
                   >
                     {titleText}
@@ -2898,7 +3024,15 @@ export function PixelAuroraTown({
                       textAnchor="middle"
                       fontSize={hintFs}
                       fontWeight="700"
-                      fill={isNear ? '#6ee7b7' : isPurifiedManor ? '#fde68a' : '#cbd5e1'}
+                      fill={
+                        isNear
+                          ? '#6ee7b7'
+                          : isPurifiedManor || (isObservatory && observatoryCleared)
+                            ? '#fde68a'
+                            : isObservatory
+                              ? '#7dd3fc'
+                              : '#cbd5e1'
+                      }
                       style={{ userSelect: 'none' }}
                     >
                       {hintText}
@@ -3514,6 +3648,126 @@ export function PixelAuroraTown({
                 >
                   <PixelUiIcon name={manorCleared ? 'sparkle' : 'door'} size={13} />
                   <span>{manorCleared ? '拜访暖庄' : '推开古堡大门'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========== MODAL 2B: 停摆的云钟天文馆 · 星轨缆车站 ========== */}
+      {activePanel === 'observatory_entrance' && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="停摆的云钟天文馆"
+          data-aurora-inline-dialog="true"
+          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/70"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setActivePanel(null);
+          }}
+        >
+          <div
+            data-no-fullscreen="true"
+            className="px-modal max-h-[calc(100%-16px)] w-full max-w-md"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-modal-head shrink-0 flex-nowrap gap-2">
+              <div className="flex min-w-0 items-center gap-2 text-sm font-black">
+                <PixelUiIcon name="star" size={15} className="shrink-0" />
+                <span className="truncate">停摆的云钟天文馆</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActivePanel(null)}
+                aria-label="关闭"
+                className="px-close shrink-0"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="min-h-0 flex-1 overflow-y-auto space-y-3.5 p-4 text-[var(--px-fg)]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] font-bold text-[var(--px-muted)]">
+                  极光雪松镇 · 东星脊星轨缆车站
+                </span>
+                <span
+                  className={`px-plate inline-flex items-center gap-1 text-[10px] font-black ${
+                    observatoryCleared ? 'text-amber-300' : 'text-cyan-300'
+                  }`}
+                >
+                  <PixelUiIcon name={observatoryCleared ? 'sparkle' : 'compass'} size={11} />
+                  <span>{observatoryCleared ? '已重鸣 · 晨曦重临' : '未探索 · 04:04 停摆'}</span>
+                </span>
+              </div>
+
+              <div className="px-card p-3 text-xs leading-relaxed font-semibold">
+                {observatoryCleared
+                  ? '穿破极光云海的星轨缆车正平稳往返于雪松镇与云钟之巅！高空巨钟已重新敲响清越钟声，白羽长老与观测员们随时欢迎你乘缆车重返云端，重温星穹折射与齿轮调频的冒险！'
+                  : '一条流转星辉的黄铜钢索从雪松镇东侧星脊笔直攀入极光云海——云端之上的蒸汽齿轮天文馆今晨停摆在了 04:04，首席天文学家音讯全无。搭乘星轨缆车升入云巅，拨动昼夜天球仪揭开真相吧……'}
+              </div>
+
+              <div className="grid grid-cols-3 gap-2 text-center text-[11px] font-black">
+                {observatoryCleared ? (
+                  <>
+                    <div className="px-card inline-flex items-center justify-center gap-1 px-2 py-2">
+                      <PixelUiIcon name="star" size={13} />
+                      <span>云钟重鸣</span>
+                    </div>
+                    <div className="px-card inline-flex items-center justify-center gap-1 px-2 py-2">
+                      <PixelUiIcon name="sparkle" size={13} />
+                      <span>星轨畅通</span>
+                    </div>
+                    <div className="px-card inline-flex items-center justify-center gap-1 px-2 py-2">
+                      <PixelUiIcon name="trophy" size={13} />
+                      <span>云端侦探</span>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="px-card inline-flex items-center justify-center gap-1 px-2 py-2">
+                      <PixelUiIcon name="sun" size={13} />
+                      <span>昼夜天球仪</span>
+                    </div>
+                    <div className="px-card inline-flex items-center justify-center gap-1 px-2 py-2">
+                      <PixelUiIcon name="compass" size={13} />
+                      <span>齿轮与四镜</span>
+                    </div>
+                    <div className="px-card inline-flex items-center justify-center gap-1 px-2 py-2">
+                      <PixelUiIcon name="guide" size={13} />
+                      <span>云海搜证</span>
+                    </div>
+                  </>
+                )}
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setActivePanel(null);
+                  }}
+                  className="px-btn px-3.5 py-1.5 text-xs"
+                >
+                  稍后再来
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playSecretUnlock();
+                    setActivePanel(null);
+                    if (onOpenCloudObservatory) {
+                      onOpenCloudObservatory();
+                    } else {
+                      onChangeZone?.('cloud_observatory');
+                    }
+                  }}
+                  className="px-btn px-btn-accent inline-flex items-center gap-1 px-4 py-1.5 text-xs"
+                >
+                  <PixelUiIcon name={observatoryCleared ? 'sparkle' : 'door'} size={13} />
+                  <span>搭乘星轨缆车进入</span>
                 </button>
               </div>
             </div>

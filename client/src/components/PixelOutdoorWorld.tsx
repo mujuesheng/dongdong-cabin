@@ -48,6 +48,8 @@ import {
   type TrainSkinId,
 } from '../lib/anomalyTrainData';
 import { isMidnightZooCleared } from '../lib/midnightZooScript';
+import { isMidnightCinemaCleared } from '../lib/midnightCinemaScript';
+import { isHoneyMillCleared } from '../lib/honeyMillScript';
 import { K404LuxuryLoungeModal } from './K404LuxuryLoungeModal';
 import type { SkyMode } from './PixelCabinExterior';
 import { drawWorldPet } from '../lib/pixelRenderer';
@@ -287,6 +289,7 @@ type OutdoorPropTargetId =
   | 'farmBench'
   | 'farmChicken'
   | 'farmStatus'
+  | 'farmHoneyMill'
   | 'stationAgent'
   | 'stationBench'
   | 'stationSignboard'
@@ -303,12 +306,14 @@ type OutdoorPropTargetId =
   | 'marketMagicShopDoor'
   | 'marketFountain'
   | 'marketDance'
-  | 'marketZoo';
+  | 'marketZoo'
+  | 'marketCinema';
 
 const MARKET_DOOR_COORDS = [
   { x: 82, y: 248 },
   { x: 314, y: 246 },
   { x: 500, y: 246 },
+  { x: 486, y: 318 },
 ] as const;
 
 function resolveOutdoorStoryBeacon(
@@ -498,6 +503,7 @@ function resolveOutdoorQuickInteractTarget(params: {
     consider('windmillDoor', 510, 254);
     consider('farmBench', 592, 262);
     consider('farmChicken', 166, 266);
+    consider('farmHoneyMill', 520, 320);
     let nearPlotIdx = -1;
     let nearPlotDist = Infinity;
     let nearRipeIdx = -1;
@@ -550,6 +556,7 @@ function resolveOutdoorQuickInteractTarget(params: {
     consider('marketFountain', 378, 294);
     consider('marketDance', 268, 304);
     consider('marketZoo', 596, 280);
+    consider('marketCinema', 486, 318);
   }
 
   return bestId ? { kind: 'prop', id: bestId, cropPlotIndex: bestCropPlotIndex } : null;
@@ -697,7 +704,8 @@ function buildOutdoorPixelcoreLighting(
       { x: 112, y: 198, radius: 62, rgb: '255, 188, 96', intensity: 0.28 * poolScale, aspect: 0.78, flicker: 0.05, seed: 211 },
       { x: 510, y: 188, radius: 64, rgb: '255, 196, 106', intensity: 0.28 * poolScale, aspect: 0.8, flicker: 0.04, seed: 212 },
       { x: 510, y: 244, radius: 68, rgb: '255, 190, 102', intensity: 0.17 * poolScale, aspect: 0.34, seed: 213 },
-      { x: 128, y: 256, radius: 48, rgb: '255, 206, 120', intensity: 0.18 * poolScale, aspect: 0.42, seed: 214 }
+      { x: 128, y: 256, radius: 48, rgb: '255, 206, 120', intensity: 0.18 * poolScale, aspect: 0.42, seed: 214 },
+      { x: 520, y: 314, radius: 54, rgb: '255, 206, 98', intensity: 0.25 * poolScale, aspect: 0.76, flicker: 0.04, seed: 215 }
     );
   } else if (zone === 'pond') {
     pools.push(
@@ -779,6 +787,7 @@ function buildOutdoorPixelcoreLighting(
       { x: 456, y: 182, radius: 58, rgb: '92, 228, 255', intensity: 0.26 * poolScale, aspect: 0.8, flicker: 0.04, seed: 253 },
       { x: 544, y: 182, radius: 58, rgb: '232, 118, 255', intensity: 0.26 * poolScale, aspect: 0.8, flicker: 0.05, seed: 254 },
       { x: 378, y: 282, radius: 62, rgb: '132, 224, 255', intensity: 0.22 * poolScale, aspect: 0.44, seed: 255 },
+      { x: 486, y: 306, radius: 58, rgb: '255, 174, 88', intensity: 0.3 * poolScale, aspect: 0.78, flicker: 0.05, seed: 258 },
       zooCleared
         ? { x: 610, y: 266, radius: 54, rgb: '255, 206, 114', intensity: 0.28 * poolScale, aspect: 0.84, flicker: 0.03, seed: 257 }
         : { x: 610, y: 266, radius: 48, rgb: '92, 196, 255', intensity: 0.22 * poolScale, aspect: 0.86, flicker: 0.14, seed: 257 }
@@ -1135,6 +1144,486 @@ function drawMarketZooGateArchway(
     ctx.fillText('星海动物园', cx, plY + 26);
     ctx.textBaseline = 'alphabetic';
   }
+  } finally {
+    ctx.restore();
+  }
+}
+
+/**
+ * Night Market South-East Physical Entrance: "午夜老影院 · 第 13 排" (`midnight_cinema`).
+ * 1950s Art-Deco burgundy-and-gold vintage cinema marquee kiosk archway drawn in native 1280×720 pixel art.
+ * Strictly zero ctx.shadowBlur and zero ctx.strokeRect.
+ */
+function drawMarketMidnightCinemaArchway(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  nowMs: number,
+  hovered: boolean,
+  cleared: boolean
+): void {
+  ctx.save();
+  try {
+    ctx.scale(0.5, 0.5);
+    ctx.imageSmoothingEnabled = false;
+
+    const cx = Math.round(x * 2);
+    const by = Math.round(y * 2);
+    const halfW = 54;
+    const leftPostX = cx - halfW;
+    const rightPostX = cx + halfW - 14;
+    const postW = 14;
+    const postTopY = by - 76;
+    const marqueeTopY = by - 110;
+    const marqueeW = 114;
+    const marqueeX = cx - Math.floor(marqueeW / 2);
+    const marqueeH = 34;
+
+    // Ground contact shadow
+    ctx.save();
+    try {
+      ctx.globalAlpha = 0.32;
+      ctx.fillStyle = '#09090b';
+      ctx.beginPath();
+      ctx.ellipse(cx, by + 3, 62, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } finally {
+      ctx.restore();
+    }
+
+    // Warm crimson-gold ambient marquee halo
+    const pulse = 0.9 + 0.1 * Math.sin(nowMs / 420);
+    drawLayeredHalo(
+      ctx,
+      cx,
+      marqueeTopY + 18,
+      hovered ? 76 : 64,
+      hovered ? 40 : 32,
+      cleared ? '#fde047' : '#f59e0b',
+      (hovered ? 0.34 : 0.24) * pulse
+    );
+    drawLayeredHalo(
+      ctx,
+      cx,
+      by - 34,
+      54,
+      28,
+      cleared ? '#fbbf24' : '#e11d48',
+      (hovered ? 0.24 : 0.16) * pulse
+    );
+
+    // Plush red-carpet welcome strip with gold trim extending slightly forward
+    const carpetW = 66;
+    const carpetX = cx - Math.floor(carpetW / 2);
+    ctx.fillStyle = '#450a0a';
+    ctx.fillRect(carpetX - 2, by - 4, carpetW + 4, 14);
+    ctx.fillStyle = '#d97706';
+    ctx.fillRect(carpetX, by - 3, carpetW, 12);
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(carpetX + 2, by - 3, 2, 12);
+    ctx.fillRect(carpetX + carpetW - 4, by - 3, 2, 12);
+    ctx.fillStyle = '#991b1b';
+    ctx.fillRect(carpetX + 5, by - 3, carpetW - 10, 12);
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(carpetX + 8, by - 2, carpetW - 16, 9);
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(carpetX + 14, by - 1, carpetW - 28, 3);
+
+    // Dark cinema foyer interior behind parted curtains
+    const innerX = leftPostX + postW;
+    const innerW = rightPostX - innerX; // 80
+    ctx.fillStyle = '#09090b';
+    ctx.fillRect(innerX, postTopY, innerW, by - postTopY);
+    ctx.fillStyle = cleared ? '#1e1b4b' : '#181024';
+    ctx.fillRect(innerX + 4, postTopY + 4, innerW - 8, by - postTopY - 4);
+    // Subtle flickering projector beam cone inside doorway
+    const beamFlicker = 0.14 + 0.08 * Math.sin(nowMs / 190);
+    ctx.save();
+    try {
+      ctx.globalAlpha = beamFlicker;
+      ctx.fillStyle = cleared ? '#fef08a' : '#e2e8f0';
+      ctx.fillRect(cx - 16, postTopY + 10, 32, by - postTopY - 14);
+      ctx.fillRect(cx - 22, postTopY + 26, 44, by - postTopY - 30);
+    } finally {
+      ctx.restore();
+    }
+
+    // Parted deep-velvet crimson curtains with golden tieback tassels
+    for (const side of [-1, 1] as const) {
+      const baseX = side === -1 ? innerX : rightPostX;
+      for (let row = 0; row < 15; row++) {
+        const py = postTopY + row * 5;
+        const tiePull = Math.abs(row - 8) <= 3 ? 6 : row < 5 ? 0 : 3;
+        const cw = Math.max(10, 22 - tiePull);
+        const rx = side === -1 ? baseX : baseX - cw;
+        ctx.fillStyle = '#450a0a';
+        ctx.fillRect(rx, py, cw, 5);
+        ctx.fillStyle = '#7f1d1d';
+        ctx.fillRect(rx + (side === -1 ? 1 : 2), py, cw - 3, 5);
+        ctx.fillStyle = '#b91c1c';
+        ctx.fillRect(rx + (side === -1 ? 3 : cw - 6), py, 3, 5);
+        if (row % 2 === 0) {
+          ctx.fillStyle = '#dc2626';
+          ctx.fillRect(rx + (side === -1 ? 4 : cw - 5), py, 1, 5);
+        }
+      }
+      // Golden curtain tieback cord & tassel
+      const tieX = side === -1 ? innerX + 12 : rightPostX - 16;
+      ctx.fillStyle = '#d97706';
+      ctx.fillRect(tieX, postTopY + 38, 5, 4);
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect(tieX + 1, postTopY + 38, 3, 2);
+      ctx.fillRect(tieX + 2, postTopY + 42, 2, 6);
+    }
+
+    // Left & right Art-Deco fluted burgundy-and-gold pilasters
+    for (const px0 of [leftPostX, rightPostX]) {
+      // Stepped dark obsidian & brass plinth
+      ctx.fillStyle = '#1c070b';
+      ctx.fillRect(px0 - 4, by - 12, postW + 8, 13);
+      ctx.fillStyle = '#450a0a';
+      ctx.fillRect(px0 - 2, by - 10, postW + 4, 10);
+      ctx.fillStyle = '#d97706';
+      ctx.fillRect(px0 - 2, by - 12, postW + 4, 2);
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect(px0, by - 12, postW, 1);
+
+      // Pillar body
+      ctx.fillStyle = '#1c070b';
+      ctx.fillRect(px0, postTopY, postW, by - postTopY - 10);
+      ctx.fillStyle = '#5c0d1b';
+      ctx.fillRect(px0 + 2, postTopY + 2, postW - 4, by - postTopY - 14);
+      // Art-Deco vertical gold flute ribs
+      ctx.fillStyle = '#b45309';
+      ctx.fillRect(px0 + 3, postTopY + 6, 2, by - postTopY - 22);
+      ctx.fillRect(px0 + postW - 5, postTopY + 6, 2, by - postTopY - 22);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(px0 + 6, postTopY + 4, 2, by - postTopY - 18);
+      // Miniature brass wall sconce on each pilaster
+      const sconceY = postTopY + 26;
+      ctx.fillStyle = '#92400e';
+      ctx.fillRect(px0 + 3, sconceY, 8, 12);
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(px0 + 5, sconceY + 2, 4, 7);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(px0 + 6, sconceY + 3, 2, 4);
+    }
+
+    // Stepped Art-Deco Sunburst Crown above marquee
+    ctx.fillStyle = '#1c070b';
+    ctx.fillRect(cx - 26, marqueeTopY - 12, 52, 12);
+    ctx.fillStyle = '#7f1d1d';
+    ctx.fillRect(cx - 24, marqueeTopY - 10, 48, 10);
+    ctx.fillStyle = '#d97706';
+    ctx.fillRect(cx - 18, marqueeTopY - 15, 36, 6);
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(cx - 10, marqueeTopY - 18, 20, 4);
+    ctx.fillStyle = cleared ? '#fef9c3' : '#f59e0b';
+    ctx.fillRect(cx - 3, marqueeTopY - 21, 6, 4);
+
+    // Vintage 1950s Marquee Box
+    ctx.fillStyle = '#1c070b';
+    ctx.fillRect(marqueeX - 2, marqueeTopY - 2, marqueeW + 4, marqueeH + 4);
+    ctx.fillStyle = hovered ? '#facc15' : '#92400e';
+    ctx.fillRect(marqueeX, marqueeTopY, marqueeW, marqueeH);
+    ctx.fillStyle = '#450a0a';
+    ctx.fillRect(marqueeX + 3, marqueeTopY + 3, marqueeW - 6, marqueeH - 6);
+    // Warm cream backlit cinema signboard center
+    ctx.fillStyle = hovered ? '#fffbeb' : '#fef3c7';
+    ctx.fillRect(marqueeX + 8, marqueeTopY + 8, marqueeW - 16, marqueeH - 16);
+    ctx.fillStyle = '#fde68a';
+    ctx.fillRect(marqueeX + 8, marqueeTopY + marqueeH - 10, marqueeW - 16, 2);
+
+    // Marquee bold art-deco lettering ("午夜第13排" / "第13排·谢幕")
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 11px "Microsoft YaHei", sans-serif';
+    ctx.fillStyle = '#7f1d1d';
+    ctx.fillText(cleared ? '第13排·谢幕' : '午夜第13排', cx, marqueeTopY + 17);
+    ctx.textBaseline = 'alphabetic';
+
+    // Animated warm golden chasing marquee bulbs around top & bottom rails + side posts
+    const chasePhase = Math.floor(nowMs / 170) % 3;
+    const bulbStep = 10;
+    let bulbIdx = 0;
+    for (let bx = marqueeX + 5; bx <= marqueeX + marqueeW - 7; bx += bulbStep) {
+      const litTop = (bulbIdx + chasePhase) % 3 !== 0;
+      const litBot = (bulbIdx + 2 - chasePhase + 3) % 3 !== 0;
+      ctx.fillStyle = litTop ? '#fffbeb' : '#b45309';
+      ctx.fillRect(bx, marqueeTopY + 3, 3, 3);
+      if (litTop) {
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(bx - 1, marqueeTopY + 4, 1, 1);
+      }
+      ctx.fillStyle = litBot ? '#fffbeb' : '#b45309';
+      ctx.fillRect(bx, marqueeTopY + marqueeH - 6, 3, 3);
+      if (litBot) {
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(bx - 1, marqueeTopY + marqueeH - 5, 1, 1);
+      }
+      bulbIdx++;
+    }
+    for (let sideY = marqueeTopY + 11; sideY <= marqueeTopY + marqueeH - 14; sideY += 9) {
+      const litSide = (bulbIdx + chasePhase) % 2 === 0;
+      ctx.fillStyle = litSide ? '#fffbeb' : '#d97706';
+      ctx.fillRect(marqueeX + 3, sideY, 3, 3);
+      ctx.fillRect(marqueeX + marqueeW - 6, sideY, 3, 3);
+      bulbIdx++;
+    }
+
+    // Crisp hover highlight rim (pure fillRect bars, zero strokeRect)
+    if (hovered) {
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(marqueeX - 3, marqueeTopY - 3, marqueeW + 6, 2);
+      ctx.fillRect(marqueeX - 3, marqueeTopY + marqueeH + 1, marqueeW + 6, 2);
+      ctx.fillRect(marqueeX - 3, marqueeTopY - 3, 2, marqueeH + 6);
+      ctx.fillRect(marqueeX + marqueeW + 1, marqueeTopY - 3, 2, marqueeH + 6);
+    }
+  } finally {
+    ctx.restore();
+  }
+}
+
+/**
+ * Pixel Farm Sunlit Meadow South Physical Entrance: "风车蜜坊谷 · 谷地拱桥" (`honey_mill`).
+ * Rustic timber valley archway draped with golden acacia blossoms, miniature honey barrel,
+ * hanging warm amber honey-jar lantern & stepping stone path in native 1280×720 pixel art.
+ * Strictly zero ctx.shadowBlur and zero ctx.strokeRect.
+ */
+function drawFarmHoneyMillArchway(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  nowMs: number,
+  hovered: boolean,
+  cleared: boolean
+): void {
+  ctx.save();
+  try {
+    ctx.scale(0.5, 0.5);
+    ctx.imageSmoothingEnabled = false;
+
+    const cx = Math.round(x * 2);
+    const by = Math.round(y * 2);
+    const leftPostX = cx - 50;
+    const rightPostX = cx + 38;
+    const postW = 12;
+    const postTopY = by - 76;
+
+    // Ground contact shadow
+    ctx.save();
+    try {
+      ctx.globalAlpha = 0.24;
+      ctx.fillStyle = '#1c1917';
+      ctx.beginPath();
+      ctx.ellipse(cx, by + 3, 62, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } finally {
+      ctx.restore();
+    }
+
+    // Sunlit stone stepping path leading through the valley archway
+    const stones: ReadonlyArray<[number, number, number, number]> = [
+      [cx - 24, by - 5, 18, 7],
+      [cx - 2, by - 7, 20, 7],
+      [cx + 16, by - 3, 15, 6],
+      [cx - 14, by + 2, 22, 7],
+      [cx + 12, by + 3, 16, 6],
+    ];
+    for (const [sx, sy, sw, sh] of stones) {
+      ctx.fillStyle = '#57534e';
+      ctx.fillRect(sx, sy, sw, sh);
+      ctx.fillStyle = '#d6d3d1';
+      ctx.fillRect(sx + 1, sy + 1, sw - 2, sh - 2);
+      ctx.fillStyle = '#f5f5f4';
+      ctx.fillRect(sx + 2, sy + 1, sw - 5, 2);
+    }
+
+    // Warm golden honey-lantern halo on right eave
+    const lanternSway = Math.round(Math.sin(nowMs / 640) * 1.6);
+    const lanX = rightPostX - 8 + lanternSway;
+    const lanY = postTopY + 26;
+    const lanPulse = 0.9 + 0.1 * Math.sin(nowMs / 460);
+    drawLayeredHalo(
+      ctx,
+      lanX,
+      lanY + 6,
+      hovered ? 38 : 30,
+      hovered ? 38 : 30,
+      '#fde047',
+      (hovered ? 0.36 : 0.26) * lanPulse
+    );
+    drawLayeredHalo(
+      ctx,
+      cx,
+      postTopY - 6,
+      hovered ? 64 : 52,
+      hovered ? 28 : 22,
+      cleared ? '#fef08a' : '#fbbf24',
+      (hovered ? 0.24 : 0.14) * lanPulse
+    );
+
+    // Left & right rustic oak timber posts with river-stone footings
+    for (const px0 of [leftPostX, rightPostX]) {
+      // River-stone footing
+      ctx.fillStyle = '#44403c';
+      ctx.fillRect(px0 - 4, by - 10, postW + 8, 12);
+      ctx.fillStyle = '#a8a29e';
+      ctx.fillRect(px0 - 2, by - 8, postW + 4, 8);
+      ctx.fillStyle = '#e7e5e4';
+      ctx.fillRect(px0 - 1, by - 8, postW + 1, 2);
+
+      // Timber vertical post
+      ctx.fillStyle = '#3b1d0a';
+      ctx.fillRect(px0, postTopY, postW, by - postTopY - 8);
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(px0 + 2, postTopY + 2, postW - 4, by - postTopY - 12);
+      ctx.fillStyle = '#b45309';
+      ctx.fillRect(px0 + 2, postTopY + 2, 3, by - postTopY - 12);
+      ctx.fillStyle = '#d97706';
+      ctx.fillRect(px0 + 3, postTopY + 6, 1, by - postTopY - 20);
+      // Iron post strap bands
+      ctx.fillStyle = '#292524';
+      ctx.fillRect(px0, postTopY + 18, postW, 3);
+      ctx.fillRect(px0, by - 24, postW, 3);
+    }
+
+    // Angled rustic diagonal knee braces under crossbeam
+    for (let i = 0; i < 12; i++) {
+      ctx.fillStyle = '#5c280b';
+      ctx.fillRect(leftPostX + postW + i, postTopY + 16 - i, 4, 4);
+      ctx.fillRect(rightPostX - 4 - i, postTopY + 16 - i, 4, 4);
+      ctx.fillStyle = '#92400e';
+      ctx.fillRect(leftPostX + postW + i + 1, postTopY + 16 - i, 2, 2);
+      ctx.fillRect(rightPostX - 3 - i, postTopY + 16 - i, 2, 2);
+    }
+
+    // Arched rustic timber lintel beam + miniature shingled eave roof
+    const beamX = leftPostX - 10;
+    const beamW = rightPostX - leftPostX + postW + 20; // 120
+    ctx.fillStyle = '#3b1d0a';
+    ctx.fillRect(beamX, postTopY - 6, beamW, 14);
+    ctx.fillStyle = '#92400e';
+    ctx.fillRect(beamX + 2, postTopY - 4, beamW - 4, 10);
+    ctx.fillStyle = '#d97706';
+    ctx.fillRect(beamX + 3, postTopY - 4, beamW - 6, 3);
+
+    // Warm sunlit cedar shingle gable roof atop lintel
+    const roofRows = 6;
+    for (let r = 0; r < roofRows; r++) {
+      const inset = r * 7;
+      const rw = beamW + 8 - inset * 2;
+      const rx = cx - Math.floor(rw / 2);
+      const ry = postTopY - 9 - r * 3;
+      ctx.fillStyle = '#3b1d0a';
+      ctx.fillRect(rx - 1, ry - 1, rw + 2, 4);
+      ctx.fillStyle = r % 2 === 0 ? '#a16207' : '#b45309';
+      ctx.fillRect(rx, ry, rw, 3);
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(rx + 2, ry, rw - 4, 1);
+    }
+
+    // Carved wooden valley signboard plaque ("蜜坊谷")
+    const signW = 58;
+    const signX = cx - Math.floor(signW / 2);
+    const signY = postTopY - 12;
+    ctx.fillStyle = '#3b1d0a';
+    ctx.fillRect(signX - 2, signY - 2, signW + 4, 20);
+    ctx.fillStyle = hovered ? '#fef08a' : '#f59e0b';
+    ctx.fillRect(signX, signY, signW, 16);
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(signX + 2, signY + 2, signW - 4, 12);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 10px "Microsoft YaHei", sans-serif';
+    ctx.fillStyle = cleared ? '#fef08a' : '#fffbeb';
+    ctx.fillText(cleared ? '蜜坊谷★' : '蜜坊谷', cx, signY + 9);
+    ctx.textBaseline = 'alphabetic';
+
+    // Draped golden acacia blossom vines cascading over lintel & corners
+    const vineClusters: ReadonlyArray<[number, number, number]> = [
+      [leftPostX - 6, postTopY + 2, 10],
+      [leftPostX + 6, postTopY - 2, 14],
+      [leftPostX + 18, postTopY + 4, 11],
+      [rightPostX - 10, postTopY + 3, 12],
+      [rightPostX + 4, postTopY - 1, 14],
+      [rightPostX + 14, postTopY + 4, 10],
+    ];
+    for (let i = 0; i < vineClusters.length; i++) {
+      const [vx, vy, len] = vineClusters[i];
+      const sway = Math.round(Math.sin(nowMs / 540 + i * 1.1) * 1.2);
+      // Green leaves
+      ctx.fillStyle = '#15803d';
+      ctx.fillRect(vx - 3, vy - 2, 8, 5);
+      ctx.fillStyle = '#22c55e';
+      ctx.fillRect(vx - 2, vy - 1, 6, 3);
+      // Hanging golden acacia blossom cluster
+      for (let d = 0; d < len; d += 3) {
+        const w = d < len - 3 ? 4 : 2;
+        ctx.fillStyle = d % 6 === 0 ? '#facc15' : '#fde047';
+        ctx.fillRect(vx + sway - Math.floor(w / 2), vy + 2 + d, w, 3);
+        ctx.fillStyle = '#fffbeb';
+        ctx.fillRect(vx + sway, vy + 2 + d, 1, 1);
+      }
+    }
+
+    // Miniature wooden honey barrel beside left post base
+    const barX = leftPostX - 16;
+    const barY = by - 22;
+    ctx.fillStyle = '#3b1d0a';
+    ctx.fillRect(barX, barY, 18, 22);
+    ctx.fillStyle = '#92400e';
+    ctx.fillRect(barX + 2, barY + 2, 14, 18);
+    ctx.fillStyle = '#b45309';
+    ctx.fillRect(barX + 4, barY + 2, 4, 18);
+    // Dark iron barrel hoops
+    ctx.fillStyle = '#292524';
+    ctx.fillRect(barX + 1, barY + 5, 16, 2);
+    ctx.fillRect(barX + 1, barY + 14, 16, 2);
+    // Golden overflowing honey drip on top of barrel!
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(barX + 2, barY, 14, 4);
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(barX + 4, barY + 1, 8, 2);
+    ctx.fillRect(barX + 11, barY + 4, 3, 5);
+    ctx.fillRect(barX + 12, barY + 9, 2, 2);
+
+    // Hanging warm amber honey-jar lantern on wrought-iron bracket under right eave
+    ctx.fillStyle = '#292524';
+    ctx.fillRect(rightPostX - 12, postTopY + 10, 14, 2);
+    ctx.fillRect(lanX - 1, postTopY + 12, 2, 10);
+    // Glass honey-jar lantern body
+    ctx.fillStyle = '#451a03';
+    ctx.fillRect(lanX - 6, lanY - 2, 12, 16);
+    ctx.fillStyle = '#b45309';
+    ctx.fillRect(lanX - 4, lanY - 4, 8, 3);
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(lanX - 5, lanY, 10, 12);
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(lanX - 4, lanY + 1, 8, 9);
+    ctx.fillStyle = '#fffbeb';
+    ctx.fillRect(lanX - 2, lanY + 3, 4, 5);
+
+    // Two tiny bobbing golden honeybee pixel specks near acacia blossoms
+    for (let b = 0; b < 2; b++) {
+      const bx = Math.round(cx + (b === 0 ? -30 : 28) + Math.sin(nowMs / 480 + b * 2.4) * 7);
+      const byBee = Math.round(postTopY - 12 + Math.cos(nowMs / 310 + b * 1.9) * 4);
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect(bx, byBee, 3, 2);
+      ctx.fillStyle = '#1c1917';
+      ctx.fillRect(bx + 1, byBee, 1, 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(bx + 1, byBee - 1, 1, 1);
+    }
+
+    // Crisp hover highlight rim (pure fillRect bars, zero strokeRect)
+    if (hovered) {
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(signX - 3, signY - 3, signW + 6, 2);
+      ctx.fillRect(signX - 3, signY + 17, signW + 6, 2);
+      ctx.fillRect(signX - 3, signY - 3, 2, 22);
+      ctx.fillRect(signX + signW + 1, signY - 3, 2, 22);
+    }
   } finally {
     ctx.restore();
   }
@@ -1853,6 +2342,9 @@ function resolveOutdoorDoorstepSpawn(
   if (zone === 'farm' && fromZone === 'windmill') {
     return { x: 510, y: 262, petX: 484, petY: 268 };
   }
+  if (zone === 'farm' && fromZone === 'honey_mill') {
+    return { x: 484, y: 316, petX: 460, petY: 320 };
+  }
   if (zone === 'market' && fromZone === 'ramen_interior') {
     return { x: 106, y: 258, petX: 132, petY: 262 };
   }
@@ -1861,6 +2353,9 @@ function resolveOutdoorDoorstepSpawn(
   }
   if (zone === 'market' && fromZone === 'magic_shop_interior') {
     return { x: 500, y: 258, petX: 474, petY: 262 };
+  }
+  if (zone === 'market' && fromZone === 'midnight_cinema') {
+    return { x: 454, y: 316, petX: 430, petY: 320 };
   }
   return null;
 }
@@ -1913,6 +2408,8 @@ export function PixelOutdoorWorld({
   const [entering, setEntering] = useState(false);
   const [bgmStatus, setBgmStatus] = useState<WorldBgmStatus>(() => worldBgmEngine.getStatus());
   const [hovered, setHovered] = useState<string | null>(null);
+  const hoveredTargetRef = useRef<string | null>(null);
+  hoveredTargetRef.current = hovered;
   const [nearbyId, setNearbyId] = useState<string | null>(null);
   const nearbyIdRef = useRef<string | null>(null);
   const [dialogue, setDialogue] = useState<Dialogue | null>(null);
@@ -1948,7 +2445,14 @@ export function PixelOutdoorWorld({
   const [stationBoardOpen, setStationBoardOpen] = useState(false);
   const [trainSkin, setTrainSkin] = useState<TrainSkinId>(() => getEquippedTrainSkin());
   const [k404LoungeOpen, setK404LoungeOpen] = useState(false);
+  const [entranceConfirm, setEntranceConfirm] = useState<null | 'honey_mill' | 'midnight_cinema'>(null);
   const [zooCleared, setZooCleared] = useState<boolean>(() => isMidnightZooCleared());
+  const [cinemaCleared, setCinemaCleared] = useState<boolean>(() => isMidnightCinemaCleared());
+  const cinemaClearedRef = useRef<boolean>(cinemaCleared);
+  cinemaClearedRef.current = cinemaCleared;
+  const [honeyMillCleared, setHoneyMillCleared] = useState<boolean>(() => isHoneyMillCleared());
+  const honeyMillClearedRef = useRef<boolean>(honeyMillCleared);
+  honeyMillClearedRef.current = honeyMillCleared;
   const [railwayPurified, setRailwayPurified] = useState<boolean>(() => isRailwayUnlocked());
   const [builtProjects, setBuiltProjects] = useState<ProsperityProjectId[]>(
     () => loadGameplayLoopState().builtProjects
@@ -2228,16 +2732,28 @@ export function PixelOutdoorWorld({
   useEffect(() => {
     setHoneyCoins(getTownHoneyCoins());
     setZooCleared(isMidnightZooCleared());
+    const nextCinema = isMidnightCinemaCleared();
+    cinemaClearedRef.current = nextCinema;
+    setCinemaCleared(nextCinema);
+    const nextHoneyMill = isHoneyMillCleared();
+    honeyMillClearedRef.current = nextHoneyMill;
+    setHoneyMillCleared(nextHoneyMill);
     setRailwayPurified(isRailwayUnlocked());
     setBuiltProjects(loadGameplayLoopState().builtProjects);
     setActiveBlessing(getActiveDailyFortuneBlessing());
-  }, [unclaimedAchievements, dailyFortuneReady, zone]);
+  }, [unclaimedAchievements, dailyFortuneReady, zone, spawnFromZone]);
 
   useEffect(() => {
     const syncCoins = () => setHoneyCoins(getTownHoneyCoins());
     const syncSeason = () => setSeason(loadTownSeason());
     const syncPurification = () => {
       setZooCleared(isMidnightZooCleared());
+      const nextCinema = isMidnightCinemaCleared();
+      cinemaClearedRef.current = nextCinema;
+      setCinemaCleared(nextCinema);
+      const nextHoneyMill = isHoneyMillCleared();
+      honeyMillClearedRef.current = nextHoneyMill;
+      setHoneyMillCleared(nextHoneyMill);
       setRailwayPurified(isRailwayUnlocked());
     };
     const syncGameplayLoop = () => {
@@ -2246,6 +2762,8 @@ export function PixelOutdoorWorld({
     };
     window.addEventListener('dongdong:coins-changed', syncCoins);
     window.addEventListener('dongdong:season-changed', syncSeason);
+    window.addEventListener('dongdong:midnight-cinema-changed', syncPurification);
+    window.addEventListener('dongdong:honey-mill-changed', syncPurification);
     window.addEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, syncGameplayLoop);
     window.addEventListener('storage', syncCoins);
     window.addEventListener('storage', syncSeason);
@@ -2256,6 +2774,8 @@ export function PixelOutdoorWorld({
     return () => {
       window.removeEventListener('dongdong:coins-changed', syncCoins);
       window.removeEventListener('dongdong:season-changed', syncSeason);
+      window.removeEventListener('dongdong:midnight-cinema-changed', syncPurification);
+      window.removeEventListener('dongdong:honey-mill-changed', syncPurification);
       window.removeEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, syncGameplayLoop);
       window.removeEventListener('storage', syncCoins);
       window.removeEventListener('storage', syncSeason);
@@ -2411,6 +2931,7 @@ export function PixelOutdoorWorld({
     mobileMenuOpen,
     stationBoardOpen,
     k404LoungeOpen,
+    entranceConfirmOpen: Boolean(entranceConfirm),
     zooCleared,
     railwayPurified,
     builtProjects,
@@ -2436,6 +2957,7 @@ export function PixelOutdoorWorld({
     mobileMenuOpen,
     stationBoardOpen,
     k404LoungeOpen,
+    entranceConfirmOpen: Boolean(entranceConfirm),
     zooCleared,
     railwayPurified,
     builtProjects,
@@ -2449,6 +2971,12 @@ export function PixelOutdoorWorld({
       setSeason(loadTownSeason());
       setTrainSkin(getEquippedTrainSkin());
       setZooCleared(isMidnightZooCleared());
+      const nextCinema = isMidnightCinemaCleared();
+      cinemaClearedRef.current = nextCinema;
+      setCinemaCleared(nextCinema);
+      const nextHoneyMill = isHoneyMillCleared();
+      honeyMillClearedRef.current = nextHoneyMill;
+      setHoneyMillCleared(nextHoneyMill);
       setRailwayPurified(isRailwayUnlocked());
       const nextBuiltProjects = loadGameplayLoopState().builtProjects;
       setBuiltProjects(nextBuiltProjects);
@@ -2478,6 +3006,7 @@ export function PixelOutdoorWorld({
       setStationBoardOpen(false);
       setFishingModalOpen(false);
       setK404LoungeOpen(false);
+      setEntranceConfirm(null);
       setEmotePickerOpen(false);
       setMobileMenuOpen(false);
       if (yardCharmTimerRef.current !== null) {
@@ -2895,6 +3424,7 @@ export function PixelOutdoorWorld({
     setStationBoardOpen(false);
     setFishingModalOpen(false);
     setK404LoungeOpen(false);
+    setEntranceConfirm(null);
     setHovered(null);
     nearbyIdRef.current = null;
     setNearbyId(null);
@@ -3051,6 +3581,7 @@ export function PixelOutdoorWorld({
       fishingModalOpen ||
       stationBoardOpen ||
       k404LoungeOpen ||
+      entranceConfirm ||
       mobileMenuOpen ||
       emotePickerOpen
     ) {
@@ -3063,6 +3594,7 @@ export function PixelOutdoorWorld({
     fishingModalOpen,
     stationBoardOpen,
     k404LoungeOpen,
+    entranceConfirm,
     mobileMenuOpen,
     emotePickerOpen,
   ]);
@@ -3081,6 +3613,7 @@ export function PixelOutdoorWorld({
         s.fishing ||
         s.stationBoardOpen ||
         s.k404LoungeOpen ||
+        s.entranceConfirmOpen ||
         s.mobileMenuOpen ||
         s.emotePickerOpen
       ) {
@@ -3111,6 +3644,14 @@ export function PixelOutdoorWorld({
         hasExternalDialog() ||
         getFreshVisibleDialogs().some((el) => el.hasAttribute('data-farm-seed-popover'))
       ) {
+        return;
+      }
+      if (s.entranceConfirmOpen) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        soundEngine.playClick();
+        setEntranceConfirm(null);
         return;
       }
       if (s.stationBoardOpen) {
@@ -3179,6 +3720,7 @@ export function PixelOutdoorWorld({
         !stateRef.current.fishing &&
         !stateRef.current.stationBoardOpen &&
         !stateRef.current.k404LoungeOpen &&
+        !stateRef.current.entranceConfirmOpen &&
         !stateRef.current.mobileMenuOpen &&
         !stateRef.current.emotePickerOpen &&
         !stateRef.current.hasActiveCameo &&
@@ -3317,6 +3859,7 @@ export function PixelOutdoorWorld({
         s.fishing ||
         s.stationBoardOpen ||
         s.k404LoungeOpen ||
+        s.entranceConfirmOpen ||
         hasOtherDialog
       ) {
         clearGamepadDirs();
@@ -3491,6 +4034,7 @@ export function PixelOutdoorWorld({
         s.fishing ||
         s.stationBoardOpen ||
         s.k404LoungeOpen ||
+        s.entranceConfirmOpen ||
         s.mobileMenuOpen ||
         s.emotePickerOpen ||
         document.documentElement.dataset.titleScreenOpen === 'true' ||
@@ -4101,6 +4645,18 @@ export function PixelOutdoorWorld({
               }
             },
           });
+          entities.push({
+            y: 334,
+            draw: () =>
+              drawFarmHoneyMillArchway(
+                ctx,
+                520,
+                334,
+                timeMs,
+                hoveredTargetRef.current === 'farmHoneyMill',
+                honeyMillClearedRef.current
+              ),
+          });
         } else if (s.zone === 'pond') {
           entities.push({
             y: 260,
@@ -4149,6 +4705,18 @@ export function PixelOutdoorWorld({
                 s.skyMode,
                 timeMs,
                 s.hovered === 'marketZoo'
+              ),
+          });
+          entities.push({
+            y: 334,
+            draw: () =>
+              drawMarketMidnightCinemaArchway(
+                ctx,
+                486,
+                334,
+                timeMs,
+                hoveredTargetRef.current === 'marketCinema',
+                cinemaClearedRef.current
               ),
           });
         }
@@ -4799,6 +5367,7 @@ export function PixelOutdoorWorld({
         fishingModalOpen ||
         stationBoardOpen ||
         k404LoungeOpen ||
+        entranceConfirm ||
         mobileMenuOpen ||
         externalDialogOpen
     ) ||
@@ -5870,6 +6439,18 @@ export function PixelOutdoorWorld({
     onChangeZone('zoo_plaza');
   };
 
+  const handleOpenFarmHoneyMill = () => {
+    clearActiveAction(true);
+    soundEngine.playClick();
+    setEntranceConfirm('honey_mill');
+  };
+
+  const handleOpenMarketCinema = () => {
+    clearActiveAction(true);
+    soundEngine.playClick();
+    setEntranceConfirm('midnight_cinema');
+  };
+
   // Stardew-style proximity-first E/F/Space/Enter interaction across all 6 outdoor zones
   quickInteractRef.current = () => {
     setEmotePickerOpen(false);
@@ -5972,6 +6553,9 @@ export function PixelOutdoorWorld({
           handleCropClick(target.cropPlotIndex);
         }
         break;
+      case 'farmHoneyMill':
+        handleOpenFarmHoneyMill();
+        break;
       case 'stationAgent':
         handleVisitStationAgent();
         break;
@@ -6028,6 +6612,9 @@ export function PixelOutdoorWorld({
         break;
       case 'marketZoo':
         handleEnterMarketZoo();
+        break;
+      case 'marketCinema':
+        handleOpenMarketCinema();
         break;
     }
   };
@@ -6617,6 +7204,31 @@ export function PixelOutdoorWorld({
                 y: 236,
                 text:'逗小鸡',
                 onClick: handlePetFarmChicken,
+              })}
+              {/* Windmill Honey Valley Physical Entrance Archway (drawn cx=520, baseY=334) */}
+              <rect
+                x="486"
+                y="282"
+                width="68"
+                height="56"
+                fill="transparent"
+                className="cursor-pointer"
+                onMouseEnter={() => setHovered('farmHoneyMill')}
+                onMouseLeave={() => setHovered(null)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleOpenFarmHoneyMill();
+                }}
+              />
+              {renderOutdoorTag({
+                id: 'farmHoneyMill',
+                cx: 520,
+                y: 274,
+                text: honeyMillCleared ? '风车蜜坊谷（已通关）' : '风车蜜坊谷 · 蜜酵案',
+                fill: honeyMillCleared ? '#fef9c3' : '#fef3c7',
+                stroke: honeyMillCleared ? '#ca8a04' : '#b45309',
+                textColor: '#78350f',
+                onClick: handleOpenFarmHoneyMill,
               })}
             </>
           )}
@@ -7263,6 +7875,31 @@ export function PixelOutdoorWorld({
                 textColor: '#7c2d12',
                 onClick: handleEnterRamen,
               })}
+              {/* Midnight Old Cinema Physical Entrance Archway (South-East Night Market Arcade Alley, cx=486, baseY=334) */}
+              <rect
+                x="454"
+                y="276"
+                width="64"
+                height="60"
+                fill="transparent"
+                className="cursor-pointer"
+                onMouseEnter={() => setHovered('marketCinema')}
+                onMouseLeave={() => setHovered(null)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleOpenMarketCinema();
+                }}
+              />
+              {renderOutdoorTag({
+                id: 'marketCinema',
+                cx: 486,
+                y: 268,
+                text: cinemaCleared ? '午夜老影院（已谢幕）' : '午夜老影院 · 第13排',
+                fill: cinemaCleared ? '#fef3c7' : '#3b0a1a',
+                stroke: cinemaCleared ? '#d97706' : '#f59e0b',
+                textColor: cinemaCleared ? '#78350f' : '#fef3c7',
+                onClick: handleOpenMarketCinema,
+              })}
             </>
           )}
 
@@ -7278,6 +7915,7 @@ export function PixelOutdoorWorld({
         !fishingModalOpen &&
         !stationBoardOpen &&
         !k404LoungeOpen &&
+        !entranceConfirm &&
         !mobileMenuOpen &&
         !emotePickerOpen &&
         canPan.left && (
@@ -7300,6 +7938,7 @@ export function PixelOutdoorWorld({
         !fishingModalOpen &&
         !stationBoardOpen &&
         !k404LoungeOpen &&
+        !entranceConfirm &&
         !mobileMenuOpen &&
         !emotePickerOpen &&
         canPan.right && (
@@ -8223,6 +8862,7 @@ export function PixelOutdoorWorld({
         !fishingModalOpen &&
         !stationBoardOpen &&
         !k404LoungeOpen &&
+        !entranceConfirm &&
         !mobileMenuOpen &&
         !emotePickerOpen &&
         !externalDialogOpen && (
@@ -9194,6 +9834,160 @@ export function PixelOutdoorWorld({
           }}
         />
       )}
+
+      {entranceConfirm &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          (() => {
+            const isCinema = entranceConfirm === 'midnight_cinema';
+            const cleared = isCinema ? cinemaCleared : honeyMillCleared;
+            const modalTitle = isCinema
+              ? cleared
+                ? '午夜老影院（已谢幕）· 胶片第 13 排'
+                : '《午夜加映 · 胶片第 13 排》'
+              : cleared
+                ? '风车蜜坊谷（已通关）· 百年蜜酵案'
+                : '《百年蜜酵失窃案 · 风车蜜坊谷》';
+            const badgeText = isCinema
+              ? cleared
+                ? '已谢幕 · 可重温'
+                : '三重视界推理副本'
+              : cleared
+                ? '已通关 · 可重温'
+                : '阳光治愈法庭推理';
+            const teaserText = isCinema
+              ? cleared
+                ? '错接的午夜银盐胶片已重新对齐，老放映员默片先生在红绒帷幕后向你致意。你可以随时穿过跑马灯拱门，重温黑白默片、霓虹街机与童话绘本三重视界交织的影院奇案！'
+                : '福瑞夜市东南巷口的 1950 年代复古跑马灯拱门悄然亮起，红丝绒帷幕微启，银幕深处传来 18 帧老胶片的沙沙转动声——在三重视界滤镜间穿梭，揭开第 13 排失踪放映员的真相……'
+              : cleared
+                ? '百年蜜酵失窃案已圆满落幕，金槐花香与温暖琥珀蜜香重新漫过整个风车蜜坊谷！随时可穿过谷地拱桥重温暖心推理法庭与秘酿小游戏！'
+                : '风车草甸南端藏着一座缠满金槐花的原木拱门，微风送来甘甜的百年蜜酵香气——传说中福瑞小镇「蜜罐币」起源地的酿蜜秘方离奇失踪，一场零惊吓的阳光法庭推理正等你开庭！';
+            const featureTags: ReadonlyArray<{ icon: PixelUiIconName; label: string }> = isCinema
+              ? [
+                  { icon: 'sparkle', label: '三重视界滤镜' },
+                  { icon: 'compass', label: '五室银幕搜证' },
+                  { icon: cleared ? 'trophy' : 'book', label: cleared ? '谢幕放映章' : '胶片剪辑解谜' },
+                ]
+              : [
+                  { icon: 'honey', label: '蜜罐币起源地' },
+                  { icon: 'compass', label: '蜜香寻迹搜证' },
+                  { icon: cleared ? 'trophy' : 'sparkle', label: cleared ? '蜜坊大侦探' : '逆转开庭指证' },
+                ];
+            return (
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-label={modalTitle}
+                data-outdoor-inline-dialog="entrance-confirm"
+                className="safe-modal-pad fixed inset-0 z-[60] flex items-center justify-center bg-black/70"
+                onMouseDown={(e) => {
+                  if (e.target === e.currentTarget) {
+                    soundEngine.playClick();
+                    setEntranceConfirm(null);
+                  }
+                }}
+              >
+                <div
+                  data-px-theme={isCinema ? 'lantern' : 'cabin'}
+                  data-no-fullscreen="true"
+                  className="px-modal max-h-[calc(100%-16px)] w-full max-w-md"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className="px-modal-head shrink-0 flex-nowrap gap-2">
+                    <div className="flex min-w-0 items-center gap-2 text-sm font-black">
+                      <PixelUiIcon name={isCinema ? 'sparkle' : 'honey'} size={15} className="shrink-0" />
+                      <span className="truncate">{modalTitle}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setEntranceConfirm(null);
+                      }}
+                      aria-label="关闭"
+                      className="px-close shrink-0"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+
+                  <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto p-4 text-[var(--px-fg)]">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span
+                        className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[10px] font-black ${
+                          cleared
+                            ? isCinema
+                              ? 'border-amber-400/80 bg-amber-500/20 text-amber-200'
+                              : 'border-amber-600/80 bg-amber-100 text-amber-900'
+                            : isCinema
+                              ? 'border-rose-400/70 bg-rose-500/20 text-rose-100'
+                              : 'border-amber-500/70 bg-amber-500/20 text-amber-900'
+                        }`}
+                      >
+                        <PixelUiIcon name={cleared ? 'trophy' : 'sparkle'} size={11} />
+                        <span>{badgeText}</span>
+                      </span>
+                      <span className="text-[10px] font-bold text-[var(--px-muted)]">
+                        {isCinema ? '位置：福瑞夜市东南巷口' : '位置：像素农场风车草甸南端'}
+                      </span>
+                    </div>
+
+                    <div className="px-card p-3 text-xs leading-relaxed font-semibold">
+                      {teaserText}
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2 text-center text-[11px] font-black">
+                      {featureTags.map((tag) => (
+                        <div
+                          key={tag.label}
+                          className="px-card inline-flex items-center justify-center gap-1 px-2 py-2"
+                        >
+                          <PixelUiIcon name={tag.icon} size={13} />
+                          <span>{tag.label}</span>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="flex items-center justify-end gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundEngine.playClick();
+                          setEntranceConfirm(null);
+                        }}
+                        className="px-btn px-3.5 py-1.5 text-xs"
+                      >
+                        {isCinema ? '先逛福瑞夜市' : '先逛像素农场'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const targetZone = entranceConfirm;
+                          setEntranceConfirm(null);
+                          soundEngine.playDoorOpen();
+                          onChangeZone(targetZone);
+                        }}
+                        className="px-btn px-btn-accent inline-flex items-center gap-1 px-4 py-1.5 text-xs"
+                      >
+                        <PixelUiIcon name={cleared ? 'sparkle' : 'door'} size={13} />
+                        <span>
+                          {isCinema
+                            ? cleared
+                              ? '重返第 13 排'
+                              : '检票步入影院'
+                            : cleared
+                              ? '重游风车蜜坊谷'
+                              : '穿过拱桥探案'}
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })(),
+          document.body
+        )}
 
       <FriendCameoDialogCard
         result={activeCameo}

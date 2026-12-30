@@ -771,7 +771,13 @@ export function rollFishSizeCm(fish: SeasideFishDef): number {
 // 3. Shared Collision Map & Interactive Hotspot Geometry (640x360)
 // ============================================================================
 
-export type SeasideHotspotAction = 'station' | 'beachcomb' | 'fishing' | 'lighthouse' | 'cafe';
+export type SeasideHotspotAction =
+  | 'station'
+  | 'beachcomb'
+  | 'fishing'
+  | 'lighthouse'
+  | 'cafe'
+  | 'amber_museum';
 
 export interface SeasideHotspotDef {
   readonly id: string;
@@ -954,6 +960,8 @@ export const SEASIDE_COLLISION: ZoneCollisionMap = {
     { x: 545, y: 256, w: 21, h: 13 },
     // Café Barrel #2 (east of brass bell)
     { x: 595, y: 256, w: 18, h: 7 },
+    // SUB-0 Underground Amber Museum subterranean stairwell plinth (west boardwalk below station)
+    { x: 52, y: 318, w: 44, h: 18 },
   ],
   walkableOverrides: [
     // Walkable weathered timber pier deck over deep ocean
@@ -5134,6 +5142,248 @@ export function renderScenicTrainWindow(
   }
 
   ctx.restore();
+}
+
+// 3×5 crisp pixel glyphs for the weathered brass "SUB-0" subterranean station plaque
+const SUB0_PLAQUE_GLYPHS: Readonly<Record<string, readonly string[]>> = {
+  S: ['111', '100', '111', '001', '111'],
+  U: ['101', '101', '101', '101', '111'],
+  B: ['110', '101', '110', '101', '110'],
+  '-': ['000', '000', '111', '000', '000'],
+  '0': ['111', '101', '101', '101', '111'],
+};
+
+/**
+ * Weathered Coastal-Stone SUB-0 Subterranean Stairwell Archway (`amber_museum` physical entry).
+ * Drawn in native 1280×720 hi-res integer pixels (strictly ZERO shadowBlur, ZERO strokeRect).
+ */
+export function drawSeasideAmberSubwayEntrance(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  nowMs: number,
+  hovered: boolean,
+  cleared: boolean
+): void {
+  ctx.save();
+  try {
+    ctx.scale(0.5, 0.5);
+    ctx.imageSmoothingEnabled = false;
+
+    const cx = Math.round(x * 2);
+    const by = Math.round(y * 2);
+    const t = nowMs / 1000;
+    const pulse = 0.5 + 0.5 * Math.sin(t * 2.6);
+    const outline = hovered ? (cleared ? '#fef08a' : '#e879f9') : '#1c1917';
+    const trimAccent = hovered ? '#fef08a' : cleared ? '#fbbf24' : '#c084fc';
+
+    // 1. Ground contact shadow & weathered sea-salt stone paving curb
+    ctx.globalAlpha = 0.3;
+    fillInt(ctx, cx - 48, by - 2, 96, 7, '#0c1220');
+    ctx.globalAlpha = 1;
+
+    fillInt(ctx, cx - 46, by - 10, 92, 12, outline);
+    fillInt(ctx, cx - 44, by - 8, 88, 8, '#64748b');
+    fillInt(ctx, cx - 42, by - 8, 84, 2, '#94a3b8');
+    // Mortar cracks & sea-moss tufts along lower stone curb
+    fillInt(ctx, cx - 20, by - 8, 2, 8, '#334155');
+    fillInt(ctx, cx + 18, by - 8, 2, 8, '#334155');
+    fillInt(ctx, cx - 42, by - 4, 8, 3, '#0f766e');
+    fillInt(ctx, cx + 32, by - 4, 10, 3, '#115e59');
+
+    // 2. Massive stepped coastal-stone archway piers & vaulted lintel
+    // Vaulted stone arch body
+    fillInt(ctx, cx - 42, by - 64, 84, 56, outline);
+    fillInt(ctx, cx - 40, by - 62, 80, 54, '#57534e');
+    // Beveled stone highlight & shadow faces
+    fillInt(ctx, cx - 40, by - 62, 80, 3, '#a8a29e');
+    fillInt(ctx, cx - 40, by - 62, 3, 52, '#78716c');
+    fillInt(ctx, cx + 37, by - 60, 3, 50, '#292524');
+
+    // Stepped stone cornice & coastal weathered parapet cap
+    fillInt(ctx, cx - 46, by - 72, 92, 10, outline);
+    fillInt(ctx, cx - 44, by - 70, 88, 6, '#78716c');
+    fillInt(ctx, cx - 44, by - 70, 88, 2, hovered ? '#fef08a' : '#d6d3d1');
+    fillInt(ctx, cx - 36, by - 78, 72, 8, outline);
+    fillInt(ctx, cx - 34, by - 76, 68, 5, '#57534e');
+    fillInt(ctx, cx - 34, by - 76, 68, 2, '#a8a29e');
+
+    // Masonry stone block lines & subtle sea-moss streaks on piers
+    for (let row = 0; row < 4; row++) {
+      const ry = by - 52 + row * 11;
+      fillInt(ctx, cx - 39, ry, 16, 1, '#292524');
+      fillInt(ctx, cx + 23, ry, 16, 1, '#292524');
+      if (row % 2 === 0) {
+        fillInt(ctx, cx - 32, ry, 1, 11, '#292524');
+        fillInt(ctx, cx + 31, ry, 1, 11, '#292524');
+      } else {
+        fillInt(ctx, cx - 28, ry, 1, 11, '#292524');
+        fillInt(ctx, cx + 27, ry, 1, 11, '#292524');
+      }
+    }
+    fillInt(ctx, cx - 38, by - 22, 6, 4, '#0f766e');
+    fillInt(ctx, cx + 31, by - 28, 6, 3, '#115e59');
+
+    // 3. Subterranean stairwell opening descending into the crystal cavern
+    fillInt(ctx, cx - 23, by - 54, 46, 48, '#09090b');
+    fillInt(ctx, cx - 21, by - 52, 42, 46, '#130d24');
+    // Archway inner stone voussoirs at top corners
+    fillInt(ctx, cx - 23, by - 54, 6, 6, '#44403c');
+    fillInt(ctx, cx + 17, by - 54, 6, 6, '#44403c');
+    fillInt(ctx, cx - 21, by - 52, 3, 3, '#292524');
+    fillInt(ctx, cx + 18, by - 52, 3, 3, '#292524');
+
+    // Descending granite stairs glowing faintly with subterranean amber & amethyst light
+    const stepColors = ['#475569', '#3b3650', '#312648', '#2a1d3d', '#241634'];
+    for (let s = 0; s < 5; s++) {
+      const sy = by - 14 - s * 6;
+      const inset = s * 2;
+      fillInt(ctx, cx - 19 + inset, sy, 38 - inset * 2, 5, stepColors[s]!);
+      fillInt(
+        ctx,
+        cx - 19 + inset,
+        sy,
+        38 - inset * 2,
+        1,
+        s === 0 ? '#94a3b8' : cleared ? '#fbbf24' : '#a855f7'
+      );
+    }
+
+    // Subterranean amber/violet floor shimmer rising from below
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    drawSteppedPixelPool(
+      ctx,
+      cx,
+      by - 28,
+      18,
+      14,
+      cleared ? '#fbbf24' : '#9333ea',
+      0.24 + pulse * 0.14 + (hovered ? 0.16 : 0)
+    );
+    drawSteppedPixelPool(
+      ctx,
+      cx,
+      by - 18,
+      12,
+      8,
+      '#f59e0b',
+      0.22 + pulse * 0.1
+    );
+    ctx.restore();
+
+    // 4. Wrought-iron gate railings (left & right stairwell guardrails + ajar arched gate bars)
+    for (const side of [-1, 1] as const) {
+      const railX = side === -1 ? cx - 22 : cx + 12;
+      // Outer railing top bar & 3 vertical iron bars with brass spearhead finials
+      fillInt(ctx, railX, by - 30, 10, 3, '#0f172a');
+      fillInt(ctx, railX, by - 30, 10, 1, '#475569');
+      fillInt(ctx, railX, by - 14, 10, 2, '#1e293b');
+      for (let b = 0; b < 3; b++) {
+        const bx = railX + 1 + b * 4;
+        fillInt(ctx, bx, by - 34, 2, 26, '#0f172a');
+        fillInt(ctx, bx, by - 33, 1, 24, '#334155');
+        // Finial tip
+        fillInt(ctx, bx, by - 36, 2, 2, trimAccent);
+      }
+    }
+    // Overhead iron arch lintel bar
+    fillInt(ctx, cx - 21, by - 50, 42, 2, '#1e293b');
+    fillInt(ctx, cx - 18, by - 49, 36, 1, '#475569');
+
+    // 5. Burnished brass "SUB-0" station plaque above the arch lintel
+    fillInt(ctx, cx - 26, by - 73, 52, 15, '#291508');
+    fillInt(ctx, cx - 25, by - 72, 50, 13, hovered ? '#fde047' : '#d97706');
+    fillInt(ctx, cx - 23, by - 70, 46, 9, '#1a1124');
+    // Brass corner rivets
+    fillInt(ctx, cx - 24, by - 71, 2, 2, '#fef08a');
+    fillInt(ctx, cx + 22, by - 71, 2, 2, '#fef08a');
+    fillInt(ctx, cx - 24, by - 62, 2, 2, '#b45309');
+    fillInt(ctx, cx + 22, by - 62, 2, 2, '#b45309');
+
+    // Crisp integer-pixel "SUB-0" lettering centered inside plaque
+    const plaqueText = 'SUB-0';
+    const glyphStartX = cx - 18;
+    const glyphStartY = by - 68;
+    const textCol = cleared ? '#fef08a' : '#fde68a';
+    for (let ci = 0; ci < plaqueText.length; ci++) {
+      const ch = plaqueText[ci]!;
+      const rows = SUB0_PLAQUE_GLYPHS[ch];
+      if (!rows) continue;
+      const gx0 = glyphStartX + ci * 8;
+      for (let r = 0; r < rows.length; r++) {
+        const line = rows[r]!;
+        for (let c = 0; c < line.length; c++) {
+          if (line[c] === '1') {
+            fillInt(ctx, gx0 + c * 2, glyphStartY + r, 2, 1, textCol);
+          }
+        }
+      }
+    }
+
+    // 6. Glowing Amber-Gold (left) & Violet Amethyst (right) Crystal Sconces on the stone piers
+    const leftSx = cx - 32;
+    const rightSx = cx + 32;
+    const sconceY = by - 36;
+
+    // Iron wall brackets
+    for (const sx of [leftSx, rightSx]) {
+      fillInt(ctx, sx - 5, sconceY + 4, 10, 4, '#1e293b');
+      fillInt(ctx, sx - 4, sconceY + 5, 8, 2, '#92400e');
+      fillInt(ctx, sx - 2, sconceY + 8, 4, 4, '#0f172a');
+    }
+
+    // Left sconce: glowing Amber-Gold resin crystal cluster
+    fillInt(ctx, leftSx - 4, sconceY - 4, 8, 9, '#78350f');
+    fillInt(ctx, leftSx - 3, sconceY - 6, 6, 10, '#f59e0b');
+    fillInt(ctx, leftSx - 2, sconceY - 8, 4, 10, '#fde047');
+    fillInt(ctx, leftSx - 1, sconceY - 7, 2, 5, '#fffbeb');
+    fillInt(ctx, leftSx + 3, sconceY - 2, 2, 6, '#fbbf24');
+
+    // Right sconce: glowing Violet Amethyst crystal cluster (harmonizes with gold when cleared!)
+    fillInt(ctx, rightSx - 4, sconceY - 4, 8, 9, '#3b0764');
+    fillInt(ctx, rightSx - 3, sconceY - 6, 6, 10, cleared ? '#a855f7' : '#7c3aed');
+    fillInt(ctx, rightSx - 2, sconceY - 8, 4, 10, cleared ? '#e9d5ff' : '#c084fc');
+    fillInt(ctx, rightSx - 1, sconceY - 7, 2, 5, '#faf5ff');
+    fillInt(ctx, rightSx - 5, sconceY - 2, 2, 6, '#a855f7');
+
+    // Stepped-pixel radiant halos for both crystal sconces + hover shimmer (ZERO shadowBlur!)
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    drawSteppedPixelPool(
+      ctx,
+      leftSx,
+      sconceY - 2,
+      16,
+      14,
+      '#f59e0b',
+      0.42 + pulse * 0.16 + (hovered ? 0.16 : 0)
+    );
+    drawSteppedPixelPool(
+      ctx,
+      rightSx,
+      sconceY - 2,
+      16,
+      14,
+      cleared ? '#c084fc' : '#9333ea',
+      0.42 + (1 - pulse) * 0.16 + (hovered ? 0.16 : 0)
+    );
+    if (hovered) {
+      drawSteppedPixelPool(ctx, cx, by - 42, 42, 34, cleared ? '#fde047' : '#c084fc', 0.24);
+    }
+    ctx.restore();
+
+    // Floating resonance crystal motes rising gently from the stairwell when cleared or hovered
+    const moteCount = cleared ? 4 : 2;
+    for (let m = 0; m < moteCount; m++) {
+      const mp = ((t * 0.45 + m * 0.27) % 1 + 1) % 1;
+      const mx = Math.round(cx - 12 + ((m * 9) % 24));
+      const my = Math.round(by - 16 - mp * 36);
+      fillInt(ctx, mx, my, 2, 2, m % 2 === 0 ? '#fde047' : '#e879f9');
+    }
+  } finally {
+    ctx.restore();
+  }
 }
 
 export function disposeSeasideSceneCaches(): void {

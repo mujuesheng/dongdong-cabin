@@ -17,6 +17,10 @@ import { isMapleParadeCleared } from '../lib/mapleParadeScript';
 import { isMidnightZooCleared } from '../lib/midnightZooScript';
 import { isGhostShipCleared } from '../lib/ghostShipScript';
 import { isLighthouseMysteryCleared } from '../lib/lighthouseStoryScript';
+import { isCloudObservatoryCleared } from '../lib/cloudObservatoryScript';
+import { isAmberMuseumCleared } from '../lib/amberMuseumScript';
+import { isMidnightCinemaCleared } from '../lib/midnightCinemaScript';
+import { isHoneyMillCleared } from '../lib/honeyMillScript';
 import { loadStoryTheaterSave } from '../lib/storyTheaterTypes';
 import {
   getCurrentActiveStoryNode,
@@ -242,6 +246,7 @@ function getFriendsForMapNode(
   if (
     effectiveId === 'aurora' ||
     effectiveId === 'snowstorm_manor' ||
+    effectiveId === 'cloud_observatory' ||
     effectiveId === 'town_aurora' ||
     effectiveId === 'city_frostcrown' ||
     effectiveId === 'prov_aurora'
@@ -331,6 +336,7 @@ function resolveOuterExploreKey(nodeId: string): OuterExploreKey | null {
     case 'otter_cafe':
     case 'fishing_pier':
     case 'lighthouse':
+    case 'amber_museum':
       return 'seaside';
     case 'coral_island':
     case 'prov_coral':
@@ -341,6 +347,7 @@ function resolveOuterExploreKey(nodeId: string): OuterExploreKey | null {
     case 'sign_maple':
       return 'maple';
     case 'aurora':
+    case 'cloud_observatory':
     case 'town_aurora':
     case 'prov_aurora':
     case 'city_frostcrown':
@@ -412,6 +419,10 @@ function getFooterPixelIcon(
   selectedTown: TownId
 ): PixelUiIconName {
   if (info.badgeTone === 'locked') return 'lock';
+  if (info.id === 'cloud_observatory') return 'star';
+  if (info.id === 'amber_museum') return 'warning';
+  if (info.id === 'midnight_cinema') return 'sparkle';
+  if (info.id === 'honey_mill') return 'honey';
   if (info.badgeTone === 'purified') return 'sparkle';
   if (info.badgeTone === 'mystery') return 'warning';
   if (info.id === 'arcade') return 'arcade';
@@ -433,7 +444,7 @@ function getFooterPixelIcon(
  * SEASIDE TOWN INTERIOR LANDMARK METADATA
  * ========================================================================== */
 interface SeasideLandmarkMeta {
-  id: 'coast_station' | 'tide_cove' | 'otter_cafe' | 'fishing_pier' | 'lighthouse';
+  id: 'coast_station' | 'tide_cove' | 'otter_cafe' | 'fishing_pier' | 'lighthouse' | 'amber_museum';
   emoji: string;
   label: string;
   x: number;
@@ -496,6 +507,16 @@ const SEASIDE_LANDMARKS: SeasideLandmarkMeta[] = [
     desc: '矗立在海岬悬崖的红白条纹灯塔，夜晚旋转的金色光束指引远航船只与星辰！',
     targetZone: 'seaside',
   },
+  {
+    id: 'amber_museum',
+    emoji: '◆',
+    label: '第0号展厅·琥珀月台',
+    x: 712,
+    y: 338,
+    badgeColor: '#a855f7',
+    desc: '潮汐海滨车站南侧海滨长廊下的 SUB-0 地下晶洞展厅入口，前往海滨镇即可步入探查紫晶手电与琥珀回声之谜！',
+    targetZone: 'seaside',
+  },
 ];
 
 /* ============================================================================
@@ -523,12 +544,14 @@ const LOCKED_ZONE_DISPLAY_NAMES: Partial<Record<WorldZone, string>> = {
   seaside_cafe: '潮汐灯塔海滨镇',
   lighthouse_interior: '潮汐灯塔海滨镇',
   lighthouse_mystery: '潮汐灯塔海滨镇',
+  amber_museum: '潮汐灯塔海滨镇',
   coral_island: '珊瑚珍珠岛',
   ghost_ship: '珊瑚珍珠岛',
   maple_town: '赤枫古镇',
   maple_parade: '赤枫古镇',
   aurora: '极光雪松镇',
   snowstorm_manor: '极光雪松镇',
+  cloud_observatory: '极光雪松镇',
   zoo_plaza: '404 星海动物园',
   midnight_zoo: '404 星海动物园',
 };
@@ -761,13 +784,15 @@ function resolveInitialMapView(currentZone: WorldZone): {
     currentZone === 'fortress_interior' ||
     currentZone === 'aurora' ||
     currentZone === 'snowstorm_manor' ||
+    currentZone === 'cloud_observatory' ||
     currentZone === 'zoo_plaza' ||
     currentZone === 'midnight_zoo';
   const isSeasideZone =
     currentZone === 'seaside' ||
     currentZone === 'seaside_cafe' ||
     currentZone === 'lighthouse_interior' ||
-    currentZone === 'lighthouse_mystery';
+    currentZone === 'lighthouse_mystery' ||
+    currentZone === 'amber_museum';
   const initialStory = loadMainStoryState();
   const initialSeasideOpen = isStoryRegionUnlocked('seaside', initialStory);
   return {
@@ -817,11 +842,14 @@ function resolveActiveMapPinX(
 ): number | null {
   if (mapLevel === 'town_interior') {
     if (effectiveInteriorTown === 'seaside') {
+      if (currentZone === 'amber_museum') return 712;
       if (currentZone === 'seaside_cafe') return 424;
       if (currentZone === 'lighthouse_interior' || currentZone === 'lighthouse_mystery') return 748;
       if (currentZone === 'seaside') return 218;
       return null;
     }
+    if (currentZone === 'honey_mill') return 168;
+    if (currentZone === 'midnight_cinema') return 666;
     const normalizedZone: WorldZone =
       currentZone === 'barn' || currentZone === 'windmill'
         ? 'farm'
@@ -849,10 +877,12 @@ function resolveActiveMapPinX(
       currentZone === 'seaside' ||
       currentZone === 'seaside_cafe' ||
       currentZone === 'lighthouse_interior' ||
-      currentZone === 'lighthouse_mystery'
+      currentZone === 'lighthouse_mystery' ||
+      currentZone === 'amber_museum'
     ) {
       return 712;
     }
+    if (currentZone === 'cloud_observatory') return 484;
     if (currentZone === 'train') return 476;
     if (currentZone === 'fortress' || currentZone === 'fortress_interior') return 132;
     if (currentZone === 'school' || currentZone === 'school_interior') return 160;
@@ -864,11 +894,23 @@ function resolveActiveMapPinX(
     return 320;
   }
   if (mapLevel === 'city') {
-    if (currentZone === 'aurora' || currentZone === 'snowstorm_manor') return 236;
+    if (
+      currentZone === 'aurora' ||
+      currentZone === 'snowstorm_manor' ||
+      currentZone === 'cloud_observatory'
+    ) {
+      return 236;
+    }
     return 505;
   }
   if (mapLevel === 'country') {
-    if (currentZone === 'aurora' || currentZone === 'snowstorm_manor') return 212;
+    if (
+      currentZone === 'aurora' ||
+      currentZone === 'snowstorm_manor' ||
+      currentZone === 'cloud_observatory'
+    ) {
+      return 212;
+    }
     if (currentZone === 'maple_town' || currentZone === 'maple_parade') return 648;
     if (currentZone === 'coral_island' || currentZone === 'ghost_ship') return 716;
     return 410;
@@ -1011,6 +1053,10 @@ export function WorldMapModal({
   const midnightZooCleared = open ? isMidnightZooCleared() : false;
   const ghostShipCleared = open ? isGhostShipCleared() : false;
   const lighthouseCleared = open ? isLighthouseMysteryCleared() : false;
+  const cloudObservatoryCleared = open ? isCloudObservatoryCleared() : false;
+  const amberMuseumCleared = open ? isAmberMuseumCleared() : false;
+  const midnightCinemaCleared = open ? isMidnightCinemaCleared() : false;
+  const honeyMillCleared = open ? isHoneyMillCleared() : false;
   const mainStoryState = useMemo(() => {
     void radarTick;
     void storyVersion;
@@ -1226,12 +1272,16 @@ export function WorldMapModal({
     currentZone === 'seaside' ||
     currentZone === 'seaside_cafe' ||
     currentZone === 'lighthouse_interior' ||
-    currentZone === 'lighthouse_mystery';
+    currentZone === 'lighthouse_mystery' ||
+    currentZone === 'amber_museum';
   const playerInTrain = currentZone === 'train';
   const playerInSchool = currentZone === 'school' || currentZone === 'school_interior';
   const playerInZhaosheng = currentZone === 'zhaosheng' || currentZone === 'zhaosheng_interior';
   const playerInFortress = currentZone === 'fortress' || currentZone === 'fortress_interior';
-  const playerInAurora = currentZone === 'aurora' || currentZone === 'snowstorm_manor';
+  const playerInAurora =
+    currentZone === 'aurora' ||
+    currentZone === 'snowstorm_manor' ||
+    currentZone === 'cloud_observatory';
   const playerInMaple = currentZone === 'maple_town' || currentZone === 'maple_parade';
   const playerInZoo = currentZone === 'midnight_zoo' || currentZone === 'zoo_plaza';
   const playerInCoral = currentZone === 'coral_island' || currentZone === 'ghost_ship';
@@ -1588,6 +1638,100 @@ export function WorldMapModal({
         badgeTone: playerInCoral ? 'current' : ghostShipCleared ? 'purified' : 'mystery',
         actionLabel: '登岛珊瑚珍珠岛',
         onAction: () => handleGo('coral_island'),
+      };
+    }
+    if (zoneId === 'cloud_observatory') {
+      if (!auroraRegionOpen) {
+        return buildLockedInspectedNode('cloud_observatory', '停摆的云钟天文馆', 'aurora');
+      }
+      return {
+        id: 'cloud_observatory',
+        emoji: '◆',
+        title: cloudObservatoryCleared ? '云钟天文馆 · 已重鸣' : '停摆的云钟天文馆',
+        desc: '位于极光雪松镇东侧高台的星轨缆车站，前往极光雪松镇即可乘缆车登顶！',
+        badgeText:
+          currentZone === 'cloud_observatory'
+            ? '当前所在 · 云钟天文馆'
+            : cloudObservatoryCleared
+              ? '已重鸣 · 云钟天文馆'
+              : '星轨缆车站 · 待重鸣',
+        badgeTone:
+          currentZone === 'cloud_observatory'
+            ? 'current'
+            : cloudObservatoryCleared
+              ? 'purified'
+              : 'mystery',
+        actionLabel: '前往极光雪松镇',
+        onAction: () => handleGo('aurora'),
+      };
+    }
+    if (zoneId === 'amber_museum') {
+      if (!seasideRegionOpen) {
+        return buildLockedInspectedNode('amber_museum', '第0号展厅·琥珀月台', 'seaside');
+      }
+      return {
+        id: 'amber_museum',
+        emoji: '◆',
+        title: amberMuseumCleared ? '第0号展厅·琥珀月台 · 已共鸣' : '第0号展厅·琥珀月台',
+        desc: '潮汐海滨车站南侧海滨长廊下的 SUB-0 地下晶洞展厅入口，前往海滨镇即可步入探查紫晶手电与琥珀回声之谜！',
+        badgeText:
+          currentZone === 'amber_museum'
+            ? '当前所在 · SUB-0 展厅'
+            : amberMuseumCleared
+              ? '已共鸣 · SUB-0 入口'
+              : 'SUB-0 入口 · 待探查',
+        badgeTone:
+          currentZone === 'amber_museum'
+            ? 'current'
+            : amberMuseumCleared
+              ? 'purified'
+              : 'mystery',
+        actionLabel: '前往海滨镇',
+        onAction: () => handleGo('seaside'),
+      };
+    }
+    if (zoneId === 'midnight_cinema') {
+      return {
+        id: 'midnight_cinema',
+        emoji: '◆',
+        title: midnightCinemaCleared ? '午夜老影院·第13排 · 已谢幕' : '午夜老影院·第13排',
+        desc: '位于福瑞夜市东南侧复古霓虹老影院门头，前往福瑞夜市即可步入！',
+        badgeText:
+          currentZone === 'midnight_cinema'
+            ? '当前所在 · 午夜影院'
+            : midnightCinemaCleared
+              ? '已谢幕 · 第13排'
+              : '复古霓虹门头 · 第13排',
+        badgeTone:
+          currentZone === 'midnight_cinema'
+            ? 'current'
+            : midnightCinemaCleared
+              ? 'purified'
+              : 'mystery',
+        actionLabel: '前往福瑞夜市',
+        onAction: () => handleGo('market'),
+      };
+    }
+    if (zoneId === 'honey_mill') {
+      return {
+        id: 'honey_mill',
+        emoji: '◆',
+        title: honeyMillCleared ? '风车蜜坊谷 · 已通关' : '风车蜜坊谷 · 蜜酵案',
+        desc: '位于像素农场大风车南侧的谷地拱桥入口，前往像素农场即可步入！',
+        badgeText:
+          currentZone === 'honey_mill'
+            ? '当前所在 · 风车蜜坊谷'
+            : honeyMillCleared
+              ? '已通关 · 蜜坊谷'
+              : '谷地拱桥入口 · 蜜酵案',
+        badgeTone:
+          currentZone === 'honey_mill'
+            ? 'current'
+            : honeyMillCleared
+              ? 'purified'
+              : 'mystery',
+        actionLabel: '前往像素农场',
+        onAction: () => handleGo('farm'),
       };
     }
     if (zoneId === 'market') {
@@ -2085,8 +2229,8 @@ export function WorldMapModal({
         emoji: '◆',
         title: snowstormCleared ? '极光雪峰省 · 雪松暖庄已净化' : '极光雪峰省 · 暴风雪山庄',
         desc: snowstormCleared
-          ? '雪松暖庄已净化！风雪重归温柔，在极光雪松镇赏极光飘带、喝热可可、冰湖听钟，尽享冬日暖意！'
-          : '北方雪境童话小镇现已通车，但深山古堡正被暴风雪异象笼罩——踏入《暴风雪山庄》探明真相！',
+          ? '雪松暖庄已净化！风雪重归温柔，在极光雪松镇赏极光飘带、喝热可可、冰湖听钟，还可乘东侧高台缆车登顶【云钟天文馆】！'
+          : '北方雪境童话小镇现已通车，东侧高台设星轨缆车站通往【云钟天文馆】，深山古堡正被暴风雪异象笼罩——踏入《暴风雪山庄》探明真相！',
         badgeText: playerInAurora
           ? '当前所在 · 极光雪峰省'
           : snowstormCleared
@@ -2602,8 +2746,8 @@ export function WorldMapModal({
         emoji: '◆',
         title: snowstormCleared ? '霜冠雪原市 · 雪松暖庄已净化' : '霜冠雪原市 · 极光雪松镇',
         desc: snowstormCleared
-          ? '雪松暖庄已净化！乘北方雪松铁路漫步极光雪松镇，打卡热可可木屋、星光冰湖与温暖安宁的雪松庄园！'
-          : '北方雪松铁路已通车！漫步极光雪松镇之余，深山古堡正被暴风雪异象笼罩，等待旅人前往净化！',
+          ? '雪松暖庄已净化！乘北方雪松铁路漫步极光雪松镇，打卡热可可木屋、星光冰湖、暖意山庄与东侧缆车直达的【云钟天文馆】！'
+          : '北方雪松铁路已通车！漫步极光雪松镇可乘东侧星轨缆车登顶【云钟天文馆】，深山古堡正被暴风雪异象笼罩，等待旅人前往净化！',
         badgeText: playerInAurora
           ? '当前所在 · 雪松镇'
           : snowstormCleared
@@ -3001,8 +3145,8 @@ export function WorldMapModal({
         emoji: '◆',
         title: lighthouseCleared ? '潮汐灯塔海滨镇 · 星光灯塔重燃' : '潮汐灯塔海滨镇 · 雾海灯塔',
         desc: lighthouseCleared
-          ? '星光灯塔重燃！海岸迷雾散尽，森林车站列车随时直达，赶海滩、深海钓台与海獭小馆等你漫步！'
-          : '森林车站列车随时直达金色赶海滩与海獭小馆，唯独海岬尽头的雾海灯塔正被海雾异象笼罩，静待重燃！',
+          ? '星光灯塔重燃！海岸迷雾散尽，森林车站列车随时直达，赶海滩、深海钓台、海獭小馆与长廊下的第 0 号展厅等你漫步探索！'
+          : '森林车站列车随时直达金色赶海滩、海獭小馆与海滨长廊下的第 0 号展厅入口，唯独海岬尽头的雾海灯塔正被海雾异象笼罩，静待重燃！',
         badgeText: playerInSeaside
           ? lighthouseCleared
             ? '当前所在 · 星光灯塔重燃'
@@ -3080,14 +3224,41 @@ export function WorldMapModal({
         emoji: '◆',
         title: snowstormCleared ? '极光雪松镇 · 雪松暖庄已净化' : '极光雪松镇 · 暴风雪山庄',
         desc: snowstormCleared
-          ? '雪松暖庄已净化！风雪重归温柔，在极光飘带、霜糖热可可木屋与暖意山庄之间悠闲漫步吧！'
-          : '北方雪境小镇的深山古堡正被暴风雪异象笼罩——喝杯热可可后踏入《暴风雪山庄》探明真相！',
+          ? '雪松暖庄已净化！风雪重归温柔，在极光飘带、霜糖热可可木屋与暖意山庄之间漫步，也可从东侧高台乘缆车前往【云钟天文馆】！'
+          : '北方雪境小镇东侧高台通往【云钟天文馆】，深山古堡正被暴风雪异象笼罩——喝杯热可可后踏入《暴风雪山庄》探明真相！',
         badgeText: playerInAurora
           ? '当前所在 · 雪松镇'
           : snowstormCleared
             ? '已净化 · 雪松暖庄已净化'
             : '异象笼罩 · 待净化',
         badgeTone: playerInAurora ? 'current' : snowstormCleared ? 'purified' : 'mystery',
+        actionLabel: '前往极光雪松镇',
+        onAction: () => handleGo('aurora'),
+      });
+    };
+    const focusCloudObservatory = () => {
+      setHoveredNodeId('cloud_observatory');
+      if (!auroraRegionOpen) {
+        inspectTownNode(buildLockedInspectedNode('cloud_observatory', '停摆的云钟天文馆', 'aurora'));
+        return;
+      }
+      inspectTownNode({
+        id: 'cloud_observatory',
+        emoji: '◆',
+        title: cloudObservatoryCleared ? '云钟天文馆 · 已重鸣' : '停摆的云钟天文馆',
+        desc: '位于极光雪松镇东侧高台的星轨缆车站，前往极光雪松镇即可乘缆车登顶！',
+        badgeText:
+          currentZone === 'cloud_observatory'
+            ? '当前所在 · 云钟天文馆'
+            : cloudObservatoryCleared
+              ? '已重鸣 · 缆车站开放'
+              : '星轨缆车站 · 待重鸣',
+        badgeTone:
+          currentZone === 'cloud_observatory'
+            ? 'current'
+            : cloudObservatoryCleared
+              ? 'purified'
+              : 'mystery',
         actionLabel: '前往极光雪松镇',
         onAction: () => handleGo('aurora'),
       });
@@ -3731,10 +3902,10 @@ export function WorldMapModal({
             setFocusedPinId((prev) => (prev === 'town_zhaosheng' ? null : prev));
           }}
         >
-          <rect x={480} y={42} width={144} height={124} fill="transparent" pointerEvents="all" />
+          <rect x={480} y={55} width={144} height={111} fill="transparent" pointerEvents="all" />
           {playerInZhaosheng && <CurrentLocationBeacon x={552} y={96} color="#f59e0b" ringRadius={34} reducedMotion={reducedMotion} />}
           <TownZhaoshengTowerIcon x={552} y={96} scale={1.04} />
-          <g transform="translate(552, 54)">
+          <g transform="translate(552, 63)">
             <rect
               x="-44"
               y="-8.5"
@@ -3787,7 +3958,7 @@ export function WorldMapModal({
           }}
         >
           <rect x={273} y={26} width={150} height={120} fill="transparent" pointerEvents="all" />
-          {playerInAurora && auroraRegionOpen && (
+          {(currentZone === 'aurora' || currentZone === 'snowstorm_manor') && auroraRegionOpen && (
             <CurrentLocationBeacon x={348} y={78} color="#38bdf8" ringRadius={32} reducedMotion={reducedMotion} />
           )}
           <g opacity={auroraRegionOpen ? 1 : 0.62}>
@@ -3827,13 +3998,13 @@ export function WorldMapModal({
             sub={
               !auroraRegionOpen
                 ? '迷雾封锁 · 推进主线解锁'
-                : playerInAurora
+                : currentZone === 'aurora' || currentZone === 'snowstorm_manor'
                   ? '当前所在 · 点击返回'
                   : snowstormCleared
                     ? '已净化 · 雪松暖庄'
                     : '异象笼罩 · 暴风雪山庄'
             }
-            isCurrent={playerInAurora && auroraRegionOpen}
+            isCurrent={(currentZone === 'aurora' || currentZone === 'snowstorm_manor') && auroraRegionOpen}
             isHovered={hoveredNodeId === 'town_aurora'}
             isFocused={focusedPinId === 'town_aurora'}
             isOpen={auroraRegionOpen}
@@ -3842,6 +4013,105 @@ export function WorldMapModal({
             friends={auroraRegionOpen ? getFriendsForMapNode('town_aurora', npcRadarByZone) : undefined}
             exploreStatus={auroraRegionOpen ? outerExploreTelemetry.aurora : undefined}
           />
+        </g>
+
+        {/* 7B. 云钟天文馆 — Linked Sky-Spire Cable Car Landmark East of 极光雪松镇 */}
+        <path
+          d="M 370 70 Q 398 52 421 44"
+          fill="none"
+          stroke={auroraRegionOpen ? '#38bdf8' : '#94a3b8'}
+          strokeWidth="2.2"
+          strokeDasharray="4 3.5"
+          strokeLinecap="round"
+          opacity={auroraRegionOpen ? 0.92 : 0.65}
+          pointerEvents="none"
+        />
+        <rect
+          x="394"
+          y="53"
+          width="5"
+          height="3.5"
+          fill={auroraRegionOpen ? '#fef08a' : '#cbd5e1'}
+          stroke="#0f172a"
+          strokeWidth="0.8"
+          pointerEvents="none"
+        />
+        <g
+          className="cursor-pointer focus:outline-none"
+          role="button"
+          tabIndex={0}
+          aria-label={auroraRegionOpen ? '云钟天文馆（经极光雪松镇乘缆车登顶）' : '停摆的云钟天文馆（迷雾封锁）'}
+          transform="translate(484, 42)"
+          onClick={(e) => {
+            e.stopPropagation();
+            focusCloudObservatory();
+            handleGo('aurora');
+          }}
+          onKeyDown={(e) =>
+            handleSvgNodeKeyDown(e, () => {
+              focusCloudObservatory();
+              handleGo('aurora');
+            })
+          }
+          onMouseEnter={focusCloudObservatory}
+          onMouseLeave={() => setHoveredNodeId(null)}
+          onFocus={() => {
+            focusCloudObservatory();
+            setFocusedPinId('cloud_observatory');
+          }}
+          onBlur={() => {
+            setHoveredNodeId((prev) => (prev === 'cloud_observatory' ? null : prev));
+            setFocusedPinId((prev) => (prev === 'cloud_observatory' ? null : prev));
+          }}
+        >
+          {currentZone === 'cloud_observatory' && auroraRegionOpen && (
+            <CurrentLocationBeacon x={0} y={0} color="#38bdf8" ringRadius={28} reducedMotion={reducedMotion} />
+          )}
+          {focusedPinId === 'cloud_observatory' && (
+            <rect x="-67" y="-15" width="134" height="30" rx="0" fill="none" stroke="#facc15" strokeWidth="2.6" pointerEvents="none" />
+          )}
+          <rect x="-61" y="-9" width="126" height="22" rx="0" fill="#0f172a" opacity="0.5" />
+          <rect
+            x="-63"
+            y="-11"
+            width="126"
+            height="22"
+            rx="0"
+            fill={
+              !auroraRegionOpen
+                ? '#334155'
+                : currentZone === 'cloud_observatory'
+                  ? '#1d4ed8'
+                  : cloudObservatoryCleared
+                    ? '#92400e'
+                    : '#0c4a6e'
+            }
+            stroke={
+              hoveredNodeId === 'cloud_observatory'
+                ? '#fde047'
+                : !auroraRegionOpen
+                  ? '#cbd5e1'
+                  : cloudObservatoryCleared
+                    ? '#fef08a'
+                    : '#38bdf8'
+            }
+            strokeWidth="1.6"
+          />
+          {!auroraRegionOpen && <SvgPixelLock x={-50} y={0} scale={0.85} />}
+          <text
+            x={!auroraRegionOpen ? 8 : 0}
+            y="3.2"
+            textAnchor="middle"
+            fontSize="8.9"
+            fontWeight="900"
+            fill={!auroraRegionOpen ? '#e2e8f0' : cloudObservatoryCleared ? '#fffbeb' : '#e0f2fe'}
+          >
+            {!auroraRegionOpen
+              ? '云钟天文馆 · 封锁'
+              : cloudObservatoryCleared
+                ? '云钟天文馆 · 已重鸣'
+                : '云钟天文馆 · 缆车站'}
+          </text>
         </g>
 
         {/* Title Cartouche Banner */}
@@ -3955,6 +4225,29 @@ export function WorldMapModal({
         onAction: () => handleSeasideLandmarkClick(SEASIDE_LANDMARKS[4]),
       });
     };
+    const focusAmberMuseum = () => {
+      setHoveredNodeId('amber_museum');
+      setInspectedNode({
+        id: 'amber_museum',
+        emoji: '◆',
+        title: amberMuseumCleared ? '第0号展厅·琥珀月台 · 已共鸣' : '第0号展厅·琥珀月台',
+        desc: SEASIDE_LANDMARKS[5].desc,
+        badgeText:
+          currentZone === 'amber_museum'
+            ? '当前所在 · SUB-0 展厅'
+            : amberMuseumCleared
+              ? '已共鸣 · SUB-0 入口'
+              : 'SUB-0 入口 · 海滨长廊下',
+        badgeTone:
+          currentZone === 'amber_museum'
+            ? 'current'
+            : amberMuseumCleared
+              ? 'purified'
+              : 'mystery',
+        actionLabel: currentZone === 'seaside' ? '继续漫步海滨' : '前往海滨镇',
+        onAction: () => handleSeasideLandmarkClick(SEASIDE_LANDMARKS[5]),
+      });
+    };
     const focusK404Status = () => {
       setHoveredNodeId('k404_status');
       setInspectedNode({
@@ -3982,7 +4275,7 @@ export function WorldMapModal({
         xmlns="http://www.w3.org/2000/svg"
       >
 
-        {/* Subtle Dotted Coastal Walk Route Linking All 5 Landmarks */}
+        {/* Subtle Dotted Coastal Walk Route Linking All 6 Landmarks */}
         <path
           d="M 148 206 C 178 264, 198 308, 218 338 C 296 290, 366 206, 424 166 C 472 222, 498 282, 528 326 C 602 276, 682 224, 748 182"
           fill="none"
@@ -3991,6 +4284,27 @@ export function WorldMapModal({
           strokeDasharray="6 6"
           strokeLinecap="round"
           opacity="0.72"
+          pointerEvents="none"
+        />
+        {/* Violet-Amber Underground Spur from Coastal Boardwalk to SUB-0 Amber Museum */}
+        <path
+          d="M 556 324 Q 634 316 696 336"
+          fill="none"
+          stroke="#4c1d95"
+          strokeWidth="4.2"
+          strokeDasharray="5 5"
+          strokeLinecap="round"
+          opacity="0.65"
+          pointerEvents="none"
+        />
+        <path
+          d="M 556 324 Q 634 316 696 336"
+          fill="none"
+          stroke="#d8b4fe"
+          strokeWidth="2"
+          strokeDasharray="5 5"
+          strokeLinecap="round"
+          opacity="0.92"
           pointerEvents="none"
         />
 
@@ -4047,14 +4361,16 @@ export function WorldMapModal({
             setFocusedPinId((prev) => (prev === 'tide_cove' ? null : prev));
           }}
         >
-          {playerInSeaside && <CurrentLocationBeacon x={218} y={338} color="#0284c7" ringRadius={34} reducedMotion={reducedMotion} />}
+          {playerInSeaside && currentZone !== 'amber_museum' && (
+            <CurrentLocationBeacon x={218} y={338} color="#0284c7" ringRadius={34} reducedMotion={reducedMotion} />
+          )}
           <SeasideTidePoolIcon x={218} y={338} scale={1.12} />
           <MapNodePlaque
             x={218}
             y={392}
             title="潮汐赶海滩"
             sub="3大潮汐池 · 拾贝捉蟹"
-            isCurrent={playerInSeaside}
+            isCurrent={playerInSeaside && currentZone !== 'amber_museum'}
             isHovered={hoveredNodeId === 'tide_cove'}
             isFocused={focusedPinId === 'tide_cove'}
             isOpen
@@ -4174,6 +4490,78 @@ export function WorldMapModal({
             isOpen
             accentColor={lighthouseCleared ? '#f59e0b' : '#dc2626'}
             width={154}
+          />
+        </g>
+
+        {/* 6. 第0号展厅·琥珀月台 (SUB-0 Underground Crystal Cave Entrance under Coastal Promenade) */}
+        <g
+          className="cursor-pointer focus:outline-none"
+          role="button"
+          tabIndex={0}
+          aria-label="第0号展厅·琥珀月台（海滨长廊下 SUB-0 入口）"
+          onClick={() => handleSeasideLandmarkClick(SEASIDE_LANDMARKS[5])}
+          onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleSeasideLandmarkClick(SEASIDE_LANDMARKS[5]))}
+          onMouseEnter={focusAmberMuseum}
+          onMouseLeave={() => setHoveredNodeId(null)}
+          onFocus={() => {
+            focusAmberMuseum();
+            setFocusedPinId('amber_museum');
+          }}
+          onBlur={() => {
+            setHoveredNodeId((prev) => (prev === 'amber_museum' ? null : prev));
+            setFocusedPinId((prev) => (prev === 'amber_museum' ? null : prev));
+          }}
+        >
+          {currentZone === 'amber_museum' && (
+            <CurrentLocationBeacon x={712} y={338} color="#a855f7" ringRadius={34} reducedMotion={reducedMotion} />
+          )}
+          {/* Crisp 16-bit Violet-Amber Crystal Marker matching Seaside PixelDiamondMarker */}
+          <g transform="translate(712, 338) scale(1.12)" shapeRendering="crispEdges">
+            <rect x="-8" y="14" width="16" height="4" fill="#0f172a" opacity="0.4" />
+            <rect x="-5" y="17" width="10" height="2" fill="#0f172a" opacity="0.25" />
+            <rect x="-3" y="11" width="6" height="3" fill="#1f1108" />
+            <rect x="-1.5" y="14" width="3" height="3" fill="#1f1108" />
+            <rect x="-1.5" y="11" width="3" height="3" fill="#a855f7" />
+            <rect x="-11" y="-13" width="22" height="26" fill="#1f1108" />
+            <rect x="-13" y="-11" width="26" height="22" fill="#1f1108" />
+            <rect x="-9" y="-11" width="18" height="22" fill="#a855f7" />
+            <rect x="-11" y="-9" width="22" height="18" fill="#a855f7" />
+            <rect x="-9" y="-11" width="18" height="2" fill="#f3e8ff" opacity="0.72" />
+            <rect x="-9" y="-9" width="18" height="18" fill="#1f1108" />
+            <rect x="-7" y="-7" width="14" height="14" fill="#2e1065" />
+            {/* Stepped amber-violet crystal prism */}
+            <rect x="-2" y="-5" width="4" height="10" fill="#f59e0b" />
+            <rect x="-4" y="-3" width="8" height="6" fill="#fbbf24" />
+            <rect x="-1" y="-4" width="2" height="3" fill="#fef3c7" />
+            <rect x="-6" y="1" width="3" height="4" fill="#c084fc" />
+            <rect x="3" y="0" width="3" height="5" fill="#c084fc" />
+          </g>
+          <g transform="translate(712, 294)">
+            <rect
+              x="-44"
+              y="-8.5"
+              width="88"
+              height="16"
+              rx="0"
+              fill={amberMuseumCleared ? '#b45309' : '#4c1d95'}
+              stroke={amberMuseumCleared ? '#fef08a' : '#d8b4fe'}
+              strokeWidth="1.2"
+            />
+            <text x="0" y="2.6" textAnchor="middle" fontSize="8.3" fontWeight="900" fill="#ffffff">
+              {amberMuseumCleared ? '已共鸣' : 'SUB-0 入口'}
+            </text>
+          </g>
+          <MapNodePlaque
+            x={712}
+            y={392}
+            title="第0号展厅·琥珀月台"
+            sub={amberMuseumCleared ? '已共鸣 · 海滨长廊下' : '地下晶洞 · 海滨长廊下'}
+            isCurrent={currentZone === 'amber_museum'}
+            isHovered={hoveredNodeId === 'amber_museum'}
+            isFocused={focusedPinId === 'amber_museum'}
+            isOpen
+            accentColor={amberMuseumCleared ? '#f59e0b' : '#a855f7'}
+            width={148}
           />
         </g>
 
@@ -4451,6 +4839,172 @@ export function WorldMapModal({
             : midnightZooCleared
               ? '东门 · 404星海动物园 →'
               : '东门 · 404动物园 →'}
+        </text>
+      </g>
+
+      {/* ================= GEOGRAPHIC EXIT SIGNPOST 3: WINDMILL HONEY VALLEY (South of Farm) ================= */}
+      <path
+        d="M 168 183 L 168 136"
+        fill="none"
+        stroke={honeyMillCleared ? '#fef08a' : '#f59e0b'}
+        strokeWidth="2.2"
+        strokeDasharray="4 3.5"
+        opacity="0.92"
+        pointerEvents="none"
+      />
+      <g
+        transform="translate(96, 114)"
+        onClick={() => {
+          clearHoverIntentTimer();
+          setInspectedNode(buildHoveredZoneInfo('honey_mill'));
+          handleGo('farm');
+        }}
+        onKeyDown={(e) =>
+          handleSvgNodeKeyDown(e, () => {
+            clearHoverIntentTimer();
+            setInspectedNode(buildHoveredZoneInfo('honey_mill'));
+            handleGo('farm');
+          })
+        }
+        onMouseEnter={() => {
+          setHoveredZone('honey_mill');
+          scheduleZoneHoverInspect('honey_mill');
+        }}
+        onMouseLeave={() => {
+          clearHoverIntentTimer();
+          setHoveredZone(null);
+        }}
+        onFocus={() => {
+          clearHoverIntentTimer();
+          setHoveredZone('honey_mill');
+          setInspectedNode(buildHoveredZoneInfo('honey_mill'));
+          setFocusedPinId('honey_mill');
+        }}
+        onBlur={() => {
+          setHoveredZone(null);
+          setFocusedPinId((prev) => (prev === 'honey_mill' ? null : prev));
+        }}
+        className="cursor-pointer focus:outline-none"
+        role="button"
+        tabIndex={0}
+        aria-label="风车蜜坊谷（经像素农场步入）"
+      >
+        {currentZone === 'honey_mill' && (
+          <CurrentLocationBeacon x={72} y={11} color="#f59e0b" ringRadius={28} reducedMotion={reducedMotion} />
+        )}
+        {focusedPinId === 'honey_mill' && (
+          <rect x="-4" y="-4" width="152" height="30" rx="0" fill="none" stroke="#facc15" strokeWidth="2.6" pointerEvents="none" />
+        )}
+        <rect x="2" y="2.5" width="144" height="22" rx="0" fill="#1c1108" opacity="0.48" />
+        <rect
+          x="0"
+          y="0"
+          width="144"
+          height="22"
+          rx="0"
+          fill={
+            currentZone === 'honey_mill'
+              ? '#b45309'
+              : hoveredZone === 'honey_mill'
+                ? '#78350f'
+                : honeyMillCleared
+                  ? '#92400e'
+                  : '#451a03'
+          }
+          stroke={
+            hoveredZone === 'honey_mill'
+              ? '#fde047'
+              : honeyMillCleared
+                ? '#fef08a'
+                : '#f59e0b'
+          }
+          strokeWidth="1.5"
+        />
+        <text x="72" y="14.5" textAnchor="middle" fontSize="9.1" fontWeight="900" fill="#fef3c7">
+          {honeyMillCleared ? '风车蜜坊谷 · 已通关' : '风车蜜坊谷 · 蜜酵案'}
+        </text>
+      </g>
+
+      {/* ================= GEOGRAPHIC EXIT SIGNPOST 4: MIDNIGHT CINEMA (SE of Night Market) ================= */}
+      <path
+        d="M 718 393 L 680 358"
+        fill="none"
+        stroke={midnightCinemaCleared ? '#fef08a' : '#fb7185'}
+        strokeWidth="2.2"
+        strokeDasharray="4 3.5"
+        opacity="0.92"
+        pointerEvents="none"
+      />
+      <g
+        transform="translate(604, 336)"
+        onClick={() => {
+          clearHoverIntentTimer();
+          setInspectedNode(buildHoveredZoneInfo('midnight_cinema'));
+          handleGo('market');
+        }}
+        onKeyDown={(e) =>
+          handleSvgNodeKeyDown(e, () => {
+            clearHoverIntentTimer();
+            setInspectedNode(buildHoveredZoneInfo('midnight_cinema'));
+            handleGo('market');
+          })
+        }
+        onMouseEnter={() => {
+          setHoveredZone('midnight_cinema');
+          scheduleZoneHoverInspect('midnight_cinema');
+        }}
+        onMouseLeave={() => {
+          clearHoverIntentTimer();
+          setHoveredZone(null);
+        }}
+        onFocus={() => {
+          clearHoverIntentTimer();
+          setHoveredZone('midnight_cinema');
+          setInspectedNode(buildHoveredZoneInfo('midnight_cinema'));
+          setFocusedPinId('midnight_cinema');
+        }}
+        onBlur={() => {
+          setHoveredZone(null);
+          setFocusedPinId((prev) => (prev === 'midnight_cinema' ? null : prev));
+        }}
+        className="cursor-pointer focus:outline-none"
+        role="button"
+        tabIndex={0}
+        aria-label="午夜老影院·第13排（经福瑞夜市步入）"
+      >
+        {currentZone === 'midnight_cinema' && (
+          <CurrentLocationBeacon x={62} y={11} color="#f43f5e" ringRadius={28} reducedMotion={reducedMotion} />
+        )}
+        {focusedPinId === 'midnight_cinema' && (
+          <rect x="-4" y="-4" width="132" height="30" rx="0" fill="none" stroke="#facc15" strokeWidth="2.6" pointerEvents="none" />
+        )}
+        <rect x="2" y="2.5" width="124" height="22" rx="0" fill="#0f172a" opacity="0.48" />
+        <rect
+          x="0"
+          y="0"
+          width="124"
+          height="22"
+          rx="0"
+          fill={
+            currentZone === 'midnight_cinema'
+              ? '#9f1239'
+              : hoveredZone === 'midnight_cinema'
+                ? '#7f1d1d'
+                : midnightCinemaCleared
+                  ? '#92400e'
+                  : '#3b0a1a'
+          }
+          stroke={
+            hoveredZone === 'midnight_cinema'
+              ? '#fde047'
+              : midnightCinemaCleared
+                ? '#fef08a'
+                : '#fb7185'
+          }
+          strokeWidth="1.5"
+        />
+        <text x="62" y="14.5" textAnchor="middle" fontSize="9.1" fontWeight="900" fill="#fff1f2">
+          {midnightCinemaCleared ? '午夜影院 · 已谢幕' : '午夜影院 · 第13排'}
         </text>
       </g>
 
@@ -4821,42 +5375,6 @@ export function WorldMapModal({
             ← 左右滑动浏览全图 →
           </div>
         )}
-
-        {/* ================= NEW EXPANSION INSTANCES QUICK-LAUNCH STRIP ================= */}
-        <div className="flex shrink-0 items-center gap-1 overflow-x-auto border-t border-[#8c5a2b]/60 bg-[#24160d] px-2 py-1 text-amber-100 sm:gap-1.5 sm:px-2.5 [@media(max-height:480px)]:py-0.5">
-          <span className="shrink-0 whitespace-nowrap border border-amber-400/40 bg-amber-950/80 px-1.5 py-0.5 text-[10px] font-black text-amber-200 [@media(max-height:480px)]:py-0">
-            <span className="sm:hidden">✦ 新副本</span>
-            <span className="hidden sm:inline">✦ 四大新副本直达</span>
-          </span>
-          {(
-            [
-              { id: 'cloud_observatory', label: '云钟天文馆', shortLabel: '云钟馆', icon: 'star' },
-              { id: 'amber_museum', label: '第0号展厅', shortLabel: '琥珀厅', icon: 'warning' },
-              { id: 'midnight_cinema', label: '胶片第13排', shortLabel: '第13排', icon: 'sparkle' },
-              { id: 'honey_mill', label: '风车蜜坊谷', shortLabel: '蜜坊谷', icon: 'honey' },
-            ] as const
-          ).map((inst) => {
-            const isActive = currentZone === inst.id;
-            return (
-              <button
-                key={inst.id}
-                type="button"
-                onClick={() => handleGo(inst.id)}
-                onMouseEnter={() => scheduleZoneHoverInspect(inst.id)}
-                onFocus={() => setInspectedNode(buildHoveredZoneInfo(inst.id))}
-                className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap border px-1.5 py-0.5 text-[10px] font-black transition-colors sm:px-2 sm:text-[10.5px] [@media(max-height:480px)]:py-0 ${
-                  isActive
-                    ? 'border-amber-300 bg-amber-400 text-[#2b1507]'
-                    : 'border-amber-500/45 bg-[#362114] text-amber-100 hover:border-amber-300 hover:bg-[#4b2e1b]'
-                }`}
-              >
-                <PixelUiIcon name={inst.icon} size={11} />
-                <span className="sm:hidden">{inst.shortLabel}</span>
-                <span className="hidden sm:inline">{inst.label}</span>
-              </button>
-            );
-          })}
-        </div>
 
         {/* ================= ULTRA-SLIM LOCATION FOOTER (SINGLE-LINE ON DESKTOP, COMPACT 2ND-LINE DESC ON MOBILE) ================= */}
         <div className="flex shrink-0 flex-col items-stretch gap-1.5 border-t-2 border-[#a87236] bg-gradient-to-r from-[#faedd0] via-[#fcf3dc] to-[#f6e3ba] px-3 py-1.5 text-[#3d2210] sm:flex-row sm:flex-nowrap sm:items-center sm:justify-between sm:gap-2 sm:px-4 [@media(max-height:480px)_and_(min-width:480px)]:flex-row [@media(max-height:480px)_and_(min-width:480px)]:flex-nowrap [@media(max-height:480px)_and_(min-width:480px)]:items-center [@media(max-height:480px)_and_(min-width:480px)]:justify-between [@media(max-height:480px)_and_(min-width:480px)]:gap-2 [@media(max-height:480px)_and_(min-width:480px)]:py-0.5">

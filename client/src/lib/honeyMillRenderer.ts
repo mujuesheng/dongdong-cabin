@@ -18,6 +18,11 @@ import {
   isPixelcoreReducedMotion,
   type PixelcoreLightingPreset,
 } from './pixelcoreLighting2D';
+import {
+  drawHdInstanceBackdrop,
+  preloadHdScenes,
+  type HdSceneId,
+} from './hdSceneBackdrop';
 import type { StoryEmoteId, StoryRenderActor } from './storyTheaterTypes';
 import type {
   HoneyMillCastDef,
@@ -28,6 +33,16 @@ import type {
 export const HONEY_W = 640;
 export const HONEY_H = 360;
 export const HONEY_FLOOR_Y = 282;
+
+const HONEY_HD_SCENE_IDS: Record<HoneyMillRoomId, HdSceneId> = {
+  windmill_plaza: 'inst_honey_windmill_plaza',
+  brew_house: 'inst_honey_brew_house',
+  oak_cellar: 'inst_honey_oak_cellar',
+  ledger_loft: 'inst_honey_ledger_loft',
+  creek_pavilion: 'inst_honey_creek_pavilion',
+};
+
+let honeyPreloaded = false;
 
 export interface HoneyHitRect {
   x: number;
@@ -755,40 +770,52 @@ function drawAnimatedRoomDetails(
   roomId: HoneyMillRoomId,
   t: number,
   reducedMotion: boolean,
-  brewSolved: boolean
+  brewSolved: boolean,
+  drewHd: boolean
 ): void {
   const animT = reducedMotion ? 0 : t;
 
   if (roomId === 'windmill_plaza') {
-    // Rotating 4-blade Wooden Windmill Sails!
-    const hubX = 318;
-    const hubY = 112;
-    const angle = reducedMotion ? 0.35 : animT * 0.52;
-    ctx.save();
-    try {
-      ctx.translate(hubX, hubY);
-      ctx.rotate(angle);
-      for (let i = 0; i < 4; i++) {
-        ctx.save();
-        try {
-          ctx.rotate((i * Math.PI) / 2);
-          // Timber spar
-          rect(ctx, -3, -72, 6, 72, '#5c3115');
-          // Sunlit cream canvas sail lattice
-          rect(ctx, 3, -68, 20, 52, '#fffbeb');
-          fillPixelBorder(ctx, 3, -68, 20, 52, '#92400e', 2);
-          rect(ctx, 3, -52, 20, 2, '#d97706');
-          rect(ctx, 3, -36, 20, 2, '#d97706');
-          rect(ctx, 12, -68, 2, 52, '#d97706');
-        } finally {
-          ctx.restore();
+    if (!drewHd) {
+      // Rotating 4-blade Wooden Windmill Sails (procedural fallback only — avoids double-windmill clash on HD art!)
+      const hubX = 318;
+      const hubY = 112;
+      const angle = reducedMotion ? 0.35 : animT * 0.52;
+      ctx.save();
+      try {
+        ctx.translate(hubX, hubY);
+        ctx.rotate(angle);
+        for (let i = 0; i < 4; i++) {
+          ctx.save();
+          try {
+            ctx.rotate((i * Math.PI) / 2);
+            // Timber spar
+            rect(ctx, -3, -72, 6, 72, '#5c3115');
+            // Sunlit cream canvas sail lattice
+            rect(ctx, 3, -68, 20, 52, '#fffbeb');
+            fillPixelBorder(ctx, 3, -68, 20, 52, '#92400e', 2);
+            rect(ctx, 3, -52, 20, 2, '#d97706');
+            rect(ctx, 3, -36, 20, 2, '#d97706');
+            rect(ctx, 12, -68, 2, 52, '#d97706');
+          } finally {
+            ctx.restore();
+          }
         }
+        // Hub cap
+        drawPixelEllipse(ctx, 0, 0, 8, 8, '#2a170b');
+        drawPixelEllipse(ctx, 0, 0, 5, 5, '#f59e0b');
+      } finally {
+        ctx.restore();
       }
-      // Hub cap
-      drawPixelEllipse(ctx, 0, 0, 8, 8, '#2a170b');
-      drawPixelEllipse(ctx, 0, 0, 5, 5, '#f59e0b');
-    } finally {
-      ctx.restore();
+    } else {
+      // Gentle sunlit breeze ribbons drifting past the HD windmill valley
+      for (let b = 0; b < 3; b++) {
+        const bx = Math.round(((b * 214 + animT * (26 + b * 6)) % (HONEY_W + 90)) - 60);
+        const by = 64 + b * 36 + Math.round(Math.sin(animT * 1.8 + b * 2) * 5);
+        ctx.fillStyle = b === 1 ? 'rgba(254, 240, 138, 0.28)' : 'rgba(255, 251, 235, 0.30)';
+        ctx.fillRect(bx, by, 34, 2);
+        ctx.fillRect(bx + 18, by - 2, 18, 2);
+      }
     }
 
     // Drifting golden dandelion / wildflower pollen motes
@@ -799,15 +826,22 @@ function drawAnimatedRoomDetails(
     }
   } else if (roomId === 'brew_house') {
     // Rising warm steam / golden honey bubbles from copper vat
+    const steamBaseX = drewHd ? 186 : 212;
+    const steamBaseY = drewHd ? 186 : 154;
     for (let i = 0; i < 6; i++) {
       const p = (animT * 0.55 + i * 0.17) % 1;
-      const bx = Math.round(212 + (i % 4) * 14 + Math.sin(animT * 3 + i) * 3);
-      const by = Math.round(154 - p * 44);
+      const bx = Math.round(steamBaseX + (i % 4) * (drewHd ? 26 : 14) + Math.sin(animT * 3 + i) * 3);
+      const by = Math.round(steamBaseY - p * 44);
       const alpha = Math.sin(p * Math.PI) * 0.72;
       ctx.fillStyle = brewSolved
         ? `rgba(253, 224, 71, ${alpha.toFixed(2)})`
         : `rgba(255, 247, 237, ${alpha.toFixed(2)})`;
       ctx.fillRect(bx, by, 4, 4);
+    }
+    // Gentle hearth ember shimmer inside the HD brick fireplace
+    if (drewHd) {
+      const hearthGlow = reducedMotion ? 0.24 : 0.16 + 0.12 * Math.sin(animT * 6.5);
+      drawPixelEllipse(ctx, 514, 232, 18, 9, `rgba(251, 146, 60, ${hearthGlow.toFixed(2)})`);
     }
     // Glowing golden sparkle above recipe bench once restored!
     if (brewSolved) {
@@ -817,50 +851,100 @@ function drawAnimatedRoomDetails(
       rect(ctx, 363, 162 + bob, 2, 2, '#ffffff');
     }
   } else if (roomId === 'oak_cellar') {
-    // Cool spring water shimmer inside stone trough
-    for (let i = 0; i < 4; i++) {
-      const rx = Math.round(236 + ((i * 22 + animT * 12) % 74));
-      const ry = 216 + (i % 2) * 8;
-      rect(ctx, rx, ry, 10, 2, '#e0f2fe');
-    }
-    // Gleaming glint on阿橘's gold spoon
-    if (Math.sin(animT * 5) > 0.2) {
-      rect(ctx, 322, 202, 2, 6, '#ffffff');
-      rect(ctx, 320, 204, 6, 2, '#ffffff');
+    if (!drewHd) {
+      // Cool spring water shimmer inside procedural stone trough
+      for (let i = 0; i < 4; i++) {
+        const rx = Math.round(236 + ((i * 22 + animT * 12) % 74));
+        const ry = 216 + (i % 2) * 8;
+        rect(ctx, rx, ry, 10, 2, '#e0f2fe');
+      }
+      // Gleaming glint on 阿橘's gold spoon
+      if (Math.sin(animT * 5) > 0.2) {
+        rect(ctx, 322, 202, 2, 6, '#ffffff');
+        rect(ctx, 320, 204, 6, 2, '#ffffff');
+      }
+    } else {
+      // Cool spring water shimmer & spout glint on the HD right-side stone spring trough
+      for (let i = 0; i < 5; i++) {
+        const rx = Math.round(472 + ((i * 19 + animT * 14) % 86));
+        const ry = 236 + (i % 2) * 6;
+        rect(ctx, rx, ry, 10, 2, '#e0f2fe');
+      }
+      const dropY = 214 + (Math.floor(animT * 24) % 24);
+      rect(ctx, 546, dropY, 2, 5, '#e0f2fe');
+      // Warm hanging cellar lantern halo pulses
+      const lAlpha = reducedMotion ? 0.14 : 0.1 + 0.06 * Math.sin(animT * 4.4);
+      for (const lx of [126, 320, 512]) {
+        drawPixelEllipse(ctx, lx, 112, 18, 16, `rgba(253, 224, 71, ${lAlpha.toFixed(2)})`);
+      }
     }
   } else if (roomId === 'ledger_loft') {
-    // Gentle candle flame flicker on desk
-    const flick = reducedMotion ? 0 : Math.round(Math.sin(animT * 12));
-    rect(ctx, 377, 162 + flick, 4, 6, '#fb923c');
-    rect(ctx, 378, 164 + flick, 2, 3, '#fef08a');
-  } else if (roomId === 'creek_pavilion') {
-    // Sparkling animated creek water ripples
-    for (let i = 0; i < 12; i++) {
-      const wx = Math.round((i * 58 + animT * 28) % HONEY_W);
-      const wy = 220 + (i % 3) * 8;
-      rect(ctx, wx, wy, 14, 2, i % 2 === 0 ? '#e0f2fe' : '#bae6fd');
-    }
-    // Gentle swirling waterwheel on far-left creek bank
-    const wheelX = 166;
-    const wheelY = 218;
-    const wAng = reducedMotion ? 0.2 : animT * 1.1;
-    ctx.save();
-    try {
-      ctx.translate(wheelX, wheelY);
-      ctx.rotate(wAng);
-      for (let i = 0; i < 6; i++) {
-        ctx.save();
-        try {
-          ctx.rotate((i * Math.PI) / 3);
-          rect(ctx, -2, -24, 4, 48, '#78350f');
-          rect(ctx, -5, -24, 10, 5, '#b45309');
-        } finally {
-          ctx.restore();
-        }
+    if (!drewHd) {
+      // Gentle candle flame flicker on procedural desk
+      const flick = reducedMotion ? 0 : Math.round(Math.sin(animT * 12));
+      rect(ctx, 377, 162 + flick, 4, 6, '#fb923c');
+      rect(ctx, 378, 164 + flick, 2, 3, '#fef08a');
+    } else {
+      // Sunlit golden dust motes floating through the HD round windmill window beams
+      for (let i = 0; i < 10; i++) {
+        const mx = Math.round(236 + ((i * 37 + animT * 9) % 168));
+        const my = Math.round(132 + ((i * 23) % 112) + Math.sin(animT * 1.9 + i) * 5);
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(254, 240, 138, 0.72)' : 'rgba(255, 251, 235, 0.58)';
+        ctx.fillRect(mx, my, 2, 2);
       }
-      drawPixelEllipse(ctx, 0, 0, 5, 5, '#fde047');
-    } finally {
-      ctx.restore();
+    }
+  } else if (roomId === 'creek_pavilion') {
+    if (!drewHd) {
+      // Sparkling animated creek water ripples
+      for (let i = 0; i < 12; i++) {
+        const wx = Math.round((i * 58 + animT * 28) % HONEY_W);
+        const wy = 220 + (i % 3) * 8;
+        rect(ctx, wx, wy, 14, 2, i % 2 === 0 ? '#e0f2fe' : '#bae6fd');
+      }
+      // Gentle swirling waterwheel on far-left creek bank (procedural fallback only)
+      const wheelX = 166;
+      const wheelY = 218;
+      const wAng = reducedMotion ? 0.2 : animT * 1.1;
+      ctx.save();
+      try {
+        ctx.translate(wheelX, wheelY);
+        ctx.rotate(wAng);
+        for (let i = 0; i < 6; i++) {
+          ctx.save();
+          try {
+            ctx.rotate((i * Math.PI) / 3);
+            rect(ctx, -2, -24, 4, 48, '#78350f');
+            rect(ctx, -5, -24, 10, 5, '#b45309');
+          } finally {
+            ctx.restore();
+          }
+        }
+        drawPixelEllipse(ctx, 0, 0, 5, 5, '#fde047');
+      } finally {
+        ctx.restore();
+      }
+    } else {
+      // Sparkling ripples on the HD right-side mountain creek & under the wooden bridge
+      for (let i = 0; i < 9; i++) {
+        const wx = Math.round(406 + ((i * 29 + animT * 22) % 212));
+        const wy = 218 + (i % 4) * 11;
+        rect(ctx, wx, wy, 12, 2, i % 2 === 0 ? '#e0f2fe' : '#bae6fd');
+      }
+      for (let i = 0; i < 7; i++) {
+        const bx = Math.round(118 + ((i * 74 + animT * 20) % 492));
+        const by = 336 + (i % 2) * 10;
+        rect(ctx, bx, by, 14, 2, 'rgba(224, 242, 254, 0.72)');
+      }
+      // Warm gentle paper-lantern shimmer under pavilion eaves
+      const lanAlpha = reducedMotion ? 0.14 : 0.1 + 0.06 * Math.sin(animT * 3.8);
+      for (const [lx, ly] of [
+        [40, 146],
+        [88, 162],
+        [262, 162],
+        [400, 146],
+      ] as const) {
+        drawPixelEllipse(ctx, lx, ly, 12, 14, `rgba(254, 240, 138, ${lanAlpha.toFixed(2)})`);
+      }
     }
     // Drifting sakura petals
     for (let i = 0; i < 10; i++) {
@@ -1291,6 +1375,10 @@ export function renderHoneyMillRoom(
   state: HoneyMillRenderState
 ): void {
   if (ctx.canvas.width <= 0 || ctx.canvas.height <= 0) return;
+  if (!honeyPreloaded) {
+    honeyPreloaded = true;
+    preloadHdScenes(Object.values(HONEY_HD_SCENE_IDS));
+  }
   const reducedMotion = isPixelcoreReducedMotion();
   const timeMs = Math.max(0, state.time * 1000);
 
@@ -1298,23 +1386,32 @@ export function renderHoneyMillRoom(
   try {
     ctx.imageSmoothingEnabled = false;
 
-    // 1. Static cached room backdrop (guarded against 0×0!)
-    const builderMap: Record<HoneyMillRoomId, (c: CanvasRenderingContext2D) => void> = {
-      windmill_plaza: buildWindmillPlazaBackdrop,
-      brew_house: buildBrewHouseBackdrop,
-      oak_cellar: buildOakCellarBackdrop,
-      ledger_loft: buildLedgerLoftBackdrop,
-      creek_pavilion: buildCreekPavilionBackdrop,
-    };
-    const backdrop = getOrBuildStaticBackdrop(state.roomId, builderMap[state.roomId]);
-    if (backdrop && backdrop.width > 0 && backdrop.height > 0) {
-      ctx.drawImage(backdrop, 0, 0, HONEY_W, HONEY_H);
-    } else {
-      builderMap[state.roomId](ctx);
+    // 1. HD 1280×720 pixel-art backdrop (falls back seamlessly to cached procedural art while loading)
+    const drewHd = drawHdInstanceBackdrop(
+      ctx,
+      HONEY_HD_SCENE_IDS[state.roomId],
+      HONEY_W,
+      HONEY_H
+    );
+
+    if (!drewHd) {
+      const builderMap: Record<HoneyMillRoomId, (c: CanvasRenderingContext2D) => void> = {
+        windmill_plaza: buildWindmillPlazaBackdrop,
+        brew_house: buildBrewHouseBackdrop,
+        oak_cellar: buildOakCellarBackdrop,
+        ledger_loft: buildLedgerLoftBackdrop,
+        creek_pavilion: buildCreekPavilionBackdrop,
+      };
+      const backdrop = getOrBuildStaticBackdrop(state.roomId, builderMap[state.roomId]);
+      if (backdrop && backdrop.width > 0 && backdrop.height > 0) {
+        ctx.drawImage(backdrop, 0, 0, HONEY_W, HONEY_H);
+      } else {
+        builderMap[state.roomId](ctx);
+      }
     }
 
-    // 2. Dynamic room props (windmill sails, vat steam, creek ripples, petals)
-    drawAnimatedRoomDetails(ctx, state.roomId, state.time, reducedMotion, state.brewSolved);
+    // 2. Dynamic room props (sunlit pollen/breeze ribbons, vat steam, creek ripples, petals)
+    drawAnimatedRoomDetails(ctx, state.roomId, state.time, reducedMotion, state.brewSolved, drewHd);
 
     // 3. Door exit wooden plaques on left/right stage edges
     for (const door of state.doors) {

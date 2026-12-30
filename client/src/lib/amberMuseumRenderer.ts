@@ -13,6 +13,7 @@
 import type { CharacterConfig } from './character';
 import { drawWorldCharacter, hash2d, px, rect } from './pixelRenderer';
 import { drawMysteryCastSprite, type MysteryCastSpriteId } from './mysteryCastSprites';
+import { drawHdInstanceBackdrop, preloadHdScenes, type HdSceneId } from './hdSceneBackdrop';
 import { isPixelcoreReducedMotion } from './pixelcoreLighting2D';
 import type { StoryEmoteId, StoryRenderActor } from './storyTheaterTypes';
 import type {
@@ -24,6 +25,16 @@ import type {
 export const MUSEUM_W = 640;
 export const MUSEUM_H = 360;
 export const MUSEUM_FLOOR_Y = 282;
+
+const AMBER_HD_SCENE_IDS: Record<MuseumRoomId, HdSceneId> = {
+  sub_platform: 'inst_amber_sub_platform',
+  crystal_foyer: 'inst_amber_crystal_foyer',
+  amber_gallery: 'inst_amber_amber_gallery',
+  echo_archive: 'inst_amber_echo_archive',
+  vault_zero: 'inst_amber_vault_zero',
+};
+
+let amberPreloaded = false;
 
 export interface MuseumHitRect {
   x: number;
@@ -1466,6 +1477,168 @@ function drawNameplates(ctx: CanvasRenderingContext2D, state: AmberMuseumRenderS
 }
 
 // ============================================================================
+// HD Backdrop Live State Cue Overlay (crisp mechanical & atmospheric cues)
+// ============================================================================
+
+function drawAmberHdLiveProps(
+  ctx: CanvasRenderingContext2D,
+  state: AmberMuseumRenderState,
+  reducedMotion: boolean
+): void {
+  const animT = reducedMotion ? 0 : state.time;
+
+  if (state.roomId === 'sub_platform') {
+    // Subtle blinking blast-gate indicator lamp (x=52, y=100)
+    const blink = reducedMotion ? 1 : Math.sin(state.time * 3.5) > 0 ? 1 : 0.32;
+    rect(ctx, 46, 97, 12, 6, '#450a0a');
+    rect(ctx, 48, 98, 8, 4, blink > 0.5 ? '#ef4444' : '#991b1b');
+    drawSteppedGlow(ctx, 52, 100, 18, 12, '239, 68, 68', 0.28 * blink, 2);
+    // Subtle cyan crystal glint near right-front spire
+    const glint = reducedMotion ? 0.22 : 0.16 + 0.1 * Math.sin(state.time * 2.6);
+    drawSteppedGlow(ctx, 522, 256, 28, 20, '56, 189, 248', glint, 2);
+    return;
+  }
+
+  if (state.roomId === 'crystal_foyer') {
+    // Subtle amethyst & cyan crystal shimmer motes + core resonance pulse
+    const pulse = reducedMotion ? 0.22 : 0.15 + 0.1 * Math.sin(state.time * 2.4);
+    drawSteppedGlow(ctx, 312, 184, 48, 42, '168, 85, 247', pulse, 3);
+    drawSteppedGlow(ctx, 120, 206, 36, 40, '139, 92, 246', pulse * 0.85, 2);
+    drawSteppedGlow(ctx, 510, 208, 36, 40, '34, 211, 238', pulse * 0.85, 2);
+
+    const anchors = [118, 312, 510];
+    for (let i = 0; i < 9; i++) {
+      const anchorX = anchors[i % anchors.length]!;
+      const driftY = ((i * 23 + animT * 14) % 92);
+      const mx = Math.round(anchorX + Math.sin(animT * 1.6 + i * 1.9) * 24);
+      const my = Math.round(248 - driftY);
+      const alpha = reducedMotion ? 0.65 : 0.4 + 0.45 * Math.sin(state.time * 3.2 + i);
+      ctx.fillStyle =
+        i % 3 === 0
+          ? `rgba(216, 180, 254, ${alpha.toFixed(2)})`
+          : `rgba(125, 211, 252, ${alpha.toFixed(2)})`;
+      ctx.fillRect(mx, my, 2, 2);
+    }
+    return;
+  }
+
+  if (state.roomId === 'amber_gallery') {
+    // Live '已封存' seal badge markers on counterfeit vitrines (A-04 & A-07)
+    if (state.auditSolved) {
+      for (const vxCenter of [222, 472]) {
+        const bx = vxCenter - 23;
+        const by = 148;
+        rect(ctx, bx, by, 46, 12, 'rgba(2, 132, 199, 0.92)');
+        drawPixelFrame(ctx, bx, by, 46, 12, 1, '#bae6fd');
+        ctx.save();
+        try {
+          ctx.fillStyle = '#f0f9ff';
+          ctx.font = 'bold 8px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('已封存', vxCenter, by + 9);
+        } finally {
+          ctx.restore();
+        }
+        drawSteppedGlow(ctx, vxCenter, by + 6, 28, 16, '56, 189, 248', 0.22, 2);
+      }
+    } else {
+      // Subtle crimson mimic A-07 heartbeat pulse (x=472, y=156)
+      const beat = reducedMotion
+        ? 0.22
+        : 0.12 + 0.18 * Math.pow(Math.max(0, Math.sin(state.time * 3.4)), 4);
+      drawSteppedGlow(ctx, 472, 156, 34, 42, '239, 68, 68', beat, 3);
+      rect(ctx, 478, 128, 2, 18, 'rgba(252, 165, 165, 0.72)');
+      rect(ctx, 474, 146, 6, 2, 'rgba(252, 165, 165, 0.72)');
+    }
+    // Subtle violet UV lamp shimmer on audit desk
+    drawSteppedGlow(ctx, 356, 212, 22, 14, '168, 85, 247', 0.22, 2);
+    return;
+  }
+
+  if (state.roomId === 'echo_archive') {
+    // Subtle live dual-sine emerald/cyan oscilloscope wave shimmer (x=206..290, y=205)
+    const phase = reducedMotion ? 0 : state.time * 3.4;
+    rect(ctx, 204, 186, 88, 38, 'rgba(4, 18, 28, 0.68)');
+    drawPixelFrame(ctx, 204, 186, 88, 38, 1, state.sonarSolved ? '#34d399' : '#0ea5e9');
+    for (let i = 0; i < 82; i += 2) {
+      const wyTarget = Math.round(205 + Math.sin(i * 0.19 + phase) * 10);
+      rect(ctx, 207 + i, wyTarget, 2, 2, '#fbbf24');
+      const wyProbe = state.sonarSolved
+        ? wyTarget
+        : Math.round(205 + Math.sin(i * 0.11 + phase * 0.7 + 1.4) * 10);
+      rect(ctx, 207 + i, wyProbe, 2, 2, state.sonarSolved ? '#34d399' : '#38bdf8');
+    }
+    drawSteppedGlow(
+      ctx,
+      248,
+      205,
+      54,
+      28,
+      state.sonarSolved ? '52, 211, 153' : '56, 189, 248',
+      0.22,
+      3
+    );
+
+    // Subtle expanding acoustic ripple over drainage grate trap (x=494, y=257)
+    const ripple = reducedMotion ? 0.5 : (state.time * 0.7) % 1;
+    const rAlpha = (1 - ripple) * 0.36;
+    drawPixelFrame(
+      ctx,
+      494 - Math.round(14 + ripple * 22),
+      257 - Math.round(6 + ripple * 9),
+      Math.round(28 + ripple * 44),
+      Math.round(12 + ripple * 18),
+      1,
+      `rgba(168, 85, 247, ${rAlpha.toFixed(2)})`
+    );
+    return;
+  }
+
+  if (state.roomId === 'vault_zero') {
+    const p = Math.max(0, Math.min(1, state.purifyProgress));
+    const pulse = reducedMotion ? 0.92 : 0.8 + 0.2 * Math.sin(state.time * 3.1);
+
+    // Golden mother-amber heartbeat aura & purification radiance
+    drawSteppedGlow(
+      ctx,
+      320,
+      172,
+      82 + p * 48,
+      78 + p * 36,
+      '251, 191, 36',
+      (0.24 + p * 0.26) * pulse,
+      4
+    );
+
+    // Flanking pylon harmonic pulse
+    for (const pxPos of [178, 462]) {
+      drawSteppedGlow(
+        ctx,
+        pxPos,
+        180,
+        24,
+        54,
+        p > 0.35 ? '251, 191, 36' : '56, 189, 248',
+        0.18 * pulse,
+        2
+      );
+    }
+
+    // Floating golden amber dust motes rising around the monolith
+    for (let i = 0; i < 8; i++) {
+      const mx = Math.round(268 + hash2d(i * 17, 5) * 104 + Math.sin(animT * 1.5 + i) * 6);
+      const my = Math.round(236 - ((i * 21 + animT * (14 + p * 16)) % 136));
+      rect(ctx, mx, my, 2, 2, p > 0.4 ? '#fef9c3' : '#fde047');
+    }
+
+    if (p > 0.02) {
+      ctx.fillStyle = `rgba(254, 243, 199, ${(p * 0.18).toFixed(3)})`;
+      ctx.fillRect(0, 0, MUSEUM_W, MUSEUM_H);
+    }
+  }
+}
+
+// ============================================================================
 // Main Room Render Entrypoint
 // ============================================================================
 
@@ -1474,6 +1647,10 @@ export function renderAmberMuseumRoom(
   state: AmberMuseumRenderState
 ): void {
   if (ctx.canvas.width <= 0 || ctx.canvas.height <= 0) return;
+  if (!amberPreloaded) {
+    amberPreloaded = true;
+    preloadHdScenes(Object.values(AMBER_HD_SCENE_IDS));
+  }
   const reducedMotion = isPixelcoreReducedMotion();
   const timeMs = Math.round(state.time * 1000);
 
@@ -1487,23 +1664,31 @@ export function renderAmberMuseumRoom(
       ctx.scale(scaleX, scaleY);
     }
 
-    // 1. Paint current room environment
-    switch (state.roomId) {
-      case 'sub_platform':
-        drawSubPlatformRoom(ctx, state.time, reducedMotion);
-        break;
-      case 'crystal_foyer':
-        drawCrystalFoyerRoom(ctx, state.time, reducedMotion);
-        break;
-      case 'amber_gallery':
-        drawAmberGalleryRoom(ctx, state.time, state.auditSolved, reducedMotion);
-        break;
-      case 'echo_archive':
-        drawEchoArchiveRoom(ctx, state.time, state.sonarSolved, reducedMotion);
-        break;
-      case 'vault_zero':
-        drawVaultZeroRoom(ctx, state.time, state.purifyProgress, reducedMotion);
-        break;
+    // 1. Paint current room environment (HD 1280×720 backdrop + live state cues, procedural fallback while loading)
+    const drewHd = drawHdInstanceBackdrop(ctx, AMBER_HD_SCENE_IDS[state.roomId], MUSEUM_W, MUSEUM_H, {
+      darkenAlpha: 0.14,
+      dawnProgress: state.roomId === 'vault_zero' ? state.purifyProgress : 0,
+    });
+    if (drewHd) {
+      drawAmberHdLiveProps(ctx, state, reducedMotion);
+    } else {
+      switch (state.roomId) {
+        case 'sub_platform':
+          drawSubPlatformRoom(ctx, state.time, reducedMotion);
+          break;
+        case 'crystal_foyer':
+          drawCrystalFoyerRoom(ctx, state.time, reducedMotion);
+          break;
+        case 'amber_gallery':
+          drawAmberGalleryRoom(ctx, state.time, state.auditSolved, reducedMotion);
+          break;
+        case 'echo_archive':
+          drawEchoArchiveRoom(ctx, state.time, state.sonarSolved, reducedMotion);
+          break;
+        case 'vault_zero':
+          drawVaultZeroRoom(ctx, state.time, state.purifyProgress, reducedMotion);
+          break;
+      }
     }
 
     // 2. Left/Right Door Portals

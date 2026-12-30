@@ -67,7 +67,8 @@ export type AuroraHotspotId =
   | 'iceBench'
   | 'frozenLake'
   | 'auroraBell'
-  | 'snowstormManor';
+  | 'snowstormManor'
+  | 'cloudObservatory';
 
 export interface AuroraHotspotDef {
   readonly id: AuroraHotspotId;
@@ -199,6 +200,22 @@ export const AURORA_HOTSPOTS: readonly AuroraHotspotDef[] = [
     tagX: 568,
     tagY: 88,
   },
+  {
+    id: 'cloudObservatory',
+    emoji: '✦',
+    label: '云钟天文馆',
+    shortLabel: '云钟天文馆 · 缆车站',
+    subLabel: '搭乘星轨缆车登上云端天文馆',
+    accent: '#38bdf8',
+    x: 528,
+    y: 284,
+    w: 52,
+    h: 52,
+    walkX: 536,
+    walkY: 336,
+    tagX: 554,
+    tagY: 272,
+  },
 ];
 
 export const AURORA_COLLISION: ZoneCollisionMap = {
@@ -228,6 +245,8 @@ export const AURORA_COLLISION: ZoneCollisionMap = {
     { x: 500, y: 254, w: 124, h: 7 },
     // Street Lamp #4 (manor west approach)
     { x: 528, y: 256, w: 10, h: 9 },
+    // Cloud Observatory Starlight Cable-Car Station plinth (East Starlight Ridge)
+    { x: 534, y: 318, w: 40, h: 16 },
   ],
   walkableOverrides: [],
 };
@@ -3717,6 +3736,216 @@ export function drawAuroraSnowman(
   endHiRes(ctx);
 }
 
+/**
+ * Ornate Brass-and-Oak Celestial Cable-Car Gate Archway (`cloud_observatory` physical entry).
+ * Drawn in native 1280×720 hi-res integer pixels (strictly ZERO shadowBlur, ZERO strokeRect).
+ */
+export function drawAuroraCloudCableStation(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  fxSec: number,
+  skyMode: SkyMode,
+  hovered: boolean,
+  cleared: boolean
+): void {
+  beginHiRes(ctx);
+  try {
+    const cx = Math.round(x * 2);
+    const by = Math.round(y * 2);
+    const isDay = skyMode === 'day';
+    const glowScale = isDay ? 0.45 : skyMode === 'sunset' ? 0.85 : 1.0;
+    const outline = hovered ? (cleared ? '#fef08a' : '#67e8f9') : '#1c1917';
+    const starCol = cleared ? '#fde047' : '#38bdf8';
+    const starCore = cleared ? '#fffbeb' : '#e0f2fe';
+
+    // 1. Ascending cyan/gold starlight sky-cable lines climbing into the upper-right clouds
+    const cableEndX = cx + 196;
+    const cableEndY = by - 360;
+    drawPixelLine(ctx, cx - 10, by - 92, cableEndX - 16, cableEndY, '#1e293b', 3);
+    drawPixelLine(ctx, cx - 10, by - 93, cableEndX - 16, cableEndY - 1, '#94a3b8', 1);
+    drawPixelLine(ctx, cx + 10, by - 92, cableEndX + 4, cableEndY, '#334155', 2);
+    drawPixelLine(ctx, cx + 10, by - 93, cableEndX + 4, cableEndY - 1, '#d97706', 1);
+
+    // Animated starlight energy pulses gliding upward along the sky-cable
+    for (let i = 0; i < 4; i++) {
+      const p = ((fxSec * (cleared ? 0.28 : 0.16) + i * 0.25) % 1 + 1) % 1;
+      const sx = Math.round(cx + 10 + (cableEndX + 4 - (cx + 10)) * p);
+      const sy = Math.round(by - 92 + (cableEndY - (by - 92)) * p);
+      rect(ctx, sx - 2, sy - 2, 4, 4, starCol);
+      rect(ctx, sx - 1, sy - 1, 2, 2, starCore);
+    }
+
+    // 2. Ground snow contact shadow & beveled frost-stone plinth
+    ctx.save();
+    ctx.globalAlpha = 0.3;
+    fillPixelEllipse(ctx, cx, by + 3, 46, 8, '#0c223e');
+    ctx.restore();
+
+    drawBevelPanel(ctx, cx - 42, by - 11, 84, 13, '#475569', outline, 2);
+    rect(ctx, cx - 38, by - 8, 76, 3, '#64748b');
+    // Mortar brick seams & front stone landing step
+    rect(ctx, cx - 18, by - 9, 2, 9, '#334155');
+    rect(ctx, cx + 16, by - 9, 2, 9, '#334155');
+    drawBevelPanel(ctx, cx - 22, by - 5, 44, 7, '#64748b', '#1e293b', 1);
+    rect(ctx, cx - 20, by - 4, 40, 2, '#94a3b8');
+
+    // 3. Recessed twilight archway interior & ascending starlight mist
+    rect(ctx, cx - 24, by - 72, 48, 63, '#0b1528');
+    rect(ctx, cx - 20, by - 68, 40, 58, cleared ? '#172554' : '#0c1c36');
+    // Subtle arched inner celestial starfield & brass platform rail inside gate
+    const mistAlpha = (0.28 + Math.sin(fxSec * 2.4) * 0.08) * glowScale;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    drawAuroraSteppedHalo(
+      ctx,
+      cx,
+      by - 38,
+      20,
+      28,
+      cleared ? '#f59e0b' : '#0284c7',
+      starCol,
+      starCore,
+      mistAlpha + (hovered ? 0.22 : 0)
+    );
+    ctx.restore();
+    // Twinkling starlight motes floating inside the cable portal
+    for (let m = 0; m < 5; m++) {
+      const mp = ((fxSec * 0.42 + m * 0.21) % 1 + 1) % 1;
+      const mx = Math.round(cx - 14 + ((m * 13) % 28));
+      const my = Math.round(by - 14 - mp * 48);
+      rect(ctx, mx, my, 2, 2, m % 2 === 0 ? starCore : starCol);
+    }
+    // Inner brass turnstile bar
+    rect(ctx, cx - 20, by - 22, 12, 3, '#b45309');
+    rect(ctx, cx - 20, by - 22, 12, 1, '#fde047');
+    rect(ctx, cx + 8, by - 22, 12, 3, '#b45309');
+    rect(ctx, cx + 8, by - 22, 12, 1, '#fde047');
+
+    // 4. Twin ornate oak-and-brass archway pillars
+    for (const px0 of [cx - 36, cx + 22]) {
+      drawBevelPanel(ctx, px0, by - 76, 14, 67, '#6b3a19', outline, 2);
+      // Oak grain streaks
+      rect(ctx, px0 + 4, by - 70, 2, 54, '#4a2610');
+      rect(ctx, px0 + 9, by - 66, 1, 48, '#8f4f22');
+      // Hammered brass base collar, mid band & capital trim
+      drawBevelPanel(ctx, px0 - 2, by - 18, 18, 8, '#b45309', '#291508', 1);
+      rect(ctx, px0, by - 17, 14, 2, '#fde047');
+      drawBevelPanel(ctx, px0 - 1, by - 46, 16, 6, '#b45309', '#291508', 1);
+      rect(ctx, px0 + 1, by - 45, 12, 2, '#facc15');
+      drawBevelPanel(ctx, px0 - 2, by - 76, 18, 7, '#d97706', '#291508', 1);
+      rect(ctx, px0, by - 75, 14, 2, '#fef08a');
+    }
+
+    // 5. Overhead brass pulley sheaves & snow-dusted celestial gable pediment
+    for (const sx of [cx - 10, cx + 10]) {
+      fillPixelEllipse(ctx, sx, by - 92, 6, 6, '#451a03');
+      fillPixelEllipse(ctx, sx, by - 92, 4, 4, '#d97706');
+      rect(ctx, sx - 1, by - 93, 2, 2, '#fef08a');
+    }
+
+    // Pediment cedar cornice & stepped triangular gable roof
+    drawBevelPanel(ctx, cx - 42, by - 82, 84, 11, '#7c431c', outline, 2);
+    rect(ctx, cx - 38, by - 79, 76, 2, '#f59e0b');
+    rect(ctx, cx - 36, by - 75, 72, 2, '#fef08a');
+
+    // Stepped dark-slate & cedar gable roof rising behind the brass crest
+    for (let step = 0; step < 6; step++) {
+      const rw = 82 - step * 11;
+      const ry = by - 85 - step * 3;
+      rect(ctx, cx - Math.round(rw / 2), ry, rw, 4, '#1e293b');
+      rect(ctx, cx - Math.round(rw / 2) + 2, ry + 1, Math.max(2, rw - 4), 2, '#334155');
+    }
+
+    // Fluffy 3-tone snow cap blanketing the gable eaves + hanging frost icicles
+    fillPixelEllipse(ctx, cx - 24, by - 86, 18, 4, '#c8dff5');
+    fillPixelEllipse(ctx, cx - 25, by - 87, 15, 3, '#ffffff');
+    fillPixelEllipse(ctx, cx + 24, by - 86, 18, 4, '#c8dff5');
+    fillPixelEllipse(ctx, cx + 23, by - 87, 15, 3, '#ffffff');
+    fillPixelEllipse(ctx, cx, by - 99, 14, 4, '#dbeafe');
+    fillPixelEllipse(ctx, cx, by - 100, 10, 2, '#ffffff');
+    // Tiny crystal icicles on the left & right roof eaves
+    for (const ix of [cx - 38, cx - 30, cx + 28, cx + 36]) {
+      rect(ctx, ix, by - 71, 2, 5, '#bae6fd');
+      px(ctx, ix, by - 66, '#ffffff');
+    }
+
+    // 6. Spinning brass clockwork crest centered on the pediment
+    const gearCx = cx;
+    const gearCy = by - 84;
+    const gearAngle = fxSec * (cleared ? 1.8 : 0.45);
+    fillPixelEllipse(ctx, gearCx, gearCy, 11, 11, '#291508');
+    // 8 rotating brass gear teeth snapped to integer pixels
+    for (let tIdx = 0; tIdx < 8; tIdx++) {
+      const a = gearAngle + (tIdx * Math.PI) / 4;
+      const tx = Math.round(gearCx + Math.cos(a) * 10);
+      const ty = Math.round(gearCy + Math.sin(a) * 10);
+      rect(ctx, tx - 2, ty - 2, 4, 4, '#f59e0b');
+      px(ctx, tx - 1, ty - 1, '#fef08a');
+    }
+    fillPixelEllipse(ctx, gearCx, gearCy, 8, 8, '#d97706');
+    fillPixelEllipse(ctx, gearCx, gearCy, 6, 6, '#1e293b');
+    // Clockwork hands & luminous celestial crystal core
+    const handX = Math.round(gearCx + Math.cos(gearAngle * 1.5) * 4);
+    const handY = Math.round(gearCy + Math.sin(gearAngle * 1.5) * 4);
+    drawPixelLine(ctx, gearCx, gearCy, handX, handY, '#fef08a', 2);
+    rect(ctx, gearCx - 2, gearCy - 2, 4, 4, starCol);
+    rect(ctx, gearCx - 1, gearCy - 1, 2, 2, starCore);
+
+    // 7. Warm glowing wrought-iron hanging lantern on the west pillar bracket
+    const lanX = cx - 44;
+    const lanY = by - 56;
+    const lanSway = Math.round(Math.sin(fxSec * 2.2) * 1.2);
+    rect(ctx, cx - 46, by - 64, 12, 3, '#1e293b');
+    rect(ctx, lanX - 1, by - 62, 2, 5, '#475569');
+    // Lantern brass hood & amber glass core
+    rect(ctx, lanX - 4 + lanSway, lanY - 1, 8, 3, '#291508');
+    rect(ctx, lanX - 3 + lanSway, lanY, 6, 2, '#d97706');
+    rect(ctx, lanX - 4 + lanSway, lanY + 2, 8, 9, '#291508');
+    rect(ctx, lanX - 3 + lanSway, lanY + 3, 6, 7, '#f59e0b');
+    rect(ctx, lanX - 2 + lanSway, lanY + 4, 4, 5, '#fef08a');
+    rect(ctx, lanX - 1 + lanSway, lanY + 5, 2, 3, '#ffffff');
+    rect(ctx, lanX - 3 + lanSway, lanY + 11, 6, 2, '#451a03');
+
+    // Stepped-pixel warm lantern glow + hover starlight halo (strictly zero shadowBlur)
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    drawAuroraSteppedHalo(
+      ctx,
+      lanX + lanSway,
+      lanY + 6,
+      18,
+      16,
+      '#f97316',
+      '#fbbf24',
+      '#fef9c3',
+      (0.55 + Math.sin(fxSec * 4.5) * 0.08) * glowScale
+    );
+    if (hovered) {
+      drawAuroraSteppedHalo(
+        ctx,
+        cx,
+        by - 52,
+        48,
+        56,
+        cleared ? '#f59e0b' : '#0284c7',
+        starCol,
+        starCore,
+        0.44
+      );
+    }
+    ctx.restore();
+
+    // Snowdrifts tucked neatly around the left & right plinth bases
+    fillPixelEllipse(ctx, cx - 36, by + 1, 12, 4, '#dbeafe');
+    fillPixelEllipse(ctx, cx - 37, by, 9, 2, '#ffffff');
+    fillPixelEllipse(ctx, cx + 36, by + 1, 11, 4, '#dbeafe');
+    fillPixelEllipse(ctx, cx + 35, by, 8, 2, '#ffffff');
+  } finally {
+    endHiRes(ctx);
+  }
+}
+
 // ============================================================================
 // 10. Layered Stepped-Pixel Aurora Curtains, Multi-Depth Snowfall & Hearth Glows
 //     (Strictly ZERO shadowBlur, pure integer-pixel snapping, ZERO per-frame allocations)
@@ -4347,6 +4576,8 @@ export function renderAuroraLightingPass(
       { x: 196, y: 299, radius: 36, rgb: '255, 206, 118', intensity: 0.22 * poolScale, aspect: 0.62, flicker: 0.05, seed: 411 },
       { x: 442, y: 254, radius: 36, rgb: '255, 206, 118', intensity: 0.22 * poolScale, aspect: 0.62, flicker: 0.05, seed: 412 },
       { x: 533, y: 253, radius: 36, rgb: '255, 206, 118', intensity: 0.22 * poolScale, aspect: 0.62, flicker: 0.05, seed: 413 },
+      // East Starlight Ridge: Cloud Observatory Starlight Cable-Car Station lantern & archway spill
+      { x: 554, y: 312, radius: 44, rgb: '125, 211, 252', intensity: 0.24 * poolScale, aspect: 0.72, flicker: 0.05, seed: 416 },
     ],
     speculars: [
       // Starlight frozen ice-rink specular shimmer reflecting aurora & sky
