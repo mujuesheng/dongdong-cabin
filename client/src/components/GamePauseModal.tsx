@@ -463,6 +463,7 @@ export function GamePauseModal({
           target.isContentEditable);
 
       if (e.key === 'Escape') {
+        if (e.altKey || e.ctrlKey || e.metaKey) return;
         if (e.repeat) return;
         if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (inInput && target) {

@@ -3284,29 +3284,32 @@ export function drawSawblade(
     const ey = Math.round(saw.endY ?? saw.y);
 
     ctx.save();
-    ctx.strokeStyle = '#0f172a';
-    ctx.lineWidth = 6;
-    ctx.beginPath();
-    ctx.moveTo(sx, sy);
-    ctx.lineTo(ex, ey);
-    ctx.stroke();
+    try {
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(ex, ey);
+      ctx.stroke();
 
-    ctx.strokeStyle = '#475569';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(sx, sy);
-    ctx.lineTo(ex, ey);
-    ctx.stroke();
+      ctx.strokeStyle = '#475569';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(ex, ey);
+      ctx.stroke();
 
-    const pulse = 0.4 + 0.35 * Math.sin(now * 0.008 + (saw.phase ?? 0));
-    ctx.strokeStyle = `rgba(226, 232, 240, ${pulse.toFixed(2)})`;
-    ctx.lineWidth = 1;
-    ctx.setLineDash(DASH_4_6);
-    ctx.beginPath();
-    ctx.moveTo(sx, sy);
-    ctx.lineTo(ex, ey);
-    ctx.stroke();
-    ctx.restore();
+      const pulse = 0.4 + 0.35 * Math.sin(now * 0.008 + (saw.phase ?? 0));
+      ctx.strokeStyle = `rgba(226, 232, 240, ${pulse.toFixed(2)})`;
+      ctx.lineWidth = 1;
+      ctx.setLineDash(DASH_4_6);
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(ex, ey);
+      ctx.stroke();
+    } finally {
+      ctx.restore();
+    }
 
     bevelRect(ctx, sx - 5, sy - 5, 10, 10, '#64748b', '#0f172a');
     rect(ctx, sx - 1, sy - 1, 2, 2, '#e2e8f0');
@@ -3322,65 +3325,70 @@ export function drawSawblade(
   const teethCount = 12;
 
   ctx.save();
-  ctx.translate(cx, cy);
+  try {
+    ctx.translate(cx, cy);
 
-  ctx.fillStyle = 'rgba(226, 232, 240, 0.14)';
-  ctx.beginPath();
-  ctx.arc(0, 0, r + 3, 0, Math.PI * 2);
-  ctx.fill();
+    ctx.fillStyle = 'rgba(226, 232, 240, 0.14)';
+    ctx.beginPath();
+    ctx.arc(0, 0, r + 3, 0, Math.PI * 2);
+    ctx.fill();
 
-  ctx.save();
-  ctx.rotate(spin);
-  ctx.beginPath();
-  for (let i = 0; i < teethCount; i++) {
-    const a0 = (i / teethCount) * Math.PI * 2;
-    const aTip = ((i + 0.34) / teethCount) * Math.PI * 2;
-    const aBase = ((i + 0.72) / teethCount) * Math.PI * 2;
-    const innerR = r * 0.74;
-    if (i === 0) {
-      ctx.moveTo(Math.cos(a0) * innerR, Math.sin(a0) * innerR);
-    } else {
-      ctx.lineTo(Math.cos(a0) * innerR, Math.sin(a0) * innerR);
+    ctx.save();
+    try {
+      ctx.rotate(spin);
+      ctx.beginPath();
+      for (let i = 0; i < teethCount; i++) {
+        const a0 = (i / teethCount) * Math.PI * 2;
+        const aTip = ((i + 0.34) / teethCount) * Math.PI * 2;
+        const aBase = ((i + 0.72) / teethCount) * Math.PI * 2;
+        const innerR = r * 0.74;
+        if (i === 0) {
+          ctx.moveTo(Math.cos(a0) * innerR, Math.sin(a0) * innerR);
+        } else {
+          ctx.lineTo(Math.cos(a0) * innerR, Math.sin(a0) * innerR);
+        }
+        ctx.lineTo(Math.cos(aTip) * (r + 1.5), Math.sin(aTip) * (r + 1.5));
+        ctx.lineTo(Math.cos(aBase) * innerR, Math.sin(aBase) * innerR);
+      }
+      ctx.closePath();
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fill();
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.72, 0, Math.PI * 2);
+      ctx.fillStyle = '#94a3b8';
+      ctx.fill();
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = '#1e293b';
+      for (let i = 0; i < 4; i++) {
+        const a = (i * Math.PI) / 2;
+        const sx = Math.round(Math.cos(a) * (r * 0.44));
+        const sy = Math.round(Math.sin(a) * (r * 0.44));
+        ctx.fillRect(sx - 2, sy - 2, 4, 4);
+      }
+    } finally {
+      ctx.restore();
     }
-    ctx.lineTo(Math.cos(aTip) * (r + 1.5), Math.sin(aTip) * (r + 1.5));
-    ctx.lineTo(Math.cos(aBase) * innerR, Math.sin(aBase) * innerR);
+
+    ctx.beginPath();
+    ctx.arc(0, 0, Math.max(4, r * 0.28), 0, Math.PI * 2);
+    ctx.fillStyle = '#1e293b';
+    ctx.fill();
+    ctx.strokeStyle = '#f8fafc';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    rect(ctx, -2, -2, 4, 4, '#f8fafc');
+    rect(ctx, -Math.round(r * 0.45), -Math.round(r * 0.45), 3, 2, '#ffffff');
+  } finally {
+    ctx.restore();
   }
-  ctx.closePath();
-  ctx.fillStyle = '#e2e8f0';
-  ctx.fill();
-  ctx.strokeStyle = '#0f172a';
-  ctx.lineWidth = 1.6;
-  ctx.stroke();
-
-  ctx.beginPath();
-  ctx.arc(0, 0, r * 0.72, 0, Math.PI * 2);
-  ctx.fillStyle = '#94a3b8';
-  ctx.fill();
-  ctx.strokeStyle = '#1e293b';
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
-
-  ctx.fillStyle = '#1e293b';
-  for (let i = 0; i < 4; i++) {
-    const a = (i * Math.PI) / 2;
-    const sx = Math.round(Math.cos(a) * (r * 0.44));
-    const sy = Math.round(Math.sin(a) * (r * 0.44));
-    ctx.fillRect(sx - 2, sy - 2, 4, 4);
-  }
-  ctx.restore();
-
-  ctx.beginPath();
-  ctx.arc(0, 0, Math.max(4, r * 0.28), 0, Math.PI * 2);
-  ctx.fillStyle = '#1e293b';
-  ctx.fill();
-  ctx.strokeStyle = '#f8fafc';
-  ctx.lineWidth = 1;
-  ctx.stroke();
-
-  rect(ctx, -2, -2, 4, 4, '#f8fafc');
-  rect(ctx, -Math.round(r * 0.45), -Math.round(r * 0.45), 3, 2, '#ffffff');
-
-  ctx.restore();
 }
 
 export interface ChestPalette {
@@ -3495,9 +3503,10 @@ export function drawTreasureChest(
   const top = cy - h;
 
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
+  try {
+    ctx.imageSmoothingEnabled = false;
 
-  // Ground contact shadow
+    // Ground contact shadow
   ctx.fillStyle = 'rgba(10, 8, 18, 0.50)';
   ctx.fillRect(left - 2, cy - 2, w + 4, 4);
 
@@ -3698,8 +3707,9 @@ export function drawTreasureChest(
       rect(ctx, cx - 2, badgeY, 4, 1, '#ffffff');
     }
   }
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 
   if (nearPlayer && !opened) {
     drawInteractPill(ctx, cx, top - 6, interactLabel || chest.label, pal.pillBorder, pal.pillText, now);
@@ -3737,15 +3747,18 @@ export function drawParkourCheckpoint(
     const flicker = Math.sin(now * 0.014 + cx) * 1.5;
 
     ctx.save();
-    ctx.fillStyle = 'rgba(56, 189, 248, 0.24)';
-    ctx.beginPath();
-    ctx.arc(cx, cy - 36, 22 + flicker, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(254, 240, 138, 0.28)';
-    ctx.beginPath();
-    ctx.arc(cx, cy - 36, 12 + flicker * 0.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+    try {
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.24)';
+      ctx.beginPath();
+      ctx.arc(cx, cy - 36, 22 + flicker, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(254, 240, 138, 0.28)';
+      ctx.beginPath();
+      ctx.arc(cx, cy - 36, 12 + flicker * 0.5, 0, Math.PI * 2);
+      ctx.fill();
+    } finally {
+      ctx.restore();
+    }
 
     rect(ctx, cx - 4, cy - 40, 8, 9, '#38bdf8');
     rect(ctx, cx - 3, cy - 39, 6, 7, '#fde047');
@@ -4335,32 +4348,38 @@ export function drawWeaponPedestal(
     const colW = 24 + Math.round(Math.sin(now * 0.008) * 2);
     const colH = 66;
     ctx.save();
-    const grad = getCachedRoguelikeGrad(ctx, `ped:${rarityHex}`, () => {
-      const g = ctx.createLinearGradient(0, 0, 0, -colH);
-      g.addColorStop(0, rarityHex);
-      g.addColorStop(1, 'rgba(255, 255, 255, 0)');
-      return g;
-    });
-    ctx.save();
-    ctx.translate(cx, cy - 20);
-    ctx.globalAlpha = 0.24 * pulse;
-    ctx.fillStyle = grad;
-    ctx.fillRect(Math.round(-colW / 2), -colH, colW, colH);
-    ctx.restore();
+    try {
+      const grad = getCachedRoguelikeGrad(ctx, `ped:${rarityHex}`, () => {
+        const g = ctx.createLinearGradient(0, 0, 0, -colH);
+        g.addColorStop(0, rarityHex);
+        g.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        return g;
+      });
+      ctx.save();
+      try {
+        ctx.translate(cx, cy - 20);
+        ctx.globalAlpha = 0.24 * pulse;
+        ctx.fillStyle = grad;
+        ctx.fillRect(Math.round(-colW / 2), -colH, colW, colH);
+      } finally {
+        ctx.restore();
+      }
 
-    // Brighter inner light core beam
-    ctx.globalAlpha = 0.34 * pulse;
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(cx - 4, cy - 20 - Math.round(colH * 0.72), 8, Math.round(colH * 0.72));
+      // Brighter inner light core beam
+      ctx.globalAlpha = 0.34 * pulse;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(cx - 4, cy - 20 - Math.round(colH * 0.72), 8, Math.round(colH * 0.72));
 
-    // Pulsing rarity aura ring above the pedestal altar
-    ctx.globalAlpha = 0.55 * pulse;
-    ctx.strokeStyle = rarityHex;
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.ellipse(cx, cy - 34, 15 + pulse * 3, 5 + pulse, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
+      // Pulsing rarity aura ring above the pedestal altar
+      ctx.globalAlpha = 0.55 * pulse;
+      ctx.strokeStyle = rarityHex;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy - 34, 15 + pulse * 3, 5 + pulse, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    } finally {
+      ctx.restore();
+    }
 
     // Rising sparkling light motes
     for (let i = 0; i < 4; i++) {
@@ -4433,16 +4452,19 @@ export function drawFloorPortal(
   if (unlocked) {
     const pulse = 0.72 + 0.28 * Math.sin(now * 0.0055);
     ctx.save();
-    ctx.fillStyle = isFinal ? 'rgba(250, 204, 21, 0.26)' : 'rgba(56, 189, 248, 0.25)';
-    ctx.globalAlpha = pulse;
-    ctx.beginPath();
-    ctx.arc(cx, cy - 30, 36, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = isFinal ? 'rgba(244, 114, 182, 0.22)' : 'rgba(168, 85, 247, 0.22)';
-    ctx.beginPath();
-    ctx.arc(cx, cy - 30, 24, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+    try {
+      ctx.fillStyle = isFinal ? 'rgba(250, 204, 21, 0.26)' : 'rgba(56, 189, 248, 0.25)';
+      ctx.globalAlpha = pulse;
+      ctx.beginPath();
+      ctx.arc(cx, cy - 30, 36, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = isFinal ? 'rgba(244, 114, 182, 0.22)' : 'rgba(168, 85, 247, 0.22)';
+      ctx.beginPath();
+      ctx.arc(cx, cy - 30, 24, 0, Math.PI * 2);
+      ctx.fill();
+    } finally {
+      ctx.restore();
+    }
   }
 
   // Stepped ancient portal dais
@@ -4460,36 +4482,39 @@ export function drawFloorPortal(
     const coreCol = isFinal ? '#fef08a' : '#7dd3fc';
 
     ctx.save();
-    ctx.translate(cx, cy - 31);
+    try {
+      ctx.translate(cx, cy - 31);
 
-    ctx.fillStyle = outerCol;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 14, 19, 0, 0, Math.PI * 2);
-    ctx.fill();
+      ctx.fillStyle = outerCol;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 14, 19, 0, 0, Math.PI * 2);
+      ctx.fill();
 
-    ctx.fillStyle = midCol;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 10, 14, 0, 0, Math.PI * 2);
-    ctx.fill();
+      ctx.fillStyle = midCol;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 10, 14, 0, 0, Math.PI * 2);
+      ctx.fill();
 
-    // Rotating vortex swirl specks
-    for (let i = 0; i < 8; i++) {
-      const a = spin + (i / 8) * Math.PI * 2;
-      const rX = 5 + (i % 3) * 3;
-      const rY = 7 + (i % 3) * 4;
-      const px = Math.round(Math.cos(a) * rX);
-      const py = Math.round(Math.sin(a) * rY);
-      rect(ctx, px - 1, py - 1, 3, 3, i % 2 === 0 ? coreCol : '#ffffff');
+      // Rotating vortex swirl specks
+      for (let i = 0; i < 8; i++) {
+        const a = spin + (i / 8) * Math.PI * 2;
+        const rX = 5 + (i % 3) * 3;
+        const rY = 7 + (i % 3) * 4;
+        const px = Math.round(Math.cos(a) * rX);
+        const py = Math.round(Math.sin(a) * rY);
+        rect(ctx, px - 1, py - 1, 3, 3, i % 2 === 0 ? coreCol : '#ffffff');
+      }
+
+      // Pulsing white-gold core
+      const coreScale = 4 + Math.sin(now * 0.01) * 1.4;
+      ctx.fillStyle = coreCol;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, coreScale, coreScale * 1.35, 0, 0, Math.PI * 2);
+      ctx.fill();
+      rect(ctx, -2, -3, 4, 6, '#ffffff');
+    } finally {
+      ctx.restore();
     }
-
-    // Pulsing white-gold core
-    const coreScale = 4 + Math.sin(now * 0.01) * 1.4;
-    ctx.fillStyle = coreCol;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, coreScale, coreScale * 1.35, 0, 0, Math.PI * 2);
-    ctx.fill();
-    rect(ctx, -2, -3, 4, 6, '#ffffff');
-    ctx.restore();
 
     // Rising dimensional motes
     for (let i = 0; i < 6; i++) {
@@ -4628,58 +4653,64 @@ export function drawHeldVictoryTrophy(
 ): void {
   const pulse = 0.72 + Math.sin(now * 0.008) * 0.28;
   ctx.save();
-  ctx.translate(Math.round(cx), Math.round(cy));
-  ctx.scale(scale, scale);
+  try {
+    ctx.translate(Math.round(cx), Math.round(cy));
+    ctx.scale(scale, scale);
 
-  // Soft radiant golden aura rings (zero shadowBlur!)
-  const auraGrad = getCachedRoguelikeGrad(ctx, 'trophy:aura', () => {
-    const g = ctx.createRadialGradient(0, -10, 2, 0, -10, 32);
-    g.addColorStop(0, 'rgba(254, 240, 138, 0.42)');
-    g.addColorStop(0.55, 'rgba(250, 204, 21, 0.18)');
-    g.addColorStop(1, 'rgba(250, 204, 21, 0)');
-    return g;
-  });
-  ctx.save();
-  ctx.globalAlpha = pulse;
-  ctx.fillStyle = auraGrad;
-  ctx.beginPath();
-  ctx.arc(0, -10, 32, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
+    // Soft radiant golden aura rings (zero shadowBlur!)
+    const auraGrad = getCachedRoguelikeGrad(ctx, 'trophy:aura', () => {
+      const g = ctx.createRadialGradient(0, -10, 2, 0, -10, 32);
+      g.addColorStop(0, 'rgba(254, 240, 138, 0.42)');
+      g.addColorStop(0.55, 'rgba(250, 204, 21, 0.18)');
+      g.addColorStop(1, 'rgba(250, 204, 21, 0)');
+      return g;
+    });
+    ctx.save();
+    try {
+      ctx.globalAlpha = pulse;
+      ctx.fillStyle = auraGrad;
+      ctx.beginPath();
+      ctx.arc(0, -10, 32, 0, Math.PI * 2);
+      ctx.fill();
+    } finally {
+      ctx.restore();
+    }
 
-  // Trophy dark walnut base & brass plaque
-  bevelRect(ctx, -9, -4, 18, 5, '#78350f', '#090d16');
-  rect(ctx, -6, -3, 12, 2, '#facc15');
-  // Tapered stem
-  bevelRect(ctx, -4, -9, 8, 5, '#d97706', '#090d16');
-  rect(ctx, -2, -9, 3, 5, '#fde047');
-  // Curved side handles
-  rect(ctx, -14, -20, 4, 2, '#f59e0b');
-  rect(ctx, -15, -18, 2, 6, '#d97706');
-  rect(ctx, -13, -12, 4, 2, '#f59e0b');
-  rect(ctx, 10, -20, 4, 2, '#f59e0b');
-  rect(ctx, 13, -18, 2, 6, '#d97706');
-  rect(ctx, 9, -12, 4, 2, '#f59e0b');
-  // Main golden chalice cup
-  bevelRect(ctx, -10, -22, 20, 13, '#eab308', '#090d16');
-  rect(ctx, -8, -20, 16, 9, '#facc15');
-  rect(ctx, -7, -19, 4, 7, '#fef9c3');
-  rect(ctx, 4, -19, 2, 7, '#ca8a04');
-  // Top rim
-  bevelRect(ctx, -11, -24, 22, 3, '#fde047', '#090d16');
-  // Center star gem
-  rect(ctx, -2, -17, 4, 4, '#ffffff');
-  rect(ctx, -1, -18, 2, 6, '#fef08a');
-  rect(ctx, -3, -16, 6, 2, '#fef08a');
+    // Trophy dark walnut base & brass plaque
+    bevelRect(ctx, -9, -4, 18, 5, '#78350f', '#090d16');
+    rect(ctx, -6, -3, 12, 2, '#facc15');
+    // Tapered stem
+    bevelRect(ctx, -4, -9, 8, 5, '#d97706', '#090d16');
+    rect(ctx, -2, -9, 3, 5, '#fde047');
+    // Curved side handles
+    rect(ctx, -14, -20, 4, 2, '#f59e0b');
+    rect(ctx, -15, -18, 2, 6, '#d97706');
+    rect(ctx, -13, -12, 4, 2, '#f59e0b');
+    rect(ctx, 10, -20, 4, 2, '#f59e0b');
+    rect(ctx, 13, -18, 2, 6, '#d97706');
+    rect(ctx, 9, -12, 4, 2, '#f59e0b');
+    // Main golden chalice cup
+    bevelRect(ctx, -10, -22, 20, 13, '#eab308', '#090d16');
+    rect(ctx, -8, -20, 16, 9, '#facc15');
+    rect(ctx, -7, -19, 4, 7, '#fef9c3');
+    rect(ctx, 4, -19, 2, 7, '#ca8a04');
+    // Top rim
+    bevelRect(ctx, -11, -24, 22, 3, '#fde047', '#090d16');
+    // Center star gem
+    rect(ctx, -2, -17, 4, 4, '#ffffff');
+    rect(ctx, -1, -18, 2, 6, '#fef08a');
+    rect(ctx, -3, -16, 6, 2, '#fef08a');
 
-  // Floating starlight sparkles
-  for (let i = 0; i < 4; i++) {
-    const ang = now * 0.003 + i * (Math.PI / 2);
-    const sx = Math.round(Math.cos(ang) * 16);
-    const sy = Math.round(-13 + Math.sin(ang) * 12);
-    rect(ctx, sx, sy, 2, 2, i % 2 === 0 ? '#ffffff' : '#fef08a');
+    // Floating starlight sparkles
+    for (let i = 0; i < 4; i++) {
+      const ang = now * 0.003 + i * (Math.PI / 2);
+      const sx = Math.round(Math.cos(ang) * 16);
+      const sy = Math.round(-13 + Math.sin(ang) * 12);
+      rect(ctx, sx, sy, 2, 2, i % 2 === 0 ? '#ffffff' : '#fef08a');
+    }
+  } finally {
+    ctx.restore();
   }
-  ctx.restore();
 }
 
 /** Draws the grand 3-6 Victory Hall ceremonial carpet, golden light shaft & central trophy pedestal */
@@ -4709,17 +4740,20 @@ export function drawVictoryTrophyPedestal(
     return g;
   });
   ctx.save();
-  ctx.translate(cx, cy);
-  ctx.globalAlpha = beamPulse;
-  ctx.fillStyle = beamGrad;
-  ctx.beginPath();
-  ctx.moveTo(-58, -260);
-  ctx.lineTo(58, -260);
-  ctx.lineTo(34, 0);
-  ctx.lineTo(-34, 0);
-  ctx.closePath();
-  ctx.fill();
-  ctx.restore();
+  try {
+    ctx.translate(cx, cy);
+    ctx.globalAlpha = beamPulse;
+    ctx.fillStyle = beamGrad;
+    ctx.beginPath();
+    ctx.moveTo(-58, -260);
+    ctx.lineTo(58, -260);
+    ctx.lineTo(34, 0);
+    ctx.lineTo(-34, 0);
+    ctx.closePath();
+    ctx.fill();
+  } finally {
+    ctx.restore();
+  }
 
   // Flanked twin golden triumph braziers
   for (const dir of [-1, 1]) {

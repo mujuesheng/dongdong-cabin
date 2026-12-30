@@ -2164,9 +2164,10 @@ export function drawEnemyTelegraphGlint(
   const midCol = flashWhite ? '#ff2e55' : '#facc15';
 
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
+  try {
+    ctx.imageSmoothingEnabled = false;
 
-  // 1) Sharp high-contrast 4-point crimson-gold pixel star glint at weapon tip
+    // 1) Sharp high-contrast 4-point crimson-gold pixel star glint at weapon tip
   // Dark ink backing guarantees 50ms readability over snow/candy/sakura & dark caves alike
   ctx.fillStyle = '#090d16';
   ctx.fillRect(gx - r - 1, gy - 1, r * 2 + 3, 3);
@@ -2263,8 +2264,9 @@ export function drawEnemyTelegraphGlint(
     ctx.fillStyle = '#ff2e55';
     ctx.fillRect(wx - 1, wy + 2, 2, 2);
   }
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 function drawMiniHpBar(ctx: CanvasRenderingContext2D, en: ActiveEnemy) {
@@ -2635,132 +2637,139 @@ export function drawEnemy(
   _theme: RoomTheme,
   now: number
 ): void {
-  const flash = en.hurtFlash > 0;
-  const f = en.facing;
-  const x = Math.round(en.x);
-  const y = Math.round(en.y);
-  const speedScale = Math.max(0.7, Math.min(2.0, Math.abs(en.vx) / 1.35));
-  const walkStep8 = Math.floor(now / Math.round(95 / speedScale)) & 7;
-  const walkStep = walkStep8 >> 1;
-  const legA = Math.abs(en.vx) > 0.2 ? STRIDE_LEG_TABLE[walkStep8] : 0;
-  const legB = -legA;
+  ctx.save();
+  try {
+    const flash = en.hurtFlash > 0;
+    const f = en.facing;
+    const x = Math.round(en.x);
+    const y = Math.round(en.y);
+    const speedScale = Math.max(0.7, Math.min(2.0, Math.abs(en.vx) / 1.35));
+    const walkStep8 = Math.floor(now / Math.round(95 / speedScale)) & 7;
+    const walkStep = walkStep8 >> 1;
+    const legA = Math.abs(en.vx) > 0.2 ? STRIDE_LEG_TABLE[walkStep8] : 0;
+    const legB = -legA;
 
-  // --------------------------------------------------------------------------
-  // 0. TRAINING DUMMY: Cute Pixel-Art Corgi Scarecrow 柯基稻草人木桩 (Zero shadowBlur!)
-  // --------------------------------------------------------------------------
-  if (en.isTrainingDummy) {
-    drawFallbackContactShadow(
-      ctx,
-      x,
-      en.homeFloorY,
-      en.w * 0.96,
-      Math.max(0, en.homeFloorY - en.y)
-    );
-    const baseAnchorX = Math.round(en.dummyAnchorX ?? x);
-    const wobbleAng = (en.dummyWobble ?? 0) + (en.x - baseAnchorX) * 0.012;
-    const isHit = flash;
+    // --------------------------------------------------------------------------
+    // 0. TRAINING DUMMY: Cute Pixel-Art Corgi Scarecrow 柯基稻草人木桩 (Zero shadowBlur!)
+    // --------------------------------------------------------------------------
+    if (en.isTrainingDummy) {
+      drawFallbackContactShadow(
+        ctx,
+        x,
+        en.homeFloorY,
+        en.w * 0.96,
+        Math.max(0, en.homeFloorY - en.y)
+      );
+      const baseAnchorX = Math.round(en.dummyAnchorX ?? x);
+      const wobbleAng = (en.dummyWobble ?? 0) + (en.x - baseAnchorX) * 0.012;
+      const isHit = flash;
 
-    // Stationary wooden tripod stake base anchored to floor/platform
-    bevelRect(ctx, baseAnchorX - 11, y - 4, 22, 4, '#78350f', INK);
-    rect(ctx, baseAnchorX - 9, y - 3, 18, 1, '#b45309');
-    bevelRect(ctx, baseAnchorX - 3, y - 12, 6, 9, '#92400e', INK);
-    rect(ctx, baseAnchorX - 1, y - 11, 2, 7, '#d97706');
+      // Stationary wooden tripod stake base anchored to floor/platform
+      bevelRect(ctx, baseAnchorX - 11, y - 4, 22, 4, '#78350f', INK);
+      rect(ctx, baseAnchorX - 9, y - 3, 18, 1, '#b45309');
+      bevelRect(ctx, baseAnchorX - 3, y - 12, 6, 9, '#92400e', INK);
+      rect(ctx, baseAnchorX - 1, y - 11, 2, 7, '#d97706');
 
-    ctx.save();
-    ctx.translate(x, y - 4);
-    ctx.rotate(wobbleAng);
+      ctx.save();
+      try {
+        ctx.translate(x, y - 4);
+        ctx.rotate(wobbleAng);
 
-    // Central wooden support post
-    bevelRect(ctx, -3, -34, 6, 30, isHit ? '#fef3c7' : '#92400e', INK);
-    rect(ctx, -1, -33, 2, 26, isHit ? '#ffffff' : '#b45309');
+        // Central wooden support post
+        bevelRect(ctx, -3, -34, 6, 30, isHit ? '#fef3c7' : '#92400e', INK);
+        rect(ctx, -1, -33, 2, 26, isHit ? '#ffffff' : '#b45309');
 
-    // Horizontal scarecrow crossbar arms + yellow straw tufts
-    bevelRect(ctx, -17, -24, 34, 5, isHit ? '#fef3c7' : '#78350f', INK);
-    rect(ctx, -16, -23, 32, 2, isHit ? '#ffffff' : '#b45309');
-    // Left straw tuft
-    rect(ctx, -20, -25, 4, 2, '#facc15');
-    rect(ctx, -21, -22, 5, 2, '#eab308');
-    rect(ctx, -19, -20, 3, 2, '#fde047');
-    // Right straw tuft
-    rect(ctx, 16, -25, 4, 2, '#facc15');
-    rect(ctx, 16, -22, 5, 2, '#eab308');
-    rect(ctx, 16, -20, 3, 2, '#fde047');
+        // Horizontal scarecrow crossbar arms + yellow straw tufts
+        bevelRect(ctx, -17, -24, 34, 5, isHit ? '#fef3c7' : '#78350f', INK);
+        rect(ctx, -16, -23, 32, 2, isHit ? '#ffffff' : '#b45309');
+        // Left straw tuft
+        rect(ctx, -20, -25, 4, 2, '#facc15');
+        rect(ctx, -21, -22, 5, 2, '#eab308');
+        rect(ctx, -19, -20, 3, 2, '#fde047');
+        // Right straw tuft
+        rect(ctx, 16, -25, 4, 2, '#facc15');
+        rect(ctx, 16, -22, 5, 2, '#eab308');
+        rect(ctx, 16, -20, 3, 2, '#fde047');
 
-    // Plump stitched burlap-straw torso
-    bevelRect(ctx, -11, -28, 22, 18, isHit ? '#ffffff' : '#d6b482', INK);
-    rect(ctx, -9, -27, 18, 3, isHit ? '#ffffff' : '#ebd3a7');
-    rect(ctx, -10, -13, 20, 3, isHit ? '#fef3c7' : '#b08956');
-    // Rope belt + bottom straw fringe
-    rect(ctx, -11, -14, 22, 2, '#78350f');
-    rect(ctx, -8, -10, 3, 3, '#facc15');
-    rect(ctx, -2, -10, 4, 4, '#eab308');
-    rect(ctx, 5, -10, 3, 3, '#fde047');
+        // Plump stitched burlap-straw torso
+        bevelRect(ctx, -11, -28, 22, 18, isHit ? '#ffffff' : '#d6b482', INK);
+        rect(ctx, -9, -27, 18, 3, isHit ? '#ffffff' : '#ebd3a7');
+        rect(ctx, -10, -13, 20, 3, isHit ? '#fef3c7' : '#b08956');
+        // Rope belt + bottom straw fringe
+        rect(ctx, -11, -14, 22, 2, '#78350f');
+        rect(ctx, -8, -10, 3, 3, '#facc15');
+        rect(ctx, -2, -10, 4, 4, '#eab308');
+        rect(ctx, 5, -10, 3, 3, '#fde047');
 
-    // Crisp concentric red/white/gold bullseye target on chest!
-    rect(ctx, -6, -25, 12, 10, '#ffffff');
-    rect(ctx, -5, -24, 10, 8, '#ef4444');
-    rect(ctx, -3, -22, 6, 4, '#ffffff');
-    rect(ctx, -1, -21, 2, 2, '#facc15');
+        // Crisp concentric red/white/gold bullseye target on chest!
+        rect(ctx, -6, -25, 12, 10, '#ffffff');
+        rect(ctx, -5, -24, 10, 8, '#ef4444');
+        rect(ctx, -3, -22, 6, 4, '#ffffff');
+        rect(ctx, -1, -21, 2, 2, '#facc15');
 
-    // Red instructor bandana around neck
-    bevelRect(ctx, -8, -30, 16, 4, isHit ? '#fecaca' : '#ef4444', INK);
-    rect(ctx, -2, -27, 4, 3, '#dc2626');
+        // Red instructor bandana around neck
+        bevelRect(ctx, -8, -30, 16, 4, isHit ? '#fecaca' : '#ef4444', INK);
+        rect(ctx, -2, -27, 4, 3, '#dc2626');
 
-    // Adorable stitched Corgi Head on top!
-    // Perky left & right corgi ears
-    bevelRect(ctx, -11, -47, 7, 9, isHit ? '#ffffff' : '#f59e0b', INK);
-    rect(ctx, -9, -45, 3, 5, '#fda4af');
-    bevelRect(ctx, 4, -47, 7, 9, isHit ? '#ffffff' : '#f59e0b', INK);
-    rect(ctx, 6, -45, 3, 5, '#fda4af');
+        // Adorable stitched Corgi Head on top!
+        // Perky left & right corgi ears
+        bevelRect(ctx, -11, -47, 7, 9, isHit ? '#ffffff' : '#f59e0b', INK);
+        rect(ctx, -9, -45, 3, 5, '#fda4af');
+        bevelRect(ctx, 4, -47, 7, 9, isHit ? '#ffffff' : '#f59e0b', INK);
+        rect(ctx, 6, -45, 3, 5, '#fda4af');
 
-    // Round corgi head base
-    bevelRect(ctx, -10, -41, 20, 13, isHit ? '#ffffff' : '#f59e0b', INK);
-    // Warm golden forehead highlight
-    rect(ctx, -8, -40, 16, 4, isHit ? '#ffffff' : '#fbbf24');
-    // Creamy white corgi cheeks & snout blaze
-    rect(ctx, -2, -39, 4, 4, '#fffbeb');
-    rect(ctx, -8, -35, 16, 6, '#fffbeb');
-    rect(ctx, -6, -34, 12, 4, '#fef3c7');
+        // Round corgi head base
+        bevelRect(ctx, -10, -41, 20, 13, isHit ? '#ffffff' : '#f59e0b', INK);
+        // Warm golden forehead highlight
+        rect(ctx, -8, -40, 16, 4, isHit ? '#ffffff' : '#fbbf24');
+        // Creamy white corgi cheeks & snout blaze
+        rect(ctx, -2, -39, 4, 4, '#fffbeb');
+        rect(ctx, -8, -35, 16, 6, '#fffbeb');
+        rect(ctx, -6, -34, 12, 4, '#fef3c7');
 
-    // Cute stitched eyes (turn into dizzy > < on impact!)
-    if (isHit) {
-      rect(ctx, -6, -37, 2, 1, INK);
-      rect(ctx, -5, -36, 2, 1, INK);
-      rect(ctx, -6, -35, 2, 1, INK);
-      rect(ctx, 4, -37, 2, 1, INK);
-      rect(ctx, 3, -36, 2, 1, INK);
-      rect(ctx, 4, -35, 2, 1, INK);
-    } else {
-      // Stitched X button left eye & O button right eye
-      rect(ctx, -6, -37, 3, 3, INK);
-      rect(ctx, -5, -36, 1, 1, '#fef08a');
-      rect(ctx, 3, -37, 3, 3, INK);
-      rect(ctx, 4, -36, 1, 1, '#ffffff');
+        // Cute stitched eyes (turn into dizzy > < on impact!)
+        if (isHit) {
+          rect(ctx, -6, -37, 2, 1, INK);
+          rect(ctx, -5, -36, 2, 1, INK);
+          rect(ctx, -6, -35, 2, 1, INK);
+          rect(ctx, 4, -37, 2, 1, INK);
+          rect(ctx, 3, -36, 2, 1, INK);
+          rect(ctx, 4, -35, 2, 1, INK);
+        } else {
+          // Stitched X button left eye & O button right eye
+          rect(ctx, -6, -37, 3, 3, INK);
+          rect(ctx, -5, -36, 1, 1, '#fef08a');
+          rect(ctx, 3, -37, 3, 3, INK);
+          rect(ctx, 4, -36, 1, 1, '#ffffff');
+        }
+        // Rosy cheeks & boopable black corgi nose
+        rect(ctx, -8, -33, 2, 2, '#fda4af');
+        rect(ctx, 6, -33, 2, 2, '#fda4af');
+        rect(ctx, -2, -34, 4, 2, INK);
+        rect(ctx, -1, -34, 1, 1, '#94a3b8');
+        // Cute stitched smile
+        rect(ctx, -2, -31, 4, 1, '#78350f');
+      } finally {
+        ctx.restore();
+      }
+
+      // Subtle crisp target label above dummy
+      const labelY = Math.round(y - en.h - 8);
+      ctx.save();
+      try {
+        ctx.font = 'bold 10.5px "Microsoft YaHei", "PingFang SC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#090d16';
+        ctx.fillText(en.displayName, x + 1, labelY + 1);
+        ctx.fillStyle = '#6ee7b7';
+        ctx.fillText(en.displayName, x, labelY);
+      } finally {
+        ctx.restore();
+      }
+
+      drawEnemyOverlays(ctx, en, now);
+      return;
     }
-    // Rosy cheeks & boopable black corgi nose
-    rect(ctx, -8, -33, 2, 2, '#fda4af');
-    rect(ctx, 6, -33, 2, 2, '#fda4af');
-    rect(ctx, -2, -34, 4, 2, INK);
-    rect(ctx, -1, -34, 1, 1, '#94a3b8');
-    // Cute stitched smile
-    rect(ctx, -2, -31, 4, 1, '#78350f');
-
-    ctx.restore();
-
-    // Subtle crisp target label above dummy
-    const labelY = Math.round(y - en.h - 8);
-    ctx.save();
-    ctx.font = 'bold 10.5px "Microsoft YaHei", "PingFang SC", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#090d16';
-    ctx.fillText(en.displayName, x + 1, labelY + 1);
-    ctx.fillStyle = '#6ee7b7';
-    ctx.fillText(en.displayName, x, labelY);
-    ctx.restore();
-
-    drawEnemyOverlays(ctx, en, now);
-    return;
-  }
 
   // Crisp stepped pixel Elite Aura Ring behind elite enemies
   drawEliteAura(ctx, en, now);
@@ -3501,6 +3510,9 @@ export function drawEnemy(
     drawBossOrbitShieldAndAura(ctx, en, now);
     drawEnemyOverlays(ctx, en, now);
   }
+  } finally {
+    ctx.restore();
+  }
 }
 
 // ============================================================================
@@ -3522,55 +3534,58 @@ export function drawEnemyProjectile(
     const isHovering = !pr.lockedFired;
     const ang = pr.lockAngle ?? Math.atan2(pr.vy, pr.vx);
     ctx.save();
-    if (isHovering) {
-      const aimX = Math.round(x + Math.cos(ang) * 280);
-      const aimY = Math.round(y + Math.sin(ang) * 280);
-      ctx.globalAlpha = warnBright ? 0.65 : 0.3;
-      ctx.strokeStyle = '#09080f';
-      ctx.lineWidth = 3;
-      ctx.setLineDash(DASH_5_4);
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(aimX, aimY);
-      ctx.stroke();
+    try {
+      if (isHovering) {
+        const aimX = Math.round(x + Math.cos(ang) * 280);
+        const aimY = Math.round(y + Math.sin(ang) * 280);
+        ctx.globalAlpha = warnBright ? 0.65 : 0.3;
+        ctx.strokeStyle = '#09080f';
+        ctx.lineWidth = 3;
+        ctx.setLineDash(DASH_5_4);
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(aimX, aimY);
+        ctx.stroke();
 
-      ctx.globalAlpha = warnBright ? 0.78 : 0.38;
-      ctx.strokeStyle = pr.color;
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(aimX, aimY);
-      ctx.stroke();
-      ctx.setLineDash(DASH_EMPTY);
+        ctx.globalAlpha = warnBright ? 0.78 : 0.38;
+        ctx.strokeStyle = pr.color;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(aimX, aimY);
+        ctx.stroke();
+        ctx.setLineDash(DASH_EMPTY);
+      }
+      ctx.globalAlpha = 1;
+      ctx.translate(x, y);
+      ctx.rotate(ang);
+      if (!isHovering) {
+        // Crisp crimson danger halo + dark #09080f outer edge for unmistakable hostile silhouette
+        ctx.fillStyle = 'rgba(255, 46, 85, 0.36)';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 16 * warnPulse, 7.5 * warnPulse, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#09080f';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 14.5, 6.2, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = warnBright ? '#ff2e55' : '#ef4444';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 14.5, 6.2, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = 'rgba(254, 240, 138, 0.36)';
+        ctx.fillRect(-14, -5, 28, 10);
+      }
+      // Crisp glowing pixel spear / lance blade
+      bevelRect(ctx, -11, -3, 18, 6, pr.color, INK);
+      bevelRect(ctx, 5, -4, 9, 8, '#fef08a', INK);
+      rect(ctx, -8, -1, 18, 2, '#ffffff');
+    } finally {
+      ctx.restore();
     }
-    ctx.globalAlpha = 1;
-    ctx.translate(x, y);
-    ctx.rotate(ang);
-    if (!isHovering) {
-      // Crisp crimson danger halo + dark #09080f outer edge for unmistakable hostile silhouette
-      ctx.fillStyle = 'rgba(255, 46, 85, 0.36)';
-      ctx.beginPath();
-      ctx.ellipse(0, 0, 16 * warnPulse, 7.5 * warnPulse, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#09080f';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, 14.5, 6.2, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.strokeStyle = warnBright ? '#ff2e55' : '#ef4444';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, 14.5, 6.2, 0, 0, Math.PI * 2);
-      ctx.stroke();
-    } else {
-      ctx.fillStyle = 'rgba(254, 240, 138, 0.36)';
-      ctx.fillRect(-14, -5, 28, 10);
-    }
-    // Crisp glowing pixel spear / lance blade
-    bevelRect(ctx, -11, -3, 18, 6, pr.color, INK);
-    bevelRect(ctx, 5, -4, 9, 8, '#fef08a', INK);
-    rect(ctx, -8, -1, 18, 2, '#ffffff');
-    ctx.restore();
     return;
   }
 
@@ -3580,12 +3595,15 @@ export function drawEnemyProjectile(
     const blink = Math.floor(now / (armed ? 48 : 110)) % 2 === 0;
     const r = pr.radius ?? 6;
     ctx.save();
-    ctx.strokeStyle = blink ? '#fef08a' : '#f43f5e';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.arc(x, y, r + 5, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
+    try {
+      ctx.strokeStyle = blink ? '#fef08a' : '#f43f5e';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(x, y, r + 5, 0, Math.PI * 2);
+      ctx.stroke();
+    } finally {
+      ctx.restore();
+    }
     // 4 pixel mine spikes
     rect(ctx, x - r - 4, y - 1, (r + 4) * 2, 2, blink ? '#ffffff' : pr.color);
     rect(ctx, x - 1, y - r - 4, 2, (r + 4) * 2, blink ? '#ffffff' : pr.color);
@@ -3599,29 +3617,32 @@ export function drawEnemyProjectile(
     const r = (pr.radius ?? 6) + 1;
     const haloR = (r + 3) * warnPulse;
     ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(Math.PI * 0.25);
-    // Universal crimson danger halo + dark #09080f backing edge
-    ctx.fillStyle = 'rgba(255, 46, 85, 0.34)';
-    ctx.fillRect(-haloR, -haloR, haloR * 2, haloR * 2);
-    const ir = Math.round(r);
-    const outerOff = ir + 3;
-    const outerSpan = outerOff * 2;
-    ctx.fillStyle = '#09080f';
-    ctx.fillRect(-outerOff, -outerOff, outerSpan, 3);
-    ctx.fillRect(-outerOff, outerOff - 3, outerSpan, 3);
-    ctx.fillRect(-outerOff, -outerOff + 3, 3, outerSpan - 6);
-    ctx.fillRect(outerOff - 3, -outerOff + 3, 3, outerSpan - 6);
-    const innerOff = ir + 2;
-    const innerSpan = innerOff * 2;
-    ctx.fillStyle = warnBright ? '#ff2e55' : '#ef4444';
-    ctx.fillRect(-innerOff, -innerOff, innerSpan, 1);
-    ctx.fillRect(-innerOff, innerOff - 1, innerSpan, 1);
-    ctx.fillRect(-innerOff, -innerOff + 1, 1, innerSpan - 2);
-    ctx.fillRect(innerOff - 1, -innerOff + 1, 1, innerSpan - 2);
-    bevelRect(ctx, -r, -r, r * 2, r * 2, pr.turned ? '#fef08a' : pr.color, INK);
-    rect(ctx, -2, -2, 4, 4, '#ffffff');
-    ctx.restore();
+    try {
+      ctx.translate(x, y);
+      ctx.rotate(Math.PI * 0.25);
+      // Universal crimson danger halo + dark #09080f backing edge
+      ctx.fillStyle = 'rgba(255, 46, 85, 0.34)';
+      ctx.fillRect(-haloR, -haloR, haloR * 2, haloR * 2);
+      const ir = Math.round(r);
+      const outerOff = ir + 3;
+      const outerSpan = outerOff * 2;
+      ctx.fillStyle = '#09080f';
+      ctx.fillRect(-outerOff, -outerOff, outerSpan, 3);
+      ctx.fillRect(-outerOff, outerOff - 3, outerSpan, 3);
+      ctx.fillRect(-outerOff, -outerOff + 3, 3, outerSpan - 6);
+      ctx.fillRect(outerOff - 3, -outerOff + 3, 3, outerSpan - 6);
+      const innerOff = ir + 2;
+      const innerSpan = innerOff * 2;
+      ctx.fillStyle = warnBright ? '#ff2e55' : '#ef4444';
+      ctx.fillRect(-innerOff, -innerOff, innerSpan, 1);
+      ctx.fillRect(-innerOff, innerOff - 1, innerSpan, 1);
+      ctx.fillRect(-innerOff, -innerOff + 1, 1, innerSpan - 2);
+      ctx.fillRect(innerOff - 1, -innerOff + 1, 1, innerSpan - 2);
+      bevelRect(ctx, -r, -r, r * 2, r * 2, pr.turned ? '#fef08a' : pr.color, INK);
+      rect(ctx, -2, -2, 4, 4, '#ffffff');
+    } finally {
+      ctx.restore();
+    }
     if (!pr.turned && (pr.ageMs ?? 0) > pr.turnAtMs * 0.65) {
       rect(ctx, x - r - 3, y - 1, (r + 3) * 2, 2, '#ffffff');
     }
@@ -3631,27 +3652,30 @@ export function drawEnemyProjectile(
   if (kind === 'bolt') {
     const ang = Math.atan2(pr.vy, pr.vx);
     ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(ang);
-    // Universal Enemy Projectile Red Danger Warning Halo (红光示警)!
-    ctx.fillStyle = 'rgba(239, 68, 68, 0.34)';
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 14 * warnPulse, 7.5 * warnPulse, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = warnBright ? '#ff3b5c' : '#ef4444';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 12.5, 6.2, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    // Faint speed streak behind bolt
-    ctx.fillStyle = 'rgba(251, 113, 133, 0.48)';
-    ctx.fillRect(-16, -1, 10, 2);
-    // Fletching + shaft + glowing arrowhead
-    rect(ctx, -9, -3, 4, 6, '#475569');
-    bevelRect(ctx, -6, -2, 12, 4, '#cbd5e1', INK);
-    bevelRect(ctx, 4, -3, 7, 6, pr.color, INK);
-    rect(ctx, 7, -1, 3, 2, '#ffffff');
-    ctx.restore();
+    try {
+      ctx.translate(x, y);
+      ctx.rotate(ang);
+      // Universal Enemy Projectile Red Danger Warning Halo (红光示警)!
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.34)';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 14 * warnPulse, 7.5 * warnPulse, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = warnBright ? '#ff3b5c' : '#ef4444';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 12.5, 6.2, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      // Faint speed streak behind bolt
+      ctx.fillStyle = 'rgba(251, 113, 133, 0.48)';
+      ctx.fillRect(-16, -1, 10, 2);
+      // Fletching + shaft + glowing arrowhead
+      rect(ctx, -9, -3, 4, 6, '#475569');
+      bevelRect(ctx, -6, -2, 12, 4, '#cbd5e1', INK);
+      bevelRect(ctx, 4, -3, 7, 6, pr.color, INK);
+      rect(ctx, 7, -1, 3, 2, '#ffffff');
+    } finally {
+      ctx.restore();
+    }
     return;
   }
 
@@ -3659,16 +3683,19 @@ export function drawEnemyProjectile(
     const blink = Math.floor(now / 65) % 2 === 0;
     // Universal Red Danger Warning Ring around enemy bomb!
     ctx.save();
-    ctx.fillStyle = 'rgba(239, 68, 68, 0.32)';
-    ctx.beginPath();
-    ctx.arc(x, y, 12.5 * warnPulse, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = blink ? '#ff3b5c' : '#ef4444';
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.arc(x, y, 10.5 * warnPulse, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
+    try {
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.32)';
+      ctx.beginPath();
+      ctx.arc(x, y, 12.5 * warnPulse, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = blink ? '#ff3b5c' : '#ef4444';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(x, y, 10.5 * warnPulse, 0, Math.PI * 2);
+      ctx.stroke();
+    } finally {
+      ctx.restore();
+    }
     // Round dark-iron bomb with pixel outline + specular + sparking fuse!
     bevelRect(ctx, x - 5, y - 5, 11, 11, blink ? '#334155' : '#1e293b', INK);
     rect(ctx, x - 3, y - 3, 3, 2, '#94a3b8');
@@ -3684,16 +3711,19 @@ export function drawEnemyProjectile(
   if (kind === 'venom') {
     // Dripping toxic acid drop with red danger warning ring!
     ctx.save();
-    ctx.fillStyle = 'rgba(239, 68, 68, 0.34)';
-    ctx.beginPath();
-    ctx.arc(x, y, 11 * warnPulse, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = warnBright ? '#ff3b5c' : '#ef4444';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.arc(x, y, 9.2, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
+    try {
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.34)';
+      ctx.beginPath();
+      ctx.arc(x, y, 11 * warnPulse, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = warnBright ? '#ff3b5c' : '#ef4444';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(x, y, 9.2, 0, Math.PI * 2);
+      ctx.stroke();
+    } finally {
+      ctx.restore();
+    }
     bevelRect(ctx, x - 4, y - 4, 9, 9, pr.color, '#052e16');
     rect(ctx, x - 2, y - 2, 3, 3, '#ecfccb');
     // Trailing drip opposite velocity
@@ -3708,18 +3738,21 @@ export function drawEnemyProjectile(
     const dir = pr.vx >= 0 ? 1 : -1;
     const pulseH = 14 + Math.round(Math.sin(now / 45) * 3);
     ctx.save();
-    ctx.fillStyle = 'rgba(239, 68, 68, 0.32)';
-    ctx.fillRect(x - 13, y - pulseH + 1, 26, pulseH + 7);
-    const wx0 = x - 12;
-    const wy0 = y - pulseH + 1;
-    const ww = 24;
-    const wh = pulseH + 7;
-    ctx.fillStyle = warnBright ? '#ff3b5c' : '#ef4444';
-    ctx.fillRect(wx0, wy0, ww, 2);
-    ctx.fillRect(wx0, wy0 + wh - 2, ww, 2);
-    ctx.fillRect(wx0, wy0 + 2, 2, wh - 4);
-    ctx.fillRect(wx0 + ww - 2, wy0 + 2, 2, wh - 4);
-    ctx.restore();
+    try {
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.32)';
+      ctx.fillRect(x - 13, y - pulseH + 1, 26, pulseH + 7);
+      const wx0 = x - 12;
+      const wy0 = y - pulseH + 1;
+      const ww = 24;
+      const wh = pulseH + 7;
+      ctx.fillStyle = warnBright ? '#ff3b5c' : '#ef4444';
+      ctx.fillRect(wx0, wy0, ww, 2);
+      ctx.fillRect(wx0, wy0 + wh - 2, ww, 2);
+      ctx.fillRect(wx0, wy0 + 2, 2, wh - 4);
+      ctx.fillRect(wx0 + ww - 2, wy0 + 2, 2, wh - 4);
+    } finally {
+      ctx.restore();
+    }
 
     bevelRect(ctx, x - 7, y - pulseH + 6, 14, pulseH, pr.color, INK);
     bevelRect(ctx, x + dir * 2 - 4, y - pulseH, 8, pulseH + 6, pr.color, INK);
@@ -3732,24 +3765,27 @@ export function drawEnemyProjectile(
   // Default: glowing arcane / spore orb with crisp crimson danger halo & warning ring!
   const r = pr.radius ?? 5;
   ctx.save();
-  // Outer soft red danger glow
-  ctx.fillStyle = 'rgba(239, 68, 68, 0.36)';
-  ctx.beginPath();
-  ctx.arc(x, y, (r + 5.5) * warnPulse, 0, Math.PI * 2);
-  ctx.fill();
-  // Crisp crimson warning outline ring
-  ctx.strokeStyle = warnBright ? '#ff3b5c' : '#ef4444';
-  ctx.lineWidth = 1.8;
-  ctx.beginPath();
-  ctx.arc(x, y, r + 3.6, 0, Math.PI * 2);
-  ctx.stroke();
-  // Dark inner contrast ring so bright cores still pop cleanly
-  ctx.strokeStyle = 'rgba(15, 23, 42, 0.85)';
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  ctx.arc(x, y, r + 1.5, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.restore();
+  try {
+    // Outer soft red danger glow
+    ctx.fillStyle = 'rgba(239, 68, 68, 0.36)';
+    ctx.beginPath();
+    ctx.arc(x, y, (r + 5.5) * warnPulse, 0, Math.PI * 2);
+    ctx.fill();
+    // Crisp crimson warning outline ring
+    ctx.strokeStyle = warnBright ? '#ff3b5c' : '#ef4444';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(x, y, r + 3.6, 0, Math.PI * 2);
+    ctx.stroke();
+    // Dark inner contrast ring so bright cores still pop cleanly
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.85)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(x, y, r + 1.5, 0, Math.PI * 2);
+    ctx.stroke();
+  } finally {
+    ctx.restore();
+  }
 
   bevelRect(ctx, x - r, y - r, r * 2, r * 2, pr.color, INK);
   rect(ctx, x - Math.max(1, Math.floor(r * 0.5)), y - Math.max(1, Math.floor(r * 0.5)), Math.max(2, r), Math.max(2, r), '#ffffff');

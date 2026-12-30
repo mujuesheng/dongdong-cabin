@@ -176,15 +176,40 @@ interface RfMagicShopSave {
   healsCount: number;
 }
 
+const VALID_TRINKET_ID_SET: ReadonlySet<string> = new Set(
+  RF_MAGIC_TRINKETS.map((t) => t.id)
+);
+
 function loadMagicShopSave(): RfMagicShopSave {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return { ownedIds: [], healsCount: 0 };
-    const parsed = JSON.parse(raw) as Partial<RfMagicShopSave>;
-    return {
-      ownedIds: Array.isArray(parsed.ownedIds) ? parsed.ownedIds : [],
-      healsCount: typeof parsed.healsCount === 'number' ? parsed.healsCount : 0,
-    };
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { ownedIds: [], healsCount: 0 };
+    }
+    const record = parsed as Record<string, unknown>;
+    const rawOwnedIds = Object.prototype.hasOwnProperty.call(record, 'ownedIds')
+      ? record.ownedIds
+      : undefined;
+    const seen = new Set<string>();
+    const ownedIds: string[] = [];
+    if (Array.isArray(rawOwnedIds)) {
+      for (const id of rawOwnedIds) {
+        if (typeof id === 'string' && VALID_TRINKET_ID_SET.has(id) && !seen.has(id)) {
+          seen.add(id);
+          ownedIds.push(id);
+        }
+      }
+    }
+    const rawHeals = Object.prototype.hasOwnProperty.call(record, 'healsCount')
+      ? record.healsCount
+      : undefined;
+    const healsCount =
+      typeof rawHeals === 'number' && Number.isFinite(rawHeals)
+        ? Math.max(0, Math.floor(rawHeals))
+        : 0;
+    return { ownedIds, healsCount };
   } catch {
     return { ownedIds: [], healsCount: 0 };
   }
@@ -819,8 +844,10 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape') {
+        if (e.altKey || e.ctrlKey || e.metaKey) return;
         if (e.repeat) return;
         if (!isElementTopmostDialog(modalRef.current ?? dialogRootRef.current)) return;
+        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
           e.stopPropagation();
@@ -831,7 +858,6 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
           window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
           return;
         }
-        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         e.preventDefault();
         e.stopPropagation();
         soundEngine.playClick();
@@ -1088,7 +1114,7 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
                           </span>
                           <span className="text-xs font-black text-[var(--px-head-fg)]">{item.name}</span>
                         </div>
-                        <span className="px-badge text-[9px] text-sky-200">
+                        <span className="px-badge text-[10px] text-sky-200">
                           {item.tag}
                         </span>
                       </div>
@@ -1150,12 +1176,12 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
                             {song.title}
                           </span>
                           {playingSongIdx === idx && (
-                            <span className="px-badge animate-pulse border-emerald-400 bg-[#0e2d24] text-[9px] text-emerald-200">
+                            <span className="px-badge animate-pulse border-emerald-400 bg-[#0e2d24] text-[10px] text-emerald-200">
                               演奏中
                             </span>
                           )}
                         </div>
-                        <div className="mt-0.5 text-[9px] font-bold text-sky-300/85">
+                        <div className="mt-0.5 text-[10px] font-bold text-sky-300/85">
                           {song.sourceCredit}
                         </div>
                         <p className="mt-1 text-[11px] leading-relaxed text-[var(--px-fg)]/85">

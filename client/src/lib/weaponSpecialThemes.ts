@@ -1061,8 +1061,8 @@ export function drawThemedBounceObject(
   if (kind === 'meowCat') return false;
 
   ctx.save();
-
-  if (kind === 'rainbowBaseball') {
+  try {
+    if (kind === 'rainbowBaseball') {
     // 6-color rainbow home-run ribbon trail
     if (cat.trail.length > 1) {
       ctx.lineCap = 'round';
@@ -1254,38 +1254,44 @@ export function drawThemedBounceObject(
     ctx.globalAlpha = 1;
 
     ctx.save();
-    ctx.rotate(cat.spin);
+    try {
+      ctx.rotate(cat.spin);
 
-    // Base sphere clipped for checkered mirror tiles
-    ctx.beginPath();
-    ctx.arc(0, 0, 10.5, 0, Math.PI * 2);
-    ctx.fillStyle = '#1e1b4b';
-    ctx.fill();
+      // Base sphere clipped for checkered mirror tiles
+      ctx.beginPath();
+      ctx.arc(0, 0, 10.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#1e1b4b';
+      ctx.fill();
 
-    ctx.save();
-    ctx.clip();
-    const tilePalette = ['#e0f2fe', '#f472b6', '#fde047', '#38bdf8', '#c084fc', '#ffffff'];
-    const shift = Math.floor(now / 95);
-    for (let ty = -10; ty <= 8; ty += 4) {
-      for (let tx = -10; tx <= 8; tx += 4) {
-        const idx = Math.abs((tx + ty) / 4 + shift) % tilePalette.length;
-        rect(ctx, tx, ty, 3, 3, tilePalette[idx]);
+      ctx.save();
+      try {
+        ctx.clip();
+        const tilePalette = ['#e0f2fe', '#f472b6', '#fde047', '#38bdf8', '#c084fc', '#ffffff'];
+        const shift = Math.floor(now / 95);
+        for (let ty = -10; ty <= 8; ty += 4) {
+          for (let tx = -10; tx <= 8; tx += 4) {
+            const idx = Math.abs((tx + ty) / 4 + shift) % tilePalette.length;
+            rect(ctx, tx, ty, 3, 3, tilePalette[idx]);
+          }
+        }
+      } finally {
+        ctx.restore();
       }
+
+      // Crisp dark bowling ball outline
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 1.9;
+      ctx.beginPath();
+      ctx.arc(0, 0, 10.5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 3 classic bowling ball finger holes
+      drawOutlinedCircle(ctx, -3, -3.5, 1.7, '#09090b', '#f8fafc', 0.9);
+      drawOutlinedCircle(ctx, 2.2, -4, 1.7, '#09090b', '#f8fafc', 0.9);
+      drawOutlinedCircle(ctx, -0.5, 1.2, 2.0, '#09090b', '#f8fafc', 0.9);
+    } finally {
+      ctx.restore();
     }
-    ctx.restore();
-
-    // Crisp dark bowling ball outline
-    ctx.strokeStyle = OUTLINE;
-    ctx.lineWidth = 1.9;
-    ctx.beginPath();
-    ctx.arc(0, 0, 10.5, 0, Math.PI * 2);
-    ctx.stroke();
-
-    // 3 classic bowling ball finger holes
-    drawOutlinedCircle(ctx, -3, -3.5, 1.7, '#09090b', '#f8fafc', 0.9);
-    drawOutlinedCircle(ctx, 2.2, -4, 1.7, '#09090b', '#f8fafc', 0.9);
-    drawOutlinedCircle(ctx, -0.5, 1.2, 2.0, '#09090b', '#f8fafc', 0.9);
-    ctx.restore();
 
     // Spinning disco light glints outside the sphere
     const gAng = now * 0.008;
@@ -1298,8 +1304,9 @@ export function drawThemedBounceObject(
       '#fef08a'
     );
   }
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
   return true;
 }
 
@@ -1889,9 +1896,10 @@ export function drawThemedBlackHole(
   const r = Math.max(6, bh.radius * fade * pulse);
 
   ctx.save();
-  ctx.translate(Math.round(bh.x), Math.round(bh.y));
+  try {
+    ctx.translate(Math.round(bh.x), Math.round(bh.y));
 
-  if (theme === 'eraser') {
+    if (theme === 'eraser') {
     // Erasure void ring
     ctx.strokeStyle = '#94a3b8';
     ctx.globalAlpha = 0.36 * fade;
@@ -2212,60 +2220,70 @@ export function drawThemedBlackHole(
 
     // Loose wavy yarn tails whipping outward
     ctx.save();
-    ctx.rotate(bh.spin * 0.9);
-    const tailCols = ['#f472b6', '#38bdf8', '#fde047', '#c084fc'];
-    ctx.lineCap = 'round';
-    for (let k = 0; k < 4; k++) {
-      const a = (k * Math.PI) / 2;
-      ctx.strokeStyle = tailCols[k];
-      ctx.globalAlpha = 0.85 * fade;
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      ctx.moveTo(Math.cos(a) * r * 0.6, Math.sin(a) * r * 0.6);
-      const midA = a + 0.55 + Math.sin(now * 0.015 + k) * 0.2;
-      const endA = a + 1.15;
-      ctx.quadraticCurveTo(
-        Math.cos(midA) * r * 1.35,
-        Math.sin(midA) * r * 1.35,
-        Math.cos(endA) * r * 1.75,
-        Math.sin(endA) * r * 1.75
-      );
-      ctx.stroke();
-    }
-
-    // Plump crisscrossed furry yarn ball core
-    ctx.globalAlpha = fade;
-    const yr = Math.max(9, r * 0.78);
-    drawOutlinedCircle(ctx, 0, 0, yr, '#9333ea', OUTLINE, 2);
-
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(0, 0, yr - 1.2, 0, Math.PI * 2);
-    ctx.clip();
-    const strandCols = ['#f472b6', '#c084fc', '#38bdf8', '#fde047'];
-    for (let s = 0; s < 4; s++) {
-      ctx.save();
-      ctx.rotate((s * Math.PI) / 4);
-      ctx.strokeStyle = strandCols[s];
-      ctx.lineWidth = 2.1;
-      for (let off = -yr * 0.55; off <= yr * 0.55; off += yr * 0.36) {
+    try {
+      ctx.rotate(bh.spin * 0.9);
+      const tailCols = ['#f472b6', '#38bdf8', '#fde047', '#c084fc'];
+      ctx.lineCap = 'round';
+      for (let k = 0; k < 4; k++) {
+        const a = (k * Math.PI) / 2;
+        ctx.strokeStyle = tailCols[k];
+        ctx.globalAlpha = 0.85 * fade;
+        ctx.lineWidth = 2.4;
         ctx.beginPath();
-        ctx.arc(0, off * 1.6, yr * 1.05, 0, Math.PI * 2);
+        ctx.moveTo(Math.cos(a) * r * 0.6, Math.sin(a) * r * 0.6);
+        const midA = a + 0.55 + Math.sin(now * 0.015 + k) * 0.2;
+        const endA = a + 1.15;
+        ctx.quadraticCurveTo(
+          Math.cos(midA) * r * 1.35,
+          Math.sin(midA) * r * 1.35,
+          Math.cos(endA) * r * 1.75,
+          Math.sin(endA) * r * 1.75
+        );
         ctx.stroke();
       }
+
+      // Plump crisscrossed furry yarn ball core
+      ctx.globalAlpha = fade;
+      const yr = Math.max(9, r * 0.78);
+      drawOutlinedCircle(ctx, 0, 0, yr, '#9333ea', OUTLINE, 2);
+
+      ctx.save();
+      try {
+        ctx.beginPath();
+        ctx.arc(0, 0, yr - 1.2, 0, Math.PI * 2);
+        ctx.clip();
+        const strandCols = ['#f472b6', '#c084fc', '#38bdf8', '#fde047'];
+        for (let s = 0; s < 4; s++) {
+          ctx.save();
+          try {
+            ctx.rotate((s * Math.PI) / 4);
+            ctx.strokeStyle = strandCols[s];
+            ctx.lineWidth = 2.1;
+            for (let off = -yr * 0.55; off <= yr * 0.55; off += yr * 0.36) {
+              ctx.beginPath();
+              ctx.arc(0, off * 1.6, yr * 1.05, 0, Math.PI * 2);
+              ctx.stroke();
+            }
+          } finally {
+            ctx.restore();
+          }
+        }
+      } finally {
+        ctx.restore();
+      }
+
+      // Re-stroke crisp dark outer silhouette
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, yr, 0, Math.PI * 2);
+      ctx.stroke();
+    } finally {
       ctx.restore();
     }
-    ctx.restore();
-
-    // Re-stroke crisp dark outer silhouette
-    ctx.strokeStyle = OUTLINE;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(0, 0, yr, 0, Math.PI * 2);
-    ctx.stroke();
+  }
+  } finally {
     ctx.restore();
   }
-
-  ctx.restore();
   return true;
 }

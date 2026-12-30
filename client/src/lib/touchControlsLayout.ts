@@ -191,7 +191,7 @@ export const DUNGEON_CONTROL_META: Record<DungeonTouchControlId, TouchControlMet
     label: '灵魂回血',
     shortLabel: '回血',
     emoji: '+',
-    baseWidth: 62,
+    baseWidth: 60,
     baseHeight: 44,
     accentHex: '#34d399',
   },
@@ -200,7 +200,7 @@ export const DUNGEON_CONTROL_META: Record<DungeonTouchControlId, TouchControlMet
     label: '灵魂冲击波',
     shortLabel: '魂波',
     emoji: '★',
-    baseWidth: 62,
+    baseWidth: 60,
     baseHeight: 44,
     accentHex: '#a78bfa',
   },
@@ -505,14 +505,21 @@ export function createDungeonPresetLayout(
   let switchY: number;
 
   if (useCompactPortraitDock) {
-    stickCx = Math.max(10 + stickHalf, edgePadLeft + stickHalf);
+    const dockEdgeLeft = 10 + (preset === 'leftHanded' ? insets.right : insets.left);
+    const dockEdgeRight = 10 + (preset === 'leftHanded' ? insets.left : insets.right);
+    stickCx = dockEdgeLeft + stickHalf;
     stickCy = safeH - edgePadY - stickHalf - 2;
-    atkCx = Math.min(safeW - 10 - atkHalf, safeW - edgePadRight - atkHalf);
+    atkCx = safeW - dockEdgeRight - atkHalf;
     atkCy = safeH - edgePadY - atkHalf - 2;
     jumpCx = atkCx - atkHalf - jumpHalf - 4;
     jumpCy = safeH - edgePadY - jumpHalf - 4;
-    interactCx = Math.min(atkCx + 2 * gap, safeW - edgePadRight - interactHalf - 4);
-    interactCy = atkCy - atkHalf - interactHalf - 4;
+    interactCx = Math.min(atkCx + 2 * gap, safeW - dockEdgeRight - interactHalf);
+    const desiredInteractCy = atkCy - atkHalf - interactHalf - 4;
+    const minInteractCy = playfieldBottomY + interactHalf + 1;
+    interactCy =
+      desiredInteractCy >= minInteractCy
+        ? desiredInteractCy
+        : Math.min(atkCy - atkHalf - interactHalf, minInteractCy);
     dashCx = jumpCx;
     dashCy = interactCy;
 
@@ -520,20 +527,20 @@ export function createDungeonPresetLayout(
     const channelRight = jumpCx - jumpHalf;
     const channelW = channelRight - channelLeft;
     const fitsCenterChannel =
-      channelW >= spellHalf * 4 + 8 && channelW >= switchHalf * 2 + 4;
+      channelW >= spellHalf * 4 + 4 && channelW >= switchHalf * 2 + 4;
 
     if (fitsCenterChannel) {
       const channelMid = (channelLeft + channelRight) * 0.5;
-      healCx = channelMid - spellHalf - 2;
-      spellCx = Math.min(channelMid + spellHalf + 2, channelRight - spellHalf - 2);
-      pillY = Math.max(playfieldBottomY + pillHalfH + 6, safeH - edgePadY - pillHalfH * 3 - 8);
+      healCx = Math.max(channelLeft + spellHalf + 1, channelMid - spellHalf - 2);
+      spellCx = Math.min(channelRight - spellHalf - 1, channelMid + spellHalf + 2);
+      pillY = Math.max(playfieldBottomY + pillHalfH + 4, safeH - edgePadY - pillHalfH * 3 - 8);
       switchCx = channelMid;
       switchY = safeH - edgePadY - switchHalfH;
     } else {
       pillY = Math.min(interactCy - interactHalf, dashCy - dashHalf) - pillHalfH - 6;
-      spellCx = Math.min(atkCx - 2 * gap, safeW - edgePadRight - spellHalf - 4);
+      spellCx = Math.min(atkCx - 2 * gap, safeW - dockEdgeRight - spellHalf - 4);
       healCx = spellCx - (spellHalf * 2 + 6);
-      switchCx = Math.max(edgePadLeft + switchHalf + 2, stickCx);
+      switchCx = Math.max(dockEdgeLeft + switchHalf + 2, stickCx);
       switchY = Math.min(stickCy - stickHalf - switchHalfH - 6, pillY);
     }
   } else {

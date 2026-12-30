@@ -46,6 +46,7 @@ export function PreviewModal({ resource, imageUrl, onClose }: PreviewModalProps)
         return;
       }
       if (e.key === 'Escape') {
+        if (e.altKey || e.ctrlKey || e.metaKey) return;
         if (!isElementTopmostDialog(dialogRootRef.current)) return;
         e.preventDefault();
         e.stopPropagation();

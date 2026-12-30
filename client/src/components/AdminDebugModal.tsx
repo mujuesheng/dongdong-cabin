@@ -37,7 +37,7 @@ import type { DungeonStage, DungeonSubFloor, EventKind } from '../lib/roguelikeD
 import { EDITION } from '../lib/editionConfig';
 import { isElementTopmostDialog } from '../lib/externalDialogTracker';
 import { soundEngine } from '../lib/sound';
-import { getTownHoneyCoins, setTownHoneyCoins } from '../lib/townEconomy';
+import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
 export interface AdminDebugModalProps {
@@ -424,8 +424,10 @@ export function AdminDebugModal({
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.key !== 'Escape') return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.isComposing || e.keyCode === 229 || e.repeat) return;
       if (!isElementTopmostDialog(dialogRootRef.current ?? modalRef.current)) return;
+      if (typeof document !== 'undefined' && document.fullscreenElement) return;
       if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
         e.preventDefault();
         e.stopPropagation();
@@ -438,7 +440,6 @@ export function AdminDebugModal({
         });
         return;
       }
-      if (typeof document !== 'undefined' && document.fullscreenElement) return;
       e.preventDefault();
       e.stopPropagation();
       e.stopImmediatePropagation();
@@ -600,7 +601,7 @@ export function AdminDebugModal({
             </button>
           </div>
 
-          <div className="editorial-surface bg-[#F8F3E8] text-[#1F1B16]">
+          <div className="editorial-surface min-h-0 flex-1 overflow-y-auto bg-[#F8F3E8] text-[#1F1B16]">
             <form onSubmit={handlePasswordSubmit} className="space-y-3 p-4 sm:space-y-4 sm:p-5">
               <div>
                 <label
@@ -1393,10 +1394,23 @@ export function AdminDebugModal({
                       <button
                         type="button"
                         onClick={() => {
-                          const next = setTownHoneyCoins(Number(townCoinsInput) || 0);
-                          setTownCoinsInput(String(next));
+                          const parsed = Number(townCoinsInput);
+                          const desired = Number.isFinite(parsed)
+                            ? Math.max(0, Math.min(999_999_999, Math.trunc(parsed)))
+                            : 0;
+                          const prev = getTownHoneyCoins();
+                          const res = tryAddTownHoneyCoins(desired - prev, {
+                            skipArcadeMultiplier: true,
+                          });
+                          const actual = getTownHoneyCoins();
+                          setTownCoinsInput(String(actual));
+                          if (!res.ok || actual !== desired) {
+                            soundEngine.playHurt();
+                            showToast('写入蜜罐币失败，本地存储空间不足或受限');
+                            return;
+                          }
                           soundEngine.playSecretUnlock();
-                          showToast(`通用蜜罐币已设为 ${next.toLocaleString()}`);
+                          showToast(`通用蜜罐币已设为 ${res.coins.toLocaleString()}`);
                         }}
                         className="cursor-pointer border border-[#8C5A14] bg-[#8C5A14] px-3 py-1.5 text-xs font-semibold text-[#FAF6EE] transition hover:bg-[#70470E]"
                       >
@@ -1407,10 +1421,19 @@ export function AdminDebugModal({
                           key={val}
                           type="button"
                           onClick={() => {
-                            const next = setTownHoneyCoins(val);
-                            setTownCoinsInput(String(next));
+                            const prev = getTownHoneyCoins();
+                            const res = tryAddTownHoneyCoins(val - prev, {
+                              skipArcadeMultiplier: true,
+                            });
+                            const actual = getTownHoneyCoins();
+                            setTownCoinsInput(String(actual));
+                            if (!res.ok || actual !== val) {
+                              soundEngine.playHurt();
+                              showToast('写入蜜罐币失败，本地存储空间不足或受限');
+                              return;
+                            }
                             soundEngine.playSecretUnlock();
-                            showToast(`通用蜜罐币已设为 ${next.toLocaleString()}`);
+                            showToast(`通用蜜罐币已设为 ${res.coins.toLocaleString()}`);
                           }}
                           className="cursor-pointer border border-[#D8CEBC] bg-[#F8F3E8] px-2.5 py-1.5 font-mono text-xs font-semibold text-[#1F1B16] transition hover:border-[#8C5A14] hover:bg-[#FBF3E2]"
                         >

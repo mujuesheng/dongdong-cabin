@@ -125,7 +125,7 @@ const MOOD_META: Record<
   cozy: {
     label: '慵懒惬意',
     icon: 'paw',
-    badgeClass: 'border-[#2a170b] bg-[#dcfce7] text-[#166534]',
+    badgeClass: 'border-[#14532d] bg-[#14532d] !text-[#ecfdf5]',
   },
 };
 
@@ -187,7 +187,7 @@ const DAILY_PET_MOODS: readonly DailyPetMoodDef[] = [
     id: 'sunbathing',
     label: '慵懒晒太阳',
     icon: 'sun',
-    badgeClass: 'border-[#2a170b] bg-[#dcfce7] text-[#166534]',
+    badgeClass: 'border-[#14532d] bg-[#14532d] !text-[#ecfdf5]',
   },
 ] as const;
 
@@ -1499,8 +1499,8 @@ export function PetCareModal({
           )}
 
           {/* Compact Daily Mood & Town Friend Remark Strip + Tactile Session Care-Streak Counter */}
-          <div className="px-card flex shrink-0 flex-wrap items-center justify-between gap-1.5 !bg-[#fff8e6] px-2 py-1 [@media(max-height:480px)_and_(min-width:640px)]:hidden">
-            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 sm:flex-nowrap">
+          <div className="px-card flex shrink-0 flex-wrap items-center justify-between gap-1.5 !bg-[#fff8e6] px-2 py-1 [@media(max-height:480px)]:gap-1 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)_and_(min-width:640px)]:hidden">
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 sm:flex-nowrap [@media(max-height:480px)]:gap-1">
               <span className="hidden shrink-0 items-center gap-1 text-[10px] font-black text-[#754a26] lg:inline-flex">
                 <PixelUiIcon name="mail" size={11} />
                 <span>今日寄语</span>
@@ -1523,7 +1523,7 @@ export function PetCareModal({
               </span>
               <span
                 title={dailyFeature.remark}
-                className="basis-full whitespace-normal text-[10.5px] leading-snug font-bold text-[#3b210e] sm:basis-auto sm:min-w-0 sm:flex-1 sm:truncate"
+                className="basis-full whitespace-normal text-[10.5px] leading-snug font-bold text-[#3b210e] sm:basis-auto sm:min-w-0 sm:flex-1 sm:truncate [@media(max-height:480px)]:line-clamp-1"
               >
                 “{dailyFeature.remark}”
               </span>
@@ -1549,9 +1549,9 @@ export function PetCareModal({
 
           <div className="flex flex-col gap-2 sm:grid sm:min-h-0 sm:flex-1 sm:grid-rows-[minmax(0,1fr)] sm:grid-cols-[260px_1fr] md:grid-cols-[324px_1fr] lg:grid-cols-[356px_1fr] [@media(max-height:480px)_and_(min-width:640px)]:grid-cols-[270px_1fr] [@media(max-height:480px)_and_(min-width:640px)]:gap-1.5 [[data-px-fullscreen=true]_&]:lg:gap-3.5 [[data-px-fullscreen=true]_&]:lg:grid-cols-[412px_1fr]">
             {/* Left Column: Live Pet Stage + Affection & Next-Bond-Level Reward Preview */}
-            <div className="flex min-w-0 flex-col gap-2 sm:min-h-0 sm:overflow-y-auto sm:pr-0.5 [@media(max-height:480px)_and_(min-width:640px)]:gap-1">
+            <div className="flex min-w-0 flex-col gap-2 sm:min-h-0 sm:overflow-y-auto sm:pr-0.5 [@media(max-height:480px)]:gap-1">
               {/* Interactive Pet Preview & Dialogue Card */}
-              <div className="px-card flex shrink-0 flex-col gap-1.5 p-2 [@media(max-height:480px)_and_(min-width:640px)]:gap-1 [@media(max-height:480px)_and_(min-width:640px)]:p-1.5 [[data-px-fullscreen=true]_&]:lg:gap-2.5 [[data-px-fullscreen=true]_&]:lg:p-3">
+              <div className="px-card flex shrink-0 flex-col gap-1.5 p-2 [@media(max-height:480px)]:gap-1 [@media(max-height:480px)]:p-1.5 [[data-px-fullscreen=true]_&]:lg:gap-2.5 [[data-px-fullscreen=true]_&]:lg:p-3">
                 {/* Name + Mood + Passive Bonus */}
                 <div className="flex flex-wrap items-center justify-between gap-1.5">
                   <span className="inline-flex min-w-0 items-center gap-1.5 text-sm font-black text-[#2a170b]">
@@ -1572,7 +1572,7 @@ export function PetCareModal({
                   </div>
                 </div>
 
-                {/* Interactive Cabin Canvas */}
+                {/* Interactive Cabin Canvas (0% overlay occlusion) */}
                 <div className="relative mx-auto max-w-full">
                   <canvas
                     ref={canvasRef}
@@ -1592,35 +1592,45 @@ export function PetCareModal({
                       }
                     }}
                     title="点击摸摸萌宠互动"
-                    className="pixel-art block h-[116px] w-[160px] max-w-full cursor-pointer border-2 border-[#2a170b] bg-[#6c3f21] shadow-[3px_3px_0_0_rgba(42,23,11,0.45)] transition-transform active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f59e0b] focus-visible:ring-offset-1 motion-reduce:transition-none motion-reduce:active:scale-100 md:h-[130px] md:w-[180px] [@media(max-height:480px)_and_(min-width:640px)]:!h-[86px] [@media(max-height:480px)_and_(min-width:640px)]:!w-[118px] [[data-px-fullscreen=true]_&]:lg:h-[192px] [[data-px-fullscreen=true]_&]:lg:w-[264px]"
+                    className="pixel-art block h-[116px] w-[160px] max-w-full cursor-pointer border-2 border-[#2a170b] bg-[#6c3f21] shadow-[3px_3px_0_0_rgba(42,23,11,0.45)] transition-transform active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f59e0b] focus-visible:ring-offset-1 motion-reduce:transition-none motion-reduce:active:scale-100 md:h-[130px] md:w-[180px] [@media(max-height:480px)]:!h-[86px] [@media(max-height:480px)]:!w-[118px] [[data-px-fullscreen=true]_&]:lg:h-[192px] [[data-px-fullscreen=true]_&]:lg:w-[264px]"
                   />
-                  <span className="px-plate pointer-events-none absolute top-1.5 left-1.5 px-1.5 py-0.5 text-[10px] tabular-nums">
-                    Lv.{levelInfo.level}
-                  </span>
-                  {activeTrickCue && (
-                    <span className="pointer-events-none absolute top-1.5 right-1.5 inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#fae094] px-1.5 py-0.5 text-[10px] font-black leading-none text-[#351b09] shadow-[2px_2px_0_0_rgba(42,23,11,0.5)]">
-                      <PixelUiIcon
-                        name={TRICK_ICON_MAP[activeTrickCue.kind]}
-                        size={10}
-                      />
-                      <span>{activeTrickCue.name}</span>
+                </div>
+
+                {/* Compact In-Flow Level & Pat Interaction Row */}
+                <div className="flex items-center justify-between gap-1.5">
+                  <div className="flex min-w-0 items-center gap-1">
+                    <span className="px-plate shrink-0 px-1.5 py-0.5 text-[10px] leading-none tabular-nums">
+                      Lv.{levelInfo.level}
                     </span>
-                  )}
-                  <span className="pointer-events-none absolute right-1.5 bottom-1.5 inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#fff6e0] px-1.5 py-0.5 text-[10px] font-black text-[#3b210e]">
+                    {activeTrickCue && (
+                      <span className="inline-flex shrink-0 items-center gap-1 border-2 border-[#2a170b] bg-[#fae094] px-1.5 py-0.5 text-[10px] font-black leading-none text-[#351b09]">
+                        <PixelUiIcon
+                          name={TRICK_ICON_MAP[activeTrickCue.kind]}
+                          size={10}
+                        />
+                        <span>{activeTrickCue.name}</span>
+                      </span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleCanvasPat}
+                    className="inline-flex shrink-0 cursor-pointer items-center gap-1 border-2 border-[#2a170b] bg-[#fff6e0] px-2 py-0.5 text-[10px] font-black leading-none text-[#3b210e] shadow-[2px_2px_0_0_rgba(42,23,11,0.35)] transition-colors hover:bg-[#fae094] active:translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f59e0b] motion-reduce:transition-none motion-reduce:active:translate-y-0"
+                  >
                     <PixelUiIcon name="paw" size={11} />
                     <span>点我贴贴</span>
-                  </span>
+                  </button>
                 </div>
 
                 {/* Live Cute Dialogue Reaction Bubble */}
-                <div className="flex min-h-[34px] items-start gap-1.5 border-2 border-[#2a170b] bg-[#fffaf0] px-2 py-1 text-[11px] font-bold leading-snug text-[#3b210e] [@media(max-height:480px)_and_(min-width:640px)]:min-h-0 [@media(max-height:480px)_and_(min-width:640px)]:py-0.5 [@media(max-height:480px)_and_(min-width:640px)]:text-[10px]">
+                <div className="flex min-h-[34px] items-start gap-1.5 border-2 border-[#2a170b] bg-[#fffaf0] px-2 py-1 text-[11px] font-bold leading-snug text-[#3b210e] [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[10px]">
                   <PixelUiIcon name="emote" size={13} className="mt-0.5 shrink-0" />
-                  <span className="line-clamp-2 [text-wrap:pretty] [@media(max-height:480px)_and_(min-width:640px)]:line-clamp-1">“{dialogue}”</span>
+                  <span className="line-clamp-2 [text-wrap:pretty] [@media(max-height:480px)]:line-clamp-1">“{dialogue}”</span>
                 </div>
               </div>
 
               {/* Affection Bar & Clear Next-Bond-Level Reward Preview */}
-              <div className="px-card flex shrink-0 flex-col justify-between gap-1.5 p-2 [@media(max-height:480px)_and_(min-width:640px)]:gap-1 [@media(max-height:480px)_and_(min-width:640px)]:p-1.5 [[data-px-fullscreen=true]_&]:lg:p-3">
+              <div className="px-card flex shrink-0 flex-col justify-between gap-1.5 p-2 [@media(max-height:480px)]:gap-1 [@media(max-height:480px)]:p-1.5 [[data-px-fullscreen=true]_&]:lg:p-3">
                 <div>
                   <div className="flex items-center justify-between text-xs font-black tabular-nums text-[#3b210e]">
                     <span className="inline-flex items-center gap-1">
@@ -1636,7 +1646,7 @@ export function PetCareModal({
                     </span>
                   </div>
 
-                  <div className="px-bar mt-1.5 h-3 w-full [@media(max-height:480px)_and_(min-width:640px)]:mt-1 [@media(max-height:480px)_and_(min-width:640px)]:h-2.5">
+                  <div className="px-bar mt-1.5 h-3 w-full [@media(max-height:480px)]:mt-1 [@media(max-height:480px)]:h-2.5">
                     <div
                       className="px-bar-fill transition-all duration-300"
                       style={{
@@ -1649,7 +1659,7 @@ export function PetCareModal({
 
                 {/* Next-Bond-Level Reward Preview Box */}
                 {nextLevelPreview ? (
-                  <div className="border-2 border-[#2a170b] bg-[#fae094] px-2.5 py-1.5 text-[11px] [@media(max-height:480px)_and_(min-width:640px)]:px-2 [@media(max-height:480px)_and_(min-width:640px)]:py-1 [@media(max-height:480px)_and_(min-width:640px)]:text-[10px]">
+                  <div className="border-2 border-[#2a170b] bg-[#fae094] px-2.5 py-1.5 text-[11px] [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-1 [@media(max-height:480px)]:text-[10px]">
                     <div className="flex items-center justify-between gap-1 font-black text-[#351b09]">
                       <span className="inline-flex items-center gap-1">
                         <PixelUiIcon name="chest" size={13} />
@@ -1660,12 +1670,12 @@ export function PetCareModal({
                       </span>
                     </div>
 
-                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5 font-black tabular-nums">
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5 font-black tabular-nums [@media(max-height:480px)]:mt-1">
                       <span className="inline-flex items-center gap-1 border border-[#2a170b] bg-[#fff6e0] px-1.5 py-0.5 text-[10px] text-[#351b09]">
                         <PixelUiIcon name="honey" size={11} />
                         <span>礼盒 +{nextLevelPreview.giftCoins} 蜜罐币</span>
                       </span>
-                      <span className="inline-flex items-center gap-1 border border-[#2a170b] bg-[#dcfce7] px-1.5 py-0.5 text-[10px] text-[#166534]">
+                      <span className="inline-flex items-center gap-1 border border-[#14532d] bg-[#14532d] px-1.5 py-0.5 text-[10px] !text-[#ecfdf5]">
                         <PixelUiIcon name="sparkle" size={11} />
                         <span>
                           幸运 +{bondBonus.bonusPercent}% → +{nextLevelPreview.nextBonusPercent}%
@@ -1674,7 +1684,7 @@ export function PetCareModal({
                     </div>
 
                     {nextLevelPreview.unlocksNewTitleNow ? (
-                      <div className="mt-1 flex items-center gap-1 text-[10px] font-black text-[#7c2d12] [@media(max-height:480px)_and_(min-width:640px)]:hidden">
+                      <div className="mt-1 flex items-center gap-1 text-[10px] font-black text-[#7c2d12] [@media(max-height:480px)]:hidden">
                         <PixelUiIcon name="crown" size={11} />
                         <span>
                           升级即解锁新称号「{nextLevelPreview.nextTier.title}」！
@@ -1682,7 +1692,7 @@ export function PetCareModal({
                       </div>
                     ) : (
                       nextLevelPreview.upcomingTier && (
-                        <div className="mt-1 flex items-center gap-1 text-[10px] font-bold text-[#754a26] [@media(max-height:480px)_and_(min-width:640px)]:hidden">
+                        <div className="mt-1 flex items-center gap-1 text-[10px] font-bold text-[#754a26] [@media(max-height:480px)]:hidden">
                           <PixelUiIcon name="star" size={11} />
                           <span>
                             Lv.{nextLevelPreview.upcomingTier.minLevel} 解锁下一称号「
@@ -1693,7 +1703,7 @@ export function PetCareModal({
                     )}
                   </div>
                 ) : (
-                  <div className="flex items-center gap-1.5 border-2 border-[#2a170b] bg-[#ede9fe] px-2.5 py-2 text-[11px] font-black text-[#5b21b6] [@media(max-height:480px)_and_(min-width:640px)]:px-2 [@media(max-height:480px)_and_(min-width:640px)]:py-1 [@media(max-height:480px)_and_(min-width:640px)]:text-[10px]">
+                  <div className="flex items-center gap-1.5 border-2 border-[#2a170b] bg-[#ede9fe] px-2.5 py-2 text-[11px] font-black text-[#5b21b6] [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-1 [@media(max-height:480px)]:text-[10px]">
                     <PixelUiIcon name="crown" size={14} />
                     <span>
                       已达成满级灵魂羁绊！全镇幸运拉满 +{bondBonus.bonusPercent}%
@@ -1762,12 +1772,12 @@ export function PetCareModal({
                               : `+${effectiveXp} XP`}
                           </span>
                           <span
-                            className={`inline-flex items-center gap-0.5 border border-[#2a170b] px-1 py-0.5 text-[10px] font-black leading-none tabular-nums ${
+                            className={`inline-flex items-center gap-0.5 border px-1 py-0.5 text-[10px] font-black leading-none tabular-nums ${
                               action.cost === 0
-                                ? 'bg-[#dcfce7] text-[#166534]'
+                                ? 'border-[#14532d] bg-[#14532d] !text-[#ecfdf5]'
                                 : canAfford
-                                  ? 'bg-[#fae094] text-[#381e0c]'
-                                  : 'bg-[#ffe4e6] text-[#9f1239]'
+                                  ? 'border-[#2a170b] bg-[#fae094] text-[#381e0c]'
+                                  : 'border-[#2a170b] bg-[#ffe4e6] text-[#9f1239]'
                             }`}
                           >
                             {action.cost === 0 ? (
@@ -1862,7 +1872,7 @@ export function PetCareModal({
                               <span>Lv.{trick.unlockLevel} 解锁</span>
                             </span>
                           ) : practicedToday ? (
-                            <span className="inline-flex items-center gap-0.5 border border-[#2a170b] bg-[#dcfce7] px-1 py-0.5 text-[10px] font-black leading-none text-[#166534]">
+                            <span className="inline-flex items-center gap-0.5 border border-[#14532d] bg-[#14532d] px-1 py-0.5 text-[10px] font-black leading-none !text-[#ecfdf5]">
                               <PixelUiIcon name="check" size={9} />
                               <span>今日已练</span>
                             </span>
@@ -1957,7 +1967,7 @@ export function PetCareModal({
 
                           <div className="mt-1 flex items-center justify-between gap-1 border-t border-[#ba8447] pt-1 text-[10px] font-black tabular-nums">
                             <span className="text-[#9f1239]">+{xpReward} XP</span>
-                            <span className="inline-flex items-center gap-0.5 border border-[#2a170b] bg-[#dcfce7] px-1.5 py-0.5 leading-none text-[#166534]">
+                            <span className="inline-flex items-center gap-0.5 border border-[#14532d] bg-[#14532d] px-1.5 py-0.5 leading-none !text-[#ecfdf5]">
                               {coolingDown ? (
                                 `${homemadeCooldownSec}s`
                               ) : (

@@ -17,7 +17,6 @@ import {
   getTownHoneyCoins,
   loadTownMeta,
   saveTownMeta,
-  setTownHoneyCoins,
   tryAddTownHoneyCoins,
 } from '../lib/townEconomy';
 import {
@@ -61,14 +60,41 @@ import {
   loadAnomalyTrainSave,
   saveAnomalyTrainSave,
 } from '../lib/anomalyTrainData';
-import { invalidateGameSettingsCache } from '../lib/gameSettings';
+import {
+  isCloudObservatoryCleared,
+  loadCloudObservatorySave,
+  trySaveCloudObservatorySave,
+} from '../lib/cloudObservatoryScript';
+import {
+  isAmberMuseumCleared,
+  loadAmberMuseumSave,
+  trySaveAmberMuseumSave,
+} from '../lib/amberMuseumScript';
+import {
+  isMidnightCinemaCleared,
+  loadMidnightCinemaSave,
+  trySaveMidnightCinemaSave,
+} from '../lib/midnightCinemaScript';
+import {
+  isHoneyMillCleared,
+  loadHoneyMillSave,
+  trySaveHoneyMillSave,
+} from '../lib/honeyMillScript';
+import {
+  GAME_SETTINGS_CHANGED_EVENT,
+  GAME_SETTINGS_STORAGE_KEY,
+  invalidateGameSettingsCache,
+  loadGameSettings,
+} from '../lib/gameSettings';
+import { invalidateIndoorPropsStoryCache } from '../lib/hiResIndoorProps';
+import { invalidateLivingWorldSnapshotCache } from '../lib/livingNpcSchedule';
 import { MAIN_STORY_CHANGED_EVENT, MAIN_STORY_STORAGE_KEY } from '../lib/mainStoryScript';
 import { SIDE_QUESTS_CHANGED_EVENT, SIDE_QUESTS_STORAGE_KEY } from '../lib/storyArcs/sideQuests';
 import { WORLD_LORE_CHANGED_EVENT, WORLD_LORE_STORAGE_KEY } from '../lib/storyArcs/worldLoreEggs';
 import { FURRY_WEAPONS } from '../lib/furryWeapons';
 import { invalidateCustomMuralCache, MURAL_STORAGE_KEY } from '../lib/pixelMural';
 import { soundEngine } from '../lib/sound';
-import { isManagedSaveKey } from '../utils/saveIntegrity';
+import { findCorruptedJsonEntries, isManagedSaveKey } from '../utils/saveIntegrity';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
 interface AdminCheatPanelProps {
@@ -113,6 +139,10 @@ export function AdminCheatPanel({ onNotify }: AdminCheatPanelProps) {
     zoo: isMidnightZooCleared(),
     ship: isGhostShipCleared(),
     train: isRailwayUnlocked(),
+    cloud_observatory: isCloudObservatoryCleared(),
+    amber_museum: isAmberMuseumCleared(),
+    midnight_cinema: isMidnightCinemaCleared(),
+    honey_mill: isHoneyMillCleared(),
   }));
 
   const [rawSaves, setRawSaves] = useState<RawSaveItem[]>(() => readAllDongdongSaves());
@@ -159,6 +189,10 @@ export function AdminCheatPanel({ onNotify }: AdminCheatPanelProps) {
       zoo: isMidnightZooCleared(),
       ship: isGhostShipCleared(),
       train: isRailwayUnlocked(),
+      cloud_observatory: isCloudObservatoryCleared(),
+      amber_museum: isAmberMuseumCleared(),
+      midnight_cinema: isMidnightCinemaCleared(),
+      honey_mill: isHoneyMillCleared(),
     });
     const list = readAllDongdongSaves();
     setRawSaves(list);
@@ -198,10 +232,21 @@ export function AdminCheatPanel({ onNotify }: AdminCheatPanelProps) {
   }, [selectedKey]);
 
   const handleSetCoins = (target: number) => {
-    const next = setTownHoneyCoins(target);
+    const desired = Number.isFinite(target)
+      ? Math.max(0, Math.min(999_999_999, Math.trunc(target)))
+      : 0;
+    const prev = getTownHoneyCoins();
+    const res = tryAddTownHoneyCoins(desired - prev, { skipArcadeMultiplier: true });
+    const actual = getTownHoneyCoins();
+    if (!res.ok || actual !== desired) {
+      soundEngine.playHurt();
+      refreshAll();
+      flash('写入蜜罐币失败，本地存储空间不足或受限');
+      return;
+    }
     soundEngine.playSecretUnlock();
     refreshAll();
-    flash(`已将通用蜜罐币设为 ${next.toLocaleString()} 蜜罐币`);
+    flash(`已将通用蜜罐币设为 ${res.coins.toLocaleString()} 蜜罐币`);
   };
 
   const handleAddCoins = (delta: number) => {
@@ -257,7 +302,7 @@ export function AdminCheatPanel({ onNotify }: AdminCheatPanelProps) {
     for (const g of GACHA_ITEMS) {
       gachaOwned[g.id] = Math.max(1, gachaOwned[g.id] ?? 0);
     }
-    saveTownMeta({
+    const saved = saveTownMeta({
       ...meta,
       caughtFish,
       gachaOwned,
@@ -265,6 +310,11 @@ export function AdminCheatPanel({ onNotify }: AdminCheatPanelProps) {
       hotSpringSoaks: Math.max(meta.hotSpringSoaks, 20),
       gachaSpins: Math.max(meta.gachaSpins, 50),
     });
+    if (!saved) {
+      soundEngine.playHurt();
+      flash('写入鱼类与扭蛋图鉴失败，本地存储空间不足或受限');
+      return;
+    }
     soundEngine.playSecretUnlock();
     refreshAll();
     flash(`已全解锁 ${FISH_SPECIES.length} 种鱼类图鉴与 ${GACHA_ITEMS.length} 款扭蛋收藏！`);
@@ -337,6 +387,18 @@ export function AdminCheatPanel({ onNotify }: AdminCheatPanelProps) {
     } else if (id === 'train') {
       const s = loadAnomalyTrainSave();
       saveAnomalyTrainSave({ ...s, clearedTrueEnding: nextVal });
+    } else if (id === 'cloud_observatory') {
+      const s = loadCloudObservatorySave();
+      trySaveCloudObservatorySave({ ...s, cleared: nextVal });
+    } else if (id === 'amber_museum') {
+      const s = loadAmberMuseumSave();
+      trySaveAmberMuseumSave({ ...s, cleared: nextVal });
+    } else if (id === 'midnight_cinema') {
+      const s = loadMidnightCinemaSave();
+      trySaveMidnightCinemaSave({ ...s, cleared: nextVal });
+    } else if (id === 'honey_mill') {
+      const s = loadHoneyMillSave();
+      trySaveHoneyMillSave({ ...s, cleared: nextVal });
     }
   };
 
@@ -348,26 +410,34 @@ export function AdminCheatPanel({ onNotify }: AdminCheatPanelProps) {
   };
 
   const handleSetAllMysteries = (nextVal: boolean) => {
-    (['manor', 'lighthouse', 'maple', 'zoo', 'ship', 'train'] as const).forEach((k) => {
+    (
+      [
+        'manor',
+        'lighthouse',
+        'maple',
+        'zoo',
+        'ship',
+        'train',
+        'cloud_observatory',
+        'amber_museum',
+        'midnight_cinema',
+        'honey_mill',
+      ] as const
+    ).forEach((k) => {
       setMysteryClearFlag(k, nextVal);
     });
     refreshAll();
     soundEngine.playSecretUnlock();
-    flash(nextVal ? '全部 6 大副本已设为【已净化】状态！' : '全部 6 大副本已重置为【未净化】状态！');
+    flash(nextVal ? '全部 10 大副本已设为【已净化】状态！' : '全部 10 大副本已重置为【未净化】状态！');
   };
 
   const handleApplyRawJson = () => {
     if (!selectedKey) return;
-    // Validate JSON if value starts with { or [
-    const trimmed = rawDraft.trim();
-    if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
-      try {
-        JSON.parse(trimmed);
-      } catch {
-        soundEngine.playHurt();
-        flash('JSON 格式有误，请检查括号与引号！');
-        return;
-      }
+    const corrupted = findCorruptedJsonEntries({ [selectedKey]: rawDraft });
+    if (corrupted.length > 0) {
+      soundEngine.playHurt();
+      flash('JSON 格式或数据结构不合法，请检查括号、引号与数据类型！');
+      return;
     }
     try {
       window.localStorage.setItem(selectedKey, rawDraft);
@@ -389,9 +459,18 @@ export function AdminCheatPanel({ onNotify }: AdminCheatPanelProps) {
       window.dispatchEvent(new CustomEvent(WORLD_LORE_CHANGED_EVENT));
     } else if (selectedKey === ANOMALY_TRAIN_STORAGE_KEY) {
       invalidateAnomalyTrainSaveCache();
-    } else if (selectedKey === 'furry_town_settings_v1') {
+    } else if (selectedKey === GAME_SETTINGS_STORAGE_KEY) {
       invalidateGameSettingsCache();
+      window.dispatchEvent(
+        new CustomEvent(GAME_SETTINGS_CHANGED_EVENT, { detail: loadGameSettings() })
+      );
+    } else if (selectedKey === 'dongdong_lying_flat_v1') {
+      window.dispatchEvent(
+        new CustomEvent('dongdong:coins-changed', { detail: getTownHoneyCoins() })
+      );
     }
+    invalidateIndoorPropsStoryCache();
+    invalidateLivingWorldSnapshotCache();
     soundEngine.playSecretUnlock();
     refreshAll();
     flash(`已写入存档项「${selectedKey}」`);
@@ -404,6 +483,10 @@ export function AdminCheatPanel({ onNotify }: AdminCheatPanelProps) {
     { key: 'zoo', icon: 'paw', label: '404 动物园' },
     { key: 'ship', icon: 'skull', label: '星潮幽灵船' },
     { key: 'train', icon: 'map', label: 'K404 列车' },
+    { key: 'cloud_observatory', icon: 'star', label: '云端观星台' },
+    { key: 'amber_museum', icon: 'treasure', label: '琥珀化石馆' },
+    { key: 'midnight_cinema', icon: 'camera', label: '午夜胶片影院' },
+    { key: 'honey_mill', icon: 'honey', label: '蜜风谷磨坊' },
   ];
 
   return (
@@ -549,7 +632,7 @@ export function AdminCheatPanel({ onNotify }: AdminCheatPanelProps) {
         </div>
       </div>
 
-      {/* 3. 6 大副本净化状态自由切换 */}
+      {/* 3. 10 大副本净化状态自由切换 */}
       <div className="px-modal" aria-modal="false" data-no-fullscreen="true">
         <div className="px-modal-head flex-wrap">
           <div className="flex items-center gap-2 text-xs font-black sm:text-sm">

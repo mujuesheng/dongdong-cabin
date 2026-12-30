@@ -751,7 +751,7 @@ export function KeybindSettingsModal({
 
         {/* ==================== Footer ==================== */}
         <div className="flex shrink-0 flex-col gap-1.5 border-t-[3px] border-[var(--px-ink)] bg-[var(--px-frame-lo)] px-3.5 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-2 [@media(max-height:480px)]:flex-row [@media(max-height:480px)]:items-center [@media(max-height:480px)]:justify-between [@media(max-height:480px)]:py-1">
-          <span className="text-[11px] leading-snug font-bold text-[#c7bddc] sm:truncate [@media(max-height:480px)]:truncate">
+          <span className="min-w-0 flex-1 whitespace-normal text-[11px] leading-snug font-bold text-[#c7bddc] sm:truncate [@media(max-height:480px)_and_(min-width:520px)]:truncate [@media(max-height:480px)_and_(max-width:519px)]:text-[10.5px] [@media(max-height:480px)_and_(max-width:519px)]:leading-tight">
             {dungeonInternal ? '打开设置时地牢自动暂停' : '设置已自动保存'}
             <span className="hidden md:inline [@media(pointer:coarse)]:!hidden">
               {' · 录制中按 Esc 取消录制 · Alt + Enter 切换弹窗全屏'}

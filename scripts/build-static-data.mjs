@@ -92,13 +92,18 @@ const UNSAFE_STATIC_UPLOAD_EXTS = new Set([
   '.shtml',
   '.mhtml',
   '.mht',
+  '.xml',
+  '.xsl',
+  '.xslt',
+  '.svgz',
+  '.swf',
   '.js',
   '.mjs',
   '.cjs',
   '.svg',
 ]);
 const DANGEROUS_SVG_RE =
-  /<(?:script|foreignobject|iframe|embed|object|animate|set)\b|\bon\w+\s*=|(?:javascript|vbscript)\s*:|data\s*:\s*text\/html|&#/i;
+  /<(?:script|foreignobject|iframe|embed|object|animate|set|handler|use)\b|<!entity\b|<\?xml-stylesheet\b|\bon\w+\s*=|(?:javascript|vbscript)\s*:|data\s*:\s*(?:text\/html|image\/svg\+xml|application\/xhtml\+xml|text\/xml|application\/xml)|&#/i;
 
 function isSafeStaticUpload(filePath, ext) {
   if (!UNSAFE_STATIC_UPLOAD_EXTS.has(ext)) return true;

@@ -245,10 +245,7 @@ export function initAndroidBridge(): void {
       worldBgmEngine.setExternalMute(false, 'android_background');
       void applyImmersiveStatusBar();
     } else {
-      if (pendingBackRafId !== null) {
-        window.cancelAnimationFrame(pendingBackRafId);
-        pendingBackRafId = null;
-      }
+      resetBackExitConfirmation();
       flushSaveBeforeSuspend();
       worldBgmEngine.setExternalMute(true, 'android_background');
     }

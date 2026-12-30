@@ -467,11 +467,13 @@ export function InstructorUpgradeModal({
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.repeat) {
         e.preventDefault();
         return;
       }
       if (!isElementTopmostDialog(dialogRootRef.current ?? modalRef.current)) return;
+      if (typeof document !== 'undefined' && document.fullscreenElement) return;
       const modalEl = modalRef.current;
       if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
         e.preventDefault();
@@ -484,7 +486,6 @@ export function InstructorUpgradeModal({
         window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
         return;
       }
-      if (typeof document !== 'undefined' && document.fullscreenElement) return;
       e.preventDefault();
       e.stopPropagation();
       soundEngine.playClick();
@@ -836,7 +837,7 @@ export function InstructorUpgradeModal({
       <div
         ref={modalRef}
         tabIndex={-1}
-        className="px-modal my-auto max-h-[95dvh] w-full max-w-4xl outline-none"
+        className="px-modal my-auto max-h-full w-full max-w-4xl outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Strictly Single-Line Header (zero <p> subtitle, auto-injected fullscreen btn sits before .px-close) */}

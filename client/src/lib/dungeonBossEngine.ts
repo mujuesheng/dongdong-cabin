@@ -153,6 +153,12 @@ export type BossArenaHazard =
       firedSfx?: boolean;
     };
 
+const MAX_BOSS_HAZARDS = 48;
+function pushBossHazard(hazards: BossArenaHazard[], h: BossArenaHazard): void {
+  if (hazards.length >= MAX_BOSS_HAZARDS) hazards.shift();
+  hazards.push(h);
+}
+
 export interface BossRuntimeState {
   phase: 1 | 2 | 3;
   combatBadge: string;
@@ -1360,7 +1366,7 @@ function startAntiKitePunishCombo(
   triggerDangerGlint(rt, 'charge', preWarnMs, tx, ty - 24);
   spawnRing(en.x, en.y - 26, 66, '#fde047', preWarnMs);
   spawnRing(en.x, en.y - 26, 44, bossCol, preWarnMs);
-  hazards.push({
+  pushBossHazard(hazards, {
     kind: 'dash_rail',
     x1: en.x,
     y1: en.y - 26,
@@ -1371,7 +1377,7 @@ function startAntiKitePunishCombo(
     telegraphMs: preWarnMs,
     activeMs: 70,
   });
-  hazards.push({
+  pushBossHazard(hazards, {
     kind: 'rift_circle',
     x: tx,
     y: ty - 24,
@@ -1484,7 +1490,7 @@ function updateAntiKitePunishCombo(
       const railEndX = clampArenaX(room, en.x + Math.cos(dashAng) * railLen, en);
       const railEndY = clampArenaY(en, room, en.y - 24 + Math.sin(dashAng) * railLen * 0.8);
       triggerDangerGlint(rt, 'charge', dashWarnMs, railEndX, railEndY);
-      hazards.push({
+      pushBossHazard(hazards, {
         kind: 'dash_rail',
         x1: en.x,
         y1: en.y - 24,
@@ -1548,7 +1554,7 @@ function updateAntiKitePunishCombo(
       const cy = py - 16;
       const xTel = rt.phase === 3 ? 430 : 500;
       for (const ang of [Math.PI * 0.25, -Math.PI * 0.25]) {
-        hazards.push({
+        pushBossHazard(hazards, {
           kind: 'laser_line',
           x1: cx - Math.cos(ang) * diagLen * 0.65,
           y1: cy - Math.sin(ang) * diagLen * 0.65,
@@ -1722,7 +1728,7 @@ function setupSignatureDash(
     rt.dashWaypoints = pts;
     rt.dashDurationMs = rt.phase === 3 ? 640 : 760;
     triggerDangerGlint(rt, 'charge', tel, pts[3]?.x ?? midX, (pts[3]?.y ?? dipY) - 24);
-    hazards.push({ kind: 'arc_rail', points: pts, color: bossCol, ageMs: 0, telegraphMs: tel, activeMs: 120 });
+    pushBossHazard(hazards, { kind: 'arc_rail', points: pts, color: bossCol, ageMs: 0, telegraphMs: tel, activeMs: 120 });
     return;
   }
 
@@ -1736,7 +1742,7 @@ function setupSignatureDash(
     rt.dashWaypoints = [p0, p1, p2, p3];
     rt.dashDurationMs = rt.phase === 3 ? 680 : 820;
     triggerDangerGlint(rt, 'charge', tel, p1.x, p1.y - 24);
-    hazards.push({ kind: 'arc_rail', points: rt.dashWaypoints, color: '#fde047', ageMs: 0, telegraphMs: tel, activeMs: 120 });
+    pushBossHazard(hazards, { kind: 'arc_rail', points: rt.dashWaypoints, color: '#fde047', ageMs: 0, telegraphMs: tel, activeMs: 120 });
     return;
   }
 
@@ -1764,7 +1770,7 @@ function setupSignatureDash(
     rt.dashWaypoints = pts;
     rt.dashDurationMs = rt.phase === 3 ? 820 : 960;
     triggerDangerGlint(rt, 'charge', tel, pts[3]?.x ?? farX, (pts[3]?.y ?? lowY) - 24);
-    hazards.push({ kind: 'arc_rail', points: pts, color: bossCol, ageMs: 0, telegraphMs: tel, activeMs: 120 });
+    pushBossHazard(hazards, { kind: 'arc_rail', points: pts, color: bossCol, ageMs: 0, telegraphMs: tel, activeMs: 120 });
     return;
   }
 
@@ -1785,7 +1791,7 @@ function setupSignatureDash(
     rt.dashWaypoints = pts;
     rt.dashDurationMs = rt.phase === 3 ? 980 : 1140;
     triggerDangerGlint(rt, 'charge', tel, pts[2]?.x ?? cx, (pts[2]?.y ?? cy) - 24);
-    hazards.push({ kind: 'arc_rail', points: pts, color: '#c084fc', ageMs: 0, telegraphMs: tel, activeMs: 120 });
+    pushBossHazard(hazards, { kind: 'arc_rail', points: pts, color: '#c084fc', ageMs: 0, telegraphMs: tel, activeMs: 120 });
     return;
   }
 
@@ -1801,7 +1807,7 @@ function setupSignatureDash(
     const endX = clampArenaX(room, en.x + Math.cos(aimA) * 360, en);
     const endY = clampArenaY(en, room, en.y - 24 + Math.sin(aimA) * 360);
     triggerDangerGlint(rt, 'charge', tel, endX, endY);
-    hazards.push({
+    pushBossHazard(hazards, {
       kind: 'dash_rail',
       x1: en.x,
       y1: en.y - 24,
@@ -1838,7 +1844,7 @@ function setupDashRail(
   const endY = clampArenaY(en, room, en.y - 24 + Math.sin(ang) * railLen * 0.85);
   const tel = Math.max(145, rt.subTimerMs);
   triggerDangerGlint(rt, 'charge', tel, endX, endY);
-  hazards.push({
+  pushBossHazard(hazards, {
     kind: 'dash_rail',
     x1: en.x,
     y1: en.y - 24,
@@ -1865,7 +1871,7 @@ function setupBlinkRift(
   rt.blinkTargetY = by;
   const tel = Math.max(180, rt.subTimerMs);
   triggerDangerGlint(rt, 'charge', tel, bx, by - 24);
-  hazards.push({
+  pushBossHazard(hazards, {
     kind: 'rift_circle',
     x: bx,
     y: by - 24,
@@ -1902,7 +1908,7 @@ function spawnLaserGridWave(
   for (let i = 0; i < count; i++) {
     const frac = (i + 0.3 + shift * 0.5) / count;
     const lx = loX + spanX * Math.min(0.96, Math.max(0.04, frac));
-    hazards.push({
+    pushBossHazard(hazards, {
       kind: 'laser_line',
       x1: lx,
       y1: topY,
@@ -1924,7 +1930,7 @@ function spawnLaserGridWave(
         j === 0
           ? Math.min(botY - 22, Math.max(topY + 26, py - 14))
           : topY + ((j + 0.45) / hCount) * (spanY - 36);
-      hazards.push({
+      pushBossHazard(hazards, {
         kind: 'laser_line',
         x1: loX,
         y1: ly,
@@ -1942,7 +1948,7 @@ function spawnLaserGridWave(
   // Always add a full-screen diagonal sniper beam tracking player position!
   const diagLen = Math.hypot(room.width, room.height);
   const ang = Math.atan2(py - 16 - (en.y - 28), px - en.x);
-  hazards.push({
+  pushBossHazard(hazards, {
     kind: 'laser_line',
     x1: en.x - Math.cos(ang) * diagLen * 0.35,
     y1: en.y - 28 - Math.sin(ang) * diagLen * 0.35,
@@ -1974,7 +1980,7 @@ function spawnSweepBeamWave(
   if (en.bossRuntime) {
     triggerDangerGlint(en.bossRuntime, 'laser', tel, px, py - 16);
   }
-  hazards.push({
+  pushBossHazard(hazards, {
     kind: 'sweep_beam',
     ox: en.x,
     oy: en.y - 28,
@@ -1989,7 +1995,7 @@ function spawnSweepBeamWave(
     followBossId: en.id,
   });
   if (mv.dualAxis || (en.bossRuntime?.phase ?? 1) >= 2) {
-    hazards.push({
+    pushBossHazard(hazards, {
       kind: 'sweep_beam',
       ox: en.x,
       oy: en.y - 28,
@@ -2032,7 +2038,7 @@ function spawnPillarBarrage(
     } else {
       cx = loX + ((i - 1.5) / Math.max(1, count - 2)) * span;
     }
-    hazards.push({
+    pushBossHazard(hazards, {
       kind: 'pillar',
       x: cx,
       floorY: en.homeFloorY,
@@ -2457,7 +2463,7 @@ function spawnGravityVortex(
   const { en, room, px, hazards, spawnProjectile, spawnRing } = ctx;
   const vx = clampArenaX(room, (px + room.width * 0.5) * 0.5);
   const vy = clampArenaY(en, room, en.homeFloorY - 115);
-  hazards.push({
+  pushBossHazard(hazards, {
     kind: 'gravity_vortex',
     x: vx,
     y: vy,
@@ -2506,7 +2512,7 @@ function spawnTimeStopBarrage(
   const cx = Math.max(120, Math.min(room.width - 120, px));
   const cy = clampArenaY(en, room, py - 24);
   const freezeMs = Math.max(820, mv.telegraphMs ?? 820);
-  hazards.push({
+  pushBossHazard(hazards, {
     kind: 'time_stop_field',
     x: cx,
     y: cy,
@@ -2568,7 +2574,7 @@ function spawnFloorHazardZone(
   const cx = Math.max(span * 0.5 + 32, Math.min(room.width - span * 0.5 - 32, px));
   const x1 = Math.max(32, Math.round(cx - span * 0.5));
   const x2 = Math.min(room.width - 32, Math.round(cx + span * 0.5));
-  hazards.push({
+  pushBossHazard(hazards, {
     kind: 'floor_zone',
     x1,
     x2,
@@ -2622,7 +2628,7 @@ function spawnPhantomPincer(
     const sx = clampArenaX(room, px + side * 220);
     const sy = clampArenaY(en, room, Math.min(en.homeFloorY, py));
     const dir = px >= sx ? 1 : -1;
-    hazards.push({
+    pushBossHazard(hazards, {
       kind: 'phantom_clone',
       x: sx,
       y: sy,
@@ -2669,7 +2675,7 @@ function spawnArenaSweeper(
   const vx = (fromLeft ? 1 : -1) * spd;
   const tel = mv.telegraphMs ?? 460;
   // Floor sweeper wheel
-  hazards.push({
+  pushBossHazard(hazards, {
     kind: 'sweeper_wheel',
     x: startX,
     y: en.homeFloorY - 20,
@@ -2683,7 +2689,7 @@ function spawnArenaSweeper(
   });
   // Second counter-rolling wheel (opposite edge or ceiling!)
   if (mv.dualAxis || (en.bossRuntime?.phase ?? 1) >= 2) {
-    hazards.push({
+    pushBossHazard(hazards, {
       kind: 'sweeper_wheel',
       x: fromLeft ? room.width - 48 : 48,
       y: mv.special ? 58 : en.homeFloorY - 20,
@@ -2910,9 +2916,10 @@ export function drawBossArenaHazards(
 ): void {
   if (hazards.length === 0) return;
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
+  try {
+    ctx.imageSmoothingEnabled = false;
 
-  for (const h of hazards) {
+    for (const h of hazards) {
     const isActive = h.ageMs >= h.telegraphMs;
     const telProg = Math.min(1, h.ageMs / Math.max(1, h.telegraphMs));
     const blink = Math.floor(now / (telProg > 0.7 ? 55 : 105)) % 2 === 0;
@@ -3317,8 +3324,9 @@ export function drawBossArenaHazards(
       ctx.restore();
     }
   }
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 /**
@@ -3335,9 +3343,10 @@ export function drawBossOrbitShieldAndAura(
   const cy = Math.round(en.y - en.h * 0.55);
 
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
+  try {
+    ctx.imageSmoothingEnabled = false;
 
-  // Phase 2 / Phase 3 Calamity Enrage Aura Pulse (zero shadowBlur, zero per-frame allocations!)
+    // Phase 2 / Phase 3 Calamity Enrage Aura Pulse (zero shadowBlur, zero per-frame allocations!)
   if (rt.phase >= 2 && rt.staggerMs <= 0) {
     const isP3 = rt.phase === 3;
     const auraCol = isP3 ? '#f43f5e' : (en.biomeBoss?.accentColor ?? '#f59e0b');
@@ -3475,8 +3484,9 @@ export function drawBossOrbitShieldAndAura(
     ctx.fillRect(cx - 1, alertY, 2, 7);
     ctx.fillRect(cx - 1, alertY + 10, 2, 2);
   }
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 function measurePixelLabel3x5(text: string, scale: number): number {

@@ -82,6 +82,7 @@ function isLoopbackRequest(req) {
 }
 
 router.get('/me', (req, res) => {
+  res.setHeader('Cache-Control', 'private, no-store');
   const authenticated = isAdminRequest(req);
   const canExposeDefaultFlag = authenticated || isLoopbackRequest(req);
   res.json({

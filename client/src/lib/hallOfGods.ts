@@ -100,9 +100,10 @@ function sanitizeRecord(biomeId: string, raw: unknown): HallOfGodsBossRecord {
   const base = createEmptyRecord(biomeId);
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return base;
   const r = raw as Partial<HallOfGodsBossRecord>;
-  const radiant = Boolean(r.radiant);
-  const ascended = Boolean(r.ascended) || radiant;
-  const attuned = Boolean(r.attuned) || ascended;
+  const hasOwn = (k: keyof HallOfGodsBossRecord) => Object.prototype.hasOwnProperty.call(r, k);
+  const radiant = hasOwn('radiant') && r.radiant === true;
+  const ascended = (hasOwn('ascended') && r.ascended === true) || radiant;
+  const attuned = (hasOwn('attuned') && r.attuned === true) || ascended;
   const bestTimeMs =
     typeof r.bestTimeMs === 'number' && Number.isFinite(r.bestTimeMs) && r.bestTimeMs > 0
       ? Math.max(1, Math.round(r.bestTimeMs))
@@ -134,14 +135,16 @@ function sanitizeRecord(biomeId: string, raw: unknown): HallOfGodsBossRecord {
   };
 }
 
-function saveHallOfGodsRecords(records: Record<string, HallOfGodsBossRecord>): void {
-  if (typeof window === 'undefined') return;
+function saveHallOfGodsRecords(records: Record<string, HallOfGodsBossRecord>): boolean {
+  if (typeof window === 'undefined') return false;
   try {
     const storage = window.localStorage;
-    if (!storage) return;
+    if (!storage) return false;
     storage.setItem(HALL_OF_GODS_STORAGE_KEY, JSON.stringify(records));
+    return true;
   } catch {
     // Ignore storage quota / privacy mode errors
+    return false;
   }
 }
 
@@ -214,12 +217,13 @@ export function recordHallOfGodsClear(
   biomeId: string,
   elapsedMs: number,
   bindings: readonly DungeonBindingId[]
-): { record: HallOfGodsBossRecord; newlyUnlockedTier: HallOfGodsMedal | null } {
+): { record: HallOfGodsBossRecord; newlyUnlockedTier: HallOfGodsMedal | null; saved: boolean } {
   const biome = resolveHallOfGodsBiome(biomeId);
   if (!biome) {
     return {
       record: createEmptyRecord(typeof biomeId === 'string' ? biomeId : ''),
       newlyUnlockedTier: null,
+      saved: false,
     };
   }
   const canonical = biome.id;
@@ -268,9 +272,9 @@ export function recordHallOfGodsClear(
   };
 
   all[canonical] = next;
-  saveHallOfGodsRecords(all);
+  const saved = saveHallOfGodsRecords(all);
 
-  return { record: next, newlyUnlockedTier };
+  return { record: next, newlyUnlockedTier, saved };
 }
 
 export function getHallOfGodsSummary(): HallOfGodsSummary {

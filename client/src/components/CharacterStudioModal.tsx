@@ -1165,11 +1165,11 @@ export function CharacterStudioModal({
         </div>
 
         {/* Body (independent column scroll on desktop so preview & footer never clip at 1280x610) */}
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden p-2 text-[var(--px-fg)] sm:p-2.5 md:overflow-hidden [@media(max-height:480px)]:!p-1.5 [[data-px-fullscreen=true]_&]:p-4">
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden p-2 text-[var(--px-fg)] sm:p-2.5 md:overflow-hidden [@media(max-height:480px)]:!p-1.5 [@media(max-height:480px)_and_(min-width:520px)]:overflow-hidden [[data-px-fullscreen=true]_&]:p-4">
           {tab === 'character' ? (
-            <div className="flex flex-col gap-2 md:min-h-0 md:flex-1 md:flex-row md:gap-2.5 [@media(max-height:480px)]:!gap-1.5 [[data-px-fullscreen=true]_&]:md:gap-5">
+            <div className="flex flex-col gap-2 md:min-h-0 md:flex-1 md:flex-row md:gap-2.5 [@media(max-height:480px)]:!gap-1.5 [@media(max-height:480px)_and_(min-width:520px)]:min-h-0 [@media(max-height:480px)_and_(min-width:520px)]:flex-1 [@media(max-height:480px)_and_(min-width:520px)]:flex-row [@media(max-height:480px)_and_(min-width:520px)]:gap-1.5 [[data-px-fullscreen=true]_&]:md:gap-5">
               {/* Left live preview + Random Switch + 256x256 Avatar Exporter */}
-              <div className="min-w-0 space-y-1 pb-2 md:min-h-0 md:w-[288px] md:shrink-0 md:overflow-y-auto md:pr-1 lg:w-[308px] [@media(max-height:480px)]:space-y-0.5 [@media(max-height:480px)]:!pb-0 [@media(max-height:480px)_and_(min-width:768px)]:!w-[244px] [[data-px-fullscreen=true]_&]:space-y-2 [[data-px-fullscreen=true]_&]:md:w-[376px] [[data-px-fullscreen=true]_&]:lg:w-[420px]">
+              <div className="min-w-0 space-y-1 pb-2 md:min-h-0 md:w-[288px] md:shrink-0 md:overflow-y-auto md:pr-1 lg:w-[308px] [@media(max-height:480px)]:space-y-0.5 [@media(max-height:480px)]:!pb-0 [@media(max-height:480px)_and_(min-width:520px)]:min-h-0 [@media(max-height:480px)_and_(min-width:520px)]:shrink-0 [@media(max-height:480px)_and_(min-width:520px)]:overflow-y-auto [@media(max-height:480px)_and_(min-width:520px)]:pr-0.5 [@media(max-height:480px)_and_(min-width:520px)_and_(max-width:767px)]:!w-[196px] [@media(max-height:480px)_and_(min-width:768px)]:!w-[244px] [[data-px-fullscreen=true]_&]:space-y-2 [[data-px-fullscreen=true]_&]:md:w-[376px] [[data-px-fullscreen=true]_&]:lg:w-[420px]">
                 <div className="px-card flex flex-col items-center bg-gradient-to-b from-[#e0f2fe] via-[#fef3c7] to-[#c98e5b] p-1.5 [@media(max-height:480px)]:p-1 [&_canvas]:h-24 [&_canvas]:w-[85px] lg:[&_canvas]:h-[108px] lg:[&_canvas]:w-24 [@media(min-height:481px)_and_(max-height:660px)]:[&_canvas]:h-[81px] [@media(min-height:481px)_and_(max-height:660px)]:[&_canvas]:w-[72px] [@media(max-height:480px)]:[&_canvas]:!h-[52px] [@media(max-height:480px)]:[&_canvas]:!w-[46px] [@media(min-height:560px)]:[[data-px-fullscreen=true]_&]:p-4 [@media(min-height:560px)]:[[data-px-fullscreen=true]_&_canvas]:!h-[252px] [@media(min-height:560px)]:[[data-px-fullscreen=true]_&_canvas]:!w-56">
                   <div className="px-plate mb-0.5 max-w-full truncate !py-0.5 text-xs [[data-px-fullscreen=true]_&]:mb-1.5">
                     {isSpeciesNicknameLocked(character.species)
@@ -1379,7 +1379,7 @@ export function CharacterStudioModal({
                 </div>
 
                 {/* Right: Species Selection + 7 Bespoke Outfits + 3 Persistent Wardrobe Slots */}
-                <div className="min-w-0 space-y-1.5 pb-2 md:min-h-0 md:flex-1 md:overflow-y-auto md:pr-1 [[data-px-fullscreen=true]_&]:space-y-3">
+                <div className="min-w-0 space-y-1.5 pb-2 md:min-h-0 md:flex-1 md:overflow-y-auto md:pr-1 [@media(max-height:480px)_and_(min-width:520px)]:min-h-0 [@media(max-height:480px)_and_(min-width:520px)]:flex-1 [@media(max-height:480px)_and_(min-width:520px)]:overflow-y-auto [@media(max-height:480px)_and_(min-width:520px)]:pr-1 [[data-px-fullscreen=true]_&]:space-y-3">
                   {/* Species (1 Canonical Character per Species) */}
                   <div className="px-card p-1.5 sm:p-2 [[data-px-fullscreen=true]_&]:p-3.5">
                     <div className="flex flex-wrap items-center justify-between gap-1.5">
@@ -1626,8 +1626,8 @@ export function CharacterStudioModal({
             </div>
           ) : (
             /* ========== TAB 2: PET STUDIO ========== */
-            <div className="flex flex-col gap-2 md:min-h-0 md:flex-1 md:flex-row md:gap-2.5 [[data-px-fullscreen=true]_&]:md:gap-5">
-              <div className="min-w-0 space-y-2 [@media(max-height:480px)]:space-y-1 md:min-h-0 md:w-[280px] md:shrink-0 md:overflow-y-auto md:pr-1 lg:w-[300px] [[data-px-fullscreen=true]_&]:md:w-[360px] [[data-px-fullscreen=true]_&]:lg:w-[400px]">
+            <div className="flex flex-col gap-2 md:min-h-0 md:flex-1 md:flex-row md:gap-2.5 [@media(max-height:480px)_and_(min-width:520px)]:min-h-0 [@media(max-height:480px)_and_(min-width:520px)]:flex-1 [@media(max-height:480px)_and_(min-width:520px)]:flex-row [@media(max-height:480px)_and_(min-width:520px)]:gap-1.5 [[data-px-fullscreen=true]_&]:md:gap-5">
+              <div className="min-w-0 space-y-2 [@media(max-height:480px)]:space-y-1 md:min-h-0 md:w-[280px] md:shrink-0 md:overflow-y-auto md:pr-1 lg:w-[300px] [@media(max-height:480px)_and_(min-width:520px)]:min-h-0 [@media(max-height:480px)_and_(min-width:520px)]:shrink-0 [@media(max-height:480px)_and_(min-width:520px)]:overflow-y-auto [@media(max-height:480px)_and_(min-width:520px)]:pr-0.5 [@media(max-height:480px)_and_(min-width:520px)_and_(max-width:767px)]:!w-[196px] [[data-px-fullscreen=true]_&]:md:w-[360px] [[data-px-fullscreen=true]_&]:lg:w-[400px]">
                 <div className="px-card flex flex-col items-center bg-gradient-to-b from-[#fef3c7] via-[#fde68a] to-[#c98e5b] p-2.5 [@media(max-height:480px)]:p-1.5 [@media(max-height:480px)]:[&_canvas]:h-[88px] [@media(max-height:480px)]:[&_canvas]:w-[88px] [[data-px-fullscreen=true]_&]:p-4 [[data-px-fullscreen=true]_&_canvas]:!h-48 [[data-px-fullscreen=true]_&_canvas]:!w-48">
                   <div className="px-plate mb-1.5 [@media(max-height:480px)]:mb-0.5 [@media(max-height:480px)]:!py-0.5 max-w-full truncate text-xs">
                     <PixelUiIcon name="paw" size={12} />
@@ -1650,7 +1650,7 @@ export function CharacterStudioModal({
                 </p>
               </div>
 
-              <div className="min-w-0 space-y-2 md:min-h-0 md:flex-1 md:overflow-y-auto md:pr-1">
+              <div className="min-w-0 space-y-2 md:min-h-0 md:flex-1 md:overflow-y-auto md:pr-1 [@media(max-height:480px)_and_(min-width:520px)]:min-h-0 [@media(max-height:480px)_and_(min-width:520px)]:flex-1 [@media(max-height:480px)_and_(min-width:520px)]:overflow-y-auto [@media(max-height:480px)_and_(min-width:520px)]:pr-1">
                 <div className="px-card p-2 sm:p-2.5">
                   <div className="flex items-center gap-1.5 text-xs font-black text-[var(--px-fg)]">
                     <PixelUiIcon name="pet" size={14} />

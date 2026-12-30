@@ -355,7 +355,7 @@ export function CharacterPreviewCanvas({ config }: { config: CharacterConfig }) 
             key={tab.id}
             type="button"
             onClick={() => setPreviewMode(tab.id)}
-            className={`inline-flex min-h-[24px] items-center justify-center gap-1 px-1.5 py-1 text-[10px] font-black leading-none transition-colors [@media(max-height:480px)]:gap-0.5 [@media(max-height:480px)]:px-1 [@media(max-height:480px)]:py-0.5 ${
+            className={`inline-flex min-h-[24px] items-center justify-center gap-1 px-1.5 py-1 text-[10px] font-black leading-none transition-colors [@media(max-height:480px)]:min-h-[20px] [@media(max-height:480px)]:gap-0.5 [@media(max-height:480px)]:px-1 [@media(max-height:480px)]:py-0.5 ${
               previewMode === tab.id
                 ? 'bg-[#fde08d] text-[#3d2210]'
                 : 'text-[#754822] hover:bg-[#f7ebd2]'

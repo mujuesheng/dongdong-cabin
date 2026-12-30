@@ -141,93 +141,96 @@ export function drawBossOffscreenIndicators(
   const w = Math.round(viewW);
   const h = Math.round(viewH);
   if (w <= 32 || h <= 32) return;
+  if (!ctx.canvas || ctx.canvas.width <= 0 || ctx.canvas.height <= 0) return;
 
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
-  // Guarantee zero shadowBlur
-  ctx.shadowBlur = 0;
+  try {
+    ctx.imageSmoothingEnabled = false;
+    // Guarantee zero shadowBlur
+    ctx.shadowBlur = 0;
 
-  const pulseFast = Math.floor(now / 140) % 2 === 0;
-  const bob = Math.round(Math.sin(now * 0.012) * 2);
+    const pulseFast = Math.floor(now / 140) % 2 === 0;
+    const bob = Math.round(Math.sin(now * 0.012) * 2);
 
-  // 1) Off-screen Boss Crimson/Gold Pixel Arrow + Crown Tag
-  if (boss && boss.hp > 0) {
-    const isOffLeft = boss.x < camX + 8;
-    const isOffRight = boss.x > camX + w - 8;
-    if (isOffLeft || isOffRight) {
-      const side: 'left' | 'right' = isOffLeft ? 'left' : 'right';
-      const dir: -1 | 1 = isOffLeft ? -1 : 1;
-      const bossMidY = boss.y - (boss.h > 0 ? boss.h * 0.5 : 28);
-      const clampedY = Math.max(46, Math.min(h - 46, Math.round(bossMidY - camY)));
+    // 1) Off-screen Boss Crimson/Gold Pixel Arrow + Crown Tag
+    if (boss && boss.hp > 0) {
+      const isOffLeft = boss.x < camX + 8;
+      const isOffRight = boss.x > camX + w - 8;
+      if (isOffLeft || isOffRight) {
+        const side: 'left' | 'right' = isOffLeft ? 'left' : 'right';
+        const dir: -1 | 1 = isOffLeft ? -1 : 1;
+        const bossMidY = boss.y - (boss.h > 0 ? boss.h * 0.5 : 28);
+        const clampedY = Math.max(46, Math.min(h - 46, Math.round(bossMidY - camY)));
 
-      const edgePad = 6;
-      const tagW = 19;
-      const tagH = 17;
-      const arrowSpan = 7;
+        const edgePad = 6;
+        const tagW = 19;
+        const tagH = 17;
+        const arrowSpan = 7;
 
-      const outerCol = pulseFast ? '#f43f5e' : '#be123c';
-      const innerCol = pulseFast ? '#fde047' : '#f59e0b';
-      const coreCol = '#ffffff';
+        const outerCol = pulseFast ? '#f43f5e' : '#be123c';
+        const innerCol = pulseFast ? '#fde047' : '#f59e0b';
+        const coreCol = '#ffffff';
 
-      if (side === 'left') {
-        const tipX = edgePad + Math.max(0, -bob);
-        const tagX = tipX + arrowSpan + 1;
-        const tagY = clampedY - Math.floor(tagH / 2);
+        if (side === 'left') {
+          const tipX = edgePad + Math.max(0, -bob);
+          const tagX = tipX + arrowSpan + 1;
+          const tagY = clampedY - Math.floor(tagH / 2);
 
-        drawPixelBossArrow(ctx, tipX, clampedY, dir, outerCol, innerCol, coreCol);
+          drawPixelBossArrow(ctx, tipX, clampedY, dir, outerCol, innerCol, coreCol);
 
-        // Crimson/Gold Crown Plate
-        pxRect(ctx, tagX, tagY, tagW, tagH, INK);
-        pxRect(ctx, tagX + 1, tagY + 1, tagW - 2, tagH - 2, innerCol);
-        pxRect(ctx, tagX + 2, tagY + 2, tagW - 4, tagH - 4, '#2a0a16');
-        pxRect(ctx, tagX + 2, tagY + 2, tagW - 4, 2, outerCol);
-        drawPixelCrown(ctx, tagX + 5, tagY + 5, pulseFast);
-      } else {
-        const tipX = w - edgePad - 1 - Math.max(0, -bob);
-        const tagX = tipX - arrowSpan - tagW;
-        const tagY = clampedY - Math.floor(tagH / 2);
+          // Crimson/Gold Crown Plate
+          pxRect(ctx, tagX, tagY, tagW, tagH, INK);
+          pxRect(ctx, tagX + 1, tagY + 1, tagW - 2, tagH - 2, innerCol);
+          pxRect(ctx, tagX + 2, tagY + 2, tagW - 4, tagH - 4, '#2a0a16');
+          pxRect(ctx, tagX + 2, tagY + 2, tagW - 4, 2, outerCol);
+          drawPixelCrown(ctx, tagX + 5, tagY + 5, pulseFast);
+        } else {
+          const tipX = w - edgePad - 1 - Math.max(0, -bob);
+          const tagX = tipX - arrowSpan - tagW;
+          const tagY = clampedY - Math.floor(tagH / 2);
 
-        drawPixelBossArrow(ctx, tipX, clampedY, dir, outerCol, innerCol, coreCol);
+          drawPixelBossArrow(ctx, tipX, clampedY, dir, outerCol, innerCol, coreCol);
 
-        // Crimson/Gold Crown Plate
-        pxRect(ctx, tagX, tagY, tagW, tagH, INK);
-        pxRect(ctx, tagX + 1, tagY + 1, tagW - 2, tagH - 2, innerCol);
-        pxRect(ctx, tagX + 2, tagY + 2, tagW - 4, tagH - 4, '#2a0a16');
-        pxRect(ctx, tagX + 2, tagY + 2, tagW - 4, 2, outerCol);
-        drawPixelCrown(ctx, tagX + 5, tagY + 5, pulseFast);
+          // Crimson/Gold Crown Plate
+          pxRect(ctx, tagX, tagY, tagW, tagH, INK);
+          pxRect(ctx, tagX + 1, tagY + 1, tagW - 2, tagH - 2, innerCol);
+          pxRect(ctx, tagX + 2, tagY + 2, tagW - 4, tagH - 4, '#2a0a16');
+          pxRect(ctx, tagX + 2, tagY + 2, tagW - 4, 2, outerCol);
+          drawPixelCrown(ctx, tagX + 5, tagY + 5, pulseFast);
+        }
       }
     }
-  }
 
-  // 2) Off-screen Inward-Heading Sweeper Wheels & Phantom Clones Warning Chevrons
-  const usedLeftYs: number[] = [];
-  const usedRightYs: number[] = [];
+    // 2) Off-screen Inward-Heading Sweeper Wheels & Phantom Clones Warning Chevrons
+    const usedLeftYs: number[] = [];
+    const usedRightYs: number[] = [];
 
-  for (const hz of hazards) {
-    if (hz.kind !== 'sweeper_wheel' && hz.kind !== 'phantom_clone') continue;
-    if (hz.ageMs >= hz.telegraphMs + hz.activeMs) continue;
+    for (const hz of hazards) {
+      if (hz.kind !== 'sweeper_wheel' && hz.kind !== 'phantom_clone') continue;
+      if (hz.ageMs >= hz.telegraphMs + hz.activeMs) continue;
 
-    const offLeft = hz.x < camX + 6 && hz.vx > 0;
-    const offRight = hz.x > camX + w - 6 && hz.vx < 0;
-    if (!offLeft && !offRight) continue;
+      const offLeft = hz.x < camX + 6 && hz.vx > 0;
+      const offRight = hz.x > camX + w - 6 && hz.vx < 0;
+      if (!offLeft && !offRight) continue;
 
-    const side: 'left' | 'right' = offLeft ? 'left' : 'right';
-    const worldY = hz.kind === 'phantom_clone' ? hz.y - 24 : hz.y;
-    let sy = Math.max(32, Math.min(h - 32, Math.round(worldY - camY)));
+      const side: 'left' | 'right' = offLeft ? 'left' : 'right';
+      const worldY = hz.kind === 'phantom_clone' ? hz.y - 24 : hz.y;
+      let sy = Math.max(32, Math.min(h - 32, Math.round(worldY - camY)));
 
-    // Prevent stacking multiple hazard chevrons directly on top of each other
-    const bucket = side === 'left' ? usedLeftYs : usedRightYs;
-    while (bucket.some((prevY) => Math.abs(prevY - sy) < 16) && sy > 36) {
-      sy -= 16;
+      // Prevent stacking multiple hazard chevrons directly on top of each other
+      const bucket = side === 'left' ? usedLeftYs : usedRightYs;
+      while (bucket.some((prevY) => Math.abs(prevY - sy) < 16) && sy > 36) {
+        sy -= 16;
+      }
+      bucket.push(sy);
+
+      const pulseHazard = Math.floor((now + (hz.kind === 'phantom_clone' ? 65 : 0)) / 110) % 2 === 0;
+      const edgeX = side === 'left' ? 6 + (pulseHazard ? 0 : 2) : w - 6 - (pulseHazard ? 0 : 2);
+      drawHazardEdgeChevron(ctx, edgeX, sy, side, hz.kind === 'sweeper_wheel', pulseHazard);
     }
-    bucket.push(sy);
-
-    const pulseHazard = Math.floor((now + (hz.kind === 'phantom_clone' ? 65 : 0)) / 110) % 2 === 0;
-    const edgeX = side === 'left' ? 6 + (pulseHazard ? 0 : 2) : w - 6 - (pulseHazard ? 0 : 2);
-    drawHazardEdgeChevron(ctx, edgeX, sy, side, hz.kind === 'sweeper_wheel', pulseHazard);
+  } finally {
+    ctx.restore();
   }
-
-  ctx.restore();
 }
 
 export type BossLethalCauseKind = BossArenaHazard['kind'] | 'boss_body' | 'projectile';

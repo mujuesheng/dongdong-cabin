@@ -2,6 +2,8 @@
 
 const { contextBridge, ipcRenderer } = require('electron');
 
+const toSafeString = (val) => (typeof val === 'string' ? val : '');
+
 /**
  * Exposes a minimal, context-isolated desktop & Steam bridge to the renderer
  * on `window.furryTownDesktop` (consumed by `client/src/lib/steamBridge.ts`).
@@ -40,16 +42,16 @@ contextBridge.exposeInMainWorld('furryTownDesktop', {
   },
 
   unlockAchievement: (achievementId) =>
-    ipcRenderer.invoke('steam:unlockAchievement', String(achievementId ?? '').trim()),
+    ipcRenderer.invoke('steam:unlockAchievement', toSafeString(achievementId).trim()),
 
   setRichPresence: (zoneLabel) =>
-    ipcRenderer.invoke('steam:setRichPresence', String(zoneLabel ?? '').trim()),
+    ipcRenderer.invoke('steam:setRichPresence', toSafeString(zoneLabel).trim()),
 
   cloudSave: (filename, content) =>
-    ipcRenderer.invoke('steam:cloudSave', String(filename ?? ''), String(content ?? '')),
+    ipcRenderer.invoke('steam:cloudSave', toSafeString(filename), toSafeString(content)),
 
   cloudLoad: (filename) =>
-    ipcRenderer.invoke('steam:cloudLoad', String(filename ?? '')),
+    ipcRenderer.invoke('steam:cloudLoad', toSafeString(filename)),
 
   onFullscreenChange: (cb) => {
     if (typeof cb !== 'function') return () => {};

@@ -423,6 +423,7 @@ try {
     const viteBuildEnv = {
       VITE_STATIC_MODE: 'true',
       VITE_APP_TARGET: APP_TARGET,
+      GOMAXPROCS: process.env.GOMAXPROCS || '2',
     };
     await runStep(process.execPath, [tscBin, '-b'], CLIENT_DIR, viteBuildEnv);
     await runStep(process.execPath, [viteBin, 'build'], CLIENT_DIR, viteBuildEnv);

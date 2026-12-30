@@ -591,7 +591,9 @@ export function DungeonVictoryCertificateModal({
     const handleKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.repeat) return;
       if (e.key !== 'Escape') return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (!isElementTopmostDialog(dialogRootRef.current ?? modalRef.current)) return;
+      if (typeof document !== 'undefined' && document.fullscreenElement) return;
       if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
         e.preventDefault();
         e.stopPropagation();
@@ -605,7 +607,6 @@ export function DungeonVictoryCertificateModal({
         });
         return;
       }
-      if (typeof document !== 'undefined' && document.fullscreenElement) return;
       e.preventDefault();
       e.stopPropagation();
       e.stopImmediatePropagation();

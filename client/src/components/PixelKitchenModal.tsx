@@ -1759,9 +1759,9 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
         )}
 
         {/* Main 2-Column Kitchen Body (independent scroll on lg so 1280x610 has zero overflow; expands in fullscreen) */}
-        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-2 lg:grid lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] lg:gap-2 lg:overflow-hidden sm:p-2 [@media(max-height:480px)_and_(min-width:640px)]:grid [@media(max-height:480px)_and_(min-width:640px)]:grid-cols-12 [@media(max-height:480px)_and_(min-width:640px)]:grid-rows-[minmax(0,1fr)] [@media(max-height:480px)_and_(min-width:640px)]:gap-2 [@media(max-height:480px)_and_(min-width:640px)]:overflow-hidden [@media(max-height:480px)_and_(min-width:640px)]:p-1.5 [[data-px-fullscreen=true]_&]:gap-4 [[data-px-fullscreen=true]_&]:p-4">
+        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-2 lg:grid lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] lg:gap-2 lg:overflow-hidden sm:p-2 [@media(max-height:480px)_and_(min-width:520px)]:grid [@media(max-height:480px)_and_(min-width:520px)]:grid-cols-12 [@media(max-height:480px)_and_(min-width:520px)]:grid-rows-[minmax(0,1fr)] [@media(max-height:480px)_and_(min-width:520px)]:gap-2 [@media(max-height:480px)_and_(min-width:520px)]:overflow-hidden [@media(max-height:480px)_and_(min-width:520px)]:p-1.5 [[data-px-fullscreen=true]_&]:gap-4 [[data-px-fullscreen=true]_&]:p-4">
           {/* LEFT: 12-Recipe Illustrated Cookbook + Pinned Cooked Dish Pantry */}
-          <div className="order-2 flex shrink-0 flex-col gap-2 lg:order-1 lg:col-span-7 lg:min-h-0 lg:shrink lg:overflow-hidden [@media(max-height:480px)_and_(min-width:640px)]:order-2 [@media(max-height:480px)_and_(min-width:640px)]:col-span-7 [@media(max-height:480px)_and_(min-width:640px)]:min-h-0 [@media(max-height:480px)_and_(min-width:640px)]:shrink [@media(max-height:480px)_and_(min-width:640px)]:!overflow-y-auto [@media(max-height:480px)_and_(min-width:640px)]:gap-1 [[data-px-fullscreen=true]_&]:gap-3">
+          <div className="order-2 flex shrink-0 flex-col gap-2 lg:order-1 lg:col-span-7 lg:min-h-0 lg:shrink lg:overflow-hidden [@media(max-height:480px)_and_(min-width:520px)]:order-2 [@media(max-height:480px)_and_(min-width:520px)]:col-span-7 [@media(max-height:480px)_and_(min-width:520px)]:min-h-0 [@media(max-height:480px)_and_(min-width:520px)]:shrink [@media(max-height:480px)_and_(min-width:520px)]:!overflow-y-auto [@media(max-height:480px)_and_(min-width:520px)]:gap-1 [[data-px-fullscreen=true]_&]:gap-3">
             {/* Cookbook Filter Row */}
             <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5">
               <div className="flex items-center gap-1.5 text-xs font-black text-[#3b210e] sm:text-sm">
@@ -1777,7 +1777,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                     pantrySectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                   }}
                   title="快速定位到底部便当食橱（装备地牢便当或赠给亲友）"
-                  className="px-btn hidden items-center gap-1 !border-[#4c1d95] !bg-[#ede9fe] !bg-none !px-1.5 !py-0.5 !text-[10px] !text-[#4c1d95] [@media(max-height:480px)_and_(min-width:640px)]:inline-flex"
+                  className="px-btn hidden items-center gap-1 !border-[#4c1d95] !bg-[#ede9fe] !bg-none !px-1.5 !py-0.5 !text-[10px] !text-[#4c1d95] [@media(max-height:480px)_and_(min-width:520px)]:inline-flex"
                 >
                   <PixelUiIcon name="chest" size={11} />
                   <span className="tabular-nums">便当 ×{totalPantryCount}</span>
@@ -1854,7 +1854,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
             </div>
 
             {/* Compact Recipe Search + Mastery Filter Pills */}
-            <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 [@media(max-height:480px)_and_(min-width:640px)]:hidden">
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 [@media(max-height:480px)_and_(min-width:520px)]:hidden">
               <div
                 role="tablist"
                 aria-label="料理熟练度筛选"
@@ -1947,7 +1947,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
             </div>
 
             {/* Scrollable Recipe Grid */}
-            <div className="grid min-h-0 flex-1 grid-cols-1 content-start gap-2 pr-0.5 sm:grid-cols-2 lg:max-h-none lg:overflow-y-auto [@media(max-height:480px)_and_(min-width:640px)]:!flex-none [@media(max-height:480px)_and_(min-width:640px)]:!overflow-visible [@media(max-height:480px)_and_(min-width:640px)]:gap-1.5 [[data-px-fullscreen=true]_&]:grid-cols-3 [[data-px-fullscreen=true]_&]:gap-2.5">
+            <div className="grid min-h-0 flex-1 grid-cols-1 content-start gap-2 pr-0.5 sm:grid-cols-2 lg:max-h-none lg:overflow-y-auto [@media(max-height:480px)_and_(min-width:520px)]:!flex-none [@media(max-height:480px)_and_(min-width:520px)]:!overflow-visible [@media(max-height:480px)_and_(min-width:520px)]:gap-1.5 [[data-px-fullscreen=true]_&]:grid-cols-3 [[data-px-fullscreen=true]_&]:gap-2.5">
               {filteredRecipes.length === 0 ? (
                 <div className="px-card col-span-full flex flex-col items-center justify-center gap-2 p-5 text-center">
                   <div className="text-xs font-black text-[#3b210e]">
@@ -2003,7 +2003,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                       soundEngine.playClick();
                       setSelectedRecipeId(recipe.id);
                     }}
-                    className={`px-card group flex flex-col p-2 [@media(max-height:480px)_and_(min-width:640px)]:p-1.5 text-left transition-transform ${
+                    className={`px-card group flex flex-col p-2 [@media(max-height:480px)_and_(min-width:520px)]:p-1.5 text-left transition-transform ${
                       isSelected
                         ? '!bg-[#fef0b8] ring-2 ring-[#e7a93b]'
                         : 'hover:brightness-105'
@@ -2151,7 +2151,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
             {/* Pinned Compact Cooked Dish Pantry (Always visible: 设为地牢便当 + 赠给亲友) */}
             <div
               ref={pantrySectionRef}
-              className="px-card shrink-0 p-2 [@media(max-height:480px)_and_(min-width:640px)]:p-1.5 [[data-px-fullscreen=true]_&]:p-3"
+              className="px-card shrink-0 p-2 [@media(max-height:480px)_and_(min-width:520px)]:p-1.5 [[data-px-fullscreen=true]_&]:p-3"
             >
               <div className="flex flex-wrap items-center justify-between gap-1.5 border-b-2 border-[#d4a36a] pb-1.5">
                 <div className="flex items-center gap-1.5 text-xs font-black text-[#3b210e]">
@@ -2177,7 +2177,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
               </div>
 
               {pantryDishes.length === 0 ? (
-                <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1 text-[11px] font-bold text-[#754a26] [@media(max-height:480px)_and_(min-width:640px)]:hidden">
+                <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1 text-[11px] font-bold text-[#754a26] [@media(max-height:480px)_and_(min-width:520px)]:hidden">
                   <span>
                     食橱暂无料理——出锅后点「打包进便当盒」，即可一键「设为地牢便当」或「赠给亲友」。
                   </span>
@@ -2278,10 +2278,10 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
           </div>
 
           {/* RIGHT: 黄金火候烹饪灶台 (Interactive 60fps Timing-Bar Mini-Game) */}
-          <div className="order-1 flex shrink-0 flex-col gap-1.5 pr-0.5 lg:order-2 lg:col-span-5 lg:min-h-0 lg:shrink lg:overflow-y-auto [@media(max-height:480px)_and_(min-width:640px)]:order-1 [@media(max-height:480px)_and_(min-width:640px)]:col-span-5 [@media(max-height:480px)_and_(min-width:640px)]:min-h-0 [@media(max-height:480px)_and_(min-width:640px)]:shrink [@media(max-height:480px)_and_(min-width:640px)]:overflow-y-auto [[data-px-fullscreen=true]_&]:gap-3">
+          <div className="order-1 flex shrink-0 flex-col gap-1.5 pr-0.5 lg:order-2 lg:col-span-5 lg:min-h-0 lg:shrink lg:overflow-y-auto [@media(max-height:480px)_and_(min-width:520px)]:order-1 [@media(max-height:480px)_and_(min-width:520px)]:col-span-5 [@media(max-height:480px)_and_(min-width:520px)]:min-h-0 [@media(max-height:480px)_and_(min-width:520px)]:shrink [@media(max-height:480px)_and_(min-width:520px)]:overflow-y-auto [[data-px-fullscreen=true]_&]:gap-3">
             <div ref={stoveSectionRef} className="px-card flex shrink-0 flex-col overflow-hidden">
               {/* Hearth Title Strip */}
-              <div className="flex items-center justify-between border-b-2 border-[#2a170b] bg-[#6b3d1e] px-2.5 py-1 text-[#fff3d1] [[data-px-fullscreen=true]_&]:px-3 [[data-px-fullscreen=true]_&]:py-1.5">
+              <div className="flex items-center justify-between border-b-2 border-[#2a170b] bg-[#6b3d1e] px-2.5 py-1 text-[#fff3d1] [@media(max-height:480px)]:py-0.5 [[data-px-fullscreen=true]_&]:px-3 [[data-px-fullscreen=true]_&]:py-1.5">
                 <div className="flex items-center gap-1.5 text-xs font-black">
                   <PixelUiIcon name="firework" size={14} />
                   <span>黄金火候烹饪灶台</span>
@@ -2297,7 +2297,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
               </div>
 
               {/* 60fps Pixel Brick-Hearth & Timing Bar Canvas + Crisp DOM Legend */}
-              <div className="flex flex-col items-center justify-center border-b-2 border-[#2a170b] bg-[#3b1e10] p-1.5 [[data-px-fullscreen=true]_&]:p-2.5">
+              <div className="flex flex-col items-center justify-center border-b-2 border-[#2a170b] bg-[#3b1e10] p-1.5 [@media(max-height:480px)]:p-1 [[data-px-fullscreen=true]_&]:p-2.5">
                 <canvas
                   ref={canvasRef}
                   width={CANVAS_W}
@@ -2312,12 +2312,12 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                       ? '点击灶台立刻起锅'
                       : undefined
                   }
-                  className={`mx-auto block w-full max-w-[260px] aspect-[360/226] border-2 border-[#b87c47] [@media(max-height:480px)_and_(min-width:640px)]:max-w-[186px] [[data-px-fullscreen=true]_&]:max-w-[360px] ${
+                  className={`mx-auto block w-full max-w-[260px] aspect-[360/226] border-2 border-[#b87c47] [@media(max-height:480px)_and_(min-width:520px)_and_(max-width:639px)]:max-w-[158px] [@media(max-height:480px)_and_(min-width:640px)]:max-w-[186px] [[data-px-fullscreen=true]_&]:max-w-[360px] ${
                     phase === 'cooking' ? 'cursor-pointer' : ''
                   }`}
                   style={{ imageRendering: 'pixelated' }}
                 />
-                <div className="mt-1 flex w-full max-w-[260px] items-center justify-between gap-1 border-2 border-[#5c3018] bg-[#2a150b] px-2 py-0.5 text-[11px] font-black leading-tight tabular-nums [@media(max-height:480px)_and_(min-width:640px)]:max-w-[186px] [@media(max-height:480px)_and_(min-width:640px)]:px-1.5 [@media(max-height:480px)_and_(min-width:640px)]:text-[10px] [[data-px-fullscreen=true]_&]:max-w-[360px]">
+                <div className="mt-1 flex w-full max-w-[260px] items-center justify-between gap-1 border-2 border-[#5c3018] bg-[#2a150b] px-2 py-0.5 text-[11px] font-black leading-tight tabular-nums [@media(max-height:480px)_and_(min-width:520px)_and_(max-width:639px)]:max-w-[158px] [@media(max-height:480px)_and_(min-width:640px)]:max-w-[186px] [@media(max-height:480px)_and_(min-width:520px)]:px-1.5 [@media(max-height:480px)_and_(min-width:520px)]:text-[10px] [[data-px-fullscreen=true]_&]:max-w-[360px]">
                   <span className="shrink-0 text-[#fff7ed]">普通 1.0×</span>
                   <span
                     className={`inline-flex min-w-0 items-center gap-0.5 truncate ${
@@ -2342,8 +2342,8 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
               </div>
 
               {/* Selected Dish Info */}
-              <div className="p-1.5 [[data-px-fullscreen=true]_&]:p-3">
-                <div className="border-2 border-[#2a170b] bg-[#fffdf7] p-1.5 shadow-[inset_0_0_0_2px_#e5c687] [[data-px-fullscreen=true]_&]:p-2">
+              <div className="p-1.5 [@media(max-height:480px)_and_(min-width:520px)]:p-1 [[data-px-fullscreen=true]_&]:p-3">
+                <div className="border-2 border-[#2a170b] bg-[#fffdf7] p-1.5 [@media(max-height:480px)_and_(min-width:520px)]:p-1 shadow-[inset_0_0_0_2px_#e5c687] [[data-px-fullscreen=true]_&]:p-2">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-2">
                       <span className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#fef3c7]">
@@ -2416,7 +2416,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                     </div>
                   )}
 
-                  <p className="mt-1 text-[11px] leading-snug text-[#5c361a] lg:line-clamp-1 [@media(max-height:480px)_and_(min-width:640px)]:hidden [[data-px-fullscreen=true]_&]:line-clamp-none [[data-px-fullscreen=true]_&]:text-xs">
+                  <p className="mt-1 text-[11px] leading-snug text-[#5c361a] lg:line-clamp-1 [@media(max-height:480px)_and_(min-width:520px)]:hidden [[data-px-fullscreen=true]_&]:line-clamp-none [[data-px-fullscreen=true]_&]:text-xs">
                     {selectedRecipe.desc}
                   </p>
                 </div>
@@ -2424,7 +2424,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
             </div>
 
             {/* Cozy Chef & Pet Progress Strip */}
-            <div className="grid shrink-0 grid-cols-1 gap-1.5 text-[11px] sm:grid-cols-2 [[data-px-fullscreen=true]_&]:gap-2">
+            <div className="grid shrink-0 grid-cols-1 gap-1.5 text-[11px] sm:grid-cols-2 [@media(max-height:480px)_and_(min-width:520px)_and_(max-width:639px)]:hidden [[data-px-fullscreen=true]_&]:gap-2">
               <div className="px-card px-2 py-1 [[data-px-fullscreen=true]_&]:px-2.5 [[data-px-fullscreen=true]_&]:py-1.5">
                 <div className="flex items-center gap-1 font-black text-[#3b210e]">
                   <PixelUiIcon name="crown" size={12} className="shrink-0" />
@@ -2467,7 +2467,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
         <div className="shrink-0 border-t-2 border-[#2a170b] bg-[#ebd1a1] px-2.5 py-1.5 sm:px-3.5 [@media(max-height:480px)]:py-1 [@media(max-height:480px)]:px-2.5 [[data-px-fullscreen=true]_&]:px-5 [[data-px-fullscreen=true]_&]:py-2.5">
           {/* PHASE 1: IDLE -> Ignite Stove */}
           {phase === 'idle' && (
-            <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+            <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3 [@media(max-height:480px)_and_(min-width:520px)]:flex-row [@media(max-height:480px)_and_(min-width:520px)]:items-center [@media(max-height:480px)_and_(min-width:520px)]:justify-between [@media(max-height:480px)_and_(min-width:520px)]:gap-2">
               <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] font-bold text-[#5c361a]">
                 <span className="inline-flex min-w-0 items-center gap-1 font-black text-[#3b210e]">
                   <PixelUiIcon name={getRecipePixelIcon(selectedRecipe)} size={13} />
@@ -2485,7 +2485,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                   按 <kbd className="border border-[#2a170b] bg-[#fff5db] px-1 font-black text-[#3b210e]">Space</kbd> /{' '}
                   <kbd className="border border-[#2a170b] bg-[#fff5db] px-1 font-black text-[#3b210e]">Enter</kbd> 快速开火
                 </span>
-                <span className="inline text-[10.5px] text-[#754a26] md:hidden [@media(pointer:coarse)]:!inline">
+                <span className="inline text-[10.5px] text-[#754a26] md:hidden [@media(pointer:coarse)_and_(min-width:768px)]:!inline [@media(max-height:480px)_and_(max-width:639px)]:hidden">
                   点击开火，再点灶台停在黄金区
                 </span>
               </div>
@@ -2495,7 +2495,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                 data-cook-start="true"
                 disabled={!canStartCook}
                 onClick={handleStartCook}
-                className={`px-btn w-full shrink-0 !py-1.5 !text-xs sm:w-auto sm:min-w-[210px] sm:!px-4 sm:!text-sm ${
+                className={`px-btn w-full shrink-0 !py-1.5 !text-xs sm:w-auto sm:min-w-[210px] sm:!px-4 sm:!text-sm [@media(max-height:480px)_and_(min-width:520px)]:w-auto ${
                   canStartCook
                     ? 'px-btn-accent'
                     : '!cursor-not-allowed !opacity-55'
@@ -2528,7 +2528,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
 
           {/* PHASE 2: COOKING -> Lift Pot! */}
           {phase === 'cooking' && (
-            <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+            <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3 [@media(max-height:480px)_and_(min-width:520px)]:flex-row [@media(max-height:480px)_and_(min-width:520px)]:items-center [@media(max-height:480px)_and_(min-width:520px)]:justify-between [@media(max-height:480px)_and_(min-width:520px)]:gap-2">
               <p className="text-[11px] font-bold text-[#9a3412]">
                 盯紧火焰指针，点击灶台
                 <span className="hidden md:inline [@media(pointer:coarse)]:!hidden">
@@ -2539,7 +2539,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
               <button
                 type="button"
                 onClick={handleLiftPot}
-                className="px-btn px-btn-accent w-full shrink-0 !py-1.5 !text-sm sm:w-auto sm:min-w-[230px]"
+                className="px-btn px-btn-accent w-full shrink-0 !py-1.5 !text-sm sm:w-auto sm:min-w-[230px] [@media(max-height:480px)_and_(min-width:520px)]:w-auto"
               >
                 <PixelUiIcon name="sparkle" size={15} />
                 <span>

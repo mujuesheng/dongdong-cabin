@@ -350,6 +350,7 @@ export function FurryTownTitleScreen({
   const startTimerRef = useRef<number | null>(null);
   const mountedRef = useRef(true);
   const cloudBusyRef = useRef(false);
+  const fullscreenBusyRef = useRef(false);
   const prevModalOpenRef = useRef(false);
   const safeFocusedIdxRef = useRef(0);
 
@@ -1189,6 +1190,7 @@ export function FurryTownTitleScreen({
         setFocusedIdx(last);
         menuButtonRefs.current[last]?.focus({ preventScroll: true });
       } else if (e.key === 'Enter' || e.key === ' ') {
+        if (e.repeat) return;
         if (
           target &&
           target.closest('button') &&
@@ -1315,12 +1317,17 @@ export function FurryTownTitleScreen({
   };
 
   const handleToggleFullscreen = async () => {
-    if (enteringRef.current || cloudBusyRef.current) return;
+    if (enteringRef.current || cloudBusyRef.current || fullscreenBusyRef.current) return;
+    fullscreenBusyRef.current = true;
     soundEngine.playClick();
-    const next = await toggleAppFullscreen();
-    if (!mountedRef.current) return;
-    setIsFullscreen(next);
-    setSteamStatus(getSteamBridgeStatus());
+    try {
+      const next = await toggleAppFullscreen();
+      if (!mountedRef.current) return;
+      setIsFullscreen(next);
+      setSteamStatus(getSteamBridgeStatus());
+    } finally {
+      fullscreenBusyRef.current = false;
+    }
   };
 
   const handleCloudSync = async () => {
@@ -1512,9 +1519,9 @@ export function FurryTownTitleScreen({
             <section
               data-testid="title-live-save-plaque"
               aria-label="当前存档进度摘要"
-              className="stardew-wood w-full max-w-[324px] px-2.5 py-2 [@media(max-height:460px)]:flex [@media(max-height:460px)]:max-w-full [@media(max-height:460px)]:items-center [@media(max-height:460px)]:justify-between [@media(max-height:460px)]:gap-1.5 [@media(max-height:460px)]:px-2 [@media(max-height:460px)]:py-1"
+              className="stardew-wood w-full max-w-[324px] px-2.5 py-2 [@media(max-height:460px)]:px-2 [@media(max-height:460px)]:py-1 [@media(max-height:460px)_and_(min-width:640px)]:flex [@media(max-height:460px)_and_(min-width:640px)]:max-w-full [@media(max-height:460px)_and_(min-width:640px)]:items-center [@media(max-height:460px)_and_(min-width:640px)]:justify-between [@media(max-height:460px)_and_(min-width:640px)]:gap-1.5"
             >
-              <div className="flex items-center justify-between gap-2 border-b border-[#c79557]/85 pb-1.5 [@media(max-height:460px)]:min-w-0 [@media(max-height:460px)]:shrink [@media(max-height:460px)]:border-b-0 [@media(max-height:460px)]:pb-0">
+              <div className="flex items-center justify-between gap-2 border-b border-[#c79557]/85 pb-1.5 [@media(max-height:460px)]:pb-1 [@media(max-height:460px)_and_(min-width:640px)]:min-w-0 [@media(max-height:460px)_and_(min-width:640px)]:shrink [@media(max-height:460px)_and_(min-width:640px)]:border-b-0 [@media(max-height:460px)_and_(min-width:640px)]:pb-0">
                 <div className="flex min-w-0 items-center gap-1.5">
                   <PixelUiIcon name="paw" size={13} />
                   <span
@@ -1529,7 +1536,7 @@ export function FurryTownTitleScreen({
                 </span>
               </div>
 
-              <div className="mt-1.5 flex flex-wrap items-center gap-1 [@media(max-height:460px)]:mt-0 [@media(max-height:460px)]:shrink-0">
+              <div className="mt-1.5 flex flex-wrap items-center gap-1 [@media(max-height:460px)]:mt-1 [@media(max-height:460px)_and_(min-width:640px)]:mt-0 [@media(max-height:460px)_and_(min-width:640px)]:shrink-0">
                 <span
                   data-testid="save-plaque-coins"
                   title="蜜罐币余额"

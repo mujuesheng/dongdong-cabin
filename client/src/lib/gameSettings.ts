@@ -128,39 +128,41 @@ export function loadGameSettings(): GameSettings {
       cachedSettings = { ...DEFAULT_GAME_SETTINGS };
       return cachedSettings;
     }
-    const parsed = JSON.parse(raw) as Partial<GameSettings> | null;
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      cachedSettingsRaw = raw;
+      cachedSettings = { ...DEFAULT_GAME_SETTINGS };
+      return cachedSettings;
+    }
+    const obj = parsed as Record<string, unknown>;
+    const hasOwn = (key: keyof GameSettings): boolean =>
+      Object.prototype.hasOwnProperty.call(obj, key);
+    const rawSpeed = hasOwn('typewriterSpeed') ? obj.typewriterSpeed : undefined;
     const speed: TypewriterSpeedMode =
-      parsed?.typewriterSpeed === 'fast' || parsed?.typewriterSpeed === 'instant'
-        ? parsed.typewriterSpeed
-        : 'normal';
+      rawSpeed === 'fast' || rawSpeed === 'instant' ? rawSpeed : 'normal';
+    const rawPromptMode = hasOwn('inputPromptMode') ? obj.inputPromptMode : undefined;
     const inputPromptMode: InputPromptMode =
-      parsed?.inputPromptMode === 'keyboard' ||
-      parsed?.inputPromptMode === 'xbox' ||
-      parsed?.inputPromptMode === 'playstation' ||
-      parsed?.inputPromptMode === 'switch' ||
-      parsed?.inputPromptMode === 'auto'
-        ? parsed.inputPromptMode
+      rawPromptMode === 'keyboard' ||
+      rawPromptMode === 'xbox' ||
+      rawPromptMode === 'playstation' ||
+      rawPromptMode === 'switch' ||
+      rawPromptMode === 'auto'
+        ? rawPromptMode
         : 'auto';
+    const rawWeather = hasOwn('weatherParticlesEnabled')
+      ? obj.weatherParticlesEnabled
+      : undefined;
+    const rawShake = hasOwn('screenShakeEnabled') ? obj.screenShakeEnabled : undefined;
+    const rawFps = hasOwn('showFpsCounter') ? obj.showFpsCounter : undefined;
+    const rawAutoSky = hasOwn('autoRealTimeSky') ? obj.autoRealTimeSky : undefined;
     cachedSettingsRaw = raw;
     cachedSettings = {
-      weatherParticlesEnabled:
-        typeof parsed?.weatherParticlesEnabled === 'boolean'
-          ? parsed.weatherParticlesEnabled
-          : true,
-      screenShakeEnabled:
-        typeof parsed?.screenShakeEnabled === 'boolean'
-          ? parsed.screenShakeEnabled
-          : true,
-      showFpsCounter:
-        typeof parsed?.showFpsCounter === 'boolean'
-          ? parsed.showFpsCounter
-          : false,
+      weatherParticlesEnabled: typeof rawWeather === 'boolean' ? rawWeather : true,
+      screenShakeEnabled: typeof rawShake === 'boolean' ? rawShake : true,
+      showFpsCounter: typeof rawFps === 'boolean' ? rawFps : false,
       typewriterSpeed: speed,
       inputPromptMode,
-      autoRealTimeSky:
-        typeof parsed?.autoRealTimeSky === 'boolean'
-          ? parsed.autoRealTimeSky
-          : false,
+      autoRealTimeSky: typeof rawAutoSky === 'boolean' ? rawAutoSky : false,
     };
     return cachedSettings;
   } catch {

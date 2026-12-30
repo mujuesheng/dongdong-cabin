@@ -3595,70 +3595,74 @@ export function drawBiomeParallaxBackdrop(
   const clampedMidY = Math.max(-PARALLAX_PAD_TOP, Math.min(PARALLAX_PAD_BOT - 4, midY));
 
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
+  try {
+    ctx.imageSmoothingEnabled = false;
 
-  // 0. Optional Studio 1280×720 Dark-Value HD Biome Parallax Backdrop (preserves combat readability!)
-  const hdBiomeId = DUNGEON_BIOME_HD_IDS[style];
-  const hdPanW = Math.round(W * 1.14);
-  const hdPanH = Math.round(H * 1.1);
-  const maxPanX = hdPanW - W;
-  const maxPanY = hdPanH - H;
-  const panX = Math.max(0, Math.min(maxPanX, Math.round(maxPanX * 0.5 + (camX - 180) * 0.08)));
-  const panY = Math.max(0, Math.min(maxPanY, Math.round(maxPanY * 0.5 + (camY - 90) * 0.05)));
-  ctx.save();
-  ctx.translate(-panX, -panY);
-  const drewHdBiome = drawHdInstanceBackdrop(ctx, hdBiomeId, hdPanW, hdPanH, {
-    darkenAlpha: 0.16,
-  });
-  ctx.restore();
+    // 0. Optional Studio 1280×720 Dark-Value HD Biome Parallax Backdrop (preserves combat readability!)
+    const hdBiomeId = DUNGEON_BIOME_HD_IDS[style];
+    const hdPanW = Math.round(W * 1.14);
+    const hdPanH = Math.round(H * 1.1);
+    const maxPanX = hdPanW - W;
+    const maxPanY = hdPanH - H;
+    const panX = Math.max(0, Math.min(maxPanX, Math.round(maxPanX * 0.5 + (camX - 180) * 0.08)));
+    const panY = Math.max(0, Math.min(maxPanY, Math.round(maxPanY * 0.5 + (camY - 90) * 0.05)));
+    ctx.save();
+    let drewHdBiome = false;
+    try {
+      ctx.translate(-panX, -panY);
+      drewHdBiome = drawHdInstanceBackdrop(ctx, hdBiomeId, hdPanW, hdPanH, {
+        darkenAlpha: 0.16,
+      });
+    } finally {
+      ctx.restore();
+    }
 
-  if (drewHdBiome) {
-    // Keep live diagonal volumetric light shafts, Boss aura pulse & 60 FPS ambient particles!
-    if (
-      style === 'forest' ||
-      style === 'temple' ||
-      style === 'fungal' ||
-      style === 'crystal' ||
-      style === 'school' ||
-      style === 'prison' ||
-      style === 'pyramid' ||
-      style === 'library' ||
-      style === 'ocean' ||
-      style === 'astral' ||
-      style === 'palace'
-    ) {
-      drawLightBeams(ctx, pal.beamRgba, camX, now);
-    }
-    if (bossAuraColor) {
-      drawBossAuraPulse(ctx, bossAuraColor, now);
-    }
-    const hdMoteCount = style === 'snow' || style === 'sakura' ? 28 : 18;
-    for (let i = 0; i < hdMoteCount; i++) {
-      const bx = hash2d(i, 311) * (W + 64);
-      const by = hash2d(i, 619) * (H + 64);
-      let dx = now * 0.012 * (i % 2 === 0 ? 1 : -0.7);
-      let dy = Math.sin(now * 0.002 + i * 1.9) * 12;
-      if (style === 'snow') {
-        dx = Math.sin(now * 0.0015 + i) * 18 - now * 0.012;
-        dy = now * 0.032;
-      } else if (style === 'sakura') {
-        dx = -now * 0.026 + Math.sin(now * 0.002 + i) * 14;
-        dy = now * 0.022;
-      } else if (style === 'volcano' || style === 'steampunk') {
-        dy = -now * 0.035;
-      } else if (style === 'ocean') {
-        dy = -now * 0.028;
+    if (drewHdBiome) {
+      // Keep live diagonal volumetric light shafts, Boss aura pulse & 60 FPS ambient particles!
+      if (
+        style === 'forest' ||
+        style === 'temple' ||
+        style === 'fungal' ||
+        style === 'crystal' ||
+        style === 'school' ||
+        style === 'prison' ||
+        style === 'pyramid' ||
+        style === 'library' ||
+        style === 'ocean' ||
+        style === 'astral' ||
+        style === 'palace'
+      ) {
+        drawLightBeams(ctx, pal.beamRgba, camX, now);
       }
-      const mx = Math.round(wrap(bx + dx - camX * 0.72, W + 32) - 16);
-      const my = Math.round(wrap(by + dy - camY * 0.5, H + 32) - 16);
-      const col = i % 2 === 0 ? pal.sporeA : pal.sporeB;
-      ctx.globalAlpha = 0.45 + 0.45 * Math.sin(now * 0.004 + i * 1.3);
-      rect(ctx, mx, my, i % 3 === 0 ? 3 : 2, i % 3 === 0 ? 3 : 2, col);
+      if (bossAuraColor) {
+        drawBossAuraPulse(ctx, bossAuraColor, now);
+      }
+      const hdMoteCount = style === 'snow' || style === 'sakura' ? 28 : 18;
+      for (let i = 0; i < hdMoteCount; i++) {
+        const bx = hash2d(i, 311) * (W + 64);
+        const by = hash2d(i, 619) * (H + 64);
+        let dx = now * 0.012 * (i % 2 === 0 ? 1 : -0.7);
+        let dy = Math.sin(now * 0.002 + i * 1.9) * 12;
+        if (style === 'snow') {
+          dx = Math.sin(now * 0.0015 + i) * 18 - now * 0.012;
+          dy = now * 0.032;
+        } else if (style === 'sakura') {
+          dx = -now * 0.026 + Math.sin(now * 0.002 + i) * 14;
+          dy = now * 0.022;
+        } else if (style === 'volcano' || style === 'steampunk') {
+          dy = -now * 0.035;
+        } else if (style === 'ocean') {
+          dy = -now * 0.028;
+        }
+        const mx = Math.round(wrap(bx + dx - camX * 0.72, W + 32) - 16);
+        const my = Math.round(wrap(by + dy - camY * 0.5, H + 32) - 16);
+        const col = i % 2 === 0 ? pal.sporeA : pal.sporeB;
+        ctx.globalAlpha = 0.45 + 0.45 * Math.sin(now * 0.004 + i * 1.3);
+        rect(ctx, mx, my, i % 3 === 0 ? 3 : 2, i % 3 === 0 ? 3 : 2, col);
+      }
+      ctx.globalAlpha = 1;
+      return;
     }
-    ctx.globalAlpha = 1;
-    ctx.restore();
-    return;
-  }
 
   const cached = getOrBakeBiomeBackdrop(biome);
 
@@ -4291,7 +4295,9 @@ export function drawBiomeParallaxBackdrop(
   }
 
   ctx.globalAlpha = 1;
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 // ============================================================================
@@ -4325,19 +4331,18 @@ export function drawBiomeBoss(
   const bx = rx + telShake;
 
   ctx.save();
+  try {
+    // Subtle boss ground shadow & telegraph warning aura
+    ctx.fillStyle = isTel ? 'rgba(244, 63, 94, 0.28)' : 'rgba(5, 8, 18, 0.34)';
+    ctx.beginPath();
+    ctx.ellipse(rx, ry - 1, isTel ? 28 : 22, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
 
-  // Subtle boss ground shadow & telegraph warning aura
-  ctx.fillStyle = isTel ? 'rgba(244, 63, 94, 0.28)' : 'rgba(5, 8, 18, 0.34)';
-  ctx.beginPath();
-  ctx.ellipse(rx, ry - 1, isTel ? 28 : 22, 6, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Modular HD 4-State Boss Sprite (0=Idle, 1=Telegraph, 2=Attack, 3=Phase-2 Enraged!)
-  const bossFrame: 0 | 1 | 2 | 3 = isTel ? 1 : isAtk ? 2 : enraged ? 3 : 0;
-  if (drawModularBoss(ctx, boss.id, bx, ry, 58, bossFrame, f, flash, bob)) {
-    ctx.restore();
-    return;
-  }
+    // Modular HD 4-State Boss Sprite (0=Idle, 1=Telegraph, 2=Attack, 3=Phase-2 Enraged!)
+    const bossFrame: 0 | 1 | 2 | 3 = isTel ? 1 : isAtk ? 2 : enraged ? 3 : 0;
+    if (drawModularBoss(ctx, boss.id, bx, ry, 58, bossFrame, f, flash, bob)) {
+      return;
+    }
 
   switch (boss.archetype) {
     // ------------------------------------------------------------------------
@@ -4760,6 +4765,7 @@ export function drawBiomeBoss(
       break;
     }
   }
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }

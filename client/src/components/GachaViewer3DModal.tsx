@@ -3299,7 +3299,7 @@ export function GachaViewer3DModal({
                         {speciesMeta.label}
                       </span>
                     </div>
-                    <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-stone-300 [@media(max-height:480px)]:mt-0.5 [@media(max-height:480px)]:line-clamp-1 [@media(max-height:480px)]:text-[11px]">
+                    <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-stone-300 [@media(max-height:480px)]:mt-0.5 [@media(max-height:480px)]:line-clamp-2 [@media(max-height:480px)]:leading-snug [@media(max-height:480px)]:text-[11px]">
                       根据你的角色工坊所选物种与 7 套专属时装实时生成的 3D 体素福瑞手办，拖拽即可全方位欣赏！
                     </p>
                   </div>
@@ -3354,7 +3354,7 @@ export function GachaViewer3DModal({
                       </span>
                     </div>
                   </div>
-                  <p className="mt-1 line-clamp-1 text-xs text-stone-300 [@media(max-height:480px)_and_(min-width:640px)]:mt-0.5 [@media(max-height:480px)_and_(min-width:640px)]:text-[11px]">
+                  <p className="mt-1 line-clamp-2 text-xs text-stone-300 [@media(max-height:480px)_and_(min-width:640px)]:mt-0.5 [@media(max-height:480px)_and_(min-width:640px)]:text-[11px]">
                     {isLocked
                       ? '封印在星霜水晶中的神秘手办——前往风语酒馆幸运扭蛋机解锁后即可点亮真身！'
                       : activeItem.desc}

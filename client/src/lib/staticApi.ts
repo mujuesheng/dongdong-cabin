@@ -557,15 +557,26 @@ export const staticApi = {
         req = (async (): Promise<NoteDetail> => {
           const url = resolveStaticAssetUrl(`static-data/notes/${numId}.json`);
           const res = await fetch(url);
-          if (!res.ok) throw new ApiError('未找到该篇笔记', res.status || 404, false);
+          const resolveMissingNoteError = async (fallbackStatus: number): Promise<ApiError> => {
+            try {
+              const idx = await loadStaticIndex();
+              if (Array.isArray(idx.notes) && !idx.notes.some((n) => n.id === numId)) {
+                return new ApiError('未找到该篇笔记', 404, true);
+              }
+            } catch {
+              // Static index itself failed; preserve existing non-JSON fallback error
+            }
+            return new ApiError('未找到该篇笔记', fallbackStatus, false);
+          };
+          if (!res.ok) throw await resolveMissingNoteError(res.status || 404);
           let raw: NoteDetail;
           try {
             raw = (await res.json()) as NoteDetail;
           } catch {
-            throw new ApiError('未找到该篇笔记', 404, false);
+            throw await resolveMissingNoteError(404);
           }
           if (!raw || typeof raw !== 'object') {
-            throw new ApiError('未找到该篇笔记', 404, false);
+            throw await resolveMissingNoteError(404);
           }
           const normalized: NoteDetail = {
             ...raw,

@@ -1223,6 +1223,7 @@ export function CommandPaletteModal({
       if (!isElementTopmostDialog(dialogRef.current)) return;
 
       if (e.key === 'Escape') {
+        if (e.altKey || e.ctrlKey || e.metaKey) return;
         if (e.repeat) return;
         if (e.isTrusted && typeof document !== 'undefined' && document.fullscreenElement) return;
         e.preventDefault();
@@ -1234,6 +1235,7 @@ export function CommandPaletteModal({
       }
 
       if (e.key === 'ArrowDown') {
+        if (e.altKey || e.ctrlKey || e.metaKey) return;
         e.preventDefault();
         e.stopPropagation();
         e.stopImmediatePropagation();
@@ -1248,6 +1250,7 @@ export function CommandPaletteModal({
       }
 
       if (e.key === 'ArrowUp') {
+        if (e.altKey || e.ctrlKey || e.metaKey) return;
         e.preventDefault();
         e.stopPropagation();
         e.stopImmediatePropagation();
@@ -1335,7 +1338,7 @@ export function CommandPaletteModal({
               </span>
             )}
             {entry.badge && (
-              <span className="px-badge shrink-0 font-mono text-[10px] max-sm:px-1 max-sm:py-0 max-sm:text-[9px]">
+              <span className="px-badge shrink-0 font-mono text-[10px] max-sm:px-1 max-sm:py-0 max-sm:text-[10px]">
                 {entry.badge}
               </span>
             )}
@@ -1362,7 +1365,7 @@ export function CommandPaletteModal({
             {entry.category}
           </span>
           {isLocked ? (
-            <span className="inline-flex shrink-0 items-center gap-1 border-2 border-[#475569] bg-[#334155] px-1.5 py-0.5 text-[10px] font-black text-[#f1f5f9] max-sm:px-1 max-sm:text-[9px]">
+            <span className="inline-flex shrink-0 items-center gap-1 border-2 border-[#475569] bg-[#334155] px-1.5 py-0.5 text-[10px] font-black text-[#f1f5f9] max-sm:px-1 max-sm:text-[10px]">
               <PixelUiIcon name="lock" size={10} />
               <span>未解锁</span>
             </span>

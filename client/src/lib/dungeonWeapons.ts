@@ -283,108 +283,110 @@ export function drawEquippedWeapon(
   const aimLeft = Math.cos(aimAngle) < 0;
 
   ctx.save();
-  ctx.translate(handX, handY);
-  ctx.rotate(aimAngle);
-  if (aimLeft) {
-    ctx.scale(1, -1);
+  try {
+    ctx.translate(handX, handY);
+    ctx.rotate(aimAngle);
+    if (aimLeft) {
+      ctx.scale(1, -1);
+    }
+
+    const isSword =
+      weaponId === 'terraBlade' ||
+      weaponId === 'meowmere' ||
+      weaponId === 'starfury' ||
+      weaponId === 'zenith';
+
+    if (isSword) {
+      // Tilt sword slightly upward in ready stance + dynamic swing kick when attacking
+      ctx.rotate(-0.32 + swingOffset);
+    }
+
+    const ox = Math.round(8 - recoil);
+
+    if (weaponId === 'terraBlade') {
+      // Iconic Terraria Emerald Greatsword pointing along aim ray (+X)
+      const pulse = 0.7 + Math.sin(now / 140) * 0.3;
+      ctx.fillStyle = `rgba(16, 185, 129, ${0.3 * pulse})`;
+      ctx.fillRect(ox + 2, -5, 22, 10);
+      // Pommel & grip
+      rect(ctx, ox - 4, -1, 6, 3, '#78350f');
+      rect(ctx, ox - 5, -1, 2, 3, '#34d399');
+      // Golden winged crossguard
+      rect(ctx, ox + 1, -5, 3, 11, '#facc15');
+      // Emerald broad blade
+      rect(ctx, ox + 4, -3, 17, 7, '#059669');
+      rect(ctx, ox + 4, -2, 18, 5, '#34d399');
+      rect(ctx, ox + 5, -1, 16, 2, '#ecfdf5');
+      // Sharp tip
+      rect(ctx, ox + 21, -2, 3, 4, '#6ee7b7');
+      rect(ctx, ox + 23, -1, 2, 2, '#ffffff');
+    } else if (weaponId === 'meowmere') {
+      // Silver-Pink Cat-Hilt Greatsword with cycling rainbow gleam
+      const rb = RAINBOW_COLORS[Math.floor(now / 90) % RAINBOW_COLORS.length];
+      rect(ctx, ox - 4, -1, 6, 3, '#ec4899');
+      // Pink cat-ear crossguard
+      rect(ctx, ox + 1, -5, 3, 11, '#f472b6');
+      rect(ctx, ox + 3, -5, 2, 2, '#f9a8d4');
+      rect(ctx, ox + 3, 4, 2, 2, '#f9a8d4');
+      // Bright silver blade with rainbow fuller
+      rect(ctx, ox + 4, -3, 17, 7, '#cbd5e1');
+      rect(ctx, ox + 4, -2, 18, 5, '#ffffff');
+      rect(ctx, ox + 6, -1, 13, 2, rb);
+      rect(ctx, ox + 21, -1, 3, 3, '#ffffff');
+    } else if (weaponId === 'starfury') {
+      // Rose-Gold Starfury Blade with glowing golden star crossguard
+      rect(ctx, ox - 4, -1, 6, 3, '#9d174d');
+      // Golden star crossguard
+      rect(ctx, ox + 1, -5, 3, 11, '#fbbf24');
+      rect(ctx, ox, -3, 5, 7, '#fef08a');
+      // Rose-gold blade
+      rect(ctx, ox + 4, -3, 16, 7, '#db2777');
+      rect(ctx, ox + 4, -2, 17, 5, '#f472b6');
+      rect(ctx, ox + 5, -1, 15, 2, '#fef08a');
+      rect(ctx, ox + 20, -1, 3, 3, '#ffffff');
+    } else if (weaponId === 'rainbowGatling') {
+      // Chunky Soul Knight Rainbow Minigun pointing straight toward cursor
+      const spinColor = RAINBOW_COLORS[Math.floor(now / 65) % RAINBOW_COLORS.length];
+      const spinColor2 = RAINBOW_COLORS[(Math.floor(now / 65) + 2) % RAINBOW_COLORS.length];
+      // Receiver body
+      rect(ctx, ox - 3, -4, 10, 8, '#334155');
+      rect(ctx, ox - 2, -3, 8, 3, '#94a3b8');
+      // Rainbow ammo drum underneath
+      rect(ctx, ox - 1, 3, 6, 4, spinColor);
+      // Triple rotating barrels
+      rect(ctx, ox + 6, -4, 10, 2, spinColor);
+      rect(ctx, ox + 6, -1, 10, 2, '#e2e8f0');
+      rect(ctx, ox + 6, 2, 10, 2, spinColor2);
+      // Golden muzzle clamp
+      rect(ctx, ox + 13, -4, 2, 8, '#fbbf24');
+    } else if (weaponId === 'prismLaser') {
+      // Sleek White & Prism Crystal Laser Cannon pointing straight toward cursor
+      const rb = RAINBOW_COLORS[Math.floor(now / 70) % RAINBOW_COLORS.length];
+      rect(ctx, ox - 3, -4, 18, 8, '#e2e8f0');
+      rect(ctx, ox - 2, -3, 16, 2, '#ffffff');
+      rect(ctx, ox, -1, 12, 3, rb);
+      rect(ctx, ox + 2, 0, 8, 1, '#ffffff');
+      // Glowing prism emitter tip
+      rect(ctx, ox + 14, -5, 4, 10, rb);
+      rect(ctx, ox + 15, -3, 2, 6, '#ffffff');
+    } else if (weaponId === 'zenith') {
+      // Cosmic Terraria Zenith Blade with shifting emerald/violet/gold pixels
+      const phase = Math.floor(now / 110) % 3;
+      const c1 = phase === 0 ? '#34d399' : phase === 1 ? '#38bdf8' : '#c084fc';
+      const c2 = phase === 0 ? '#a855f7' : phase === 1 ? '#34d399' : '#f472b6';
+      ctx.fillStyle = 'rgba(168, 85, 247, 0.28)';
+      ctx.fillRect(ox + 1, -5, 24, 10);
+      rect(ctx, ox - 4, -1, 6, 3, '#38bdf8');
+      rect(ctx, ox + 1, -5, 3, 11, '#fde047');
+      rect(ctx, ox + 4, -3, 18, 7, '#1e1b4b');
+      rect(ctx, ox + 4, -2, 19, 5, c1);
+      rect(ctx, ox + 10, -3, 4, 7, c2);
+      rect(ctx, ox + 6, -1, 14, 2, '#ffffff');
+      rect(ctx, ox + 22, -1, 3, 3, '#ffffff');
+    }
+  } finally {
+    ctx.restore();
   }
-
-  const isSword =
-    weaponId === 'terraBlade' ||
-    weaponId === 'meowmere' ||
-    weaponId === 'starfury' ||
-    weaponId === 'zenith';
-
-  if (isSword) {
-    // Tilt sword slightly upward in ready stance + dynamic swing kick when attacking
-    ctx.rotate(-0.32 + swingOffset);
-  }
-
-  const ox = Math.round(8 - recoil);
-
-  if (weaponId === 'terraBlade') {
-    // Iconic Terraria Emerald Greatsword pointing along aim ray (+X)
-    const pulse = 0.7 + Math.sin(now / 140) * 0.3;
-    ctx.fillStyle = `rgba(16, 185, 129, ${0.3 * pulse})`;
-    ctx.fillRect(ox + 2, -5, 22, 10);
-    // Pommel & grip
-    rect(ctx, ox - 4, -1, 6, 3, '#78350f');
-    rect(ctx, ox - 5, -1, 2, 3, '#34d399');
-    // Golden winged crossguard
-    rect(ctx, ox + 1, -5, 3, 11, '#facc15');
-    // Emerald broad blade
-    rect(ctx, ox + 4, -3, 17, 7, '#059669');
-    rect(ctx, ox + 4, -2, 18, 5, '#34d399');
-    rect(ctx, ox + 5, -1, 16, 2, '#ecfdf5');
-    // Sharp tip
-    rect(ctx, ox + 21, -2, 3, 4, '#6ee7b7');
-    rect(ctx, ox + 23, -1, 2, 2, '#ffffff');
-  } else if (weaponId === 'meowmere') {
-    // Silver-Pink Cat-Hilt Greatsword with cycling rainbow gleam
-    const rb = RAINBOW_COLORS[Math.floor(now / 90) % RAINBOW_COLORS.length];
-    rect(ctx, ox - 4, -1, 6, 3, '#ec4899');
-    // Pink cat-ear crossguard
-    rect(ctx, ox + 1, -5, 3, 11, '#f472b6');
-    rect(ctx, ox + 3, -5, 2, 2, '#f9a8d4');
-    rect(ctx, ox + 3, 4, 2, 2, '#f9a8d4');
-    // Bright silver blade with rainbow fuller
-    rect(ctx, ox + 4, -3, 17, 7, '#cbd5e1');
-    rect(ctx, ox + 4, -2, 18, 5, '#ffffff');
-    rect(ctx, ox + 6, -1, 13, 2, rb);
-    rect(ctx, ox + 21, -1, 3, 3, '#ffffff');
-  } else if (weaponId === 'starfury') {
-    // Rose-Gold Starfury Blade with glowing golden star crossguard
-    rect(ctx, ox - 4, -1, 6, 3, '#9d174d');
-    // Golden star crossguard
-    rect(ctx, ox + 1, -5, 3, 11, '#fbbf24');
-    rect(ctx, ox, -3, 5, 7, '#fef08a');
-    // Rose-gold blade
-    rect(ctx, ox + 4, -3, 16, 7, '#db2777');
-    rect(ctx, ox + 4, -2, 17, 5, '#f472b6');
-    rect(ctx, ox + 5, -1, 15, 2, '#fef08a');
-    rect(ctx, ox + 20, -1, 3, 3, '#ffffff');
-  } else if (weaponId === 'rainbowGatling') {
-    // Chunky Soul Knight Rainbow Minigun pointing straight toward cursor
-    const spinColor = RAINBOW_COLORS[Math.floor(now / 65) % RAINBOW_COLORS.length];
-    const spinColor2 = RAINBOW_COLORS[(Math.floor(now / 65) + 2) % RAINBOW_COLORS.length];
-    // Receiver body
-    rect(ctx, ox - 3, -4, 10, 8, '#334155');
-    rect(ctx, ox - 2, -3, 8, 3, '#94a3b8');
-    // Rainbow ammo drum underneath
-    rect(ctx, ox - 1, 3, 6, 4, spinColor);
-    // Triple rotating barrels
-    rect(ctx, ox + 6, -4, 10, 2, spinColor);
-    rect(ctx, ox + 6, -1, 10, 2, '#e2e8f0');
-    rect(ctx, ox + 6, 2, 10, 2, spinColor2);
-    // Golden muzzle clamp
-    rect(ctx, ox + 13, -4, 2, 8, '#fbbf24');
-  } else if (weaponId === 'prismLaser') {
-    // Sleek White & Prism Crystal Laser Cannon pointing straight toward cursor
-    const rb = RAINBOW_COLORS[Math.floor(now / 70) % RAINBOW_COLORS.length];
-    rect(ctx, ox - 3, -4, 18, 8, '#e2e8f0');
-    rect(ctx, ox - 2, -3, 16, 2, '#ffffff');
-    rect(ctx, ox, -1, 12, 3, rb);
-    rect(ctx, ox + 2, 0, 8, 1, '#ffffff');
-    // Glowing prism emitter tip
-    rect(ctx, ox + 14, -5, 4, 10, rb);
-    rect(ctx, ox + 15, -3, 2, 6, '#ffffff');
-  } else if (weaponId === 'zenith') {
-    // Cosmic Terraria Zenith Blade with shifting emerald/violet/gold pixels
-    const phase = Math.floor(now / 110) % 3;
-    const c1 = phase === 0 ? '#34d399' : phase === 1 ? '#38bdf8' : '#c084fc';
-    const c2 = phase === 0 ? '#a855f7' : phase === 1 ? '#34d399' : '#f472b6';
-    ctx.fillStyle = 'rgba(168, 85, 247, 0.28)';
-    ctx.fillRect(ox + 1, -5, 24, 10);
-    rect(ctx, ox - 4, -1, 6, 3, '#38bdf8');
-    rect(ctx, ox + 1, -5, 3, 11, '#fde047');
-    rect(ctx, ox + 4, -3, 18, 7, '#1e1b4b');
-    rect(ctx, ox + 4, -2, 19, 5, c1);
-    rect(ctx, ox + 10, -3, 4, 7, c2);
-    rect(ctx, ox + 6, -1, 14, 2, '#ffffff');
-    rect(ctx, ox + 22, -1, 3, 3, '#ffffff');
-  }
-
-  ctx.restore();
 }
 
 /**
@@ -397,96 +399,98 @@ export function drawWeaponSlashVfx(
 ) {
   const t = Math.max(0, Math.min(1, se.life / Math.max(1, se.maxLife)));
   ctx.save();
-  ctx.globalAlpha = Math.min(1, t * 1.25);
+  try {
+    ctx.globalAlpha = Math.min(1, t * 1.25);
 
-  const cx = se.x + Math.cos(se.angle) * 10;
-  const cy = se.y - 18 + Math.sin(se.angle) * 10;
-  const halfArc = se.dir === 'down' ? 0.48 * Math.PI : 0.56 * Math.PI;
-  const aStart = se.angle - halfArc;
-  const aEnd = se.angle + halfArc;
+    const cx = se.x + Math.cos(se.angle) * 10;
+    const cy = se.y - 18 + Math.sin(se.angle) * 10;
+    const halfArc = se.dir === 'down' ? 0.48 * Math.PI : 0.56 * Math.PI;
+    const aStart = se.angle - halfArc;
+    const aEnd = se.angle + halfArc;
 
-  if (se.weapon === 'terraBlade') {
-    // Double-layered emerald-jade crescent with blazing mint core!
-    const radius = 36;
-    ctx.strokeStyle = 'rgba(16, 185, 129, 0.5)';
-    ctx.lineWidth = 18 * t;
-    ctx.beginPath();
-    ctx.arc(cx, cy, radius, aStart, aEnd);
-    ctx.stroke();
-
-    ctx.strokeStyle = '#34d399';
-    ctx.lineWidth = 10 * t;
-    ctx.beginPath();
-    ctx.arc(cx, cy, radius + 1, aStart, aEnd);
-    ctx.stroke();
-
-    ctx.strokeStyle = '#ecfdf5';
-    ctx.lineWidth = 4 * t;
-    ctx.beginPath();
-    ctx.arc(cx, cy, radius + 3, aStart, aEnd);
-    ctx.stroke();
-  } else if (se.weapon === 'meowmere') {
-    // Multi-stripe rainbow crescent arc!
-    const baseR = 31;
-    for (let i = 0; i < RAINBOW_COLORS.length; i++) {
-      ctx.strokeStyle = RAINBOW_COLORS[i];
-      ctx.lineWidth = 3.2 * t;
+    if (se.weapon === 'terraBlade') {
+      // Double-layered emerald-jade crescent with blazing mint core!
+      const radius = 36;
+      ctx.strokeStyle = 'rgba(16, 185, 129, 0.5)';
+      ctx.lineWidth = 18 * t;
       ctx.beginPath();
-      ctx.arc(cx, cy, baseR + i * 2.1, aStart, aEnd);
+      ctx.arc(cx, cy, radius, aStart, aEnd);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#34d399';
+      ctx.lineWidth = 10 * t;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius + 1, aStart, aEnd);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#ecfdf5';
+      ctx.lineWidth = 4 * t;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius + 3, aStart, aEnd);
+      ctx.stroke();
+    } else if (se.weapon === 'meowmere') {
+      // Multi-stripe rainbow crescent arc!
+      const baseR = 31;
+      for (let i = 0; i < RAINBOW_COLORS.length; i++) {
+        ctx.strokeStyle = RAINBOW_COLORS[i];
+        ctx.lineWidth = 3.2 * t;
+        ctx.beginPath();
+        ctx.arc(cx, cy, baseR + i * 2.1, aStart, aEnd);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2.5 * t;
+      ctx.beginPath();
+      ctx.arc(cx, cy, baseR + 12, aStart, aEnd);
+      ctx.stroke();
+    } else if (se.weapon === 'starfury') {
+      // Rose-gold glowing slash with golden star glints along the arc
+      const radius = 34;
+      ctx.strokeStyle = '#ec4899';
+      ctx.lineWidth = 13 * t;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, aStart, aEnd);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 5 * t;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius + 2, aStart, aEnd);
+      ctx.stroke();
+
+      // Little golden 4-point star sparkles along arc
+      for (let i = 0; i < 3; i++) {
+        const ang = aStart + ((aEnd - aStart) * (i + 0.5)) / 3;
+        const sx = cx + Math.cos(ang) * (radius + 3);
+        const sy = cy + Math.sin(ang) * (radius + 3);
+        rect(ctx, sx - 3, sy - 1, 6, 2, '#fef08a');
+        rect(ctx, sx - 1, sy - 3, 2, 6, '#ffffff');
+      }
+    } else if (se.weapon === 'zenith') {
+      // Cosmic dual-tone emerald + violet + white crescent
+      const radius = 38;
+      const shift = Math.floor(now / 50) % 2 === 0;
+      ctx.strokeStyle = shift ? '#a855f7' : '#10b981';
+      ctx.lineWidth = 14 * t;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, aStart, aEnd);
+      ctx.stroke();
+
+      ctx.strokeStyle = shift ? '#34d399' : '#38bdf8';
+      ctx.lineWidth = 7 * t;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius + 2, aStart, aEnd);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 3 * t;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius + 4, aStart, aEnd);
       ctx.stroke();
     }
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 2.5 * t;
-    ctx.beginPath();
-    ctx.arc(cx, cy, baseR + 12, aStart, aEnd);
-    ctx.stroke();
-  } else if (se.weapon === 'starfury') {
-    // Rose-gold glowing slash with golden star glints along the arc
-    const radius = 34;
-    ctx.strokeStyle = '#ec4899';
-    ctx.lineWidth = 13 * t;
-    ctx.beginPath();
-    ctx.arc(cx, cy, radius, aStart, aEnd);
-    ctx.stroke();
-
-    ctx.strokeStyle = '#fde047';
-    ctx.lineWidth = 5 * t;
-    ctx.beginPath();
-    ctx.arc(cx, cy, radius + 2, aStart, aEnd);
-    ctx.stroke();
-
-    // Little golden 4-point star sparkles along arc
-    for (let i = 0; i < 3; i++) {
-      const ang = aStart + ((aEnd - aStart) * (i + 0.5)) / 3;
-      const sx = cx + Math.cos(ang) * (radius + 3);
-      const sy = cy + Math.sin(ang) * (radius + 3);
-      rect(ctx, sx - 3, sy - 1, 6, 2, '#fef08a');
-      rect(ctx, sx - 1, sy - 3, 2, 6, '#ffffff');
-    }
-  } else if (se.weapon === 'zenith') {
-    // Cosmic dual-tone emerald + violet + white crescent
-    const radius = 38;
-    const shift = Math.floor(now / 50) % 2 === 0;
-    ctx.strokeStyle = shift ? '#a855f7' : '#10b981';
-    ctx.lineWidth = 14 * t;
-    ctx.beginPath();
-    ctx.arc(cx, cy, radius, aStart, aEnd);
-    ctx.stroke();
-
-    ctx.strokeStyle = shift ? '#34d399' : '#38bdf8';
-    ctx.lineWidth = 7 * t;
-    ctx.beginPath();
-    ctx.arc(cx, cy, radius + 2, aStart, aEnd);
-    ctx.stroke();
-
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 3 * t;
-    ctx.beginPath();
-    ctx.arc(cx, cy, radius + 4, aStart, aEnd);
-    ctx.stroke();
+  } finally {
+    ctx.restore();
   }
-
-  ctx.restore();
 }
 
 /**
@@ -494,61 +498,62 @@ export function drawWeaponSlashVfx(
  */
 export function drawTerraBeam(ctx: CanvasRenderingContext2D, beam: TerraBeam, now: number) {
   ctx.save();
+  try {
+    // Glowing emerald ribbon trail along 360° trajectory
+    if (beam.trail.length > 1) {
+      for (let i = 0; i < beam.trail.length - 1; i++) {
+        const p1 = beam.trail[i];
+        const p2 = beam.trail[i + 1];
+        const ratio = (i + 1) / beam.trail.length;
+        ctx.strokeStyle = '#10b981';
+        ctx.globalAlpha = ratio * 0.55;
+        ctx.lineWidth = 4 + ratio * 8;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+        ctx.stroke();
 
-  // Glowing emerald ribbon trail along 360° trajectory
-  if (beam.trail.length > 1) {
-    for (let i = 0; i < beam.trail.length - 1; i++) {
-      const p1 = beam.trail[i];
-      const p2 = beam.trail[i + 1];
-      const ratio = (i + 1) / beam.trail.length;
-      ctx.strokeStyle = '#10b981';
-      ctx.globalAlpha = ratio * 0.55;
-      ctx.lineWidth = 4 + ratio * 8;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(p1.x, p1.y);
-      ctx.lineTo(p2.x, p2.y);
-      ctx.stroke();
-
-      ctx.strokeStyle = '#a7f3d0';
-      ctx.globalAlpha = ratio * 0.75;
-      ctx.lineWidth = 1.5 + ratio * 3;
-      ctx.beginPath();
-      ctx.moveTo(p1.x, p1.y);
-      ctx.lineTo(p2.x, p2.y);
-      ctx.stroke();
+        ctx.strokeStyle = '#a7f3d0';
+        ctx.globalAlpha = ratio * 0.75;
+        ctx.lineWidth = 1.5 + ratio * 3;
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+        ctx.stroke();
+      }
     }
+
+    // Main glowing 360° rotated Terra Sword silhouette!
+    ctx.globalAlpha = 1;
+    ctx.translate(Math.round(beam.x), Math.round(beam.y));
+    ctx.rotate(beam.angle);
+
+    // Outer emerald bloom
+    ctx.fillStyle = 'rgba(16, 185, 129, 0.38)';
+    ctx.beginPath();
+    ctx.ellipse(2, 0, 22, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Pixel sword beam body pointing right (+X)
+    rect(ctx, -14, -4, 24, 8, '#059669');
+    rect(ctx, -12, -3, 24, 6, '#34d399');
+    rect(ctx, -8, -1, 22, 2, '#ffffff');
+    // Pointed glowing tip
+    rect(ctx, 10, -2, 6, 4, '#6ee7b7');
+    rect(ctx, 14, -1, 5, 2, '#ffffff');
+    // Crossguard flare
+    rect(ctx, -12, -9, 4, 18, '#34d399');
+    rect(ctx, -11, -7, 2, 14, '#ecfdf5');
+
+    // Twinkling sparkle
+    if (Math.floor(now / 60) % 2 === 0) {
+      rect(ctx, 6, -8, 2, 4, '#ffffff');
+      rect(ctx, 5, -7, 4, 2, '#6ee7b7');
+    }
+  } finally {
+    ctx.restore();
   }
-
-  // Main glowing 360° rotated Terra Sword silhouette!
-  ctx.globalAlpha = 1;
-  ctx.translate(Math.round(beam.x), Math.round(beam.y));
-  ctx.rotate(beam.angle);
-
-  // Outer emerald bloom
-  ctx.fillStyle = 'rgba(16, 185, 129, 0.38)';
-  ctx.beginPath();
-  ctx.ellipse(2, 0, 22, 12, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Pixel sword beam body pointing right (+X)
-  rect(ctx, -14, -4, 24, 8, '#059669');
-  rect(ctx, -12, -3, 24, 6, '#34d399');
-  rect(ctx, -8, -1, 22, 2, '#ffffff');
-  // Pointed glowing tip
-  rect(ctx, 10, -2, 6, 4, '#6ee7b7');
-  rect(ctx, 14, -1, 5, 2, '#ffffff');
-  // Crossguard flare
-  rect(ctx, -12, -9, 4, 18, '#34d399');
-  rect(ctx, -11, -7, 2, 14, '#ecfdf5');
-
-  // Twinkling sparkle
-  if (Math.floor(now / 60) % 2 === 0) {
-    rect(ctx, 6, -8, 2, 4, '#ffffff');
-    rect(ctx, 5, -7, 4, 2, '#6ee7b7');
-  }
-
-  ctx.restore();
 }
 
 /**
@@ -556,61 +561,62 @@ export function drawTerraBeam(ctx: CanvasRenderingContext2D, beam: TerraBeam, no
  */
 export function drawMeowCat(ctx: CanvasRenderingContext2D, cat: MeowCatProjectile, now: number) {
   ctx.save();
-
-  // Vibrant 6-band Rainbow Ribbon Trail!
-  if (cat.trail.length > 1) {
-    for (let c = 0; c < RAINBOW_COLORS.length; c++) {
-      const yOff = (c - 2.5) * 2.2;
-      ctx.strokeStyle = RAINBOW_COLORS[c];
-      ctx.lineWidth = 2.4;
-      ctx.globalAlpha = 0.85;
-      ctx.beginPath();
-      for (let i = 0; i < cat.trail.length; i++) {
-        const pt = cat.trail[i];
-        if (i === 0) ctx.moveTo(pt.x, pt.y + yOff);
-        else ctx.lineTo(pt.x, pt.y + yOff);
+  try {
+    // Vibrant 6-band Rainbow Ribbon Trail!
+    if (cat.trail.length > 1) {
+      for (let c = 0; c < RAINBOW_COLORS.length; c++) {
+        const yOff = (c - 2.5) * 2.2;
+        ctx.strokeStyle = RAINBOW_COLORS[c];
+        ctx.lineWidth = 2.4;
+        ctx.globalAlpha = 0.85;
+        ctx.beginPath();
+        for (let i = 0; i < cat.trail.length; i++) {
+          const pt = cat.trail[i];
+          if (i === 0) ctx.moveTo(pt.x, pt.y + yOff);
+          else ctx.lineTo(pt.x, pt.y + yOff);
+        }
+        ctx.lineTo(cat.x, cat.y + yOff);
+        ctx.stroke();
       }
-      ctx.lineTo(cat.x, cat.y + yOff);
-      ctx.stroke();
     }
+
+    // Cute glowing Pixel Cat Head!
+    ctx.globalAlpha = 1;
+    ctx.translate(Math.round(cat.x), Math.round(cat.y));
+    ctx.rotate(cat.spin);
+
+    const auraCol = RAINBOW_COLORS[Math.floor(now / 70) % RAINBOW_COLORS.length];
+    ctx.fillStyle = auraCol;
+    ctx.globalAlpha = 0.35;
+    ctx.beginPath();
+    ctx.arc(0, 0, 12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    // Cat Ears
+    rect(ctx, -8, -10, 4, 4, '#f8fafc');
+    rect(ctx, -7, -9, 2, 2, '#f472b6');
+    rect(ctx, 4, -10, 4, 4, '#f8fafc');
+    rect(ctx, 5, -9, 2, 2, '#f472b6');
+
+    // Cat Face Outline & Fill
+    rect(ctx, -9, -6, 18, 13, '#1e1b4b');
+    rect(ctx, -8, -5, 16, 11, '#ffffff');
+    rect(ctx, -7, -6, 14, 1, '#f8fafc');
+    // Cute Pink Cheeks
+    rect(ctx, -7, 1, 3, 2, '#f472b6');
+    rect(ctx, 4, 1, 3, 2, '#f472b6');
+    // Sparkling Eyes
+    rect(ctx, -5, -2, 3, 3, '#0f172a');
+    rect(ctx, -4, -2, 1, 1, '#ffffff');
+    rect(ctx, 2, -2, 3, 3, '#0f172a');
+    rect(ctx, 3, -2, 1, 1, '#ffffff');
+    // Little Pink Nose & Mouth
+    rect(ctx, -1, 1, 2, 2, '#fb7185');
+    rect(ctx, -2, 3, 4, 1, '#fda4af');
+  } finally {
+    ctx.restore();
   }
-
-  // Cute glowing Pixel Cat Head!
-  ctx.globalAlpha = 1;
-  ctx.translate(Math.round(cat.x), Math.round(cat.y));
-  ctx.rotate(cat.spin);
-
-  const auraCol = RAINBOW_COLORS[Math.floor(now / 70) % RAINBOW_COLORS.length];
-  ctx.fillStyle = auraCol;
-  ctx.globalAlpha = 0.35;
-  ctx.beginPath();
-  ctx.arc(0, 0, 12, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.globalAlpha = 1;
-
-  // Cat Ears
-  rect(ctx, -8, -10, 4, 4, '#f8fafc');
-  rect(ctx, -7, -9, 2, 2, '#f472b6');
-  rect(ctx, 4, -10, 4, 4, '#f8fafc');
-  rect(ctx, 5, -9, 2, 2, '#f472b6');
-
-  // Cat Face Outline & Fill
-  rect(ctx, -9, -6, 18, 13, '#1e1b4b');
-  rect(ctx, -8, -5, 16, 11, '#ffffff');
-  rect(ctx, -7, -6, 14, 1, '#f8fafc');
-  // Cute Pink Cheeks
-  rect(ctx, -7, 1, 3, 2, '#f472b6');
-  rect(ctx, 4, 1, 3, 2, '#f472b6');
-  // Sparkling Eyes
-  rect(ctx, -5, -2, 3, 3, '#0f172a');
-  rect(ctx, -4, -2, 1, 1, '#ffffff');
-  rect(ctx, 2, -2, 3, 3, '#0f172a');
-  rect(ctx, 3, -2, 1, 1, '#ffffff');
-  // Little Pink Nose & Mouth
-  rect(ctx, -1, 1, 2, 2, '#fb7185');
-  rect(ctx, -2, 3, 4, 1, '#fda4af');
-
-  ctx.restore();
 }
 
 /**
@@ -622,54 +628,55 @@ export function drawFallingStar(
   now: number
 ) {
   ctx.save();
-
-  // Glowing pink-to-gold comet tail
-  if (star.trail.length > 1) {
-    for (let i = 0; i < star.trail.length - 1; i++) {
-      const a = star.trail[i];
-      const b = star.trail[i + 1];
-      const ratio = (i + 1) / star.trail.length;
-      ctx.strokeStyle = ratio > 0.55 ? '#fde047' : '#f472b6';
-      ctx.globalAlpha = ratio * 0.85;
-      ctx.lineWidth = 2 + ratio * 7;
-      ctx.beginPath();
-      ctx.moveTo(a.x, a.y);
-      ctx.lineTo(b.x, b.y);
-      ctx.stroke();
+  try {
+    // Glowing pink-to-gold comet tail
+    if (star.trail.length > 1) {
+      for (let i = 0; i < star.trail.length - 1; i++) {
+        const a = star.trail[i];
+        const b = star.trail[i + 1];
+        const ratio = (i + 1) / star.trail.length;
+        ctx.strokeStyle = ratio > 0.55 ? '#fde047' : '#f472b6';
+        ctx.globalAlpha = ratio * 0.85;
+        ctx.lineWidth = 2 + ratio * 7;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+      }
     }
+
+    // Spinning bright pixel star
+    ctx.globalAlpha = 1;
+    ctx.translate(Math.round(star.x), Math.round(star.y));
+    ctx.rotate(star.spin);
+
+    // Rose-gold outer halo
+    ctx.fillStyle = Math.floor(now / 60) % 2 === 0 ? 'rgba(250, 204, 21, 0.45)' : 'rgba(244, 114, 182, 0.45)';
+    ctx.beginPath();
+    ctx.arc(0, 0, 14, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 5-point crisp star polygon
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 === 0 ? 11 : 4.8;
+      const ang = (i * Math.PI) / 5 - Math.PI / 2;
+      const sx = Math.cos(ang) * r;
+      const sy = Math.sin(ang) * r;
+      if (i === 0) ctx.moveTo(sx, sy);
+      else ctx.lineTo(sx, sy);
+    }
+    ctx.closePath();
+    ctx.fill();
+
+    // White star core
+    rect(ctx, -3, -3, 6, 6, '#ffffff');
+    rect(ctx, -5, -1, 10, 2, '#fef9c3');
+    rect(ctx, -1, -5, 2, 10, '#fef9c3');
+  } finally {
+    ctx.restore();
   }
-
-  // Spinning bright pixel star
-  ctx.globalAlpha = 1;
-  ctx.translate(Math.round(star.x), Math.round(star.y));
-  ctx.rotate(star.spin);
-
-  // Rose-gold outer halo
-  ctx.fillStyle = Math.floor(now / 60) % 2 === 0 ? 'rgba(250, 204, 21, 0.45)' : 'rgba(244, 114, 182, 0.45)';
-  ctx.beginPath();
-  ctx.arc(0, 0, 14, 0, Math.PI * 2);
-  ctx.fill();
-
-  // 5-point crisp star polygon
-  ctx.fillStyle = '#facc15';
-  ctx.beginPath();
-  for (let i = 0; i < 10; i++) {
-    const r = i % 2 === 0 ? 11 : 4.8;
-    const ang = (i * Math.PI) / 5 - Math.PI / 2;
-    const sx = Math.cos(ang) * r;
-    const sy = Math.sin(ang) * r;
-    if (i === 0) ctx.moveTo(sx, sy);
-    else ctx.lineTo(sx, sy);
-  }
-  ctx.closePath();
-  ctx.fill();
-
-  // White star core
-  rect(ctx, -3, -3, 6, 6, '#ffffff');
-  rect(ctx, -5, -1, 10, 2, '#fef9c3');
-  rect(ctx, -1, -5, 2, 10, '#fef9c3');
-
-  ctx.restore();
 }
 
 /**
@@ -677,20 +684,22 @@ export function drawFallingStar(
  */
 export function drawGatlingBullet(ctx: CanvasRenderingContext2D, b: GatlingBullet) {
   ctx.save();
-  const ang = Math.atan2(b.vy, b.vx);
-  ctx.translate(Math.round(b.x), Math.round(b.y));
-  ctx.rotate(ang);
+  try {
+    const ang = Math.atan2(b.vy, b.vx);
+    ctx.translate(Math.round(b.x), Math.round(b.y));
+    ctx.rotate(ang);
 
-  // Streak tail
-  ctx.globalAlpha = 0.5;
-  rect(ctx, -12, -2, 10, 4, b.colorOuter);
-  ctx.globalAlpha = 1;
-  // Bright capsule bullet
-  rect(ctx, -4, -3, 10, 6, b.colorOuter);
-  rect(ctx, -2, -1, 7, 2, b.colorCore);
-  rect(ctx, 4, -2, 3, 4, '#ffffff');
-
-  ctx.restore();
+    // Streak tail
+    ctx.globalAlpha = 0.5;
+    rect(ctx, -12, -2, 10, 4, b.colorOuter);
+    ctx.globalAlpha = 1;
+    // Bright capsule bullet
+    rect(ctx, -4, -3, 10, 6, b.colorOuter);
+    rect(ctx, -2, -1, 7, 2, b.colorCore);
+    rect(ctx, 4, -2, 3, 4, '#ffffff');
+  } finally {
+    ctx.restore();
+  }
 }
 
 /**
@@ -704,74 +713,76 @@ export function drawPrismLaser(ctx: CanvasRenderingContext2D, laser: PrismLaserB
   const shift = Math.floor(now / 35) % RAINBOW_COLORS.length;
 
   ctx.save();
-  ctx.translate(laser.x1, laser.y1);
-  ctx.rotate(laser.angle);
+  try {
+    ctx.translate(laser.x1, laser.y1);
+    ctx.rotate(laser.angle);
 
-  // 1. Wide atmospheric prism bloom
-  ctx.globalAlpha = 0.28 * t;
-  const outerH = 34 * scaleW;
-  const grad = ctx.createLinearGradient(0, -outerH / 2, 0, outerH / 2);
-  for (let i = 0; i < RAINBOW_COLORS.length; i++) {
-    grad.addColorStop(i / (RAINBOW_COLORS.length - 1), RAINBOW_COLORS[(i + shift) % RAINBOW_COLORS.length]);
-  }
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, -outerH / 2, len, outerH);
+    // 1. Wide atmospheric prism bloom
+    ctx.globalAlpha = 0.28 * t;
+    const outerH = 34 * scaleW;
+    const grad = ctx.createLinearGradient(0, -outerH / 2, 0, outerH / 2);
+    for (let i = 0; i < RAINBOW_COLORS.length; i++) {
+      grad.addColorStop(i / (RAINBOW_COLORS.length - 1), RAINBOW_COLORS[(i + shift) % RAINBOW_COLORS.length]);
+    }
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, -outerH / 2, len, outerH);
 
-  // 2. Crisp vibrant rainbow spectrum bands
-  ctx.globalAlpha = 0.92 * t;
-  const bandTotalH = 20 * scaleW;
-  const bandH = bandTotalH / RAINBOW_COLORS.length;
-  for (let i = 0; i < RAINBOW_COLORS.length; i++) {
-    const col = RAINBOW_COLORS[(i + shift) % RAINBOW_COLORS.length];
-    ctx.fillStyle = col;
-    ctx.fillRect(0, -bandTotalH / 2 + i * bandH, len, bandH + 0.6);
-  }
+    // 2. Crisp vibrant rainbow spectrum bands
+    ctx.globalAlpha = 0.92 * t;
+    const bandTotalH = 20 * scaleW;
+    const bandH = bandTotalH / RAINBOW_COLORS.length;
+    for (let i = 0; i < RAINBOW_COLORS.length; i++) {
+      const col = RAINBOW_COLORS[(i + shift) % RAINBOW_COLORS.length];
+      ctx.fillStyle = col;
+      ctx.fillRect(0, -bandTotalH / 2 + i * bandH, len, bandH + 0.6);
+    }
 
-  // 3. Blazing pure white core
-  ctx.globalAlpha = Math.min(1, t * 1.4);
-  const coreH = Math.max(2, 8 * scaleW);
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, -coreH / 2, len, coreH);
+    // 3. Blazing pure white core
+    ctx.globalAlpha = Math.min(1, t * 1.4);
+    const coreH = Math.max(2, 8 * scaleW);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, -coreH / 2, len, coreH);
 
-  // 4. Traveling prism energy rings along the angled ray
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 2;
-  ctx.globalAlpha = 0.7 * t;
-  const spacing = 46;
-  const travel = (now * 0.55) % spacing;
-  for (let rx = 14 + travel * 0.4; rx < len - 12; rx += spacing) {
+    // 4. Traveling prism energy rings along the angled ray
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.globalAlpha = 0.7 * t;
+    const spacing = 46;
+    const travel = (now * 0.55) % spacing;
+    for (let rx = 14 + travel * 0.4; rx < len - 12; rx += spacing) {
+      ctx.beginPath();
+      ctx.ellipse(rx, 0, 4, 11 * scaleW, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // 5. Starburst Muzzle Flare at origin (0, 0)
+    ctx.globalAlpha = Math.min(1, t * 1.3);
+    const mfR = 16 * scaleW;
+    ctx.fillStyle = RAINBOW_COLORS[shift];
     ctx.beginPath();
-    ctx.ellipse(rx, 0, 4, 11 * scaleW, 0, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-
-  // 5. Starburst Muzzle Flare at origin (0, 0)
-  ctx.globalAlpha = Math.min(1, t * 1.3);
-  const mfR = 16 * scaleW;
-  ctx.fillStyle = RAINBOW_COLORS[shift];
-  ctx.beginPath();
-  ctx.arc(0, 0, mfR, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#ffffff';
-  ctx.beginPath();
-  ctx.arc(0, 0, mfR * 0.55, 0, Math.PI * 2);
-  ctx.fill();
-  rect(ctx, -2, -mfR * 1.25, 4, mfR * 2.5, '#ffffff');
-
-  // 6. Sizzling Wall Impact Burst at endpoint (len, 0)
-  if (laser.hitWall) {
-    const impR = 19 * scaleW;
-    ctx.fillStyle = RAINBOW_COLORS[(shift + 3) % RAINBOW_COLORS.length];
-    ctx.beginPath();
-    ctx.arc(len, 0, impR, 0, Math.PI * 2);
+    ctx.arc(0, 0, mfR, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.arc(len, 0, impR * 0.52, 0, Math.PI * 2);
+    ctx.arc(0, 0, mfR * 0.55, 0, Math.PI * 2);
     ctx.fill();
-  }
+    rect(ctx, -2, -mfR * 1.25, 4, mfR * 2.5, '#ffffff');
 
-  ctx.restore();
+    // 6. Sizzling Wall Impact Burst at endpoint (len, 0)
+    if (laser.hitWall) {
+      const impR = 19 * scaleW;
+      ctx.fillStyle = RAINBOW_COLORS[(shift + 3) % RAINBOW_COLORS.length];
+      ctx.beginPath();
+      ctx.arc(len, 0, impR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(len, 0, impR * 0.52, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } finally {
+    ctx.restore();
+  }
 }
 
 /**
@@ -779,60 +790,61 @@ export function drawPrismLaser(ctx: CanvasRenderingContext2D, laser: PrismLaserB
  */
 export function drawZenithSword(ctx: CanvasRenderingContext2D, sw: ZenithSword, now: number) {
   ctx.save();
+  try {
+    // Multi-layered sweeping glowing ribbon trail
+    if (sw.trail.length > 1) {
+      for (let i = 0; i < sw.trail.length - 1; i++) {
+        const p1 = sw.trail[i];
+        const p2 = sw.trail[i + 1];
+        const ratio = (i + 1) / sw.trail.length;
 
-  // Multi-layered sweeping glowing ribbon trail
-  if (sw.trail.length > 1) {
-    for (let i = 0; i < sw.trail.length - 1; i++) {
-      const p1 = sw.trail[i];
-      const p2 = sw.trail[i + 1];
-      const ratio = (i + 1) / sw.trail.length;
+        // Outer colored aura ribbon
+        ctx.strokeStyle = sw.colorOuter;
+        ctx.globalAlpha = ratio * 0.55;
+        ctx.lineWidth = 3 + ratio * 11;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+        ctx.stroke();
 
-      // Outer colored aura ribbon
-      ctx.strokeStyle = sw.colorOuter;
-      ctx.globalAlpha = ratio * 0.55;
-      ctx.lineWidth = 3 + ratio * 11;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(p1.x, p1.y);
-      ctx.lineTo(p2.x, p2.y);
-      ctx.stroke();
-
-      // Inner bright core ribbon
-      ctx.strokeStyle = sw.colorCore;
-      ctx.globalAlpha = ratio * 0.85;
-      ctx.lineWidth = 1.5 + ratio * 4;
-      ctx.beginPath();
-      ctx.moveTo(p1.x, p1.y);
-      ctx.lineTo(p2.x, p2.y);
-      ctx.stroke();
+        // Inner bright core ribbon
+        ctx.strokeStyle = sw.colorCore;
+        ctx.globalAlpha = ratio * 0.85;
+        ctx.lineWidth = 1.5 + ratio * 4;
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+        ctx.stroke();
+      }
     }
+
+    // Flying rotated pixel Terraria sword sprite!
+    ctx.globalAlpha = 1;
+    ctx.translate(Math.round(sw.x), Math.round(sw.y));
+    ctx.rotate(sw.angle);
+
+    // Glow halo around blade
+    ctx.fillStyle = sw.colorOuter;
+    ctx.globalAlpha = 0.28 + Math.sin(now / 50) * 0.1;
+    ctx.beginPath();
+    ctx.ellipse(2, 0, 18, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    // Hilt & Crossguard
+    rect(ctx, -14, -2, 5, 4, sw.colorHilt);
+    rect(ctx, -9, -6, 3, 12, sw.colorHilt);
+    // Blade
+    rect(ctx, -6, -3, 18, 6, sw.colorOuter);
+    rect(ctx, -5, -2, 18, 4, sw.colorBlade);
+    rect(ctx, -3, -1, 17, 2, sw.colorCore);
+    // Sharp Tip
+    rect(ctx, 12, -2, 4, 4, sw.colorBlade);
+    rect(ctx, 15, -1, 4, 2, '#ffffff');
+  } finally {
+    ctx.restore();
   }
-
-  // Flying rotated pixel Terraria sword sprite!
-  ctx.globalAlpha = 1;
-  ctx.translate(Math.round(sw.x), Math.round(sw.y));
-  ctx.rotate(sw.angle);
-
-  // Glow halo around blade
-  ctx.fillStyle = sw.colorOuter;
-  ctx.globalAlpha = 0.28 + Math.sin(now / 50) * 0.1;
-  ctx.beginPath();
-  ctx.ellipse(2, 0, 18, 7, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.globalAlpha = 1;
-
-  // Hilt & Crossguard
-  rect(ctx, -14, -2, 5, 4, sw.colorHilt);
-  rect(ctx, -9, -6, 3, 12, sw.colorHilt);
-  // Blade
-  rect(ctx, -6, -3, 18, 6, sw.colorOuter);
-  rect(ctx, -5, -2, 18, 4, sw.colorBlade);
-  rect(ctx, -3, -1, 17, 2, sw.colorCore);
-  // Sharp Tip
-  rect(ctx, 12, -2, 4, 4, sw.colorBlade);
-  rect(ctx, 15, -1, 4, 2, '#ffffff');
-
-  ctx.restore();
 }
 
 /**
@@ -841,18 +853,21 @@ export function drawZenithSword(ctx: CanvasRenderingContext2D, sw: ZenithSword, 
 export function drawMuzzleFlash(ctx: CanvasRenderingContext2D, mf: MuzzleFlash) {
   const t = Math.max(0, Math.min(1, mf.life / Math.max(1, mf.maxLife)));
   ctx.save();
-  ctx.globalAlpha = t;
-  ctx.translate(Math.round(mf.x), Math.round(mf.y));
-  ctx.rotate(mf.angle);
-  const r = mf.size * (0.6 + 0.5 * t);
-  ctx.fillStyle = mf.color;
-  ctx.beginPath();
-  ctx.arc(0, 0, r, 0, Math.PI * 2);
-  ctx.fill();
+  try {
+    ctx.globalAlpha = t;
+    ctx.translate(Math.round(mf.x), Math.round(mf.y));
+    ctx.rotate(mf.angle);
+    const r = mf.size * (0.6 + 0.5 * t);
+    ctx.fillStyle = mf.color;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
 
-  rect(ctx, -r * 1.4, -1.5, r * 2.8, 3, '#ffffff');
-  rect(ctx, -1.5, -r * 1.4, 3, r * 2.8, '#ffffff');
-  ctx.restore();
+    rect(ctx, -r * 1.4, -1.5, r * 2.8, 3, '#ffffff');
+    rect(ctx, -1.5, -r * 1.4, 3, r * 2.8, '#ffffff');
+  } finally {
+    ctx.restore();
+  }
 }
 
 /**
@@ -872,31 +887,34 @@ export function drawAimReticle(
   const spread = Math.round((isFiring ? 7 : 5) + Math.sin(now / 160) * 1.1);
 
   ctx.save();
-  // Subtle glow ring
-  ctx.strokeStyle = colorOuter;
-  ctx.globalAlpha = isFiring ? 0.85 : 0.55;
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.arc(rx, ry, spread + 2, 0, Math.PI * 2);
-  ctx.stroke();
+  try {
+    // Subtle glow ring
+    ctx.strokeStyle = colorOuter;
+    ctx.globalAlpha = isFiring ? 0.85 : 0.55;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(rx, ry, spread + 2, 0, Math.PI * 2);
+    ctx.stroke();
 
-  // Dark outline + colored pixel crosshair ticks (N/S/E/W)
-  ctx.globalAlpha = 1;
-  // Top
-  rect(ctx, rx - 2, ry - spread - 5, 4, 5, '#090d16');
-  rect(ctx, rx - 1, ry - spread - 4, 2, 3, colorOuter);
-  // Bottom
-  rect(ctx, rx - 2, ry + spread, 4, 5, '#090d16');
-  rect(ctx, rx - 1, ry + spread + 1, 2, 3, colorOuter);
-  // Left
-  rect(ctx, rx - spread - 5, ry - 2, 5, 4, '#090d16');
-  rect(ctx, rx - spread - 4, ry - 1, 3, 2, colorOuter);
-  // Right
-  rect(ctx, rx + spread, ry - 2, 5, 4, '#090d16');
-  rect(ctx, rx + spread + 1, ry - 1, 3, 2, colorOuter);
+    // Dark outline + colored pixel crosshair ticks (N/S/E/W)
+    ctx.globalAlpha = 1;
+    // Top
+    rect(ctx, rx - 2, ry - spread - 5, 4, 5, '#090d16');
+    rect(ctx, rx - 1, ry - spread - 4, 2, 3, colorOuter);
+    // Bottom
+    rect(ctx, rx - 2, ry + spread, 4, 5, '#090d16');
+    rect(ctx, rx - 1, ry + spread + 1, 2, 3, colorOuter);
+    // Left
+    rect(ctx, rx - spread - 5, ry - 2, 5, 4, '#090d16');
+    rect(ctx, rx - spread - 4, ry - 1, 3, 2, colorOuter);
+    // Right
+    rect(ctx, rx + spread, ry - 2, 5, 4, '#090d16');
+    rect(ctx, rx + spread + 1, ry - 1, 3, 2, colorOuter);
 
-  // Crisp center pixel dot
-  rect(ctx, rx - 2, ry - 2, 4, 4, '#090d16');
-  rect(ctx, rx - 1, ry - 1, 2, 2, colorCore);
-  ctx.restore();
+    // Crisp center pixel dot
+    rect(ctx, rx - 2, ry - 2, 4, 4, '#090d16');
+    rect(ctx, rx - 1, ry - 1, 2, 2, colorCore);
+  } finally {
+    ctx.restore();
+  }
 }

@@ -644,6 +644,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
     const handleKeyDown = (e: globalThis.KeyboardEvent) => {
       if (e.isComposing || e.keyCode === 229 || e.defaultPrevented) return;
       if (e.key !== 'Escape') return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.repeat) return;
       if (typeof document !== 'undefined' && document.fullscreenElement) return;
       if (!isElementTopmostDialog(modalRef.current)) return;

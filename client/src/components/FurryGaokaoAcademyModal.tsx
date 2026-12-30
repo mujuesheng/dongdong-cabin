@@ -1834,7 +1834,7 @@ export function FurryGaokaoAcademyModal({
   return (
     <div
       data-px-theme="cabin"
-      className="safe-modal-pad fixed inset-0 z-[76] flex items-center justify-center bg-[#18120c]/75"
+      className="safe-modal-pad fixed inset-0 z-[76] flex items-center justify-center bg-[#18120c]/75 [@media(max-height:480px)]:pt-[max(0.25rem,var(--safe-top))] [@media(max-height:480px)]:pr-[max(0.25rem,var(--safe-right))] [@media(max-height:480px)]:pb-[max(0.25rem,var(--safe-bottom))] [@media(max-height:480px)]:pl-[max(0.25rem,var(--safe-left))]"
       onMouseDown={(e) => {
         backdropPointerDownRef.current =
           e.button === 0 &&
@@ -1872,7 +1872,7 @@ export function FurryGaokaoAcademyModal({
         data-esc-substate={
           activeTab === 'study' && viewMode === 'quiz' && quizCheatCardOpen ? 'true' : undefined
         }
-        className="px-modal relative h-[min(96dvh,800px)] max-h-full w-full max-w-[1220px] !bg-[#f8f3e8] !text-[#1f1b16]"
+        className="px-modal relative h-[min(96dvh,800px)] max-h-full w-full max-w-[1220px] !bg-[#f8f3e8] !text-[#1f1b16] [@media(max-height:480px)]:h-full [@media(max-height:480px)]:max-h-full"
         onClick={(e) => e.stopPropagation()}
       >
         <KoiParticleOverlay ref={koiRef} />
@@ -1885,7 +1885,7 @@ export function FurryGaokaoAcademyModal({
         )}
 
         {/* ==================== HANDCRAFTED OAK HEADER (Game World Identity) ==================== */}
-        <div className="px-modal-head flex shrink-0 flex-nowrap items-center justify-between gap-2 px-3.5 py-1.5 sm:px-4">
+        <div className="px-modal-head flex shrink-0 flex-nowrap items-center justify-between gap-2 px-3.5 py-1.5 sm:px-4 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-0.5">
           <div className="flex min-w-0 items-center gap-2.5">
             <PixelUiIcon name="books" size={18} />
             <h2 className="min-w-0 truncate text-xs sm:text-sm font-black tracking-wide text-[var(--px-head-fg)]">
@@ -1998,7 +1998,7 @@ export function FurryGaokaoAcademyModal({
                       setQuizCheatCardOpen(false);
                       if (tab.id !== 'wrong') setWrongBattleActive(false);
                     }}
-                    className={`shrink-0 inline-flex items-center gap-1.5 border-b-2 py-2 text-xs sm:text-[13px] transition-colors cursor-pointer ${
+                    className={`shrink-0 inline-flex items-center gap-1.5 border-b-2 py-2 text-xs sm:text-[13px] transition-colors cursor-pointer [@media(max-height:480px)]:py-1 [@media(max-height:480px)]:text-[11px] ${
                       active
                         ? 'border-[#1e6b52] font-semibold text-[#1e6b52]'
                         : 'border-transparent font-medium text-[#5c5346] hover:text-[#1f1b16]'
@@ -2065,8 +2065,8 @@ export function FurryGaokaoAcademyModal({
           {activeTab === 'study' && (
             <div className="min-h-0 flex-1 flex flex-col overflow-hidden relative">
               {/* Subject Underline Strip + Collapsible Chapter Picker */}
-              <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-[#dfd6c5] bg-[#f8f3e8] px-4 py-1.5 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1 [@media(max-height:480px)]:gap-1.5">
-                <div className="no-scrollbar grid w-full grid-cols-3 gap-1 min-[480px]:grid-cols-6 lg:flex lg:w-auto lg:min-w-0 lg:flex-1 lg:flex-nowrap lg:items-center lg:gap-2 lg:overflow-x-auto">
+              <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-[#dfd6c5] bg-[#f8f3e8] px-4 py-1.5 [@media(max-height:480px)_and_(max-width:519px)]:px-2.5 [@media(max-height:480px)_and_(max-width:519px)]:py-1 [@media(max-height:480px)_and_(max-width:519px)]:gap-1.5 [@media(max-height:480px)_and_(min-width:520px)]:flex-nowrap [@media(max-height:480px)_and_(min-width:520px)]:items-center [@media(max-height:480px)_and_(min-width:520px)]:gap-1.5 [@media(max-height:480px)_and_(min-width:520px)]:py-0.5 [@media(max-height:480px)_and_(min-width:520px)]:px-2">
+                <div className="no-scrollbar grid w-full grid-cols-3 gap-1 min-[480px]:grid-cols-6 lg:flex lg:w-auto lg:min-w-0 lg:flex-1 lg:flex-nowrap lg:items-center lg:gap-2 lg:overflow-x-auto [@media(max-height:480px)_and_(min-width:520px)]:flex [@media(max-height:480px)_and_(min-width:520px)]:w-auto [@media(max-height:480px)_and_(min-width:520px)]:shrink-0 [@media(max-height:480px)_and_(min-width:520px)]:gap-0.5">
                   {SUBJECT_LIST.map((sub) => {
                     const active = sub.id === selectedSubjectId;
                     const subQs = GAOKAO_QUESTIONS_BY_SUBJECT[sub.id];
@@ -2077,14 +2077,14 @@ export function FurryGaokaoAcademyModal({
                         type="button"
                         aria-pressed={active}
                         onClick={() => handleSelectSubject(sub.id)}
-                        className={`shrink-0 inline-flex items-baseline justify-center gap-1 px-1.5 py-0.5 text-[11px] sm:px-2 sm:text-xs lg:gap-1.5 lg:px-2.5 lg:py-1 lg:text-[13px] transition-colors cursor-pointer ${
+                        className={`shrink-0 inline-flex items-baseline justify-center gap-1 px-1.5 py-0.5 text-[11px] sm:px-2 sm:text-xs lg:gap-1.5 lg:px-2.5 lg:py-1 lg:text-[13px] [@media(max-height:480px)_and_(min-width:520px)]:px-1.5 [@media(max-height:480px)_and_(min-width:520px)]:py-0.5 [@media(max-height:480px)_and_(min-width:520px)]:text-[11px] transition-colors cursor-pointer ${
                           active
                             ? 'bg-[#e6f2ec] text-[#175440] font-semibold'
                             : 'text-[#5c5346] hover:bg-[#efe8da] hover:text-[#1f1b16] font-medium'
                         }`}
                       >
                         <span>{sub.name}</span>
-                        <span className="text-[11px] tabular-nums opacity-75">
+                        <span className="text-[11px] tabular-nums opacity-75 [@media(max-height:480px)_and_(max-width:767px)]:hidden">
                           {masteredN}/{subQs.length}
                         </span>
                       </button>
@@ -2093,7 +2093,7 @@ export function FurryGaokaoAcademyModal({
                 </div>
 
                 {/* Chapter Drawer Trigger + Prev/Next + Mobile Toggle */}
-                <div className="flex w-full min-w-0 items-center gap-1.5 lg:w-auto lg:shrink-0">
+                <div className="flex w-full min-w-0 items-center gap-1.5 lg:w-auto lg:shrink-0 [@media(max-height:480px)_and_(min-width:520px)]:w-auto [@media(max-height:480px)_and_(min-width:520px)]:flex-1 [@media(max-height:480px)_and_(min-width:520px)]:min-w-0">
                   <button
                     type="button"
                     aria-expanded={chapterDrawerOpen}
@@ -2101,7 +2101,7 @@ export function FurryGaokaoAcademyModal({
                       soundEngine.playClick();
                       setChapterDrawerOpen((v) => !v);
                     }}
-                    className={`inline-flex items-center gap-1.5 border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer min-w-0 flex-1 lg:flex-none lg:max-w-[290px] ${
+                    className={`inline-flex items-center gap-1.5 border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer min-w-0 flex-1 lg:flex-none lg:max-w-[290px] [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:text-[11px] ${
                       chapterDrawerOpen
                         ? 'border-[#1e6b52] bg-[#e6f2ec] text-[#175440]'
                         : 'border-[#d8cebc] bg-[#fffdf8] text-[#2a251f] hover:border-[#1e6b52]'
@@ -2142,7 +2142,7 @@ export function FurryGaokaoAcademyModal({
                   </div>
 
                   {/* Mobile 2-Pane Switcher */}
-                  <div className="inline-flex lg:hidden border border-[#d8cebc] bg-[#fffdf8] shrink-0 text-xs">
+                  <div className="inline-flex lg:hidden border border-[#d8cebc] bg-[#fffdf8] shrink-0 text-xs [@media(max-height:480px)]:text-[11px]">
                     <button
                       type="button"
                       aria-pressed={mobilePane === 'lesson'}
@@ -2150,7 +2150,7 @@ export function FurryGaokaoAcademyModal({
                         soundEngine.playClick();
                         setMobilePane('lesson');
                       }}
-                      className={`px-2.5 py-1 font-medium cursor-pointer ${
+                      className={`px-2.5 py-1 font-medium cursor-pointer [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:text-[11px] ${
                         mobilePane === 'lesson'
                           ? 'bg-[#1e6b52] text-[#faf6ee]'
                           : 'text-[#5c5346]'
@@ -2165,7 +2165,7 @@ export function FurryGaokaoAcademyModal({
                         soundEngine.playClick();
                         setMobilePane('quiz');
                       }}
-                      className={`px-2.5 py-1 font-medium cursor-pointer ${
+                      className={`px-2.5 py-1 font-medium cursor-pointer [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:text-[11px] ${
                         mobilePane === 'quiz'
                           ? 'bg-[#1e6b52] text-[#faf6ee]'
                           : 'text-[#5c5346]'
@@ -2265,7 +2265,7 @@ export function FurryGaokaoAcademyModal({
                 {/* LEFT PANE: Editorial Textbook Lesson + Master Cheat Sheet */}
                 <section
                   ref={lessonScrollRef}
-                  className={`min-h-0 min-w-0 flex-1 overflow-y-auto bg-[#f8f3e8] px-4 py-4 sm:px-6 sm:py-5 ${
+                  className={`min-h-0 min-w-0 flex-1 overflow-y-auto bg-[#f8f3e8] px-4 py-4 sm:px-6 sm:py-5 [@media(max-height:480px)]:px-3 [@media(max-height:480px)]:py-1.5 ${
                     viewMode === 'split' ? 'lg:border-r lg:border-[#dfd6c5]' : ''
                   } ${
                     mobilePane === 'lesson'
@@ -2279,11 +2279,13 @@ export function FurryGaokaoAcademyModal({
                 >
                   <div
                     className={
-                      viewMode === 'lesson' ? 'mx-auto max-w-3xl space-y-5' : 'space-y-5'
+                      viewMode === 'lesson'
+                        ? 'mx-auto max-w-3xl space-y-5 [@media(max-height:480px)]:space-y-2'
+                        : 'space-y-5 [@media(max-height:480px)]:space-y-2'
                     }
                   >
                     {/* Clean Editorial Chapter Header (Zero Colored Box Wrapper) */}
-                    <header className="border-b border-[#dfd6c5] pb-3.5">
+                    <header className="border-b border-[#dfd6c5] pb-3.5 [@media(max-height:480px)]:pb-1.5">
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#786c5c]">
                         <span>
                           {currentSubject.name} · 第 {String(currentChapter.order).padStart(2, '0')} 讲
@@ -2298,11 +2300,11 @@ export function FurryGaokaoAcademyModal({
                           </span>
                         )}
                       </div>
-                      <h3 className="mt-1.5 text-lg sm:text-[19px] font-bold tracking-tight text-[#1f1b16] leading-snug">
+                      <h3 className="mt-1.5 text-lg sm:text-[19px] font-bold tracking-tight text-[#1f1b16] leading-snug [@media(max-height:480px)]:mt-0.5 [@media(max-height:480px)]:text-sm">
                         {currentChapter.title}
                       </h3>
                       {currentChapter.goal && (
-                        <p className="mt-1 text-[13px] text-[#5c5346] leading-relaxed">
+                        <p className="mt-1 text-[13px] text-[#5c5346] leading-relaxed [@media(max-height:480px)]:mt-0.5 [@media(max-height:480px)]:text-[11px] [@media(max-height:480px)]:line-clamp-1">
                           {currentChapter.goal}
                         </p>
                       )}
@@ -2447,9 +2449,9 @@ export function FurryGaokaoAcademyModal({
                 >
                   <div
                     ref={quizScrollRef}
-                    className="min-h-0 flex-1 overflow-y-auto px-4 py-3 sm:px-5 sm:py-3.5"
+                    className="min-h-0 flex-1 overflow-y-auto px-4 py-3 sm:px-5 sm:py-3.5 [@media(max-height:480px)]:px-3 [@media(max-height:480px)]:py-1.5"
                   >
-                    <div className={`${viewMode === 'quiz' ? 'mx-auto max-w-3xl' : ''} space-y-3`}>
+                    <div className={`${viewMode === 'quiz' ? 'mx-auto max-w-3xl' : ''} space-y-3 [@media(max-height:480px)]:space-y-2`}>
                       {/* Ultra-Clean Progress & Filter Bar (Zero Boss Banner Clutter) */}
                       <div className="border-b border-[#dfd6c5] pb-2 space-y-2">
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">

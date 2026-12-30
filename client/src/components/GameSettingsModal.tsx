@@ -687,6 +687,7 @@ export function GameSettingsModal({
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.repeat || e.key !== 'Escape') return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (typeof document !== 'undefined' && document.fullscreenElement) return;
       const modalEl = modalRef.current;
       if (!isElementTopmostDialog(modalEl)) return;
@@ -1843,7 +1844,7 @@ export function GameSettingsModal({
                                           {p.label}
                                         </span>
                                         {isActive && (
-                                          <span className="inline-block whitespace-nowrap bg-[#1e6b52] px-1 py-0.5 text-[9px] leading-none font-semibold text-[#faf6ee]">
+                                          <span className="inline-block whitespace-nowrap bg-[#1e6b52] px-1 py-0.5 text-[10px] leading-none font-semibold text-[#faf6ee]">
                                             当前
                                           </span>
                                         )}

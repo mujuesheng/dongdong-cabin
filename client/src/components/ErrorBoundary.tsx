@@ -80,7 +80,7 @@ function compareOverlayStackingOrder(
 function hasHigherVisibleDialogAbove(selfEl: HTMLElement | null, fallbackZ: number): boolean {
   if (typeof document === 'undefined') return false;
   const dialogs = document.querySelectorAll<HTMLElement>(
-    '[role="dialog"], [role="alertdialog"], .px-modal'
+    '[role="dialog"], [role="alertdialog"], .px-modal:not([aria-modal="false"])'
   );
   for (const el of dialogs) {
     if (selfEl && (el === selfEl || selfEl.contains(el) || el.contains(selfEl))) continue;
@@ -266,6 +266,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   private handleEscapeKeyDown = (e: KeyboardEvent) => {
     if (typeof document !== 'undefined' && document.fullscreenElement) return;
     if (e.defaultPrevented || e.repeat || e.isComposing || e.keyCode === 229) return;
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
     if (e.key !== 'Escape') return;
     if (!this.props.overlay || !this.state.hasError) return;
     const dismiss = this.props.onClose || this.props.onReset;

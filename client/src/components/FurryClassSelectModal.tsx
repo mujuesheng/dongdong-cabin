@@ -311,6 +311,7 @@ export function FurryClassSelectModal({
       if (suspendedRef.current) return;
       if (e.repeat) return;
       if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (!isElementTopmostDialog(dialogRootRef.current ?? modalRef.current)) return;
       if (typeof document !== 'undefined' && document.fullscreenElement) return;
       if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {

@@ -389,6 +389,14 @@ const STRUCTURED_SAVE_KEY_SHAPES: Readonly<Record<string, StructuredSaveShape>> 
   dongdong_k404_completed_minigames_v1: 'array',
   dongdong_seen_unlocked_ach_v1: 'array',
   dongdong_local_guestbook_v1: 'array',
+  // Cycle 70 structured save key coverage (UI/audio/feel/layout/recent/guestbook JSON keys; AI config excluded)
+  dongdong_dungeon_feel_v1: 'object',
+  dongdong_webgl2_prefs_v1: 'object',
+  dongdong_touch_controls_layout_v1: 'object',
+  dongdong_world_bgm_v1: 'object',
+  dongdong_menu_badge_dismissed_v1: 'object',
+  dongdong_cmd_recent_v1: 'array',
+  dongdong_guestbook_liked_v1: 'array',
 };
 
 /**

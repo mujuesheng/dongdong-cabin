@@ -5,7 +5,7 @@ import express from 'express';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import { db, UPLOADS_DIR } from './db.js';
-import { requireAdmin } from './auth.js';
+import { isAdminRequest, requireAdmin } from './auth.js';
 import { parsePositiveInt } from './utils.js';
 import authRoutes from './routes/auth.js';
 import settingsRoutes from './routes/settings.js';
@@ -62,8 +62,24 @@ const DEFAULT_CORS_ORIGINS = [
 ];
 const EXTRA_CORS_ORIGINS = String(process.env.CORS_ORIGINS || '')
   .split(',')
-  .map((o) => o.trim().replace(/\/+$/, ''))
-  .filter(Boolean);
+  .map((o) => o.trim())
+  .filter(Boolean)
+  .flatMap((o) => {
+    try {
+      const parsed = new URL(o);
+      if (
+        parsed.origin === 'null' ||
+        (parsed.protocol !== 'http:' && parsed.protocol !== 'https:')
+      ) {
+        console.warn(`[Server] Ignoring invalid CORS_ORIGINS entry: ${o}`);
+        return [];
+      }
+      return [parsed.origin];
+    } catch {
+      console.warn(`[Server] Ignoring malformed CORS_ORIGINS entry: ${o}`);
+      return [];
+    }
+  });
 const ALLOWED_CORS_ORIGINS = new Set([...DEFAULT_CORS_ORIGINS, ...EXTRA_CORS_ORIGINS]);
 
 app.use(
@@ -84,6 +100,9 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 const STATE_CHANGING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 app.use('/api', (req, res, next) => {
+  if ((req.method === 'GET' || req.method === 'HEAD') && isAdminRequest(req)) {
+    res.setHeader('Cache-Control', 'private, no-store');
+  }
   if (!STATE_CHANGING_METHODS.has(req.method)) {
     return next();
   }
@@ -137,7 +156,7 @@ app.use('/api', (req, res, next) => {
 app.use('/bgm', express.static(CLIENT_PUBLIC_BGM));
 
 app.get('/api/bgm/list', (_req, res) => {
-  const tracks = {};
+  const tracks = Object.create(null);
   const audioExts = new Set(['.mp3', '.ogg', '.wav', '.m4a', '.webm']);
   const dirs = [CLIENT_PUBLIC_BGM, path.join(CLIENT_DIST, 'bgm')];
   for (const dir of dirs) {
@@ -474,7 +493,8 @@ app.use((err, req, res, next) => {
   if (err?.name === 'MulterError') {
     return res.status(400).json({ error: '文件上传参数无效或超出限制' });
   }
-  if (err?.code === 'ERR_SQLITE_ERROR' && (err.errcode === 5 || err.errcode === 6)) {
+  const sqlitePrimaryCode = typeof err?.errcode === 'number' ? err.errcode & 0xff : null;
+  if (err?.code === 'ERR_SQLITE_ERROR' && (sqlitePrimaryCode === 5 || sqlitePrimaryCode === 6)) {
     res.setHeader('Retry-After', '1');
     return res.status(503).json({ error: '服务繁忙，请稍后重试' });
   }

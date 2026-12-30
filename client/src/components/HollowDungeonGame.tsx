@@ -592,12 +592,29 @@ function loadDungeonFeelPrefs(): { shakeStrength: 1 | 0.5 | 0; reduceFlash: bool
   try {
     const raw = localStorage.getItem(DUNGEON_FEEL_STORAGE_KEY);
     if (!raw) return fallback;
-    const p = JSON.parse(raw);
-    const s = p?.shakeStrength === 0 ? 0 : p?.shakeStrength === 0.5 ? 0.5 : 1;
-    return { shakeStrength: s, reduceFlash: Boolean(p?.reduceFlash) };
+    const p: unknown = JSON.parse(raw);
+    if (!p || typeof p !== 'object' || Array.isArray(p)) return fallback;
+    const rec = p as Record<string, unknown>;
+    const s = rec.shakeStrength === 0 ? 0 : rec.shakeStrength === 0.5 ? 0.5 : 1;
+    const reduceFlash =
+      Object.prototype.hasOwnProperty.call(rec, 'reduceFlash') &&
+      typeof rec.reduceFlash === 'boolean'
+        ? rec.reduceFlash
+        : fallback.reduceFlash;
+    return { shakeStrength: s, reduceFlash };
   } catch {
     return fallback;
   }
+}
+
+function hasOwnTrue(obj: unknown, key: string): boolean {
+  return (
+    Boolean(obj) &&
+    typeof obj === 'object' &&
+    !Array.isArray(obj) &&
+    Object.prototype.hasOwnProperty.call(obj, key) &&
+    (obj as Record<string, unknown>)[key] === true
+  );
 }
 
 type Particle = ShapedParticle;
@@ -840,7 +857,7 @@ function readPersistedRoguelikeRun(): PersistedRoguelikeRunV1 | null {
     const raw = window.localStorage.getItem(ACTIVE_ROGUELIKE_RUN_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<PersistedRoguelikeRunV1> | null;
-    if (!parsed || typeof parsed !== 'object' || parsed.version !== 1) return null;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || parsed.version !== 1) return null;
     if (!parsed.classId || !VALID_CLASS_ID_SET.has(parsed.classId)) return null;
     if (parsed.stage !== 1 && parsed.stage !== 2 && parsed.stage !== 3) return null;
     if (
@@ -854,8 +871,8 @@ function readPersistedRoguelikeRun(): PersistedRoguelikeRunV1 | null {
     }
     if (typeof parsed.floorSeed !== 'number' || !Number.isFinite(parsed.floorSeed)) return null;
     if (!parsed.biomeId || !VALID_BIOME_ID_SET.has(parsed.biomeId)) return null;
-    if (!parsed.summary || typeof parsed.summary !== 'object') return null;
-    if (typeof parsed.hp !== 'number' || parsed.hp <= 0) return null;
+    if (!parsed.summary || typeof parsed.summary !== 'object' || Array.isArray(parsed.summary)) return null;
+    if (typeof parsed.hp !== 'number' || !Number.isFinite(parsed.hp) || parsed.hp <= 0) return null;
     return parsed as PersistedRoguelikeRunV1;
   } catch {
     return null;
@@ -1003,17 +1020,21 @@ function loadBossRushClears(): number {
   }
 }
 
-function saveEndlessBestFloor(floor: number): number {
+function saveEndlessBestFloor(floor: number): { best: number; persisted: boolean } {
   const prev = loadEndlessBestFloor();
   const best = Math.max(prev, floor);
-  if (typeof window !== 'undefined' && window.localStorage && best > prev) {
-    try {
-      window.localStorage.setItem(ENDLESS_BEST_FLOOR_KEY, String(best));
-    } catch {
-      // Ignore storage quota / privacy mode errors
-    }
+  if (best <= prev) {
+    return { best, persisted: true };
   }
-  return best;
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return { best: prev, persisted: false };
+  }
+  try {
+    window.localStorage.setItem(ENDLESS_BEST_FLOOR_KEY, String(best));
+    return { best, persisted: true };
+  } catch {
+    return { best: prev, persisted: false };
+  }
 }
 
 const COMBO_TIMER_MAX_MS = 2600;
@@ -1655,6 +1676,50 @@ function pickRoomTransitionPreset(
     return { style: 'pixelBlinds', durationMs: 280, accentHex: '#34d399' };
   }
   return { style: 'diamondGrid', durationMs: 260, accentHex: biomeAccent || '#38bdf8' };
+}
+
+const MAX_ENEMY_PROJECTILES = 140;
+const MAX_PLAYER_PROJECTILES = 120;
+const MAX_AFTERIMAGES = 28;
+
+type SimPlayerProjectile = ProjectileEntity & {
+  isMinionShot?: boolean;
+  poison?: boolean;
+  frost?: boolean;
+};
+
+function pushEnemyProjectile(
+  sim: { enemyProjectiles: EnemyProjectile[] },
+  p: EnemyProjectile
+): void {
+  if (sim.enemyProjectiles.length >= MAX_ENEMY_PROJECTILES) {
+    const evictIdx = sim.enemyProjectiles.findIndex(
+      (ep) => ep.delayedLockMs === undefined || ep.lockedFired
+    );
+    if (evictIdx === -1) return;
+    sim.enemyProjectiles.splice(evictIdx, 1);
+  }
+  sim.enemyProjectiles.push(p);
+}
+
+function pushPlayerProjectile(
+  sim: { projectiles: SimPlayerProjectile[] },
+  p: SimPlayerProjectile
+): void {
+  if (sim.projectiles.length >= MAX_PLAYER_PROJECTILES) {
+    sim.projectiles.shift();
+  }
+  sim.projectiles.push(p);
+}
+
+function pushAfterimage(
+  sim: { afterimages: Afterimage[] },
+  af: Afterimage
+): void {
+  if (sim.afterimages.length >= MAX_AFTERIMAGES) {
+    sim.afterimages.shift();
+  }
+  sim.afterimages.push(af);
 }
 
 function createInitialSim() {
@@ -2734,6 +2799,15 @@ export function HollowDungeonGame({
       ownedRelicsRef.current = [];
       phoenixUsedRef.current = false;
       parkourRewardClaimedFloorCodeRef.current = null;
+      runVictoryClearedRef.current = false;
+      runBonusesRef.current = { ...DEFAULT_RUN_BONUSES };
+      setHallOfGodsOpen(false);
+      setShowCodex(false);
+      setShowAdminModal(false);
+      setShowKeybinds(false);
+      setEditingTouchLayout(false);
+      setMapExpanded(false);
+      setInspectedWeaponIdx(null);
       if (bannerTimerRef.current !== null) {
         window.clearTimeout(bannerTimerRef.current);
         bannerTimerRef.current = null;
@@ -2768,6 +2842,10 @@ export function HollowDungeonGame({
       if (selectedClassRef.current !== null) {
         // Abort the live run cleanly WITHOUT persisting cross-slot state
         clearAllInputsRef.current();
+        resetTransientFloorAndRunState(simRef.current);
+        simRef.current.enemies = [];
+        simRef.current.bossHazards = [];
+        simRef.current.enemyProjectiles = [];
         dungeonBgmEngine.stop(0.25);
         setTrainingMode(false);
         trainingModeRef.current = false;
@@ -3286,6 +3364,7 @@ export function HollowDungeonGame({
     };
     const handleEsc = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || hasFreshExternalDialog()) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === 'Escape') {
         if (e.repeat || document.fullscreenElement) return;
         e.preventDefault();
@@ -4757,7 +4836,7 @@ export function HollowDungeonGame({
     };
   };
 
-  const resetTransientFloorAndRunState = (sim: typeof simRef.current) => {
+  const resetTransientFloorAndRunState = (sim: typeof simRef.current): void => {
     if (victoryCertTimerRef.current !== null) {
       window.clearTimeout(victoryCertTimerRef.current);
       victoryCertTimerRef.current = null;
@@ -5617,7 +5696,7 @@ export function HollowDungeonGame({
       setSavedFloorCode(null);
       setRelicDraftChoices(null);
       relicDraftRef.current = null;
-      phoenixUsedRef.current = Boolean(persisted.phoenixUsed);
+      phoenixUsedRef.current = hasOwnTrue(persisted, 'phoenixUsed');
       parkourRewardClaimedFloorCodeRef.current =
         typeof persisted.parkourRewardClaimedFloorCode === 'string' &&
         persisted.parkourRewardClaimedFloorCode.trim().length > 0
@@ -5684,22 +5763,22 @@ export function HollowDungeonGame({
         : { ...DEFAULT_RUN_BONUSES };
       runBonusesRef.current = restoredBonuses;
       const hpUpper = restoredBindRules.maxHpCap ?? DEFAULT_MAX_HP_CAP;
-      const safeMaxHp = Math.max(1, Math.min(hpUpper, Math.round(persisted.maxHp || 6)));
-      const safeHp = Math.max(1, Math.min(safeMaxHp, Math.round(persisted.hp || safeMaxHp)));
+      const safeMaxHp = Math.round(clampFinite(persisted.maxHp, 1, hpUpper, Math.min(hpUpper, 6)));
+      const safeHp = Math.round(clampFinite(persisted.hp, 1, safeMaxHp, safeMaxHp));
       sim.maxHp = safeMaxHp;
       sim.hp = safeHp;
       sim.shieldCharges = restoredBindRules.isRadiant
         ? 0
-        : Math.max(0, Math.min(6, Math.round(Number(persisted.shieldCharges) || 0)));
-      sim.soul = Math.max(0, Math.min(restoredBindRules.maxSoulCap, Number(persisted.soul) || 0));
+        : Math.round(clampFinite(persisted.shieldCharges, 0, 6, 0));
+      sim.soul = clampFinite(persisted.soul, 0, restoredBindRules.maxSoulCap, 0);
       sim.gold = Math.round(clampFinite(persisted.gold, 0, 999999, 0));
-      sim.maxSummonSlots = Math.max(2, Math.min(MAX_SUMMON_SLOTS, persisted.maxSummonSlots || 2));
-      sim.minionTrackRange = Math.max(210, persisted.minionTrackRange || 210);
+      sim.maxSummonSlots = Math.round(clampFinite(persisted.maxSummonSlots, 2, MAX_SUMMON_SLOTS, 2));
+      sim.minionTrackRange = Math.round(clampFinite(persisted.minionTrackRange, 210, 2000, 210));
       sim.whipSpeedBuffMs = 0;
       sim.whipCritBonusMs = 0;
       sim.whipCritBonus = 0;
-      sim.critChance = Math.max(0.05, Math.min(0.85, Number(persisted.critChance) || 0.08));
-      sim.totalChestsOpened = Math.max(0, persisted.totalChestsOpened || 0);
+      sim.critChance = clampFinite(persisted.critChance, 0.05, 0.85, 0.08);
+      sim.totalChestsOpened = Math.round(clampFinite(persisted.totalChestsOpened, 0, 999999, 0));
       sim.runElapsedMs = Math.max(0, Number(persisted.runElapsedMs) || 0);
       sim.enemiesDefeated = Math.max(0, Math.round(Number(persisted.enemiesDefeated) || 0));
       sim.maxCombo = Math.max(0, Math.round(Number(persisted.maxCombo) || 0));
@@ -5784,13 +5863,14 @@ export function HollowDungeonGame({
           if (!entry || typeof entry !== 'object' || !isValidChestObj(entry.chest)) continue;
           sim.clearChestsByRoom[rid] = {
             chest: { ...entry.chest },
-            isElite: Boolean(entry.isElite),
-            opened: Boolean(entry.opened),
+            isElite: hasOwnTrue(entry, 'isElite'),
+            opened: hasOwnTrue(entry, 'opened'),
             secondChest: isValidChestObj(entry.secondChest)
               ? { ...entry.secondChest }
               : undefined,
-            secondOpened:
-              entry.secondOpened !== undefined ? Boolean(entry.secondOpened) : undefined,
+            secondOpened: Object.prototype.hasOwnProperty.call(entry, 'secondOpened')
+              ? hasOwnTrue(entry, 'secondOpened')
+              : undefined,
           };
         }
       }
@@ -5804,7 +5884,7 @@ export function HollowDungeonGame({
           if (validIds.length > 0) {
             sim.pedestalOffersByRoom[rid] = {
               weaponIds: validIds,
-              claimed: Boolean(entry.claimed),
+              claimed: hasOwnTrue(entry, 'claimed'),
             };
           }
         }
@@ -5824,7 +5904,7 @@ export function HollowDungeonGame({
       sim.checkpointRoom = ckRoom;
       sim.checkpointX = ckPt.x;
       sim.checkpointY = ckPt.y;
-      sim.hiredMercenary = persisted.hasHiredMercenary
+      sim.hiredMercenary = hasOwnTrue(persisted, 'hasHiredMercenary')
         ? {
             x: spawnPt.x - 28,
             y: spawnPt.y,
@@ -7779,6 +7859,7 @@ export function HollowDungeonGame({
         return;
       }
       if (trainingPickerOpenRef.current) {
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
         if (e.key === 'Escape') {
           if (document.fullscreenElement) return;
           if (e.repeat) {
@@ -7803,6 +7884,7 @@ export function HollowDungeonGame({
         return;
       }
       if (popupRef.current !== null) {
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
         const pk = e.key.toLowerCase();
         if (pk === 'enter' || pk === ' ' || pk === 'escape') {
           if (pk === 'escape' && document.fullscreenElement) return;
@@ -8950,7 +9032,7 @@ export function HollowDungeonGame({
           triggerBiomeEnemyDeathSkill(
             en,
             deadSpec,
-            (proj) => sim.enemyProjectiles.push(proj),
+            (proj) => pushEnemyProjectile(sim, proj),
             (rx, ry, rr, rc, rl) => spawnRing(rx, ry, rr, rc, rl),
             endlessTowerRef.current.active
               ? Math.min(15, endlessTowerRef.current.floor)
@@ -9044,7 +9126,10 @@ export function HollowDungeonGame({
         if (hallOfGodsRef.current.active) {
           const bRules = getBindingRules();
           const honeyReward = Math.round(50 * bRules.honeyMult);
-          const credit = tryAddTownHoneyCoins(honeyReward, { skipArcadeMultiplier: true });
+          const credit =
+            hogResult.saved && honeyReward > 0
+              ? tryAddTownHoneyCoins(honeyReward, { skipArcadeMultiplier: true })
+              : { ok: false as const, appliedDelta: 0 };
           const sec = (hogElapsed / 1000).toFixed(1);
           const medalLabel =
             hogResult.newlyUnlockedTier === 'radiant'
@@ -9054,9 +9139,11 @@ export function HollowDungeonGame({
                 : hogResult.newlyUnlockedTier === 'attuned'
                   ? '雕像已点亮（普通勋章）！'
                   : '首领讨伐成功！';
-          const honeyDesc = credit.ok
-            ? `获得 +${credit.appliedDelta} 蜜罐币！`
-            : '蜜罐币写入失败（浏览器存储受限）！';
+          const honeyDesc = !hogResult.saved
+            ? '殿堂记录写入失败，暂未发放蜜罐币（浏览器存储受限）！'
+            : credit.ok
+              ? `获得 +${credit.appliedDelta} 蜜罐币！`
+              : '蜜罐币写入失败（浏览器存储受限）！';
           clearAllInputsRef.current();
           const nextPopup: NonNullable<typeof popupRef.current> = {
             icon: hogResult.record.radiant ? 'crown' : 'hall',
@@ -9073,7 +9160,11 @@ export function HollowDungeonGame({
           setPopup(nextPopup);
           showLootBanner(
             `${en.biomeBoss?.name ?? en.displayName} 已击败 (${sec}s)`,
-            credit.ok ? `${medalLabel}` : `${medalLabel}（钱包存档写入失败，蜜罐币未入账）`
+            !hogResult.saved
+              ? `${medalLabel}（殿堂记录写入失败，蜜罐币未入账）`
+              : credit.ok
+                ? `${medalLabel}`
+                : `${medalLabel}（钱包存档写入失败，蜜罐币未入账）`
           );
           return;
         }
@@ -9081,10 +9172,23 @@ export function HollowDungeonGame({
         if (bossRushRef.current.active) {
           const bRules = getBindingRules();
           const curRound = bossRushRef.current.round;
+          const isFinalRound = curRound >= BOSS_RUSH_TOTAL_ROUNDS;
+          let clearsPersisted = true;
+          if (isFinalRound) {
+            try {
+              const prevClears = loadBossRushClears();
+              localStorage.setItem(BOSS_RUSH_CLEARS_KEY, String(prevClears + 1));
+            } catch {
+              clearsPersisted = false;
+            }
+          }
           const roundHoneyTable = [20, 30, 45, 65, 100];
           const baseHoney = roundHoneyTable[Math.max(0, Math.min(roundHoneyTable.length - 1, curRound - 1))] ?? 45;
           const honeyReward = Math.round(baseHoney * bRules.honeyMult);
-          const credit = tryAddTownHoneyCoins(honeyReward, { skipArcadeMultiplier: true });
+          const credit =
+            clearsPersisted && honeyReward > 0
+              ? tryAddTownHoneyCoins(honeyReward, { skipArcadeMultiplier: true })
+              : { ok: false as const, appliedDelta: 0 };
           const appliedHoney = credit.ok ? credit.appliedDelta : 0;
           if (credit.ok) {
             spawnText(
@@ -9133,12 +9237,6 @@ export function HollowDungeonGame({
           } else {
             triggerBossDefeatSpectacle(en.biomeBoss?.name ?? en.displayName, en.x, en.y);
             onBossDefeatedRef.current();
-            try {
-              const prevClears = loadBossRushClears();
-              localStorage.setItem(BOSS_RUSH_CLEARS_KEY, String(prevClears + 1));
-            } catch {
-              // ignore storage failures
-            }
             bossRushClearedRef.current = true;
             clearAllInputsRef.current();
             setBossRushInfo((prev) => ({
@@ -9575,7 +9673,7 @@ export function HollowDungeonGame({
               ? sim.aimAngle
               : Math.atan2(-pr.vy, -pr.vx);
             const reflSpd = 9.4;
-            sim.projectiles.push({
+            pushPlayerProjectile(sim, {
               kind: 'baseball',
               x: pr.x,
               y: pr.y,
@@ -10629,7 +10727,7 @@ export function HollowDungeonGame({
         sim.vy = 0;
         sim.vx = dashDir * 9.4;
         // Emit 1st of 3 crisp fading pixel silhouette dash ghosts immediately at origin
-        sim.afterimages.push({
+        pushAfterimage(sim, {
           x: Math.round(dashOriginX),
           y: Math.round(sim.py),
           color: curWeapon.colorOuter,
@@ -10643,32 +10741,30 @@ export function HollowDungeonGame({
         });
         if (isDashCancelingAttack) {
           // Crisp extra afterimage burst on Dash-Cancel out of attack recovery!
-          sim.afterimages.push(
-            {
-              x: Math.round(dashOriginX - dashDir * 7),
-              y: Math.round(sim.py),
-              color: '#38bdf8',
-              coreColor: '#ffffff',
-              facing: dashDir,
-              scaleX: 1.3,
-              scaleY: 0.76,
-              nowSnap: now,
-              life: 235,
-              maxLife: 235,
-            },
-            {
-              x: Math.round(dashOriginX - dashDir * 14),
-              y: Math.round(sim.py),
-              color: '#7dd3fc',
-              coreColor: '#e0f2fe',
-              facing: dashDir,
-              scaleX: 1.18,
-              scaleY: 0.84,
-              nowSnap: now,
-              life: 195,
-              maxLife: 235,
-            }
-          );
+          pushAfterimage(sim, {
+            x: Math.round(dashOriginX - dashDir * 7),
+            y: Math.round(sim.py),
+            color: '#38bdf8',
+            coreColor: '#ffffff',
+            facing: dashDir,
+            scaleX: 1.3,
+            scaleY: 0.76,
+            nowSnap: now,
+            life: 235,
+            maxLife: 235,
+          });
+          pushAfterimage(sim, {
+            x: Math.round(dashOriginX - dashDir * 14),
+            y: Math.round(sim.py),
+            color: '#7dd3fc',
+            coreColor: '#e0f2fe',
+            facing: dashDir,
+            scaleX: 1.18,
+            scaleY: 0.84,
+            nowSnap: now,
+            life: 195,
+            maxLife: 235,
+          });
           spawnParticles(dashOriginX, dashOriginY, '#e0f2fe', 6, 3.2, 0, 'spark', '#38bdf8');
         }
         sim.dashGhostsLeft = 2;
@@ -10756,7 +10852,7 @@ export function HollowDungeonGame({
       } else if (sim.dashGhostsLeft > 0 && sim.dashTrailCdMs <= 0) {
         sim.dashTrailCdMs = 52;
         sim.dashGhostsLeft -= 1;
-        sim.afterimages.push({
+        pushAfterimage(sim, {
           x: Math.round(sim.px),
           y: Math.round(sim.py),
           color: curWeapon.colorOuter,
@@ -11336,7 +11432,7 @@ export function HollowDungeonGame({
           if (hasParrySurge) {
             sim.parrySurgeMs = 0;
             // Clean parry ring & SFX — keep player clear!
-            sim.projectiles.push({
+            pushPlayerProjectile(sim, {
               kind: 'crescentSlash',
               x: sim.px + Math.cos(aimAng) * 16,
               y: sim.py - 18 + Math.sin(aimAng) * 16,
@@ -11389,7 +11485,7 @@ export function HollowDungeonGame({
             sim.vx = dCos * 10.6;
             if (!sim.grounded) sim.vy = Math.min(0, dSin * 3.5);
             for (let ai = 0; ai < 3; ai++) {
-              sim.afterimages.push({
+              pushAfterimage(sim, {
                 x: sim.px - dCos * ai * 14,
                 y: sim.py - dSin * ai * 6,
                 color: colorOuter,
@@ -11535,7 +11631,7 @@ export function HollowDungeonGame({
             triggerPlayerSquash(0.74, 1.32, 185);
             // SpriteTrail upward silhouette burst on Rising Dragon Uppercut!
             for (let ui = 0; ui < 3; ui++) {
-              sim.afterimages.push({
+              pushAfterimage(sim, {
                 x: sim.px,
                 y: sim.py + ui * 9,
                 color: colorOuter,
@@ -11650,26 +11746,24 @@ export function HollowDungeonGame({
               sim.swingDir = 1;
               applySafeFinisherMicroLunge(sim.facing, 6.2);
               if (!sim.grounded) sim.vy = Math.min(sim.vy, Math.sin(slashAngle) * 2.4);
-              sim.afterimages.push(
-                { x: sim.px, y: sim.py, color: colorOuter, coreColor: colorCore, facing: sim.facing, nowSnap: now, life: 165, maxLife: 165 },
-                {
-                  x: sim.px - Math.cos(slashAngle) * 10,
-                  y: sim.py - Math.sin(slashAngle) * 6,
-                  color: colorCore,
-                  coreColor: '#ffffff',
-                  facing: sim.facing,
-                  nowSnap: now,
-                  life: 135,
-                  maxLife: 165,
-                }
-              );
+              pushAfterimage(sim, { x: sim.px, y: sim.py, color: colorOuter, coreColor: colorCore, facing: sim.facing, nowSnap: now, life: 165, maxLife: 165 });
+              pushAfterimage(sim, {
+                x: sim.px - Math.cos(slashAngle) * 10,
+                y: sim.py - Math.sin(slashAngle) * 6,
+                color: colorCore,
+                coreColor: '#ffffff',
+                facing: sim.facing,
+                nowSnap: now,
+                life: 135,
+                maxLife: 165,
+              });
             } else {
               // Fan Hit 3: Five-Petal Lotus Bloom fires 2 fluttering bonus wind petals!
               sim.swingDir = 1;
               applySafeFinisherMicroLunge(sim.facing, 4.4);
               for (const off of [-0.28, 0.28]) {
                 const pa = slashAngle + off;
-                sim.projectiles.push({
+                pushPlayerProjectile(sim, {
                   kind: 'sakuraPetal',
                   x: sim.px + Math.cos(pa) * 16,
                   y: sim.py - 18 + Math.sin(pa) * 16,
@@ -11693,7 +11787,7 @@ export function HollowDungeonGame({
             }
           } else if (style === 'spear' && comboStep === 2) {
             applySafeFinisherMicroLunge(sim.facing, 5.8);
-            sim.afterimages.push({ x: sim.px, y: sim.py, color: colorOuter, coreColor: colorCore, facing: sim.facing, nowSnap: now, life: 165, maxLife: 165 });
+            pushAfterimage(sim, { x: sim.px, y: sim.py, color: colorOuter, coreColor: colorCore, facing: sim.facing, nowSnap: now, life: 165, maxLife: 165 });
           } else if (isFinisher) {
             // Safe clamped horizontal Micro-Lunge impulse on 3rd-hit Finisher for katana/hammer/axe/scythe/dagger/greatsword!
             applySafeFinisherMicroLunge(sim.facing, 4.6);
@@ -11999,7 +12093,7 @@ export function HollowDungeonGame({
           const hasYoyoParrySurge = sim.parrySurgeMs > 0;
           if (hasYoyoParrySurge) {
             sim.parrySurgeMs = 0;
-            sim.projectiles.push({
+            pushPlayerProjectile(sim, {
               kind: 'crescentSlash',
               x: sim.px + Math.cos(aimAng) * 16,
               y: sim.py - 18 + Math.sin(aimAng) * 16,
@@ -12205,7 +12299,7 @@ export function HollowDungeonGame({
           performMeleeSlash(effDmg, curWeapon.colorOuter, curWeapon.colorCore, curWeapon.rainbow);
           if (curWeapon.projectileKind) {
             const sp = toFrameSpeed(curWeapon.projectileSpeed, 10.5);
-            sim.projectiles.push({
+            pushPlayerProjectile(sim, {
               kind: curWeapon.projectileKind,
               weaponId: curWeapon.id,
               x: barrelX,
@@ -12254,7 +12348,7 @@ export function HollowDungeonGame({
             }
             const slamSp = toFrameSpeed(curWeapon.projectileSpeed, 6.8);
             for (const sdir of [-1, 1]) {
-              sim.projectiles.push({
+              pushPlayerProjectile(sim, {
                 kind: 'flameWave',
                 x: sim.px + sdir * 16,
                 y: sim.py - 14,
@@ -12284,7 +12378,7 @@ export function HollowDungeonGame({
           const spread = curWeapon.spreadAngle ?? 0.14;
           for (let i = 0; i < count; i++) {
             const ang = aimAng + (i - (count - 1) / 2) * spread;
-            sim.projectiles.push({
+            pushPlayerProjectile(sim, {
               kind: curWeapon.projectileKind ?? 'terraBeam',
               x: barrelX,
               y: barrelY,
@@ -12409,7 +12503,7 @@ export function HollowDungeonGame({
           const shotDmg = Math.round(effDmg * bowDmgMult * 10) / 10;
           for (let i = 0; i < count; i++) {
             const ang = aimAng + (i - (count - 1) / 2) * spread;
-            sim.projectiles.push({
+            pushPlayerProjectile(sim, {
               kind:
                 curWeapon.projectileKind ??
                 (beh === 'rangedRail'
@@ -12472,7 +12566,7 @@ export function HollowDungeonGame({
           const spreadDmg = Math.round(effDmg * bowDmgMult * 10) / 10;
           for (let i = 0; i < count; i++) {
             const ang = aimAng + (i - (count - 1) / 2) * spread + (Math.random() - 0.5) * 0.05;
-            sim.projectiles.push({
+            pushPlayerProjectile(sim, {
               kind: curWeapon.projectileKind ?? 'pellet',
               x: barrelX,
               y: barrelY,
@@ -12512,7 +12606,7 @@ export function HollowDungeonGame({
             const perpOff = (i - (count - 1) / 2) * 6;
             const mx = barrelX + -aimSin * perpOff;
             const my = barrelY + aimCos * perpOff;
-            sim.projectiles.push({
+            pushPlayerProjectile(sim, {
               kind: curWeapon.projectileKind ?? 'gatling',
               x: mx,
               y: my,
@@ -12659,7 +12753,7 @@ export function HollowDungeonGame({
           const baseLife = beh === 'mageBounce' ? 1850 : 1200;
           for (let i = 0; i < count; i++) {
             const ang = aimAng + (i - (count - 1) / 2) * spread;
-            sim.projectiles.push({
+            pushPlayerProjectile(sim, {
               kind:
                 curWeapon.projectileKind ??
                 (beh === 'mageBounce'
@@ -13379,7 +13473,7 @@ export function HollowDungeonGame({
             sfx: false,
           });
           spawnRing(sim.px + aimCos * 14, sim.py - 18 + aimSin * 14, 32, '#ffffff', 220);
-          sim.projectiles.push({
+          pushPlayerProjectile(sim, {
             kind: 'soulBlast',
             x: sim.px + aimCos * 20,
             y: sim.py - 18 + aimSin * 20,
@@ -13965,7 +14059,7 @@ export function HollowDungeonGame({
       }
       if (sim.diveSlamActive && sim.dashTrailCdMs <= 0) {
         sim.dashTrailCdMs = 26;
-        sim.afterimages.push({
+        pushAfterimage(sim, {
           x: sim.px,
           y: sim.py,
           color: sim.diveSlamColor,
@@ -14199,7 +14293,7 @@ export function HollowDungeonGame({
 
         // Twin low-altitude short-range ground shockwaves rushing left & right!
         for (const sdir of [-1, 1]) {
-          sim.projectiles.push({
+          pushPlayerProjectile(sim, {
             kind: 'flameWave',
             x: sim.px + sdir * 20,
             y: sim.py - 12,
@@ -14563,7 +14657,7 @@ export function HollowDungeonGame({
             m.attackCdMs = Math.round(720 * minionCdMult);
             const ang = Math.atan2(target.y - target.h / 2 - m.y, target.x - m.x);
             const tagBonus = (target.whipTagMs ?? 0) > 0 ? target.whipTagBonus ?? 0 : 0;
-            sim.projectiles.push({
+            pushPlayerProjectile(sim, {
               kind: 'foxEmber',
               x: m.x,
               y: m.y,
@@ -15897,7 +15991,7 @@ export function HollowDungeonGame({
               sfx: false,
             });
           }
-          if (Math.random() < 1 - Math.pow(1 - 0.28, step)) {
+          if (sim.particles.length < 240 && Math.random() < 1 - Math.pow(1 - 0.28, step)) {
             sim.particles.push({
               x: en.x + (Math.random() - 0.5) * en.w,
               y: en.y - Math.random() * en.h,
@@ -15983,7 +16077,7 @@ export function HollowDungeonGame({
             }
             sim.enemies.push(escEnemy);
           },
-          spawnProjectile: (p) => sim.enemyProjectiles.push(p),
+          spawnProjectile: (p) => pushEnemyProjectile(sim, p),
           spawnRing: (x, y, r, color, life) => {
             spawnRing(x, y, r, color, life ?? 260);
             if (en.kind === 'boss' && r >= 48) {
@@ -16011,7 +16105,7 @@ export function HollowDungeonGame({
             }
           },
           spawnAfterimage: (x, y, color) =>
-            sim.afterimages.push({ x, y, color, life: 150, maxLife: 150 }),
+            pushAfterimage(sim, { x, y, color, life: 150, maxLife: 150 }),
           addCameraShake: (power, ms) => addShake(sim.cam, power, ms),
           playDash: () => soundEngine.playDash(),
           playSlash: () => soundEngine.playSlash(),
@@ -16301,7 +16395,7 @@ export function HollowDungeonGame({
           }
           if (sim.dashTrailCdMs <= 0) {
             sim.dashTrailCdMs = 24;
-            sim.afterimages.push({ x: sim.px, y: sim.py, color: hk.colorOuter, coreColor: hk.colorCore, facing: sim.facing, nowSnap: now, life: 155, maxLife: 155 });
+            pushAfterimage(sim, { x: sim.px, y: sim.py, color: hk.colorOuter, coreColor: hk.colorCore, facing: sim.facing, nowSnap: now, life: 155, maxLife: 155 });
           }
           const wallHookDone = !targetEn && (pd < 42 || sim.grappleStallMs >= 45);
           if (pd < 34 || wallHookDone || hk.lifeMs <= 0) {
@@ -16356,19 +16450,23 @@ export function HollowDungeonGame({
           const rb = getRelicBonuses(bRules.noRelics ? [] : ownedRelicsRef.current);
           const bonusHoney = (curAffixId === 'golden' ? 12 : 0) + (rb.hasHoneyBonus ? 8 : 0);
           const totalHoney = Math.round((baseHoney + bonusHoney) * bRules.honeyMult);
-          const credit = tryAddTownHoneyCoins(totalHoney, { skipArcadeMultiplier: true });
+          const prevBest = loadEndlessBestFloor();
+          const bestSave = saveEndlessBestFloor(curFloor);
+          const newBest = bestSave.best;
+          const isNewRecord = bestSave.persisted && curFloor > prevBest;
+          endlessTowerRef.current = { ...endlessTowerRef.current, bestFloor: newBest };
+          setEndlessTowerInfo((prev) => ({ ...prev, bestFloor: newBest }));
+
+          const credit =
+            bestSave.persisted && totalHoney > 0
+              ? tryAddTownHoneyCoins(totalHoney, { skipArcadeMultiplier: true })
+              : { ok: false as const, appliedDelta: 0 };
           const appliedHoney = credit.ok ? credit.appliedDelta : 0;
           const appliedBonusHoney =
             credit.ok && appliedHoney > 0
               ? Math.min(appliedHoney, Math.round(bonusHoney * bRules.honeyMult))
               : 0;
           endlessTotalHoneyRef.current += appliedHoney;
-
-          const prevBest = loadEndlessBestFloor();
-          const newBest = saveEndlessBestFloor(curFloor);
-          const isNewRecord = curFloor > prevBest;
-          endlessTowerRef.current = { ...endlessTowerRef.current, bestFloor: newBest };
-          setEndlessTowerInfo((prev) => ({ ...prev, bestFloor: newBest }));
 
           // Heal +2 HP (+1 extra with honey_pouch) & refill soul (unless blocked by bindings)!
           const endlessHealAmt = 2 + (rb.hasHoneyBonus ? 1 : 0);
@@ -16752,7 +16850,9 @@ export function HollowDungeonGame({
         return;
       }
       if (newlySplitEnemyProjs.length > 0 && sim.enemyProjectiles.length < 85) {
-        sim.enemyProjectiles.push(...newlySplitEnemyProjs);
+        for (const np of newlySplitEnemyProjs) {
+          pushEnemyProjectile(sim, np);
+        }
       }
       sim.enemyProjectiles = sim.enemyProjectiles.filter(
         (p) => p.life > 0 && p.x > 0 && p.x < room.width && p.y > -64 && p.y < room.height
@@ -17418,8 +17518,9 @@ export function HollowDungeonGame({
 
     const renderFrame = (now: number) => {
       const canvas = canvasRef.current;
-      if (!canvas) return;
-      const ctx = canvas.getContext('2d')!;
+      if (!canvas || canvas.width <= 0 || canvas.height <= 0) return;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
       // Render at native 2× HD (1600×900) so all Chinese canvas text, damage numbers & HD-256 sprites stay razor-sharp!
       ctx.setTransform(2, 0, 0, 2, 0, 0);
       ctx.imageSmoothingEnabled = false;
@@ -17451,7 +17552,9 @@ export function HollowDungeonGame({
       ctx.fillRect(0, 0, VIEW_W, VIEW_H);
       ctx.restore();
 
+      const rcEntry = sim.clearChestsByRoom[room.id];
       ctx.save();
+      try {
       ctx.translate(-camX, -camY);
 
       // Subtle tiled 24-biome recessed dungeon brick wall texture behind props & platforms (skipped when HD dark-value parallax panorama is active!)
@@ -17680,7 +17783,6 @@ export function HollowDungeonGame({
           : `[${interactKey}] ${chest.label}`;
         drawTreasureChest(ctx, chest, opened, near, chestLabel, now);
       }
-      const rcEntry = sim.clearChestsByRoom[room.id];
       if (rcEntry) {
         const near1 = Math.hypot(sim.px - rcEntry.chest.x, sim.py - rcEntry.chest.y) < 56;
         const near2 =
@@ -18078,19 +18180,22 @@ export function HollowDungeonGame({
           if (!drewNb3Sit) {
             // Fallback for custom imageSprite / loading: clipped torso + seated thighs
             ctx.save();
-            ctx.beginPath();
-            ctx.rect(sitX - 24, seatTopY - 48, 48, 46);
-            ctx.clip();
-            drawWorldCharacter(
-              ctx,
-              sitX,
-              seatTopY + 12 + breathY,
-              charRef.current,
-              'right',
-              false,
-              now
-            );
-            ctx.restore();
+            try {
+              ctx.beginPath();
+              ctx.rect(sitX - 24, seatTopY - 48, 48, 46);
+              ctx.clip();
+              drawWorldCharacter(
+                ctx,
+                sitX,
+                seatTopY + 12 + breathY,
+                charRef.current,
+                'right',
+                false,
+                now
+              );
+            } finally {
+              ctx.restore();
+            }
 
             const swingFoot = Math.sin(now * 0.0028) * 1.1;
             rect(ctx, sitX - 4, seatTopY - 3, 10, 4, '#0f172a');
@@ -18114,21 +18219,32 @@ export function HollowDungeonGame({
             Math.abs(sim.playerScaleX - 1) > 0.008 || Math.abs(sim.playerScaleY - 1) > 0.008;
           if (hasSquash) {
             ctx.save();
-            ctx.translate(Math.round(sim.px), Math.round(sim.py));
-            ctx.scale(sim.playerScaleX, sim.playerScaleY);
-            ctx.translate(-Math.round(sim.px), -Math.round(sim.py));
-          }
-          drawWorldCharacter(
-            ctx,
-            sim.px,
-            sim.py,
-            charRef.current,
-            sim.facing === 1 ? 'right' : 'left',
-            Math.abs(sim.vx) > 0.35 && sim.grounded,
-            now
-          );
-          if (hasSquash) {
-            ctx.restore();
+            try {
+              ctx.translate(Math.round(sim.px), Math.round(sim.py));
+              ctx.scale(sim.playerScaleX, sim.playerScaleY);
+              ctx.translate(-Math.round(sim.px), -Math.round(sim.py));
+              drawWorldCharacter(
+                ctx,
+                sim.px,
+                sim.py,
+                charRef.current,
+                sim.facing === 1 ? 'right' : 'left',
+                Math.abs(sim.vx) > 0.35 && sim.grounded,
+                now
+              );
+            } finally {
+              ctx.restore();
+            }
+          } else {
+            drawWorldCharacter(
+              ctx,
+              sim.px,
+              sim.py,
+              charRef.current,
+              sim.facing === 1 ? 'right' : 'left',
+              Math.abs(sim.vx) > 0.35 && sim.grounded,
+              now
+            );
           }
           let recoil = sim.weaponRecoilMs > 0 ? Math.min(3.5, sim.weaponRecoilMs / 25) : 0;
           let swingOffset = 0;
@@ -18321,15 +18437,17 @@ export function HollowDungeonGame({
           off.width = canvas.width;
           off.height = canvas.height;
         }
-        const offCtx = off.getContext('2d');
-        if (offCtx) {
-          offCtx.setTransform(1, 0, 0, 1, 0, 0);
-          offCtx.clearRect(0, 0, off.width, off.height);
-          offCtx.setTransform(2, 0, 0, 2, 0, 0);
-          offCtx.imageSmoothingEnabled = false;
-          offCtx.translate(-camX, -camY);
-          fxCtx = offCtx;
-          usingBossFriendlyLayer = true;
+        if (off.width > 0 && off.height > 0) {
+          const offCtx = off.getContext('2d');
+          if (offCtx) {
+            offCtx.setTransform(1, 0, 0, 1, 0, 0);
+            offCtx.clearRect(0, 0, off.width, off.height);
+            offCtx.setTransform(2, 0, 0, 2, 0, 0);
+            offCtx.imageSmoothingEnabled = false;
+            offCtx.translate(-camX, -camY);
+            fxCtx = offCtx;
+            usingBossFriendlyLayer = true;
+          }
         }
       }
 
@@ -18518,12 +18636,18 @@ export function HollowDungeonGame({
         fxCtx.fill();
         fxCtx.restore();
       }
-      if (usingBossFriendlyLayer && bossFriendlyVfxCanvasRef.current) {
-        ctx.save();
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.globalAlpha = 0.78;
-        ctx.drawImage(bossFriendlyVfxCanvasRef.current, 0, 0);
-        ctx.restore();
+      if (usingBossFriendlyLayer) {
+        const off = bossFriendlyVfxCanvasRef.current;
+        if (off && off.width > 0 && off.height > 0) {
+          ctx.save();
+          try {
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.globalAlpha = 0.78;
+            ctx.drawImage(off, 0, 0);
+          } finally {
+            ctx.restore();
+          }
+        }
       }
       for (const mf of sim.muzzleFlashes) drawMuzzleFlash(ctx, mf);
 
@@ -18958,7 +19082,9 @@ export function HollowDungeonGame({
         ctx.restore();
       }
 
-      ctx.restore();
+      } finally {
+        ctx.restore();
+      }
 
       // Atmospheric volumetric light shafts, subtle cavern vignette & 1.25x foreground motes
       drawRoomAtmosphere(ctx, room, camX, camY, now);

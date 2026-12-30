@@ -241,13 +241,15 @@ function bindAndSyncInlineAssets(noteId, content, isPublished, syncExisting = fa
       : null;
     for (const resId of referencedIds) {
       let effectivePublic = isPublicFlag;
+      let ownerNoteId = noteId;
       if (effectivePublic === 0) {
         const otherRef = findReferencingNoteForAsset(resId, noteId);
         if (otherRef && otherRef.is_published) {
           effectivePublic = 1;
+          ownerNoteId = otherRef.id;
         }
       }
-      bindStmt.run(noteId, effectivePublic, resId);
+      bindStmt.run(ownerNoteId, effectivePublic, resId);
       if (promoteStmt) {
         promoteStmt.run(noteId, resId);
       }
@@ -258,18 +260,20 @@ function bindAndSyncInlineAssets(noteId, content, isPublished, syncExisting = fa
       .prepare('SELECT id, stored_name FROM resources WHERE note_id = ? AND is_inline_asset = 1')
       .all(noteId);
 
-    const syncPublicStmt = db.prepare('UPDATE resources SET is_public = ? WHERE id = ?');
+    const syncPublicStmt = db.prepare('UPDATE resources SET note_id = ?, is_public = ? WHERE id = ?');
 
     for (const asset of existingAssets) {
       if (referencedSet.has(asset.id)) {
         let effectivePublic = isPublicFlag;
+        let ownerNoteId = noteId;
         if (effectivePublic === 0) {
           const otherRef = findReferencingNoteForAsset(asset.id, noteId);
           if (otherRef && otherRef.is_published) {
             effectivePublic = 1;
+            ownerNoteId = otherRef.id;
           }
         }
-        syncPublicStmt.run(effectivePublic, asset.id);
+        syncPublicStmt.run(ownerNoteId, effectivePublic, asset.id);
         continue;
       }
 

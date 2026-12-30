@@ -1390,7 +1390,7 @@ export function AquariumModal({
 
     const updateSize = () => {
       const isCompactLandscape =
-        typeof window !== 'undefined' && window.innerHeight <= 480 && window.innerWidth >= 640;
+        typeof window !== 'undefined' && window.innerHeight <= 480 && window.innerWidth >= 520;
       if (typeof window !== 'undefined' && window.innerWidth < 1024 && !isCompactLandscape) {
         setTankBox((prev) => (prev === null ? prev : null));
         return;
@@ -2764,6 +2764,7 @@ export function AquariumModal({
                 soundEngine.playClick();
                 onClose();
               }}
+              title="关闭水族馆"
               aria-label="关闭水族馆"
               className="px-close"
             >
@@ -2773,16 +2774,16 @@ export function AquariumModal({
         </div>
 
         {/* ==================== Viewport-Fit Main Content ==================== */}
-        <div className="flex-1 min-h-0 flex flex-col gap-2 px-3 py-2 overflow-y-auto lg:overflow-hidden [@media(max-height:480px)_and_(min-width:640px)]:grid [@media(max-height:480px)_and_(min-width:640px)]:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] [@media(max-height:480px)_and_(min-width:640px)]:grid-rows-[minmax(0,1fr)] [@media(max-height:480px)_and_(min-width:640px)]:gap-2 [@media(max-height:480px)_and_(min-width:640px)]:px-2.5 [@media(max-height:480px)_and_(min-width:640px)]:pt-1.5 [@media(max-height:480px)_and_(min-width:640px)]:pb-2.5 [@media(max-height:480px)_and_(min-width:640px)]:overflow-hidden [[data-px-fullscreen=true]_&]:lg:gap-3 [[data-px-fullscreen=true]_&]:lg:px-4 [[data-px-fullscreen=true]_&]:lg:py-3">
+        <div className="flex-1 min-h-0 flex flex-col gap-2 px-3 py-2 overflow-y-auto lg:overflow-hidden [@media(max-height:480px)_and_(min-width:520px)]:grid [@media(max-height:480px)_and_(min-width:520px)]:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] [@media(max-height:480px)_and_(min-width:520px)]:grid-rows-[minmax(0,1fr)] [@media(max-height:480px)_and_(min-width:520px)]:gap-2 [@media(max-height:480px)_and_(min-width:520px)]:px-2.5 [@media(max-height:480px)_and_(min-width:520px)]:pt-1.5 [@media(max-height:480px)_and_(min-width:520px)]:pb-2.5 [@media(max-height:480px)_and_(min-width:520px)]:overflow-hidden [[data-px-fullscreen=true]_&]:lg:gap-3 [[data-px-fullscreen=true]_&]:lg:px-4 [[data-px-fullscreen=true]_&]:lg:py-3">
           {/* Top Row: Live Pixel Tank (left, scales cleanly) + Controls & Fish Inspector (right) */}
-          <div className="flex shrink-0 flex-col lg:shrink lg:flex-row lg:flex-1 lg:min-h-0 lg:overflow-hidden [@media(max-height:480px)_and_(min-width:640px)]:flex-col [@media(max-height:480px)_and_(min-width:640px)]:min-h-0 [@media(max-height:480px)_and_(min-width:640px)]:shrink [@media(max-height:480px)_and_(min-width:640px)]:overflow-hidden [@media(max-height:480px)_and_(min-width:640px)]:gap-1.5 gap-2.5 items-stretch [[data-px-fullscreen=true]_&]:lg:gap-3.5">
+          <div className="flex shrink-0 flex-col lg:shrink lg:flex-row lg:flex-1 lg:min-h-0 lg:overflow-hidden [@media(max-height:480px)_and_(min-width:520px)]:flex-col [@media(max-height:480px)_and_(min-width:520px)]:min-h-0 [@media(max-height:480px)_and_(min-width:520px)]:shrink [@media(max-height:480px)_and_(min-width:520px)]:overflow-hidden [@media(max-height:480px)_and_(min-width:520px)]:gap-1.5 gap-2.5 items-stretch [[data-px-fullscreen=true]_&]:lg:gap-3.5">
             {/* (1) Live 720x380 Pixel Aquarium Tank */}
             <div
               ref={stageRef}
-              className="relative flex w-full shrink-0 flex-col items-center justify-center lg:min-h-0 lg:flex-1 lg:shrink lg:flex-row lg:items-start lg:overflow-hidden [@media(max-height:480px)_and_(min-width:640px)]:flex-1 [@media(max-height:480px)_and_(min-width:640px)]:min-h-0 [@media(max-height:480px)_and_(min-width:640px)]:shrink [@media(max-height:480px)_and_(min-width:640px)]:overflow-hidden [[data-px-fullscreen=true]_&]:lg:items-center"
+              className="relative flex w-full shrink-0 flex-col items-center justify-center lg:min-h-0 lg:flex-1 lg:shrink lg:flex-row lg:items-start lg:overflow-hidden [@media(max-height:480px)_and_(min-width:520px)]:flex-1 [@media(max-height:480px)_and_(min-width:520px)]:min-h-0 [@media(max-height:480px)_and_(min-width:520px)]:shrink [@media(max-height:480px)_and_(min-width:520px)]:overflow-hidden [[data-px-fullscreen=true]_&]:lg:items-center"
             >
               <div
-                className="relative w-full lg:w-auto [@media(max-height:480px)_and_(min-width:640px)]:w-auto"
+                className="relative w-full lg:w-auto [@media(max-height:480px)_and_(min-width:520px)]:w-auto"
                 style={
                   tankBox
                     ? {
@@ -2852,6 +2853,7 @@ export function AquariumModal({
                             soundEngine.playClick();
                             setInspectorVisible(false);
                           }}
+                          title="收起游鱼观察卡"
                           aria-label="收起游鱼观察卡"
                           className="px-close !h-5 !w-5"
                         >
@@ -2935,8 +2937,8 @@ export function AquariumModal({
 
               {/* Empty Tank Starter Visitor Welcome Banner (in-flow below tank on <md, overlaid at tank bottom on md+) */}
               {!hasCaughtAnyFish && (
-                <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-2 border-[#0a1f30] bg-[#0d273b]/95 px-3 py-2 shadow-[inset_0_0_0_2px_#e0b153] md:absolute md:right-2.5 md:bottom-2.5 md:left-2.5 md:z-10 md:mt-0 [@media(max-height:480px)_and_(min-width:640px)]:absolute [@media(max-height:480px)_and_(min-width:640px)]:inset-x-2 [@media(max-height:480px)_and_(min-width:640px)]:bottom-2 [@media(max-height:480px)_and_(min-width:640px)]:z-10 [@media(max-height:480px)_and_(min-width:640px)]:mt-0">
-                  <div className="flex items-center gap-2 text-xs text-[#f0f9ff]">
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-2 border-[#0a1f30] bg-[#0d273b]/95 px-3 py-2 shadow-[inset_0_0_0_2px_#e0b153] md:absolute md:right-2.5 md:bottom-2.5 md:left-2.5 md:z-10 md:mt-0 [@media(max-height:480px)_and_(min-width:520px)]:absolute [@media(max-height:480px)_and_(min-width:520px)]:inset-x-2 [@media(max-height:480px)_and_(min-width:520px)]:bottom-2 [@media(max-height:480px)_and_(min-width:520px)]:z-10 [@media(max-height:480px)_and_(min-width:520px)]:mt-0 [@media(max-height:480px)_and_(min-width:520px)]:px-2 [@media(max-height:480px)_and_(min-width:520px)]:py-1 [@media(max-height:480px)_and_(min-width:520px)]:text-[10px]">
+                  <div className="flex items-center gap-2 text-xs text-[#f0f9ff] [@media(max-height:480px)_and_(min-width:520px)]:text-[10px]">
                     <PixelUiIcon name="sparkle" size={15} />
                     <span>
                       目前缸内有 <strong className="text-[#fde047]">2 条来访小孔雀鱼</strong> 陪你玩耍！去垂钓解锁更多稀有绒溪鱼吧~
@@ -2958,15 +2960,15 @@ export function AquariumModal({
           </div>
 
           {/* (2) Right Sidebar: Feeding Action Bar + Selected Fish Inspection Card */}
-          <div className="w-full lg:w-[292px] xl:w-[312px] [[data-px-fullscreen=true]_&]:lg:w-[336px] shrink-0 min-h-0 lg:overflow-y-auto flex flex-col gap-1.5 pr-0.5 [@media(max-height:480px)_and_(min-width:640px)]:w-full [@media(max-height:480px)_and_(min-width:640px)]:overflow-y-auto [@media(max-height:480px)_and_(min-width:640px)]:pr-0">
+          <div className="w-full lg:w-[292px] xl:w-[312px] [[data-px-fullscreen=true]_&]:lg:w-[336px] shrink-0 min-h-0 lg:overflow-y-auto flex flex-col gap-1.5 pr-0.5 [@media(max-height:480px)_and_(min-width:520px)]:w-full [@media(max-height:480px)_and_(min-width:520px)]:overflow-y-auto [@media(max-height:480px)_and_(min-width:520px)]:pr-0">
             {/* Feeding & Tank Controls Panel */}
-            <div className="px-card p-2 flex flex-col justify-between gap-1.5 shrink-0 [@media(max-height:480px)_and_(min-width:640px)]:grid [@media(max-height:480px)_and_(min-width:640px)]:grid-cols-2 [@media(max-height:480px)_and_(min-width:640px)]:gap-1 [@media(max-height:480px)_and_(min-width:640px)]:p-1">
+            <div className="px-card p-2 flex flex-col justify-between gap-1.5 shrink-0 [@media(max-height:480px)_and_(min-width:520px)]:grid [@media(max-height:480px)_and_(min-width:520px)]:grid-cols-2 [@media(max-height:480px)_and_(min-width:520px)]:gap-1 [@media(max-height:480px)_and_(min-width:520px)]:p-1">
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={handleSprinkleButton}
                   title="快捷键：空格键 (Space)"
-                  className="px-btn px-btn-accent flex-1 [@media(max-height:480px)_and_(min-width:640px)]:!min-h-[26px] [@media(max-height:480px)_and_(min-width:640px)]:!px-2 [@media(max-height:480px)_and_(min-width:640px)]:!py-1 [@media(max-height:480px)_and_(min-width:640px)]:!text-[11px]"
+                  className="px-btn px-btn-accent flex-1 [@media(max-height:480px)_and_(min-width:520px)]:!min-h-[26px] [@media(max-height:480px)_and_(min-width:520px)]:!px-2 [@media(max-height:480px)_and_(min-width:520px)]:!py-1 [@media(max-height:480px)_and_(min-width:520px)]:!text-[11px]"
                 >
                   <PixelUiIcon name="sparkle" size={14} />
                   <span>撒一把鱼食</span>
@@ -2979,7 +2981,7 @@ export function AquariumModal({
                     type="button"
                     onClick={handleGoFishingClick}
                     title="前往绒溪鱼塘垂钓"
-                    className="px-btn shrink-0 [@media(max-height:480px)_and_(min-width:640px)]:hidden"
+                    className="px-btn shrink-0 [@media(max-height:480px)_and_(min-width:520px)]:hidden"
                   >
                     <PixelUiIcon name="compass" size={13} />
                     <span>垂钓</span>
@@ -2993,7 +2995,7 @@ export function AquariumModal({
                 onClick={handleReleaseBubbleCurtain}
                 data-active={bubbleCurtainActive}
                 aria-pressed={bubbleCurtainActive}
-                className="px-btn w-full [@media(max-height:480px)_and_(min-width:640px)]:!min-h-[26px] [@media(max-height:480px)_and_(min-width:640px)]:!px-2 [@media(max-height:480px)_and_(min-width:640px)]:!py-1 [@media(max-height:480px)_and_(min-width:640px)]:!text-[11px]"
+                className="px-btn w-full [@media(max-height:480px)_and_(min-width:520px)]:!min-h-[26px] [@media(max-height:480px)_and_(min-width:520px)]:!px-2 [@media(max-height:480px)_and_(min-width:520px)]:!py-1 [@media(max-height:480px)_and_(min-width:520px)]:!text-[11px]"
               >
                 <PixelUiIcon name="sparkle" size={14} />
                 <span>{bubbleCurtainActive ? '星光气泡幕涌动中…' : '释放星光气泡幕'}</span>
@@ -3001,7 +3003,7 @@ export function AquariumModal({
 
               {/* Cozy Viewing Reward Progress */}
               <div
-                className="border-2 border-[#0a1f30] bg-[#0f2c42] px-2.5 py-1.5 text-[11px] !text-[#fff9e6] [@media(max-height:480px)_and_(min-width:640px)]:col-span-2 [@media(max-height:480px)_and_(min-width:640px)]:px-2 [@media(max-height:480px)_and_(min-width:640px)]:py-0.5"
+                className="border-2 border-[#0a1f30] bg-[#0f2c42] px-2.5 py-1.5 text-[11px] !text-[#fff9e6] [@media(max-height:480px)_and_(min-width:520px)]:col-span-2 [@media(max-height:480px)_and_(min-width:520px)]:px-2 [@media(max-height:480px)_and_(min-width:520px)]:py-0.5"
                 style={{ color: '#fff9e6' }}
               >
                 <div className="flex items-center justify-between gap-2">
@@ -3026,7 +3028,7 @@ export function AquariumModal({
                       : `${rewardProgressInCycle}/${PELLETS_PER_REWARD} (${dailyRewardsClaimed}/${MAX_DAILY_REWARDS})`}
                   </span>
                 </div>
-                <div className="px-bar mt-1.5 h-2 w-full [@media(max-height:480px)_and_(min-width:640px)]:mt-1">
+                <div className="px-bar mt-1.5 h-2 w-full [@media(max-height:480px)_and_(min-width:520px)]:mt-1">
                   <div
                     className="px-bar-fill bg-[#e5a938]"
                     style={{ width: `${rewardProgressPct}%` }}
@@ -3036,7 +3038,7 @@ export function AquariumModal({
             </div>
 
             {/* Compact Fish Species Collection Milestone Strip */}
-            <div className="px-card shrink-0 p-1.5 flex flex-col gap-1 [@media(max-height:480px)_and_(min-width:640px)]:hidden">
+            <div className="px-card shrink-0 p-1.5 flex flex-col gap-1 [@media(max-height:480px)_and_(min-width:520px)]:hidden">
               <div className="flex items-center justify-between gap-1.5 text-[10px] font-black text-[#102a40]">
                 <span className="inline-flex min-w-0 items-center gap-1 tabular-nums">
                   <PixelUiIcon name="trophy" size={12} />
@@ -3096,7 +3098,7 @@ export function AquariumModal({
 
             {/* Selected Fish Info Card */}
             {selectedEntry && selectedRarity && (
-              <div className="px-card shrink-0 p-2 flex flex-col justify-between gap-1.5 [@media(max-height:480px)_and_(min-width:640px)]:hidden">
+              <div className="px-card shrink-0 p-2 flex flex-col justify-between gap-1.5 [@media(max-height:480px)_and_(min-width:520px)]:hidden">
                 <div className="flex items-start gap-2">
                   <div
                     className="w-14 h-12 flex items-center justify-center border-2 border-[#0a1f30] shrink-0 shadow-[inset_0_2px_0_rgba(255,255,255,0.45)]"
@@ -3195,12 +3197,18 @@ export function AquariumModal({
           </div>
 
           {/* (3) Bottom Horizontal Species Strip + Tank Trophy Summary */}
-          <div className="w-full shrink-0 [@media(max-height:480px)_and_(min-width:640px)]:flex [@media(max-height:480px)_and_(min-width:640px)]:min-h-0 [@media(max-height:480px)_and_(min-width:640px)]:flex-col [@media(max-height:480px)_and_(min-width:640px)]:overflow-hidden">
+          <div className="w-full shrink-0 [@media(max-height:480px)_and_(min-width:520px)]:flex [@media(max-height:480px)_and_(min-width:520px)]:min-h-0 [@media(max-height:480px)_and_(min-width:520px)]:flex-col [@media(max-height:480px)_and_(min-width:520px)]:overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-1.5 mb-1 px-0.5">
               <div className="flex min-w-0 items-center gap-1.5">
                 <span className="text-[11px] font-black text-[#102a40] flex items-center gap-1 shrink-0">
                   <PixelUiIcon name="sparkle" size={13} />
                   <span>物种陈列条</span>
+                </span>
+                <span className="hidden [@media(max-height:480px)_and_(min-width:520px)]:inline-flex items-center gap-1 border-2 border-[#0a1f30] bg-[#e8f4fa] px-1.5 py-0.5 text-[10px] font-black leading-none text-[#102a40] shrink-0 tabular-nums">
+                  <PixelUiIcon name="trophy" size={10} />
+                  <span>
+                    鱼种图鉴 {milestoneStatus.caughtUniqueCount}/{milestoneStatus.totalSpeciesCount}
+                  </span>
                 </span>
                 <span
                   className={`inline-flex items-center gap-1 border-2 border-[#0a1f30] px-1.5 py-0.5 text-[10px] font-black leading-none shrink-0 ${
@@ -3245,6 +3253,7 @@ export function AquariumModal({
                         soundEngine.playClick();
                         setCodexPage((p) => (p - 1 + codexTotalPages) % codexTotalPages);
                       }}
+                      title="上一页鱼种陈列"
                       aria-label="上一页鱼种陈列"
                       className="cursor-pointer px-1.5 py-0.5 text-xs font-black leading-none hover:bg-[#cfe6f2]"
                     >
@@ -3259,6 +3268,7 @@ export function AquariumModal({
                         soundEngine.playClick();
                         setCodexPage((p) => (p + 1) % codexTotalPages);
                       }}
+                      title="下一页鱼种陈列"
                       aria-label="下一页鱼种陈列"
                       className="cursor-pointer px-1.5 py-0.5 text-xs font-black leading-none hover:bg-[#cfe6f2]"
                     >
@@ -3269,7 +3279,7 @@ export function AquariumModal({
               </div>
             </div>
 
-            <div className="grid grid-cols-4 gap-1.5 pb-0.5 pt-0.5 lg:grid-cols-8 [@media(max-height:480px)_and_(min-width:640px)]:grid-cols-4 [@media(max-height:480px)_and_(min-width:640px)]:gap-1 [@media(max-height:480px)_and_(min-width:640px)]:flex-1 [@media(max-height:480px)_and_(min-width:640px)]:min-h-0 [@media(max-height:480px)_and_(min-width:640px)]:overflow-y-auto [@media(max-height:480px)_and_(min-width:640px)]:content-start">
+            <div className="grid grid-cols-4 gap-1.5 pb-0.5 pt-0.5 lg:grid-cols-8 [@media(max-height:480px)_and_(min-width:520px)_and_(max-width:639px)]:grid-cols-3 [@media(max-height:480px)_and_(min-width:640px)]:grid-cols-4 [@media(max-height:480px)_and_(min-width:520px)]:gap-1 [@media(max-height:480px)_and_(min-width:520px)]:flex-1 [@media(max-height:480px)_and_(min-width:520px)]:min-h-0 [@media(max-height:480px)_and_(min-width:520px)]:overflow-y-auto [@media(max-height:480px)_and_(min-width:520px)]:content-start">
               {visibleCodexStrip.map((fish) => {
                 const count = meta.caughtFish[fish.id] ?? 0;
                 const owned = count > 0;

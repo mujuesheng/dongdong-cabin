@@ -631,19 +631,18 @@ export function TownTrophyHallModal({
           </div>
 
           {/* Clean Underline Category Tabs + Quiet Status Quick-Filter Bar */}
-          <div className="flex shrink-0 flex-col items-stretch gap-1 border-b border-[#dfd6c5] bg-[#f8f3e8] px-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2 sm:px-5 lg:flex-nowrap [@media(max-height:480px)]:gap-1 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)_and_(min-width:640px)]:flex-nowrap [@media(max-height:480px)_and_(min-width:640px)]:gap-1.5">
+          <div className="flex shrink-0 flex-col items-stretch gap-1 border-b border-[#dfd6c5] bg-[#f1eadc] px-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2 sm:px-5 lg:flex-nowrap [@media(max-height:480px)]:gap-1 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)_and_(min-width:640px)]:flex-nowrap [@media(max-height:480px)_and_(min-width:640px)]:gap-1.5">
             <div className="flex min-w-0 w-full items-center gap-1 lg:w-auto lg:flex-1 [@media(max-height:480px)_and_(min-width:640px)]:w-auto [@media(max-height:480px)_and_(min-width:640px)]:flex-1">
               {(canScrollTabsLeft || canScrollTabsRight) && (
                 <button
                   type="button"
+                  title="向左滚动分类"
                   aria-label="向左滚动分类"
                   disabled={!canScrollTabsLeft}
                   onClick={() => {
                     tablistRef.current?.scrollBy({ left: -160, behavior: 'smooth' });
                   }}
-                  className={`${
-                    canScrollTabsLeft ? 'inline-flex' : 'hidden sm:inline-flex'
-                  } h-7 w-6 shrink-0 cursor-pointer items-center justify-center border border-[#9c896d] bg-[#fffdf8] text-[#1f1b16] shadow-xs transition-colors hover:border-[#1e6b52] hover:text-[#175440] disabled:cursor-default disabled:border-[#cfc4b0] disabled:bg-[#ebe3d3] disabled:text-[#8f806b] disabled:opacity-100`}
+                  className="px-btn px-btn-accent inline-flex h-7 w-7 shrink-0 !min-h-[28px] !min-w-[28px] !px-0 disabled:cursor-not-allowed disabled:opacity-35 disabled:shadow-none"
                 >
                   <ChevronLeft className="h-3.5 w-3.5 stroke-[2.75]" aria-hidden="true" />
                 </button>
@@ -697,7 +696,7 @@ export function TownTrophyHallModal({
                       target?.scrollIntoView({ block: 'nearest', inline: 'center' });
                     }
                   }}
-                  className="flex w-full items-center gap-1 sm:gap-1.5 overflow-x-auto overflow-y-hidden py-1.5 pr-2 scroll-px-6 snap-x snap-proximity no-scrollbar [@media(max-height:480px)]:py-1"
+                  className="flex w-full items-center gap-1 sm:gap-1.5 overflow-x-auto overflow-y-hidden py-1.5 pr-7 scroll-px-6 scroll-pr-7 snap-x snap-proximity no-scrollbar [@media(max-height:480px)]:py-1"
                 >
               {/* All Tab */}
               <button
@@ -760,12 +759,13 @@ export function TownTrophyHallModal({
               {(canScrollTabsLeft || canScrollTabsRight) && (
                 <button
                   type="button"
+                  title="向右滚动分类"
                   aria-label="向右滚动分类"
                   disabled={!canScrollTabsRight}
                   onClick={() => {
                     tablistRef.current?.scrollBy({ left: 160, behavior: 'smooth' });
                   }}
-                  className="inline-flex h-7 w-6 shrink-0 cursor-pointer items-center justify-center border border-[#9c896d] bg-[#fffdf8] text-[#1f1b16] shadow-xs transition-colors hover:border-[#1e6b52] hover:text-[#175440] disabled:cursor-default disabled:border-[#cfc4b0] disabled:bg-[#ebe3d3] disabled:text-[#8f806b] disabled:opacity-100"
+                  className="px-btn px-btn-accent inline-flex h-7 w-7 shrink-0 !min-h-[28px] !min-w-[28px] !px-0 disabled:cursor-not-allowed disabled:opacity-35 disabled:shadow-none"
                 >
                   <ChevronRight className="h-3.5 w-3.5 stroke-[2.75]" aria-hidden="true" />
                 </button>

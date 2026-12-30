@@ -362,7 +362,16 @@ function getFallbackSavePath(filename) {
 
 function writeCloudSave(filename, content) {
   const safeName = sanitizeSaveFilename(filename);
-  const text = typeof content === 'string' ? content : String(content ?? '');
+  if (typeof content !== 'string') {
+    return {
+      ok: false,
+      viaSteamCloud: false,
+      steamCloudAttempted: false,
+      steamCloudFailed: false,
+      error: 'INVALID_SYNC_CODE',
+    };
+  }
+  const text = content;
   if (text.length > MAX_CLOUD_SAVE_BYTES || Buffer.byteLength(text, 'utf8') > MAX_CLOUD_SAVE_BYTES) {
     return {
       ok: false,
@@ -412,9 +421,18 @@ function writeCloudSave(filename, content) {
     if (fs.existsSync(fallbackPath)) {
       const existingContent = readLocalFileNonEmpty(fallbackPath);
       if (existingContent !== null && isValidSyncCodeFormat(existingContent)) {
+        const bakTmpPath = `${bakPath}.tmp`;
         try {
-          fs.copyFileSync(fallbackPath, bakPath);
+          fs.copyFileSync(fallbackPath, bakTmpPath);
+          renameSyncWithRetry(bakTmpPath, bakPath);
         } catch (bakErr) {
+          try {
+            if (fs.existsSync(bakTmpPath)) {
+              fs.unlinkSync(bakTmpPath);
+            }
+          } catch {
+            // Ignore orphan .bak.tmp cleanup errors
+          }
           console.warn('[FurryTown] Failed to rotate .bak cloud save:', bakErr);
         }
       }

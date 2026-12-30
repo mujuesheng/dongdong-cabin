@@ -10,7 +10,7 @@ import { isElementTopmostDialog } from '../lib/externalDialogTracker';
 import { soundEngine } from '../lib/sound';
 import { EDITION } from '../lib/editionConfig';
 import {
-  applyCompactSyncData,
+  applyCompactSyncDataDetailed,
   DEVICE_CALIBRATED_PREF_KEYS,
   exportCompactSyncCode,
   previewCompactSyncCode,
@@ -18,7 +18,11 @@ import {
   type ExportSyncCodeResult,
   type SyncCodePreviewResult,
 } from '../lib/saveSyncCodec';
-import { saveActiveSlotSnapshot, SLOT_PRESERVED_PREF_KEYS } from '../lib/saveSlotManager';
+import {
+  PASSIVE_BOOT_ONLY_KEYS,
+  saveActiveSlotSnapshot,
+  SLOT_PRESERVED_PREF_KEYS,
+} from '../lib/saveSlotManager';
 import { invalidateAnomalyTrainSaveCache } from '../lib/anomalyTrainData';
 import { invalidateGameSettingsCache } from '../lib/gameSettings';
 import { invalidateIndoorPropsStoryCache } from '../lib/hiResIndoorProps';
@@ -622,6 +626,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
     if (!open) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.repeat || e.isComposing || e.keyCode === 229) return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.key !== 'Escape') return;
       if (typeof document !== 'undefined' && document.fullscreenElement) return;
       const ownDialog = modalRef.current?.closest<HTMLElement>('[role="dialog"]') ?? modalRef.current;
@@ -868,10 +873,22 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
     setImportError(null);
     try {
       const skippedPrefKeys = new Set<string>();
+      const syncDataKeys = Object.keys(syncPreview.data);
+      const syncHasMeaningfulGameplayData = syncDataKeys.some(
+        (k) =>
+          isManagedSaveKey(k) &&
+          !EXCLUDED_SECRET_KEYS.has(k) &&
+          !PRESERVED_IMPORT_PREF_KEYS.has(k) &&
+          !PASSIVE_BOOT_ONLY_KEYS.has(k)
+      );
       try {
         const storage = window.localStorage;
-        for (const k of Object.keys(syncPreview.data)) {
-          if (PRESERVED_IMPORT_PREF_KEYS.has(k) && storage.getItem(k) !== null) {
+        for (const k of syncDataKeys) {
+          if (
+            (PRESERVED_IMPORT_PREF_KEYS.has(k) ||
+              (!syncHasMeaningfulGameplayData && PASSIVE_BOOT_ONLY_KEYS.has(k))) &&
+            storage.getItem(k) !== null
+          ) {
             skippedPrefKeys.add(k);
           }
         }
@@ -879,27 +896,26 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
         // Let applyCompactSyncData report storage unavailability if needed
       }
       let slotWarning: string | undefined;
-      const syncApplied = applyCompactSyncData(syncPreview.data, {
+      const syncStatus = applyCompactSyncDataDetailed(syncPreview.data, {
         onWarning: (warning) => {
           slotWarning = warning;
         },
-      }) as number | { restoredCount: number; slotSnapshotFailed?: boolean };
-      const restoredCount =
-        typeof syncApplied === 'number' ? syncApplied : syncApplied.restoredCount;
+      });
+      const restoredCount = syncStatus.restoredCount;
       if (restoredCount === 0) {
         soundEngine.playHurt();
-        setImportError(
-          '该同步码仅包含本机已配置的全局/设备偏好项，已保留本地设置且未改动现有存档。'
-        );
+        if (!syncStatus.slotPersisted && syncStatus.warning) {
+          setImportError(syncStatus.warning);
+        } else {
+          setImportError(
+            '该同步码仅包含本机已配置的全局/设备偏好项，已保留本地设置且未改动现有存档。'
+          );
+        }
         return;
       }
-      if (
-        !slotWarning &&
-        typeof syncApplied === 'object' &&
-        syncApplied !== null &&
-        syncApplied.slotSnapshotFailed
-      ) {
+      if (!slotWarning && !syncStatus.slotPersisted) {
         slotWarning =
+          syncStatus.warning ||
           '注意：存档已写入实时进度，但未能同步更新当前槽位快照（可能存储空间不足），建议先清理浏览器空间后再切换存档槽位。';
       }
       let restoredBytes = 0;
@@ -1012,10 +1028,21 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
         return;
       }
 
-      // Preserve existing local device/audio/keybind/settings/guestbook preferences on import
-      const entriesToWrite = safeEntries.filter(
-        ([key]) => !(PRESERVED_IMPORT_PREF_KEYS.has(key) && previousSnapshot.has(key))
+      const hasMeaningfulGameplayData = safeEntries.some(
+        ([k]) => !PRESERVED_IMPORT_PREF_KEYS.has(k) && !PASSIVE_BOOT_ONLY_KEYS.has(k)
       );
+
+      // Preserve existing local device/audio/keybind/settings/guestbook preferences on import;
+      // when backup has no meaningful gameplay keys, also preserve existing passive boot keys
+      const entriesToWrite = safeEntries.filter(([key]) => {
+        if (PRESERVED_IMPORT_PREF_KEYS.has(key) && previousSnapshot.has(key)) {
+          return false;
+        }
+        if (!hasMeaningfulGameplayData && PASSIVE_BOOT_ONLY_KEYS.has(key) && previousSnapshot.has(key)) {
+          return false;
+        }
+        return true;
+      });
       if (entriesToWrite.length === 0) {
         soundEngine.playHurt();
         setImportError(
@@ -1028,15 +1055,24 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
       const writtenKeys: string[] = [];
       let restoredBytes = 0;
       try {
-        for (const existingKey of previousSnapshot.keys()) {
-          if (!incomingKeySet.has(existingKey) && !PRESERVED_IMPORT_PREF_KEYS.has(existingKey)) {
-            storage.removeItem(existingKey);
+        if (hasMeaningfulGameplayData) {
+          for (const existingKey of previousSnapshot.keys()) {
+            if (!incomingKeySet.has(existingKey) && !PRESERVED_IMPORT_PREF_KEYS.has(existingKey)) {
+              storage.removeItem(existingKey);
+            }
           }
         }
         for (const [key, value] of entriesToWrite) {
           // Double guard: strictly only write managed non-secret live save keys
           if (!isManagedSaveKey(key) || EXCLUDED_SECRET_KEYS.has(key)) continue;
           if (PRESERVED_IMPORT_PREF_KEYS.has(key) && storage.getItem(key) !== null) continue;
+          if (
+            !hasMeaningfulGameplayData &&
+            PASSIVE_BOOT_ONLY_KEYS.has(key) &&
+            storage.getItem(key) !== null
+          ) {
+            continue;
+          }
           storage.setItem(key, value);
           writtenKeys.push(key);
           restoredBytes += getUtf8ByteLength(key) + getUtf8ByteLength(value);
@@ -1073,15 +1109,17 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
       reloadAllAudioPersistence();
 
       let slotWarning: string | undefined;
-      try {
-        const snap = saveActiveSlotSnapshot({ allowCreateIfEmpty: true });
-        if (snap && snap.persisted === false) {
+      if (hasMeaningfulGameplayData) {
+        try {
+          const snap = saveActiveSlotSnapshot({ allowCreateIfEmpty: true });
+          if (snap && snap.persisted === false) {
+            slotWarning =
+              '注意：存档已写入实时进度，但未能同步更新当前槽位快照（可能存储空间不足），建议先清理浏览器空间后再切换存档槽位。';
+          }
+        } catch {
           slotWarning =
-            '注意：存档已写入实时进度，但未能同步更新当前槽位快照（可能存储空间不足），建议先清理浏览器空间后再切换存档槽位。';
+            '注意：存档已写入实时进度，但同步当前槽位快照时发生异常，建议先清理浏览器空间后再切换存档槽位。';
         }
-      } catch {
-        slotWarning =
-          '注意：存档已写入实时进度，但同步当前槽位快照时发生异常，建议先清理浏览器空间后再切换存档槽位。';
       }
 
       onRestored?.();
@@ -2181,6 +2219,7 @@ function FragmentRow({ category, badgeClass, expanded, onToggle }: FragmentRowPr
         onKeyDown={
           hasEntries
             ? (e) => {
+                if (e.altKey || e.ctrlKey || e.metaKey || e.repeat || e.nativeEvent.isComposing) return;
                 if (e.key === 'Enter' || e.key === ' ' || e.code === 'Space') {
                   e.preventDefault();
                   onToggle();
