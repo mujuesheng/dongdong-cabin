@@ -214,15 +214,30 @@ function readPersistedGlobalMuted(): boolean {
     if (typeof window === 'undefined' || !window.localStorage) return false;
     const prefsRaw = window.localStorage.getItem('dongdong_audio_prefs_v1');
     if (prefsRaw) {
-      const prefs = JSON.parse(prefsRaw) as { bgmMuted?: unknown } | null;
-      if (prefs && typeof prefs.bgmMuted === 'boolean') {
-        return prefs.bgmMuted;
+      try {
+        const prefs = JSON.parse(prefsRaw) as { bgmMuted?: unknown } | null;
+        if (
+          prefs &&
+          typeof prefs === 'object' &&
+          !Array.isArray(prefs) &&
+          typeof prefs.bgmMuted === 'boolean'
+        ) {
+          return prefs.bgmMuted;
+        }
+      } catch {
+        // Ignore malformed global audio prefs so legacy fallback key still loads
       }
     }
     const raw = window.localStorage.getItem('dongdong_world_bgm_v1');
     if (!raw) return false;
-    const parsed = JSON.parse(raw) as { muted?: unknown } | null;
-    return Boolean(parsed && parsed.muted === true);
+    try {
+      const parsed = JSON.parse(raw) as { muted?: unknown } | null;
+      return Boolean(
+        parsed && typeof parsed === 'object' && !Array.isArray(parsed) && parsed.muted === true
+      );
+    } catch {
+      return false;
+    }
   } catch {
     return false;
   }

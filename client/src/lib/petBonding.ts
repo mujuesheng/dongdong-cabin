@@ -1006,7 +1006,7 @@ export function getPetTrickStatus(
 ): PetTrickStatusSnapshot {
   const resolvedState = petState ?? loadPetBondState();
   const levelInfo = getPetLevelInfo(resolvedState.xp);
-  const level = Math.max(1, resolvedState.level || levelInfo.level);
+  const level = levelInfo.level;
   const dateKey = getTodayDateKey(now);
   const tricksState = loadPetTricksState();
 

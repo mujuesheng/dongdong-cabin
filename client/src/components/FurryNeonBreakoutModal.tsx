@@ -2332,8 +2332,11 @@ export function FurryNeonBreakoutModal({
         }
         if (hit) {
           s.lasers.splice(i, 1);
+          if (s.phase !== 'playing') return;
         }
       }
+
+      if (s.phase !== 'playing') return;
 
       // 5. Update Falling Power-Ups
       for (let i = s.drops.length - 1; i >= 0; i--) {

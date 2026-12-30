@@ -940,6 +940,7 @@ export function updateSpeciesNickname(prev: CharacterConfig, rawInput: string): 
       nickname: LOCKED_CHARACTER_NAMES[prev.species]!,
     };
   }
+  const safeInput = typeof rawInput === 'string' ? rawInput : '';
   const nextMap: Partial<Record<CharacterSpecies, string>> = {};
   if (prev.speciesNicknames && typeof prev.speciesNicknames === 'object') {
     for (const [key, val] of Object.entries(prev.speciesNicknames)) {
@@ -954,7 +955,7 @@ export function updateSpeciesNickname(prev: CharacterConfig, rawInput: string): 
   const prevSpeciesValid =
     typeof prev.species === 'string' &&
     Object.prototype.hasOwnProperty.call(DEFAULT_CHARACTER_NAMES, prev.species);
-  const trimmed = rawInput.trim();
+  const trimmed = safeInput.trim();
   if (prevSpeciesValid) {
     if (trimmed && trimmed !== DEFAULT_CHARACTER_NAMES[prev.species]) {
       nextMap[prev.species] = trimmed;
@@ -964,7 +965,7 @@ export function updateSpeciesNickname(prev: CharacterConfig, rawInput: string): 
   }
   return {
     ...prev,
-    nickname: rawInput,
+    nickname: safeInput,
     speciesNicknames: nextMap,
   };
 }
@@ -1205,6 +1206,9 @@ export function loadExplorationProgress(): string[] {
 
 export function markExplorationDone(key: string): string[] {
   const current = loadExplorationProgress();
+  if (typeof key !== 'string' || !key.trim()) {
+    return current;
+  }
   if (!current.includes(key)) {
     const next = [...current, key];
     try {
@@ -1213,7 +1217,11 @@ export function markExplorationDone(key: string): string[] {
       // ignore
     }
     if (typeof window !== 'undefined') {
-      window.dispatchEvent(new Event('furrytown:main-story-changed'));
+      try {
+        window.dispatchEvent(new Event('furrytown:main-story-changed'));
+      } catch {
+        // ignore event dispatch errors in restricted environments
+      }
     }
     return next;
   }

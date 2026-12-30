@@ -786,9 +786,13 @@ class WorldBgmEngine {
       let existing: Record<string, unknown> = {};
       const raw = storage.getItem(AUDIO_PREFS_KEY);
       if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-          existing = parsed as Record<string, unknown>;
+        try {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            existing = parsed as Record<string, unknown>;
+          }
+        } catch {
+          existing = {};
         }
       }
       storage.setItem(

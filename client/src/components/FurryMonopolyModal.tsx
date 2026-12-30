@@ -692,7 +692,10 @@ function loadMonopolySave(): MonopolySaveData {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return { wins: 0, gamesPlayed: 0, bestNetWorth: 0 };
-    const parsed = JSON.parse(raw) as Partial<MonopolySaveData>;
+    const parsed = JSON.parse(raw) as Partial<MonopolySaveData> | null;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { wins: 0, gamesPlayed: 0, bestNetWorth: 0 };
+    }
     return {
       wins: typeof parsed.wins === 'number' && Number.isFinite(parsed.wins) ? Math.max(0, Math.floor(parsed.wins)) : 0,
       gamesPlayed:

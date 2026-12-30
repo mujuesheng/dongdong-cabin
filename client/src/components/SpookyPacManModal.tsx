@@ -2953,6 +2953,7 @@ export function SpookyPacManModal({
     };
 
     let disposed = false;
+    let inTick = false;
 
     const isOccluded = () =>
       Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
@@ -2965,54 +2966,59 @@ export function SpookyPacManModal({
     };
 
     const tick = (now: number) => {
-      rafId = 0;
-      if (disposed || (typeof document !== 'undefined' && document.hidden) || occludedRef.current) {
-        return;
-      }
-      const w = worldRef.current;
-      if (w && w.phase === 'paused' && pausedFrameDrawnRef.current) {
-        return;
-      }
-      const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
-      lastTime = now;
-
-      const canvas = canvasRef.current;
-      if (w && canvas) {
-        stepSimulation(w, dt);
-        if (canvas.width > 0 && canvas.height > 0) {
-          const ctx = canvas.getContext('2d');
-          if (ctx) {
-            renderFrame(ctx, w);
-          }
-        }
-
-        if (w.phase === 'paused') {
-          pausedFrameDrawnRef.current = true;
+      inTick = true;
+      try {
+        rafId = 0;
+        if (disposed || (typeof document !== 'undefined' && document.hidden) || occludedRef.current) {
           return;
         }
-        pausedFrameDrawnRef.current = false;
+        const w = worldRef.current;
+        if (w && w.phase === 'paused' && pausedFrameDrawnRef.current) {
+          return;
+        }
+        const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
+        lastTime = now;
 
-        if (w.phase === 'playing') {
-          hudSyncAccum += dt;
-          if (hudSyncAccum >= 0.12) {
-            hudSyncAccum = 0;
-            syncHudFromWorld(w);
+        const canvas = canvasRef.current;
+        if (w && canvas) {
+          stepSimulation(w, dt);
+          if (canvas.width > 0 && canvas.height > 0) {
+            const ctx = canvas.getContext('2d');
+            if (ctx) {
+              renderFrame(ctx, w);
+            }
+          }
+
+          if (w.phase === 'paused') {
+            pausedFrameDrawnRef.current = true;
+            return;
+          }
+          pausedFrameDrawnRef.current = false;
+
+          if (w.phase === 'playing') {
+            hudSyncAccum += dt;
+            if (hudSyncAccum >= 0.12) {
+              hudSyncAccum = 0;
+              syncHudFromWorld(w);
+            }
           }
         }
-      }
 
-      if (
-        !disposed &&
-        !(typeof document !== 'undefined' && document.hidden) &&
-        !occludedRef.current &&
-        rafId === 0
-      ) {
-        rafId = window.requestAnimationFrame(tick);
+        if (
+          !disposed &&
+          !(typeof document !== 'undefined' && document.hidden) &&
+          !occludedRef.current &&
+          rafId === 0
+        ) {
+          rafId = window.requestAnimationFrame(tick);
+        }
+      } finally {
+        inTick = false;
       }
     };
 
     const startRaf = () => {
-      if (disposed || rafId !== 0) return;
+      if (disposed || inTick || rafId !== 0) return;
       if (typeof document !== 'undefined' && document.hidden) return;
       if (occludedRef.current) return;
       lastTime = performance.now();

@@ -884,8 +884,8 @@ export function getFriendCameoDef(id: FriendCameoId): FriendCameoDef {
 }
 
 export function getCameosByZone(zoneLabel: string): readonly FriendCameoDef[] {
+  if (typeof zoneLabel !== 'string' || !zoneLabel.trim()) return [];
   const normalized = zoneLabel.trim();
-  if (!normalized) return [];
   return FRIEND_CAMEO_DEFS.filter((c) => c.zoneLabel === normalized);
 }
 

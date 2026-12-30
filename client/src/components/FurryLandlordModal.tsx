@@ -186,7 +186,10 @@ function loadLandlordStats(): LandlordPersistentStats {
     }
     const raw = window.localStorage.getItem(LANDLORD_STATS_STORAGE_KEY);
     if (!raw) return { ...DEFAULT_LANDLORD_STATS };
-    const parsed = JSON.parse(raw) as Partial<LandlordPersistentStats>;
+    const parsed = JSON.parse(raw) as Partial<LandlordPersistentStats> | null;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { ...DEFAULT_LANDLORD_STATS };
+    }
     const toNonNeg = (v: unknown) =>
       typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0;
     const currentStreak = toNonNeg(parsed.currentStreak);

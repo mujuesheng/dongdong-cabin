@@ -93,6 +93,7 @@ import { SIDE_QUESTS_CHANGED_EVENT, SIDE_QUESTS_STORAGE_KEY } from '../lib/story
 import { WORLD_LORE_CHANGED_EVENT, WORLD_LORE_STORAGE_KEY } from '../lib/storyArcs/worldLoreEggs';
 import { FURRY_WEAPONS } from '../lib/furryWeapons';
 import { invalidateCustomMuralCache, MURAL_STORAGE_KEY } from '../lib/pixelMural';
+import { reloadAllAudioPersistence } from '../lib/saveSyncCodec';
 import { soundEngine } from '../lib/sound';
 import { findCorruptedJsonEntries, isManagedSaveKey } from '../utils/saveIntegrity';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
@@ -107,6 +108,16 @@ interface RawSaveItem {
 }
 
 const HOLLOW_SAVE_KEY = 'dongdong_hollow_save_v1';
+
+const AUDIO_PREF_STORAGE_KEYS: ReadonlySet<string> = new Set([
+  'dongdong_audio_prefs_v1',
+  'dongdong_world_bgm_v1',
+  'dongdong_jukebox_mode_v1',
+  'dongdong_dungeon_bgm_muted',
+  'dongdong_dungeon_bgm_vol',
+  'lying_flat_bgm_muted',
+  'lying_flat_bgm_volume',
+]);
 
 function readAllDongdongSaves(): RawSaveItem[] {
   try {
@@ -323,7 +334,14 @@ export function AdminCheatPanel({ onNotify }: AdminCheatPanelProps) {
   const handleUnlockAllDungeonWeapons = () => {
     try {
       const raw = window.localStorage.getItem(HOLLOW_SAVE_KEY);
-      const parsedRaw: unknown = raw ? JSON.parse(raw) : null;
+      let parsedRaw: unknown = null;
+      if (raw) {
+        try {
+          parsedRaw = JSON.parse(raw);
+        } catch {
+          parsedRaw = null;
+        }
+      }
       const parsed: Record<string, unknown> =
         parsedRaw && typeof parsedRaw === 'object' && !Array.isArray(parsedRaw)
           ? (parsedRaw as Record<string, unknown>)
@@ -468,6 +486,8 @@ export function AdminCheatPanel({ onNotify }: AdminCheatPanelProps) {
       window.dispatchEvent(
         new CustomEvent('dongdong:coins-changed', { detail: getTownHoneyCoins() })
       );
+    } else if (AUDIO_PREF_STORAGE_KEYS.has(selectedKey)) {
+      reloadAllAudioPersistence();
     }
     invalidateIndoorPropsStoryCache();
     invalidateLivingWorldSnapshotCache();

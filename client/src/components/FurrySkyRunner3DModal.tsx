@@ -242,7 +242,10 @@ function loadBestRecord(): BestRecord {
     if (Number.isFinite(asNum) && asNum > 0) {
       return { bestDistance: Math.floor(asNum), bestScore: 0 };
     }
-    const parsed = JSON.parse(raw) as Partial<BestRecord>;
+    const parsed = JSON.parse(raw) as Partial<BestRecord> | null;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { bestDistance: 0, bestScore: 0 };
+    }
     return {
       bestDistance:
         typeof parsed.bestDistance === 'number' && Number.isFinite(parsed.bestDistance)

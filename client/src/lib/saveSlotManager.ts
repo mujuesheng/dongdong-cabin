@@ -122,6 +122,7 @@ export function hasMeaningfulLegacySaveData(data: Record<string, string>): boole
 
 function isSlotManagedKey(key: string): boolean {
   if (SLOT_PRESERVED_PREF_KEY_SET.has(key)) return false;
+  if (key.startsWith('dongdong_static_')) return false;
   return key.startsWith(DONGDONG_KEY_PREFIX) || SLOT_EXTRA_KEY_SET.has(key);
 }
 
@@ -153,6 +154,10 @@ function hasLocalStorage(): boolean {
   }
 }
 
+function isValidSaveSlotId(id: unknown): id is SaveSlotId {
+  return id === 1 || id === 2 || id === 3;
+}
+
 function normalizeSlotId(raw: string | null): SaveSlotId {
   if (raw === '2') return 2;
   if (raw === '3') return 3;
@@ -160,7 +165,7 @@ function normalizeSlotId(raw: string | null): SaveSlotId {
 }
 
 function setActiveSlotPointer(slotId: SaveSlotId): boolean {
-  if (!hasLocalStorage()) return false;
+  if (!isValidSaveSlotId(slotId) || !hasLocalStorage()) return false;
   try {
     window.localStorage.setItem(ACTIVE_SLOT_STORAGE_KEY, String(slotId));
     return true;
@@ -392,7 +397,8 @@ function buildSummaryFromLive(
   const fallbackSpecies = EDITION.isPureGame ? 'fox' : 'dongdong';
   const fallbackCharName = EDITION.isPureGame ? '阿绒' : '东东';
   const species =
-    typeof character?.species === 'string' && character.species.trim().length > 0
+    typeof character?.species === 'string' &&
+    Object.prototype.hasOwnProperty.call(DEFAULT_CHARACTER_NAMES, character.species)
       ? character.species
       : fallbackSpecies;
   const defaultSpeciesName = Object.prototype.hasOwnProperty.call(DEFAULT_CHARACTER_NAMES, species)
@@ -468,12 +474,14 @@ function parseSlotEnvelopeRaw(slotId: SaveSlotId, raw: string | null): StoredSav
       env.meta && typeof env.meta === 'object' && !Array.isArray(env.meta)
         ? env.meta
         : undefined;
+    const isValidSpecies = (s: unknown): s is CharacterSpecies =>
+      typeof s === 'string' &&
+      Object.prototype.hasOwnProperty.call(DEFAULT_CHARACTER_NAMES, s);
     const rawCharacter =
       rawMeta?.character &&
       typeof rawMeta.character === 'object' &&
       !Array.isArray(rawMeta.character) &&
-      typeof rawMeta.character.species === 'string' &&
-      rawMeta.character.species.trim().length > 0
+      isValidSpecies(rawMeta.character.species)
         ? rawMeta.character
         : undefined;
     const rawPet =
@@ -489,12 +497,8 @@ function parseSlotEnvelopeRaw(slotId: SaveSlotId, raw: string | null): StoredSav
     const fallbackSpecies = EDITION.isPureGame ? 'fox' : 'dongdong';
     const fallbackCharName = EDITION.isPureGame ? '阿绒' : '东东';
     const species =
-      (typeof rawMeta?.species === 'string' && rawMeta.species.trim().length > 0
-        ? rawMeta.species
-        : '') ||
-      (typeof character?.species === 'string' && character.species.trim().length > 0
-        ? character.species
-        : '') ||
+      (isValidSpecies(rawMeta?.species) ? rawMeta.species : '') ||
+      (isValidSpecies(character?.species) ? character.species : '') ||
       fallbackSpecies;
     const defaultSpeciesName = Object.prototype.hasOwnProperty.call(
       DEFAULT_CHARACTER_NAMES,
@@ -709,6 +713,11 @@ export function listSaveSlots(options?: {
  * updates the active slot pointer, and returns the target slot summary.
  */
 export function switchToSaveSlot(slotId: SaveSlotId): SaveSlotSummary {
+  if (!isValidSaveSlotId(slotId)) {
+    const currentSlot = getActiveSlotId();
+    const currentMeta = readSlotEnvelope(currentSlot)?.meta ?? createEmptySlotSummary(currentSlot);
+    return { ...currentMeta, persisted: false };
+  }
   ensureSlotsInitialized();
   const currentSlot = getActiveSlotId();
   const liveData = collectLiveDongdongData();
@@ -788,6 +797,11 @@ export function createNewSaveInSlot(
   slotId: SaveSlotId,
   initialName?: string
 ): SaveSlotSummary {
+  if (!isValidSaveSlotId(slotId)) {
+    const currentSlot = getActiveSlotId();
+    const currentMeta = readSlotEnvelope(currentSlot)?.meta ?? createEmptySlotSummary(currentSlot);
+    return { ...currentMeta, persisted: false };
+  }
   ensureSlotsInitialized();
   const prevSlot = getActiveSlotId();
   if (
@@ -853,6 +867,9 @@ export function duplicateSaveSlot(
   fromSlot: SaveSlotId,
   toSlot: SaveSlotId
 ): SaveSlotSummary | null {
+  if (!isValidSaveSlotId(fromSlot) || !isValidSaveSlotId(toSlot)) {
+    return null;
+  }
   ensureSlotsInitialized();
   const activeSlot = getActiveSlotId();
 
@@ -946,7 +963,7 @@ export function duplicateSaveSlot(
  * slot pointer so quota errors can never overwrite an intact slot.
  */
 export function deleteSaveSlot(slotId: SaveSlotId): boolean {
-  if (!hasLocalStorage()) return false;
+  if (!isValidSaveSlotId(slotId) || !hasLocalStorage()) return false;
   try {
     window.localStorage.removeItem(getSlotStorageKey(slotId));
     window.localStorage.removeItem(getSlotBackupStorageKey(slotId));

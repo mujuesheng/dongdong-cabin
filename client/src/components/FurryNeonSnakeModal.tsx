@@ -1335,6 +1335,7 @@ export function FurryNeonSnakeModal({
 
     let disposed = false;
     let rafId = 0;
+    let inTick = false;
     let lastTime = performance.now();
     pausedFrameDrawnRef.current = false;
 
@@ -2712,39 +2713,44 @@ export function FurryNeonSnakeModal({
     };
 
     const tick = (now: number) => {
-      rafId = 0;
-      if (disposed || (typeof document !== 'undefined' && document.hidden)) {
-        return;
-      }
-      const s = stateRef.current;
-      if (s.phase === 'paused' && pausedFrameDrawnRef.current) {
-        return;
-      }
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) * 0.001));
-      lastTime = now;
+      inTick = true;
+      try {
+        rafId = 0;
+        if (disposed || (typeof document !== 'undefined' && document.hidden)) {
+          return;
+        }
+        const s = stateRef.current;
+        if (s.phase === 'paused' && pausedFrameDrawnRef.current) {
+          return;
+        }
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) * 0.001));
+        lastTime = now;
 
-      updateSimulation(dt);
-      renderFrame(now);
+        updateSimulation(dt);
+        renderFrame(now);
 
-      if (s.phase === 'paused') {
-        pausedFrameDrawnRef.current = true;
-        return;
-      }
-      pausedFrameDrawnRef.current = false;
+        if (s.phase === 'paused') {
+          pausedFrameDrawnRef.current = true;
+          return;
+        }
+        pausedFrameDrawnRef.current = false;
 
-      // Throttled HUD sync (~16fps) only during active simulation phase
-      if (s.phase === 'playing' && now - s.lastHudSyncAt > 62) {
-        s.lastHudSyncAt = now;
-        syncHudNow();
-      }
+        // Throttled HUD sync (~16fps) only during active simulation phase
+        if (s.phase === 'playing' && now - s.lastHudSyncAt > 62) {
+          s.lastHudSyncAt = now;
+          syncHudNow();
+        }
 
-      if (!disposed && !(typeof document !== 'undefined' && document.hidden)) {
-        rafId = window.requestAnimationFrame(tick);
+        if (!disposed && !(typeof document !== 'undefined' && document.hidden) && rafId === 0) {
+          rafId = window.requestAnimationFrame(tick);
+        }
+      } finally {
+        inTick = false;
       }
     };
 
     const startRaf = () => {
-      if (disposed || rafId !== 0) return;
+      if (disposed || inTick || rafId !== 0) return;
       if (typeof document !== 'undefined' && document.hidden) return;
       lastTime = performance.now();
       rafId = window.requestAnimationFrame(tick);

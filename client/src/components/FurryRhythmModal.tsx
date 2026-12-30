@@ -3075,9 +3075,17 @@ export function FurryRhythmModal({
     });
   }, []);
 
+  const clearPointerReleaseTimers = useCallback(() => {
+    pointerReleaseTimersRef.current.forEach((tid) => window.clearTimeout(tid));
+    pointerReleaseTimersRef.current.clear();
+  }, []);
+
   const startSong = useCallback(
     (songIdToPlay: SongId) => {
+      clearPointerReleaseTimers();
       stopAudioEngine();
+      pausedAtPerfRef.current = 0;
+      pausedRenderNowRef.current = 0;
       const songDef = SONGS.find((s) => s.id === songIdToPlay) ?? SONGS[0];
       setSelectedSongId(songDef.id);
       setResults(null);
@@ -3101,21 +3109,26 @@ export function FurryRhythmModal({
 
       syncHudFromRuntime(freshRt);
     },
-    [stopAudioEngine, syncHudFromRuntime]
+    [clearPointerReleaseTimers, stopAudioEngine, syncHudFromRuntime]
   );
 
   const returnToSongSelect = useCallback(() => {
+    clearPointerReleaseTimers();
     stopAudioEngine();
     releaseRhythmBgmLock();
+    pausedAtPerfRef.current = 0;
+    pausedRenderNowRef.current = 0;
+    setActivePadVisual([false, false, false, false]);
     setResults(null);
     const previewRt = createInitialRuntime(selectedSong, 'select', audioOffsetMsRef.current);
     runtimeRef.current = previewRt;
     syncHudFromRuntime(previewRt);
-  }, [releaseRhythmBgmLock, selectedSong, stopAudioEngine, syncHudFromRuntime]);
+  }, [clearPointerReleaseTimers, releaseRhythmBgmLock, selectedSong, stopAudioEngine, syncHudFromRuntime]);
 
   const togglePause = useCallback(() => {
     const rt = runtimeRef.current;
     if (rt.phase === 'playing') {
+      clearPointerReleaseTimers();
       rt.phase = 'paused';
       rt.laneDown = [false, false, false, false];
       setActivePadVisual([false, false, false, false]);
@@ -3136,7 +3149,7 @@ export function FurryRhythmModal({
       if (!mutedRef.current) soundEngine.playClick();
       syncHudFromRuntime(rt);
     }
-  }, [syncHudFromRuntime]);
+  }, [clearPointerReleaseTimers, syncHudFromRuntime]);
 
   const pauseOnVisibilityHide = useCallback(() => {
     const rt = runtimeRef.current;
@@ -3195,10 +3208,6 @@ export function FurryRhythmModal({
 
   // Refresh wallet & records when modal opens; clean up completely when closed/unmounted
   useEffect(() => {
-    const clearPointerReleaseTimers = () => {
-      pointerReleaseTimersRef.current.forEach((tid) => window.clearTimeout(tid));
-      pointerReleaseTimersRef.current.clear();
-    };
     if (!open) {
       clearPointerReleaseTimers();
       stopAudioEngine();
@@ -3235,8 +3244,7 @@ export function FurryRhythmModal({
   // Reload wallet & records and reset cleanly to song-select on save-slot switch
   useEffect(() => {
     const handleSaveSlotChanged = () => {
-      pointerReleaseTimersRef.current.forEach((tid) => window.clearTimeout(tid));
-      pointerReleaseTimersRef.current.clear();
+      clearPointerReleaseTimers();
       stopAudioEngine();
       releaseRhythmBgmLock();
       pausedAtPerfRef.current = 0;
@@ -3257,7 +3265,7 @@ export function FurryRhythmModal({
     return () => {
       window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
     };
-  }, [releaseRhythmBgmLock, stopAudioEngine, syncHudFromRuntime]);
+  }, [clearPointerReleaseTimers, releaseRhythmBgmLock, stopAudioEngine, syncHudFromRuntime]);
 
   // Update preview backdrop when changing selected song on the select screen
   useEffect(() => {

@@ -1655,7 +1655,14 @@ export function FurrySpaceInvadersModal({
 
   const triggerSmartBomb = useCallback(() => {
     const s = stateRef.current;
-    if (s.phase !== 'playing' || s.waveClearPending || s.bombs <= 0) return;
+    if (
+      s.phase !== 'playing' ||
+      s.waveClearPending ||
+      s.bombs <= 0 ||
+      (s.enemies.length === 0 && s.enemyBullets.length === 0)
+    ) {
+      return;
+    }
 
     s.bombs -= 1;
     s.invulnTimer = Math.max(s.invulnTimer, 1.35);

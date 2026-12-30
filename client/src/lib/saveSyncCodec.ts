@@ -686,6 +686,10 @@ export function applyCompactSyncDataDetailed(
   data: Record<string, string>,
   options?: ApplyCompactSyncOptions
 ): ApplyCompactSyncStatus {
-  applyCompactSyncData(data, options);
+  try {
+    applyCompactSyncData(data, options);
+  } catch {
+    // Rollback status already recorded in lastApplyCompactSyncStatus
+  }
   return getLastApplyCompactSyncStatus();
 }

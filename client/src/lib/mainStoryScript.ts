@@ -510,11 +510,15 @@ export function getStoryNodeById(nodeId: StoryQuestNodeId): StoryQuestNode {
 }
 
 export function getStoryRegionArc(regionId: StoryRegionId): StoryRegionArcDef {
-  return STORY_REGION_MAP[regionId];
+  return Object.prototype.hasOwnProperty.call(STORY_REGION_MAP, regionId)
+    ? STORY_REGION_MAP[regionId]
+    : (undefined as unknown as StoryRegionArcDef);
 }
 
 export function formatStoryLine(raw: string, playerName?: string | null): string {
-  const safeName = (playerName ?? '').trim() || '新旅人';
+  if (typeof raw !== 'string') return '';
+  const safeName =
+    (typeof playerName === 'string' ? playerName.trim() : '') || '新旅人';
   return raw.replace(/\{player\}/g, safeName);
 }
 
@@ -523,6 +527,7 @@ export function matchesStoryBeatFlags(
   beat: StoryBeat,
   state?: MainStorySaveState,
 ): boolean {
+  if (!beat || typeof beat !== 'object') return false;
   const s = state ?? loadMainStoryState();
   const flags = new Set(s.storyFlags);
   if (beat.requireFlags && beat.requireFlags.length > 0) {
@@ -548,6 +553,14 @@ export function recordStoryChoiceOutcome(
   choice: StoryChoice,
 ): MainStorySaveState {
   const cur = loadMainStoryState();
+  if (
+    !choice ||
+    typeof choice !== 'object' ||
+    typeof choice.id !== 'string' ||
+    !choice.id.trim()
+  ) {
+    return cur;
+  }
   if (!Object.prototype.hasOwnProperty.call(STORY_NODE_MAP, nodeId)) {
     return cur;
   }
@@ -602,8 +615,23 @@ export function recordStoryChoiceOutcome(
   }
 
   const nextChoices: Record<string, string> = { ...cur.choices };
-  const nextStance = { ...cur.stance };
-  const nextTrust = { ...cur.characterTrust };
+  const nextStance = {
+    truth:
+      typeof cur.stance?.truth === 'number' && Number.isFinite(cur.stance.truth)
+        ? Math.max(0, cur.stance.truth)
+        : 0,
+    shelter:
+      typeof cur.stance?.shelter === 'number' && Number.isFinite(cur.stance.shelter)
+        ? Math.max(0, cur.stance.shelter)
+        : 0,
+  };
+  const nextTrust: Record<string, number> = {};
+  if (cur.characterTrust && typeof cur.characterTrust === 'object') {
+    for (const [charId, val] of Object.entries(cur.characterTrust)) {
+      if (!isSafeStoryKey(charId)) continue;
+      nextTrust[charId] = typeof val === 'number' && Number.isFinite(val) ? val : 0;
+    }
+  }
   if (!alreadyRecorded) {
     // Replace any previously recorded mutually exclusive sibling choice on the same beat
     // so replaying an act with a different option never double-counts stance/trust deltas.
@@ -615,34 +643,70 @@ export function recordStoryChoiceOutcome(
           Object.prototype.hasOwnProperty.call(nextChoices, siblingKey) &&
           nextChoices[siblingKey] === sibling.id
         ) {
-          if (sibling.stanceDelta?.truth) {
-            nextStance.truth = Math.max(0, nextStance.truth - sibling.stanceDelta.truth);
+          if (
+            typeof sibling.stanceDelta?.truth === 'number' &&
+            Number.isFinite(sibling.stanceDelta.truth)
+          ) {
+            const updatedTruth = nextStance.truth - sibling.stanceDelta.truth;
+            nextStance.truth = Number.isFinite(updatedTruth)
+              ? Math.max(0, updatedTruth)
+              : nextStance.truth;
           }
-          if (sibling.stanceDelta?.shelter) {
-            nextStance.shelter = Math.max(0, nextStance.shelter - sibling.stanceDelta.shelter);
+          if (
+            typeof sibling.stanceDelta?.shelter === 'number' &&
+            Number.isFinite(sibling.stanceDelta.shelter)
+          ) {
+            const updatedShelter = nextStance.shelter - sibling.stanceDelta.shelter;
+            nextStance.shelter = Number.isFinite(updatedShelter)
+              ? Math.max(0, updatedShelter)
+              : nextStance.shelter;
           }
-          if (sibling.trustDelta) {
+          if (sibling.trustDelta && typeof sibling.trustDelta === 'object') {
             for (const [charId, delta] of Object.entries(sibling.trustDelta)) {
               if (!isSafeStoryKey(charId)) continue;
-              const prevTrust = Object.prototype.hasOwnProperty.call(nextTrust, charId)
+              if (typeof delta !== 'number' || !Number.isFinite(delta)) continue;
+              const rawPrev = Object.prototype.hasOwnProperty.call(nextTrust, charId)
                 ? nextTrust[charId]
                 : 0;
-              nextTrust[charId] = prevTrust - delta;
+              const prevTrust =
+                typeof rawPrev === 'number' && Number.isFinite(rawPrev) ? rawPrev : 0;
+              const updatedTrust = prevTrust - delta;
+              nextTrust[charId] = Number.isFinite(updatedTrust) ? updatedTrust : prevTrust;
             }
           }
           delete nextChoices[siblingKey];
         }
       }
     }
-    if (choice.stanceDelta?.truth) nextStance.truth += choice.stanceDelta.truth;
-    if (choice.stanceDelta?.shelter) nextStance.shelter += choice.stanceDelta.shelter;
-    if (choice.trustDelta) {
+    if (
+      typeof choice.stanceDelta?.truth === 'number' &&
+      Number.isFinite(choice.stanceDelta.truth)
+    ) {
+      const updatedTruth = nextStance.truth + choice.stanceDelta.truth;
+      nextStance.truth = Number.isFinite(updatedTruth)
+        ? Math.max(0, updatedTruth)
+        : nextStance.truth;
+    }
+    if (
+      typeof choice.stanceDelta?.shelter === 'number' &&
+      Number.isFinite(choice.stanceDelta.shelter)
+    ) {
+      const updatedShelter = nextStance.shelter + choice.stanceDelta.shelter;
+      nextStance.shelter = Number.isFinite(updatedShelter)
+        ? Math.max(0, updatedShelter)
+        : nextStance.shelter;
+    }
+    if (choice.trustDelta && typeof choice.trustDelta === 'object') {
       for (const [charId, delta] of Object.entries(choice.trustDelta)) {
         if (!isSafeStoryKey(charId)) continue;
-        const prevTrust = Object.prototype.hasOwnProperty.call(nextTrust, charId)
+        if (typeof delta !== 'number' || !Number.isFinite(delta)) continue;
+        const rawPrev = Object.prototype.hasOwnProperty.call(nextTrust, charId)
           ? nextTrust[charId]
           : 0;
-        nextTrust[charId] = prevTrust + delta;
+        const prevTrust =
+          typeof rawPrev === 'number' && Number.isFinite(rawPrev) ? rawPrev : 0;
+        const updatedTrust = prevTrust + delta;
+        nextTrust[charId] = Number.isFinite(updatedTrust) ? updatedTrust : prevTrust;
       }
     }
   }
@@ -1377,6 +1441,7 @@ export function matchActiveMainStoryNpc(
   npcOrHotspotId: string,
   state?: MainStorySaveState,
 ): ActiveZoneQuestMarker | null {
+  if (typeof npcOrHotspotId !== 'string' || !npcOrHotspotId) return null;
   const marker = getActiveQuestMarkerForZone(zone, state);
   if (!marker) return null;
   const normalized = npcOrHotspotId.toLowerCase();

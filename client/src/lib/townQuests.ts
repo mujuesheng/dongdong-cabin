@@ -684,7 +684,9 @@ function createSeededRng(seed: number): () => number {
  * preferring 4 distinct metric badges so daily slips span varied town activities.
  */
 export function pickDailyQuestIdsForDate(dateKey: string): string[] {
-  const rng = createSeededRng(hashDateKey(`dongdong_bounty_${dateKey}`));
+  const safeDateKey =
+    typeof dateKey === 'string' && dateKey.trim() ? dateKey : getTodayDateKey();
+  const rng = createSeededRng(hashDateKey(`dongdong_bounty_${safeDateKey}`));
   const pool = [...DAILY_QUEST_POOL];
 
   // Fisher-Yates shuffle driven by seeded PRNG

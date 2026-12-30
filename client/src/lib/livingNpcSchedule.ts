@@ -466,9 +466,18 @@ export function readPlayerWorldAchievements(): PlayerWorldAchievements {
   const outerExplore = readOuterExploreCompletions();
 
   const discoveredStarsCount = Array.isArray(meta?.discoveredStars) ? meta.discoveredStars.length : 0;
-  const farmHarvests = typeof meta?.farmHarvests === 'number' ? Math.max(0, Math.floor(meta.farmHarvests)) : 0;
-  const hotSpringSoaks = typeof meta?.hotSpringSoaks === 'number' ? Math.max(0, Math.floor(meta.hotSpringSoaks)) : 0;
-  const gachaSpins = typeof meta?.gachaSpins === 'number' ? Math.max(0, Math.floor(meta.gachaSpins)) : 0;
+  const farmHarvests =
+    typeof meta?.farmHarvests === 'number' && Number.isFinite(meta.farmHarvests)
+      ? Math.max(0, Math.floor(meta.farmHarvests))
+      : 0;
+  const hotSpringSoaks =
+    typeof meta?.hotSpringSoaks === 'number' && Number.isFinite(meta.hotSpringSoaks)
+      ? Math.max(0, Math.floor(meta.hotSpringSoaks))
+      : 0;
+  const gachaSpins =
+    typeof meta?.gachaSpins === 'number' && Number.isFinite(meta.gachaSpins)
+      ? Math.max(0, Math.floor(meta.gachaSpins))
+      : 0;
 
   return {
     k404Cleared,
@@ -1560,19 +1569,20 @@ function resolveCabinRoomGreeting(
  */
 export function getLivingWorldSnapshot(skyMode: LivingSkyMode, nowMs: number = Date.now()): LivingWorldSnapshot {
   ensureLivingCacheInvalidationListeners();
-  const epoch = Math.floor(nowMs / 55000) + manualShuffleBump;
+  const safeNowMs = typeof nowMs === 'number' && Number.isFinite(nowMs) ? nowMs : Date.now();
+  const epoch = Math.floor(safeNowMs / 55000) + manualShuffleBump;
   const cached = livingSnapshotCache.get(skyMode);
   if (
     cached &&
     cached.epoch === epoch &&
     cached.shuffleBump === manualShuffleBump &&
-    Math.abs(nowMs - cached.cachedAtMs) < LIVING_SNAPSHOT_CACHE_TTL_MS
+    Math.abs(safeNowMs - cached.cachedAtMs) < LIVING_SNAPSHOT_CACHE_TTL_MS
   ) {
     return cached.snapshot;
   }
 
   const baseSeed = SESSION_SALT * 31 + epoch * 97 + (skyMode === 'night' ? 701 : skyMode === 'sunset' ? 353 : 109);
-  const dialogueContext = getLivingDialogueContext(skyMode, nowMs);
+  const dialogueContext = getLivingDialogueContext(skyMode, safeNowMs);
 
   // 1. Roll Lingxun's living activity organically (he moves between Tavern Bar, Bounty Board, Market & Outdoor Scenery!)
   const lxRoll = hash01(baseSeed + 17);
@@ -1997,7 +2007,7 @@ export function getLivingWorldSnapshot(skyMode: LivingSkyMode, nowMs: number = D
     skyMode,
     epoch,
     shuffleBump: manualShuffleBump,
-    cachedAtMs: nowMs,
+    cachedAtMs: safeNowMs,
     snapshot,
   });
   return snapshot;

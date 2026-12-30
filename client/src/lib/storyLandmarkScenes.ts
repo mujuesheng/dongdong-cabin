@@ -1067,7 +1067,7 @@ function drawStorybookRift(
 //    with bespoke CharacterConfigs + crisp pixel props & floating quest cues.
 //      - 苏晴 = 银耳雪狐
 //      - 沈昭宁 = 黑豹千金
-//      - 林越 = 德牧少年  &  林爷爷 = 银毛老柴
+//      - 林越 = 热血柴犬  &  林爷爷 = 银毛老柴
 // ============================================================================
 
 const NPC_CONFIG_SUQING: CharacterConfig = {
@@ -1151,7 +1151,7 @@ const NPC_CONFIG_SHEN_ZHAONING: CharacterConfig = {
 const NPC_CONFIG_LIN_YUE: CharacterConfig = {
   nickname: '林越',
   mode: 'procedural',
-  species: 'wolf',
+  species: 'shiba',
   hairStyle: 'short',
   hairColor: '#92400e',
   skinColor: '#fde68a',
@@ -1346,7 +1346,7 @@ function drawNPC_ShenZhaoning(
   fillR(ctx, rx + 2, badgeY + 3, 1.5, 2, '#fde047');
 }
 
-/** 德牧少年「林越」— 雾岭三层老宅堡垒 */
+/** 热血柴犬「林越」— 雾岭三层老宅堡垒 */
 function drawNPC_LinYue(
   ctx: CanvasRenderingContext2D,
   x: number,

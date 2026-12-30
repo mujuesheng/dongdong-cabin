@@ -2111,6 +2111,7 @@ export function FurryTetrisModal({
 
     let disposed = false;
     let rafId = 0;
+    let inTick = false;
     let lastTime = performance.now();
     let hudSyncAcc = 0;
     pausedFrameDrawnRef.current = false;
@@ -2397,147 +2398,152 @@ export function FurryTetrisModal({
     };
 
     const tick = (now: number) => {
-      rafId = 0;
-      if (disposed || (typeof document !== 'undefined' && document.hidden)) {
-        return;
-      }
-      const st = stateRef.current;
-      if (st.phase === 'paused' && pausedFrameDrawnRef.current) {
-        return;
-      }
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
-      lastTime = now;
-
-      // Update visual timers when not paused (so gameover explosions finish, pause freezes cleanly)
-      if (st.phase !== 'paused') {
-        if (st.shakeTimer > 0) st.shakeTimer = Math.max(0, st.shakeTimer - dt);
-
-        for (let i = st.particles.length - 1; i >= 0; i--) {
-          const p = st.particles[i];
-          p.x += p.vx * dt;
-          p.y += p.vy * dt;
-          p.vy += p.gravity * dt;
-          p.life -= dt;
-          if (p.life <= 0) st.particles.splice(i, 1);
+      inTick = true;
+      try {
+        rafId = 0;
+        if (disposed || (typeof document !== 'undefined' && document.hidden)) {
+          return;
         }
-        updateKoiParticles(st.koiParticles, dt);
-
-        for (let i = st.trails.length - 1; i >= 0; i--) {
-          st.trails[i].life -= dt;
-          if (st.trails[i].life <= 0) st.trails.splice(i, 1);
+        const st = stateRef.current;
+        if (st.phase === 'paused' && pausedFrameDrawnRef.current) {
+          return;
         }
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+        lastTime = now;
 
-        for (let i = st.vfx.length - 1; i >= 0; i--) {
-          st.vfx[i].life -= dt;
-          if (st.vfx[i].life <= 0) st.vfx.splice(i, 1);
-        }
+        // Update visual timers when not paused (so gameover explosions finish, pause freezes cleanly)
+        if (st.phase !== 'paused') {
+          if (st.shakeTimer > 0) st.shakeTimer = Math.max(0, st.shakeTimer - dt);
 
-        for (let i = st.floaters.length - 1; i >= 0; i--) {
-          const fl = st.floaters[i];
-          fl.y += fl.vy * dt;
-          fl.life -= dt;
-          if (fl.life <= 0) st.floaters.splice(i, 1);
-        }
-
-        if (st.banner) {
-          st.banner.life -= dt;
-          if (st.banner.life <= 0) st.banner = null;
-        }
-      }
-
-      // Active gameplay simulation
-      if (st.phase === 'playing') {
-        if (st.clearingRows.length > 0) {
-          st.clearFlashTimer -= dt;
-          if (st.clearFlashTimer <= 0) {
-            finishLineClearCollapse(st);
+          for (let i = st.particles.length - 1; i >= 0; i--) {
+            const p = st.particles[i];
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            p.vy += p.gravity * dt;
+            p.life -= dt;
+            if (p.life <= 0) st.particles.splice(i, 1);
           }
-        } else if (st.active) {
-          // 1. Horizontal DAS / ARR
-          if (st.horizDir !== 0) {
-            st.dasTimer += dt;
-            if (st.dasTimer >= DAS_SEC) {
-              st.arrTimer += dt;
-              while (st.arrTimer >= ARR_SEC) {
-                st.arrTimer -= ARR_SEC;
-                if (!tryMoveHorizontal(st.horizDir, false)) break;
-              }
-            }
+          updateKoiParticles(st.koiParticles, dt);
+
+          for (let i = st.trails.length - 1; i >= 0; i--) {
+            st.trails[i].life -= dt;
+            if (st.trails[i].life <= 0) st.trails.splice(i, 1);
           }
 
-          // 2. Soft Drop vs Gravity
-          if (st.heldDown) {
-            st.softDropAcc += dt;
-            while (st.softDropAcc >= SOFT_DROP_INTERVAL_SEC) {
-              st.softDropAcc -= SOFT_DROP_INTERVAL_SEC;
-              if (!performSoftDropStep()) break;
+          for (let i = st.vfx.length - 1; i >= 0; i--) {
+            st.vfx[i].life -= dt;
+            if (st.vfx[i].life <= 0) st.vfx.splice(i, 1);
+          }
+
+          for (let i = st.floaters.length - 1; i >= 0; i--) {
+            const fl = st.floaters[i];
+            fl.y += fl.vy * dt;
+            fl.life -= dt;
+            if (fl.life <= 0) st.floaters.splice(i, 1);
+          }
+
+          if (st.banner) {
+            st.banner.life -= dt;
+            if (st.banner.life <= 0) st.banner = null;
+          }
+        }
+
+        // Active gameplay simulation
+        if (st.phase === 'playing') {
+          if (st.clearingRows.length > 0) {
+            st.clearFlashTimer -= dt;
+            if (st.clearFlashTimer <= 0) {
+              finishLineClearCollapse(st);
             }
-          } else {
-            const gravInterval = getGravityInterval(st.level);
-            st.gravityAcc += dt;
-            while (st.gravityAcc >= gravInterval) {
-              st.gravityAcc -= gravInterval;
-              if (!st.active) break;
-              const down: ActivePiece = { ...st.active, y: st.active.y + 1 };
-              if (canPlace(st.board, down)) {
-                st.active = down;
-                if (st.active.y > st.lowestLockY) {
-                  st.lowestLockY = st.active.y;
-                  st.lockResets = 0;
+          } else if (st.active) {
+            // 1. Horizontal DAS / ARR
+            if (st.horizDir !== 0) {
+              st.dasTimer += dt;
+              if (st.dasTimer >= DAS_SEC) {
+                st.arrTimer += dt;
+                while (st.arrTimer >= ARR_SEC) {
+                  st.arrTimer -= ARR_SEC;
+                  if (!tryMoveHorizontal(st.horizDir, false)) break;
                 }
-                st.grounded = !canPlace(st.board, { ...down, y: down.y + 1 });
-                if (!st.grounded) st.lockTimer = 0;
-              } else {
-                st.grounded = true;
-                break;
               }
             }
-          }
 
-          // 3. Lock Delay (450ms grace window when touching floor)
-          if (st.active) {
-            const touchingFloor = !canPlace(st.board, { ...st.active, y: st.active.y + 1 });
-            st.grounded = touchingFloor;
-            if (touchingFloor) {
-              st.lockTimer += dt;
-              if (st.lockTimer >= LOCK_DELAY_SEC) {
-                lockActivePiece(st, false);
+            // 2. Soft Drop vs Gravity
+            if (st.heldDown) {
+              st.softDropAcc += dt;
+              while (st.softDropAcc >= SOFT_DROP_INTERVAL_SEC) {
+                st.softDropAcc -= SOFT_DROP_INTERVAL_SEC;
+                if (!performSoftDropStep()) break;
               }
             } else {
-              st.lockTimer = 0;
+              const gravInterval = getGravityInterval(st.level);
+              st.gravityAcc += dt;
+              while (st.gravityAcc >= gravInterval) {
+                st.gravityAcc -= gravInterval;
+                if (!st.active) break;
+                const down: ActivePiece = { ...st.active, y: st.active.y + 1 };
+                if (canPlace(st.board, down)) {
+                  st.active = down;
+                  if (st.active.y > st.lowestLockY) {
+                    st.lowestLockY = st.active.y;
+                    st.lockResets = 0;
+                  }
+                  st.grounded = !canPlace(st.board, { ...down, y: down.y + 1 });
+                  if (!st.grounded) st.lockTimer = 0;
+                } else {
+                  st.grounded = true;
+                  break;
+                }
+              }
             }
+
+            // 3. Lock Delay (450ms grace window when touching floor)
+            if (st.active) {
+              const touchingFloor = !canPlace(st.board, { ...st.active, y: st.active.y + 1 });
+              st.grounded = touchingFloor;
+              if (touchingFloor) {
+                st.lockTimer += dt;
+                if (st.lockTimer >= LOCK_DELAY_SEC) {
+                  lockActivePiece(st, false);
+                }
+              } else {
+                st.lockTimer = 0;
+              }
+            }
+          }
+
+          // Periodic HUD sync (for soft drop score updates)
+          hudSyncAcc += dt;
+          if (hudSyncAcc >= 0.12) {
+            hudSyncAcc = 0;
+            syncHud();
           }
         }
 
-        // Periodic HUD sync (for soft drop score updates)
-        hudSyncAcc += dt;
-        if (hudSyncAcc >= 0.12) {
-          hudSyncAcc = 0;
-          syncHud();
+        const canvas = canvasRef.current;
+        if (canvas && canvas.width > 0 && canvas.height > 0) {
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            renderFrame(ctx, st, now);
+          }
         }
-      }
 
-      const canvas = canvasRef.current;
-      if (canvas && canvas.width > 0 && canvas.height > 0) {
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-          renderFrame(ctx, st, now);
+        if (st.phase === 'paused') {
+          pausedFrameDrawnRef.current = true;
+          return;
         }
-      }
+        pausedFrameDrawnRef.current = false;
 
-      if (st.phase === 'paused') {
-        pausedFrameDrawnRef.current = true;
-        return;
-      }
-      pausedFrameDrawnRef.current = false;
-
-      if (!disposed && !(typeof document !== 'undefined' && document.hidden)) {
-        rafId = window.requestAnimationFrame(tick);
+        if (!disposed && !(typeof document !== 'undefined' && document.hidden) && rafId === 0) {
+          rafId = window.requestAnimationFrame(tick);
+        }
+      } finally {
+        inTick = false;
       }
     };
 
     const startRaf = () => {
-      if (disposed || rafId !== 0) return;
+      if (disposed || inTick || rafId !== 0) return;
       if (typeof document !== 'undefined' && document.hidden) return;
       lastTime = performance.now();
       rafId = window.requestAnimationFrame(tick);

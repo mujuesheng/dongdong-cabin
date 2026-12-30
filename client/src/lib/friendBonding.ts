@@ -15,14 +15,21 @@ export const FRIEND_BOND_STORAGE_KEY = 'dongdong_friend_bonding_v1';
 export const FRIEND_BOND_CHANGED_EVENT = 'dongdong:friend-bond-changed';
 export const DAILY_FREE_WARM_TEA_LIMIT = 2;
 
-const FRIEND_BOND_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+function isValidCalendarDateKey(raw: unknown): raw is string {
+  if (typeof raw !== 'string') return false;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+  if (!m) return false;
+  const y = Number(m[1]);
+  const mo = Number(m[2]);
+  const d = Number(m[3]);
+  const maxYear = new Date().getFullYear() + 1;
+  if (y < 2000 || y > maxYear || mo < 1 || mo > 12 || d < 1 || d > 31) return false;
+  const dt = new Date(y, mo - 1, d);
+  return dt.getFullYear() === y && dt.getMonth() === mo - 1 && dt.getDate() === d;
+}
 
 function isActiveFriendBondDate(storedDate: string | undefined, todayKey: string): boolean {
-  return (
-    typeof storedDate === 'string' &&
-    FRIEND_BOND_DATE_RE.test(storedDate) &&
-    storedDate >= todayKey
-  );
+  return isValidCalendarDateKey(storedDate) && storedDate >= todayKey;
 }
 
 function getFriendBondLocalDateKey(now: Date = new Date()): string {
@@ -592,10 +599,11 @@ function sanitizeProgress(raw: unknown): FriendBondProgress | null {
     }
   }
 
-  const freeTeaDate =
-    typeof obj.freeTeaDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(obj.freeTeaDate.trim())
-      ? obj.freeTeaDate.trim()
-      : undefined;
+  const trimmedFreeTeaDate =
+    typeof obj.freeTeaDate === 'string' ? obj.freeTeaDate.trim() : '';
+  const freeTeaDate = isValidCalendarDateKey(trimmedFreeTeaDate)
+    ? trimmedFreeTeaDate
+    : undefined;
   const freeTeaCount =
     typeof obj.freeTeaCount === 'number' && Number.isFinite(obj.freeTeaCount)
       ? Math.max(0, Math.floor(obj.freeTeaCount))
@@ -1210,8 +1218,11 @@ export const FRIEND_KEEPSAKES: Readonly<Record<FriendBondId, FriendKeepsakeDef>>
   },
 };
 
-export function getFriendKeepsake(friendId: FriendBondId): FriendKeepsakeDef {
-  return FRIEND_KEEPSAKES[friendId];
+export function getFriendKeepsake(friendId: FriendBondId): FriendKeepsakeDef | undefined {
+  return typeof friendId === 'string' &&
+    Object.prototype.hasOwnProperty.call(FRIEND_KEEPSAKES, friendId)
+    ? FRIEND_KEEPSAKES[friendId]
+    : undefined;
 }
 
 export function getUnlockedFriendKeepsakeIds(): FriendBondId[] {

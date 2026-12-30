@@ -127,11 +127,18 @@ const QUIRK_META: Record<WeaponQuirkKind, WeaponQuirkInfo> = {
 const quirkCache = new Map<string, WeaponQuirkInfo>();
 
 export function getWeaponQuirk(w: FurryWeaponDef): WeaponQuirkInfo {
-  const cached = quirkCache.get(w.id);
-  if (cached) return cached;
+  if (!w || typeof w !== 'object') return QUIRK_META.none;
+  const cacheKey = typeof w.id === 'string' && w.id.length > 0 ? w.id : '';
+  if (cacheKey) {
+    const cached = quirkCache.get(cacheKey);
+    if (cached) return cached;
+  }
 
-  const splitId = w.id.replace(/([a-z0-9])([A-Z])/g, '$1 $2');
-  const key = `${splitId} ${w.name} ${w.enName}`.toLowerCase();
+  const safeId = typeof w.id === 'string' ? w.id : '';
+  const safeName = typeof w.name === 'string' ? w.name : '';
+  const safeEnName = typeof w.enName === 'string' ? w.enName : '';
+  const splitId = safeId.replace(/([a-z0-9])([A-Z])/g, '$1 $2');
+  const key = `${splitId} ${safeName} ${safeEnName}`.toLowerCase();
   const shape = w.weaponShape;
   let kind: WeaponQuirkKind = 'none';
 
@@ -308,7 +315,9 @@ export function getWeaponQuirk(w: FurryWeaponDef): WeaponQuirkInfo {
   }
 
   const info = QUIRK_META[kind];
-  quirkCache.set(w.id, info);
+  if (cacheKey) {
+    quirkCache.set(cacheKey, info);
+  }
   return info;
 }
 
@@ -318,7 +327,11 @@ export function getWeaponQuirk(w: FurryWeaponDef): WeaponQuirkInfo {
  * spear (Dragon Thrusts), scythe (Lunar Hook Reap), hammer (Home-Run Crater Slam), fan (Lotus Wind Bloom).
  */
 export function resolveMeleeSlashStyle(w: FurryWeaponDef): MeleeSlashStyle {
-  const key = `${w.id} ${w.name} ${w.enName}`.toLowerCase();
+  if (!w || typeof w !== 'object') return 'sword';
+  const safeId = typeof w.id === 'string' ? w.id : '';
+  const safeName = typeof w.name === 'string' ? w.name : '';
+  const safeEnName = typeof w.enName === 'string' ? w.enName : '';
+  const key = `${safeId} ${safeName} ${safeEnName}`.toLowerCase();
   const shape = w.weaponShape;
 
   if (

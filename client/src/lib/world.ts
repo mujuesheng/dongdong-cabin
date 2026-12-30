@@ -372,7 +372,7 @@ export const WORLD_ZONES: {
   { id: 'train', name: 'K404 午夜怪谈列车', emoji: '', group: 'underground', desc: '纯剧情探索与怪谈演绎：6 节可漫步规则车厢、悬浮对话与线索笔记，通关解锁 404 星穹专列皮肤与专属观景车厢！' },
   { id: 'school', name: '绒谷第一学园', emoji: '', group: 'outdoor', desc: '漫步校园广场与可进入教学楼，与银耳雪狐「苏晴」开启《重启高三》剧情副本' },
   { id: 'zhaosheng', name: '昭盛绒光集团大楼', emoji: '', group: 'outdoor', desc: '星光喷泉广场与可进入晶辉大堂，拜访黑豹少女「沈昭宁」开启《真假千金》剧情副本' },
-  { id: 'fortress', name: '雾岭三层老宅堡垒', emoji: '', group: 'outdoor', desc: '老宅广场，拜访德牧「林越」与林爷爷，开启《末世重生》剧情副本' },
+  { id: 'fortress', name: '雾岭三层老宅堡垒', emoji: '', group: 'outdoor', desc: '老宅广场，拜访柴犬「林越」与林爷爷，开启《末世重生》剧情副本' },
   { id: 'barn', name: '农场红谷仓内部', emoji: '', group: 'indoor', desc: '干草垛小坐、挤鲜奶、逗奶牛与绵羊，拜访花牛大婶「奶糖」' },
   { id: 'windmill', name: '农场风车塔内部', emoji: '', group: 'indoor', desc: '巨型旋转木齿轮、转动石磨磨小麦，拜访山羊老技师「风伯」' },
   { id: 'school_interior', name: '绒谷学园教学楼', emoji: '', group: 'indoor', desc: '阳光高三教室、飘动白窗帘、黑板涂鸦，拜访周明与米粒' },

@@ -49,6 +49,26 @@ const CANONICAL_ARCADE_IDS: ReadonlySet<string> = new Set([
   'mahjong', 'racer', 'gaokao', 'csquiz', 'demidovich', 'leetcode100', 'blackjack', 'bubble',
 ]);
 
+/** Canonical 16-species Fishing Codex IDs (kept local for zero-dep Node compatibility). */
+const CANONICAL_FISH_IDS: ReadonlySet<string> = new Set([
+  'brook_crucian',
+  'sakura_tetra',
+  'moss_loach',
+  'honey_minnow',
+  'silver_dace',
+  'stardew_koi',
+  'blue_moon_puffer',
+  'emerald_bass',
+  'coral_clownfish',
+  'amber_trout',
+  'rainbow_angelfish',
+  'moonlight_jelly',
+  'golden_arowana',
+  'crimson_sakura_eel',
+  'abyssal_star_eel',
+  'starry_kun_hatchling',
+]);
+
 type CanonicalFriendId =
   | 'dongdong'
   | 'cuicuisha'
@@ -258,12 +278,13 @@ export function buildSaveBackupEnvelope(
   entries: Record<string, string>,
   exportedAt: string = new Date().toISOString()
 ): string {
+  const safeEntries = isPlainRecord(entries) ? entries : {};
   const sortedData: Record<string, string> = {};
-  const keys = Object.keys(entries)
+  const keys = Object.keys(safeEntries)
     .filter((k) => !isDangerousSaveKey(k))
     .sort();
   for (const key of keys) {
-    const value = entries[key];
+    const value = safeEntries[key];
     if (typeof value === 'string') {
       sortedData[key] = value;
     }
@@ -581,7 +602,8 @@ export function summarizeSaveEntries(
   let fishCrowns = 0;
   const townMetaParsed = safeJsonParse(entries[SAVE_INTEGRITY_KEYS.TOWN_META]);
   if (isPlainRecord(townMetaParsed) && isPlainRecord(townMetaParsed.fishCrownCounts)) {
-    for (const count of Object.values(townMetaParsed.fishCrownCounts)) {
+    for (const [fishId, count] of Object.entries(townMetaParsed.fishCrownCounts)) {
+      if (isDangerousSaveKey(fishId) || !CANONICAL_FISH_IDS.has(fishId)) continue;
       fishCrowns += toSafeNonNegInt(count);
     }
   }

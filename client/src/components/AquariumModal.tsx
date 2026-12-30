@@ -83,6 +83,19 @@ function getAquariumLocalDateKey(): string {
   ).padStart(2, '0')}`;
 }
 
+function isValidCalendarDateKey(raw: unknown): raw is string {
+  if (typeof raw !== 'string') return false;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+  if (!m) return false;
+  const y = Number(m[1]);
+  const mo = Number(m[2]);
+  const d = Number(m[3]);
+  const maxYear = new Date().getFullYear() + 1;
+  if (y < 2000 || y > maxYear || mo < 1 || mo > 12 || d < 1 || d > 31) return false;
+  const dt = new Date(y, mo - 1, d);
+  return dt.getFullYear() === y && dt.getMonth() === mo - 1 && dt.getDate() === d;
+}
+
 function loadDailyFeedRecord(): AquariumDailyFeedRecord {
   const today = getAquariumLocalDateKey();
   if (typeof window === 'undefined') {
@@ -96,8 +109,9 @@ function loadDailyFeedRecord(): AquariumDailyFeedRecord {
     const parsed = JSON.parse(raw) as Partial<AquariumDailyFeedRecord> | null;
     if (
       !parsed ||
-      typeof parsed.date !== 'string' ||
-      !/^\d{4}-\d{2}-\d{2}$/.test(parsed.date) ||
+      typeof parsed !== 'object' ||
+      Array.isArray(parsed) ||
+      !isValidCalendarDateKey(parsed.date) ||
       parsed.date < today
     ) {
       return { date: today, rewardsClaimed: 0, pelletsTowardsNext: 0 };

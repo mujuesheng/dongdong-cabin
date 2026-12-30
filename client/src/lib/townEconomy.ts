@@ -1588,7 +1588,14 @@ function addFreshFishStockDirect(qty: number): number {
     const storage = window.localStorage;
     if (!storage) return 0;
     const raw = storage.getItem('furry_town_gameplay_loop_v1');
-    const parsed: unknown = raw ? JSON.parse(raw) : {};
+    let parsed: unknown = {};
+    if (raw) {
+      try {
+        parsed = JSON.parse(raw);
+      } catch {
+        parsed = {};
+      }
+    }
     const base =
       parsed && typeof parsed === 'object' && !Array.isArray(parsed)
         ? (parsed as Record<string, unknown>)

@@ -26,6 +26,9 @@ export function resolveEffectiveInputPromptStyle(
   gamepadConnected: boolean,
   gamepadFamily?: string,
 ): EffectiveInputPromptStyle {
+  if (!settings || typeof settings !== 'object') {
+    return 'keyboard';
+  }
   const mode = settings.inputPromptMode as string;
   if (
     mode === 'keyboard' ||

@@ -118,7 +118,10 @@ function loadLiarsBarStats(): LiarsBarPersistentStats {
     }
     const raw = window.localStorage.getItem(LIARS_BAR_STATS_STORAGE_KEY);
     if (!raw) return { ...DEFAULT_LIARS_BAR_STATS };
-    const parsed = JSON.parse(raw) as Partial<LiarsBarPersistentStats>;
+    const parsed = JSON.parse(raw) as Partial<LiarsBarPersistentStats> | null;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { ...DEFAULT_LIARS_BAR_STATS };
+    }
     const toNonNeg = (v: unknown) =>
       typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0;
     return {

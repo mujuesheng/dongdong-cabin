@@ -217,8 +217,14 @@ function sanitizeStoredInputCode(raw: unknown): InputCode | null {
 
 export function cloneKeybinds(map: KeybindMap): KeybindMap {
   const out = {} as KeybindMap;
+  const safeMap = map && typeof map === 'object' ? map : null;
   for (const a of DUNGEON_ACTIONS) {
-    const slots = map[a.id] ?? DEFAULT_KEYBINDS[a.id];
+    const slots =
+      safeMap &&
+      Object.prototype.hasOwnProperty.call(safeMap, a.id) &&
+      Array.isArray(safeMap[a.id])
+        ? safeMap[a.id]
+        : DEFAULT_KEYBINDS[a.id];
     out[a.id] = [slots[0] ?? null, slots[1] ?? null];
   }
   return out;
@@ -391,7 +397,14 @@ export function formatInputCode(code: InputCode | null): string {
 }
 
 export function getActionShortLabel(map: KeybindMap, actionId: DungeonActionId): string {
-  const [p, s] = map[actionId] ?? [null, null];
+  const slots =
+    map &&
+    typeof map === 'object' &&
+    Object.prototype.hasOwnProperty.call(map, actionId) &&
+    Array.isArray(map[actionId])
+      ? map[actionId]
+      : null;
+  const [p, s] = slots ?? [null, null];
   if (p && s) return `${formatInputCode(p)}/${formatInputCode(s)}`;
   if (p) return formatInputCode(p);
   if (s) return formatInputCode(s);
@@ -399,7 +412,14 @@ export function getActionShortLabel(map: KeybindMap, actionId: DungeonActionId):
 }
 
 export function getActionPrimaryLabel(map: KeybindMap, actionId: DungeonActionId): string {
-  const [p, s] = map[actionId] ?? [null, null];
+  const slots =
+    map &&
+    typeof map === 'object' &&
+    Object.prototype.hasOwnProperty.call(map, actionId) &&
+    Array.isArray(map[actionId])
+      ? map[actionId]
+      : null;
+  const [p, s] = slots ?? [null, null];
   return formatInputCode(p ?? s);
 }
 
@@ -408,9 +428,19 @@ export function isActionInSet(
   actionId: DungeonActionId,
   inputSet: Set<InputCode>
 ): boolean {
+  if (
+    !map ||
+    typeof map !== 'object' ||
+    !Object.prototype.hasOwnProperty.call(map, actionId) ||
+    !Array.isArray(map[actionId])
+  ) {
+    return false;
+  }
   const slots = map[actionId];
-  if (!slots) return false;
-  return (slots[0] !== null && inputSet.has(slots[0])) || (slots[1] !== null && inputSet.has(slots[1]));
+  return (
+    (slots[0] !== null && slots[0] !== undefined && inputSet.has(slots[0])) ||
+    (slots[1] !== null && slots[1] !== undefined && inputSet.has(slots[1]))
+  );
 }
 
 /**
@@ -429,6 +459,13 @@ export function rebindAction(
   conflictLabel: string | null;
   blockedBy?: DungeonActionId;
 } {
+  if (slotIndex !== 0 && slotIndex !== 1) {
+    return {
+      next: cloneKeybinds(map),
+      conflictLabel: null,
+    };
+  }
+
   let normalizedCode: InputCode | null = null;
   if (newCode !== null) {
     normalizedCode = sanitizeStoredInputCode(newCode);
@@ -530,10 +567,15 @@ export function applyKeybindPreset(presetId: KeybindPresetId): KeybindMap {
  * Returns an empty array when the binding map is completely conflict-free.
  */
 export function detectKeybindConflicts(binds: Partial<KeybindMap>): KeybindConflict[] {
+  if (!binds || typeof binds !== 'object') {
+    return [];
+  }
   const codeToActions = new Map<InputCode, DungeonActionId[]>();
 
   for (const meta of DUNGEON_ACTIONS) {
-    const slots = binds[meta.id];
+    const slots = Object.prototype.hasOwnProperty.call(binds, meta.id)
+      ? binds[meta.id]
+      : undefined;
     if (!Array.isArray(slots)) continue;
     for (const raw of slots) {
       if (typeof raw !== 'string' || raw.length === 0) continue;

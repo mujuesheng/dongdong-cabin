@@ -3186,7 +3186,7 @@ export function WorldMapModal({
         id: 'town_spruce',
         emoji: '◆',
         title: '云杉雪岭 · 雾岭老宅堡垒',
-        desc: '《末世重生》剧情副本已开放！重返灾前 72 小时，拜访德牧林越与林爷爷开启守护之战。',
+        desc: '《末世重生》剧情副本已开放！重返灾前 72 小时，拜访柴犬林越与林爷爷开启守护之战。',
         badgeText: moshiCleared ? '已通关 · 可重温选幕' : playerInFortress ? '当前所在 · 雪岭老宅' : '11幕剧情副本 · 可玩',
         badgeTone: playerInFortress ? 'current' : moshiCleared ? 'purified' : 'mystery',
         actionLabel: '前往雾岭老宅',

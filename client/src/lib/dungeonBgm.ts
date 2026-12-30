@@ -134,24 +134,28 @@ class DungeonBgmEngine {
       let loadedVolume = false;
       const prefsRaw = window.localStorage.getItem(AUDIO_PREFS_KEY);
       if (prefsRaw) {
-        const prefs = JSON.parse(prefsRaw) as {
-          bgmMuted?: unknown;
-          bgmVolume?: unknown;
-        } | null;
-        if (prefs && typeof prefs === 'object' && !Array.isArray(prefs)) {
-          if (typeof prefs.bgmMuted === 'boolean') {
-            this.muted = prefs.bgmMuted;
-            loadedMuted = true;
+        try {
+          const prefs = JSON.parse(prefsRaw) as {
+            bgmMuted?: unknown;
+            bgmVolume?: unknown;
+          } | null;
+          if (prefs && typeof prefs === 'object' && !Array.isArray(prefs)) {
+            if (typeof prefs.bgmMuted === 'boolean') {
+              this.muted = prefs.bgmMuted;
+              loadedMuted = true;
+            }
+            if (
+              typeof prefs.bgmVolume === 'number' &&
+              Number.isFinite(prefs.bgmVolume) &&
+              prefs.bgmVolume >= 0 &&
+              prefs.bgmVolume <= 1
+            ) {
+              this.volume = prefs.bgmVolume;
+              loadedVolume = true;
+            }
           }
-          if (
-            typeof prefs.bgmVolume === 'number' &&
-            Number.isFinite(prefs.bgmVolume) &&
-            prefs.bgmVolume >= 0 &&
-            prefs.bgmVolume <= 1
-          ) {
-            this.volume = prefs.bgmVolume;
-            loadedVolume = true;
-          }
+        } catch {
+          // Ignore malformed global audio prefs so legacy fallback keys still load
         }
       }
       if (!loadedMuted) {
@@ -485,9 +489,13 @@ class DungeonBgmEngine {
       let existing: Record<string, unknown> = {};
       const raw = window.localStorage.getItem(AUDIO_PREFS_KEY);
       if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-          existing = parsed as Record<string, unknown>;
+        try {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            existing = parsed as Record<string, unknown>;
+          }
+        } catch {
+          existing = {};
         }
       }
       if (patch.muted !== undefined) {

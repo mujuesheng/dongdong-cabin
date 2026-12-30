@@ -132,26 +132,36 @@ function readBossRushClears(): number {
       if (Number.isFinite(asNum) && asNum >= 0 && String(asNum) === raw.trim()) {
         return asNum;
       }
-      const parsed = JSON.parse(raw) as { clears?: unknown } | null;
-      if (
-        parsed &&
-        typeof parsed === 'object' &&
-        typeof parsed.clears === 'number' &&
-        Number.isFinite(parsed.clears)
-      ) {
-        return Math.max(0, Math.floor(parsed.clears));
+      try {
+        const parsed = JSON.parse(raw) as { clears?: unknown } | null;
+        if (
+          parsed &&
+          typeof parsed === 'object' &&
+          !Array.isArray(parsed) &&
+          typeof parsed.clears === 'number' &&
+          Number.isFinite(parsed.clears)
+        ) {
+          return Math.max(0, Math.floor(parsed.clears));
+        }
+      } catch {
+        // Ignore corrupted boss rush clears JSON so fallback save can still be read
       }
     }
     const hollowRaw = storage.getItem(HOLLOW_SAVE_KEY);
     if (hollowRaw) {
-      const hollow = JSON.parse(hollowRaw) as { bossRushClears?: unknown } | null;
-      if (
-        hollow &&
-        typeof hollow === 'object' &&
-        typeof hollow.bossRushClears === 'number' &&
-        Number.isFinite(hollow.bossRushClears)
-      ) {
-        return Math.max(0, Math.floor(hollow.bossRushClears));
+      try {
+        const hollow = JSON.parse(hollowRaw) as { bossRushClears?: unknown } | null;
+        if (
+          hollow &&
+          typeof hollow === 'object' &&
+          !Array.isArray(hollow) &&
+          typeof hollow.bossRushClears === 'number' &&
+          Number.isFinite(hollow.bossRushClears)
+        ) {
+          return Math.max(0, Math.floor(hollow.bossRushClears));
+        }
+      } catch {
+        // Ignore corrupted hollow save JSON
       }
     }
     return 0;
