@@ -453,6 +453,7 @@ export function PixelBuildingInterior({
   useEffect(() => {
     setLivingSnapshot(getLivingWorldSnapshot(skyMode));
     const id = window.setInterval(() => {
+      if (document.hidden || document.documentElement.dataset.titleScreenOpen === 'true') return;
       setLivingSnapshot(getLivingWorldSnapshot(skyMode));
     }, 55000);
     return () => window.clearInterval(id);
@@ -777,7 +778,10 @@ export function PixelBuildingInterior({
     window.addEventListener(BARD_BGM_EVENT, syncBard);
     window.addEventListener('dongdong:coins-changed', syncCoins);
     window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
-    const timer = window.setInterval(syncCoins, 2500);
+    const timer = window.setInterval(() => {
+      if (document.hidden || document.documentElement.dataset.titleScreenOpen === 'true') return;
+      syncCoins();
+    }, 2500);
     return () => {
       unsubBgm();
       window.removeEventListener(BARD_BGM_EVENT, syncBard);
@@ -1795,9 +1799,18 @@ export function PixelBuildingInterior({
     let nearAccum = 0;
     const petFollowMem = createCompanionFollowMemory(-1);
 
+    const isLoopPaused = () => {
+      const flag = document.documentElement.dataset.titleScreenOpen;
+      return (
+        document.hidden ||
+        flag === 'true' ||
+        (flag === undefined && Boolean(document.querySelector('[data-title-screen="furry-town"]')))
+      );
+    };
+
     const loop = (now: number) => {
       rafId = 0;
-      if (!mounted || document.hidden) return;
+      if (!mounted || isLoopPaused()) return;
       const dt = Math.min(0.05, Math.max(0, (now - lastTs) / 1000));
       lastTs = now;
 
@@ -2000,9 +2013,9 @@ export function PixelBuildingInterior({
 
       // Render 2× native 1280×720 pixel art canvas
       const canvas = canvasRef.current;
-      if (canvas) {
+      if (canvas && canvas.width > 0 && canvas.height > 0) {
         const ctx = canvas.getContext('2d');
-        if (ctx) {
+        if (ctx && ctx.canvas.width > 0 && ctx.canvas.height > 0) {
           ctx.setTransform(2, 0, 0, 2, 0, 0);
           renderBuildingInteriorScene(ctx, {
             buildingId: curId,
@@ -2028,20 +2041,29 @@ export function PixelBuildingInterior({
             absentInteriorNpcs: absentInteriorNpcsRef.current,
           });
           ctx.save();
-          ctx.imageSmoothingEnabled = false;
-          vfxRef.current.render(ctx, now / 1000);
-          ctx.restore();
+          try {
+            ctx.imageSmoothingEnabled = false;
+            vfxRef.current.render(ctx, now / 1000);
+          } finally {
+            ctx.restore();
+          }
         }
       }
 
-      if (mounted && !document.hidden) {
+      if (mounted && !isLoopPaused() && !rafId) {
         rafId = window.requestAnimationFrame(loop);
       }
     };
 
-    const onVisibilityChange = () => {
+    const syncLoopPauseState = () => {
       if (!mounted) return;
-      if (document.hidden) {
+      if (isLoopPaused()) {
+        if (keysRef.current.size > 0) keysRef.current.clear();
+        clearGamepadDirs();
+        if (pathQueueRef.current.length > 0) pathQueueRef.current = [];
+        if (pendingHotspotRef.current) pendingHotspotRef.current = null;
+        clearPendingDialogTimer();
+        avatarRef.current.moving = false;
         if (rafId) {
           window.cancelAnimationFrame(rafId);
           rafId = 0;
@@ -2052,13 +2074,15 @@ export function PixelBuildingInterior({
       }
     };
 
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    if (!document.hidden) {
+    document.addEventListener('visibilitychange', syncLoopPauseState);
+    window.addEventListener('furrytown:title-screen-changed', syncLoopPauseState);
+    if (!isLoopPaused()) {
       rafId = window.requestAnimationFrame(loop);
     }
     return () => {
       mounted = false;
-      document.removeEventListener('visibilitychange', onVisibilityChange);
+      document.removeEventListener('visibilitychange', syncLoopPauseState);
+      window.removeEventListener('furrytown:title-screen-changed', syncLoopPauseState);
       if (rafId) {
         window.cancelAnimationFrame(rafId);
         rafId = 0;

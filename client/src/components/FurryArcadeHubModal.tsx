@@ -509,9 +509,10 @@ function readArcadeBestChip(id: PixelArcadeIconId): string | null {
     };
     const pickNum = (val: unknown, keys: string[]): number => {
       if (typeof val === 'number' && Number.isFinite(val)) return val;
-      if (val && typeof val === 'object') {
+      if (val && typeof val === 'object' && !Array.isArray(val)) {
         const rec = val as Record<string, unknown>;
         for (const k of keys) {
+          if (!Object.prototype.hasOwnProperty.call(rec, k)) continue;
           const v = rec[k];
           if (typeof v === 'number' && Number.isFinite(v) && v > 0) return v;
         }
@@ -802,9 +803,11 @@ export function FurryArcadeHubModal({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (!isElementTopmostDialog(modalRef.current)) return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.key === 'Escape') {
-        if (e.repeat) return;
-        if (document.fullscreenElement) {
+        if (typeof document !== 'undefined' && document.fullscreenElement) return;
+        if (e.repeat) {
+          e.preventDefault();
           return;
         }
         if (document.activeElement === searchInputRef.current) {

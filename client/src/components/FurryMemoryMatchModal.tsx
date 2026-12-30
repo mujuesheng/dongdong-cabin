@@ -691,25 +691,34 @@ function createDefaultSave(): MemoryBestSave {
 }
 
 function sanitizeRecord(raw: unknown): DifficultyRecord {
-  if (!raw || typeof raw !== 'object') return createEmptyRecord();
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return createEmptyRecord();
   const obj = raw as Record<string, unknown>;
+  const getOwn = (key: string) =>
+    Object.prototype.hasOwnProperty.call(obj, key) ? obj[key] : undefined;
+  const rawBestTimeSec = getOwn('bestTimeSec');
+  const rawBestMoves = getOwn('bestMoves');
+  const rawBestStars = getOwn('bestStars');
+  const rawClears = getOwn('clears');
   const bestTimeSec =
-    typeof obj.bestTimeSec === 'number' && Number.isFinite(obj.bestTimeSec) && obj.bestTimeSec >= 0
-      ? Math.floor(obj.bestTimeSec)
+    typeof rawBestTimeSec === 'number' && Number.isFinite(rawBestTimeSec) && rawBestTimeSec >= 0
+      ? Math.floor(rawBestTimeSec)
       : null;
   const bestMoves =
-    typeof obj.bestMoves === 'number' && Number.isFinite(obj.bestMoves) && obj.bestMoves > 0
-      ? Math.floor(obj.bestMoves)
+    typeof rawBestMoves === 'number' && Number.isFinite(rawBestMoves) && rawBestMoves > 0
+      ? Math.floor(rawBestMoves)
       : null;
-  const rawStars = typeof obj.bestStars === 'number' ? Math.floor(obj.bestStars) : 0;
+  const rawStars =
+    typeof rawBestStars === 'number' && Number.isFinite(rawBestStars)
+      ? Math.floor(rawBestStars)
+      : 0;
   const bestStars = (rawStars >= 3 ? 3 : rawStars === 2 ? 2 : rawStars === 1 ? 1 : 0) as
     | 0
     | 1
     | 2
     | 3;
   const clears =
-    typeof obj.clears === 'number' && Number.isFinite(obj.clears) && obj.clears >= 0
-      ? Math.floor(obj.clears)
+    typeof rawClears === 'number' && Number.isFinite(rawClears) && rawClears >= 0
+      ? Math.floor(rawClears)
       : 0;
   return { bestTimeSec, bestMoves, bestStars, clears };
 }
@@ -722,26 +731,33 @@ function loadMemoryBestSave(): MemoryBestSave {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return createDefaultSave();
     const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object') return createDefaultSave();
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return createDefaultSave();
     const obj = parsed as Record<string, unknown>;
+    const getOwn = (rec: Record<string, unknown>, key: string) =>
+      Object.prototype.hasOwnProperty.call(rec, key) ? rec[key] : undefined;
+    const rawRecordsVal = getOwn(obj, 'records');
     const rawRecs =
-      obj.records && typeof obj.records === 'object'
-        ? (obj.records as Record<string, unknown>)
+      rawRecordsVal && typeof rawRecordsVal === 'object' && !Array.isArray(rawRecordsVal)
+        ? (rawRecordsVal as Record<string, unknown>)
         : {};
+    const rawTotalClears = getOwn(obj, 'totalClears');
+    const rawBestStreak = getOwn(obj, 'bestStreak');
     return {
       records: {
-        cozy: sanitizeRecord(rawRecs.cozy),
-        forest: sanitizeRecord(rawRecs.forest),
-        starry: sanitizeRecord(rawRecs.starry),
-        abyss: sanitizeRecord(rawRecs.abyss),
+        cozy: sanitizeRecord(getOwn(rawRecs, 'cozy')),
+        forest: sanitizeRecord(getOwn(rawRecs, 'forest')),
+        starry: sanitizeRecord(getOwn(rawRecs, 'starry')),
+        abyss: sanitizeRecord(getOwn(rawRecs, 'abyss')),
       },
       totalClears:
-        typeof obj.totalClears === 'number' && Number.isFinite(obj.totalClears) && obj.totalClears >= 0
-          ? Math.floor(obj.totalClears)
+        typeof rawTotalClears === 'number' &&
+        Number.isFinite(rawTotalClears) &&
+        rawTotalClears >= 0
+          ? Math.floor(rawTotalClears)
           : 0,
       bestStreak:
-        typeof obj.bestStreak === 'number' && Number.isFinite(obj.bestStreak) && obj.bestStreak >= 0
-          ? Math.floor(obj.bestStreak)
+        typeof rawBestStreak === 'number' && Number.isFinite(rawBestStreak) && rawBestStreak >= 0
+          ? Math.floor(rawBestStreak)
           : 0,
     };
   } catch {
@@ -749,12 +765,14 @@ function loadMemoryBestSave(): MemoryBestSave {
   }
 }
 
-function saveMemoryBestSave(data: MemoryBestSave): void {
+function saveMemoryBestSave(data: MemoryBestSave): boolean {
   try {
-    if (typeof window === 'undefined' || !window.localStorage) return;
+    if (typeof window === 'undefined' || !window.localStorage) return false;
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    return true;
   } catch {
     // Ignore private mode / quota errors
+    return false;
   }
 }
 
@@ -856,6 +874,8 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
   const feedbackSeqRef = useRef(0);
   const victorySettledRef = useRef(false);
   const isPausedRef = useRef<boolean>(typeof document !== 'undefined' ? document.hidden : false);
+  const elapsedBeforePauseMsRef = useRef<number>(0);
+  const activeStartPerfRef = useRef<number | null>(null);
   const [isClockPaused, setIsClockPaused] = useState<boolean>(() =>
     typeof document !== 'undefined' ? document.hidden : false
   );
@@ -946,6 +966,8 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
       streakRef.current = 0;
       maxStreakRef.current = 0;
       scoreRef.current = 0;
+      elapsedBeforePauseMsRef.current = 0;
+      activeStartPerfRef.current = null;
       setDifficultyId(targetDiffId);
       setCards(freshDeck);
       setStatus('ready');
@@ -1088,6 +1110,20 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
     startPeekTimers(rem);
   }, [startPeekTimers]);
 
+  const getElapsedMs = useCallback((): number => {
+    const base = elapsedBeforePauseMsRef.current;
+    if (activeStartPerfRef.current === null) return base;
+    return base + Math.max(0, performance.now() - activeStartPerfRef.current);
+  }, []);
+
+  const commitActiveElapsed = useCallback((): number => {
+    if (activeStartPerfRef.current !== null) {
+      elapsedBeforePauseMsRef.current += Math.max(0, performance.now() - activeStartPerfRef.current);
+      activeStartPerfRef.current = null;
+    }
+    return elapsedBeforePauseMsRef.current;
+  }, []);
+
   // Pause elapsed time & active peek timer on tab hidden, window blur, or occlusion by another dialog without double-pausing
   useEffect(() => {
     if (!open || status !== 'playing') {
@@ -1107,6 +1143,9 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
     const pauseAll = () => {
       if (isPausedRef.current) return;
       isPausedRef.current = true;
+      const committedMs = commitActiveElapsed();
+      const committedSec = Math.floor(committedMs / 1000);
+      setElapsedSec((prev) => (prev === committedSec ? prev : committedSec));
       setIsClockPaused(true);
       pausePeekIfActive();
     };
@@ -1154,16 +1193,27 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
       window.removeEventListener('focus', handleWindowFocus);
       unsubDialogs();
     };
-  }, [open, status, pausePeekIfActive, resumePeekIfPaused]);
+  }, [open, status, commitActiveElapsed, pausePeekIfActive, resumePeekIfPaused]);
 
-  // Game clock ticking only while playing and active (not hidden / blurred)
+  // Monotonic performance.now() game clock ticking only while playing and active (not hidden / blurred)
   useEffect(() => {
     if (!open || status !== 'playing' || isClockPaused) return;
-    const timer = window.setInterval(() => {
-      setElapsedSec((prev) => prev + 1);
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, [open, status, isClockPaused]);
+    if (activeStartPerfRef.current === null) {
+      activeStartPerfRef.current = performance.now();
+    }
+    const syncDisplay = () => {
+      const sec = Math.floor(getElapsedMs() / 1000);
+      setElapsedSec((prev) => (prev === sec ? prev : sec));
+    };
+    syncDisplay();
+    const timer = window.setInterval(syncDisplay, 150);
+    return () => {
+      window.clearInterval(timer);
+      const totalMs = commitActiveElapsed();
+      const sec = Math.floor(totalMs / 1000);
+      setElapsedSec((prev) => (prev === sec ? prev : sec));
+    };
+  }, [open, status, isClockPaused, getElapsedMs, commitActiveElapsed]);
 
   const handleActivatePeek = useCallback(() => {
     if (status === 'won' || busyRef.current || isBusy || isPeeking || peekCharges <= 0) return;
@@ -1171,6 +1221,9 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
     busyRef.current = true;
     soundEngine.playDoorOpen();
     if (status === 'ready') {
+      if (activeStartPerfRef.current === null && !isPausedRef.current) {
+        activeStartPerfRef.current = performance.now();
+      }
       setStatus('playing');
     }
     setPeekCharges((c) => Math.max(0, c - 1));
@@ -1193,6 +1246,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
       const ownDialog =
         modalRef.current?.closest<HTMLElement>('[role="dialog"]') ?? modalRef.current;
       if (!isElementTopmostDialog(ownDialog)) return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.key === 'Escape') {
         if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (e.repeat) {
@@ -1256,6 +1310,9 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
       if (currentSelected.includes(cardUid)) return;
 
       if (status === 'ready') {
+        if (activeStartPerfRef.current === null && !isPausedRef.current) {
+          activeStartPerfRef.current = performance.now();
+        }
         setStatus('playing');
       }
 
@@ -1355,57 +1412,73 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
           if (victorySettledRef.current) return;
           victorySettledRef.current = true;
           // BOARD CLEARED! Keep busyRef locked until next startBoard
+          const finalElapsedMs = commitActiveElapsed();
+          const finalElapsedSec = Math.floor(finalElapsedMs / 1000);
+          setElapsedSec(finalElapsedSec);
           setStatus('won');
 
-          const stars = computeStarRating(difficulty, nextMoves, elapsedSec);
+          const stars = computeStarRating(difficulty, nextMoves, finalElapsedSec);
           const baseCoins = difficulty.baseReward;
           const starBonusCoins = stars === 3 ? 12 : stars === 2 ? 5 : 0;
           const streakBonusCoins = nextMaxStreak >= 2 ? Math.min(20, nextMaxStreak * 2) : 0;
           const totalCoins = baseCoins + starBonusCoins + streakBonusCoins;
 
-          const credit = tryAddTownHoneyCoins(totalCoins);
-          setHoneyCoins(credit.coins);
+          const prevSave = loadMemoryBestSave();
+          const prevRec = prevSave.records[difficulty.id];
+          const computedNewBestTime =
+            prevRec.bestTimeSec === null || finalElapsedSec < prevRec.bestTimeSec;
+          const computedNewBestStars = stars > prevRec.bestStars;
+          const nextRec: DifficultyRecord = {
+            bestTimeSec:
+              prevRec.bestTimeSec === null
+                ? finalElapsedSec
+                : Math.min(prevRec.bestTimeSec, finalElapsedSec),
+            bestMoves:
+              prevRec.bestMoves === null ? nextMoves : Math.min(prevRec.bestMoves, nextMoves),
+            bestStars: Math.max(prevRec.bestStars, stars) as 0 | 1 | 2 | 3,
+            clears: prevRec.clears + 1,
+          };
+          const nextSave: MemoryBestSave = {
+            records: {
+              ...prevSave.records,
+              [difficulty.id]: nextRec,
+            },
+            totalClears: prevSave.totalClears + 1,
+            bestStreak: Math.max(prevSave.bestStreak, nextMaxStreak),
+          };
 
+          const bestSaved = saveMemoryBestSave(nextSave);
+          let rewardOk = false;
+          let awardedCoins = 0;
           let isNewBestTime = false;
           let isNewBestStars = false;
-          if (credit.ok) {
-            soundEngine.playSecretUnlock();
-            koiRef.current?.victoryShower(0.32, 0.72, 28);
-            koiRef.current?.victoryShower(0.55, 0.68, 32);
 
-            const prevSave = loadMemoryBestSave();
-            const prevRec = prevSave.records[difficulty.id];
-            isNewBestTime =
-              prevRec.bestTimeSec === null || elapsedSec < prevRec.bestTimeSec;
-            isNewBestStars = stars > prevRec.bestStars;
-            const nextRec: DifficultyRecord = {
-              bestTimeSec:
-                prevRec.bestTimeSec === null
-                  ? elapsedSec
-                  : Math.min(prevRec.bestTimeSec, elapsedSec),
-              bestMoves:
-                prevRec.bestMoves === null ? nextMoves : Math.min(prevRec.bestMoves, nextMoves),
-              bestStars: Math.max(prevRec.bestStars, stars) as 0 | 1 | 2 | 3,
-              clears: prevRec.clears + 1,
-            };
-            const nextSave: MemoryBestSave = {
-              records: {
-                ...prevSave.records,
-                [difficulty.id]: nextRec,
-              },
-              totalClears: prevSave.totalClears + 1,
-              bestStreak: Math.max(prevSave.bestStreak, nextMaxStreak),
-            };
-            saveMemoryBestSave(nextSave);
-            setBestSave(nextSave);
+          if (bestSaved) {
+            const credit = tryAddTownHoneyCoins(totalCoins);
+            setHoneyCoins(credit.coins);
+            if (credit.ok) {
+              rewardOk = true;
+              awardedCoins = credit.appliedDelta;
+              isNewBestTime = computedNewBestTime;
+              isNewBestStars = computedNewBestStars;
+              setBestSave(nextSave);
+              soundEngine.playSecretUnlock();
+              koiRef.current?.victoryShower(0.32, 0.72, 28);
+              koiRef.current?.victoryShower(0.55, 0.68, 32);
+            } else {
+              saveMemoryBestSave(prevSave);
+              setBestSave(prevSave);
+              soundEngine.playHurt();
+              showFeedback('warning', '存档写入失败', '蜜罐币未能入账，请检查浏览器存储空间', 'gold');
+            }
           } else {
             soundEngine.playHurt();
-            showFeedback('warning', '存档写入失败', '蜜罐币未能入账，请检查浏览器存储空间', 'gold');
+            showFeedback('warning', '存档写入失败', '战绩与蜜罐币未能入账，请检查浏览器存储空间', 'gold');
           }
 
           setVictory({
             difficulty,
-            elapsedSec,
+            elapsedSec: finalElapsedSec,
             moves: nextMoves,
             maxStreak: nextMaxStreak,
             score: nextScore,
@@ -1413,10 +1486,10 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
             baseCoins,
             starBonusCoins,
             streakBonusCoins,
-            totalCoins: credit.ok ? credit.appliedDelta : 0,
+            totalCoins: rewardOk ? awardedCoins : 0,
             isNewBestTime,
             isNewBestStars,
-            coinSaveFailed: !credit.ok,
+            coinSaveFailed: !rewardOk,
           });
         } else {
           busyRef.current = false;
@@ -1480,7 +1553,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
       isBusy,
       isPeeking,
       difficulty,
-      elapsedSec,
+      commitActiveElapsed,
       emitCardBurst,
       showFeedback,
     ]
@@ -1539,7 +1612,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
           spriteClass:
             'w-6 h-6 sm:w-7 sm:h-7 [@media(min-height:481px)_and_(max-height:640px)]:!w-5 [@media(min-height:481px)_and_(max-height:640px)]:!h-5 [@media(max-height:480px)]:!w-4 [@media(max-height:480px)]:!h-4',
           labelClass:
-            'text-[11px] [@media(min-height:481px)_and_(max-height:640px)]:!text-[10px] [@media(max-height:480px)]:!text-[9px] [@media(max-height:480px)]:!leading-none',
+            'text-[11px] [@media(min-height:481px)_and_(max-height:640px)]:!text-[10px] [@media(max-height:480px)]:!text-[10px] [@media(max-height:480px)]:!leading-none',
           showTag: false,
         };
     }

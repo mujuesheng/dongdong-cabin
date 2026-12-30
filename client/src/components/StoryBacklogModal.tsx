@@ -328,6 +328,8 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
   const [bookmarkedKeys, setBookmarkedKeys] = useState<Set<string>>(() =>
     loadStoryBookmarks(),
   );
+  const bookmarkedKeysRef = useRef<Set<string>>(bookmarkedKeys);
+  bookmarkedKeysRef.current = bookmarkedKeys;
   const [scrollPos, setScrollPos] = useState<{ atTop: boolean; atBottom: boolean }>({
     atTop: true,
     atBottom: true,
@@ -621,18 +623,21 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
   }, [open, onClose]);
 
   const toggleBookmark = useCallback((bookmarkKey: string) => {
-    setBookmarkedKeys((prev) => {
-      const next = new Set(prev);
-      if (next.has(bookmarkKey)) {
-        next.delete(bookmarkKey);
-        soundEngine.playClick();
-      } else {
-        next.add(bookmarkKey);
-        soundEngine.playPageTurn();
-      }
-      saveStoryBookmarks(next);
-      return next;
-    });
+    const next = new Set(bookmarkedKeysRef.current);
+    const removing = next.has(bookmarkKey);
+    if (removing) {
+      next.delete(bookmarkKey);
+    } else {
+      next.add(bookmarkKey);
+    }
+    bookmarkedKeysRef.current = next;
+    if (removing) {
+      soundEngine.playClick();
+    } else {
+      soundEngine.playPageTurn();
+    }
+    saveStoryBookmarks(next);
+    setBookmarkedKeys(next);
   }, []);
 
   const handleSelectChapter = useCallback((chapterVal: string) => {

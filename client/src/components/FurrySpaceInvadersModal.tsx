@@ -419,15 +419,21 @@ function loadBestRecord(): GalagaBestRecord {
   try {
     const raw = window.localStorage.getItem(BEST_STORAGE_KEY);
     if (!raw) return { bestScore: 0, maxWave: 1 };
-    const parsed = JSON.parse(raw) as Partial<GalagaBestRecord>;
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { bestScore: 0, maxWave: 1 };
+    }
+    const rec = parsed as Record<string, unknown>;
+    const bestScoreVal = Object.prototype.hasOwnProperty.call(rec, 'bestScore') ? rec.bestScore : undefined;
+    const maxWaveVal = Object.prototype.hasOwnProperty.call(rec, 'maxWave') ? rec.maxWave : undefined;
     return {
       bestScore:
-        typeof parsed.bestScore === 'number' && Number.isFinite(parsed.bestScore)
-          ? Math.max(0, Math.floor(parsed.bestScore))
+        typeof bestScoreVal === 'number' && Number.isFinite(bestScoreVal)
+          ? Math.max(0, Math.floor(bestScoreVal))
           : 0,
       maxWave:
-        typeof parsed.maxWave === 'number' && Number.isFinite(parsed.maxWave)
-          ? Math.max(1, Math.floor(parsed.maxWave))
+        typeof maxWaveVal === 'number' && Number.isFinite(maxWaveVal)
+          ? Math.max(1, Math.floor(maxWaveVal))
           : 1,
     };
   } catch {
@@ -1768,6 +1774,7 @@ export function FurrySpaceInvadersModal({
       if (e.isComposing || e.keyCode === 229) return;
       if (e.defaultPrevented) return;
       if (!isElementTopmostDialog(modalRef.current)) return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       const s = stateRef.current;
       if (e.code === 'Escape' || e.key === 'Escape') {
         if (typeof document !== 'undefined' && document.fullscreenElement) return;
@@ -2852,6 +2859,7 @@ export function FurrySpaceInvadersModal({
     const renderScene = (nowMs: number) => {
       const canvas = canvasRef.current;
       if (!canvas) return;
+      if (canvas.width <= 0 || canvas.height <= 0) return;
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
 

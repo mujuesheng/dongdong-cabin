@@ -19910,7 +19910,7 @@ export function HollowDungeonGame({
               ? 'sm:max-w-[calc(100%-10.5rem)] [@media(max-height:480px)_and_(max-width:460px)]:!max-w-[calc(100%-8.5rem)] [@media(max-height:480px)_and_(min-width:461px)_and_(max-width:639px)]:!max-w-[calc(100%-10.5rem)] [@media(max-height:480px)_and_(min-width:640px)]:!max-w-[calc(100%-10.5rem)]'
               : isParkourMode
                 ? 'sm:max-w-[calc(100%-31.5rem)] [@media(max-height:480px)_and_(max-width:460px)]:!max-w-[calc(100%-12rem)] [@media(max-height:480px)_and_(min-width:461px)_and_(max-width:639px)]:!max-w-[calc(100%-21rem)] [@media(max-height:480px)_and_(min-width:640px)]:!max-w-[calc(100%-25.5rem)]'
-                : 'sm:max-w-[calc(100%-28rem)] [@media(max-height:480px)_and_(max-width:460px)]:!max-w-[calc(100%-10rem)] [@media(max-height:480px)_and_(min-width:461px)_and_(max-width:639px)]:!max-w-[calc(100%-18.5rem)] [@media(max-height:480px)_and_(min-width:640px)]:!max-w-[calc(100%-22rem)]'
+                : 'sm:max-w-[calc(100%-28rem)] [@media(max-height:480px)_and_(max-width:460px)]:!max-w-[calc(100%-9.25rem)] [@media(max-height:480px)_and_(min-width:461px)_and_(max-width:639px)]:!max-w-[calc(100%-18.5rem)] [@media(max-height:480px)_and_(min-width:640px)]:!max-w-[calc(100%-22rem)]'
           }`}
         >
           <div className="px-hud-bar pointer-events-auto max-w-full gap-2 px-2.5 py-1.5 [@media(max-height:480px)]:!gap-1.5 [@media(max-height:480px)]:!px-1.5 [@media(max-height:480px)]:!py-1">
@@ -20041,7 +20041,7 @@ export function HollowDungeonGame({
                   </span>
                 )}
                 <span
-                  className={`max-w-full truncate rounded-[2px] border px-1.5 py-0.5 font-mono text-[11px] font-black text-amber-200 [@media(max-height:480px)]:!max-w-[82px] [@media(max-height:480px)]:py-0 [@media(max-height:480px)]:text-[10px] ${
+                  className={`max-w-full truncate rounded-[2px] border px-1.5 py-0.5 font-mono text-[11px] font-black text-amber-200 [@media(max-height:480px)]:py-0 [@media(max-height:480px)]:text-[10px] ${
                     floorMap.biome.isSecret
                       ? 'border-amber-300 bg-amber-500/20'
                       : 'border-[var(--px-ink)] bg-[var(--px-badge-bg)]'

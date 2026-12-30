@@ -162,6 +162,8 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
   const [backlogOpen, setBacklogOpen] = useState(false);
   const [autoPlay, setAutoPlay] = useState(false);
   const [autoSpeed, setAutoSpeed] = useState<VnAutoPlaySpeed>(() => loadVnAutoSpeed());
+  const autoSpeedRef = useRef<VnAutoPlaySpeed>(autoSpeed);
+  autoSpeedRef.current = autoSpeed;
   const [isTabHidden, setIsTabHidden] = useState<boolean>(() =>
     typeof document !== 'undefined' ? document.hidden : false,
   );
@@ -586,11 +588,10 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
 
   const cycleAutoSpeed = useCallback(() => {
     soundEngine.playClick();
-    setAutoSpeed((prev) => {
-      const next = nextVnAutoSpeed(prev);
-      saveVnAutoSpeed(next);
-      return next;
-    });
+    const next = nextVnAutoSpeed(autoSpeedRef.current);
+    autoSpeedRef.current = next;
+    saveVnAutoSpeed(next);
+    setAutoSpeed(next);
   }, []);
 
   const finalizeNode = useCallback(

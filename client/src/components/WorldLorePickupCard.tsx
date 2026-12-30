@@ -172,7 +172,7 @@ export const WorldLorePickupCard: React.FC<WorldLorePickupCardProps> = ({
           </button>
         </div>
 
-        <div className="space-y-2.5 overflow-y-auto px-4 py-3 text-xs leading-relaxed font-medium text-[#3b210e]">
+        <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-4 py-3 text-xs leading-relaxed font-medium text-[#3b210e]">
           {firstCollect && (
             <div className="flex flex-wrap items-center justify-between gap-2 border-2 border-[#15803d] bg-[#dcfce7] px-2.5 py-1.5 text-[11px] font-black text-[#14532d]">
               <span className="inline-flex items-center gap-1">

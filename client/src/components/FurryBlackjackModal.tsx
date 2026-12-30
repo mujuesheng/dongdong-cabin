@@ -195,18 +195,24 @@ function loadStats(): BlackjackPersistentStats {
     if (typeof window === 'undefined' || !window.localStorage) return { ...DEFAULT_STATS };
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return { ...DEFAULT_STATS };
-    const parsed = JSON.parse(raw) as Partial<BlackjackPersistentStats>;
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { ...DEFAULT_STATS };
+    }
+    const obj = parsed as Record<string, unknown>;
+    const getOwn = (key: string) =>
+      Object.prototype.hasOwnProperty.call(obj, key) ? obj[key] : undefined;
     const toNonNeg = (v: unknown) =>
       typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0;
     const toInt = (v: unknown) =>
       typeof v === 'number' && Number.isFinite(v) ? Math.trunc(v) : 0;
     return {
-      currentStreak: toNonNeg(parsed.currentStreak),
-      bestStreak: toNonNeg(parsed.bestStreak),
-      handsWon: toNonNeg(parsed.handsWon),
-      handsPlayed: toNonNeg(parsed.handsPlayed),
-      blackjacks: toNonNeg(parsed.blackjacks),
-      allTimeNetProfit: toInt(parsed.allTimeNetProfit),
+      currentStreak: toNonNeg(getOwn('currentStreak')),
+      bestStreak: toNonNeg(getOwn('bestStreak')),
+      handsWon: toNonNeg(getOwn('handsWon')),
+      handsPlayed: toNonNeg(getOwn('handsPlayed')),
+      blackjacks: toNonNeg(getOwn('blackjacks')),
+      allTimeNetProfit: toInt(getOwn('allTimeNetProfit')),
     };
   } catch {
     return { ...DEFAULT_STATS };
@@ -453,8 +459,8 @@ function PixelPlayingCard({
               <circle cx="22.5" cy="13.5" r="2.3" fill="#fde047" />
             </svg>
           </div>
-          <span className="absolute top-1 left-1.5 [@media(max-height:480px)]:top-0.5 [@media(max-height:480px)]:left-1 text-[10px] [@media(max-height:480px)]:text-[8px] text-[#fde047] font-bold">✦</span>
-          <span className="absolute bottom-1 right-1.5 [@media(max-height:480px)]:bottom-0.5 [@media(max-height:480px)]:right-1 text-[10px] [@media(max-height:480px)]:text-[8px] text-[#fde047] font-bold">✦</span>
+          <span className="absolute top-1 left-1.5 [@media(max-height:480px)]:top-0.5 [@media(max-height:480px)]:left-1 text-[10px] [@media(max-height:480px)]:text-[10px] text-[#fde047] font-bold">✦</span>
+          <span className="absolute bottom-1 right-1.5 [@media(max-height:480px)]:bottom-0.5 [@media(max-height:480px)]:right-1 text-[10px] [@media(max-height:480px)]:text-[10px] text-[#fde047] font-bold">✦</span>
         </div>
       </div>
     );
@@ -487,7 +493,7 @@ function PixelPlayingCard({
         {/* Top-left rank & suit */}
         <div className={`flex flex-col items-center leading-none self-start ${inkColor}`}>
           <span className="text-sm sm:text-[15px] [@media(max-height:480px)]:text-[11px] font-black tracking-tight">{card.rank}</span>
-          <span className="text-xs [@media(max-height:480px)]:text-[9px] leading-none mt-0.5 [@media(max-height:480px)]:mt-0">{card.suit}</span>
+          <span className="text-xs [@media(max-height:480px)]:text-[10px] leading-none mt-0.5 [@media(max-height:480px)]:mt-0">{card.suit}</span>
         </div>
 
         {/* Center crisp emblem */}
@@ -499,7 +505,7 @@ function PixelPlayingCard({
             {card.suit}
           </span>
           {(card.rank === 'J' || card.rank === 'Q' || card.rank === 'K') && (
-            <span className="text-[10px] [@media(max-height:480px)]:text-[8px] font-black tracking-wider mt-0.5 [@media(max-height:480px)]:mt-0 opacity-75">
+            <span className="text-[10px] [@media(max-height:480px)]:text-[10px] font-black tracking-wider mt-0.5 [@media(max-height:480px)]:mt-0 opacity-75">
               {card.rank === 'K' ? 'KING' : card.rank === 'Q' ? 'QUEEN' : 'JACK'}
             </span>
           )}
@@ -508,7 +514,7 @@ function PixelPlayingCard({
         {/* Bottom-right mirrored rank & suit */}
         <div className={`flex flex-col items-center leading-none self-end rotate-180 ${inkColor}`}>
           <span className="text-sm sm:text-[15px] [@media(max-height:480px)]:text-[11px] font-black tracking-tight">{card.rank}</span>
-          <span className="text-xs [@media(max-height:480px)]:text-[9px] leading-none mt-0.5 [@media(max-height:480px)]:mt-0">{card.suit}</span>
+          <span className="text-xs [@media(max-height:480px)]:text-[10px] leading-none mt-0.5 [@media(max-height:480px)]:mt-0">{card.suit}</span>
         </div>
       </div>
     </div>
@@ -1224,15 +1230,18 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
     const currentDealerHand = roundRef.current.dealerHand;
     if (currentPlayerHand.length !== 2) return;
 
+    actionLockedRef.current = true;
     let nextBet = currentBet;
     if (currentBet > 0) {
       const currentBalance = getTownHoneyCoins();
       if (currentBalance < currentBet) {
+        actionLockedRef.current = false;
         setCoins(currentBalance);
         return;
       }
       const spend = tryAddTownHoneyCoins(-currentBet);
       if (!spend.ok) {
+        actionLockedRef.current = false;
         setCoins(spend.coins);
         soundEngine.playHurt();
         setDealerMood('sympathy');
@@ -1244,7 +1253,6 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
       setActiveBet(nextBet);
     }
 
-    actionLockedRef.current = true;
     const extraCard = drawCard();
     const nextHand = [...currentPlayerHand, extraCard];
     roundRef.current = {
@@ -1307,6 +1315,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (!isElementTopmostDialog(modalRef.current)) return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.key === 'Escape') {
         if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (e.repeat) {
@@ -1574,7 +1583,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-1.5 mb-1 [@media(max-height:480px)]:mb-0.5">
                     <span className="text-xs [@media(max-height:480px)]:text-[11px] font-black text-[#fde047]">狐狸荷官阿东</span>
-                    <span className="text-[10px] [@media(max-height:480px)]:text-[9px] px-1.5 py-0.5 [@media(max-height:480px)]:py-0 bg-[#064e3b] text-[#6ee7b7] border border-[#10b981]/50 font-bold">
+                    <span className="text-[10px] [@media(max-height:480px)]:text-[10px] px-1.5 py-0.5 [@media(max-height:480px)]:py-0 bg-[#064e3b] text-[#6ee7b7] border border-[#10b981]/50 font-bold">
                       17 点停牌
                     </span>
                   </div>

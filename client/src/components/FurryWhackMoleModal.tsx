@@ -493,15 +493,21 @@ function loadBestRecord(): WhackBestRecord {
     }
     const raw = window.localStorage.getItem(BEST_STORAGE_KEY);
     if (!raw) return { bestScore: 0, bestCombo: 0 };
-    const parsed = JSON.parse(raw) as Partial<WhackBestRecord>;
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { bestScore: 0, bestCombo: 0 };
+    }
+    const rec = parsed as Record<string, unknown>;
+    const bestScoreVal = Object.prototype.hasOwnProperty.call(rec, 'bestScore') ? rec.bestScore : undefined;
+    const bestComboVal = Object.prototype.hasOwnProperty.call(rec, 'bestCombo') ? rec.bestCombo : undefined;
     return {
       bestScore:
-        typeof parsed.bestScore === 'number' && Number.isFinite(parsed.bestScore)
-          ? Math.max(0, Math.floor(parsed.bestScore))
+        typeof bestScoreVal === 'number' && Number.isFinite(bestScoreVal)
+          ? Math.max(0, Math.floor(bestScoreVal))
           : 0,
       bestCombo:
-        typeof parsed.bestCombo === 'number' && Number.isFinite(parsed.bestCombo)
-          ? Math.max(0, Math.floor(parsed.bestCombo))
+        typeof bestComboVal === 'number' && Number.isFinite(bestComboVal)
+          ? Math.max(0, Math.floor(bestComboVal))
           : 0,
     };
   } catch {
@@ -2039,6 +2045,7 @@ export function FurryWhackMoleModal({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.isComposing || e.keyCode === 229) return;
       if (!isElementTopmostDialog(modalRef.current)) return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.key === 'Escape') {
         if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (e.defaultPrevented) return;
@@ -2348,7 +2355,7 @@ export function FurryWhackMoleModal({
 
       // ---- Render crisp 580x390 pixel canvas ----
       const canvas = canvasRef.current;
-      if (canvas) {
+      if (canvas && canvas.width > 0 && canvas.height > 0) {
         const ctx = canvas.getContext('2d');
         if (ctx) {
           ctx.imageSmoothingEnabled = false;
@@ -2667,7 +2674,7 @@ export function FurryWhackMoleModal({
                     <PixelUiIcon name={m.icon} size={13} />
                     <span className="truncate">{m.name}</span>
                   </div>
-                  <div className="truncate text-[9px] text-slate-300/90 sm:text-[10px] [@media(max-height:480px)]:hidden">
+                  <div className="truncate text-[10px] text-slate-300/90 sm:text-[10px] [@media(max-height:480px)]:hidden">
                     <span className="lg:hidden">{m.shortSubtitle}</span>
                     <span className="hidden lg:inline">{m.subtitle}</span>
                   </div>
@@ -2730,7 +2737,7 @@ export function FurryWhackMoleModal({
                     </span>
                     <span className="whitespace-nowrap">极速出锤！</span>
                   </p>
-                  <div className="mt-1.5 grid w-full max-w-md grid-cols-1 gap-0.5 text-[10px] sm:mt-3 sm:gap-1 lg:grid-cols-3 lg:gap-2 [@media(max-height:480px)]:mt-1 [@media(max-height:480px)]:gap-0.5 [@media(max-height:480px)]:text-[9.5px] [@media(max-height:480px)_and_(min-width:640px)]:grid-cols-3">
+                  <div className="mt-1.5 grid w-full max-w-md grid-cols-1 gap-0.5 text-[10px] sm:mt-3 sm:gap-1 lg:grid-cols-3 lg:gap-2 [@media(max-height:480px)]:mt-1 [@media(max-height:480px)]:gap-0.5 [@media(max-height:480px)]:text-[10px] [@media(max-height:480px)_and_(min-width:640px)]:grid-cols-3">
                     <div className="flex items-center justify-between gap-2 border-2 border-amber-400/60 bg-[var(--px-bg-2)] px-2 py-0.5 sm:py-1 lg:block lg:py-1.5 [@media(max-height:480px)_and_(min-width:640px)]:block [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-[2px]">
                       <div className="inline-flex shrink-0 items-center justify-center gap-1 whitespace-nowrap font-black text-amber-200">
                         <PixelUiIcon name="paw" size={11} />

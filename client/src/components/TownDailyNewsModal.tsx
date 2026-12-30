@@ -760,14 +760,23 @@ const TOWN_SECRET_ENTRIES: readonly TownSecretEntry[] = [
 // 6. Live localStorage Readers
 // ---------------------------------------------------------------------------
 
+function isDateAtOrAfter(raw: unknown, todayKey: string): boolean {
+  return typeof raw === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw) && raw >= todayKey;
+}
+
 function readDailyNpcGiftClaimed(todayKey: string): boolean {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return false;
     const raw = window.localStorage.getItem(DAILY_NPC_GIFT_STORAGE_KEY);
     if (!raw) return false;
-    if (raw.trim() === todayKey) return true;
+    if (isDateAtOrAfter(raw.trim(), todayKey)) return true;
     const parsed = JSON.parse(raw) as { date?: unknown } | null;
-    return Boolean(parsed && typeof parsed === 'object' && parsed.date === todayKey);
+    return Boolean(
+      parsed &&
+        typeof parsed === 'object' &&
+        !Array.isArray(parsed) &&
+        isDateAtOrAfter(parsed.date, todayKey)
+    );
   } catch {
     return false;
   }
@@ -778,10 +787,15 @@ function readSunroomTeaClaimed(todayKey: string): boolean {
     if (typeof window === 'undefined' || !window.localStorage) return false;
     const raw = window.localStorage.getItem(SUNROOM_TEA_STORAGE_KEY);
     if (raw) {
-      if (raw.trim() === todayKey) return true;
+      if (isDateAtOrAfter(raw.trim(), todayKey)) return true;
       try {
         const parsed = JSON.parse(raw) as { date?: unknown } | null;
-        if (parsed && typeof parsed === 'object' && parsed.date === todayKey) {
+        if (
+          parsed &&
+          typeof parsed === 'object' &&
+          !Array.isArray(parsed) &&
+          isDateAtOrAfter(parsed.date, todayKey)
+        ) {
           return true;
         }
       } catch {
@@ -797,8 +811,13 @@ function readSunroomTeaClaimed(todayKey: string): boolean {
       if (
         parsed &&
         typeof parsed === 'object' &&
-        parsed.date === todayKey &&
-        Number(parsed.counts?.sunroom_tea) > 0
+        !Array.isArray(parsed) &&
+        isDateAtOrAfter(parsed.date, todayKey) &&
+        parsed.counts &&
+        typeof parsed.counts === 'object' &&
+        !Array.isArray(parsed.counts) &&
+        Object.prototype.hasOwnProperty.call(parsed.counts, 'sunroom_tea') &&
+        Number(parsed.counts.sunroom_tea) > 0
       ) {
         return true;
       }
@@ -827,10 +846,10 @@ function readLiveFortuneSnapshot(todayKey: string): LiveFortuneSnapshot {
       streakDays?: unknown;
       todayLot?: { title?: unknown; tierLabel?: unknown } | null;
     } | null;
-    if (!parsed || typeof parsed !== 'object') return fallback;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return fallback;
 
-    const checkedInToday = parsed.lastFreeDate === todayKey;
-    const spunWheelToday = parsed.lastFreeSpinDate === todayKey;
+    const checkedInToday = isDateAtOrAfter(parsed.lastFreeDate, todayKey);
+    const spunWheelToday = isDateAtOrAfter(parsed.lastFreeSpinDate, todayKey);
     const rawStreak =
       typeof parsed.streakDays === 'number' && Number.isFinite(parsed.streakDays)
         ? Math.max(0, Math.floor(parsed.streakDays))

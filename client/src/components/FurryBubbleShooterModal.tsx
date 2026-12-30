@@ -453,15 +453,25 @@ function loadBestRecord(): BubbleBestRecord {
   try {
     const raw = window.localStorage.getItem(BEST_STORAGE_KEY);
     if (!raw) return { bestScore: 0, maxStage: 1 };
-    const parsed = JSON.parse(raw) as Partial<BubbleBestRecord>;
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { bestScore: 0, maxStage: 1 };
+    }
+    const obj = parsed as Record<string, unknown>;
+    const rawBestScore = Object.prototype.hasOwnProperty.call(obj, 'bestScore')
+      ? obj.bestScore
+      : undefined;
+    const rawMaxStage = Object.prototype.hasOwnProperty.call(obj, 'maxStage')
+      ? obj.maxStage
+      : undefined;
     return {
       bestScore:
-        typeof parsed.bestScore === 'number' && Number.isFinite(parsed.bestScore)
-          ? Math.max(0, Math.floor(parsed.bestScore))
+        typeof rawBestScore === 'number' && Number.isFinite(rawBestScore)
+          ? Math.max(0, Math.floor(rawBestScore))
           : 0,
       maxStage:
-        typeof parsed.maxStage === 'number' && Number.isFinite(parsed.maxStage)
-          ? clamp(Math.floor(parsed.maxStage), 1, 99)
+        typeof rawMaxStage === 'number' && Number.isFinite(rawMaxStage)
+          ? clamp(Math.floor(rawMaxStage), 1, 99)
           : 1,
     };
   } catch {
@@ -1494,6 +1504,7 @@ export function FurryBubbleShooterModal({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.isComposing || e.keyCode === 229) return;
       if (!isElementTopmostDialog(modalRef.current)) return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.key === 'Escape') {
         if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (e.defaultPrevented) return;
@@ -2358,7 +2369,7 @@ export function FurryBubbleShooterModal({
 
     const render = (now: number) => {
       const canvas = canvasRef.current;
-      if (!canvas) return;
+      if (!canvas || canvas.width <= 0 || canvas.height <= 0) return;
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
       ctx.imageSmoothingEnabled = false;

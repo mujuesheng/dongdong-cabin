@@ -817,7 +817,7 @@ export function HallOfGodsModal({
             ) : (
               <div
                 ref={gridRef}
-                className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 [[data-px-fullscreen=true]_&]:gap-3.5 [[data-px-fullscreen=true]_&]:xl:grid-cols-4 [[data-px-fullscreen=true]_&]:2xl:grid-cols-5 [@media(max-height:480px)]:grid-cols-2 [@media(max-height:480px)]:gap-2"
+                className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 [[data-px-fullscreen=true]_&]:gap-3.5 [[data-px-fullscreen=true]_&]:xl:grid-cols-4 [[data-px-fullscreen=true]_&]:2xl:grid-cols-5 [@media(max-height:480px)_and_(min-width:480px)]:grid-cols-2 [@media(max-height:480px)]:gap-2"
               >
                 {filteredBiomes.map((biome) => {
                   const repBoss = biome.bossPool[0];
@@ -877,18 +877,19 @@ export function HallOfGodsModal({
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-1.5">
                               <span
-                                className={`inline-flex items-center gap-1 text-sm font-semibold ${
+                                className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-sm font-semibold ${
                                   isRadiantCleared ? 'text-[#8C5A14]' : 'text-[#1F1B16]'
                                 }`}
                               >
                                 <PixelUiIcon
                                   name={BIOME_ICON_MAP[biome.backdropStyle] ?? 'dungeon'}
                                   size={14}
+                                  className="shrink-0"
                                 />
                                 <span>{biome.name}</span>
                               </span>
                               <span
-                                className={`border px-1.5 py-0.5 font-mono text-[11px] font-semibold leading-none ${
+                                className={`shrink-0 whitespace-nowrap border px-1.5 py-0.5 font-mono text-[11px] font-semibold leading-none ${
                                   biome.isSecret
                                     ? 'border-[#5B3A6E]/45 bg-[#F4EEF7] text-[#5B3A6E]'
                                     : 'border-[#D8CEBC] bg-[#F1EADC] text-[#5C5346]'
@@ -897,8 +898,8 @@ export function HallOfGodsModal({
                                 {biome.isSecret ? `隐藏·S${biome.stage}` : `S${biome.stage}`}
                               </span>
                               {isRadiantCleared && (
-                                <span className="inline-flex items-center gap-0.5 border border-[#8C5A14] bg-[#8C5A14] px-1.5 py-0.5 text-[11px] font-semibold leading-none text-[#FAF6EE]">
-                                  <PixelUiIcon name="crown" size={10} />
+                                <span className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap border border-[#8C5A14] bg-[#8C5A14] px-1.5 py-0.5 text-[11px] font-semibold leading-none text-[#FAF6EE]">
+                                  <PixelUiIcon name="crown" size={10} className="shrink-0" />
                                   <span>辐辉</span>
                                 </span>
                               )}
@@ -992,7 +993,7 @@ export function HallOfGodsModal({
                         </div>
 
                         {/* Counterplay Guide Box */}
-                        <div className="border border-[#DFD6C5] bg-[#F8F3E8] px-2.5 py-1.5 text-[11px] leading-relaxed text-[#1F1B16] [@media(max-height:480px)]:line-clamp-1 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-1 [@media(max-height:480px)]:text-[10px]">
+                        <div className="border border-[#DFD6C5] bg-[#F8F3E8] px-2.5 py-1.5 text-[11px] leading-relaxed text-[#1F1B16] [@media(max-height:480px)_and_(min-width:480px)]:line-clamp-1 [@media(max-height:480px)_and_(max-width:479px)]:line-clamp-2 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-1 [@media(max-height:480px)]:text-[10px]">
                           <span className="mr-1 font-semibold text-[#8C5A14]">破招提示:</span>
                           <span>{tip}</span>
                         </div>

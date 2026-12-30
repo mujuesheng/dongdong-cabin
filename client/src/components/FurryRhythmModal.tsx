@@ -3857,9 +3857,9 @@ export function FurryRhythmModal({
 
           {/* Song Selection Overlay */}
           {hud.phase === 'select' && (
-            <div className="absolute inset-0 z-10 flex flex-col items-center overflow-y-auto bg-[#090814]/90 p-2 sm:p-5 [@media(max-height:480px)]:!p-1.5">
-              <div className="px-card my-auto w-full max-w-[650px] bg-[#0e0c1d]/95 p-2 sm:p-5 [@media(max-height:480px)]:!p-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 mb-2 sm:mb-3 [@media(max-height:480px)]:!mb-1.5">
+            <div className="absolute inset-0 z-10 flex flex-col items-center justify-center overflow-hidden bg-[#090814]/90 p-1.5 sm:p-4 [@media(max-height:480px)]:!p-1">
+              <div className="px-card flex max-h-full w-full max-w-[650px] flex-col overflow-hidden bg-[#0e0c1d]/95 p-2 sm:p-4 [@media(max-height:480px)]:!p-2">
+                  <div className="shrink-0 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 mb-2 sm:mb-3 [@media(max-height:480px)]:!mb-1.5">
                     <div>
                       <div className="px-plate inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[11px] text-fuchsia-200 [@media(max-height:480px)]:hidden">
                         <Sparkles className="h-3 w-3" />
@@ -3881,72 +3881,76 @@ export function FurryRhythmModal({
                   </div>
 
                   {/* 3 Progressive Songs Cards */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 sm:gap-2.5">
-                    {SONGS.map((song) => {
-                      const isSel = song.id === selectedSongId;
-                      const best = bestRecords[song.id];
-                      return (
-                        <button
-                          key={song.id}
-                          type="button"
-                          onClick={() => {
-                            if (!mutedRef.current) soundEngine.playClick();
-                            setSelectedSongId(song.id);
-                          }}
-                          className={`group relative flex flex-col justify-between border-2 bg-gradient-to-b ${song.cardGrad} p-2 sm:p-3 [@media(max-height:480px)]:!p-2 text-left transition-all cursor-pointer ${
-                            isSel
-                              ? 'border-yellow-300 shadow-[3px_3px_0_0_#070412] brightness-110'
-                              : 'border-[var(--px-ink)] hover:border-slate-400'
-                          }`}
-                        >
-                          <div>
-                            <div className="flex items-center justify-between gap-1">
-                              <PixelUiIcon name={song.icon} size={22} />
-                              <span
-                                className={`border px-1.5 py-0.5 text-[10px] font-extrabold ${song.badgeClass}`}
-                              >
-                                {song.difficultyCn}
-                              </span>
+                  <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+                    <div className="grid grid-cols-1 min-[480px]:grid-cols-3 gap-1.5 sm:gap-2.5">
+                      {SONGS.map((song) => {
+                        const isSel = song.id === selectedSongId;
+                        const best = bestRecords[song.id];
+                        return (
+                          <button
+                            key={song.id}
+                            type="button"
+                            onClick={() => {
+                              if (!mutedRef.current) soundEngine.playClick();
+                              setSelectedSongId(song.id);
+                            }}
+                            className={`group relative flex flex-col justify-between border-2 bg-gradient-to-b ${song.cardGrad} p-1.5 sm:p-3 [@media(max-height:480px)]:!p-1.5 text-left transition-all cursor-pointer ${
+                              isSel
+                                ? 'border-yellow-300 shadow-[3px_3px_0_0_#070412] brightness-110'
+                                : 'border-[var(--px-ink)] hover:border-slate-400'
+                            }`}
+                          >
+                            <div>
+                              <div className="flex items-center justify-between gap-1">
+                                <PixelUiIcon name={song.icon} size={20} />
+                                <span
+                                  className={`border px-1.5 py-0.5 text-[10px] font-extrabold ${song.badgeClass}`}
+                                >
+                                  {song.difficultyCn}
+                                </span>
+                              </div>
+                              <div className="mt-1 sm:mt-1.5 text-xs sm:text-sm font-black text-white leading-snug">
+                                {song.title}
+                              </div>
+                              <div className="text-[10px] font-mono text-slate-400">
+                                {song.bpm} BPM · 约 {song.durationSecLabel}
+                              </div>
+                              <p className="hidden sm:block mt-1.5 text-[11px] text-slate-300 leading-relaxed [@media(max-height:480px)]:!hidden">
+                                {song.desc}
+                              </p>
                             </div>
-                            <div className="mt-1 sm:mt-1.5 text-sm font-black text-white leading-snug">
-                              {song.title}
-                            </div>
-                            <div className="text-[10px] font-mono text-slate-400">
-                              {song.bpm} BPM · 约 {song.durationSecLabel}
-                            </div>
-                            <p className="hidden sm:block mt-1.5 text-[11px] text-slate-300 leading-relaxed [@media(max-height:480px)]:!hidden">
-                              {song.desc}
-                            </p>
-                          </div>
 
-                          <div className="mt-1.5 pt-1.5 sm:mt-2.5 sm:pt-2 [@media(max-height:480px)]:!mt-1 [@media(max-height:480px)]:!pt-1 border-t border-white/10 flex items-center justify-between text-[11px]">
-                            <span className="inline-flex items-center gap-0.5 font-extrabold text-amber-300">
-                              <span>+{song.clearBonus}</span>
-                              <PixelUiIcon name="honey" size={12} />
-                            </span>
-                            {best ? (
-                              <span className="inline-flex items-center gap-1 font-mono font-bold text-sky-200">
-                                <Trophy className="h-3 w-3 text-yellow-300" />
-                                {best.rank} · {best.score.toLocaleString()}
+                            <div className="mt-1 pt-1 sm:mt-2.5 sm:pt-2 [@media(max-height:480px)]:!mt-1 [@media(max-height:480px)]:!pt-1 border-t border-white/10 flex items-center justify-between text-[11px]">
+                              <span className="inline-flex items-center gap-0.5 font-extrabold text-amber-300">
+                                <span>+{song.clearBonus}</span>
+                                <PixelUiIcon name="honey" size={12} />
                               </span>
-                            ) : (
-                              <span className="text-[10px] text-slate-400">尚未挑战</span>
-                            )}
-                          </div>
-                        </button>
-                      );
-                    })}
+                              {best ? (
+                                <span className="inline-flex items-center gap-1 font-mono font-bold text-sky-200">
+                                  <Trophy className="h-3 w-3 text-yellow-300" />
+                                  {best.rank} · {best.score.toLocaleString()}
+                                </span>
+                              ) : (
+                                <span className="text-[10px] text-slate-400">尚未挑战</span>
+                              )}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
 
-                  <div className="mt-2.5 sm:mt-3.5 [@media(max-height:480px)]:!mt-2 flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-col gap-1">
-                      <div className="hidden sm:block text-[11px] text-slate-400 [@media(max-height:480px)]:!text-[10px]">
+                  <div className="shrink-0 border-t border-white/10 pt-2 mt-1.5 [@media(max-height:480px)]:mt-1 [@media(max-height:480px)]:pt-1.5 flex flex-wrap min-[480px]:flex-nowrap items-center justify-between gap-1.5">
+                    <div className="flex min-w-0 flex-col gap-1">
+                      <div className="hidden sm:block text-[11px] text-slate-400 [@media(max-height:480px)]:!hidden">
                         判定：<span className="text-yellow-300 font-bold">PERFECT ±65ms</span> ·{' '}
                         <span className="text-emerald-300 font-bold">GREAT ±125ms</span> ·{' '}
                         <span className="text-sky-300 font-bold">GOOD ±180ms</span>
                       </div>
-                      <div className="flex items-center gap-1.5 text-[11px]">
-                        <span className="text-slate-400">音频偏移校准:</span>
+                      <div className="flex items-center gap-1 sm:gap-1.5 text-[11px]">
+                        <span className="whitespace-nowrap text-slate-400">
+                          音频偏移<span className="hidden sm:inline">校准</span>:
+                        </span>
                         <button
                           type="button"
                           onClick={(e) => {
@@ -3954,13 +3958,13 @@ export function FurryRhythmModal({
                             adjustAudioOffset(-AUDIO_OFFSET_STEP_MS);
                           }}
                           disabled={audioOffsetMs <= AUDIO_OFFSET_MIN_MS}
-                          className="px-btn px-1.5 py-0 text-[10px] disabled:opacity-35"
+                          className="px-btn shrink-0 px-1.5 py-0 text-[10px] disabled:opacity-35"
                           title="音频偏移 -10ms"
                         >
                           -10
                         </button>
                         <span
-                          className={`min-w-[54px] text-center font-mono text-[11px] font-black ${
+                          className={`min-w-[46px] sm:min-w-[54px] text-center font-mono text-[11px] font-black ${
                             audioOffsetMs === 0
                               ? 'text-slate-200'
                               : audioOffsetMs > 0
@@ -3977,7 +3981,7 @@ export function FurryRhythmModal({
                             adjustAudioOffset(AUDIO_OFFSET_STEP_MS);
                           }}
                           disabled={audioOffsetMs >= AUDIO_OFFSET_MAX_MS}
-                          className="px-btn px-1.5 py-0 text-[10px] disabled:opacity-35"
+                          className="px-btn shrink-0 px-1.5 py-0 text-[10px] disabled:opacity-35"
                           title="音频偏移 +10ms"
                         >
                           +10
@@ -3989,7 +3993,7 @@ export function FurryRhythmModal({
                               if (e.detail > 0) e.currentTarget.blur();
                               adjustAudioOffset(-audioOffsetMs);
                             }}
-                            className="px-btn px-1.5 py-0 text-[10px]"
+                            className="px-btn shrink-0 px-1.5 py-0 text-[10px]"
                             title="重置偏移为 0ms"
                           >
                             归零
@@ -4003,10 +4007,10 @@ export function FurryRhythmModal({
                         if (e.detail > 0) e.currentTarget.blur();
                         startSong(selectedSong.id);
                       }}
-                      className="px-btn px-btn-accent w-full sm:w-auto justify-center px-6 py-2.5 text-sm [@media(max-height:480px)]:!px-4 [@media(max-height:480px)]:!py-1.5 [@media(max-height:480px)]:!text-xs"
+                      className="px-btn px-btn-accent shrink-0 w-full min-[480px]:w-auto justify-center px-4 sm:px-6 py-2 sm:py-2.5 text-xs sm:text-sm [@media(max-height:480px)]:!px-3 [@media(max-height:480px)]:!py-1 [@media(max-height:480px)]:!text-xs"
                     >
-                      <Play className="h-4 w-4 fill-current" />
-                      开始演奏「{selectedSong.title}」
+                      <Play className="h-4 w-4 shrink-0 fill-current" />
+                      <span>开始演奏「{selectedSong.title}」</span>
                     </button>
                   </div>
                 </div>

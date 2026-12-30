@@ -177,17 +177,25 @@ function loadHubExploreState(): HubExploreState {
   try {
     const raw = window.localStorage.getItem(HUB_EXPLORE_KEY);
     if (!raw) return base;
-    const parsed = JSON.parse(raw) as Partial<Record<StoryLandmarkZone, Partial<HubZoneExploreEntry>>>;
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return base;
+    }
+    const parsedRecord = parsed as Record<string, unknown>;
     for (const z of ['school', 'zhaosheng', 'fortress'] as const) {
+      if (!Object.prototype.hasOwnProperty.call(parsedRecord, z)) continue;
       const allowed = new Set(LANDMARK_EXPLORE_SPOTS[z].map((s) => s.id));
-      const entry = parsed[z];
-      if (entry && typeof entry === 'object') {
-        const visited = Array.isArray(entry.visited)
+      const entry = parsedRecord[z];
+      if (entry && typeof entry === 'object' && !Array.isArray(entry)) {
+        const entryObj = entry as Record<string, unknown>;
+        const visited = Array.isArray(entryObj.visited)
           ? Array.from(
-              new Set(entry.visited.filter((id): id is string => typeof id === 'string' && allowed.has(id)))
+              new Set(entryObj.visited.filter((id): id is string => typeof id === 'string' && allowed.has(id)))
             )
           : [];
-        base[z] = { visited, rewarded: Boolean(entry.rewarded) };
+        const rewarded =
+          Object.prototype.hasOwnProperty.call(entryObj, 'rewarded') && entryObj.rewarded === true;
+        base[z] = { visited, rewarded };
       }
     }
     return base;
@@ -196,12 +204,14 @@ function loadHubExploreState(): HubExploreState {
   }
 }
 
-function saveHubExploreState(state: HubExploreState): void {
-  if (typeof window === 'undefined') return;
+function saveHubExploreState(state: HubExploreState): boolean {
+  if (typeof window === 'undefined') return false;
   try {
     window.localStorage.setItem(HUB_EXPLORE_KEY, JSON.stringify(state));
+    return true;
   } catch {
     // ignore storage quota / private mode
+    return false;
   }
 }
 
@@ -514,8 +524,15 @@ export function PixelStoryLandmarkHub({
           rewarded: prevZone.rewarded || justCompleted,
         },
       };
+      const persisted = saveHubExploreState(nextAll);
+      if (!persisted) {
+        if (justCompleted) {
+          soundEngine.playHurt();
+          showToast('存档写入失败，探索奖励暂未发放，请稍后重试。');
+        }
+        return;
+      }
       hubExploreRef.current = nextAll;
-      saveHubExploreState(nextAll);
       setHubExplore(nextAll);
       if (justCompleted) {
         const credit = tryAddTownHoneyCoins(15, { skipArcadeMultiplier: true });
@@ -825,7 +842,12 @@ export function PixelStoryLandmarkHub({
     window.addEventListener('dongdong:story-theater-changed', onStoryChanged);
     window.addEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
     window.addEventListener('focus', onStoryChanged);
-    const interval = window.setInterval(onCoinsChanged, 2500);
+    const interval = window.setInterval(() => {
+      if (document.hidden || document.documentElement.dataset.titleScreenOpen === 'true') {
+        return;
+      }
+      onCoinsChanged();
+    }, 2500);
     return () => {
       unsubBgm();
       window.removeEventListener('dongdong:coins-changed', onCoinsChanged);
@@ -1573,9 +1595,18 @@ export function PixelStoryLandmarkHub({
     let lastTs = performance.now();
     let nearCheckAccum = 0;
 
+    const isLoopPaused = () => {
+      const flag = document.documentElement.dataset.titleScreenOpen;
+      return (
+        document.hidden ||
+        flag === 'true' ||
+        (flag === undefined && Boolean(document.querySelector('[data-title-screen="furry-town"]')))
+      );
+    };
+
     const loop = (now: number) => {
       rafId = 0;
-      if (!mounted || document.hidden) return;
+      if (!mounted || isLoopPaused()) return;
       const dt = Math.min(0.05, (now - lastTs) / 1000);
       lastTs = now;
 
@@ -1820,49 +1851,60 @@ export function PixelStoryLandmarkHub({
       // Render 2x native 1280x720 koi-density story landmark plaza (paused while fullscreen theater is open)
       if (!theaterOpenRef.current) {
         const canvas = canvasRef.current;
-        if (canvas) {
+        if (canvas && canvas.width > 0 && canvas.height > 0) {
           const shot = photo.begin(canvas);
-          const ctx = shot?.ctx ?? canvas.getContext('2d');
-          if (ctx) {
-            ctx.setTransform(2, 0, 0, 2, 0, 0);
-            renderStoryLandmarkScene(ctx, {
-              landmark: curZone,
-              timeMs: now,
-              skyMode: skyModeRef.current,
-              season: seasonRef.current,
-              playerX: shot ? -200 : av.x,
-              playerY: av.y,
-              playerFacing: av.facing,
-              playerMoving: av.moving,
-              character: characterRef.current,
-              petX: pt.x,
-              petY: pt.y,
-              petFacing: pt.facing,
-              petState: pt.state,
-              pet: petConfigRef.current,
-              petBubbleText: bubbleText,
-              activeEmote: shot ? null : activeEmoteRef.current,
-              hoveredId: hoveredIdRef.current,
-              gaokaoCleared: gaokaoClearedRef.current,
-              playerAction: shot ? null : activeAction,
-            });
-            ctx.save();
-            ctx.imageSmoothingEnabled = false;
-            vfxRef.current.render(ctx, now / 1000);
-            ctx.restore();
+          try {
+            const ctx = shot?.ctx ?? canvas.getContext('2d');
+            if (ctx && ctx.canvas && ctx.canvas.width > 0 && ctx.canvas.height > 0) {
+              ctx.setTransform(2, 0, 0, 2, 0, 0);
+              renderStoryLandmarkScene(ctx, {
+                landmark: curZone,
+                timeMs: now,
+                skyMode: skyModeRef.current,
+                season: seasonRef.current,
+                playerX: shot ? -200 : av.x,
+                playerY: av.y,
+                playerFacing: av.facing,
+                playerMoving: av.moving,
+                character: characterRef.current,
+                petX: pt.x,
+                petY: pt.y,
+                petFacing: pt.facing,
+                petState: pt.state,
+                pet: petConfigRef.current,
+                petBubbleText: bubbleText,
+                activeEmote: shot ? null : activeEmoteRef.current,
+                hoveredId: hoveredIdRef.current,
+                gaokaoCleared: gaokaoClearedRef.current,
+                playerAction: shot ? null : activeAction,
+              });
+              ctx.save();
+              try {
+                ctx.imageSmoothingEnabled = false;
+                vfxRef.current.render(ctx, now / 1000);
+              } finally {
+                ctx.restore();
+              }
+            }
+          } finally {
+            shot?.finish();
           }
-          shot?.finish();
         }
       }
 
-      if (mounted && !document.hidden) {
+      if (mounted && !isLoopPaused()) {
         rafId = window.requestAnimationFrame(loop);
       }
     };
 
-    const onVisibilityChange = () => {
+    const syncLoopPauseState = () => {
       if (!mounted) return;
-      if (document.hidden) {
+      if (isLoopPaused()) {
+        if (keysRef.current.size > 0) keysRef.current.clear();
+        clearGamepadDirs();
+        if (pathQueueRef.current.length > 0) pathQueueRef.current = [];
+        if (pendingHotspotRef.current) pendingHotspotRef.current = null;
+        avatarRef.current.moving = false;
         if (rafId) {
           window.cancelAnimationFrame(rafId);
           rafId = 0;
@@ -1873,13 +1915,15 @@ export function PixelStoryLandmarkHub({
       }
     };
 
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    if (!document.hidden) {
+    document.addEventListener('visibilitychange', syncLoopPauseState);
+    window.addEventListener('furrytown:title-screen-changed', syncLoopPauseState);
+    if (!isLoopPaused()) {
       rafId = window.requestAnimationFrame(loop);
     }
     return () => {
       mounted = false;
-      document.removeEventListener('visibilitychange', onVisibilityChange);
+      document.removeEventListener('visibilitychange', syncLoopPauseState);
+      window.removeEventListener('furrytown:title-screen-changed', syncLoopPauseState);
       if (rafId) {
         window.cancelAnimationFrame(rafId);
         rafId = 0;
@@ -2734,7 +2778,7 @@ export function PixelStoryLandmarkHub({
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="flex flex-wrap gap-1.5 overflow-y-auto p-2.5">
+            <div className="min-h-0 flex-1 flex flex-wrap gap-1.5 overflow-y-auto p-2.5">
               {PLAYER_EMOTES.map((em) => (
                 <button
                   key={em.id}
@@ -2786,7 +2830,7 @@ export function PixelStoryLandmarkHub({
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="grid min-h-0 flex-1 grid-cols-3 gap-1.5 overflow-y-auto p-2.5 [@media(max-height:520px)]:grid-cols-4 [@media(max-height:520px)]:gap-1.5 [@media(max-height:520px)]:p-2">
+            <div className="grid min-h-0 flex-1 grid-cols-3 gap-1.5 overflow-y-auto p-2.5 [@media(max-height:520px)_and_(min-width:520px)]:grid-cols-4 [@media(max-height:520px)]:gap-1.5 [@media(max-height:520px)]:p-2">
               {hotspots.map((sp) => (
                 <button
                   key={`quick-${sp.id}`}
@@ -3101,7 +3145,7 @@ export function PixelStoryLandmarkHub({
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="space-y-2.5 overflow-y-auto p-3 text-xs text-[var(--px-fg)] [@media(max-height:660px)]:space-y-2 [@media(max-height:660px)]:p-2.5">
+            <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto p-3 text-xs text-[var(--px-fg)] [@media(max-height:660px)]:space-y-2 [@media(max-height:660px)]:p-2.5">
               <div className="px-card p-3 text-center">
                 <div className="text-[11px] font-bold tracking-widest text-rose-300">COUNTDOWN TO GAOKAO</div>
                 <div className="my-1 font-mono text-3xl font-black text-[var(--px-accent)] tabular-nums">30 DAYS</div>
@@ -3184,7 +3228,7 @@ export function PixelStoryLandmarkHub({
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="space-y-2.5 overflow-y-auto p-3 text-xs text-[var(--px-fg)] [@media(max-height:660px)]:space-y-2 [@media(max-height:660px)]:p-2.5">
+            <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto p-3 text-xs text-[var(--px-fg)] [@media(max-height:660px)]:space-y-2 [@media(max-height:660px)]:p-2.5">
               {gaokaoCleared ? (
                 <div className="px-card border-[var(--px-accent)] p-3 text-center">
                   <div className="flex justify-center">
@@ -3256,7 +3300,7 @@ export function PixelStoryLandmarkHub({
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="space-y-2 overflow-y-auto p-3 text-xs font-black text-[var(--px-fg)]">
+            <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3 text-xs font-black text-[var(--px-fg)]">
               <button
                 type="button"
                 onClick={() => {
@@ -3489,7 +3533,7 @@ export function PixelStoryLandmarkHub({
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="space-y-2.5 overflow-y-auto p-3 text-xs text-[var(--px-fg)] [@media(max-height:660px)]:space-y-2 [@media(max-height:660px)]:p-2.5">
+            <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto p-3 text-xs text-[var(--px-fg)] [@media(max-height:660px)]:space-y-2 [@media(max-height:660px)]:p-2.5">
               <p className="px-card p-3 leading-relaxed font-bold">
                 层叠大理石喷泉在星辉下泛起碎钻般的水弧。据说在绒海金融港抛下一枚好运签，今日眼光都会像黑豹总裁一样精准！
               </p>
@@ -3567,7 +3611,7 @@ export function PixelStoryLandmarkHub({
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="space-y-2.5 overflow-y-auto p-3 text-xs text-[var(--px-fg)] [@media(max-height:660px)]:space-y-2 [@media(max-height:660px)]:p-2.5">
+            <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto p-3 text-xs text-[var(--px-fg)] [@media(max-height:660px)]:space-y-2 [@media(max-height:660px)]:p-2.5">
               <div className="px-card p-3">
                 <div className="flex items-center justify-between font-mono text-[11px] text-[var(--px-accent)] tabular-nums">
                   <span>ZHAOSHENG STARLIGHT V12</span>
@@ -3630,7 +3674,7 @@ export function PixelStoryLandmarkHub({
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="space-y-2.5 overflow-y-auto p-3 text-xs text-[var(--px-fg)] [@media(max-height:660px)]:space-y-2 [@media(max-height:660px)]:p-2.5">
+            <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto p-3 text-xs text-[var(--px-fg)] [@media(max-height:660px)]:space-y-2 [@media(max-height:660px)]:p-2.5">
               <div className="px-card p-2.5 font-mono text-[11px] text-emerald-300">
                 <div>ZHAOSHENG 昭盛绒光 ▲ 今日领涨绒海金融港</div>
                 <div className="mt-1 text-[var(--px-accent)]">STATUS: 年度股东盛典筹备中 · 敬请期待</div>
@@ -3848,7 +3892,7 @@ export function PixelStoryLandmarkHub({
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="space-y-2.5 overflow-y-auto p-3 text-xs text-[var(--px-fg)] [@media(max-height:660px)]:space-y-2 [@media(max-height:660px)]:p-2.5">
+            <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto p-3 text-xs text-[var(--px-fg)] [@media(max-height:660px)]:space-y-2 [@media(max-height:660px)]:p-2.5">
               <p className="px-card p-3 leading-relaxed font-bold">
                 院子里码得整整齐齐的军绿木箱、成排矿泉水、红十字急救箱和午餐肉罐头山——强迫症看了都极度舒适！
               </p>
@@ -3924,7 +3968,7 @@ export function PixelStoryLandmarkHub({
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="space-y-2.5 overflow-y-auto p-3 text-xs text-[var(--px-fg)] [@media(max-height:660px)]:space-y-2 [@media(max-height:660px)]:p-2.5">
+            <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto p-3 text-xs text-[var(--px-fg)] [@media(max-height:660px)]:space-y-2 [@media(max-height:660px)]:p-2.5">
               <div className="px-card grid grid-cols-2 gap-2 p-2.5">
                 <div>
                   <div className="text-[10px] font-bold text-[var(--px-muted)]">光伏储能电量</div>
@@ -3996,7 +4040,7 @@ export function PixelStoryLandmarkHub({
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="space-y-2.5 overflow-y-auto p-3 text-xs text-[var(--px-fg)] [@media(max-height:660px)]:space-y-2 [@media(max-height:660px)]:p-2.5">
+            <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto p-3 text-xs text-[var(--px-fg)] [@media(max-height:660px)]:space-y-2 [@media(max-height:660px)]:p-2.5">
               <div className="px-card space-y-1.5 p-2.5 font-mono text-[11px] tabular-nums">
                 <div className="flex justify-between">
                   <span className="text-[var(--px-muted)]">主门防御评级</span>

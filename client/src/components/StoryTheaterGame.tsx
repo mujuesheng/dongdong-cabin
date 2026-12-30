@@ -57,6 +57,10 @@ import { horrorAudio } from '../lib/horrorTheaterEngine';
 import { soundEngine } from '../lib/sound';
 import { StudioAudioPlayer, type StudioTrackSource } from '../lib/studioAudioPlayer';
 import { worldBgmEngine } from '../lib/worldBgm';
+import {
+  isElementTopmostDialog,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 import { tryAddTownHoneyCoins } from '../lib/townEconomy';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 import { StorySpeakerPortrait } from './PixelPortrait';
@@ -364,6 +368,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
   const [isTabHidden, setIsTabHidden] = useState<boolean>(() =>
     typeof document !== 'undefined' ? document.hidden : false
   );
+  const [isDialogTopmost, setIsDialogTopmost] = useState<boolean>(true);
   const mutedRef = useRef<boolean>(muted);
   mutedRef.current = muted;
   const effectiveMuted = muted || worldBgmEngine.getStatus().muted || externalMuted;
@@ -389,6 +394,9 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
   const [dialogueMode, setDialogueMode] = useState<'bubble' | 'footer'>('bubble');
   const [autoPlay, setAutoPlay] = useState<boolean>(false);
   const [autoSpeed, setAutoSpeed] = useState<VnAutoPlaySpeed>(() => loadVnAutoSpeed());
+  const autoSpeedRef = useRef<VnAutoPlaySpeed>(autoSpeed);
+  autoSpeedRef.current = autoSpeed;
+  const backdropDownRef = useRef<boolean>(false);
   const [activeMinigame, setActiveMinigame] = useState<MysteryMinigameId | null>(null);
   const [climaxSolvedThisRun, setClimaxSolvedThisRun] = useState<boolean>(false);
   const [minigameRewardToast, setMinigameRewardToast] = useState<string | null>(null);
@@ -426,9 +434,19 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
   }, [phase]);
 
   useEffect(() => {
+    const syncTopmost = () => {
+      setIsDialogTopmost(isElementTopmostDialog(rootRef.current));
+    };
+    syncTopmost();
+    return subscribeVisibleDialogs(syncTopmost);
+  }, [phase]);
+
+  useEffect(() => {
     const onStorage = (ev: StorageEvent) => {
       if (ev.key === VN_AUTO_SPEED_STORAGE_KEY) {
-        setAutoSpeed(loadVnAutoSpeed());
+        const next = loadVnAutoSpeed();
+        autoSpeedRef.current = next;
+        setAutoSpeed(next);
       }
     };
     window.addEventListener('storage', onStorage);
@@ -442,11 +460,10 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
 
   const cycleAutoSpeed = useCallback(() => {
     if (!isAudioMuted()) soundEngine.playClick();
-    setAutoSpeed((prev) => {
-      const next = nextVnAutoSpeed(prev);
-      saveVnAutoSpeed(next);
-      return next;
-    });
+    const next = nextVnAutoSpeed(autoSpeedRef.current);
+    autoSpeedRef.current = next;
+    saveVnAutoSpeed(next);
+    setAutoSpeed(next);
   }, []);
 
   useEffect(() => {
@@ -1163,6 +1180,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
     if (
       !autoPlay ||
       isTabHidden ||
+      !isDialogTopmost ||
       phase !== 'playing' ||
       (actStep !== 'intro' && actStep !== 'post_walk' && actStep !== 'success') ||
       !currentBeat ||
@@ -1174,6 +1192,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
     const baseDelayMs = Math.min(4600, Math.max(1350, 1100 + fullBeatText.length * 36));
     const delayMs = Math.max(550, Math.round(baseDelayMs / autoSpeed));
     const timer = window.setTimeout(() => {
+      if (document.hidden || !isElementTopmostDialog(rootRef.current)) return;
       advanceBeat();
     }, delayMs);
     return () => window.clearTimeout(timer);
@@ -1181,6 +1200,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
     autoPlay,
     autoSpeed,
     isTabHidden,
+    isDialogTopmost,
     phase,
     actStep,
     currentBeat,
@@ -1497,12 +1517,12 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
       }
 
       if (!e.repeat && e.key === 'Escape') {
+        if (document.fullscreenElement) {
+          return;
+        }
         if (exitActiveModalFullscreen(isAudioMuted())) {
           e.preventDefault();
           e.stopPropagation();
-          return;
-        }
-        if (document.fullscreenElement) {
           return;
         }
         if (showDeathGallery || showActDrawer || mobileMenuOpen) {
@@ -2151,11 +2171,16 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
       <div
         className="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 p-2 sm:p-3"
         onMouseDown={(e) => {
-          if (e.target === e.currentTarget) {
-            e.stopPropagation();
-            if (!isAudioMuted()) soundEngine.playClick();
-            setShowDeathGallery(false);
-          }
+          backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
+        }}
+        onClick={(e) => {
+          const startedOnBackdrop = backdropDownRef.current;
+          backdropDownRef.current = false;
+          if (!startedOnBackdrop || e.target !== e.currentTarget) return;
+          if (e.currentTarget.querySelector('.px-modal[data-px-fullscreen="true"]')) return;
+          e.stopPropagation();
+          if (!isAudioMuted()) soundEngine.playClick();
+          setShowDeathGallery(false);
         }}
       >
         <div
@@ -2199,7 +2224,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
             </div>
           </div>
 
-          <div className="grid flex-1 grid-cols-1 gap-2 overflow-y-auto p-3 sm:grid-cols-2 sm:gap-2.5 sm:p-3.5">
+          <div className="grid min-h-0 flex-1 grid-cols-1 gap-2 overflow-y-auto p-3 sm:grid-cols-2 sm:gap-2.5 sm:p-3.5">
             {allDeaths.map((entry, idx) => {
               const unlocked = discoveredDeathIds.includes(entry.id);
               return (
@@ -2248,11 +2273,16 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
       <div
         className="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 p-2 sm:p-3"
         onMouseDown={(e) => {
-          if (e.target === e.currentTarget) {
-            e.stopPropagation();
-            if (!isAudioMuted()) soundEngine.playClick();
-            setShowActDrawer(false);
-          }
+          backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
+        }}
+        onClick={(e) => {
+          const startedOnBackdrop = backdropDownRef.current;
+          backdropDownRef.current = false;
+          if (!startedOnBackdrop || e.target !== e.currentTarget) return;
+          if (e.currentTarget.querySelector('.px-modal[data-px-fullscreen="true"]')) return;
+          e.stopPropagation();
+          if (!isAudioMuted()) soundEngine.playClick();
+          setShowActDrawer(false);
         }}
       >
         <div
@@ -2285,7 +2315,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
               <X className="h-4 w-4" />
             </button>
           </div>
-          <div className="flex-1 space-y-1.5 overflow-y-auto p-3">
+          <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-3">
             {book.acts.map((act, idx) => {
               const unlocked = idx <= maxUnlockedAct;
               const actPassed = bookCleared || idx < checkpointAct;
@@ -2641,7 +2671,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                 <span className="truncate">解锁荣誉匾额：{book.trophyTitle}</span>
               </div>
             </div>
-            <div className="flex-1 overflow-y-auto p-4 sm:p-5 [@media(max-height:660px)]:p-3">
+            <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5 [@media(max-height:660px)]:p-3">
               <div className="text-center">
                 <h2 className="text-lg font-black text-[var(--px-fg)] sm:text-2xl [@media(max-height:660px)]:text-lg">
                   {book.endingTitle}
@@ -3558,7 +3588,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                   )}
                 </div>
 
-                <div className="flex-1 space-y-2 overflow-y-auto p-3 sm:p-3.5 [@media(min-height:461px)_and_(max-height:660px)]:space-y-1.5 [@media(min-height:461px)_and_(max-height:660px)]:p-2.5 [@media(max-height:460px)]:space-y-1 [@media(max-height:460px)]:p-2">
+                <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3 sm:p-3.5 [@media(min-height:461px)_and_(max-height:660px)]:space-y-1.5 [@media(min-height:461px)_and_(max-height:660px)]:p-2.5 [@media(max-height:460px)]:space-y-1 [@media(max-height:460px)]:p-2">
                   <div className="px-card border-l-[3px] border-l-[var(--px-accent)] bg-[var(--px-badge-bg)] px-3 py-2 text-xs leading-relaxed font-black break-words whitespace-pre-wrap text-[var(--px-fg)] sm:text-[13px] [@media(max-height:660px)]:px-2.5 [@media(max-height:660px)]:py-1.5 [@media(max-height:660px)]:text-xs">
                     {currentAct.choicePrompt}
                   </div>
@@ -3591,25 +3621,25 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                               {opt.text}
                             </span>
                             {isVisitedDeath && (
-                              <span className="px-plate inline-flex items-center gap-0.5 !px-1.5 !py-0.5 !text-[9.5px] !text-rose-300">
+                              <span className="px-plate inline-flex items-center gap-0.5 !px-1.5 !py-0.5 !text-[10px] !text-rose-300">
                                 <PixelUiIcon name="skull" size={10} />
                                 <span>已收录死局</span>
                               </span>
                             )}
                             {isKnownTrueRoute && (
-                              <span className="px-plate inline-flex items-center gap-0.5 !px-1.5 !py-0.5 !text-[9.5px] !text-emerald-300">
+                              <span className="px-plate inline-flex items-center gap-0.5 !px-1.5 !py-0.5 !text-[10px] !text-emerald-300">
                                 <PixelUiIcon name="check" size={10} />
                                 <span>★ 真线已通</span>
                               </span>
                             )}
                             {isUnexploredDeath && (
-                              <span className="px-plate inline-flex items-center gap-0.5 !px-1.5 !py-0.5 !text-[9.5px] !text-amber-300">
+                              <span className="px-plate inline-flex items-center gap-0.5 !px-1.5 !py-0.5 !text-[10px] !text-amber-300">
                                 <PixelUiIcon name="sparkle" size={10} />
                                 <span>✦ 未探索死局</span>
                               </span>
                             )}
                             {isNewBranchHint && (
-                              <span className="px-plate inline-flex items-center gap-0.5 !px-1.5 !py-0.5 !text-[9.5px] !text-amber-200">
+                              <span className="px-plate inline-flex items-center gap-0.5 !px-1.5 !py-0.5 !text-[10px] !text-amber-200">
                                 <PixelUiIcon name="star" size={10} />
                                 <span>✦ 新分支</span>
                               </span>
@@ -3679,7 +3709,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                 )}
               </div>
 
-              <div className="flex-1 overflow-y-auto p-3.5 sm:p-4 [@media(min-height:461px)_and_(max-height:660px)]:p-3 [@media(max-height:460px)]:p-2.5">
+              <div className="min-h-0 flex-1 overflow-y-auto p-3.5 sm:p-4 [@media(min-height:461px)_and_(max-height:660px)]:p-3 [@media(max-height:460px)]:p-2.5">
                 <p className="px-card p-2.5 text-xs leading-relaxed sm:p-3 sm:text-sm [@media(max-height:660px)]:p-2.5 [@media(max-height:660px)]:text-xs">
                   {activeDeath.desc}
                 </p>

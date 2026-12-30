@@ -372,10 +372,14 @@ export function PixelArcadeHall({
     facing: 'left' as 'left' | 'right',
     state: 'idle' as 'idle' | 'walking' | 'sleeping' | 'happy',
   });
+  const monotonicNow = () =>
+    typeof performance !== 'undefined' && typeof performance.now === 'function'
+      ? performance.now()
+      : Date.now();
   const petFollowMemRef = useRef(createCompanionFollowMemory(-1));
   const petTargetRef = useRef<{ x: number; y: number } | null>(null);
-  const petFollowUntilRef = useRef<number>(Date.now() + 4500);
-  const petPauseUntilRef = useRef<number>(Date.now() + 1200);
+  const petFollowUntilRef = useRef<number>(monotonicNow() + 4500);
+  const petPauseUntilRef = useRef<number>(monotonicNow() + 1200);
   const petHeartUntilRef = useRef<number>(0);
   const activeEmoteRef = useRef<ActivePlayerEmote | null>(null);
   const reducedMotionRef = useRef<boolean>(false);
@@ -474,7 +478,10 @@ export function PixelArcadeHall({
         }
       }
     };
-    const id = window.setInterval(refresh, 2500);
+    const id = window.setInterval(() => {
+      if (document.hidden || document.documentElement.dataset.titleScreenOpen === 'true') return;
+      refresh();
+    }, 2500);
     window.addEventListener('focus', refresh);
     window.addEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, refresh);
     window.addEventListener('dongdong:coins-changed', refresh);
@@ -736,7 +743,7 @@ export function PixelArcadeHall({
   };
 
   const triggerPlayerEmote = (id: PlayerEmoteId) => {
-    const now = performance.now();
+    const now = monotonicNow();
     activeEmoteRef.current = {
       id,
       startedAt: now,
@@ -748,7 +755,7 @@ export function PixelArcadeHall({
     else if (id === 'sparkle') soundEngine.playSecretUnlock();
     else soundEngine.playSleepChime();
     petHeartUntilRef.current = now + 2000;
-    petPauseUntilRef.current = Date.now() + 2000;
+    petPauseUntilRef.current = now + 2000;
     petTargetRef.current = null;
     petRef.current.state = 'happy';
     setEmotePickerOpen(false);
@@ -836,7 +843,11 @@ export function PixelArcadeHall({
         return;
       }
 
-      if (ui.moreMenuOpen) return;
+      if (ui.moreMenuOpen || ui.emotePickerOpen) {
+        keysRef.current.clear();
+        clearGamepadDirs();
+        return;
+      }
       const k = e.key.toLowerCase();
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
         if (ui.pickerStation && isCompactPickerViewport()) {
@@ -1000,15 +1011,24 @@ export function PixelArcadeHall({
     let lastNearbyCheck = 0;
     let lastTimeMs = performance.now();
 
+    const isLoopPaused = () => {
+      const flag = document.documentElement.dataset.titleScreenOpen;
+      return (
+        document.hidden ||
+        flag === 'true' ||
+        (flag === undefined && Boolean(document.querySelector('[data-title-screen="furry-town"]')))
+      );
+    };
+
     const scheduleNext = () => {
-      if (mounted && !document.hidden && !raf) {
+      if (mounted && !isLoopPaused() && !raf) {
         raf = window.requestAnimationFrame(loop);
       }
     };
 
     const loop = (timeMs: number) => {
       raf = 0;
-      if (!mounted || document.hidden) return;
+      if (!mounted || isLoopPaused()) return;
       const dt = Math.min(0.05, Math.max(0.001, (timeMs - lastTimeMs) / 1000));
       lastTimeMs = timeMs;
       const frameScale = dt * 60;
@@ -1173,7 +1193,7 @@ export function PixelArcadeHall({
           petFollowMemRef.current.path.length = 0;
         }
       }
-      const now = Date.now();
+      const now = monotonicNow();
       const petCheering = timeMs < petHeartUntilRef.current;
       const distToPlayer = Math.hypot(av.x - pt.x, av.y - pt.y);
       if (distToPlayer > 175) {
@@ -1265,9 +1285,13 @@ export function PixelArcadeHall({
       // 4. Render 1280x720 Koi-Fish-Density Arcade Hall + Depth-Sorted Character & Pet!
       const canvas = canvasRef.current;
       if (canvas) {
+        if (canvas.width <= 0 || canvas.height <= 0) {
+          scheduleNext();
+          return;
+        }
         const shot = photo.begin(canvas);
         const ctx = shot?.ctx ?? canvas.getContext('2d');
-        if (!ctx) {
+        if (!ctx || ctx.canvas.width <= 0 || ctx.canvas.height <= 0) {
           shot?.finish();
           scheduleNext();
           return;
@@ -1279,58 +1303,64 @@ export function PixelArcadeHall({
         const drawPlayerAndEmote = () => {
           if (shot) return;
           ctx.save();
-          ctx.setTransform(2, 0, 0, 2, 0, 0);
-          ctx.imageSmoothingEnabled = false;
-          drawWorldCharacter(
-            ctx,
-            av.x / 2,
-            av.y / 2,
-            s.character,
-            av.facing,
-            av.moving,
-            timeMs
-          );
-          if (activeEmoteRef.current) {
-            if (timeMs >= activeEmoteRef.current.expiresAt) {
-              activeEmoteRef.current = null;
-            } else {
-              drawPlayerEmote(ctx, av.x / 2, av.y / 2, activeEmoteRef.current, timeMs);
+          try {
+            ctx.setTransform(2, 0, 0, 2, 0, 0);
+            ctx.imageSmoothingEnabled = false;
+            drawWorldCharacter(
+              ctx,
+              av.x / 2,
+              av.y / 2,
+              s.character,
+              av.facing,
+              av.moving,
+              timeMs
+            );
+            if (activeEmoteRef.current) {
+              if (timeMs >= activeEmoteRef.current.expiresAt) {
+                activeEmoteRef.current = null;
+              } else {
+                drawPlayerEmote(ctx, av.x / 2, av.y / 2, activeEmoteRef.current, timeMs);
+              }
             }
+          } finally {
+            ctx.restore();
           }
-          ctx.restore();
         };
 
         const drawPetAndBubble = () => {
           ctx.save();
-          ctx.setTransform(2, 0, 0, 2, 0, 0);
-          ctx.imageSmoothingEnabled = false;
-          drawWorldPet(
-            ctx,
-            pt.x / 2,
-            pt.y / 2,
-            s.pet,
-            pt.facing,
-            pt.state,
-            timeMs
-          );
-          if (isPettingNow) {
-            const hProg = 1 - (petHeartUntilRef.current - timeMs) / 2000;
-            drawMiniPixelHeart(ctx, pt.x / 2, pt.y / 2 - 28 - hProg * 18);
+          try {
+            ctx.setTransform(2, 0, 0, 2, 0, 0);
+            ctx.imageSmoothingEnabled = false;
+            drawWorldPet(
+              ctx,
+              pt.x / 2,
+              pt.y / 2,
+              s.pet,
+              pt.facing,
+              pt.state,
+              timeMs
+            );
+            if (isPettingNow) {
+              const hProg = 1 - (petHeartUntilRef.current - timeMs) / 2000;
+              drawMiniPixelHeart(ctx, pt.x / 2, pt.y / 2 - 28 - hProg * 18);
+            }
+            const bubbleText = getActivePetBubbleText(
+              {
+                zone: 'arcade',
+                skyMode: s.skyMode,
+                petName: s.pet.name,
+                musicOn: s.musicOn,
+                pettingActive: isPettingNow,
+              },
+              timeMs
+            );
+            if (bubbleText) {
+              drawPetSpeechBubble(ctx, pt.x / 2, pt.y / 2, bubbleText, timeMs, isPettingNow);
+            }
+          } finally {
+            ctx.restore();
           }
-          const bubbleText = getActivePetBubbleText(
-            {
-              zone: 'arcade',
-              skyMode: s.skyMode,
-              petName: s.pet.name,
-              musicOn: s.musicOn,
-              pettingActive: isPettingNow,
-            },
-            timeMs
-          );
-          if (bubbleText) {
-            drawPetSpeechBubble(ctx, pt.x / 2, pt.y / 2, bubbleText, timeMs, isPettingNow);
-          }
-          ctx.restore();
         };
 
         renderArcadeHallScene(
@@ -1364,9 +1394,14 @@ export function PixelArcadeHall({
       scheduleNext();
     };
 
-    const onVisibilityChange = () => {
+    const syncLoopPauseState = () => {
       if (!mounted) return;
-      if (document.hidden) {
+      if (isLoopPaused()) {
+        if (keysRef.current.size > 0) keysRef.current.clear();
+        clearGamepadDirs();
+        if (pathQueueRef.current.length > 0) pathQueueRef.current = [];
+        if (pendingStationRef.current) pendingStationRef.current = null;
+        avatarRef.current.moving = false;
         if (raf) {
           window.cancelAnimationFrame(raf);
           raf = 0;
@@ -1377,13 +1412,15 @@ export function PixelArcadeHall({
       }
     };
 
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    if (!document.hidden) {
+    document.addEventListener('visibilitychange', syncLoopPauseState);
+    window.addEventListener('furrytown:title-screen-changed', syncLoopPauseState);
+    if (!isLoopPaused()) {
       raf = window.requestAnimationFrame(loop);
     }
     return () => {
       mounted = false;
-      document.removeEventListener('visibilitychange', onVisibilityChange);
+      document.removeEventListener('visibilitychange', syncLoopPauseState);
+      window.removeEventListener('furrytown:title-screen-changed', syncLoopPauseState);
       if (raf) {
         window.cancelAnimationFrame(raf);
         raf = 0;
@@ -1409,8 +1446,9 @@ export function PixelArcadeHall({
     const petPos = petRef.current;
     if (Math.hypot(loc.x - petPos.x, loc.y - (petPos.y - 22)) < 48) {
       soundEngine.playCatMeow();
-      petHeartUntilRef.current = performance.now() + 2000;
-      petFollowUntilRef.current = Date.now() + 7000;
+      const nowMono = monotonicNow();
+      petHeartUntilRef.current = nowMono + 2000;
+      petFollowUntilRef.current = nowMono + 7000;
       petPauseUntilRef.current = 0;
       petRef.current.state = 'happy';
       return;

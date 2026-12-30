@@ -350,17 +350,20 @@ function drawMonumentalZooPlaza(
     // === TRUE 1:1 EXTRACTED MULTI-LAYER ZOO PLAZA SCENE GRAPH ===
     // L1: Independent top-left overhanging wisteria gently swaying in the breeze (zero sky dragging!)
     ctx.save();
-    ctx.transform(1, 0, reducedMotion ? 0 : Math.sin(animT * 1.15) * 0.018, 1, 0, 0);
-    drawModularSpriteBottom(
-      ctx,
-      'props',
-      zooCleared ? 'ext_zoo_wisteria_day' : 'ext_zoo_wisteria_cursed',
-      147.2,
-      134,
-      293.5,
-      133.5
-    );
-    ctx.restore();
+    try {
+      ctx.transform(1, 0, reducedMotion ? 0 : Math.sin(animT * 1.15) * 0.018, 1, 0, 0);
+      drawModularSpriteBottom(
+        ctx,
+        'props',
+        zooCleared ? 'ext_zoo_wisteria_day' : 'ext_zoo_wisteria_cursed',
+        147.2,
+        134,
+        293.5,
+        133.5
+      );
+    } finally {
+      ctx.restore();
+    }
 
     if (zooCleared) {
       // L2 (Purified): Gently fluttering festive bunting flags across the golden Zoo Gate arch
@@ -817,25 +820,28 @@ function drawMonumentalZooPlaza(
     const flicker = reducedMotion ? 0.85 : Math.sin(animT * 17) * Math.sin(animT * 4.3) > 0.9 ? 0.38 : 1;
 
     ctx.save();
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    if (isGlitching) {
-      // Chromatic crimson/cyan ghost offset + horizontal static scanlines
-      ctx.globalAlpha = 0.55;
+    try {
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      if (isGlitching) {
+        // Chromatic crimson/cyan ghost offset + horizontal static scanlines
+        ctx.globalAlpha = 0.55;
+        ctx.font = 'bold 16px "Microsoft YaHei", monospace';
+        ctx.fillStyle = '#f43f5e';
+        ctx.fillText('404 午夜动物园', 320 - jitterX - 2, 89);
+        p(ctx, 206, 84 + Math.abs(jitterX), 228, 2, 'rgba(56, 189, 248, 0.38)');
+        p(ctx, 224, 96 - Math.abs(jitterX), 184, 1, 'rgba(244, 63, 94, 0.45)');
+      }
+      ctx.globalAlpha = flicker;
       ctx.font = 'bold 16px "Microsoft YaHei", monospace';
-      ctx.fillStyle = '#f43f5e';
-      ctx.fillText('404 午夜动物园', 320 - jitterX - 2, 89);
-      p(ctx, 206, 84 + Math.abs(jitterX), 228, 2, 'rgba(56, 189, 248, 0.38)');
-      p(ctx, 224, 96 - Math.abs(jitterX), 184, 1, 'rgba(244, 63, 94, 0.45)');
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillText('404 午夜动物园', 320 + jitterX, 89);
+      ctx.font = 'bold 8px monospace';
+      ctx.fillStyle = isGlitching ? '#fda4af' : '#fde68a';
+      ctx.fillText('MIDNIGHT ZOO · GATE 0404', 320 - Math.round(jitterX * 0.5), 103);
+    } finally {
+      ctx.restore();
     }
-    ctx.globalAlpha = flicker;
-    ctx.font = 'bold 16px "Microsoft YaHei", monospace';
-    ctx.fillStyle = '#38bdf8';
-    ctx.fillText('404 午夜动物园', 320 + jitterX, 89);
-    ctx.font = 'bold 8px monospace';
-    ctx.fillStyle = isGlitching ? '#fda4af' : '#fde68a';
-    ctx.fillText('MIDNIGHT ZOO · GATE 0404', 320 - Math.round(jitterX * 0.5), 103);
-    ctx.restore();
   } else {
     // Crisp Celebratory Starlight Zoo Marquee with Warm Golden Border & ZERO Glitch!
     p(ctx, 194, 70, 252, 42, '#78350f');
@@ -852,15 +858,18 @@ function drawMonumentalZooPlaza(
     p(ctx, 437, 105, 3, 3, '#fef08a');
 
     ctx.save();
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = 'bold 16px "Microsoft YaHei", monospace';
-    ctx.fillStyle = '#fef08a';
-    ctx.fillText('404 星海动物园', 320, 89);
-    ctx.font = 'bold 8px monospace';
-    ctx.fillStyle = '#bae6fd';
-    ctx.fillText('STARLIGHT ZOO · OPEN', 320, 103);
-    ctx.restore();
+    try {
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = 'bold 16px "Microsoft YaHei", monospace';
+      ctx.fillStyle = '#fef08a';
+      ctx.fillText('404 星海动物园', 320, 89);
+      ctx.font = 'bold 8px monospace';
+      ctx.fillStyle = '#bae6fd';
+      ctx.fillText('STARLIGHT ZOO · OPEN', 320, 103);
+    } finally {
+      ctx.restore();
+    }
   }
 
   // Archway Opening + Iron Double Gates
@@ -939,35 +948,38 @@ function drawMonumentalZooPlaza(
     p(ctx, 212, 188, 216, 58, isNight ? '#14532d' : '#1e8a48');
     p(ctx, 212, 188, 216, 4, isNight ? '#166534' : '#4ade80');
     ctx.save();
-    ctx.beginPath();
-    ctx.rect(212, 112, 216, 134);
-    ctx.clip();
-    // Bark trunks for purified park trees inside the archway
-    p(ctx, 245, 174, 7, 22, '#5c341a');
-    p(ctx, 246, 174, 2, 22, '#8c5530');
-    p(ctx, 389, 176, 7, 20, '#5c341a');
-    p(ctx, 390, 176, 2, 20, '#8c5530');
-    drawCachedFoliageCanopy(ctx, {
-      cx: 248,
-      cy: 164,
-      rx: 26,
-      ry: 20,
-      style: 'oak',
-      palette: isNight ? ZOO_OAK_PALETTE : ZOO_PURIFIED_OAK_PALETTE,
-      seed: 4051,
-      swayX: sway * 0.7,
-    });
-    drawCachedFoliageCanopy(ctx, {
-      cx: 392,
-      cy: 166,
-      rx: 25,
-      ry: 19,
-      style: 'oak',
-      palette: isNight ? ZOO_OAK_PALETTE : ZOO_PURIFIED_OAK_PALETTE,
-      seed: 4052,
-      swayX: -sway * 0.7,
-    });
-    ctx.restore();
+    try {
+      ctx.beginPath();
+      ctx.rect(212, 112, 216, 134);
+      ctx.clip();
+      // Bark trunks for purified park trees inside the archway
+      p(ctx, 245, 174, 7, 22, '#5c341a');
+      p(ctx, 246, 174, 2, 22, '#8c5530');
+      p(ctx, 389, 176, 7, 20, '#5c341a');
+      p(ctx, 390, 176, 2, 20, '#8c5530');
+      drawCachedFoliageCanopy(ctx, {
+        cx: 248,
+        cy: 164,
+        rx: 26,
+        ry: 20,
+        style: 'oak',
+        palette: isNight ? ZOO_OAK_PALETTE : ZOO_PURIFIED_OAK_PALETTE,
+        seed: 4051,
+        swayX: sway * 0.7,
+      });
+      drawCachedFoliageCanopy(ctx, {
+        cx: 392,
+        cy: 166,
+        rx: 25,
+        ry: 19,
+        style: 'oak',
+        palette: isNight ? ZOO_OAK_PALETTE : ZOO_PURIFIED_OAK_PALETTE,
+        seed: 4052,
+        swayX: -sway * 0.7,
+      });
+    } finally {
+      ctx.restore();
+    }
     // Inviting carved warm-sandstone park pathway receding inside (crisp contrast, zero white-out!)
     p(ctx, 294, 188, 52, 58, isNight ? '#6e604c' : '#d6c4a5');
     p(ctx, 276, 212, 88, 34, isNight ? '#5c5040' : '#c9b38f');
@@ -1430,7 +1442,9 @@ function claimDailyZooTicketSouvenir(): {
   try {
     const today = getZooTodayKey();
     const prev = window.localStorage.getItem(ZOO_TICKET_DAILY_KEY);
-    if (prev === today) return { status: 'already', rollback: () => {} };
+    if (typeof prev === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(prev) && prev >= today) {
+      return { status: 'already', rollback: () => {} };
+    }
     window.localStorage.setItem(ZOO_TICKET_DAILY_KEY, today);
     return {
       status: 'claimed',
@@ -1692,7 +1706,10 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
     window.addEventListener('storage', syncZooCleared);
     window.addEventListener('focus', syncZooCleared);
     document.addEventListener('visibilitychange', onVisibility);
-    const interval = window.setInterval(syncZooCleared, 2000);
+    const interval = window.setInterval(() => {
+      if (document.hidden || document.documentElement.dataset.titleScreenOpen === 'true') return;
+      syncZooCleared();
+    }, 2000);
     return () => {
       window.removeEventListener('dongdong:midnight-zoo-changed', syncZooCleared);
       window.removeEventListener('dongdong:coins-changed', syncZooCleared);
@@ -1960,9 +1977,11 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
       facing: liveRef.current.petFacing,
       state: liveRef.current.petState,
     };
+    const isLoopPaused = () =>
+      document.hidden || document.documentElement.dataset.titleScreenOpen === 'true';
     const tick = (now: number) => {
       rafId = 0;
-      if (!mounted || document.hidden) return;
+      if (!mounted || isLoopPaused()) return;
       const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
       last = now;
       const s = liveRef.current;
@@ -2134,52 +2153,55 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
       s.petState = petActor.state === 'walking' ? 'walking' : 'idle';
 
       const canvas = canvasRef.current;
-      if (canvas) {
+      if (canvas && canvas.width > 0 && canvas.height > 0) {
         const ctx = canvas.getContext('2d');
         if (ctx) {
           ctx.save();
-          ctx.scale(2, 2);
-          ctx.imageSmoothingEnabled = false;
-          const stageExtras = activeCutscene.active
-            ? buildCutsceneStageEntities({
-                colMap: ZOO_PLAZA_COLLISION,
-                playerX: s.playerX,
-                playerY: s.playerY,
-                playerSpecies: characterRef.current.species,
-                existingActors: [],
-                timeMs: now,
-                currentZone: 'zoo_plaza',
-              })
-            : EMPTY_CUTSCENE_STAGE_ENTITIES;
-          drawMonumentalZooPlaza(
-            ctx,
-            now / 1000,
-            skyModeRef.current,
-            s.playerX,
-            s.playerY,
-            s.facing,
-            s.walking,
-            s.petX,
-            s.petY,
-            s.petFacing,
-            s.petState,
-            characterRef.current,
-            petRef.current,
-            hoveredRef.current,
-            zooClearedRef.current,
-            stageExtras
-          );
-          drawZoneStoryAndLoreOverlays(ctx, 'zoo_plaza', now / 1000, hoverPtRef.current);
-          ctx.restore();
+          try {
+            ctx.setTransform(2, 0, 0, 2, 0, 0);
+            ctx.imageSmoothingEnabled = false;
+            const stageExtras = activeCutscene.active
+              ? buildCutsceneStageEntities({
+                  colMap: ZOO_PLAZA_COLLISION,
+                  playerX: s.playerX,
+                  playerY: s.playerY,
+                  playerSpecies: characterRef.current.species,
+                  existingActors: [],
+                  timeMs: now,
+                  currentZone: 'zoo_plaza',
+                })
+              : EMPTY_CUTSCENE_STAGE_ENTITIES;
+            drawMonumentalZooPlaza(
+              ctx,
+              now / 1000,
+              skyModeRef.current,
+              s.playerX,
+              s.playerY,
+              s.facing,
+              s.walking,
+              s.petX,
+              s.petY,
+              s.petFacing,
+              s.petState,
+              characterRef.current,
+              petRef.current,
+              hoveredRef.current,
+              zooClearedRef.current,
+              stageExtras
+            );
+            drawZoneStoryAndLoreOverlays(ctx, 'zoo_plaza', now / 1000, hoverPtRef.current);
+          } finally {
+            ctx.restore();
+          }
         }
       }
-      if (mounted && !document.hidden) {
+      if (mounted && !isLoopPaused()) {
         rafId = requestAnimationFrame(tick);
       }
     };
-    const onVisibilityChange = () => {
+    const syncLoopActivity = () => {
       if (!mounted) return;
-      if (document.hidden) {
+      if (isLoopPaused()) {
         if (rafId) {
           cancelAnimationFrame(rafId);
           rafId = 0;
@@ -2189,13 +2211,15 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
         rafId = requestAnimationFrame(tick);
       }
     };
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    if (!document.hidden) {
+    document.addEventListener('visibilitychange', syncLoopActivity);
+    window.addEventListener('furrytown:title-screen-changed', syncLoopActivity);
+    if (!isLoopPaused()) {
       rafId = requestAnimationFrame(tick);
     }
     return () => {
       mounted = false;
-      document.removeEventListener('visibilitychange', onVisibilityChange);
+      document.removeEventListener('visibilitychange', syncLoopActivity);
+      window.removeEventListener('furrytown:title-screen-changed', syncLoopActivity);
       if (rafId) {
         cancelAnimationFrame(rafId);
         rafId = 0;

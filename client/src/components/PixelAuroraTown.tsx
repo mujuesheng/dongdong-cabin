@@ -162,6 +162,12 @@ function saveAuroraExploreState(state: AuroraExploreState): boolean {
   }
 }
 
+function getMonotonicNowMs(): number {
+  return typeof performance !== 'undefined' && typeof performance.now === 'function'
+    ? performance.now()
+    : Date.now();
+}
+
 function getAuroraTodayKey(): string {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
@@ -175,7 +181,9 @@ function claimDailyAuroraBellGift(): {
   try {
     const today = getAuroraTodayKey();
     const prev = window.localStorage.getItem(AURORA_BELL_DAILY_KEY);
-    if (prev === today) return { status: 'already', rollback: () => {} };
+    if (typeof prev === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(prev) && prev >= today) {
+      return { status: 'already', rollback: () => {} };
+    }
     window.localStorage.setItem(AURORA_BELL_DAILY_KEY, today);
     return {
       status: 'claimed',
@@ -287,42 +295,45 @@ function drawAuroraSnowRamenStand(ctx: CanvasRenderingContext2D, x: number, y: n
   const cx = Math.round(x);
   const by = Math.round(y);
   ctx.save();
-  // Ground snow contact shadow
-  ctx.fillStyle = 'rgba(10, 22, 42, 0.34)';
-  ctx.fillRect(cx - 10, by - 2, 20, 4);
-  // Warm cedar legs & counter frame
-  ctx.fillStyle = '#3b1d0b';
-  ctx.fillRect(cx - 9, by - 14, 18, 13);
-  ctx.fillStyle = '#92400e';
-  ctx.fillRect(cx - 8, by - 13, 16, 11);
-  ctx.fillStyle = '#b45309';
-  ctx.fillRect(cx - 7, by - 12, 14, 3);
-  // Snow-dusted top counter ledge
-  ctx.fillStyle = '#291508';
-  ctx.fillRect(cx - 10, by - 16, 20, 3);
-  ctx.fillStyle = '#d97706';
-  ctx.fillRect(cx - 9, by - 15, 18, 1);
-  ctx.fillStyle = '#e0f2fe';
-  ctx.fillRect(cx - 9, by - 16, 5, 1);
-  ctx.fillRect(cx + 5, by - 16, 4, 1);
-  // Iron tonkotsu soup pot & glowing amber hearth underneath
-  ctx.fillStyle = '#1e293b';
-  ctx.fillRect(cx - 5, by - 20, 10, 5);
-  ctx.fillStyle = '#475569';
-  ctx.fillRect(cx - 4, by - 19, 8, 2);
-  ctx.fillStyle = '#fef3c7';
-  ctx.fillRect(cx - 3, by - 20, 6, 1);
-  const glow = Math.floor(timeMs / 260) % 2;
-  ctx.fillStyle = glow === 0 ? '#f97316' : '#fbbf24';
-  ctx.fillRect(cx - 4, by - 7, 8, 3);
-  ctx.fillStyle = '#fef08a';
-  ctx.fillRect(cx - 2, by - 6, 4, 1);
-  // Rising pixel broth steam puffs
-  const step = Math.floor(timeMs / 220) % 4;
-  ctx.fillStyle = 'rgba(240, 249, 255, 0.78)';
-  ctx.fillRect(cx - 2, by - 23 - step * 2, 2, 2);
-  ctx.fillRect(cx + 1, by - 25 - ((step + 2) % 4) * 2, 2, 2);
-  ctx.restore();
+  try {
+    // Ground snow contact shadow
+    ctx.fillStyle = 'rgba(10, 22, 42, 0.34)';
+    ctx.fillRect(cx - 10, by - 2, 20, 4);
+    // Warm cedar legs & counter frame
+    ctx.fillStyle = '#3b1d0b';
+    ctx.fillRect(cx - 9, by - 14, 18, 13);
+    ctx.fillStyle = '#92400e';
+    ctx.fillRect(cx - 8, by - 13, 16, 11);
+    ctx.fillStyle = '#b45309';
+    ctx.fillRect(cx - 7, by - 12, 14, 3);
+    // Snow-dusted top counter ledge
+    ctx.fillStyle = '#291508';
+    ctx.fillRect(cx - 10, by - 16, 20, 3);
+    ctx.fillStyle = '#d97706';
+    ctx.fillRect(cx - 9, by - 15, 18, 1);
+    ctx.fillStyle = '#e0f2fe';
+    ctx.fillRect(cx - 9, by - 16, 5, 1);
+    ctx.fillRect(cx + 5, by - 16, 4, 1);
+    // Iron tonkotsu soup pot & glowing amber hearth underneath
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(cx - 5, by - 20, 10, 5);
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(cx - 4, by - 19, 8, 2);
+    ctx.fillStyle = '#fef3c7';
+    ctx.fillRect(cx - 3, by - 20, 6, 1);
+    const glow = Math.floor(timeMs / 260) % 2;
+    ctx.fillStyle = glow === 0 ? '#f97316' : '#fbbf24';
+    ctx.fillRect(cx - 4, by - 7, 8, 3);
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(cx - 2, by - 6, 4, 1);
+    // Rising pixel broth steam puffs
+    const step = Math.floor(timeMs / 220) % 4;
+    ctx.fillStyle = 'rgba(240, 249, 255, 0.78)';
+    ctx.fillRect(cx - 2, by - 23 - step * 2, 2, 2);
+    ctx.fillRect(cx + 1, by - 25 - ((step + 2) % 4) * 2, 2, 2);
+  } finally {
+    ctx.restore();
+  }
 }
 
 function drawAuroraCameoNamePill(
@@ -344,14 +355,17 @@ function drawAuroraCameoNamePill(
     const pulse = Math.floor(timeMs / 280) % 2;
     const sy = topY - (pulse === 0 ? 1 : 0);
     ctx.save();
-    ctx.fillStyle = '#0b1d36';
-    ctx.fillRect(cx - 2, sy - 2, 5, 5);
-    ctx.fillStyle = pulse === 0 ? '#fde047' : '#fbbf24';
-    ctx.fillRect(cx - 1, sy - 2, 3, 5);
-    ctx.fillRect(cx - 2, sy - 1, 5, 3);
-    ctx.fillStyle = '#fffbeb';
-    ctx.fillRect(cx, sy, 1, 1);
-    ctx.restore();
+    try {
+      ctx.fillStyle = '#0b1d36';
+      ctx.fillRect(cx - 2, sy - 2, 5, 5);
+      ctx.fillStyle = pulse === 0 ? '#fde047' : '#fbbf24';
+      ctx.fillRect(cx - 1, sy - 2, 3, 5);
+      ctx.fillRect(cx - 2, sy - 1, 5, 3);
+      ctx.fillStyle = '#fffbeb';
+      ctx.fillRect(cx, sy, 1, 1);
+    } finally {
+      ctx.restore();
+    }
     return;
   }
 
@@ -362,64 +376,66 @@ function drawAuroraCameoNamePill(
   }
 
   ctx.save();
-  ctx.font = 'bold 7px "ArkPixel", monospace';
-  const textW = Math.ceil(ctx.measureText(label).width);
-  const diamondW = 6;
-  const sparkW = undiscovered ? 7 : 0;
-  const padX = 5;
-  const pillW = Math.max(36, padX * 2 + diamondW + textW + sparkW);
-  const pillH = 13;
-  const rawBx = Math.round(cx - pillW / 2);
-  const bx =
-    minBound <= maxBound - pillW
-      ? Math.max(minBound, Math.min(maxBound - pillW, rawBx))
-      : Math.round((minBound + maxBound - pillW) / 2);
-  const by = Math.round(y - 65);
+  try {
+    ctx.font = 'bold 7px "ArkPixel", monospace';
+    const textW = Math.ceil(ctx.measureText(label).width);
+    const diamondW = 6;
+    const sparkW = undiscovered ? 7 : 0;
+    const padX = 5;
+    const pillW = Math.max(36, padX * 2 + diamondW + textW + sparkW);
+    const pillH = 13;
+    const rawBx = Math.round(cx - pillW / 2);
+    const bx =
+      minBound <= maxBound - pillW
+        ? Math.max(minBound, Math.min(maxBound - pillW, rawBx))
+        : Math.round((minBound + maxBound - pillW) / 2);
+    const by = Math.round(y - 65);
 
-  ctx.fillStyle = 'rgba(6, 16, 32, 0.72)';
-  ctx.fillRect(bx + 1, by + 1, pillW, pillH);
+    ctx.fillStyle = 'rgba(6, 16, 32, 0.72)';
+    ctx.fillRect(bx + 1, by + 1, pillW, pillH);
 
-  ctx.fillStyle = 'rgba(11, 29, 54, 0.95)';
-  ctx.fillRect(bx, by, pillW, pillH);
+    ctx.fillStyle = 'rgba(11, 29, 54, 0.95)';
+    ctx.fillRect(bx, by, pillW, pillH);
 
-  const borderColor = undiscovered ? '#fde047' : accent;
-  ctx.fillStyle = borderColor;
-  ctx.fillRect(bx, by, pillW, 1);
-  ctx.fillRect(bx, by + pillH - 1, pillW, 1);
-  ctx.fillRect(bx, by, 1, pillH);
-  ctx.fillRect(bx + pillW - 1, by, 1, pillH);
+    const borderColor = undiscovered ? '#fde047' : accent;
+    ctx.fillStyle = borderColor;
+    ctx.fillRect(bx, by, pillW, 1);
+    ctx.fillRect(bx, by + pillH - 1, pillW, 1);
+    ctx.fillRect(bx, by, 1, pillH);
+    ctx.fillRect(bx + pillW - 1, by, 1, pillH);
 
-  const notchX = Math.round(Math.max(bx + 6, Math.min(bx + pillW - 6, cx)));
-  ctx.fillRect(notchX - 1, by + pillH, 3, 1);
-  ctx.fillRect(notchX, by + pillH + 1, 1, 1);
+    const notchX = Math.round(Math.max(bx + 6, Math.min(bx + pillW - 6, cx)));
+    ctx.fillRect(notchX - 1, by + pillH, 3, 1);
+    ctx.fillRect(notchX, by + pillH + 1, 1, 1);
 
-  // Crisp 4x4 pixel diamond
-  const dx = bx + padX;
-  const dy = by + 4;
-  ctx.fillStyle = accent;
-  ctx.fillRect(dx + 1, dy, 2, 1);
-  ctx.fillRect(dx, dy + 1, 4, 2);
-  ctx.fillRect(dx + 1, dy + 3, 2, 1);
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(dx + 1, dy + 1, 1, 1);
+    // Crisp 4x4 pixel diamond
+    const dx = bx + padX;
+    const dy = by + 4;
+    ctx.fillStyle = accent;
+    ctx.fillRect(dx + 1, dy, 2, 1);
+    ctx.fillRect(dx, dy + 1, 4, 2);
+    ctx.fillRect(dx + 1, dy + 3, 2, 1);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(dx + 1, dy + 1, 1, 1);
 
-  ctx.fillStyle = '#ecfeff';
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(label, dx + diamondW, by + 7);
+    ctx.fillStyle = '#ecfeff';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, dx + diamondW, by + 7);
 
-  if (undiscovered) {
-    const sx = bx + pillW - padX - 2;
-    const sy = by + 6;
-    const pulse = Math.floor(timeMs / 240) % 2;
-    ctx.fillStyle = pulse === 0 ? '#fde047' : '#f59e0b';
-    ctx.fillRect(sx - 1, sy, 3, 1);
-    ctx.fillRect(sx, sy - 1, 1, 3);
-    ctx.fillStyle = '#fffbeb';
-    ctx.fillRect(sx, sy, 1, 1);
+    if (undiscovered) {
+      const sx = bx + pillW - padX - 2;
+      const sy = by + 6;
+      const pulse = Math.floor(timeMs / 240) % 2;
+      ctx.fillStyle = pulse === 0 ? '#fde047' : '#f59e0b';
+      ctx.fillRect(sx - 1, sy, 3, 1);
+      ctx.fillRect(sx, sy - 1, 1, 3);
+      ctx.fillStyle = '#fffbeb';
+      ctx.fillRect(sx, sy, 1, 1);
+    }
+  } finally {
+    ctx.restore();
   }
-
-  ctx.restore();
 }
 
 function hasVisibleDialog(excludeSelector?: string): boolean {
@@ -589,7 +605,7 @@ export function PixelAuroraTown({
           xy.targetX = safe.x;
           xy.targetY = safe.y;
           xy.moving = false;
-          xy.pauseUntil = Date.now() + 1200;
+          xy.pauseUntil = getMonotonicNowMs() + 1200;
         }
         xy.active = true;
       } else {
@@ -608,7 +624,10 @@ export function PixelAuroraTown({
     };
     syncXiaoYu();
     syncCameos();
-    const xiaoyuScheduleTimer = window.setInterval(syncXiaoYu, 55000);
+    const xiaoyuScheduleTimer = window.setInterval(() => {
+      if (document.hidden || document.documentElement.dataset.titleScreenOpen === 'true') return;
+      syncXiaoYu();
+    }, 55000);
     const syncStorySpot = () => {
       auroraStorySpotRef.current = getActiveStoryGroundSpotForZone('aurora');
     };
@@ -815,7 +834,10 @@ export function PixelAuroraTown({
     window.addEventListener('storage', syncGameSettings);
     window.addEventListener('focus', syncProgress);
     document.addEventListener('visibilitychange', onVisibility);
-    const interval = window.setInterval(syncProgress, 2000);
+    const interval = window.setInterval(() => {
+      if (document.hidden || document.documentElement.dataset.titleScreenOpen === 'true') return;
+      syncProgress();
+    }, 2000);
     return () => {
       unsubBgm();
       window.removeEventListener('dongdong:coins-changed', syncProgress);
@@ -1269,7 +1291,7 @@ export function PixelAuroraTown({
     const av = avatarRef.current;
     xy.facing = av.x < xy.x ? 'left' : 'right';
     xy.moving = false;
-    xy.pauseUntil = Date.now() + 8000;
+    xy.pauseUntil = getMonotonicNowMs() + 8000;
     if (!isFriendCameoDiscovered('aurora_xiaoyu_starlight')) {
       triggerXiaoYuStarlightCameo();
       return;
@@ -1782,10 +1804,12 @@ export function PixelAuroraTown({
     let lastTs = performance.now();
     let nearCheckAccum = 0;
     const petFollowMem = createCompanionFollowMemory(-1);
+    const isLoopPaused = () =>
+      document.hidden || document.documentElement.dataset.titleScreenOpen === 'true';
 
     const loop = (now: number) => {
       rafId = 0;
-      if (!mounted || document.hidden) return;
+      if (!mounted || isLoopPaused()) return;
       const dt = Math.min(0.05, Math.max(0, (now - lastTs) / 1000));
       lastTs = now;
 
@@ -2063,7 +2087,7 @@ export function PixelAuroraTown({
             xy.facing = av.x < xy.x ? 'left' : 'right';
           }
         } else {
-          const nowMs = Date.now();
+          const nowMs = getMonotonicNowMs();
           if (!isPositionWalkable(xy.x, xy.y, AURORA_COLLISION)) {
             const safeXy = findNearestWalkable(xy.x, xy.y, AURORA_COLLISION, 72);
             if (safeXy) {
@@ -2148,10 +2172,12 @@ export function PixelAuroraTown({
       const canvas = canvasRef.current;
       if (canvas) {
         const shot = photo.begin(canvas);
-        const ctx = shot?.ctx ?? canvas.getContext('2d');
-        if (ctx) {
-          ctx.setTransform(2, 0, 0, 2, 0, 0);
-          ctx.imageSmoothingEnabled = false;
+        try {
+          if (canvas.width > 0 && canvas.height > 0) {
+            const ctx = shot?.ctx ?? canvas.getContext('2d');
+            if (ctx) {
+              ctx.setTransform(2, 0, 0, 2, 0, 0);
+              ctx.imageSmoothingEnabled = false;
 
           const bellRingElapsedSec =
             bellRingAtRef.current !== null ? (now - bellRingAtRef.current) / 1000 : null;
@@ -2515,22 +2541,25 @@ export function PixelAuroraTown({
           for (const drawOverlay of postActorOverlays) {
             drawOverlay();
           }
-          if (!shot) {
-            drawZoneStoryAndLoreOverlays(ctx, 'aurora', tSec, hoverPtRef.current);
+              if (!shot) {
+                drawZoneStoryAndLoreOverlays(ctx, 'aurora', tSec, hoverPtRef.current);
+              }
+              vfxRef.current.render(ctx, tSec);
+            }
           }
-          vfxRef.current.render(ctx, tSec);
+        } finally {
+          shot?.finish();
         }
-        shot?.finish();
       }
 
-      if (mounted && !document.hidden) {
+      if (mounted && !isLoopPaused()) {
         rafId = window.requestAnimationFrame(loop);
       }
     };
 
-    const onVisibilityChange = () => {
+    const syncLoopActivity = () => {
       if (!mounted) return;
-      if (document.hidden) {
+      if (isLoopPaused()) {
         if (rafId) {
           window.cancelAnimationFrame(rafId);
           rafId = 0;
@@ -2541,13 +2570,15 @@ export function PixelAuroraTown({
       }
     };
 
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    if (!document.hidden) {
+    document.addEventListener('visibilitychange', syncLoopActivity);
+    window.addEventListener('furrytown:title-screen-changed', syncLoopActivity);
+    if (!isLoopPaused()) {
       rafId = window.requestAnimationFrame(loop);
     }
     return () => {
       mounted = false;
-      document.removeEventListener('visibilitychange', onVisibilityChange);
+      document.removeEventListener('visibilitychange', syncLoopActivity);
+      window.removeEventListener('furrytown:title-screen-changed', syncLoopActivity);
       if (rafId) {
         window.cancelAnimationFrame(rafId);
         rafId = 0;

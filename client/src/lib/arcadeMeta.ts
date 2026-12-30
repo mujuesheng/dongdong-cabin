@@ -166,10 +166,18 @@ function normalizeDailyChallenge(
 
   if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
     const obj = raw as Record<string, unknown>;
-    const storedDate = typeof obj.date === 'string' ? obj.date : '';
-    const storedGameId = typeof obj.gameId === 'string' ? obj.gameId : '';
-    const storedPlayed = Boolean(obj.played);
-    const storedClaimed = Boolean(obj.claimed);
+    const storedDate =
+      Object.prototype.hasOwnProperty.call(obj, 'date') && typeof obj.date === 'string'
+        ? obj.date
+        : '';
+    const storedGameId =
+      Object.prototype.hasOwnProperty.call(obj, 'gameId') && typeof obj.gameId === 'string'
+        ? obj.gameId
+        : '';
+    const storedPlayed =
+      Object.prototype.hasOwnProperty.call(obj, 'played') && obj.played === true;
+    const storedClaimed =
+      Object.prototype.hasOwnProperty.call(obj, 'claimed') && obj.claimed === true;
 
     const isStoredDateActive =
       /^\d{4}-\d{2}-\d{2}$/.test(storedDate) && storedDate >= today;
@@ -233,9 +241,23 @@ export function loadArcadeMeta(
     const parsed = JSON.parse(raw) as Partial<ArcadeMetaState> | null;
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return fallback;
     return {
-      playedCounts: sanitizePlayedCounts(parsed.playedCounts),
-      dailyChallenge: normalizeDailyChallenge(parsed.dailyChallenge, allGameIds, today),
-      recentGameIds: sanitizeRecentGameIds(parsed.recentGameIds),
+      playedCounts: sanitizePlayedCounts(
+        Object.prototype.hasOwnProperty.call(parsed, 'playedCounts')
+          ? parsed.playedCounts
+          : undefined
+      ),
+      dailyChallenge: normalizeDailyChallenge(
+        Object.prototype.hasOwnProperty.call(parsed, 'dailyChallenge')
+          ? parsed.dailyChallenge
+          : undefined,
+        allGameIds,
+        today
+      ),
+      recentGameIds: sanitizeRecentGameIds(
+        Object.prototype.hasOwnProperty.call(parsed, 'recentGameIds')
+          ? parsed.recentGameIds
+          : undefined
+      ),
     };
   } catch {
     return fallback;
@@ -253,8 +275,8 @@ export function saveArcadeMeta(state: ArcadeMetaState): boolean {
             ? state.dailyChallenge.date
             : getLocalArcadeDateStr(),
         gameId: typeof state.dailyChallenge?.gameId === 'string' ? state.dailyChallenge.gameId : '',
-        played: Boolean(state.dailyChallenge?.played),
-        claimed: Boolean(state.dailyChallenge?.claimed && state.dailyChallenge?.played),
+        played: state.dailyChallenge?.played === true,
+        claimed: state.dailyChallenge?.claimed === true && state.dailyChallenge?.played === true,
       },
       recentGameIds: sanitizeRecentGameIds(state.recentGameIds),
     };

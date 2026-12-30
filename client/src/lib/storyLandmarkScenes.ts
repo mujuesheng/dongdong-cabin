@@ -4280,6 +4280,7 @@ export function renderStoryLandmarkScene(
   ctx: CanvasRenderingContext2D,
   params: StoryLandmarkRenderParams
 ): void {
+  if (!ctx.canvas || ctx.canvas.width <= 0 || ctx.canvas.height <= 0) return;
   ctx.save();
   ctx.clearRect(0, 0, LANDMARK_W, LANDMARK_H);
   ctx.imageSmoothingEnabled = false;

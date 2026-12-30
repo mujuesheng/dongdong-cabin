@@ -473,14 +473,18 @@ function loadTetrisBest(): TetrisBestRecord {
     }
     const raw = window.localStorage.getItem(BEST_STORAGE_KEY);
     if (!raw) return { bestScore: 0, maxLines: 0, bestLevel: 1 };
-    const parsed = JSON.parse(raw) as Partial<TetrisBestRecord> | null;
-    if (!parsed || typeof parsed !== 'object') {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       return { bestScore: 0, maxLines: 0, bestLevel: 1 };
     }
+    const rec = parsed as Record<string, unknown>;
+    const bestScoreVal = Object.prototype.hasOwnProperty.call(rec, 'bestScore') ? rec.bestScore : undefined;
+    const maxLinesVal = Object.prototype.hasOwnProperty.call(rec, 'maxLines') ? rec.maxLines : undefined;
+    const bestLevelVal = Object.prototype.hasOwnProperty.call(rec, 'bestLevel') ? rec.bestLevel : undefined;
     return {
-      bestScore: typeof parsed.bestScore === 'number' && Number.isFinite(parsed.bestScore) ? Math.max(0, Math.floor(parsed.bestScore)) : 0,
-      maxLines: typeof parsed.maxLines === 'number' && Number.isFinite(parsed.maxLines) ? Math.max(0, Math.floor(parsed.maxLines)) : 0,
-      bestLevel: typeof parsed.bestLevel === 'number' && Number.isFinite(parsed.bestLevel) ? Math.max(1, Math.min(MAX_LEVEL, Math.floor(parsed.bestLevel))) : 1,
+      bestScore: typeof bestScoreVal === 'number' && Number.isFinite(bestScoreVal) ? Math.max(0, Math.floor(bestScoreVal)) : 0,
+      maxLines: typeof maxLinesVal === 'number' && Number.isFinite(maxLinesVal) ? Math.max(0, Math.floor(maxLinesVal)) : 0,
+      bestLevel: typeof bestLevelVal === 'number' && Number.isFinite(bestLevelVal) ? Math.max(1, Math.min(MAX_LEVEL, Math.floor(bestLevelVal))) : 1,
     };
   } catch {
     return { bestScore: 0, maxLines: 0, bestLevel: 1 };
@@ -1246,6 +1250,7 @@ export function FurryTetrisModal({
 
   const triggerGameOver = useCallback(
     (st: EngineState) => {
+      if (st.phase === 'gameover') return;
       st.phase = 'gameover';
       st.endedAtPerfMs = performance.now();
       st.active = null;
@@ -1915,6 +1920,7 @@ export function FurryTetrisModal({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (!isElementTopmostDialog(modalRef.current)) return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.code === 'Escape' || e.key === 'Escape') {
         if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (e.repeat) {
@@ -2117,6 +2123,7 @@ export function FurryTetrisModal({
     };
 
     const renderFrame = (ctx: CanvasRenderingContext2D, st: EngineState, now: number) => {
+      if (ctx.canvas.width <= 0 || ctx.canvas.height <= 0) return;
       ctx.imageSmoothingEnabled = false;
       ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
 
@@ -2511,7 +2518,7 @@ export function FurryTetrisModal({
       }
 
       const canvas = canvasRef.current;
-      if (canvas) {
+      if (canvas && canvas.width > 0 && canvas.height > 0) {
         const ctx = canvas.getContext('2d');
         if (ctx) {
           renderFrame(ctx, st, now);
@@ -2716,7 +2723,7 @@ export function FurryTetrisModal({
             <div className="px-card p-2 [@media(max-height:480px)_and_(min-width:640px)]:p-1.5">
               <div className="grid grid-cols-2 gap-1.5 [@media(max-height:480px)_and_(min-width:640px)]:gap-1">
                 <div className="col-span-2 border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-1 [@media(max-height:480px)_and_(min-width:640px)]:px-1.5 [@media(max-height:480px)_and_(min-width:640px)]:py-0.5">
-                  <div className="flex items-center justify-between text-[10px] [@media(max-height:480px)_and_(min-width:640px)]:text-[9px] font-bold text-[var(--px-muted)]">
+                  <div className="flex items-center justify-between text-[10px] [@media(max-height:480px)_and_(min-width:640px)]:text-[10px] font-bold text-[var(--px-muted)]">
                     <span>SCORE 当前得分</span>
                     <span className="font-mono text-amber-300">最高 {bestRecord.bestScore}</span>
                   </div>
@@ -2726,12 +2733,12 @@ export function FurryTetrisModal({
                 </div>
 
                 <div className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-1 [@media(max-height:480px)_and_(min-width:640px)]:px-1.5 [@media(max-height:480px)_and_(min-width:640px)]:py-0.5">
-                  <div className="text-[10px] [@media(max-height:480px)_and_(min-width:640px)]:text-[9px] font-bold text-[var(--px-muted)]">LINES 消行</div>
+                  <div className="text-[10px] [@media(max-height:480px)_and_(min-width:640px)]:text-[10px] font-bold text-[var(--px-muted)]">LINES 消行</div>
                   <div className="font-mono text-base [@media(max-height:480px)_and_(min-width:640px)]:text-sm [@media(max-height:480px)_and_(min-width:640px)]:leading-tight font-black text-emerald-300">{hud.lines}</div>
                 </div>
 
                 <div className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-1 [@media(max-height:480px)_and_(min-width:640px)]:px-1.5 [@media(max-height:480px)_and_(min-width:640px)]:py-0.5">
-                  <div className="text-[10px] [@media(max-height:480px)_and_(min-width:640px)]:text-[9px] font-bold text-[var(--px-muted)]">LEVEL 等级</div>
+                  <div className="text-[10px] [@media(max-height:480px)_and_(min-width:640px)]:text-[10px] font-bold text-[var(--px-muted)]">LEVEL 等级</div>
                   <div className="font-mono text-base [@media(max-height:480px)_and_(min-width:640px)]:text-sm [@media(max-height:480px)_and_(min-width:640px)]:leading-tight font-black text-fuchsia-300">
                     Lv.{hud.level}
                   </div>
@@ -2740,7 +2747,7 @@ export function FurryTetrisModal({
 
               {/* Next Level Progress Bar */}
               <div className="mt-1.5 [@media(max-height:480px)_and_(min-width:640px)]:mt-1">
-                <div className="flex items-center justify-between text-[10px] [@media(max-height:480px)_and_(min-width:640px)]:text-[9px] font-bold text-[var(--px-muted)]">
+                <div className="flex items-center justify-between text-[10px] [@media(max-height:480px)_and_(min-width:640px)]:text-[10px] font-bold text-[var(--px-muted)]">
                   <span>升级进度 (每10行)</span>
                   <span className="font-mono text-cyan-200">
                     {hud.level >= MAX_LEVEL ? 'MAX Lv.15' : `${linesIntoLevel}/10`}
@@ -2844,7 +2851,7 @@ export function FurryTetrisModal({
                 className="px-card flex w-[76px] flex-col items-center justify-between px-1.5 py-1 transition hover:border-cyan-400 disabled:cursor-default"
                 aria-label="暂存当前方块 (HOLD)"
               >
-                <span className="text-[9px] font-black leading-none text-cyan-200">HOLD</span>
+                <span className="text-[10px] font-black leading-none text-cyan-200">HOLD</span>
                 <div className="flex h-[28px] w-full items-center justify-center">
                   <MiniPiecePreview
                     piece={hud.holdPiece}
@@ -2856,7 +2863,7 @@ export function FurryTetrisModal({
               </button>
 
               <div className="px-card flex flex-col items-center justify-center px-2 py-1 text-center">
-                <div className="flex w-full items-center justify-between text-[9px] font-bold text-[var(--px-muted)]">
+                <div className="flex w-full items-center justify-between text-[10px] font-bold text-[var(--px-muted)]">
                   <span>SCORE</span>
                   <span className="font-mono text-emerald-300">{hud.lines}行</span>
                   <span className="font-mono text-fuchsia-300">Lv.{hud.level}</span>
@@ -2867,7 +2874,7 @@ export function FurryTetrisModal({
               </div>
 
               <div className="px-card flex w-[76px] flex-col items-center justify-between px-1.5 py-1">
-                <span className="text-[9px] font-black leading-none text-fuchsia-200">NEXT #1</span>
+                <span className="text-[10px] font-black leading-none text-fuchsia-200">NEXT #1</span>
                 <div className="flex h-[28px] w-full items-center justify-center">
                   <MiniPiecePreview piece={hud.nextPieces[0] ?? null} cellPx={9} emptyLabel="—" />
                 </div>
@@ -2914,7 +2921,7 @@ export function FurryTetrisModal({
                   </p>
 
                   {/* Starting Speed Cards inside Ready Overlay */}
-                  <div className="mt-1.5 flex w-full flex-col gap-1 text-left sm:mt-3 sm:gap-1.5 [@media(max-height:480px)]:!mt-1.5 [@media(max-height:480px)]:grid [@media(max-height:480px)]:grid-cols-3 [@media(max-height:480px)]:!gap-1">
+                  <div className="mt-1.5 flex w-full flex-col gap-1 text-left sm:mt-3 sm:gap-1.5 [@media(max-height:480px)]:!mt-1.5 [@media(max-height:480px)_and_(min-width:520px)]:grid [@media(max-height:480px)_and_(min-width:520px)]:grid-cols-3 [@media(max-height:480px)]:!gap-1">
                     {START_PRESETS.map((preset) => {
                       const active = hud.startLevel === preset.level;
                       return (

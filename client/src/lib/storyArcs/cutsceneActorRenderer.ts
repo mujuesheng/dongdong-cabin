@@ -139,7 +139,7 @@ export function buildCutsceneStageEntities(opts: {
     { x: opts.playerX, y: opts.playerY },
     ...opts.existingActors.map((a) => ({ x: a.x, y: a.y })),
   ];
-  const reportedPos: Record<string, { x: number; y: number }> = {};
+  const reportedPos: Record<string, { x: number; y: number }> = Object.create(null);
   const extras: StagedCutsceneExtra[] = [];
   const spritesToPreload: string[] = [];
 
@@ -158,7 +158,12 @@ export function buildCutsceneStageEntities(opts: {
     speakersToProcess.push(sp);
   }
   if (cutscene.activeSpeakerId && !seenSpeakerIds.has(cutscene.activeSpeakerId)) {
-    const spec = CUTSCENE_SPEAKER_SPRITE_MAP[cutscene.activeSpeakerId];
+    const spec = Object.prototype.hasOwnProperty.call(
+      CUTSCENE_SPEAKER_SPRITE_MAP,
+      cutscene.activeSpeakerId,
+    )
+      ? CUTSCENE_SPEAKER_SPRITE_MAP[cutscene.activeSpeakerId]
+      : undefined;
     if (spec) {
       seenSpeakerIds.add(cutscene.activeSpeakerId);
       speakersToProcess.push({
@@ -169,7 +174,12 @@ export function buildCutsceneStageEntities(opts: {
   }
 
   for (const sp of speakersToProcess) {
-    const spec = CUTSCENE_SPEAKER_SPRITE_MAP[sp.speakerId];
+    const spec = Object.prototype.hasOwnProperty.call(
+      CUTSCENE_SPEAKER_SPRITE_MAP,
+      sp.speakerId,
+    )
+      ? CUTSCENE_SPEAKER_SPRITE_MAP[sp.speakerId]
+      : undefined;
     if (!spec) continue;
 
     // 1. If the player themselves IS this character species, anchor bubble directly to player (ZERO clone!)

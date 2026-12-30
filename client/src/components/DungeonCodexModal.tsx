@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, Search, X } from 'lucide-react';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
@@ -932,36 +932,15 @@ export function DungeonCodexModal({
   const dialogRootRef = useRef<HTMLDivElement | null>(null);
   const modalRef = useRef<HTMLDivElement | null>(null);
   const tablistRef = useRef<HTMLDivElement | null>(null);
+  const careerScrollRef = useRef<HTMLDivElement | null>(null);
   const backdropDownRef = useRef<boolean>(false);
   const [canScrollTabsLeft, setCanScrollTabsLeft] = useState(false);
   const [canScrollTabsRight, setCanScrollTabsRight] = useState(false);
+  const [canScrollCareerLeft, setCanScrollCareerLeft] = useState(false);
+  const [canScrollCareerRight, setCanScrollCareerRight] = useState(false);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
-
-  useEffect(() => {
-    if (!open) return;
-    const el = tablistRef.current;
-    if (!el) return;
-    const updateScrollCues = () => {
-      const left = el.scrollLeft > 2;
-      const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
-      setCanScrollTabsLeft((prev) => (prev === left ? prev : left));
-      setCanScrollTabsRight((prev) => (prev === right ? prev : right));
-    };
-    updateScrollCues();
-    const rafId = window.requestAnimationFrame(updateScrollCues);
-    el.addEventListener('scroll', updateScrollCues, { passive: true });
-    window.addEventListener('resize', updateScrollCues);
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateScrollCues) : null;
-    ro?.observe(el);
-    return () => {
-      window.cancelAnimationFrame(rafId);
-      el.removeEventListener('scroll', updateScrollCues);
-      window.removeEventListener('resize', updateScrollCues);
-      ro?.disconnect();
-    };
-  }, [open]);
 
   const handleSearchInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Escape' && !e.nativeEvent.isComposing && e.keyCode !== 229) {
@@ -1353,6 +1332,114 @@ export function DungeonCodexModal({
     [ownedRelics]
   );
 
+  // Robust horizontal scroll-cue observer for the 5-tab bar (handles fonts, modal entrance animation & badge reflow)
+  useEffect(() => {
+    if (!open) return;
+    const el = tablistRef.current;
+    if (!el) return;
+    let cancelled = false;
+    const updateScrollCues = () => {
+      if (cancelled) return;
+      const left = el.scrollLeft > 1;
+      const right = Math.ceil(el.scrollLeft + el.clientWidth) < Math.floor(el.scrollWidth) - 1;
+      setCanScrollTabsLeft((prev) => (prev === left ? prev : left));
+      setCanScrollTabsRight((prev) => (prev === right ? prev : right));
+    };
+    updateScrollCues();
+    let rafId2 = 0;
+    const rafId1 = window.requestAnimationFrame(() => {
+      updateScrollCues();
+      rafId2 = window.requestAnimationFrame(updateScrollCues);
+    });
+    const timerId = window.setTimeout(updateScrollCues, 160);
+    document.fonts?.ready?.then(() => {
+      if (!cancelled) updateScrollCues();
+    });
+    const modalEl = modalRef.current;
+    modalEl?.addEventListener('animationend', updateScrollCues);
+    el.addEventListener('scroll', updateScrollCues, { passive: true });
+    window.addEventListener('resize', updateScrollCues);
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateScrollCues) : null;
+    if (ro) {
+      ro.observe(el);
+      for (const child of Array.from(el.children)) {
+        ro.observe(child);
+      }
+    }
+    return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(rafId1);
+      window.cancelAnimationFrame(rafId2);
+      window.clearTimeout(timerId);
+      modalEl?.removeEventListener('animationend', updateScrollCues);
+      el.removeEventListener('scroll', updateScrollCues);
+      window.removeEventListener('resize', updateScrollCues);
+      ro?.disconnect();
+    };
+  }, [
+    open,
+    hallSummary.attunedCount,
+    ownedRelics.length,
+    discoveryStats.discovered,
+    activeResonanceTierCount,
+  ]);
+
+  // Robust horizontal scroll-cue observer for the career telemetry ribbon
+  useEffect(() => {
+    if (!open) return;
+    const el = careerScrollRef.current;
+    if (!el) return;
+    let cancelled = false;
+    const updateScrollCues = () => {
+      if (cancelled) return;
+      const left = el.scrollLeft > 1;
+      const right = Math.ceil(el.scrollLeft + el.clientWidth) < Math.floor(el.scrollWidth) - 1;
+      setCanScrollCareerLeft((prev) => (prev === left ? prev : left));
+      setCanScrollCareerRight((prev) => (prev === right ? prev : right));
+    };
+    updateScrollCues();
+    let rafId2 = 0;
+    const rafId1 = window.requestAnimationFrame(() => {
+      updateScrollCues();
+      rafId2 = window.requestAnimationFrame(updateScrollCues);
+    });
+    const timerId = window.setTimeout(updateScrollCues, 160);
+    document.fonts?.ready?.then(() => {
+      if (!cancelled) updateScrollCues();
+    });
+    const modalEl = modalRef.current;
+    modalEl?.addEventListener('animationend', updateScrollCues);
+    el.addEventListener('scroll', updateScrollCues, { passive: true });
+    window.addEventListener('resize', updateScrollCues);
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateScrollCues) : null;
+    if (ro) {
+      ro.observe(el);
+      for (const child of Array.from(el.children)) {
+        ro.observe(child);
+      }
+    }
+    return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(rafId1);
+      window.cancelAnimationFrame(rafId2);
+      window.clearTimeout(timerId);
+      modalEl?.removeEventListener('animationend', updateScrollCues);
+      el.removeEventListener('scroll', updateScrollCues);
+      window.removeEventListener('resize', updateScrollCues);
+      ro?.disconnect();
+    };
+  }, [
+    open,
+    lifetimeClears,
+    fastestClearMs,
+    hallSummary.attunedCount,
+    hallSummary.ascendedCount,
+    hallSummary.radiantCount,
+    discoveryStats.discovered,
+    bossRushClears,
+    endlessBestFloor,
+  ]);
+
   if (!open) return null;
 
   const modalContent = (
@@ -1415,8 +1502,45 @@ export function DungeonCodexModal({
           {/* ======================== Scrollable Body (Telemetry + Wrapped 5-Tab Switcher + Cards) ======================== */}
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
             {/* ======================== Career Telemetry Ribbon ======================== */}
-            <div className="border-b border-[#DFD6C5] bg-[#F1EADC] px-3 py-1.5 max-sm:px-2.5 max-sm:py-1 sm:px-5 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1">
-            <div className="no-scrollbar flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] max-sm:flex-nowrap max-sm:overflow-x-auto [@media(max-height:480px)]:flex-nowrap [@media(max-height:480px)]:overflow-x-auto">
+            <div className="border-b border-[#DFD6C5] bg-[#F1EADC] px-3 py-1.5 max-sm:px-2 max-sm:py-1 sm:px-5 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-1">
+            <div className="flex min-w-0 items-center gap-1">
+              {(canScrollCareerLeft || canScrollCareerRight) && (
+                <button
+                  type="button"
+                  aria-label="向左滚动生涯统计"
+                  disabled={!canScrollCareerLeft}
+                  onClick={() => {
+                    careerScrollRef.current?.scrollBy({ left: -140, behavior: 'smooth' });
+                  }}
+                  className="inline-flex h-6 w-5 shrink-0 cursor-pointer items-center justify-center border border-[#9c896d] bg-[#fffdf8] text-[#1f1b16] shadow-xs transition-colors hover:border-[#1e6b52] hover:text-[#175440] disabled:cursor-default disabled:border-[#cfc4b0] disabled:bg-[#ebe3d3] disabled:text-[#8f806b] disabled:opacity-100"
+                >
+                  <ChevronLeft className="h-3 w-3 stroke-[2.75]" aria-hidden="true" />
+                </button>
+              )}
+              <div
+                ref={careerScrollRef}
+                style={
+                  canScrollCareerLeft || canScrollCareerRight
+                    ? {
+                        maskImage: `linear-gradient(to right, ${
+                          canScrollCareerLeft ? 'transparent, black 20px' : 'black 0'
+                        }, ${
+                          canScrollCareerRight
+                            ? 'black calc(100% - 20px), transparent'
+                            : 'black 100%'
+                        })`,
+                        WebkitMaskImage: `linear-gradient(to right, ${
+                          canScrollCareerLeft ? 'transparent, black 20px' : 'black 0'
+                        }, ${
+                          canScrollCareerRight
+                            ? 'black calc(100% - 20px), transparent'
+                            : 'black 100%'
+                        })`,
+                      }
+                    : undefined
+                }
+                className="no-scrollbar flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-[11px] max-sm:flex-nowrap max-sm:overflow-x-auto [@media(max-height:480px)]:flex-nowrap [@media(max-height:480px)]:overflow-x-auto"
+              >
               <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap font-semibold tracking-wide text-[#8C5A14]">
                 <PixelUiIcon name="passport" size={12} />
                 <span>生涯</span>
@@ -1473,6 +1597,20 @@ export function DungeonCodexModal({
                   {endlessBestFloor > 0 ? `第 ${endlessBestFloor} 层` : '未登塔'}
                 </span>
               </span>
+              </div>
+              {(canScrollCareerLeft || canScrollCareerRight) && (
+                <button
+                  type="button"
+                  aria-label="向右滚动生涯统计"
+                  disabled={!canScrollCareerRight}
+                  onClick={() => {
+                    careerScrollRef.current?.scrollBy({ left: 140, behavior: 'smooth' });
+                  }}
+                  className="inline-flex h-6 w-5 shrink-0 cursor-pointer items-center justify-center border border-[#9c896d] bg-[#fffdf8] text-[#1f1b16] shadow-xs transition-colors hover:border-[#1e6b52] hover:text-[#175440] disabled:cursor-default disabled:border-[#cfc4b0] disabled:bg-[#ebe3d3] disabled:text-[#8f806b] disabled:opacity-100"
+                >
+                  <ChevronRight className="h-3 w-3 stroke-[2.75]" aria-hidden="true" />
+                </button>
+              )}
             </div>
           </div>
 
@@ -1592,10 +1730,16 @@ export function DungeonCodexModal({
                   id: 'synergies' as const,
                   label: '流派羁绊',
                   icon: 'star' as PixelUiIconName,
-                  badge:
-                    activeResonanceTierCount > 0
-                      ? `${activeResonanceTierCount}/${DUNGEON_BUILD_SYNERGIES.length}`
-                      : `${DUNGEON_BUILD_SYNERGIES.length} 流派`,
+                  badge: (
+                    activeResonanceTierCount > 0 ? (
+                      `${activeResonanceTierCount}/${DUNGEON_BUILD_SYNERGIES.length}`
+                    ) : (
+                      <>
+                        {DUNGEON_BUILD_SYNERGIES.length}
+                        <span className="hidden sm:inline [@media(max-height:480px)]:hidden"> 流派</span>
+                      </>
+                    )
+                  ) as ReactNode,
                 },
               ] as const
             ).map((tab) => {

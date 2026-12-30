@@ -2896,10 +2896,9 @@ export function LyingFlatGame({
     let coinOk = true;
     let nextCoins = baseShop.honeyCoins;
     if (baseHoney > 0) {
-      const coinsBefore = cur.honeyCoins;
       const coinRes = tryAddTownHoneyCoins(baseHoney, { forceArcadeMultiplier: true });
       coinOk = coinRes.ok;
-      sim.rewardHoney = coinRes.ok ? Math.max(0, coinRes.coins - coinsBefore) : 0;
+      sim.rewardHoney = coinRes.ok ? coinRes.appliedDelta : 0;
       if (coinRes.ok) {
         nextCoins = coinRes.coins;
       }
@@ -5473,7 +5472,7 @@ export function LyingFlatGame({
 
       // ---- 9. Render Canvas ----
       const canvas = canvasRef.current;
-      if (canvas) {
+      if (canvas && canvas.width > 0 && canvas.height > 0) {
         const ctx = canvas.getContext('2d');
         if (ctx) {
           ctx.imageSmoothingEnabled = false;
@@ -5992,6 +5991,7 @@ export function LyingFlatGame({
       if (isEditable(target) || isEditable(activeEl)) {
         return;
       }
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.key === 'Escape') {
         if (document.fullscreenElement) return;
         if (e.repeat) {
@@ -7800,7 +7800,7 @@ export function LyingFlatGame({
                 />
               </g>
             </svg>
-            <div className="mt-1 flex items-center justify-between gap-1 whitespace-nowrap px-0.5 text-[10px] font-bold text-slate-100 sm:text-[11px] [@media(max-height:480px)_and_(min-height:381px)]:grid [@media(max-height:480px)]:grid-cols-2 [@media(max-height:480px)]:gap-x-1 [@media(max-height:480px)]:gap-y-0.5 [@media(max-height:480px)]:!text-[9.5px] [@media(max-height:380px)]:hidden">
+            <div className="mt-1 flex items-center justify-between gap-1 whitespace-nowrap px-0.5 text-[10px] font-bold text-slate-100 sm:text-[11px] [@media(max-height:480px)_and_(min-height:381px)_and_(min-width:520px)]:grid [@media(max-height:480px)_and_(min-width:520px)]:grid-cols-2 [@media(max-height:480px)_and_(min-width:520px)]:gap-x-1 [@media(max-height:480px)_and_(min-width:520px)]:gap-y-0.5 [@media(max-height:480px)]:!text-[10px] [@media(max-height:480px)_and_(max-width:519px)]:hidden [@media(max-height:380px)]:hidden">
               <span className="inline-flex items-center gap-0.5">
                 <i className="inline-block h-1.5 w-1.5 rounded-full bg-rose-500" />
                 猎梦者
@@ -7843,7 +7843,7 @@ export function LyingFlatGame({
             <button
               type="button"
               onClick={handleQuickClaimNearestRoom}
-              className="px-btn px-btn-accent animate-bounce px-4 py-2 text-xs sm:px-5 sm:text-sm"
+              className="px-btn px-btn-accent px-4 py-2 text-xs sm:px-5 sm:text-sm"
             >
               <PixelUiIcon name="door" size={15} />
               <span>{hud.countdownSec > 0 ? '一键冲入最近空宿舍' : '全速奔向最近空宿舍'}</span>
@@ -8935,7 +8935,7 @@ export function LyingFlatGame({
                         <PixelUiIcon name="shield" size={14} />
                         <span>开始 · 经典防守</span>
                       </div>
-                      <span className="shrink-0 whitespace-nowrap border border-emerald-300/70 bg-emerald-500/25 px-1.5 py-0.5 text-[10px] leading-none font-black text-emerald-100 [@media(max-height:460px)]:px-1 [@media(max-height:460px)]:text-[9.5px]">
+                      <span className="shrink-0 whitespace-nowrap border border-emerald-300/70 bg-emerald-500/25 px-1.5 py-0.5 text-[10px] leading-none font-black text-emerald-100 [@media(max-height:460px)]:px-1 [@media(max-height:460px)]:text-[10px]">
                         推荐开局
                       </span>
                     </div>
@@ -9042,7 +9042,7 @@ export function LyingFlatGame({
                       : '宿舍失守…'}
                 </h3>
               </div>
-              <div className="overflow-y-auto p-4 [@media(max-height:460px)]:p-2.5">
+              <div className="min-h-0 flex-1 overflow-y-auto p-4 [@media(max-height:460px)]:p-2.5">
                 <div className="flex items-center justify-center gap-3 [@media(max-height:460px)]:hidden">
                   {isHunterMode ? (
                     hud.phase === 'victory' ? (
@@ -9226,7 +9226,7 @@ export function LyingFlatGame({
               </div>
 
               {/* Scrollable Content */}
-              <div className="flex-1 overflow-y-auto p-2.5 sm:p-3">
+              <div className="min-h-0 flex-1 overflow-y-auto p-2.5 sm:p-3">
                 {shopTab === 'perks' && (
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
                     {HONEY_SHOP_UPGRADES.map((u) => {
@@ -9522,7 +9522,7 @@ export function LyingFlatGame({
               </div>
 
               {/* Scrollable Content Body */}
-              <div className="flex-1 overflow-y-auto p-2.5 sm:p-3">
+              <div className="min-h-0 flex-1 overflow-y-auto p-2.5 sm:p-3">
                 {codexTab === 'buildings' && (
                   <div className="grid grid-cols-1 gap-2 md:grid-cols-2 lg:grid-cols-3">
                     {BUILD_MENU_ORDER.map((kind) => {

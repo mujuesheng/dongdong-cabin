@@ -4501,6 +4501,7 @@ export function drawTownNpc(
   timeMs: number,
   isHovered = false
 ): void {
+  if (ctx.canvas.width <= 0 || ctx.canvas.height <= 0) return;
   const profile = NPC_PROFILES[npc.id];
   const isPaused = npc.pauseTimer > 0;
   const drawX = Math.round(npc.x);
@@ -4615,50 +4616,52 @@ export function drawTownNpc(
 
   // 4. Compact, non-obstructive wood/parchment nameplate badge (clamped inside [38, 602])
   ctx.save();
-  ctx.globalAlpha = isHovered ? 0.96 : 0.78;
-  const label = isHovered
-    ? `${profile.shortName}`
-    : profile.shortName;
-  ctx.font = isHovered
-    ? 'bold 6.4px "Microsoft YaHei", "PingFang SC", sans-serif'
-    : 'bold 5.6px "Microsoft YaHei", "PingFang SC", sans-serif';
+  try {
+    ctx.globalAlpha = isHovered ? 0.96 : 0.78;
+    const label = isHovered
+      ? `${profile.shortName}`
+      : profile.shortName;
+    ctx.font = isHovered
+      ? 'bold 6.4px "Microsoft YaHei", "PingFang SC", sans-serif'
+      : 'bold 5.6px "Microsoft YaHei", "PingFang SC", sans-serif';
 
-  const textW = Math.ceil(ctx.measureText(label).width);
-  const padX = isHovered ? 4 : 3;
-  const boxW = Math.max(isHovered ? 38 : 26, textW + padX * 2);
-  const boxH = isHovered ? 11 : 9;
-  const bob = isHovered ? Math.round(Math.sin(timeMs / 320 + profile.bobPhaseOffset) * 0.8) : 0;
-  const bx = Math.max(38, Math.min(602 - boxW, Math.round(drawX - boxW / 2)));
-  const by = Math.max(6, Math.round(drawY - profile.headWorldH - (isHovered ? 13 : 10) + bob));
+    const textW = Math.ceil(ctx.measureText(label).width);
+    const padX = isHovered ? 4 : 3;
+    const boxW = Math.max(isHovered ? 38 : 26, textW + padX * 2);
+    const boxH = isHovered ? 11 : 9;
+    const bob = isHovered ? Math.round(Math.sin(timeMs / 320 + profile.bobPhaseOffset) * 0.8) : 0;
+    const bx = Math.max(38, Math.min(602 - boxW, Math.round(drawX - boxW / 2)));
+    const by = Math.max(6, Math.round(drawY - profile.headWorldH - (isHovered ? 13 : 10) + bob));
 
-  // Crisp 1px pixel drop shadow (zero shadowBlur)
-  ctx.fillStyle = 'rgba(30, 15, 6, 0.28)';
-  ctx.fillRect(bx + 1, by + 1, boxW, boxH);
+    // Crisp 1px pixel drop shadow (zero shadowBlur)
+    ctx.fillStyle = 'rgba(30, 15, 6, 0.28)';
+    ctx.fillRect(bx + 1, by + 1, boxW, boxH);
 
-  // Outer pixel wood / warm-gold border
-  ctx.fillStyle = isHovered ? '#b45309' : '#593318';
-  ctx.fillRect(bx, by, boxW, boxH);
+    // Outer pixel wood / warm-gold border
+    ctx.fillStyle = isHovered ? '#b45309' : '#593318';
+    ctx.fillRect(bx, by, boxW, boxH);
 
-  // Warm parchment fill
-  ctx.fillStyle = isHovered ? '#fef9c3' : '#fffbeb';
-  ctx.fillRect(bx + 1, by + 1, boxW - 2, boxH - 2);
+    // Warm parchment fill
+    ctx.fillStyle = isHovered ? '#fef9c3' : '#fffbeb';
+    ctx.fillRect(bx + 1, by + 1, boxW - 2, boxH - 2);
 
-  // Tiny pointer pixel only when hovered
-  if (isHovered) {
-    const tailX = Math.max(bx + 4, Math.min(bx + boxW - 5, drawX));
-    ctx.fillStyle = '#b45309';
-    ctx.fillRect(tailX - 1, by + boxH, 3, 1.5);
-    ctx.fillStyle = '#fef9c3';
-    ctx.fillRect(tailX, by + boxH - 1, 1, 1.5);
+    // Tiny pointer pixel only when hovered
+    if (isHovered) {
+      const tailX = Math.max(bx + 4, Math.min(bx + boxW - 5, drawX));
+      ctx.fillStyle = '#b45309';
+      ctx.fillRect(tailX - 1, by + boxH, 3, 1.5);
+      ctx.fillStyle = '#fef9c3';
+      ctx.fillRect(tailX, by + boxH - 1, 1, 1.5);
+    }
+
+    // Tag text
+    ctx.fillStyle = isHovered ? '#78350f' : '#451a03';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, bx + boxW / 2, by + boxH / 2 + 0.4);
+  } finally {
+    ctx.restore();
   }
-
-  // Tag text
-  ctx.fillStyle = isHovered ? '#78350f' : '#451a03';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(label, bx + boxW / 2, by + boxH / 2 + 0.4);
-
-  ctx.restore();
 }
 
 // =========================================================================

@@ -143,6 +143,7 @@ const OscilloscopePuzzle: React.FC<{
     let reducedMotion = Boolean(mq?.matches);
 
     const drawFrame = (t: number) => {
+      if (!ctx.canvas || ctx.canvas.width <= 0 || ctx.canvas.height <= 0) return;
       const w = canvas.width;
       const h = canvas.height;
       ctx.fillStyle = '#0a1418';
@@ -279,7 +280,7 @@ const OscilloscopePuzzle: React.FC<{
           <span>{spec.frequencyLabel}</span>
         </span>
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="hidden font-mono text-[9.5px] font-bold text-[#754a26] sm:inline">
+          <span className="hidden font-mono text-[10px] font-bold text-[#754a26] sm:inline">
             虚线: 目标 · 实线: 当前
           </span>
           <span className="border border-[#b88246] bg-[#fff8e7] px-1.5 py-0.5 font-mono text-[10px] font-black text-[#5c3518] tabular-nums">
@@ -772,7 +773,7 @@ const EvidenceDeductionPuzzle: React.FC<{
                   <span className="truncate">{clue.title}</span>
                 </span>
                 <span
-                  className={`shrink-0 border px-1 text-[9px] font-black ${
+                  className={`shrink-0 border px-1 text-[10px] font-black ${
                     isCorrectSolved
                       ? 'border-[#15803d] bg-[#bbf7d0] text-[#14532d]'
                       : isDismissed
@@ -1502,12 +1503,12 @@ export const MainStoryPuzzleStage: React.FC<MainStoryPuzzleStageProps> = ({
       }
       if (ev.key === 'Escape') {
         if (ev.repeat) return;
+        if (document.fullscreenElement) {
+          return;
+        }
         if (exitActiveModalFullscreen(stageRef.current)) {
           ev.preventDefault();
           ev.stopPropagation();
-          return;
-        }
-        if (document.fullscreenElement) {
           return;
         }
         if (isSolved && !isEditableKeyboardTarget(ev.target)) {
@@ -1611,7 +1612,7 @@ export const MainStoryPuzzleStage: React.FC<MainStoryPuzzleStageProps> = ({
           >
             <Lightbulb className="h-3 w-3 shrink-0" />
             <span>思路提示</span>
-            <kbd className="hidden border border-current/40 px-1 font-mono text-[9px] leading-tight opacity-85 sm:inline">
+            <kbd className="hidden border border-current/40 px-1 font-mono text-[10px] leading-tight opacity-85 sm:inline">
               H
             </kbd>
           </button>

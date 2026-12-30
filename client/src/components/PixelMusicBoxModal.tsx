@@ -6,7 +6,7 @@ import {
   useState,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
-import { X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { EDITION } from '../lib/editionConfig';
 import { isElementTopmostDialog } from '../lib/externalDialogTracker';
 import { soundEngine } from '../lib/sound';
@@ -1777,33 +1777,55 @@ export function PixelMusicBoxModal({
     };
   }, [open]);
 
-  // Track horizontal overflow on 16-step sequencer for pure-alpha edge fades
+  // Track horizontal overflow on 16-step sequencer for pure-alpha edge fades & interactive scroll controls
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setCanScrollStepsLeft(false);
+      setCanScrollStepsRight(false);
+      return;
+    }
     const el = seqScrollRef.current;
     if (!el) return;
     let cancelled = false;
     const updateStepScrollCues = () => {
       if (cancelled) return;
       const left = el.scrollLeft > 2;
-      const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
+      const right = Math.ceil(el.scrollLeft + el.clientWidth) < Math.floor(el.scrollWidth) - 1;
       setCanScrollStepsLeft((prev) => (prev === left ? prev : left));
       setCanScrollStepsRight((prev) => (prev === right ? prev : right));
     };
     updateStepScrollCues();
-    const rafId = window.requestAnimationFrame(updateStepScrollCues);
+    let raf2 = 0;
+    const raf1 = window.requestAnimationFrame(() => {
+      updateStepScrollCues();
+      raf2 = window.requestAnimationFrame(updateStepScrollCues);
+    });
+    const timerId = window.setTimeout(updateStepScrollCues, 160);
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      document.fonts.ready.then(() => {
+        if (!cancelled) updateStepScrollCues();
+      });
+    }
+    const modalEl = modalRef.current;
     el.addEventListener('scroll', updateStepScrollCues, { passive: true });
     window.addEventListener('resize', updateStepScrollCues);
+    modalEl?.addEventListener('animationend', updateStepScrollCues);
     const ro =
       typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateStepScrollCues) : null;
     if (ro) {
       ro.observe(el);
+      if (el.firstElementChild) {
+        ro.observe(el.firstElementChild);
+      }
     }
     return () => {
       cancelled = true;
-      window.cancelAnimationFrame(rafId);
+      window.cancelAnimationFrame(raf1);
+      if (raf2) window.cancelAnimationFrame(raf2);
+      window.clearTimeout(timerId);
       el.removeEventListener('scroll', updateStepScrollCues);
       window.removeEventListener('resize', updateStepScrollCues);
+      modalEl?.removeEventListener('animationend', updateStepScrollCues);
       ro?.disconnect();
     };
   }, [open]);
@@ -2327,9 +2349,33 @@ export function PixelMusicBoxModal({
               boxShadow: 'inset 0 2px 0 rgba(0,0,0,0.45), 3px 3px 0 0 rgba(10,6,4,0.35)',
             }}
           >
-            <div className="mb-1 flex items-center justify-between text-[10px] font-bold text-[#e8cca3]/90 min-[560px]:hidden">
-              <span>16 步音序 · 左右滑动编辑 →</span>
-            </div>
+            {(canScrollStepsLeft || canScrollStepsRight) && (
+              <div className="mb-1 flex shrink-0 items-center justify-between gap-2 text-[10px] font-bold text-[#e8cca3]/90">
+                <button
+                  type="button"
+                  aria-label="向左滚动 16 步音序"
+                  disabled={!canScrollStepsLeft}
+                  onClick={() => {
+                    seqScrollRef.current?.scrollBy({ left: -140, behavior: 'smooth' });
+                  }}
+                  className="px-btn px-btn-accent h-6 w-6 !min-h-[22px] !min-w-[22px] !px-0 disabled:cursor-not-allowed disabled:opacity-35 disabled:shadow-none"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5 stroke-[2.75]" aria-hidden="true" />
+                </button>
+                <span className="truncate text-center">← 左右滑动 16 步 →</span>
+                <button
+                  type="button"
+                  aria-label="向右滚动 16 步音序"
+                  disabled={!canScrollStepsRight}
+                  onClick={() => {
+                    seqScrollRef.current?.scrollBy({ left: 140, behavior: 'smooth' });
+                  }}
+                  className="px-btn px-btn-accent h-6 w-6 !min-h-[22px] !min-w-[22px] !px-0 disabled:cursor-not-allowed disabled:opacity-35 disabled:shadow-none"
+                >
+                  <ChevronRight className="h-3.5 w-3.5 stroke-[2.75]" aria-hidden="true" />
+                </button>
+              </div>
+            )}
             <div
               ref={seqScrollRef}
               style={

@@ -224,15 +224,13 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
       setZoneCompactExpanded((prev) => !prev);
       return;
     }
-    setCollapsed((prev) => {
-      const next = !prev;
-      try {
-        window.localStorage?.setItem(TRACKER_COLLAPSED_STORAGE_KEY, String(next));
-      } catch {
-        // ignore storage quota errors
-      }
-      return next;
-    });
+    const next = !collapsed;
+    setCollapsed(next);
+    try {
+      window.localStorage?.setItem(TRACKER_COLLAPSED_STORAGE_KEY, String(next));
+    } catch {
+      // ignore storage quota errors
+    }
   };
 
   const handleAcceptWelcomeGift = useCallback(() => {
@@ -436,26 +434,26 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
                   : `主线 · ${regionArc?.regionName ?? '福瑞绒谷'}`}
               </span>
               {allDone ? (
-                <span className="inline-flex shrink-0 items-center border border-[#2a170b] bg-[#fde047] px-1 py-[1px] font-mono text-[9.5px] leading-none font-black text-[#2a170b] tabular-nums">
+                <span className="inline-flex shrink-0 items-center border border-[#2a170b] bg-[#fde047] px-1 py-[1px] font-mono text-[10px] leading-none font-black text-[#2a170b] tabular-nums">
                   {totalCount}/{totalCount}
                 </span>
               ) : (
                 <>
                   <span
-                    className="inline-flex shrink-0 items-center border border-[#2a170b] bg-[#fde047] px-1 py-[1px] font-mono text-[9.5px] leading-none font-black text-[#2a170b] tabular-nums"
+                    className="inline-flex shrink-0 items-center border border-[#2a170b] bg-[#fde047] px-1 py-[1px] font-mono text-[10px] leading-none font-black text-[#2a170b] tabular-nums"
                     title={`本区进度 ${regionCompletedInArc}/${regionTotalInArc}`}
                   >
                     {regionCompletedInArc}/{regionTotalInArc}
                   </span>
                   {!autoCompactZone && (
-                    <span className="hidden shrink-0 font-mono text-[9px] leading-none font-bold text-[#6b3d1e]/85 tabular-nums sm:inline">
+                    <span className="hidden shrink-0 font-mono text-[10px] leading-none font-bold text-[#6b3d1e]/85 tabular-nums sm:inline">
                       总 {completedCount}/{totalCount}
                     </span>
                   )}
                 </>
               )}
               {objectiveReadyHere && (
-                <span className="shrink-0 border border-[#78350f] bg-[#f59e0b] px-1 py-[1px] font-mono text-[9px] leading-none font-black text-[#fffbeb]">
+                <span className="shrink-0 border border-[#78350f] bg-[#f59e0b] px-1 py-[1px] font-mono text-[10px] leading-none font-black text-[#fffbeb]">
                   [!]
                 </span>
               )}
@@ -607,7 +605,7 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
                       </div>
                       <span
                         title={`${regionArc.regionName} 已完成 ${regionCompletedInArc}/${regionTotalInArc} 幕 · 当前第 ${activeNode.stageIndex} 幕`}
-                        className="shrink-0 font-mono text-[9.5px] font-black text-[#5c3016] tabular-nums"
+                        className="shrink-0 font-mono text-[10px] font-black text-[#5c3016] tabular-nums"
                       >
                         本区 {regionCompletedInArc}/{regionTotalInArc}
                       </span>

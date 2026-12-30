@@ -1778,10 +1778,11 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.isComposing || e.keyCode === 229) return;
+      if (e.defaultPrevented) return;
       if (!isElementTopmostDialog(modalRef.current)) return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.key === 'Escape') {
         if (typeof document !== 'undefined' && document.fullscreenElement) return;
-        if (e.defaultPrevented) return;
         if (e.repeat) {
           e.preventDefault();
           return;
@@ -3502,6 +3503,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
     const renderNow = (nowMs: number): boolean => {
       const canvas = canvasRef.current;
       if (!canvas) return false;
+      if (canvas.width <= 0 || canvas.height <= 0) return false;
       const ctx = canvas.getContext('2d');
       if (!ctx) return false;
       try {

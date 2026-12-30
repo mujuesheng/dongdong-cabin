@@ -2435,18 +2435,18 @@ export function PixelPhotoStudioModal({
                             setFrame(opt.id);
                             setIsSavedCurrent(false);
                           }}
-                          className={`text-left px-2 py-1 [[data-px-fullscreen=true]_&]:lg:py-1.5 border-2 transition-transform cursor-pointer ${
+                          className={`text-left px-1.5 sm:px-2 py-1 [[data-px-fullscreen=true]_&]:lg:py-1.5 border-2 transition-transform cursor-pointer ${
                             selected
                               ? 'bg-[#fae094] border-[#2a170b] shadow-[2px_2px_0_0_#2a170b] -translate-y-0.5'
                               : 'bg-[#fdf5e6] border-[#ba8447] hover:border-[#2a170b] hover:bg-[#fef9ec]'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-1">
-                            <span className="inline-flex items-center gap-1 text-xs font-black text-[#3b210e] truncate">
-                              <PixelUiIcon name={opt.icon} size={12} />
+                            <span className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-black text-[#3b210e] truncate">
+                              <PixelUiIcon name={opt.icon} size={12} className="shrink-0" />
                               <span className="truncate">{opt.shortName}</span>
                             </span>
-                            <span className="flex items-center gap-0.5 shrink-0">
+                            <span className="flex items-center gap-0.5 shrink-0 [@media(min-width:520px)_and_(max-width:767px)]:hidden">
                               {opt.swatch.map((hex, i) => (
                                 <span
                                   key={i}

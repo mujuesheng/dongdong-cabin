@@ -199,6 +199,7 @@ function loadBestTimes(): BestTimesRecord {
     const obj = parsed as Record<string, unknown>;
     const out: BestTimesRecord = {};
     for (const id of ['easy', 'medium', 'hard', 'nightmare'] as const) {
+      if (!Object.prototype.hasOwnProperty.call(obj, id)) continue;
       const val = obj[id];
       if (typeof val === 'number' && Number.isFinite(val) && val > 0) {
         out[id] = Math.round(val * 10) / 10;
@@ -675,6 +676,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (!isElementTopmostDialog(modalCardRef.current)) return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.key === 'Escape') {
         if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (e.repeat) {
@@ -1541,7 +1543,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                       <span>{diff.label}</span>
                     </span>
                     <span
-                      className={`inline-flex shrink-0 items-center gap-0.5 px-1.5 py-px text-[10px] font-black tabular-nums [@media(max-height:480px)_and_(min-width:520px)]:px-1 [@media(max-height:480px)_and_(min-width:520px)]:text-[9px] [@media(max-height:480px)_and_(max-width:519px)]:hidden ${
+                      className={`inline-flex shrink-0 items-center gap-0.5 px-1.5 py-px text-[10px] font-black tabular-nums [@media(max-height:480px)_and_(min-width:520px)]:px-1 [@media(max-height:480px)_and_(min-width:520px)]:text-[10px] [@media(max-height:480px)_and_(max-width:519px)]:hidden ${
                         active
                           ? 'bg-black/25 text-white'
                           : 'border border-[#d8ad72] bg-[#fef3c7] text-[#854d0e]'
@@ -1552,7 +1554,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                     </span>
                   </div>
                   <div
-                    className={`mt-0.5 [@media(max-height:500px)]:mt-0 flex w-full items-center justify-between text-[10px] [@media(max-height:480px)]:text-[9px] [@media(max-height:480px)]:leading-none font-bold ${
+                    className={`mt-0.5 [@media(max-height:500px)]:mt-0 flex w-full items-center justify-between text-[10px] [@media(max-height:480px)]:text-[10px] [@media(max-height:480px)]:leading-none font-bold ${
                       active ? 'opacity-90' : 'text-[#84552d]'
                     }`}
                   >

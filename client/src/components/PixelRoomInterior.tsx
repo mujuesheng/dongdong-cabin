@@ -217,6 +217,12 @@ function getCabinTodayKey(): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 
+function monotonicNow(): number {
+  return typeof performance !== 'undefined' && typeof performance.now === 'function'
+    ? performance.now()
+    : Date.now();
+}
+
 function claimDailyCabinCozyWarmth(): {
   claimed: boolean;
   prevVal: string | null;
@@ -226,7 +232,13 @@ function claimDailyCabinCozyWarmth(): {
   try {
     const today = getCabinTodayKey();
     const prevVal = window.localStorage.getItem(CABIN_COZY_DAILY_KEY);
-    if (prevVal === today) return { claimed: false, prevVal };
+    if (
+      typeof prevVal === 'string' &&
+      /^\d{4}-\d{2}-\d{2}$/.test(prevVal) &&
+      prevVal >= today
+    ) {
+      return { claimed: false, prevVal };
+    }
     window.localStorage.setItem(CABIN_COZY_DAILY_KEY, today);
     return { claimed: true, prevVal };
   } catch {
@@ -962,7 +974,7 @@ export function PixelRoomInterior({
   });
   const petTargetRef = useRef<{ x: number; y: number } | null>(null);
   const petFollowUntilRef = useRef<number>(0);
-  const petPauseUntilRef = useRef<number>(Date.now() + 1400);
+  const petPauseUntilRef = useRef<number>(monotonicNow() + 1400);
   const teaSteamUntilRef = useRef<number>(0);
   const teaBonusToastUntilRef = useRef<number>(0);
 
@@ -1076,7 +1088,7 @@ export function PixelRoomInterior({
             cs.targetX = safe.x;
             cs.targetY = safe.y;
             cs.moving = false;
-            cs.pauseUntil = Date.now() + 1400;
+            cs.pauseUntil = monotonicNow() + 1400;
           }
           cs.active = true;
           cs.minX = spot.minX;
@@ -1432,7 +1444,7 @@ export function PixelRoomInterior({
       }
     }
     petHeartUntilRef.current = now + 2000;
-    petPauseUntilRef.current = Date.now() + 2000;
+    petPauseUntilRef.current = now + 2000;
     petTargetRef.current = null;
     petRef.current.state = 'happy';
     setEmotePickerOpen(false);
@@ -1907,7 +1919,7 @@ export function PixelRoomInterior({
         walkAndPerform(564, 272, walkFirst, () => {
           soundEngine.playHeal();
           setDialogue(null);
-          const nowTs = Date.now();
+          const nowTs = monotonicNow();
           teaSteamUntilRef.current = nowTs + 4000;
           const teaBonus = claimDailySunroomTeaBonus();
           const clueRes = discoverTreasureClue('sunroom_prism');
@@ -1938,8 +1950,9 @@ export function PixelRoomInterior({
         onMarkExplored('pet');
         const next = catPets + 1;
         setCatPets(next);
-        setPetHeartUntil(Date.now() + 1400);
-        petFollowUntilRef.current = Date.now() + 8000;
+        const nowMono = monotonicNow();
+        setPetHeartUntil(nowMono + 1400);
+        petFollowUntilRef.current = nowMono + 8000;
         petPauseUntilRef.current = 0;
         petRef.current.state = 'happy';
 
@@ -2418,7 +2431,7 @@ export function PixelRoomInterior({
       const dt = lastTimeMs > 0 ? Math.min(0.05, Math.max(0.001, (timeMs - lastTimeMs) / 1000)) : 1 / 60;
       lastTimeMs = timeMs;
       const timeSec = timeMs / 1000;
-      const perfNow = performance.now();
+      const perfNow = monotonicNow();
 
       const s = stateRef.current;
       const keys = keysRef.current;
@@ -2583,8 +2596,8 @@ export function PixelRoomInterior({
           pt.y = safePet.y;
         }
       }
-      const now = Date.now();
-      const petCheering = performance.now() < petHeartUntilRef.current;
+      const now = perfNow;
+      const petCheering = perfNow < petHeartUntilRef.current;
       if (petCheering) {
         pt.state = 'happy';
       } else if (now < petFollowUntilRef.current) {
@@ -2781,9 +2794,13 @@ export function PixelRoomInterior({
       // 3. Draw Crisp 2x HiDPI (1280x720) Terraria Room Frame + Native Volumetric Lighting & Details!
       const canvas = canvasRef.current;
       if (canvas) {
+        if (canvas.width <= 0 || canvas.height <= 0) {
+          scheduleNext();
+          return;
+        }
         const shot = photo.begin(canvas);
         const baseCtx = shot?.ctx ?? canvas.getContext('2d');
-        if (!baseCtx) {
+        if (!baseCtx || baseCtx.canvas.width <= 0 || baseCtx.canvas.height <= 0) {
           shot?.finish();
           scheduleNext();
           return;
@@ -2823,80 +2840,89 @@ export function PixelRoomInterior({
           const dormBoost = isDormActive ? 1.35 : 0.78;
 
           ctx.save();
-          // Eerie violet/crimson light spilling out onto the attic floor threshold (below door leaf, never washes out door art)
-          ctx.globalAlpha = Math.min(0.46, 0.2 * dormPulse * dormBoost);
-          ctx.fillStyle = '#a855f7';
-          ctx.fillRect(534, 196, 62, 6);
-          ctx.globalAlpha = Math.min(0.5, 0.22 * crimsonPulse * dormBoost);
-          ctx.fillStyle = '#f43f5e';
-          ctx.fillRect(542, 198, 46, 3);
+          try {
+            // Eerie violet/crimson light spilling out onto the attic floor threshold (below door leaf, never washes out door art)
+            ctx.globalAlpha = Math.min(0.46, 0.2 * dormPulse * dormBoost);
+            ctx.fillStyle = '#a855f7';
+            ctx.fillRect(534, 196, 62, 6);
+            ctx.globalAlpha = Math.min(0.5, 0.22 * crimsonPulse * dormBoost);
+            ctx.fillStyle = '#f43f5e';
+            ctx.fillRect(542, 198, 46, 3);
 
-          // Crisp 1px pulsing neon rim strictly around the outer obsidian doorframe (x=537..592, y=91..197)
-          ctx.globalAlpha = Math.min(0.92, (isDormActive ? 0.58 : 0.3) + 0.32 * dormPulse);
-          ctx.fillStyle = '#c084fc';
-          ctx.fillRect(537, 91, 56, 1);
-          ctx.fillRect(537, 91, 1, 106);
-          ctx.fillRect(592, 91, 1, 106);
+            // Crisp 1px pulsing neon rim strictly around the outer obsidian doorframe (x=537..592, y=91..197)
+            ctx.globalAlpha = Math.min(0.92, (isDormActive ? 0.58 : 0.3) + 0.32 * dormPulse);
+            ctx.fillStyle = '#c084fc';
+            ctx.fillRect(537, 91, 56, 1);
+            ctx.fillRect(537, 91, 1, 106);
+            ctx.fillRect(592, 91, 1, 106);
 
-          // Pulsing crimson corner rune brackets on the outer doorframe corners
-          ctx.globalAlpha = Math.min(0.95, (isDormActive ? 0.62 : 0.36) + 0.34 * crimsonPulse);
-          ctx.fillStyle = '#fb7185';
-          ctx.fillRect(537, 91, 3, 3);
-          ctx.fillRect(590, 91, 3, 3);
-          ctx.fillRect(537, 194, 3, 3);
-          ctx.fillRect(590, 194, 3, 3);
+            // Pulsing crimson corner rune brackets on the outer doorframe corners
+            ctx.globalAlpha = Math.min(0.95, (isDormActive ? 0.62 : 0.36) + 0.34 * crimsonPulse);
+            ctx.fillStyle = '#fb7185';
+            ctx.fillRect(537, 91, 3, 3);
+            ctx.fillRect(590, 91, 3, 3);
+            ctx.fillRect(537, 194, 3, 3);
+            ctx.fillRect(590, 194, 3, 3);
 
-          // Hover/nearby-reactive floating arcane pixel runes flanking outside the doorframe
-          if (isDormActive) {
-            for (let ri = 0; ri < 4; ri++) {
-              const p = (fxTimeMs * 0.00042 + ri * 0.25) % 1;
-              const ry = Math.round(188 - p * 92);
-              const rx = Math.round(
-                (ri % 2 === 0 ? 531 : 597) + Math.sin(fxTimeMs / 300 + ri * 2.1) * 2
-              );
-              const a = Math.sin(p * Math.PI);
-              ctx.globalAlpha = a * 0.9;
-              ctx.fillStyle = ri % 2 === 0 ? '#e879f9' : '#fb7185';
-              ctx.fillRect(rx - 1, ry, 3, 1);
-              ctx.fillRect(rx, ry - 1, 1, 3);
-              ctx.globalAlpha = a * 0.95;
-              ctx.fillStyle = '#ffffff';
-              ctx.fillRect(rx, ry, 1, 1);
+            // Hover/nearby-reactive floating arcane pixel runes flanking outside the doorframe
+            if (isDormActive) {
+              for (let ri = 0; ri < 4; ri++) {
+                const p = (fxTimeMs * 0.00042 + ri * 0.25) % 1;
+                const ry = Math.round(188 - p * 92);
+                const rx = Math.round(
+                  (ri % 2 === 0 ? 531 : 597) + Math.sin(fxTimeMs / 300 + ri * 2.1) * 2
+                );
+                const a = Math.sin(p * Math.PI);
+                ctx.globalAlpha = a * 0.9;
+                ctx.fillStyle = ri % 2 === 0 ? '#e879f9' : '#fb7185';
+                ctx.fillRect(rx - 1, ry, 3, 1);
+                ctx.fillRect(rx, ry - 1, 1, 3);
+                ctx.globalAlpha = a * 0.95;
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(rx, ry, 1, 1);
+              }
             }
+          } finally {
+            ctx.restore();
           }
-          ctx.restore();
         } else if (s.room === 'living' && (s.hoveredId === 'mural' || s.nearbyId === 'mural')) {
           // Subtle golden pixel gallery highlight around the custom 16x16 mural frame (fx=548)
           const mPulse = 0.6 + 0.4 * Math.sin(fxTimeMs / 260);
           ctx.save();
-          ctx.globalAlpha = 0.22 * mPulse;
-          ctx.fillStyle = '#fde047';
-          ctx.fillRect(544, 34, 50, 50);
-          ctx.globalAlpha = 0.85 * mPulse;
-          ctx.fillStyle = '#fef08a';
-          ctx.fillRect(546, 36, 46, 1);
-          ctx.fillRect(546, 81, 46, 1);
-          ctx.fillRect(546, 36, 1, 46);
-          ctx.fillRect(591, 36, 1, 46);
-          ctx.restore();
+          try {
+            ctx.globalAlpha = 0.22 * mPulse;
+            ctx.fillStyle = '#fde047';
+            ctx.fillRect(544, 34, 50, 50);
+            ctx.globalAlpha = 0.85 * mPulse;
+            ctx.fillStyle = '#fef08a';
+            ctx.fillRect(546, 36, 46, 1);
+            ctx.fillRect(546, 81, 46, 1);
+            ctx.fillRect(546, 36, 1, 46);
+            ctx.fillRect(591, 36, 1, 46);
+          } finally {
+            ctx.restore();
+          }
         } else if (s.room === 'sunroom') {
           const teaRem = teaSteamUntilRef.current - now;
           if (teaRem > 0) {
             const teaElapsed = 4000 - teaRem;
             const env = teaRem < 800 ? teaRem / 800 : Math.min(1, teaElapsed / 220);
             ctx.save();
-            // Warm golden star-tea aura on far-right midnight teapot & glowing tea cups
-            ctx.globalAlpha = 0.2 * env;
-            ctx.fillStyle = '#fde047';
-            ctx.fillRect(524, 210, 42, 22);
-            ctx.globalAlpha = 0.92 * env;
-            ctx.fillStyle = '#facc15';
-            ctx.fillRect(526, 224, 6, 3);
-            ctx.fillRect(556, 222, 6, 3);
-            ctx.fillStyle = '#fef9c3';
-            ctx.fillRect(527, 224, 3, 1);
-            ctx.fillRect(557, 222, 3, 1);
-            ctx.restore();
+            try {
+              // Warm golden star-tea aura on far-right midnight teapot & glowing tea cups
+              ctx.globalAlpha = 0.2 * env;
+              ctx.fillStyle = '#fde047';
+              ctx.fillRect(524, 210, 42, 22);
+              ctx.globalAlpha = 0.92 * env;
+              ctx.fillStyle = '#facc15';
+              ctx.fillRect(526, 224, 6, 3);
+              ctx.fillRect(556, 222, 6, 3);
+              ctx.fillStyle = '#fef9c3';
+              ctx.fillRect(527, 224, 3, 1);
+              ctx.fillRect(557, 222, 3, 1);
+            } finally {
+              ctx.restore();
+            }
           }
         }
 
@@ -2982,24 +3008,27 @@ export function PixelRoomInterior({
               }
               // Compact pixel name badge positioned cleanly above ears (never obscuring face!)
               ctx.save();
-              ctx.globalAlpha = 0.8;
-              ctx.font = 'bold 5.8px "Microsoft YaHei", "PingFang SC", sans-serif';
-              const tag = '脆脆鲨';
-              const tw = Math.ceil(measureRoomTextWidthCached(ctx, tag));
-              const bx = Math.round(cs.x - (tw + 6) / 2);
-              const by = Math.round(cs.y - 59);
-              ctx.fillStyle = 'rgba(12, 24, 52, 0.78)';
-              ctx.fillRect(bx, by, tw + 6, 9.5);
-              ctx.fillStyle = '#38bdf8';
-              ctx.fillRect(bx, by, tw + 6, 0.8);
-              ctx.fillRect(bx, by + 8.7, tw + 6, 0.8);
-              ctx.fillRect(bx, by, 0.8, 9.5);
-              ctx.fillRect(bx + tw + 5.2, by, 0.8, 9.5);
-              ctx.fillStyle = '#e0f2fe';
-              ctx.textAlign = 'center';
-              ctx.textBaseline = 'middle';
-              ctx.fillText(tag, Math.round(cs.x), by + 5.1);
-              ctx.restore();
+              try {
+                ctx.globalAlpha = 0.8;
+                ctx.font = 'bold 5.8px "Microsoft YaHei", "PingFang SC", sans-serif';
+                const tag = '脆脆鲨';
+                const tw = Math.ceil(measureRoomTextWidthCached(ctx, tag));
+                const bx = Math.round(cs.x - (tw + 6) / 2);
+                const by = Math.round(cs.y - 59);
+                ctx.fillStyle = 'rgba(12, 24, 52, 0.78)';
+                ctx.fillRect(bx, by, tw + 6, 9.5);
+                ctx.fillStyle = '#38bdf8';
+                ctx.fillRect(bx, by, tw + 6, 0.8);
+                ctx.fillRect(bx, by + 8.7, tw + 6, 0.8);
+                ctx.fillRect(bx, by, 0.8, 9.5);
+                ctx.fillRect(bx + tw + 5.2, by, 0.8, 9.5);
+                ctx.fillStyle = '#e0f2fe';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(tag, Math.round(cs.x), by + 5.1);
+              } finally {
+                ctx.restore();
+              }
             },
           });
         }
@@ -3042,24 +3071,27 @@ export function PixelRoomInterior({
               }
               // Compact pixel name badge positioned cleanly above ears (never obscuring face!)
               ctx.save();
-              ctx.globalAlpha = 0.8;
-              ctx.font = 'bold 5.8px "Microsoft YaHei", "PingFang SC", sans-serif';
-              const tag = '东东';
-              const tw = Math.ceil(measureRoomTextWidthCached(ctx, tag));
-              const bx = Math.round(dd.x - (tw + 6) / 2);
-              const by = Math.round(dd.y - 59);
-              ctx.fillStyle = 'rgba(42, 22, 8, 0.80)';
-              ctx.fillRect(bx, by, tw + 6, 9.5);
-              ctx.fillStyle = '#f59e0b';
-              ctx.fillRect(bx, by, tw + 6, 0.8);
-              ctx.fillRect(bx, by + 8.7, tw + 6, 0.8);
-              ctx.fillRect(bx, by, 0.8, 9.5);
-              ctx.fillRect(bx + tw + 5.2, by, 0.8, 9.5);
-              ctx.fillStyle = '#fef3c7';
-              ctx.textAlign = 'center';
-              ctx.textBaseline = 'middle';
-              ctx.fillText(tag, Math.round(dd.x), by + 5.1);
-              ctx.restore();
+              try {
+                ctx.globalAlpha = 0.8;
+                ctx.font = 'bold 5.8px "Microsoft YaHei", "PingFang SC", sans-serif';
+                const tag = '东东';
+                const tw = Math.ceil(measureRoomTextWidthCached(ctx, tag));
+                const bx = Math.round(dd.x - (tw + 6) / 2);
+                const by = Math.round(dd.y - 59);
+                ctx.fillStyle = 'rgba(42, 22, 8, 0.80)';
+                ctx.fillRect(bx, by, tw + 6, 9.5);
+                ctx.fillStyle = '#f59e0b';
+                ctx.fillRect(bx, by, tw + 6, 0.8);
+                ctx.fillRect(bx, by + 8.7, tw + 6, 0.8);
+                ctx.fillRect(bx, by, 0.8, 9.5);
+                ctx.fillRect(bx + tw + 5.2, by, 0.8, 9.5);
+                ctx.fillStyle = '#fef3c7';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(tag, Math.round(dd.x), by + 5.1);
+              } finally {
+                ctx.restore();
+              }
             },
           });
         }
@@ -3127,10 +3159,13 @@ export function PixelRoomInterior({
 
         // Physical interaction VFX (hearts, warm embers, musical notes, sparkles, steam & crisp feedback pills)
         ctx.save();
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'alphabetic';
-        interactionVfxRef.current.render(ctx, timeSec);
-        ctx.restore();
+        try {
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'alphabetic';
+          interactionVfxRef.current.render(ctx, timeSec);
+        } finally {
+          ctx.restore();
+        }
 
         // Rising pixel star-tea steam & starlight sparkles above far-right Observatory Tea Desk (4s animation)
         if (s.room === 'sunroom') {
@@ -3144,58 +3179,64 @@ export function PixelRoomInterior({
               { x: 559, y: 220 },
             ];
             ctx.save();
-            for (let si = 0; si < sources.length; si++) {
-              const src = sources[si];
-              for (let pi = 0; pi < 4; pi++) {
-                const prog = ((teaElapsed * 0.00095 + pi * 0.25 + si * 0.11) % 1);
-                const sx = Math.round(src.x + Math.sin(prog * Math.PI * 2.4 + si * 1.7 + pi) * 3.0);
-                const sy = Math.round(src.y - prog * 26);
-                const alpha = Math.sin(prog * Math.PI) * 0.88 * env;
-                if (alpha <= 0.02) continue;
-                ctx.globalAlpha = alpha;
-                ctx.fillStyle = pi % 2 === 0 ? '#fef9c3' : '#bae6fd';
-                ctx.fillRect(sx - 1, sy, prog < 0.55 ? 3 : 2, 2);
-                if (prog < 0.7) {
-                  ctx.globalAlpha = alpha * 0.65;
-                  ctx.fillRect(sx, sy - 2, 2, 1);
+            try {
+              for (let si = 0; si < sources.length; si++) {
+                const src = sources[si];
+                for (let pi = 0; pi < 4; pi++) {
+                  const prog = ((teaElapsed * 0.00095 + pi * 0.25 + si * 0.11) % 1);
+                  const sx = Math.round(src.x + Math.sin(prog * Math.PI * 2.4 + si * 1.7 + pi) * 3.0);
+                  const sy = Math.round(src.y - prog * 26);
+                  const alpha = Math.sin(prog * Math.PI) * 0.88 * env;
+                  if (alpha <= 0.02) continue;
+                  ctx.globalAlpha = alpha;
+                  ctx.fillStyle = pi % 2 === 0 ? '#fef9c3' : '#bae6fd';
+                  ctx.fillRect(sx - 1, sy, prog < 0.55 ? 3 : 2, 2);
+                  if (prog < 0.7) {
+                    ctx.globalAlpha = alpha * 0.65;
+                    ctx.fillRect(sx, sy - 2, 2, 1);
+                  }
                 }
               }
+              // Tiny drifting starlight sparkles around the star-tea desk
+              for (let bi = 0; bi < 4; bi++) {
+                const bp = ((teaElapsed * 0.00055 + bi * 0.27) % 1);
+                const bx = Math.round(522 + bi * 13 + Math.sin(bp * Math.PI * 2 + bi) * 4);
+                const by = Math.round(218 - bp * 24);
+                ctx.globalAlpha = Math.sin(bp * Math.PI) * 0.88 * env;
+                ctx.fillStyle = bi % 2 === 0 ? '#fde047' : '#c084fc';
+                ctx.fillRect(bx, by, 2, 2);
+              }
+              // Floating crisp pixel "+8 蜜罐币" bonus toast on daily star-tea break
+              const toastRem = teaBonusToastUntilRef.current - now;
+              if (toastRem > 0) {
+                const tProg = 1 - toastRem / 2400;
+                const tAlpha = toastRem < 500 ? toastRem / 500 : 1;
+                const ty = Math.round(196 - tProg * 20);
+                ctx.globalAlpha = tAlpha;
+                ctx.fillStyle = '#451a03';
+                ctx.fillRect(518, ty - 11, 48, 15);
+                ctx.fillStyle = '#fef3c7';
+                ctx.fillRect(519, ty - 10, 46, 13);
+                ctx.fillStyle = '#92400e';
+                ctx.font = 'bold 9px monospace';
+                ctx.textAlign = 'center';
+                ctx.fillText('+8 蜜罐币', 542, ty);
+              }
+            } finally {
+              ctx.restore();
             }
-            // Tiny drifting starlight sparkles around the star-tea desk
-            for (let bi = 0; bi < 4; bi++) {
-              const bp = ((teaElapsed * 0.00055 + bi * 0.27) % 1);
-              const bx = Math.round(522 + bi * 13 + Math.sin(bp * Math.PI * 2 + bi) * 4);
-              const by = Math.round(218 - bp * 24);
-              ctx.globalAlpha = Math.sin(bp * Math.PI) * 0.88 * env;
-              ctx.fillStyle = bi % 2 === 0 ? '#fde047' : '#c084fc';
-              ctx.fillRect(bx, by, 2, 2);
-            }
-            // Floating crisp pixel "+8 蜜罐币" bonus toast on daily star-tea break
-            const toastRem = teaBonusToastUntilRef.current - now;
-            if (toastRem > 0) {
-              const tProg = 1 - toastRem / 2400;
-              const tAlpha = toastRem < 500 ? toastRem / 500 : 1;
-              const ty = Math.round(196 - tProg * 20);
-              ctx.globalAlpha = tAlpha;
-              ctx.fillStyle = '#451a03';
-              ctx.fillRect(518, ty - 11, 48, 15);
-              ctx.fillStyle = '#fef3c7';
-              ctx.fillRect(519, ty - 10, 46, 13);
-              ctx.fillStyle = '#92400e';
-              ctx.font = 'bold 9px monospace';
-              ctx.textAlign = 'center';
-              ctx.fillText('+8 蜜罐币', 542, ty);
-            }
-            ctx.restore();
           }
         }
 
         // Ambient night / sleep dim overlay
         if (s.resting || (s.skyMode === 'night' && !s.lampOn && !s.fireOn)) {
           ctx.save();
-          ctx.fillStyle = s.resting ? 'rgba(12, 19, 40, 0.52)' : 'rgba(24, 22, 60, 0.30)';
-          ctx.fillRect(0, 0, WORLD_W, WORLD_H);
-          ctx.restore();
+          try {
+            ctx.fillStyle = s.resting ? 'rgba(12, 19, 40, 0.52)' : 'rgba(24, 22, 60, 0.30)';
+            ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+          } finally {
+            ctx.restore();
+          }
         }
 
         // Native 1280x720 HiDPI volumetric window rays, hearth embers, CRT scanlines & music notes!
@@ -3260,7 +3301,7 @@ export function PixelRoomInterior({
       const av = avatarRef.current;
       cs.facing = av.x < cs.x ? 'left' : 'right';
       cs.moving = false;
-      cs.pauseUntil = Date.now() + 8000;
+      cs.pauseUntil = monotonicNow() + 8000;
       cs.reactUntilMs = performance.now() + 2400;
       if (dongdongRef.current.active) {
         dongdongRef.current.reactUntilMs = performance.now() + 2400;
@@ -3962,7 +4003,7 @@ export function PixelRoomInterior({
                   <PixelUiIcon name="trophy" size={20} />
                   <span>成就殿堂</span>
                   {showAchBadge && (
-                    <span className="absolute top-1 right-1 flex h-4 min-w-[16px] items-center justify-center border border-[#2a170b] bg-rose-600 px-1 text-[9px] font-black text-white">
+                    <span className="absolute top-1 right-1 flex h-4 min-w-[16px] items-center justify-center border border-[#2a170b] bg-rose-600 px-1 text-[10px] font-black text-white">
                       {unclaimedAchievements}
                     </span>
                   )}
@@ -3980,7 +4021,7 @@ export function PixelRoomInterior({
                     <PixelUiIcon name="fortune" size={20} />
                     <span>每日签筒</span>
                     {showFortuneBadge && (
-                      <span className="absolute top-1 right-1 flex h-4 items-center justify-center border border-[#2a170b] bg-rose-600 px-1 text-[9px] font-black text-white animate-pulse">
+                      <span className="absolute top-1 right-1 flex h-4 items-center justify-center border border-[#2a170b] bg-rose-600 px-1 text-[10px] font-black text-white animate-pulse">
                         免费
                       </span>
                     )}
@@ -4294,7 +4335,7 @@ export function PixelRoomInterior({
           {mobileMenuOpen ? <X className="h-3.5 w-3.5" /> : <PixelUiIcon name="menu" size={14} />}
           <span>菜单</span>
           {hasMobileBadge && !mobileMenuOpen && (
-            <span className="absolute -top-1.5 -right-1.5 flex h-4 min-w-[16px] items-center justify-center border border-[#2a170b] bg-rose-600 px-1 text-[9px] font-black tabular-nums text-white animate-pulse">
+            <span className="absolute -top-1.5 -right-1.5 flex h-4 min-w-[16px] items-center justify-center border border-[#2a170b] bg-rose-600 px-1 text-[10px] font-black tabular-nums text-white animate-pulse">
               {showAchBadge ? unclaimedAchievements : '!'}
             </span>
           )}

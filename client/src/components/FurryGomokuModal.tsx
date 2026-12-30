@@ -356,19 +356,30 @@ function loadGomokuStats(): GomokuStats {
     if (typeof window === 'undefined' || !window.localStorage) return createEmptyStats();
     const raw = window.localStorage.getItem(STATS_STORAGE_KEY);
     if (!raw) return createEmptyStats();
-    const parsed = JSON.parse(raw) as Partial<GomokuStats>;
-    const toInt = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0);
-    const byOpp = (parsed.winsByOpponent ?? {}) as Partial<Record<OpponentId, unknown>>;
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return createEmptyStats();
+    }
+    const obj = parsed as Record<string, unknown>;
+    const getOwn = (rec: Record<string, unknown>, key: string) =>
+      Object.prototype.hasOwnProperty.call(rec, key) ? rec[key] : undefined;
+    const toInt = (v: unknown) =>
+      typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0;
+    const rawByOpp = getOwn(obj, 'winsByOpponent');
+    const byOpp =
+      rawByOpp && typeof rawByOpp === 'object' && !Array.isArray(rawByOpp)
+        ? (rawByOpp as Record<string, unknown>)
+        : {};
     return {
-      totalWins: toInt(parsed.totalWins),
-      totalLosses: toInt(parsed.totalLosses),
-      totalDraws: toInt(parsed.totalDraws),
-      currentStreak: toInt(parsed.currentStreak),
-      bestStreak: toInt(parsed.bestStreak),
+      totalWins: toInt(getOwn(obj, 'totalWins')),
+      totalLosses: toInt(getOwn(obj, 'totalLosses')),
+      totalDraws: toInt(getOwn(obj, 'totalDraws')),
+      currentStreak: toInt(getOwn(obj, 'currentStreak')),
+      bestStreak: toInt(getOwn(obj, 'bestStreak')),
       winsByOpponent: {
-        puppy: toInt(byOpp.puppy),
-        fox: toInt(byOpp.fox),
-        cat: toInt(byOpp.cat),
+        puppy: toInt(getOwn(byOpp, 'puppy')),
+        fox: toInt(getOwn(byOpp, 'fox')),
+        cat: toInt(getOwn(byOpp, 'cat')),
       },
     };
   } catch {
@@ -376,12 +387,14 @@ function loadGomokuStats(): GomokuStats {
   }
 }
 
-function saveGomokuStats(stats: GomokuStats): void {
+function saveGomokuStats(stats: GomokuStats): boolean {
   try {
-    if (typeof window === 'undefined' || !window.localStorage) return;
+    if (typeof window === 'undefined' || !window.localStorage) return false;
     window.localStorage.setItem(STATS_STORAGE_KEY, JSON.stringify(stats));
+    return true;
   } catch {
     // ignore storage quota errors
+    return false;
   }
 }
 
@@ -1129,7 +1142,20 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
       } else {
         nextStats.totalDraws += 1;
       }
-      saveGomokuStats(nextStats);
+      const statsSaved = saveGomokuStats(nextStats);
+      if (!statsSaved) {
+        rewardGrantedRef.current = false;
+        setStats(prevStats);
+        setLastRewardEarned(0);
+        setStorageError(
+          outcome === 'player_won'
+            ? '本地存档写入失败，胜场与蜜罐币奖励未入账，请清理存储空间后重试。'
+            : '本地存档写入失败，对局记录未能保存，请清理存储空间后重试。'
+        );
+        setSpeech('唔，本地存档写入失败了，这次对局未能存进账本里，请清理存储空间后再试！');
+        soundEngine.playSleepChime();
+        return;
+      }
       setStats(nextStats);
 
       if (outcome === 'player_won') {
@@ -1330,6 +1356,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (!isElementTopmostDialog(modalRef.current)) return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.key === 'Escape') {
         if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (e.repeat) {

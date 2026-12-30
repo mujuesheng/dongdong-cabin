@@ -942,7 +942,8 @@ function loadOrCreateTodayRecord(
     }
 
     const grandChestClaimed =
-      Boolean(obj.grandChestClaimed) &&
+      Object.prototype.hasOwnProperty.call(obj, 'grandChestClaimed') &&
+      obj.grandChestClaimed === true &&
       claimedIds.length >= DAILY_QUEST_COUNT;
 
     const grandChestClaimedAmount =

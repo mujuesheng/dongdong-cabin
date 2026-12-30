@@ -565,12 +565,14 @@ export function CabinPage() {
     revealMs: 150,
   });
   const sceneTransitionTimersRef = useRef<number[]>([]);
+  const pendingKitchenOpenRef = useRef(false);
 
   const clearSceneTransitionTimers = () => {
     for (const id of sceneTransitionTimersRef.current) {
       window.clearTimeout(id);
     }
     sceneTransitionTimersRef.current = [];
+    pendingKitchenOpenRef.current = false;
   };
 
   const recoverToZone = (target: WorldZone) => {
@@ -675,6 +677,10 @@ export function CabinPage() {
       }
       zoneRef.current = next;
       setZone(next);
+      if (next === 'living' && pendingKitchenOpenRef.current) {
+        pendingKitchenOpenRef.current = false;
+        setKitchenOpen(true);
+      }
 
       setSceneTransition((prev) => ({
         ...prev,
@@ -1308,7 +1314,17 @@ export function CabinPage() {
         if (nextPaletteOpen && ui.showGameSettings) {
           setShowGameSettings(false);
         }
-      } else if (e.key === '/' && !isTyping && !FULLSCREEN_MINIGAME_ZONES.has(ui.zone) && !hasOpenDomDialog()) {
+      } else if (
+        e.key === '/' &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        !isTyping &&
+        !FULLSCREEN_MINIGAME_ZONES.has(ui.zone) &&
+        !ui.mapOpen &&
+        !hasBlockingModalExcludingMap() &&
+        !hasOpenDomDialog()
+      ) {
         e.preventDefault();
         setPaletteOpen(true);
       }
@@ -1433,8 +1449,14 @@ export function CabinPage() {
       case 'pet': setPetCareOpen(true); break;
       case 'aquarium': setAquariumOpen(true); break;
       case 'kitchen':
-        navigateToZone('living');
-        setKitchenOpen(true);
+        if (zoneRef.current === 'living' && pendingZoneRef.current === null) {
+          setKitchenOpen(true);
+        } else {
+          navigateToZone('living');
+          if (pendingZoneRef.current === 'living') {
+            pendingKitchenOpenRef.current = true;
+          }
+        }
         break;
       case 'dailynews': setDailyNewsOpen(true); break;
       case 'photo': openPhotoStudio(null, EDITION.appTitle); break;

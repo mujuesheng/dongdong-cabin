@@ -1690,6 +1690,7 @@ export function SpookyPacManModal({
       if (e.isComposing || e.keyCode === 229) return;
       if (e.defaultPrevented) return;
       if (!isElementTopmostDialog(modalRef.current)) return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       const key = e.key.toLowerCase();
       if (key === 'escape') {
         if (typeof document !== 'undefined' && document.fullscreenElement) return;
@@ -2513,6 +2514,7 @@ export function SpookyPacManModal({
     };
 
     const renderFrame = (ctx: CanvasRenderingContext2D, w: GameWorld) => {
+      if (ctx.canvas.width <= 0 || ctx.canvas.height <= 0) return;
       const lightCanvas = lightCanvasRef.current;
       const lightCtx = lightCanvas?.getContext('2d') ?? null;
 
@@ -2717,7 +2719,7 @@ export function SpookyPacManModal({
       }
 
       // 6. Compose Offscreen Dynamic Shadow Mask
-      if (lightCtx && lightCanvas) {
+      if (lightCtx && lightCanvas && lightCanvas.width > 0 && lightCanvas.height > 0) {
         lightCtx.clearRect(0, 0, CANVAS_W, CANVAS_H);
 
         // During Power Orb golden radiance, lift the darkness smoothly across the whole maze!
@@ -2802,7 +2804,9 @@ export function SpookyPacManModal({
         }
 
         lightCtx.globalCompositeOperation = 'source-over';
-        ctx.drawImage(lightCanvas, 0, 0);
+        if (lightCanvas.width > 0 && lightCanvas.height > 0) {
+          ctx.drawImage(lightCanvas, 0, 0);
+        }
       }
 
       // 7. Volumetric Warm Flashlight Beam Tint + Floating Shimmering Dust Motes (Clipped to Ray Polygon!)
@@ -2933,9 +2937,11 @@ export function SpookyPacManModal({
       const canvas = canvasRef.current;
       if (w && canvas) {
         stepSimulation(w, dt);
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-          renderFrame(ctx, w);
+        if (canvas.width > 0 && canvas.height > 0) {
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            renderFrame(ctx, w);
+          }
         }
 
         if (w.phase === 'paused') {

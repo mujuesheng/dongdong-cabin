@@ -5296,6 +5296,7 @@ export function renderStoryStage(
   ctx: CanvasRenderingContext2D,
   state: StoryStageRenderState
 ): void {
+  if (!ctx.canvas || ctx.canvas.width <= 0 || ctx.canvas.height <= 0) return;
   ctx.save();
   // Crisp 2× pixel transform onto 1280×720 canvas (640×360 logical coords)
   ctx.setTransform(2, 0, 0, 2, 0, 0);
@@ -5456,6 +5457,7 @@ export function renderStoryActorPreview(
   time: number,
   outfitColor?: string
 ): void {
+  if (!ctx.canvas || ctx.canvas.width <= 0 || ctx.canvas.height <= 0) return;
   ctx.save();
   ctx.setTransform(2, 0, 0, 2, 0, 0);
   ctx.imageSmoothingEnabled = false;

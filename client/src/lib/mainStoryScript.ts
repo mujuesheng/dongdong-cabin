@@ -277,7 +277,10 @@ export function loadMainStoryState(): MainStorySaveState {
     // Graceful migration from legacy v1 schema if present
     if (parsed.version === 1) {
       const watchedActs = Array.isArray(parsed.watchedActs) ? parsed.watchedActs : [];
-      const finaleUnlocked = Boolean(parsed.finaleTitleUnlocked) || watchedActs.includes(5);
+      const finaleUnlocked =
+        (Object.prototype.hasOwnProperty.call(parsed, 'finaleTitleUnlocked') &&
+          parsed.finaleTitleUnlocked === true) ||
+        watchedActs.includes(5);
       const migrated: MainStorySaveState = {
         version: 2,
         completedNodeIds: watchedActs.includes(0) ? ['q01_1'] : [],
@@ -357,7 +360,9 @@ export function loadMainStoryState(): MainStorySaveState {
     }
 
     const finaleTitleUnlocked =
-      Boolean(parsed.finaleTitleUnlocked) || completedNodeIds.includes('q06_6');
+      (Object.prototype.hasOwnProperty.call(parsed, 'finaleTitleUnlocked') &&
+        parsed.finaleTitleUnlocked === true) ||
+      completedNodeIds.includes('q06_6');
 
     const storyFlags = Array.isArray(parsed.storyFlags)
       ? Array.from(
@@ -700,7 +705,7 @@ export function unlockMandatoryActClues(nodeId: StoryQuestNodeId): MainStorySave
     collectedCaseClues: nextClues,
     lastUpdatedAt: Date.now(),
   };
-  saveMainStoryState(nextState);
+  if (!saveMainStoryState(nextState)) return cur;
   return nextState;
 }
 

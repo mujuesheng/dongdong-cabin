@@ -191,7 +191,7 @@ export const DUNGEON_CONTROL_META: Record<DungeonTouchControlId, TouchControlMet
     label: '灵魂回血',
     shortLabel: '回血',
     emoji: '+',
-    baseWidth: 72,
+    baseWidth: 62,
     baseHeight: 44,
     accentHex: '#34d399',
   },
@@ -200,7 +200,7 @@ export const DUNGEON_CONTROL_META: Record<DungeonTouchControlId, TouchControlMet
     label: '灵魂冲击波',
     shortLabel: '魂波',
     emoji: '★',
-    baseWidth: 72,
+    baseWidth: 62,
     baseHeight: 44,
     accentHex: '#a78bfa',
   },
@@ -432,6 +432,10 @@ export function createDungeonPresetLayout(
     preset === 'tabletLarge' ? 1.24 : preset === 'compactPro' ? 0.88 : 1.0;
   const opacity = preset === 'compactPro' ? 0.76 : 0.92;
   const compactHeight = safeH <= 460;
+  const playfieldH = (Math.min(safeW, (safeH * 16) / 9) * 9) / 16;
+  const playfieldBottomY = safeH * 0.5 + playfieldH * 0.5;
+  const lowerMarginH = safeH - playfieldBottomY - insets.bottom;
+
   const baseEdgePadX = compactHeight
     ? safeH <= 360
       ? 10
@@ -439,7 +443,7 @@ export function createDungeonPresetLayout(
     : (preset === 'tabletLarge' ? 28 : 16) * vScale;
   const edgePadLeft = baseEdgePadX + (preset === 'leftHanded' ? insets.right : insets.left);
   const edgePadRight = baseEdgePadX + (preset === 'leftHanded' ? insets.left : insets.right);
-  const edgePadY = compactHeight
+  const stdEdgePadY = compactHeight
     ? (safeH <= 360 ? Math.min(8, bottomOffsetPx * 0.5) : Math.min(12, bottomOffsetPx)) + insets.bottom
     : (Math.max(12, bottomOffsetPx) + (preset === 'tabletLarge' ? 16 : 6)) * vScale + insets.bottom;
 
@@ -451,48 +455,128 @@ export function createDungeonPresetLayout(
     DUNGEON_CONTROL_META.attack.baseWidth *
     resolveAccessibleControlScale(DUNGEON_CONTROL_META.attack, scaleMult, vScale) *
     0.5;
-
-  const stickCx = edgePadLeft + stickHalf + 4;
-  const stickCy = safeH - edgePadY - stickHalf - 2;
-
-  const atkCx = safeW - edgePadRight - atkHalf - 4;
-  const atkCy = safeH - edgePadY - atkHalf - 2;
+  const jumpHalf =
+    DUNGEON_CONTROL_META.jump.baseWidth *
+    resolveAccessibleControlScale(DUNGEON_CONTROL_META.jump, scaleMult, vScale) *
+    0.5;
 
   const gap = vScale * scaleMult;
+  const dashScale = resolveAccessibleControlScale(DUNGEON_CONTROL_META.dash, scaleMult, vScale);
   const interactScale = resolveAccessibleControlScale(DUNGEON_CONTROL_META.interact, scaleMult, vScale);
   const pillScale = resolveAccessibleControlScale(DUNGEON_CONTROL_META.spell, scaleMult, vScale);
   const switchScale = resolveAccessibleControlScale(DUNGEON_CONTROL_META.switchWeapon, scaleMult, vScale);
+  const dashHalf = DUNGEON_CONTROL_META.dash.baseWidth * dashScale * 0.5;
   const interactHalf = DUNGEON_CONTROL_META.interact.baseWidth * interactScale * 0.5;
   const spellHalf = DUNGEON_CONTROL_META.spell.baseWidth * pillScale * 0.5;
   const switchHalf = DUNGEON_CONTROL_META.switchWeapon.baseWidth * switchScale * 0.5;
   const switchHalfH = DUNGEON_CONTROL_META.switchWeapon.baseHeight * switchScale * 0.5;
   const pillHalfH = DUNGEON_CONTROL_META.spell.baseHeight * pillScale * 0.5;
 
-  const jumpCx = compactHeight ? atkCx - 66 * scaleMult : atkCx - 90 * gap;
-  const jumpCy = atkCy + 2 * gap;
-  const dashCx = compactHeight ? atkCx - 62 * scaleMult : atkCx - 74 * gap;
-  const dashCy = compactHeight ? atkCy - 56 * scaleMult : atkCy - 82 * gap;
-  const interactCx = Math.min(atkCx + 2 * gap, safeW - edgePadRight - interactHalf - 4);
-  const interactCy = compactHeight ? atkCy - 56 * scaleMult : atkCy - 88 * gap;
+  const stdStickCy = safeH - stdEdgePadY - stickHalf - 2;
+  const stdAtkCy = safeH - stdEdgePadY - atkHalf - 2;
+  const stdDashCy = compactHeight ? stdAtkCy - 56 * scaleMult : stdAtkCy - 82 * gap;
+  const stdInteractCy = compactHeight ? stdAtkCy - 56 * scaleMult : stdAtkCy - 88 * gap;
+  const stdClusterTop = Math.min(
+    stdInteractCy - interactHalf,
+    stdDashCy - dashHalf,
+    stdStickCy - stickHalf
+  );
+  const useTallPortraitDock =
+    safeW < 480 &&
+    lowerMarginH >= 156 &&
+    stdClusterTop >= playfieldBottomY + 8 + pillHalfH * 2 + 6;
+  const useCompactPortraitDock = safeW < 480 && lowerMarginH >= 96 && !useTallPortraitDock;
+  const edgePadY = useCompactPortraitDock ? 8 + insets.bottom : stdEdgePadY;
 
-  const pillY = compactHeight
-    ? interactCy - Math.max(49, interactHalf + pillHalfH + 5)
-    : interactCy - Math.max(60 * gap, 35 * interactScale + 30 * pillScale + 4);
-  const spellCx = Math.min(atkCx - 2 * gap, safeW - edgePadRight - spellHalf - 4);
-  const healCx = spellCx - 92 * pillScale;
-  const inlineSwitchCx = healCx - 98 * pillScale;
-  const placeSwitchOnLeft = safeW < 480 || safeH <= 360;
-  const stackSwitchRow = !placeSwitchOnLeft && inlineSwitchCx <= safeW * 0.5;
-  const switchCx = placeSwitchOnLeft
-    ? Math.max(edgePadLeft + switchHalf + 2, stickCx)
-    : stackSwitchRow
-      ? spellCx
-      : inlineSwitchCx;
-  const switchY = placeSwitchOnLeft
-    ? stickCy - stickHalf - Math.max(22, switchHalfH) - 8
-    : stackSwitchRow
-      ? pillY - 62 * pillScale
-      : pillY;
+  let stickCx: number;
+  let stickCy: number;
+  let atkCx: number;
+  let atkCy: number;
+  let jumpCx: number;
+  let jumpCy: number;
+  let dashCx: number;
+  let dashCy: number;
+  let interactCx: number;
+  let interactCy: number;
+  let pillY: number;
+  let spellCx: number;
+  let healCx: number;
+  let switchCx: number;
+  let switchY: number;
+
+  if (useCompactPortraitDock) {
+    stickCx = Math.max(10 + stickHalf, edgePadLeft + stickHalf);
+    stickCy = safeH - edgePadY - stickHalf - 2;
+    atkCx = Math.min(safeW - 10 - atkHalf, safeW - edgePadRight - atkHalf);
+    atkCy = safeH - edgePadY - atkHalf - 2;
+    jumpCx = atkCx - atkHalf - jumpHalf - 4;
+    jumpCy = safeH - edgePadY - jumpHalf - 4;
+    interactCx = Math.min(atkCx + 2 * gap, safeW - edgePadRight - interactHalf - 4);
+    interactCy = atkCy - atkHalf - interactHalf - 4;
+    dashCx = jumpCx;
+    dashCy = interactCy;
+
+    const channelLeft = stickCx + stickHalf;
+    const channelRight = jumpCx - jumpHalf;
+    const channelW = channelRight - channelLeft;
+    const fitsCenterChannel =
+      channelW >= spellHalf * 4 + 8 && channelW >= switchHalf * 2 + 4;
+
+    if (fitsCenterChannel) {
+      const channelMid = (channelLeft + channelRight) * 0.5;
+      healCx = channelMid - spellHalf - 2;
+      spellCx = Math.min(channelMid + spellHalf + 2, channelRight - spellHalf - 2);
+      pillY = Math.max(playfieldBottomY + pillHalfH + 6, safeH - edgePadY - pillHalfH * 3 - 8);
+      switchCx = channelMid;
+      switchY = safeH - edgePadY - switchHalfH;
+    } else {
+      pillY = Math.min(interactCy - interactHalf, dashCy - dashHalf) - pillHalfH - 6;
+      spellCx = Math.min(atkCx - 2 * gap, safeW - edgePadRight - spellHalf - 4);
+      healCx = spellCx - (spellHalf * 2 + 6);
+      switchCx = Math.max(edgePadLeft + switchHalf + 2, stickCx);
+      switchY = Math.min(stickCy - stickHalf - switchHalfH - 6, pillY);
+    }
+  } else {
+    stickCx = edgePadLeft + stickHalf + 4;
+    stickCy = safeH - edgePadY - stickHalf - 2;
+
+    atkCx = safeW - edgePadRight - atkHalf - 4;
+    atkCy = safeH - edgePadY - atkHalf - 2;
+
+    jumpCx = compactHeight ? atkCx - 66 * scaleMult : atkCx - 90 * gap;
+    jumpCy = atkCy + 2 * gap;
+    dashCx = compactHeight ? atkCx - 62 * scaleMult : atkCx - 74 * gap;
+    dashCy = compactHeight ? atkCy - 56 * scaleMult : atkCy - 82 * gap;
+    interactCx = Math.min(atkCx + 2 * gap, safeW - edgePadRight - interactHalf - 4);
+    interactCy = compactHeight ? atkCy - 56 * scaleMult : atkCy - 88 * gap;
+
+    if (useTallPortraitDock) {
+      pillY = playfieldBottomY + pillHalfH + 8;
+      spellCx = Math.min(atkCx - 2 * gap, safeW - edgePadRight - spellHalf - 4);
+      healCx = spellCx - (spellHalf * 2 + 10);
+      switchCx = Math.max(edgePadLeft + switchHalf + 2, stickCx);
+      switchY = pillY;
+    } else {
+      pillY = compactHeight
+        ? interactCy - Math.max(49, interactHalf + pillHalfH + 5)
+        : interactCy - Math.max(60 * gap, 35 * interactScale + 30 * pillScale + 4);
+      spellCx = Math.min(atkCx - 2 * gap, safeW - edgePadRight - spellHalf - 4);
+      healCx = spellCx - 92 * pillScale;
+      const inlineSwitchCx = healCx - 98 * pillScale;
+      const placeSwitchOnLeft = safeW < 480 || safeH <= 360;
+      const stackSwitchRow = !placeSwitchOnLeft && inlineSwitchCx <= safeW * 0.5;
+      switchCx = placeSwitchOnLeft
+        ? Math.max(edgePadLeft + switchHalf + 2, stickCx)
+        : stackSwitchRow
+          ? spellCx
+          : inlineSwitchCx;
+      switchY = placeSwitchOnLeft
+        ? stickCy - stickHalf - Math.max(22, switchHalfH) - 8
+        : stackSwitchRow
+          ? pillY - 62 * pillScale
+          : pillY;
+    }
+  }
 
   const mirror = (xPx: number) => (preset === 'leftHanded' ? safeW - xPx : xPx);
 

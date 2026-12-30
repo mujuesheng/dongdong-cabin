@@ -192,7 +192,9 @@ function claimDailySeasideBellBlessing(): {
   try {
     const today = getSeasideTodayKey();
     const prev = window.localStorage.getItem(SEASIDE_BELL_DAILY_KEY);
-    if (prev === today) return { status: 'already', rollback: () => {} };
+    if (typeof prev === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(prev) && prev >= today) {
+      return { status: 'already', rollback: () => {} };
+    }
     window.localStorage.setItem(SEASIDE_BELL_DAILY_KEY, today);
     return {
       status: 'claimed',
@@ -366,14 +368,17 @@ function drawCameoNamePill(
     const pulse = Math.floor(timeMs / 280) % 2;
     const sy = topY - (pulse === 0 ? 1 : 0);
     ctx.save();
-    ctx.fillStyle = '#451a03';
-    ctx.fillRect(cx - 2, sy - 2, 5, 5);
-    ctx.fillStyle = pulse === 0 ? '#fde047' : '#fbbf24';
-    ctx.fillRect(cx - 1, sy - 2, 3, 5);
-    ctx.fillRect(cx - 2, sy - 1, 5, 3);
-    ctx.fillStyle = '#fffbeb';
-    ctx.fillRect(cx, sy, 1, 1);
-    ctx.restore();
+    try {
+      ctx.fillStyle = '#451a03';
+      ctx.fillRect(cx - 2, sy - 2, 5, 5);
+      ctx.fillStyle = pulse === 0 ? '#fde047' : '#fbbf24';
+      ctx.fillRect(cx - 1, sy - 2, 3, 5);
+      ctx.fillRect(cx - 2, sy - 1, 5, 3);
+      ctx.fillStyle = '#fffbeb';
+      ctx.fillRect(cx, sy, 1, 1);
+    } finally {
+      ctx.restore();
+    }
     return;
   }
 
@@ -384,64 +389,66 @@ function drawCameoNamePill(
   }
 
   ctx.save();
-  ctx.font = 'bold 7px "ArkPixel", monospace';
-  const textW = Math.ceil(ctx.measureText(label).width);
-  const diamondW = 6;
-  const sparkW = undiscovered ? 7 : 0;
-  const padX = 5;
-  const pillW = Math.max(36, padX * 2 + diamondW + textW + sparkW);
-  const pillH = 13;
-  const rawBx = Math.round(cx - pillW / 2);
-  const bx =
-    minBound <= maxBound - pillW
-      ? Math.max(minBound, Math.min(maxBound - pillW, rawBx))
-      : Math.round((minBound + maxBound - pillW) / 2);
-  const by = Math.round(y - 65);
+  try {
+    ctx.font = 'bold 7px "ArkPixel", monospace';
+    const textW = Math.ceil(ctx.measureText(label).width);
+    const diamondW = 6;
+    const sparkW = undiscovered ? 7 : 0;
+    const padX = 5;
+    const pillW = Math.max(36, padX * 2 + diamondW + textW + sparkW);
+    const pillH = 13;
+    const rawBx = Math.round(cx - pillW / 2);
+    const bx =
+      minBound <= maxBound - pillW
+        ? Math.max(minBound, Math.min(maxBound - pillW, rawBx))
+        : Math.round((minBound + maxBound - pillW) / 2);
+    const by = Math.round(y - 65);
 
-  ctx.fillStyle = 'rgba(8, 12, 22, 0.72)';
-  ctx.fillRect(bx + 1, by + 1, pillW, pillH);
+    ctx.fillStyle = 'rgba(8, 12, 22, 0.72)';
+    ctx.fillRect(bx + 1, by + 1, pillW, pillH);
 
-  ctx.fillStyle = 'rgba(14, 22, 38, 0.94)';
-  ctx.fillRect(bx, by, pillW, pillH);
+    ctx.fillStyle = 'rgba(14, 22, 38, 0.94)';
+    ctx.fillRect(bx, by, pillW, pillH);
 
-  const borderColor = undiscovered ? '#fde047' : accent;
-  ctx.fillStyle = borderColor;
-  ctx.fillRect(bx, by, pillW, 1);
-  ctx.fillRect(bx, by + pillH - 1, pillW, 1);
-  ctx.fillRect(bx, by, 1, pillH);
-  ctx.fillRect(bx + pillW - 1, by, 1, pillH);
+    const borderColor = undiscovered ? '#fde047' : accent;
+    ctx.fillStyle = borderColor;
+    ctx.fillRect(bx, by, pillW, 1);
+    ctx.fillRect(bx, by + pillH - 1, pillW, 1);
+    ctx.fillRect(bx, by, 1, pillH);
+    ctx.fillRect(bx + pillW - 1, by, 1, pillH);
 
-  const notchX = Math.round(Math.max(bx + 6, Math.min(bx + pillW - 6, cx)));
-  ctx.fillRect(notchX - 1, by + pillH, 3, 1);
-  ctx.fillRect(notchX, by + pillH + 1, 1, 1);
+    const notchX = Math.round(Math.max(bx + 6, Math.min(bx + pillW - 6, cx)));
+    ctx.fillRect(notchX - 1, by + pillH, 3, 1);
+    ctx.fillRect(notchX, by + pillH + 1, 1, 1);
 
-  // Crisp 4x4 pixel diamond
-  const dx = bx + padX;
-  const dy = by + 4;
-  ctx.fillStyle = accent;
-  ctx.fillRect(dx + 1, dy, 2, 1);
-  ctx.fillRect(dx, dy + 1, 4, 2);
-  ctx.fillRect(dx + 1, dy + 3, 2, 1);
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(dx + 1, dy + 1, 1, 1);
+    // Crisp 4x4 pixel diamond
+    const dx = bx + padX;
+    const dy = by + 4;
+    ctx.fillStyle = accent;
+    ctx.fillRect(dx + 1, dy, 2, 1);
+    ctx.fillRect(dx, dy + 1, 4, 2);
+    ctx.fillRect(dx + 1, dy + 3, 2, 1);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(dx + 1, dy + 1, 1, 1);
 
-  ctx.fillStyle = '#fef9c3';
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(label, dx + diamondW, by + 7);
+    ctx.fillStyle = '#fef9c3';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, dx + diamondW, by + 7);
 
-  if (undiscovered) {
-    const sx = bx + pillW - padX - 2;
-    const sy = by + 6;
-    const pulse = Math.floor(timeMs / 240) % 2;
-    ctx.fillStyle = pulse === 0 ? '#fde047' : '#f59e0b';
-    ctx.fillRect(sx - 1, sy, 3, 1);
-    ctx.fillRect(sx, sy - 1, 1, 3);
-    ctx.fillStyle = '#fffbeb';
-    ctx.fillRect(sx, sy, 1, 1);
+    if (undiscovered) {
+      const sx = bx + pillW - padX - 2;
+      const sy = by + 6;
+      const pulse = Math.floor(timeMs / 240) % 2;
+      ctx.fillStyle = pulse === 0 ? '#fde047' : '#f59e0b';
+      ctx.fillRect(sx - 1, sy, 3, 1);
+      ctx.fillRect(sx, sy - 1, 1, 3);
+      ctx.fillStyle = '#fffbeb';
+      ctx.fillRect(sx, sy, 1, 1);
+    }
+  } finally {
+    ctx.restore();
   }
-
-  ctx.restore();
 }
 
 /** Crisp zero-blur pixel boardwalk café chair beside Sea-Otter 阿浪's barrel table (x=552, y=264). */
@@ -1059,7 +1066,10 @@ export function PixelSeasideTown({
     window.addEventListener('furrytown:save-slot-changed', onSlotChanged);
     window.addEventListener('storage', onCoinsChanged);
     window.addEventListener('focus', onCoinsChanged);
-    const interval = window.setInterval(onCoinsChanged, 2500);
+    const interval = window.setInterval(() => {
+      if (document.hidden || document.documentElement.dataset.titleScreenOpen === 'true') return;
+      onCoinsChanged();
+    }, 2500);
     return () => {
       unsubBgm();
       window.removeEventListener('dongdong:coins-changed', onCoinsChanged);
@@ -1227,19 +1237,28 @@ export function PixelSeasideTown({
     const toSeaside = trainCutscene === 'arrival';
     const durationMs = toSeaside ? 2400 : 2000;
     const stopRailAudio = playGentleRailRhythm();
-    const start = performance.now();
+    let mounted = true;
     let rafId = 0;
+    let elapsedMs = 0;
+    let lastTs = performance.now();
+    const isLoopPaused = () =>
+      document.hidden || document.documentElement.dataset.titleScreenOpen === 'true';
     if (trainProgressBarRef.current) {
       trainProgressBarRef.current.style.width = '0%';
     }
 
     const tick = (now: number) => {
-      const p = Math.min(1, (now - start) / durationMs);
+      rafId = 0;
+      if (!mounted || isLoopPaused()) return;
+      const dtMs = Math.min(100, Math.max(0, now - lastTs));
+      lastTs = now;
+      elapsedMs += dtMs;
+      const p = Math.min(1, elapsedMs / durationMs);
       if (trainProgressBarRef.current) {
         trainProgressBarRef.current.style.width = `${Math.round(p * 100)}%`;
       }
       const canvas = trainCanvasRef.current;
-      if (canvas) {
+      if (canvas && canvas.width > 0 && canvas.height > 0) {
         const ctx = canvas.getContext('2d');
         if (ctx) {
           ctx.setTransform(2, 0, 0, 2, 0, 0);
@@ -1247,7 +1266,9 @@ export function PixelSeasideTown({
         }
       }
       if (p < 1) {
-        rafId = window.requestAnimationFrame(tick);
+        if (mounted && !isLoopPaused()) {
+          rafId = window.requestAnimationFrame(tick);
+        }
       } else {
         if (toSeaside) {
           soundEngine.playDoorOpen();
@@ -1260,9 +1281,33 @@ export function PixelSeasideTown({
         }
       }
     };
-    rafId = window.requestAnimationFrame(tick);
+
+    const syncLoopActivity = () => {
+      if (!mounted) return;
+      if (isLoopPaused()) {
+        if (rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else if (!rafId) {
+        lastTs = performance.now();
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    document.addEventListener('visibilitychange', syncLoopActivity);
+    window.addEventListener('furrytown:title-screen-changed', syncLoopActivity);
+    if (!isLoopPaused()) {
+      rafId = window.requestAnimationFrame(tick);
+    }
     return () => {
-      window.cancelAnimationFrame(rafId);
+      mounted = false;
+      document.removeEventListener('visibilitychange', syncLoopActivity);
+      window.removeEventListener('furrytown:title-screen-changed', syncLoopActivity);
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
       stopRailAudio();
     };
   }, [trainCutscene, showToast]);
@@ -1957,10 +2002,12 @@ export function PixelSeasideTown({
     let lastTs = performance.now();
     let nearCheckAccum = 0;
     const petFollowMem = createCompanionFollowMemory(-1);
+    const isLoopPaused = () =>
+      document.hidden || document.documentElement.dataset.titleScreenOpen === 'true';
 
     const loop = (now: number) => {
       rafId = 0;
-      if (!mounted || document.hidden) return;
+      if (!mounted || isLoopPaused()) return;
       const dt = Math.min(0.05, Math.max(0, (now - lastTs) / 1000));
       lastTs = now;
 
@@ -2217,9 +2264,11 @@ export function PixelSeasideTown({
       const canvas = canvasRef.current;
       if (canvas) {
         const shot = photo.begin(canvas);
-        const ctx = shot?.ctx ?? canvas.getContext('2d');
-        if (ctx) {
-          ctx.setTransform(2, 0, 0, 2, 0, 0);
+        try {
+          if (canvas.width > 0 && canvas.height > 0) {
+            const ctx = shot?.ctx ?? canvas.getContext('2d');
+            if (ctx) {
+              ctx.setTransform(2, 0, 0, 2, 0, 0);
 
           const playerSortY = activeAction ? activeAction.y : av.y;
           const postActorOverlays: Array<() => void> = [];
@@ -2388,28 +2437,34 @@ export function PixelSeasideTown({
             extraActors: overlayDrawables,
           });
 
-          ctx.save();
-          ctx.imageSmoothingEnabled = false;
-          for (const drawOverlay of postActorOverlays) {
-            drawOverlay();
+              ctx.save();
+              try {
+                ctx.imageSmoothingEnabled = false;
+                for (const drawOverlay of postActorOverlays) {
+                  drawOverlay();
+                }
+                if (!shot) {
+                  drawZoneStoryAndLoreOverlays(ctx, 'seaside', now / 1000, hoverPtRef.current);
+                }
+                vfxRef.current.render(ctx, now / 1000);
+              } finally {
+                ctx.restore();
+              }
+            }
           }
-          if (!shot) {
-            drawZoneStoryAndLoreOverlays(ctx, 'seaside', now / 1000, hoverPtRef.current);
-          }
-          vfxRef.current.render(ctx, now / 1000);
-          ctx.restore();
+        } finally {
+          shot?.finish();
         }
-        shot?.finish();
       }
 
-      if (mounted && !document.hidden) {
+      if (mounted && !isLoopPaused()) {
         rafId = window.requestAnimationFrame(loop);
       }
     };
 
-    const onVisibilityChange = () => {
+    const syncLoopActivity = () => {
       if (!mounted) return;
-      if (document.hidden) {
+      if (isLoopPaused()) {
         if (rafId) {
           window.cancelAnimationFrame(rafId);
           rafId = 0;
@@ -2420,13 +2475,15 @@ export function PixelSeasideTown({
       }
     };
 
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    if (!document.hidden) {
+    document.addEventListener('visibilitychange', syncLoopActivity);
+    window.addEventListener('furrytown:title-screen-changed', syncLoopActivity);
+    if (!isLoopPaused()) {
       rafId = window.requestAnimationFrame(loop);
     }
     return () => {
       mounted = false;
-      document.removeEventListener('visibilitychange', onVisibilityChange);
+      document.removeEventListener('visibilitychange', syncLoopActivity);
+      window.removeEventListener('furrytown:title-screen-changed', syncLoopActivity);
       if (rafId) {
         window.cancelAnimationFrame(rafId);
         rafId = 0;
@@ -4005,7 +4062,7 @@ export function PixelSeasideTown({
                             )}
                           </span>
                           <span
-                            className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[9px] font-black tabular-nums"
+                            className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-black tabular-nums"
                             style={{ backgroundColor: meta.bgColor, color: meta.textColor }}
                           >
                             <span>
@@ -4734,7 +4791,7 @@ export function PixelSeasideTown({
                           <PixelUiIcon name={locked ? 'lock' : dest.icon} size={13} />
                           <span>{dest.label}</span>
                         </span>
-                        <span className="line-clamp-2 text-[9px] font-bold opacity-80">
+                        <span className="line-clamp-2 text-[10px] font-bold opacity-80">
                           {locked ? lockInfo.lockReason || '主线未解锁' : dest.subtitle}
                         </span>
                       </button>

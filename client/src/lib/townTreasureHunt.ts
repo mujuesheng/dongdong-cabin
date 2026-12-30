@@ -150,13 +150,14 @@ export function loadTreasureHuntState(): TreasureHuntState {
     if (!raw) return createDefaultState();
 
     const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object') {
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       return createDefaultState();
     }
 
     const obj = parsed as Record<string, unknown>;
     const foundClues = sanitizeFoundClues(obj.foundClues);
-    const solved = Boolean(obj.solved);
+    const solved =
+      Object.prototype.hasOwnProperty.call(obj, 'solved') && obj.solved === true;
     const solvedAt =
       typeof obj.solvedAt === 'number' &&
       Number.isFinite(obj.solvedAt) &&
@@ -224,7 +225,13 @@ export function discoverTreasureClue(
     ...state,
     foundClues: [...state.foundClues, clue.id],
   };
-  saveTreasureHuntState(nextState);
+  if (!saveTreasureHuntState(nextState)) {
+    return {
+      state,
+      newlyFound: false,
+      clue,
+    };
+  }
 
   return {
     state: nextState,

@@ -2531,7 +2531,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
             <div className="p-2.5 sm:p-3 flex flex-col gap-2.5 [@media(max-height:480px)]:p-1.5 [@media(max-height:480px)]:gap-1.5 [[data-px-fullscreen=true]_&]:mx-auto [[data-px-fullscreen=true]_&]:max-w-6xl [[data-px-fullscreen=true]_&]:p-5 [[data-px-fullscreen=true]_&]:gap-4">
               {/* Atmospheric Hero Banner */}
               <div className="px-card relative overflow-hidden bg-gradient-to-r from-[#2e170d] via-[#3d1e10] to-[#2a140b] p-2.5 sm:p-3 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1 [[data-px-fullscreen=true]_&]:p-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 [@media(max-height:480px)_and_(min-width:640px)]:flex-row [@media(max-height:480px)]:items-center [@media(max-height:480px)]:gap-2">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 [@media(max-height:480px)_and_(min-width:480px)]:flex-row [@media(max-height:480px)]:items-center [@media(max-height:480px)]:gap-2">
                   <div className="flex items-start gap-3 [@media(max-height:480px)]:min-w-0 [@media(max-height:480px)]:items-center [@media(max-height:480px)]:gap-2">
                     <div className="flex items-center gap-2 shrink-0 mt-0.5 [@media(max-height:480px)]:mt-0">
                       <PixelArcadeCartridgeIcon id="liarsBar" size={32} className="[@media(max-height:480px)]:!h-6 [@media(max-height:480px)]:!w-6" />
@@ -2554,7 +2554,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                   </div>
 
                   {/* Persistent career + session mini scoreboard */}
-                  <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0 bg-[#1a0d08] border-2 border-amber-700/80 px-3.5 py-2.5 [@media(max-height:480px)_and_(min-width:640px)]:flex-row [@media(max-height:480px)]:items-center [@media(max-height:480px)]:gap-2 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-1">
+                  <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0 bg-[#1a0d08] border-2 border-amber-700/80 px-3.5 py-2.5 [@media(max-height:480px)_and_(min-width:480px)]:flex-row [@media(max-height:480px)]:items-center [@media(max-height:480px)]:gap-2 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-1">
                     <div className="text-[11px] text-amber-300/80 font-semibold [@media(max-height:480px)]:text-[10px]">
                       酒馆战绩{careerStats.matchesPlayed > 0 ? ` · ${careerStats.matchesPlayed} 局` : ''}
                     </div>
@@ -2580,8 +2580,29 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                 </div>
               </div>
 
+              {/* Fallback Free Practice Banner if coins < 10 (hoisted above 3-table grid for short/narrow screens) */}
+              {coins < 10 && (
+                <div className="border-2 border-amber-600/70 bg-[#2a1508] px-2.5 py-1.5 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-1 flex flex-col min-[480px]:flex-row items-center justify-between gap-1.5">
+                  <div className="inline-flex items-center gap-1.5 text-[11px] [@media(max-height:480px)]:text-[10px] text-amber-200">
+                    <PixelUiIcon name="coin" size={14} className="shrink-0" />
+                    <span>钱包暂时少于 10 蜜罐币？可以去小镇钓鱼/种田赚取蜜罐币，或先体验一局老板赞助的免费练习桌！</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      handleStartMatch('beginner', true);
+                    }}
+                    className="px-btn px-btn-accent shrink-0 text-[11px] [@media(max-height:480px)]:!min-h-[24px] [@media(max-height:480px)]:!px-2 [@media(max-height:480px)]:!py-0.5 [@media(max-height:480px)]:text-[10px]"
+                  >
+                    <PixelUiIcon name="play" size={12} />
+                    <span>开启免费练习桌（0 蜜罐币）</span>
+                  </button>
+                </div>
+              )}
+
               {/* 3 Progressive Difficulty Tables */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 [@media(max-height:480px)]:gap-2">
+              <div className="grid grid-cols-1 min-[520px]:grid-cols-3 gap-2.5 md:gap-3 [@media(max-height:480px)]:gap-1.5">
                 {TABLES.map((table) => {
                   const canAfford = coins >= table.entryFee;
                   const netProfit = table.winReward - table.entryFee;
@@ -2633,7 +2654,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                             <div className="inline-flex items-center gap-1 text-sm font-black text-emerald-300 mt-0.5 [@media(max-height:480px)]:mt-0 [@media(max-height:480px)]:text-xs">
                               <span>{table.winReward}</span>
                               <PixelUiIcon name="honey" size={12} />
-                              <span className="text-[10px] font-bold text-emerald-400/80 ml-0.5">
+                              <span className="hidden md:inline text-[10px] font-bold text-emerald-400/80 ml-0.5">
                                 (净+{netProfit})
                               </span>
                             </div>
@@ -2665,7 +2686,9 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                           </>
                         ) : (
                           <span className="inline-flex items-center gap-1">
-                            <span>蜜罐币不足（需 {table.entryFee}</span>
+                            <span>
+                              <span className="hidden md:inline">蜜罐币</span>不足（需 {table.entryFee}
+                            </span>
                             <PixelUiIcon name="honey" size={11} />
                             <span>）</span>
                           </span>
@@ -2675,27 +2698,6 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                   );
                 })}
               </div>
-
-              {/* Fallback Free Practice Banner if coins < 10 */}
-              {coins < 10 && (
-                <div className="border-2 border-amber-600/70 bg-[#2a1508] px-3.5 py-2 flex flex-col sm:flex-row items-center justify-between gap-2.5">
-                  <div className="inline-flex items-center gap-1.5 text-xs text-amber-200">
-                    <PixelUiIcon name="coin" size={14} />
-                    <span>钱包暂时少于 10 蜜罐币？可以去小镇钓鱼/种田赚取蜜罐币，或先体验一局老板赞助的免费练习桌！</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundEngine.playClick();
-                      handleStartMatch('beginner', true);
-                    }}
-                    className="px-btn px-btn-accent shrink-0 text-xs"
-                  >
-                    <PixelUiIcon name="play" size={12} />
-                    <span>开启免费练习桌（0 蜜罐币）</span>
-                  </button>
-                </div>
-              )}
 
               {/* Rival Cast Showcase */}
               <div className="border-2 border-amber-900/80 bg-[#1a0d08] px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-200/80 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1 [@media(max-height:480px)]:text-[11px]">

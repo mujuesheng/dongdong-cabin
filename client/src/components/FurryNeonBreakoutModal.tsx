@@ -511,15 +511,21 @@ function loadBestRecord(): BreakoutBestRecord {
   try {
     const raw = localStorage.getItem(BEST_STORAGE_KEY);
     if (!raw) return { bestScore: 0, maxStage: 1 };
-    const parsed = JSON.parse(raw) as Partial<BreakoutBestRecord>;
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { bestScore: 0, maxStage: 1 };
+    }
+    const rec = parsed as Record<string, unknown>;
+    const bestScoreVal = Object.prototype.hasOwnProperty.call(rec, 'bestScore') ? rec.bestScore : undefined;
+    const maxStageVal = Object.prototype.hasOwnProperty.call(rec, 'maxStage') ? rec.maxStage : undefined;
     return {
       bestScore:
-        typeof parsed.bestScore === 'number' && Number.isFinite(parsed.bestScore)
-          ? Math.max(0, Math.floor(parsed.bestScore))
+        typeof bestScoreVal === 'number' && Number.isFinite(bestScoreVal)
+          ? Math.max(0, Math.floor(bestScoreVal))
           : 0,
       maxStage:
-        typeof parsed.maxStage === 'number' && Number.isFinite(parsed.maxStage)
-          ? Math.max(1, Math.floor(parsed.maxStage))
+        typeof maxStageVal === 'number' && Number.isFinite(maxStageVal)
+          ? Math.max(1, Math.floor(maxStageVal))
           : 1,
     };
   } catch {
@@ -2571,6 +2577,7 @@ export function FurryNeonBreakoutModal({
     const renderScene = (now: number) => {
       const canvas = canvasRef.current;
       if (!canvas) return;
+      if (canvas.width <= 0 || canvas.height <= 0) return;
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
 
@@ -3076,7 +3083,7 @@ export function FurryNeonBreakoutModal({
 
         // Radial glow behind ball (pre-rendered sprite avoids per-ball gradient allocations)
         const auraSprite = isFire ? fireBallAuraSprite : normalBallAuraSprite;
-        if (auraSprite) {
+        if (auraSprite && auraSprite.width > 0 && auraSprite.height > 0) {
           ctx.drawImage(
             auraSprite,
             ball.x - auraSprite.width / 2,

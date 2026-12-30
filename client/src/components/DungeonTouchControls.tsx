@@ -1465,7 +1465,7 @@ export function DungeonTouchControls({
               disabledInteraction={editMode}
               reducedMotion={reducedMotion}
               ariaLabel="灵魂回血"
-              className={`px-touch-pill min-h-[44px] min-w-[72px] px-2.5 ${
+              className={`px-touch-pill min-h-[44px] min-w-[62px] px-1.5 ${
                 canHeal ? 'px-touch-herb' : 'px-touch-wood-dim'
               }`}
               activeClassName="px-touch-pressed"
@@ -1500,7 +1500,7 @@ export function DungeonTouchControls({
               disabledInteraction={editMode}
               reducedMotion={reducedMotion}
               ariaLabel="灵魂冲击波"
-              className={`px-touch-pill min-h-[44px] min-w-[72px] px-2.5 ${
+              className={`px-touch-pill min-h-[44px] min-w-[62px] px-1.5 ${
                 canSpell ? 'px-touch-berry' : 'px-touch-wood-dim'
               }`}
               activeClassName="px-touch-pressed"

@@ -1046,11 +1046,12 @@ export function TownPassportModal({
         <div className="editorial-surface flex min-h-0 flex-1 flex-col overflow-hidden bg-[#f8f3e8] text-[#1f1b16] lg:flex-row">
           {/* Left Navigation Sidebar on wide screens; single-row scrollable tab bar on narrow screens */}
           <div className="flex w-full min-w-0 shrink-0 items-stretch border-b border-[#dfd6c5] bg-[#f1eadc] lg:w-auto lg:min-h-0 lg:border-b-0">
-          {canScrollLeft && (
+          {(canScrollLeft || canScrollRight) && (
             <div className="flex shrink-0 items-center border-r border-[#dfd6c5]/80 bg-[#f1eadc] px-0.5 sm:px-1 lg:hidden">
               <button
                 type="button"
                 aria-label="向左滚动目录"
+                disabled={!canScrollLeft}
                 onClick={() => {
                   const el = navTablistRef.current;
                   if (!el) return;
@@ -1059,7 +1060,7 @@ export function TownPassportModal({
                     behavior: 'smooth',
                   });
                 }}
-                className="px-btn px-btn-accent h-7 w-7 !min-h-[28px] !min-w-[28px] !px-0"
+                className="px-btn px-btn-accent h-7 w-7 !min-h-[28px] !min-w-[28px] !px-0 disabled:cursor-not-allowed disabled:opacity-35 disabled:shadow-none"
               >
                 <ChevronLeft className="h-3.5 w-3.5 stroke-[2.75]" aria-hidden="true" />
               </button>
@@ -1115,7 +1116,7 @@ export function TownPassportModal({
             }}
             className="no-scrollbar touch-pan-x-smooth scroll-px-6 scroll-pr-8 snap-x snap-proximity flex min-w-0 flex-1 flex-row flex-nowrap gap-1 overflow-x-auto bg-[#f1eadc] px-1.5 py-1.5 sm:px-2 [@media(max-height:480px)]:py-1 lg:w-[192px] lg:flex-none lg:flex-col lg:justify-between lg:overflow-x-visible lg:overflow-y-auto lg:border-r lg:border-[#dfd6c5] lg:p-3 lg:![mask-image:none] lg:![-webkit-mask-image:none] [[data-px-fullscreen=true]_&]:lg:w-[216px] [[data-px-fullscreen=true]_&]:lg:p-3.5"
           >
-            <div className="flex w-max shrink-0 flex-row flex-nowrap gap-1 pr-6 sm:gap-1.5 lg:w-full lg:flex-col lg:gap-1.5 lg:pr-0">
+            <div className="flex w-max shrink-0 flex-row flex-nowrap gap-1 pr-2 sm:gap-1.5 lg:w-full lg:flex-col lg:gap-1.5 lg:pr-0">
               <div className="hidden px-2 pt-0.5 pb-1 text-[11px] font-semibold tracking-wider text-[#786c5c] lg:block">
                 剧情手账
               </div>
@@ -1190,7 +1191,7 @@ export function TownPassportModal({
                       setStorySubTab(item.sub);
                       e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'center' });
                     }}
-                    className="px-tab shrink-0 snap-start !justify-between gap-1 !px-2 !py-1 text-left text-[11px] sm:gap-1.5 sm:!px-2.5 sm:!py-1.5 sm:text-xs [@media(max-height:480px)]:!min-h-[26px] [@media(max-height:480px)]:!px-1.5 [@media(max-height:480px)]:text-[11px] lg:w-full lg:!py-2"
+                    className="px-tab shrink-0 snap-start !justify-between gap-1 !px-1.5 !py-1 text-left text-[10.5px] sm:gap-1.5 sm:!px-2.5 sm:!py-1.5 sm:text-xs [@media(max-height:480px)]:!min-h-[26px] [@media(max-height:480px)]:!px-1.5 [@media(max-height:480px)]:text-[10.5px] lg:w-full lg:!py-2"
                   >
                     <span className="inline-flex items-center gap-1.5 whitespace-nowrap lg:min-w-0">
                       <PixelUiIcon name={item.icon} size={13} className="shrink-0" />
@@ -1248,7 +1249,7 @@ export function TownPassportModal({
                       setActiveTab(item.tab);
                       e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'center' });
                     }}
-                    className="px-tab shrink-0 snap-start !justify-between gap-1 !px-2 !py-1 text-left text-[11px] sm:gap-1.5 sm:!px-2.5 sm:!py-1.5 sm:text-xs [@media(max-height:480px)]:!min-h-[26px] [@media(max-height:480px)]:!px-1.5 [@media(max-height:480px)]:text-[11px] lg:w-full lg:!py-2"
+                    className="px-tab shrink-0 snap-start !justify-between gap-1 !px-1.5 !py-1 text-left text-[10.5px] sm:gap-1.5 sm:!px-2.5 sm:!py-1.5 sm:text-xs [@media(max-height:480px)]:!min-h-[26px] [@media(max-height:480px)]:!px-1.5 [@media(max-height:480px)]:text-[10.5px] lg:w-full lg:!py-2"
                   >
                     <span className="inline-flex items-center gap-1.5 whitespace-nowrap lg:min-w-0">
                       <PixelUiIcon name={item.icon} size={13} className="shrink-0" />
@@ -1275,11 +1276,12 @@ export function TownPassportModal({
             </div>
           </aside>
           </div>
-          {canScrollRight && (
+          {(canScrollLeft || canScrollRight) && (
             <div className="flex shrink-0 items-center border-l border-[#dfd6c5]/80 bg-[#f1eadc] px-0.5 sm:px-1 lg:hidden">
               <button
                 type="button"
                 aria-label="向右滚动目录"
+                disabled={!canScrollRight}
                 onClick={() => {
                   const el = navTablistRef.current;
                   if (!el) return;
@@ -1288,7 +1290,7 @@ export function TownPassportModal({
                     behavior: 'smooth',
                   });
                 }}
-                className="px-btn px-btn-accent h-7 w-7 !min-h-[28px] !min-w-[28px] !px-0"
+                className="px-btn px-btn-accent h-7 w-7 !min-h-[28px] !min-w-[28px] !px-0 disabled:cursor-not-allowed disabled:opacity-35 disabled:shadow-none"
               >
                 <ChevronRight className="h-3.5 w-3.5 stroke-[2.75]" aria-hidden="true" />
               </button>

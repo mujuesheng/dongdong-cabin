@@ -4582,7 +4582,7 @@ export function WorldMapModal({
         }}
       >
         {/* ================= TOP GILDED WALNUT ATLAS HEADER (STRICTLY SINGLE-LINE FLEX-NOWRAP) ================= */}
-        <div className="px-modal-head flex-nowrap items-center justify-between gap-1.5 !px-2.5 sm:gap-2 sm:!px-4 [@media(max-height:480px)]:!py-1">
+        <div className="px-modal-head flex-nowrap items-center justify-between gap-1.5 !px-2.5 sm:gap-2 sm:!px-4 [@media(max-height:480px)]:!py-0.5">
           {/* Top-Left Back Button / Atlas Nameplate */}
           <div className="flex min-w-0 flex-1 items-center gap-2">
             {mapLevel !== 'country' ? (
@@ -4637,7 +4637,7 @@ export function WorldMapModal({
         </div>
 
         {/* ================= INTERACTIVE BREADCRUMB & 4-TIER SCALE SWITCHER SUB-BAR ================= */}
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#8c5a2b]/70 bg-[#2d1c11] px-2 py-1.5 text-[11px] font-bold text-amber-100 sm:px-4 [@media(max-height:480px)]:py-1">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#8c5a2b]/70 bg-[#2d1c11] px-2 py-1.5 text-[11px] font-bold text-amber-100 sm:px-4 [@media(max-height:480px)]:py-0.5">
           {/* Clickable Breadcrumb Trail (instant crisp pixel state, updates cleanly on locked-region focus) */}
           <nav className="no-scrollbar flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto whitespace-nowrap sm:gap-1" aria-label="地图层级路径">
             <button
@@ -4824,7 +4824,7 @@ export function WorldMapModal({
 
         {/* ================= NEW EXPANSION INSTANCES QUICK-LAUNCH STRIP ================= */}
         <div className="flex shrink-0 items-center gap-1 overflow-x-auto border-t border-[#8c5a2b]/60 bg-[#24160d] px-2 py-1 text-amber-100 sm:gap-1.5 sm:px-2.5 [@media(max-height:480px)]:py-0.5">
-          <span className="shrink-0 whitespace-nowrap border border-amber-400/40 bg-amber-950/80 px-1.5 py-0.5 text-[10px] font-black text-amber-200">
+          <span className="shrink-0 whitespace-nowrap border border-amber-400/40 bg-amber-950/80 px-1.5 py-0.5 text-[10px] font-black text-amber-200 [@media(max-height:480px)]:py-0">
             <span className="sm:hidden">✦ 新副本</span>
             <span className="hidden sm:inline">✦ 四大新副本直达</span>
           </span>
@@ -4844,7 +4844,7 @@ export function WorldMapModal({
                 onClick={() => handleGo(inst.id)}
                 onMouseEnter={() => scheduleZoneHoverInspect(inst.id)}
                 onFocus={() => setInspectedNode(buildHoveredZoneInfo(inst.id))}
-                className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap border px-1.5 py-0.5 text-[10px] font-black transition-colors sm:px-2 sm:text-[10.5px] ${
+                className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap border px-1.5 py-0.5 text-[10px] font-black transition-colors sm:px-2 sm:text-[10.5px] [@media(max-height:480px)]:py-0 ${
                   isActive
                     ? 'border-amber-300 bg-amber-400 text-[#2b1507]'
                     : 'border-amber-500/45 bg-[#362114] text-amber-100 hover:border-amber-300 hover:bg-[#4b2e1b]'
@@ -4859,13 +4859,13 @@ export function WorldMapModal({
         </div>
 
         {/* ================= ULTRA-SLIM LOCATION FOOTER (SINGLE-LINE ON DESKTOP, COMPACT 2ND-LINE DESC ON MOBILE) ================= */}
-        <div className="flex shrink-0 flex-col items-stretch gap-1.5 border-t-2 border-[#a87236] bg-gradient-to-r from-[#faedd0] via-[#fcf3dc] to-[#f6e3ba] px-3 py-1.5 text-[#3d2210] sm:flex-row sm:flex-nowrap sm:items-center sm:justify-between sm:gap-2 sm:px-4 [@media(max-height:480px)_and_(min-width:640px)]:py-0.5">
+        <div className="flex shrink-0 flex-col items-stretch gap-1.5 border-t-2 border-[#a87236] bg-gradient-to-r from-[#faedd0] via-[#fcf3dc] to-[#f6e3ba] px-3 py-1.5 text-[#3d2210] sm:flex-row sm:flex-nowrap sm:items-center sm:justify-between sm:gap-2 sm:px-4 [@media(max-height:480px)_and_(min-width:480px)]:flex-row [@media(max-height:480px)_and_(min-width:480px)]:flex-nowrap [@media(max-height:480px)_and_(min-width:480px)]:items-center [@media(max-height:480px)_and_(min-width:480px)]:justify-between [@media(max-height:480px)_and_(min-width:480px)]:gap-2 [@media(max-height:480px)_and_(min-width:480px)]:py-0.5">
           <div className="flex min-w-0 flex-1 flex-col gap-0.5 overflow-hidden">
-            <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:flex-nowrap sm:overflow-hidden">
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:flex-nowrap sm:overflow-hidden [@media(max-height:480px)_and_(min-width:480px)]:flex-nowrap [@media(max-height:480px)_and_(min-width:480px)]:overflow-hidden">
               <span className="inline-flex shrink-0 items-center justify-center border border-[#8c5a2b]/70 bg-[#2d1c11] p-1 shadow-xs">
                 <PixelUiIcon name={getFooterPixelIcon(activeBottomInfo, mapLevel, effectiveInteriorTown)} size={15} />
               </span>
-              <span className="shrink-0 text-xs font-black">{activeBottomInfo.title}</span>
+              <span className="min-w-0 truncate text-xs font-black">{activeBottomInfo.title}</span>
               <span
                 className={`inline-flex shrink-0 items-center gap-1 px-1.5 py-0.5 text-[10px] font-black ${
                   activeBottomInfo.badgeTone === 'current'
@@ -4937,7 +4937,7 @@ export function WorldMapModal({
               </span>
             </div>
             {activeBottomInfo.desc && (
-              <p className="line-clamp-2 text-[10.5px] leading-tight font-semibold text-[#754822] lg:hidden [@media(max-height:480px)_and_(min-width:640px)]:hidden">
+              <p className="line-clamp-2 text-[10.5px] leading-tight font-semibold text-[#754822] lg:hidden [@media(max-height:480px)_and_(min-width:480px)]:hidden">
                 {activeBottomInfo.desc}
               </p>
             )}
@@ -4951,7 +4951,7 @@ export function WorldMapModal({
               <button
                 type="button"
                 onClick={activeBottomInfo.onAction}
-                className="px-btn px-btn-accent shrink-0"
+                className="px-btn px-btn-accent shrink-0 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[11px]"
               >
                 <PixelUiIcon name="compass" size={13} />
                 <span>{activeBottomInfo.actionLabel}</span>

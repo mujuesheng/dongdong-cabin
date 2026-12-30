@@ -388,25 +388,39 @@ function loadBestRecord(): ArcheryBestRecord {
   try {
     const raw = localStorage.getItem(BEST_STORAGE_KEY);
     if (!raw) return { bestScore: 0, bestBullseyes: 0 };
-    const parsed = JSON.parse(raw) as Partial<ArcheryBestRecord>;
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { bestScore: 0, bestBullseyes: 0 };
+    }
+    const obj = parsed as Record<string, unknown>;
+    const rawBestScore = Object.prototype.hasOwnProperty.call(obj, 'bestScore')
+      ? obj.bestScore
+      : undefined;
+    const rawBestBullseyes = Object.prototype.hasOwnProperty.call(obj, 'bestBullseyes')
+      ? obj.bestBullseyes
+      : undefined;
     return {
-      bestScore: typeof parsed.bestScore === 'number' && Number.isFinite(parsed.bestScore)
-        ? Math.max(0, Math.floor(parsed.bestScore))
-        : 0,
-      bestBullseyes: typeof parsed.bestBullseyes === 'number' && Number.isFinite(parsed.bestBullseyes)
-        ? Math.max(0, Math.floor(parsed.bestBullseyes))
-        : 0,
+      bestScore:
+        typeof rawBestScore === 'number' && Number.isFinite(rawBestScore)
+          ? Math.max(0, Math.floor(rawBestScore))
+          : 0,
+      bestBullseyes:
+        typeof rawBestBullseyes === 'number' && Number.isFinite(rawBestBullseyes)
+          ? Math.max(0, Math.floor(rawBestBullseyes))
+          : 0,
     };
   } catch {
     return { bestScore: 0, bestBullseyes: 0 };
   }
 }
 
-function saveBestRecord(rec: ArcheryBestRecord): void {
+function saveBestRecord(rec: ArcheryBestRecord): boolean {
   try {
     localStorage.setItem(BEST_STORAGE_KEY, JSON.stringify(rec));
+    return true;
   } catch {
     // ignore storage quota errors
+    return false;
   }
 }
 
@@ -1903,6 +1917,7 @@ export function FurryArcheryModal({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.isComposing || e.keyCode === 229) return;
       if (!isElementTopmostDialog(modalRef.current)) return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.key === 'Escape') {
         if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (e.defaultPrevented) return;
@@ -2117,31 +2132,44 @@ export function FurryArcheryModal({
     };
 
     const finishMatch = (st: EngineState) => {
-      const medal = computeMedalAndCoins(st.score, st.bullseyes, st.totalHits);
-      const settlementCoins = st.totalHits === 0 || st.score < 100 ? 0 : medal.coins;
-      let grantedSettlementCoins = 0;
-      let storageFailed = false;
-      if (settlementCoins > 0) {
-        const credit = tryAddTownHoneyCoins(settlementCoins);
-        if (!credit.ok) {
-          storageFailed = true;
-        } else {
-          grantedSettlementCoins = credit.appliedDelta;
-        }
-      }
-      st.matchCoins = grantedSettlementCoins;
+      if (st.phase === 'finished') return;
+      st.phase = 'finished';
+      st.phaseEnteredAt = performance.now();
 
       const prevBest = loadBestRecord();
       const nextBest: ArcheryBestRecord = {
         bestScore: Math.max(prevBest.bestScore, st.score),
         bestBullseyes: Math.max(prevBest.bestBullseyes, st.bullseyes),
       };
-      st.isNewBestScore = st.score > 0 && st.score > st.previousBest;
-      saveBestRecord(nextBest);
-      setBest(nextBest);
+      st.isNewBestScore = false;
+      const bestSaved = saveBestRecord(nextBest);
+      if (bestSaved) {
+        setBest(nextBest);
+      }
 
-      st.phase = 'finished';
-      st.phaseEnteredAt = performance.now();
+      const medal = computeMedalAndCoins(st.score, st.bullseyes, st.totalHits);
+      const settlementCoins = st.totalHits === 0 || st.score < 100 ? 0 : medal.coins;
+      let grantedSettlementCoins = 0;
+      let storageFailed = !bestSaved;
+      if (settlementCoins > 0) {
+        if (!bestSaved) {
+          storageFailed = true;
+        } else {
+          const credit = tryAddTownHoneyCoins(settlementCoins);
+          if (!credit.ok) {
+            storageFailed = true;
+            saveBestRecord(prevBest);
+            setBest(prevBest);
+          } else {
+            grantedSettlementCoins = credit.appliedDelta;
+          }
+        }
+      }
+      if (bestSaved && !storageFailed) {
+        st.isNewBestScore = st.score > 0 && st.score > st.previousBest;
+      }
+      st.matchCoins = grantedSettlementCoins;
+
       st.lastCallout =
         grantedSettlementCoins > 0
           ? `${medal.title} · 奖励 +${grantedSettlementCoins} 蜜罐币`
@@ -2728,7 +2756,7 @@ export function FurryArcheryModal({
 
       // ---------------- RENDER CANVAS ----------------
       const canvas = canvasRef.current;
-      if (canvas) {
+      if (canvas && canvas.width > 0 && canvas.height > 0) {
         const ctx = canvas.getContext('2d');
         if (ctx) {
           ctx.imageSmoothingEnabled = false;

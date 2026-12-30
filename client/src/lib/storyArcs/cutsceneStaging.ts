@@ -51,7 +51,8 @@ export interface CutsceneActorSpriteSpec {
  * 100% 40/40 coverage mapping every Main Story & Side Quest `speakerId` to its
  * verified studio-grade 8-frame NB3 world sprite in `NB3_SPRITE_MANIFEST`.
  */
-export const CUTSCENE_SPEAKER_SPRITE_MAP: Readonly<Record<string, CutsceneActorSpriteSpec>> = {
+export const CUTSCENE_SPEAKER_SPRITE_MAP: Readonly<Record<string, CutsceneActorSpriteSpec>> =
+  Object.assign(Object.create(null) as Record<string, CutsceneActorSpriteSpec>, {
   // === Core 7 Friends ===
   dongdong: {
     spriteId: 'town_dongdong',
@@ -282,7 +283,7 @@ export const CUTSCENE_SPEAKER_SPRITE_MAP: Readonly<Record<string, CutsceneActorS
     defaultName: '慢拍',
     residentIds: ['manpai'],
   },
-};
+});
 
 const INACTIVE_CUTSCENE: ActiveStoryCutsceneState = Object.freeze({
   active: false,

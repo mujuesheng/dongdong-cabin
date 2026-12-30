@@ -169,7 +169,9 @@ function claimDailyMapleShrineGift(): {
   try {
     const today = getMapleTodayKey();
     const prev = window.localStorage.getItem(MAPLE_SHRINE_DAILY_KEY);
-    if (prev === today) return { status: 'already', rollback: () => {} };
+    if (typeof prev === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(prev) && prev >= today) {
+      return { status: 'already', rollback: () => {} };
+    }
     window.localStorage.setItem(MAPLE_SHRINE_DAILY_KEY, today);
     return {
       status: 'claimed',
@@ -323,14 +325,17 @@ function drawMapleCameoNamePill(
     const pulse = Math.floor(timeMs / 280) % 2;
     const sy = topY - (pulse === 0 ? 1 : 0);
     ctx.save();
-    ctx.fillStyle = '#2b1014';
-    ctx.fillRect(cx - 2, sy - 2, 5, 5);
-    ctx.fillStyle = pulse === 0 ? '#fde047' : '#fbbf24';
-    ctx.fillRect(cx - 1, sy - 2, 3, 5);
-    ctx.fillRect(cx - 2, sy - 1, 5, 3);
-    ctx.fillStyle = '#fffbeb';
-    ctx.fillRect(cx, sy, 1, 1);
-    ctx.restore();
+    try {
+      ctx.fillStyle = '#2b1014';
+      ctx.fillRect(cx - 2, sy - 2, 5, 5);
+      ctx.fillStyle = pulse === 0 ? '#fde047' : '#fbbf24';
+      ctx.fillRect(cx - 1, sy - 2, 3, 5);
+      ctx.fillRect(cx - 2, sy - 1, 5, 3);
+      ctx.fillStyle = '#fffbeb';
+      ctx.fillRect(cx, sy, 1, 1);
+    } finally {
+      ctx.restore();
+    }
     return;
   }
 
@@ -341,64 +346,66 @@ function drawMapleCameoNamePill(
   }
 
   ctx.save();
-  ctx.font = 'bold 7px "ArkPixel", monospace';
-  const textW = Math.ceil(ctx.measureText(label).width);
-  const diamondW = 6;
-  const sparkW = undiscovered ? 7 : 0;
-  const padX = 5;
-  const pillW = Math.max(36, padX * 2 + diamondW + textW + sparkW);
-  const pillH = 13;
-  const rawBx = Math.round(cx - pillW / 2);
-  const bx =
-    minBound <= maxBound - pillW
-      ? Math.max(minBound, Math.min(maxBound - pillW, rawBx))
-      : Math.round((minBound + maxBound - pillW) / 2);
-  const by = Math.round(y - 65);
+  try {
+    ctx.font = 'bold 7px "ArkPixel", monospace';
+    const textW = Math.ceil(ctx.measureText(label).width);
+    const diamondW = 6;
+    const sparkW = undiscovered ? 7 : 0;
+    const padX = 5;
+    const pillW = Math.max(36, padX * 2 + diamondW + textW + sparkW);
+    const pillH = 13;
+    const rawBx = Math.round(cx - pillW / 2);
+    const bx =
+      minBound <= maxBound - pillW
+        ? Math.max(minBound, Math.min(maxBound - pillW, rawBx))
+        : Math.round((minBound + maxBound - pillW) / 2);
+    const by = Math.round(y - 65);
 
-  ctx.fillStyle = 'rgba(24, 8, 10, 0.72)';
-  ctx.fillRect(bx + 1, by + 1, pillW, pillH);
+    ctx.fillStyle = 'rgba(24, 8, 10, 0.72)';
+    ctx.fillRect(bx + 1, by + 1, pillW, pillH);
 
-  ctx.fillStyle = 'rgba(43, 16, 20, 0.95)';
-  ctx.fillRect(bx, by, pillW, pillH);
+    ctx.fillStyle = 'rgba(43, 16, 20, 0.95)';
+    ctx.fillRect(bx, by, pillW, pillH);
 
-  const borderColor = undiscovered ? '#fde047' : accent;
-  ctx.fillStyle = borderColor;
-  ctx.fillRect(bx, by, pillW, 1);
-  ctx.fillRect(bx, by + pillH - 1, pillW, 1);
-  ctx.fillRect(bx, by, 1, pillH);
-  ctx.fillRect(bx + pillW - 1, by, 1, pillH);
+    const borderColor = undiscovered ? '#fde047' : accent;
+    ctx.fillStyle = borderColor;
+    ctx.fillRect(bx, by, pillW, 1);
+    ctx.fillRect(bx, by + pillH - 1, pillW, 1);
+    ctx.fillRect(bx, by, 1, pillH);
+    ctx.fillRect(bx + pillW - 1, by, 1, pillH);
 
-  const notchX = Math.round(Math.max(bx + 6, Math.min(bx + pillW - 6, cx)));
-  ctx.fillRect(notchX - 1, by + pillH, 3, 1);
-  ctx.fillRect(notchX, by + pillH + 1, 1, 1);
+    const notchX = Math.round(Math.max(bx + 6, Math.min(bx + pillW - 6, cx)));
+    ctx.fillRect(notchX - 1, by + pillH, 3, 1);
+    ctx.fillRect(notchX, by + pillH + 1, 1, 1);
 
-  // Crisp 4x4 pixel diamond
-  const dx = bx + padX;
-  const dy = by + 4;
-  ctx.fillStyle = accent;
-  ctx.fillRect(dx + 1, dy, 2, 1);
-  ctx.fillRect(dx, dy + 1, 4, 2);
-  ctx.fillRect(dx + 1, dy + 3, 2, 1);
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(dx + 1, dy + 1, 1, 1);
+    // Crisp 4x4 pixel diamond
+    const dx = bx + padX;
+    const dy = by + 4;
+    ctx.fillStyle = accent;
+    ctx.fillRect(dx + 1, dy, 2, 1);
+    ctx.fillRect(dx, dy + 1, 4, 2);
+    ctx.fillRect(dx + 1, dy + 3, 2, 1);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(dx + 1, dy + 1, 1, 1);
 
-  ctx.fillStyle = '#fff7ed';
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(label, dx + diamondW, by + 7);
+    ctx.fillStyle = '#fff7ed';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, dx + diamondW, by + 7);
 
-  if (undiscovered) {
-    const sx = bx + pillW - padX - 2;
-    const sy = by + 6;
-    const pulse = Math.floor(timeMs / 240) % 2;
-    ctx.fillStyle = pulse === 0 ? '#fde047' : '#f59e0b';
-    ctx.fillRect(sx - 1, sy, 3, 1);
-    ctx.fillRect(sx, sy - 1, 1, 3);
-    ctx.fillStyle = '#fffbeb';
-    ctx.fillRect(sx, sy, 1, 1);
+    if (undiscovered) {
+      const sx = bx + pillW - padX - 2;
+      const sy = by + 6;
+      const pulse = Math.floor(timeMs / 240) % 2;
+      ctx.fillStyle = pulse === 0 ? '#fde047' : '#f59e0b';
+      ctx.fillRect(sx - 1, sy, 3, 1);
+      ctx.fillRect(sx, sy - 1, 1, 3);
+      ctx.fillStyle = '#fffbeb';
+      ctx.fillRect(sx, sy, 1, 1);
+    }
+  } finally {
+    ctx.restore();
   }
-
-  ctx.restore();
 }
 
 function hasVisibleDialog(excludeSelector?: string): boolean {
@@ -784,7 +791,10 @@ export function PixelMapleTown({
     window.addEventListener('focus', onCoinsChanged);
     window.addEventListener('storage', onCoinsChanged);
     window.addEventListener('storage', syncGameSettings);
-    const interval = window.setInterval(onCoinsChanged, 2500);
+    const interval = window.setInterval(() => {
+      if (document.hidden || document.documentElement.dataset.titleScreenOpen === 'true') return;
+      onCoinsChanged();
+    }, 2500);
     return () => {
       unsubBgm();
       window.removeEventListener('dongdong:coins-changed', onCoinsChanged);
@@ -1597,10 +1607,12 @@ export function PixelMapleTown({
     let lastTs = performance.now();
     let nearCheckAccum = 0;
     const petFollowMem = createCompanionFollowMemory(-1);
+    const isLoopPaused = () =>
+      document.hidden || document.documentElement.dataset.titleScreenOpen === 'true';
 
     const loop = (now: number) => {
       rafId = 0;
-      if (!mounted || document.hidden) return;
+      if (!mounted || isLoopPaused()) return;
       const dt = Math.min(0.05, Math.max(0, (now - lastTs) / 1000));
       lastTs = now;
 
@@ -1857,10 +1869,12 @@ export function PixelMapleTown({
       const canvas = canvasRef.current;
       if (canvas) {
         const shot = photo.begin(canvas);
-        const ctx = shot?.ctx ?? canvas.getContext('2d');
-        if (ctx) {
-          ctx.setTransform(2, 0, 0, 2, 0, 0);
-          ctx.imageSmoothingEnabled = false;
+        try {
+          if (canvas.width > 0 && canvas.height > 0) {
+            const ctx = shot?.ctx ?? canvas.getContext('2d');
+            if (ctx) {
+              ctx.setTransform(2, 0, 0, 2, 0, 0);
+              ctx.imageSmoothingEnabled = false;
 
           const emaWishElapsedSec =
             emaWishAtRef.current !== null ? (now - emaWishAtRef.current) / 1000 : null;
@@ -2071,22 +2085,25 @@ export function PixelMapleTown({
           for (const drawOverlay of postActorOverlays) {
             drawOverlay();
           }
-          if (!shot) {
-            drawZoneStoryAndLoreOverlays(ctx, 'maple_town', tSec, hoverPtRef.current);
+              if (!shot) {
+                drawZoneStoryAndLoreOverlays(ctx, 'maple_town', tSec, hoverPtRef.current);
+              }
+              vfxRef.current.render(ctx, tSec);
+            }
           }
-          vfxRef.current.render(ctx, tSec);
+        } finally {
+          shot?.finish();
         }
-        shot?.finish();
       }
 
-      if (mounted && !document.hidden) {
+      if (mounted && !isLoopPaused()) {
         rafId = window.requestAnimationFrame(loop);
       }
     };
 
-    const onVisibilityChange = () => {
+    const syncLoopActivity = () => {
       if (!mounted) return;
-      if (document.hidden) {
+      if (isLoopPaused()) {
         if (rafId) {
           window.cancelAnimationFrame(rafId);
           rafId = 0;
@@ -2097,13 +2114,15 @@ export function PixelMapleTown({
       }
     };
 
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    if (!document.hidden) {
+    document.addEventListener('visibilitychange', syncLoopActivity);
+    window.addEventListener('furrytown:title-screen-changed', syncLoopActivity);
+    if (!isLoopPaused()) {
       rafId = window.requestAnimationFrame(loop);
     }
     return () => {
       mounted = false;
-      document.removeEventListener('visibilitychange', onVisibilityChange);
+      document.removeEventListener('visibilitychange', syncLoopActivity);
+      window.removeEventListener('furrytown:title-screen-changed', syncLoopActivity);
       if (rafId) {
         window.cancelAnimationFrame(rafId);
         rafId = 0;

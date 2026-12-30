@@ -818,15 +818,18 @@ function drawLayeredHalo(
 ): void {
   const steps = 4;
   ctx.save();
-  for (let i = steps; i >= 1; i--) {
-    const frac = i / steps;
-    ctx.globalAlpha = maxAlpha * (1.15 - frac) * 0.65;
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, Math.max(2, Math.round(rx * frac)), Math.max(2, Math.round(ry * frac)), 0, 0, Math.PI * 2);
-    ctx.fill();
+  try {
+    for (let i = steps; i >= 1; i--) {
+      const frac = i / steps;
+      ctx.globalAlpha = maxAlpha * (1.15 - frac) * 0.65;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, Math.max(2, Math.round(rx * frac)), Math.max(2, Math.round(ry * frac)), 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } finally {
+    ctx.restore();
   }
-  ctx.restore();
 }
 
 /**
@@ -843,25 +846,29 @@ function drawMarketZooGateArchway(
   isHovered: boolean
 ): void {
   ctx.save();
-  ctx.scale(0.5, 0.5);
-  ctx.imageSmoothingEnabled = false;
+  try {
+    ctx.scale(0.5, 0.5);
+    ctx.imageSmoothingEnabled = false;
 
-  const leftX = 1170;
-  const rightX = 1256;
-  const postW = 14;
-  const baseY = 602;
-  const postTopY = 486;
-  const cx = Math.round((leftX + rightX + postW) / 2); // 1220
-  const glowMult = skyMode === 'night' ? 1.0 : skyMode === 'sunset' ? 0.85 : 0.58;
+    const leftX = 1170;
+    const rightX = 1256;
+    const postW = 14;
+    const baseY = 602;
+    const postTopY = 486;
+    const cx = Math.round((leftX + rightX + postW) / 2); // 1220
+    const glowMult = skyMode === 'night' ? 1.0 : skyMode === 'sunset' ? 0.85 : 0.58;
 
-  // Ground contact shadow
-  ctx.save();
-  ctx.globalAlpha = 0.28;
-  ctx.fillStyle = '#09090b';
-  ctx.beginPath();
-  ctx.ellipse(cx, baseY + 4, 58, 10, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
+    // Ground contact shadow
+    ctx.save();
+    try {
+      ctx.globalAlpha = 0.28;
+      ctx.fillStyle = '#09090b';
+      ctx.beginPath();
+      ctx.ellipse(cx, baseY + 4, 58, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } finally {
+      ctx.restore();
+    }
 
   if (!zooCleared) {
     // ================= UNPURIFIED / EERIE 404 IRON ARCHWAY =================
@@ -980,17 +987,20 @@ function drawMarketZooGateArchway(
       const ry = 4 + (m % 2) * 2;
       const alpha = Math.sin(phase * Math.PI) * (skyMode === 'night' ? 0.34 : 0.22);
       ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.fillStyle = m % 2 === 0 ? '#38bdf8' : '#a855f7';
-      ctx.beginPath();
-      ctx.ellipse(Math.round(mx), Math.round(my), rx, ry, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.globalAlpha = alpha * 0.7;
-      ctx.fillStyle = '#e0f2fe';
-      ctx.beginPath();
-      ctx.ellipse(Math.round(mx - 3), Math.round(my - 1), Math.round(rx * 0.55), Math.max(2, ry - 2), 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      try {
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = m % 2 === 0 ? '#38bdf8' : '#a855f7';
+        ctx.beginPath();
+        ctx.ellipse(Math.round(mx), Math.round(my), rx, ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = alpha * 0.7;
+        ctx.fillStyle = '#e0f2fe';
+        ctx.beginPath();
+        ctx.ellipse(Math.round(mx - 3), Math.round(my - 1), Math.round(rx * 0.55), Math.max(2, ry - 2), 0, 0, Math.PI * 2);
+        ctx.fill();
+      } finally {
+        ctx.restore();
+      }
     }
   } else {
     // ================= PURIFIED / RESTORED WARM PARK GATE =================
@@ -1125,8 +1135,9 @@ function drawMarketZooGateArchway(
     ctx.fillText('星海动物园', cx, plY + 26);
     ctx.textBaseline = 'alphabetic';
   }
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 /**
@@ -1142,31 +1153,35 @@ function drawStationPurificationOverlay(
   timeMs: number
 ): void {
   ctx.save();
-  ctx.scale(0.5, 0.5);
-  ctx.imageSmoothingEnabled = false;
+  try {
+    ctx.scale(0.5, 0.5);
+    ctx.imageSmoothingEnabled = false;
 
-  if (!railwayPurified && skyMode === 'night') {
-    // 1. Subtle eerie creeping midnight rail-fog wisps drifting along the track bed (y=448..500)
-    for (let i = 0; i < 10; i++) {
-      const speed = 14 + (i % 4) * 5;
-      const fx = ((i * 142 + (timeMs / 1000) * speed) % 1380) - 50;
-      const fy = 456 + (i % 4) * 11 + Math.sin(timeMs / 780 + i * 1.5) * 4;
-      const rx = 38 + (i % 3) * 18;
-      const ry = 7 + (i % 2) * 3;
-      const alpha = 0.14 + 0.08 * Math.sin(timeMs / 900 + i * 1.3);
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.fillStyle = i % 3 === 0 ? '#5eead4' : i % 2 === 0 ? '#818cf8' : '#a5b4fc';
-      ctx.beginPath();
-      ctx.ellipse(Math.round(fx), Math.round(fy), rx, ry, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.globalAlpha = alpha * 0.65;
-      ctx.fillStyle = '#e0e7ff';
-      ctx.beginPath();
-      ctx.ellipse(Math.round(fx - 6), Math.round(fy - 1), Math.round(rx * 0.55), Math.max(2, ry - 3), 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
+    if (!railwayPurified && skyMode === 'night') {
+      // 1. Subtle eerie creeping midnight rail-fog wisps drifting along the track bed (y=448..500)
+      for (let i = 0; i < 10; i++) {
+        const speed = 14 + (i % 4) * 5;
+        const fx = ((i * 142 + (timeMs / 1000) * speed) % 1380) - 50;
+        const fy = 456 + (i % 4) * 11 + Math.sin(timeMs / 780 + i * 1.5) * 4;
+        const rx = 38 + (i % 3) * 18;
+        const ry = 7 + (i % 2) * 3;
+        const alpha = 0.14 + 0.08 * Math.sin(timeMs / 900 + i * 1.3);
+        ctx.save();
+        try {
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = i % 3 === 0 ? '#5eead4' : i % 2 === 0 ? '#818cf8' : '#a5b4fc';
+          ctx.beginPath();
+          ctx.ellipse(Math.round(fx), Math.round(fy), rx, ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = alpha * 0.65;
+          ctx.fillStyle = '#e0e7ff';
+          ctx.beginPath();
+          ctx.ellipse(Math.round(fx - 6), Math.round(fy - 1), Math.round(rx * 0.55), Math.max(2, ry - 3), 0, 0, Math.PI * 2);
+          ctx.fill();
+        } finally {
+          ctx.restore();
+        }
+      }
 
     // 2. Red caution signal lamp on semaphore post (cx=199, cy=342)
     const redPulse = 0.72 + 0.28 * Math.sin(timeMs / 240);
@@ -1285,8 +1300,9 @@ function drawStationPurificationOverlay(
       ctx.fillRect(postX - 3, 412, 6, 3);
     }
   }
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 /**
@@ -1309,40 +1325,43 @@ function drawOnsenSakuraLanterns(
   ];
 
   ctx.save();
-  for (let i = 0; i < lanterns.length; i++) {
-    const [bx, by, phase] = lanterns[i];
-    const driftX = Math.round(Math.sin(tStep * 1.1 + phase) * 3);
-    const bobY = Math.round(Math.cos(tStep * 1.8 + phase) * 1);
-    const lx = bx + driftX;
-    const ly = by + bobY;
+  try {
+    for (let i = 0; i < lanterns.length; i++) {
+      const [bx, by, phase] = lanterns[i];
+      const driftX = Math.round(Math.sin(tStep * 1.1 + phase) * 3);
+      const bobY = Math.round(Math.cos(tStep * 1.8 + phase) * 1);
+      const lx = bx + driftX;
+      const ly = by + bobY;
 
-    // Warm layered glow aura & stepped water reflection shimmer beneath tray
-    drawLayeredHalo(ctx, lx, ly - 3, 14, 9, '#fde047', 0.28 * glowMult);
-    drawLayeredHalo(ctx, lx, ly - 3, 9, 6, '#f9a8d4', 0.2 * glowMult);
-    ctx.fillStyle = skyMode === 'night' ? 'rgba(253, 224, 71, 0.45)' : 'rgba(255, 241, 242, 0.42)';
-    ctx.fillRect(lx - 4, ly + 2, 8, 1);
-    ctx.fillRect(lx - 2 + (Math.floor(tStep * 4 + i) % 2), ly + 4, 4, 1);
+      // Warm layered glow aura & stepped water reflection shimmer beneath tray
+      drawLayeredHalo(ctx, lx, ly - 3, 14, 9, '#fde047', 0.28 * glowMult);
+      drawLayeredHalo(ctx, lx, ly - 3, 9, 6, '#f9a8d4', 0.2 * glowMult);
+      ctx.fillStyle = skyMode === 'night' ? 'rgba(253, 224, 71, 0.45)' : 'rgba(255, 241, 242, 0.42)';
+      ctx.fillRect(lx - 4, ly + 2, 8, 1);
+      ctx.fillRect(lx - 2 + (Math.floor(tStep * 4 + i) % 2), ly + 4, 4, 1);
 
-    // Cedar wooden floating base tray
-    ctx.fillStyle = '#451a03';
-    ctx.fillRect(lx - 5, ly - 1, 10, 3);
-    ctx.fillStyle = '#b45309';
-    ctx.fillRect(lx - 4, ly, 8, 1);
+      // Cedar wooden floating base tray
+      ctx.fillStyle = '#451a03';
+      ctx.fillRect(lx - 5, ly - 1, 10, 3);
+      ctx.fillStyle = '#b45309';
+      ctx.fillRect(lx - 4, ly, 8, 1);
 
-    // Sakura-tinted washi paper lantern box + warm candlelight core
-    ctx.fillStyle = '#7c2d12';
-    ctx.fillRect(lx - 3, ly - 6, 6, 5);
-    ctx.fillStyle = '#fbcfe8';
-    ctx.fillRect(lx - 2, ly - 5, 4, 4);
-    ctx.fillStyle = '#fef08a';
-    ctx.fillRect(lx - 1, ly - 4, 2, 2);
-    // Tiny floating sakura blossom petals near lantern
-    ctx.fillStyle = '#f9a8d4';
-    ctx.fillRect(lx + 6, ly + 1, 2, 1);
-    ctx.fillStyle = '#fff1f2';
-    ctx.fillRect(lx - 7, ly - 1, 2, 1);
+      // Sakura-tinted washi paper lantern box + warm candlelight core
+      ctx.fillStyle = '#7c2d12';
+      ctx.fillRect(lx - 3, ly - 6, 6, 5);
+      ctx.fillStyle = '#fbcfe8';
+      ctx.fillRect(lx - 2, ly - 5, 4, 4);
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(lx - 1, ly - 4, 2, 2);
+      // Tiny floating sakura blossom petals near lantern
+      ctx.fillStyle = '#f9a8d4';
+      ctx.fillRect(lx + 6, ly + 1, 2, 1);
+      ctx.fillStyle = '#fff1f2';
+      ctx.fillRect(lx - 7, ly - 1, 2, 1);
+    }
+  } finally {
+    ctx.restore();
   }
-  ctx.restore();
 }
 
 /**
@@ -1361,42 +1380,45 @@ function drawOnsenSakuraGazebo(
   const pulse = 0.88 + 0.12 * Math.sin(timeSec * 2.6);
 
   ctx.save();
-  // Grounded grassy shadow beneath the raised wooden tea deck
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
-  ctx.beginPath();
-  ctx.ellipse(cx, baseY - 2, 54, 10, 0, 0, Math.PI * 2);
-  ctx.fill();
+  try {
+    // Grounded grassy shadow beneath the raised wooden tea deck
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
+    ctx.beginPath();
+    ctx.ellipse(cx, baseY - 2, 54, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
 
-  const drawn = drawModularSpriteBottom(
-    ctx,
-    'props',
-    'prop_landmark_sakura_gazebo',
-    cx,
-    baseY,
-    114,
-    102
-  );
-  if (!drawn) {
-    ctx.fillStyle = '#7c2d12';
-    ctx.fillRect(cx - 42, baseY - 60, 84, 58);
-  }
+    const drawn = drawModularSpriteBottom(
+      ctx,
+      'props',
+      'prop_landmark_sakura_gazebo',
+      cx,
+      baseY,
+      114,
+      102
+    );
+    if (!drawn) {
+      ctx.fillStyle = '#7c2d12';
+      ctx.fillRect(cx - 42, baseY - 60, 84, 58);
+    }
 
-  // Warm breathing glows over the two hanging paper lanterns & inner shoji screen
-  drawLayeredHalo(ctx, cx - 44, baseY - 47, 15, 13, '#fde047', 0.34 * glowMult * pulse);
-  drawLayeredHalo(ctx, cx + 44, baseY - 47, 15, 13, '#f9a8d4', 0.34 * glowMult * pulse);
-  if (skyMode !== 'day') {
-    drawLayeredHalo(ctx, cx, baseY - 34, 34, 18, '#fef08a', 0.16 * glowMult * pulse);
-  }
+    // Warm breathing glows over the two hanging paper lanterns & inner shoji screen
+    drawLayeredHalo(ctx, cx - 44, baseY - 47, 15, 13, '#fde047', 0.34 * glowMult * pulse);
+    drawLayeredHalo(ctx, cx + 44, baseY - 47, 15, 13, '#f9a8d4', 0.34 * glowMult * pulse);
+    if (skyMode !== 'day') {
+      drawLayeredHalo(ctx, cx, baseY - 34, 34, 18, '#fef08a', 0.16 * glowMult * pulse);
+    }
 
-  // Gentle drifting sakura petals floating down from the right roof cherry branch
-  for (let i = 0; i < 5; i++) {
-    const p = (timeSec * 0.28 + i * 0.21) % 1;
-    const px = Math.round(cx + 8 + i * 9 - p * 18 + Math.sin(timeSec * 2.4 + i * 1.7) * 4);
-    const py = Math.round(baseY - 82 + p * 74);
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(251, 207, 232, 0.88)' : 'rgba(244, 114, 182, 0.82)';
-    ctx.fillRect(px, py, 2, 1);
+    // Gentle drifting sakura petals floating down from the right roof cherry branch
+    for (let i = 0; i < 5; i++) {
+      const p = (timeSec * 0.28 + i * 0.21) % 1;
+      const px = Math.round(cx + 8 + i * 9 - p * 18 + Math.sin(timeSec * 2.4 + i * 1.7) * 4);
+      const py = Math.round(baseY - 82 + p * 74);
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(251, 207, 232, 0.88)' : 'rgba(244, 114, 182, 0.82)';
+      ctx.fillRect(px, py, 2, 1);
+    }
+  } finally {
+    ctx.restore();
   }
-  ctx.restore();
 }
 
 /**
@@ -1416,55 +1438,58 @@ function drawCourtyardGoldenFountain(
   const glowMult = skyMode === 'night' ? 0.95 : skyMode === 'sunset' ? 0.72 : 0.4;
 
   ctx.save();
-  // Soft lawn contact shadow
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
-  ctx.beginPath();
-  ctx.ellipse(cx, baseY - 1, 29, 7.5, 0, 0, Math.PI * 2);
-  ctx.fill();
+  try {
+    // Soft lawn contact shadow
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
+    ctx.beginPath();
+    ctx.ellipse(cx, baseY - 1, 29, 7.5, 0, 0, Math.PI * 2);
+    ctx.fill();
 
-  // Warm celestial halo behind the golden star finial
-  drawLayeredHalo(ctx, cx, baseY - 60, 14, 12, '#fde047', 0.28 * glowMult);
+    // Warm celestial halo behind the golden star finial
+    drawLayeredHalo(ctx, cx, baseY - 60, 14, 12, '#fde047', 0.28 * glowMult);
 
-  const drawn = drawModularSpriteBottom(
-    ctx,
-    'props',
-    'prop_landmark_golden_fountain',
-    cx,
-    baseY,
-    60,
-    68
-  );
-  if (!drawn) {
-    ctx.fillStyle = '#d6d3d1';
-    ctx.fillRect(cx - 20, baseY - 16, 40, 16);
-    ctx.fillStyle = '#facc15';
-    ctx.fillRect(cx - 6, baseY - 46, 12, 30);
-  }
+    const drawn = drawModularSpriteBottom(
+      ctx,
+      'props',
+      'prop_landmark_golden_fountain',
+      cx,
+      baseY,
+      60,
+      68
+    );
+    if (!drawn) {
+      ctx.fillStyle = '#d6d3d1';
+      ctx.fillRect(cx - 20, baseY - 16, 40, 16);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(cx - 6, baseY - 46, 12, 30);
+    }
 
-  // Stepped 7-FPS shimmering water glints inside the lower octagonal basin
-  const ripShift = frame % 3;
-  ctx.fillStyle = 'rgba(224, 242, 254, 0.88)';
-  ctx.fillRect(cx - 18 + ripShift * 2, baseY - 19, 6, 1);
-  ctx.fillRect(cx + 10 - ripShift * 2, baseY - 18, 6, 1);
+    // Stepped 7-FPS shimmering water glints inside the lower octagonal basin
+    const ripShift = frame % 3;
+    ctx.fillStyle = 'rgba(224, 242, 254, 0.88)';
+    ctx.fillRect(cx - 18 + ripShift * 2, baseY - 19, 6, 1);
+    ctx.fillRect(cx + 10 - ripShift * 2, baseY - 18, 6, 1);
 
-  // Stepped 7-FPS symmetrical animated pixel water arcs cascading from upper bowl into lower basin
-  for (const dir of [-1, 1] as const) {
-    for (let step = 0; step < 6; step++) {
-      const phase = (tStep * 1.9 + step / 6) % 1;
-      const ax = Math.round(cx + dir * (9 + phase * 12));
-      const ay = Math.round(baseY - 46 - Math.sin(phase * Math.PI) * 5 + phase * phase * 27);
-      ctx.fillStyle = step % 2 === 0 ? '#e0f2fe' : '#38bdf8';
-      ctx.fillRect(ax, ay, 2, 2);
-      if (phase > 0.78) {
-        const spY = baseY - 20 - ((frame + step) % 2);
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(cx + dir * 20, spY, 2, 1);
-        ctx.fillStyle = '#a5f3fc';
-        ctx.fillRect(cx + dir * 22, spY + 1, 2, 1);
+    // Stepped 7-FPS symmetrical animated pixel water arcs cascading from upper bowl into lower basin
+    for (const dir of [-1, 1] as const) {
+      for (let step = 0; step < 6; step++) {
+        const phase = (tStep * 1.9 + step / 6) % 1;
+        const ax = Math.round(cx + dir * (9 + phase * 12));
+        const ay = Math.round(baseY - 46 - Math.sin(phase * Math.PI) * 5 + phase * phase * 27);
+        ctx.fillStyle = step % 2 === 0 ? '#e0f2fe' : '#38bdf8';
+        ctx.fillRect(ax, ay, 2, 2);
+        if (phase > 0.78) {
+          const spY = baseY - 20 - ((frame + step) % 2);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(cx + dir * 20, spY, 2, 1);
+          ctx.fillStyle = '#a5f3fc';
+          ctx.fillRect(cx + dir * 22, spY + 1, 2, 1);
+        }
       }
     }
+  } finally {
+    ctx.restore();
   }
-  ctx.restore();
 }
 
 /**
@@ -1490,106 +1515,109 @@ function drawCourtyardStarlightGarland(
   const partyColors = ['#fde047', '#38bdf8', '#f472b6', '#4ade80', '#c084fc'] as const;
 
   ctx.save();
-  for (let si = 0; si < spans.length; si++) {
-    const [x0, x1] = spans[si];
+  try {
+    for (let si = 0; si < spans.length; si++) {
+      const [x0, x1] = spans[si];
 
-    // Draped catenary festoon wire cord drawn between lantern hooks
-    for (let gx = x0 + 4; gx <= x1 - 4; gx += 2) {
-      const u = (gx - x0) / Math.max(1, x1 - x0);
-      const sag = Math.round(Math.sin(u * Math.PI) * 14);
-      ctx.fillStyle = '#2a170b';
-      ctx.fillRect(gx, topY + sag, 2, 1);
-    }
+      // Draped catenary festoon wire cord drawn between lantern hooks
+      for (let gx = x0 + 4; gx <= x1 - 4; gx += 2) {
+        const u = (gx - x0) / Math.max(1, x1 - x0);
+        const sag = Math.round(Math.sin(u * Math.PI) * 14);
+        ctx.fillStyle = '#2a170b';
+        ctx.fillRect(gx, topY + sag, 2, 1);
+      }
 
-    // Warm glowing pixel festoon bulbs evenly spaced along the drape
-    const bulbCount = 7;
-    for (let bi = 0; bi < bulbCount; bi++) {
-      const u = (bi + 0.5) / bulbCount;
-      const bx = Math.round(x0 + u * (x1 - x0));
-      const by = topY + Math.round(Math.sin(u * Math.PI) * 14) + 2;
-      const pulse =
-        garlandMode === 1
-          ? 0.52 + 0.48 * Math.sin(timeSec * 3.6 + bi * 0.9 + si * 2.1)
-          : garlandMode === 2
-            ? 0.72 + 0.28 * Math.sin(timeSec * 5.2 + bi * 1.4 + si * 1.8)
-            : 0.88 + 0.12 * Math.sin(timeSec * 2.8 + bi * 1.1 + si * 2.3);
-      const haloColor =
-        garlandMode === 2
-          ? partyColors[(bi + si * 2 + Math.floor(timeSec * 2)) % partyColors.length]
-          : garlandMode === 1
-            ? bi % 2 === 0
-              ? '#7dd3fc'
-              : '#fde047'
-            : bi % 2 === 0
-              ? '#fde047'
-              : '#fbbf24';
+      // Warm glowing pixel festoon bulbs evenly spaced along the drape
+      const bulbCount = 7;
+      for (let bi = 0; bi < bulbCount; bi++) {
+        const u = (bi + 0.5) / bulbCount;
+        const bx = Math.round(x0 + u * (x1 - x0));
+        const by = topY + Math.round(Math.sin(u * Math.PI) * 14) + 2;
+        const pulse =
+          garlandMode === 1
+            ? 0.52 + 0.48 * Math.sin(timeSec * 3.6 + bi * 0.9 + si * 2.1)
+            : garlandMode === 2
+              ? 0.72 + 0.28 * Math.sin(timeSec * 5.2 + bi * 1.4 + si * 1.8)
+              : 0.88 + 0.12 * Math.sin(timeSec * 2.8 + bi * 1.1 + si * 2.3);
+        const haloColor =
+          garlandMode === 2
+            ? partyColors[(bi + si * 2 + Math.floor(timeSec * 2)) % partyColors.length]
+            : garlandMode === 1
+              ? bi % 2 === 0
+                ? '#7dd3fc'
+                : '#fde047'
+              : bi % 2 === 0
+                ? '#fde047'
+                : '#fbbf24';
 
-      drawLayeredHalo(
-        ctx,
-        bx,
-        by + 1,
-        isNight ? 13 : isSunset ? 11 : 7,
-        isNight ? 13 : isSunset ? 11 : 7,
-        haloColor,
-        glowAlpha * pulse
-      );
+        drawLayeredHalo(
+          ctx,
+          bx,
+          by + 1,
+          isNight ? 13 : isSunset ? 11 : 7,
+          isNight ? 13 : isSunset ? 11 : 7,
+          haloColor,
+          glowAlpha * pulse
+        );
 
-      // Tiny brass socket + warm pearl bulb
-      ctx.fillStyle = '#451a03';
-      ctx.fillRect(bx - 1, by - 2, 2, 2);
-      ctx.fillStyle =
-        garlandMode === 2
-          ? haloColor
-          : isNight || isSunset
-            ? '#f59e0b'
-            : '#eab308';
-      ctx.fillRect(bx - 2, by, 4, 3);
-      ctx.fillStyle =
-        garlandMode === 1 && bi % 2 === 0
-          ? '#e0f2fe'
-          : isNight || isSunset
-            ? '#fef08a'
-            : '#fef9c3';
-      ctx.fillRect(bx - 1, by, 2, 2);
-      if (isNight || isSunset || garlandMode === 2) {
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(bx, by, 1, 1);
+        // Tiny brass socket + warm pearl bulb
+        ctx.fillStyle = '#451a03';
+        ctx.fillRect(bx - 1, by - 2, 2, 2);
+        ctx.fillStyle =
+          garlandMode === 2
+            ? haloColor
+            : isNight || isSunset
+              ? '#f59e0b'
+              : '#eab308';
+        ctx.fillRect(bx - 2, by, 4, 3);
+        ctx.fillStyle =
+          garlandMode === 1 && bi % 2 === 0
+            ? '#e0f2fe'
+            : isNight || isSunset
+              ? '#fef08a'
+              : '#fef9c3';
+        ctx.fillRect(bx - 1, by, 2, 2);
+        if (isNight || isSunset || garlandMode === 2) {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(bx, by, 1, 1);
+        }
+      }
+
+      // Carved HD wooden garden lantern posts at both ends
+      for (const px of [x0, x1]) {
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.26)';
+        ctx.beginPath();
+        ctx.ellipse(px, baseY - 1, 8, 2.6, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        const postDrawn = drawModularSpriteBottom(
+          ctx,
+          'props',
+          'prop_landmark_garland_post',
+          px,
+          baseY,
+          16,
+          56
+        );
+        if (!postDrawn) {
+          ctx.fillStyle = '#78350f';
+          ctx.fillRect(px - 1, topY, 3, baseY - topY);
+        }
+        const lPulse = 0.9 + 0.1 * Math.sin(timeSec * 2.4 + px * 0.05);
+        drawLayeredHalo(
+          ctx,
+          px,
+          baseY - 46,
+          isNight ? 16 : isSunset ? 13 : 8,
+          isNight ? 16 : isSunset ? 13 : 8,
+          '#fde047',
+          (isNight ? 0.42 : isSunset ? 0.3 : 0.14) * lPulse
+        );
       }
     }
-
-    // Carved HD wooden garden lantern posts at both ends
-    for (const px of [x0, x1]) {
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.26)';
-      ctx.beginPath();
-      ctx.ellipse(px, baseY - 1, 8, 2.6, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      const postDrawn = drawModularSpriteBottom(
-        ctx,
-        'props',
-        'prop_landmark_garland_post',
-        px,
-        baseY,
-        16,
-        56
-      );
-      if (!postDrawn) {
-        ctx.fillStyle = '#78350f';
-        ctx.fillRect(px - 1, topY, 3, baseY - topY);
-      }
-      const lPulse = 0.9 + 0.1 * Math.sin(timeSec * 2.4 + px * 0.05);
-      drawLayeredHalo(
-        ctx,
-        px,
-        baseY - 46,
-        isNight ? 16 : isSunset ? 13 : 8,
-        isNight ? 16 : isSunset ? 13 : 8,
-        '#fde047',
-        (isNight ? 0.42 : isSunset ? 0.3 : 0.14) * lPulse
-      );
-    }
+  } finally {
+    ctx.restore();
   }
-  ctx.restore();
 }
 
 /**
@@ -1608,54 +1636,57 @@ function drawCourtyardGoldenMonument(
   const glowMult = skyMode === 'night' ? 1.0 : skyMode === 'sunset' ? 0.78 : 0.5;
 
   ctx.save();
-  // Ground contact shadow beneath the flower-bordered marble plinth
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
-  ctx.beginPath();
-  ctx.ellipse(cx, baseY - 1, 20, 5.5, 0, 0, Math.PI * 2);
-  ctx.fill();
+  try {
+    // Ground contact shadow beneath the flower-bordered marble plinth
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
+    ctx.beginPath();
+    ctx.ellipse(cx, baseY - 1, 20, 5.5, 0, 0, Math.PI * 2);
+    ctx.fill();
 
-  // Warm ambient golden radiance behind the star-scepter & statue
-  drawLayeredHalo(ctx, cx, baseY - 52, 22, 20, '#fde047', 0.24 * glowMult);
-  drawLayeredHalo(ctx, cx + 10, baseY - 68, 13, 13, '#fef9c3', 0.32 * glowMult);
+    // Warm ambient golden radiance behind the star-scepter & statue
+    drawLayeredHalo(ctx, cx, baseY - 52, 22, 20, '#fde047', 0.24 * glowMult);
+    drawLayeredHalo(ctx, cx + 10, baseY - 68, 13, 13, '#fef9c3', 0.32 * glowMult);
 
-  const drawn = drawModularSpriteBottom(
-    ctx,
-    'props',
-    'prop_landmark_golden_monument',
-    cx,
-    baseY,
-    40,
-    78
-  );
-  if (!drawn) {
-    ctx.fillStyle = '#e7dfd3';
-    ctx.fillRect(cx - 10, baseY - 24, 20, 24);
-    ctx.fillStyle = '#eab308';
-    ctx.fillRect(cx - 7, baseY - 56, 14, 32);
-  }
+    const drawn = drawModularSpriteBottom(
+      ctx,
+      'props',
+      'prop_landmark_golden_monument',
+      cx,
+      baseY,
+      40,
+      78
+    );
+    if (!drawn) {
+      ctx.fillStyle = '#e7dfd3';
+      ctx.fillRect(cx - 10, baseY - 24, 20, 24);
+      ctx.fillStyle = '#eab308';
+      ctx.fillRect(cx - 7, baseY - 56, 14, 32);
+    }
 
-  // Twinkling stepped pixel cross-sparkles orbiting the golden fox statue
-  const sparks: ReadonlyArray<readonly [number, number, number]> = [
-    [-16, -64, 0.0],
-    [16, -70, 1.5],
-    [-14, -38, 3.1],
-    [15, -44, 4.6],
-  ];
-  for (let i = 0; i < sparks.length; i++) {
-    const [ox, oy, ph] = sparks[i];
-    const tw = Math.sin(tStep * 4.5 + ph);
-    if (tw > 0.15) {
-      const sx = cx + ox;
-      const sy0 = baseY + oy;
-      ctx.fillStyle = tw > 0.65 ? '#ffffff' : '#fef08a';
-      ctx.fillRect(sx, sy0, 1, 1);
-      if (tw > 0.55) {
-        ctx.fillRect(sx - 1, sy0, 3, 1);
-        ctx.fillRect(sx, sy0 - 1, 1, 3);
+    // Twinkling stepped pixel cross-sparkles orbiting the golden fox statue
+    const sparks: ReadonlyArray<readonly [number, number, number]> = [
+      [-16, -64, 0.0],
+      [16, -70, 1.5],
+      [-14, -38, 3.1],
+      [15, -44, 4.6],
+    ];
+    for (let i = 0; i < sparks.length; i++) {
+      const [ox, oy, ph] = sparks[i];
+      const tw = Math.sin(tStep * 4.5 + ph);
+      if (tw > 0.15) {
+        const sx = cx + ox;
+        const sy0 = baseY + oy;
+        ctx.fillStyle = tw > 0.65 ? '#ffffff' : '#fef08a';
+        ctx.fillRect(sx, sy0, 1, 1);
+        if (tw > 0.55) {
+          ctx.fillRect(sx - 1, sy0, 3, 1);
+          ctx.fillRect(sx, sy0 - 1, 1, 3);
+        }
       }
     }
+  } finally {
+    ctx.restore();
   }
-  ctx.restore();
 }
 
 interface SeasonTreeParticle {
@@ -1689,7 +1720,11 @@ function claimDailyYardCharm(): { claimed: boolean; prevValue: string | null } {
   try {
     const today = getTodayDateKey();
     const prevValue = window.localStorage.getItem(YARD_DAILY_CHARM_STORAGE_KEY);
-    if (prevValue === today) {
+    if (
+      typeof prevValue === 'string' &&
+      /^\d{4}-\d{2}-\d{2}$/.test(prevValue) &&
+      prevValue >= today
+    ) {
       return { claimed: false, prevValue };
     }
     window.localStorage.setItem(YARD_DAILY_CHARM_STORAGE_KEY, today);
@@ -2445,6 +2480,14 @@ export function PixelOutdoorWorld({
       setK404LoungeOpen(false);
       setEmotePickerOpen(false);
       setMobileMenuOpen(false);
+      if (yardCharmTimerRef.current !== null) {
+        window.clearTimeout(yardCharmTimerRef.current);
+        yardCharmTimerRef.current = null;
+      }
+      if (lockHintTimerRef.current !== null) {
+        window.clearTimeout(lockHintTimerRef.current);
+        lockHintTimerRef.current = null;
+      }
       setYardCharmToast(null);
       setLockHintToast(null);
       keysRef.current.clear();
@@ -3073,6 +3116,7 @@ export function PixelOutdoorWorld({
       if (s.stationBoardOpen) {
         e.preventDefault();
         e.stopPropagation();
+        e.stopImmediatePropagation();
         soundEngine.playClick();
         setStationBoardOpen(false);
         return;
@@ -3080,6 +3124,7 @@ export function PixelOutdoorWorld({
       if (s.mobileMenuOpen) {
         e.preventDefault();
         e.stopPropagation();
+        e.stopImmediatePropagation();
         soundEngine.playClick();
         setMobileMenuOpen(false);
         return;
@@ -3087,6 +3132,7 @@ export function PixelOutdoorWorld({
       if (s.emotePickerOpen) {
         e.preventDefault();
         e.stopPropagation();
+        e.stopImmediatePropagation();
         soundEngine.playClick();
         setEmotePickerOpen(false);
         return;
@@ -3094,6 +3140,7 @@ export function PixelOutdoorWorld({
       if (s.hasDialogue) {
         e.preventDefault();
         e.stopPropagation();
+        e.stopImmediatePropagation();
         soundEngine.playClick();
         setDialogue(null);
         return;
@@ -3101,6 +3148,7 @@ export function PixelOutdoorWorld({
       if (activeActionRef.current) {
         e.preventDefault();
         e.stopPropagation();
+        e.stopImmediatePropagation();
         soundEngine.playClick();
         clearActiveActionRef.current(true);
       }
@@ -3132,6 +3180,7 @@ export function PixelOutdoorWorld({
         !stateRef.current.stationBoardOpen &&
         !stateRef.current.k404LoungeOpen &&
         !stateRef.current.mobileMenuOpen &&
+        !stateRef.current.emotePickerOpen &&
         !stateRef.current.hasActiveCameo &&
         !hasExternalDialog()
       ) {
@@ -3716,7 +3765,10 @@ export function PixelOutdoorWorld({
       }
 
       // Edge-of-screen walking between adjacent outdoor zones (defer spawn coordinates until zone swap commits!)
-      const now = Date.now();
+      const now =
+        typeof performance !== 'undefined' && typeof performance.now === 'function'
+          ? performance.now()
+          : Date.now();
       const curIdx = OUTDOOR_ORDER.indexOf(s.zone);
       if (now > zoneCooldownRef.current) {
         if (av.x <= 18 && curIdx > 0) {
@@ -3787,9 +3839,13 @@ export function PixelOutdoorWorld({
       // Draw crisp 2x HiDPI (1280x720) pixel frame + living micro-ecology & lighting overlay!
       const canvas = canvasRef.current;
       if (canvas) {
+        if (canvas.width <= 0 || canvas.height <= 0) {
+          scheduleNext();
+          return;
+        }
         const shot = photo.begin(canvas);
         const baseCtx = shot?.ctx ?? canvas.getContext('2d');
-        if (!baseCtx) {
+        if (!baseCtx || baseCtx.canvas.width <= 0 || baseCtx.canvas.height <= 0) {
           shot?.finish();
           scheduleNext();
           return;
@@ -3823,31 +3879,37 @@ export function PixelOutdoorWorld({
         // Stepped 7/4-FPS pixel-art water ripples & shoreline swash layered cleanly over water basins (before Y-sorted actors!)
         if (s.zone === 'hotspring') {
           ctx.save();
-          ctx.beginPath();
-          ctx.ellipse(220, 245, 108, 33, 0, 0, Math.PI * 2);
-          ctx.clip();
-          drawSteppedPixelWaterSurface(
-            ctx,
-            { x: 112, y: 212, w: 216, h: 66, archetype: 'onsen', swashHeight: 6, pxSize: 2 },
-            tSec
-          );
-          if (s.builtProjects.includes('sakura_gazebo')) {
-            drawOnsenSakuraLanterns(ctx, s.skyMode, tSec);
+          try {
+            ctx.beginPath();
+            ctx.ellipse(220, 245, 108, 33, 0, 0, Math.PI * 2);
+            ctx.clip();
+            drawSteppedPixelWaterSurface(
+              ctx,
+              { x: 112, y: 212, w: 216, h: 66, archetype: 'onsen', swashHeight: 6, pxSize: 2 },
+              tSec
+            );
+            if (s.builtProjects.includes('sakura_gazebo')) {
+              drawOnsenSakuraLanterns(ctx, s.skyMode, tSec);
+            }
+          } finally {
+            ctx.restore();
           }
-          ctx.restore();
         } else if (s.zone === 'pond') {
           ctx.save();
-          ctx.beginPath();
-          ctx.ellipse(262, 253, 198, 41, 0, 0, Math.PI * 2);
-          // Punch out the dry wooden pier deck so water shimmer never paints on top of dry pier planks
-          ctx.rect(344, 190, 166, 77);
-          ctx.clip('evenodd');
-          drawSteppedPixelWaterSurface(
-            ctx,
-            { x: 64, y: 212, w: 396, h: 82, archetype: 'pond', swashHeight: 4, pxSize: 2 },
-            tSec
-          );
-          ctx.restore();
+          try {
+            ctx.beginPath();
+            ctx.ellipse(262, 253, 198, 41, 0, 0, Math.PI * 2);
+            // Punch out the dry wooden pier deck so water shimmer never paints on top of dry pier planks
+            ctx.rect(344, 190, 166, 77);
+            ctx.clip('evenodd');
+            drawSteppedPixelWaterSurface(
+              ctx,
+              { x: 64, y: 212, w: 396, h: 82, archetype: 'pond', swashHeight: 4, pxSize: 2 },
+              tSec
+            );
+          } finally {
+            ctx.restore();
+          }
         }
 
         // Auto-undress when walking INTO the steaming Sakura Onsen pool, auto-redress when stepping OUT!
@@ -3898,36 +3960,42 @@ export function PixelOutdoorWorld({
                 const wy = Math.round(drawCharY);
                 const waterLineY = wy - 11;
                 ctx.save();
-                ctx.beginPath();
-                ctx.rect(wx - 34, wy - 64, 68, 53);
-                ctx.clip();
-                drawInteractiveWorldCharacter(
-                  ctx,
-                  drawCharX,
-                  drawCharY,
-                  effectiveCharacter,
-                  act ? act.facing : av.facing,
-                  !act && av.moving,
-                  timeMs,
-                  act
-                );
-                ctx.restore();
+                try {
+                  ctx.beginPath();
+                  ctx.rect(wx - 34, wy - 64, 68, 53);
+                  ctx.clip();
+                  drawInteractiveWorldCharacter(
+                    ctx,
+                    drawCharX,
+                    drawCharY,
+                    effectiveCharacter,
+                    act ? act.facing : av.facing,
+                    !act && av.moving,
+                    timeMs,
+                    act
+                  );
+                } finally {
+                  ctx.restore();
+                }
                 // Translucent turquoise thermal-water wading ripples + crisp white pixel shimmer
                 const ripW = (av.moving ? 16 : 13) + Math.round(Math.sin(tSec * (av.moving ? 6.5 : 3.0)) * 2);
                 ctx.save();
-                ctx.fillStyle = 'rgba(125, 211, 252, 0.56)';
-                ctx.fillRect(wx - ripW, waterLineY, ripW * 2, 3);
-                ctx.fillStyle = 'rgba(224, 242, 254, 0.85)';
-                ctx.fillRect(wx - ripW + 3, waterLineY, 7, 1);
-                ctx.fillRect(wx + 2, waterLineY + 1, 6, 1);
-                if (av.moving) {
-                  // Crisp splash droplets while strolling through the hot spring!
-                  const dropOff = Math.round(Math.sin(tSec * 9.5) * 3);
-                  ctx.fillStyle = 'rgba(240, 249, 255, 0.85)';
-                  ctx.fillRect(wx - ripW - 2, waterLineY - 2 + Math.abs(dropOff % 2), 2, 2);
-                  ctx.fillRect(wx + ripW, waterLineY - 2 + Math.abs((dropOff + 1) % 2), 2, 2);
+                try {
+                  ctx.fillStyle = 'rgba(125, 211, 252, 0.56)';
+                  ctx.fillRect(wx - ripW, waterLineY, ripW * 2, 3);
+                  ctx.fillStyle = 'rgba(224, 242, 254, 0.85)';
+                  ctx.fillRect(wx - ripW + 3, waterLineY, 7, 1);
+                  ctx.fillRect(wx + 2, waterLineY + 1, 6, 1);
+                  if (av.moving) {
+                    // Crisp splash droplets while strolling through the hot spring!
+                    const dropOff = Math.round(Math.sin(tSec * 9.5) * 3);
+                    ctx.fillStyle = 'rgba(240, 249, 255, 0.85)';
+                    ctx.fillRect(wx - ripW - 2, waterLineY - 2 + Math.abs(dropOff % 2), 2, 2);
+                    ctx.fillRect(wx + ripW, waterLineY - 2 + Math.abs((dropOff + 1) % 2), 2, 2);
+                  }
+                } finally {
+                  ctx.restore();
                 }
-                ctx.restore();
               } else {
                 drawInteractiveWorldCharacter(
                   ctx,
@@ -3983,51 +4051,54 @@ export function PixelOutdoorWorld({
               const hx = 160;
               const hy = 260 + (isPecking ? 1.5 : bob * 0.5);
               ctx.save();
-              ctx.fillStyle = 'rgba(11, 31, 20, 0.25)';
-              ctx.fillRect(hx - 6, 266, 13, 2);
-              ctx.fillStyle = '#f97316';
-              ctx.fillRect(hx - 2, 263, 1, 4);
-              ctx.fillRect(hx + 2, 263, 1, 4);
-              ctx.fillStyle = '#23140e';
-              ctx.fillRect(hx - 6, hy - 5, 13, 9);
-              ctx.fillStyle = '#f8fafc';
-              ctx.fillRect(hx - 5, hy - 4, 11, 7);
-              ctx.fillStyle = '#cbd5e1';
-              ctx.fillRect(hx - 2, hy - 1, 6, 3);
-              // Tail plumes
-              ctx.fillStyle = '#ffffff';
-              ctx.fillRect(hx + 5, hy - 6, 3, 4);
-              // Head + red comb + orange beak
-              const headY = hy - (isPecking ? 2 : 6);
-              ctx.fillStyle = '#23140e';
-              ctx.fillRect(hx - 8, headY - 3, 6, 6);
-              ctx.fillStyle = '#ffffff';
-              ctx.fillRect(hx - 7, headY - 2, 4, 4);
-              ctx.fillStyle = '#ef4444';
-              ctx.fillRect(hx - 7, headY - 4, 3, 2);
-              ctx.fillStyle = '#f97316';
-              ctx.fillRect(hx - 10, headY - 1, 2, 2);
-              ctx.fillStyle = '#18181b';
-              ctx.fillRect(hx - 6, headY - 1, 1, 1);
-              // Tiny hopping yellow chick beside hen
-              const hopPhase = Math.max(0, Math.sin(timeMs / 240));
-              const chickHop = hopPhase > 0.55 ? -Math.round((hopPhase - 0.55) * 7) : 0;
-              const cx0 = 175;
-              const cy0 = 263 + chickHop;
-              ctx.fillStyle = 'rgba(11, 31, 20, 0.22)';
-              ctx.fillRect(cx0 - 3, 266, 6, 2);
-              ctx.fillStyle = '#f97316';
-              ctx.fillRect(cx0 - 1, 265, 1, 2);
-              ctx.fillRect(cx0 + 1, 265, 1, 2);
-              ctx.fillStyle = '#422006';
-              ctx.fillRect(cx0 - 4, cy0 - 3, 8, 6);
-              ctx.fillStyle = '#facc15';
-              ctx.fillRect(cx0 - 3, cy0 - 2, 6, 4);
-              ctx.fillStyle = '#f97316';
-              ctx.fillRect(cx0 - 5, cy0, 2, 1);
-              ctx.fillStyle = '#18181b';
-              ctx.fillRect(cx0 - 2, cy0 - 1, 1, 1);
-              ctx.restore();
+              try {
+                ctx.fillStyle = 'rgba(11, 31, 20, 0.25)';
+                ctx.fillRect(hx - 6, 266, 13, 2);
+                ctx.fillStyle = '#f97316';
+                ctx.fillRect(hx - 2, 263, 1, 4);
+                ctx.fillRect(hx + 2, 263, 1, 4);
+                ctx.fillStyle = '#23140e';
+                ctx.fillRect(hx - 6, hy - 5, 13, 9);
+                ctx.fillStyle = '#f8fafc';
+                ctx.fillRect(hx - 5, hy - 4, 11, 7);
+                ctx.fillStyle = '#cbd5e1';
+                ctx.fillRect(hx - 2, hy - 1, 6, 3);
+                // Tail plumes
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(hx + 5, hy - 6, 3, 4);
+                // Head + red comb + orange beak
+                const headY = hy - (isPecking ? 2 : 6);
+                ctx.fillStyle = '#23140e';
+                ctx.fillRect(hx - 8, headY - 3, 6, 6);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(hx - 7, headY - 2, 4, 4);
+                ctx.fillStyle = '#ef4444';
+                ctx.fillRect(hx - 7, headY - 4, 3, 2);
+                ctx.fillStyle = '#f97316';
+                ctx.fillRect(hx - 10, headY - 1, 2, 2);
+                ctx.fillStyle = '#18181b';
+                ctx.fillRect(hx - 6, headY - 1, 1, 1);
+                // Tiny hopping yellow chick beside hen
+                const hopPhase = Math.max(0, Math.sin(timeMs / 240));
+                const chickHop = hopPhase > 0.55 ? -Math.round((hopPhase - 0.55) * 7) : 0;
+                const cx0 = 175;
+                const cy0 = 263 + chickHop;
+                ctx.fillStyle = 'rgba(11, 31, 20, 0.22)';
+                ctx.fillRect(cx0 - 3, 266, 6, 2);
+                ctx.fillStyle = '#f97316';
+                ctx.fillRect(cx0 - 1, 265, 1, 2);
+                ctx.fillRect(cx0 + 1, 265, 1, 2);
+                ctx.fillStyle = '#422006';
+                ctx.fillRect(cx0 - 4, cy0 - 3, 8, 6);
+                ctx.fillStyle = '#facc15';
+                ctx.fillRect(cx0 - 3, cy0 - 2, 6, 4);
+                ctx.fillStyle = '#f97316';
+                ctx.fillRect(cx0 - 5, cy0, 2, 1);
+                ctx.fillStyle = '#18181b';
+                ctx.fillRect(cx0 - 2, cy0 - 1, 1, 1);
+              } finally {
+                ctx.restore();
+              }
             },
           });
         } else if (s.zone === 'pond') {
@@ -4168,61 +4239,64 @@ export function PixelOutdoorWorld({
               const pulse = 0.55 + 0.45 * Math.sin(tSec * 4.2);
               const gateReady = activeSpot.gateSatisfied;
               ctx.save();
-              ctx.fillStyle = gateReady
-                ? `rgba(250, 204, 21, ${(0.16 + pulse * 0.14).toFixed(2)})`
-                : `rgba(56, 189, 248, ${(0.14 + pulse * 0.12).toFixed(2)})`;
-              ctx.beginPath();
-              ctx.ellipse(sx, sy, 18 + pulse * 2, 7 + pulse, 0, 0, Math.PI * 2);
-              ctx.fill();
-              ctx.strokeStyle = gateReady ? '#fde047' : '#38bdf8';
-              ctx.lineWidth = 1.5;
-              ctx.beginPath();
-              ctx.ellipse(sx, sy, 16, 6, 0, 0, Math.PI * 2);
-              ctx.stroke();
-              for (let i = 0; i < 3; i++) {
-                const phase = (tSec * 0.8 + i * 0.33) % 1;
-                const mx = sx + Math.round(Math.sin(tSec * 2 + i * 2.1) * 10);
-                const my = Math.round(sy - phase * 26);
-                ctx.fillStyle = gateReady ? 'rgba(254, 240, 138, 0.85)' : 'rgba(186, 230, 253, 0.85)';
-                ctx.fillRect(mx, my, 2, 2);
+              try {
+                ctx.fillStyle = gateReady
+                  ? `rgba(250, 204, 21, ${(0.16 + pulse * 0.14).toFixed(2)})`
+                  : `rgba(56, 189, 248, ${(0.14 + pulse * 0.12).toFixed(2)})`;
+                ctx.beginPath();
+                ctx.ellipse(sx, sy, 18 + pulse * 2, 7 + pulse, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = gateReady ? '#fde047' : '#38bdf8';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.ellipse(sx, sy, 16, 6, 0, 0, Math.PI * 2);
+                ctx.stroke();
+                for (let i = 0; i < 3; i++) {
+                  const phase = (tSec * 0.8 + i * 0.33) % 1;
+                  const mx = sx + Math.round(Math.sin(tSec * 2 + i * 2.1) * 10);
+                  const my = Math.round(sy - phase * 26);
+                  ctx.fillStyle = gateReady ? 'rgba(254, 240, 138, 0.85)' : 'rgba(186, 230, 253, 0.85)';
+                  ctx.fillRect(mx, my, 2, 2);
+                }
+                // Raised 18px above standard y-50 so [!] diamond and pill sit cleanly above NPC nametags (y-56..y-40)
+                drawCanvasQuestBeacon(ctx, sx, sy - 68, tSec, gateReady);
+                ctx.font = 'bold 9.5px "Microsoft YaHei", sans-serif';
+                const tagText = gateReady ? `主线 · ${beaconLabel}` : `主线前置 · ${beaconLabel}`;
+                const tw = Math.ceil(measureOutdoorTextWidthCached(ctx, tagText)) + 12;
+                const anchorVisible =
+                  hasViewportClip && sx >= visMinX - 18 && sx <= visMaxX + 18;
+                const minBx = anchorVisible ? Math.max(4, Math.ceil(visMinX + 4)) : 4;
+                const maxBx = anchorVisible
+                  ? Math.min(636 - tw, Math.floor(visMaxX - tw - 4))
+                  : 636 - tw;
+                const bx =
+                  minBx <= maxBx
+                    ? Math.max(minBx, Math.min(maxBx, Math.round(sx - tw / 2)))
+                    : Math.max(4, Math.min(636 - tw, Math.round((minBx + maxBx) / 2)));
+                let by = Math.max(4, sy - 90);
+                if (
+                  s.zone === 'yard' &&
+                  bx + tw > 286 &&
+                  bx < 354 &&
+                  by + 15 > 158 &&
+                  by < 252
+                ) {
+                  by = 146;
+                }
+                ctx.fillStyle = 'rgba(24, 14, 7, 0.86)';
+                ctx.fillRect(bx, by, tw, 15);
+                ctx.fillStyle = gateReady ? '#facc15' : '#38bdf8';
+                ctx.fillRect(bx, by, tw, 1);
+                ctx.fillRect(bx, by + 14, tw, 1);
+                ctx.fillRect(bx, by, 1, 15);
+                ctx.fillRect(bx + tw - 1, by, 1, 15);
+                ctx.fillStyle = gateReady ? '#fef08a' : '#bae6fd';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(tagText, bx + tw / 2, by + 7.5);
+              } finally {
+                ctx.restore();
               }
-              // Raised 18px above standard y-50 so [!] diamond and pill sit cleanly above NPC nametags (y-56..y-40)
-              drawCanvasQuestBeacon(ctx, sx, sy - 68, tSec, gateReady);
-              ctx.font = 'bold 9.5px "Microsoft YaHei", sans-serif';
-              const tagText = gateReady ? `主线 · ${beaconLabel}` : `主线前置 · ${beaconLabel}`;
-              const tw = Math.ceil(measureOutdoorTextWidthCached(ctx, tagText)) + 12;
-              const anchorVisible =
-                hasViewportClip && sx >= visMinX - 18 && sx <= visMaxX + 18;
-              const minBx = anchorVisible ? Math.max(4, Math.ceil(visMinX + 4)) : 4;
-              const maxBx = anchorVisible
-                ? Math.min(636 - tw, Math.floor(visMaxX - tw - 4))
-                : 636 - tw;
-              const bx =
-                minBx <= maxBx
-                  ? Math.max(minBx, Math.min(maxBx, Math.round(sx - tw / 2)))
-                  : Math.max(4, Math.min(636 - tw, Math.round((minBx + maxBx) / 2)));
-              let by = Math.max(4, sy - 90);
-              if (
-                s.zone === 'yard' &&
-                bx + tw > 286 &&
-                bx < 354 &&
-                by + 15 > 158 &&
-                by < 252
-              ) {
-                by = 146;
-              }
-              ctx.fillStyle = 'rgba(24, 14, 7, 0.86)';
-              ctx.fillRect(bx, by, tw, 15);
-              ctx.fillStyle = gateReady ? '#facc15' : '#38bdf8';
-              ctx.fillRect(bx, by, tw, 1);
-              ctx.fillRect(bx, by + 14, tw, 1);
-              ctx.fillRect(bx, by, 1, 15);
-              ctx.fillRect(bx + tw - 1, by, 1, 15);
-              ctx.fillStyle = gateReady ? '#fef08a' : '#bae6fd';
-              ctx.textAlign = 'center';
-              ctx.textBaseline = 'middle';
-              ctx.fillText(tagText, bx + tw / 2, by + 7.5);
-              ctx.restore();
             } else {
               const anchorVisible =
                 hasViewportClip && beaconX >= visMinX - 18 && beaconX <= visMaxX + 18;
@@ -4249,67 +4323,70 @@ export function PixelOutdoorWorld({
           const dtSec = Math.min(0.05, dtMs / 1000);
           const nextTreeFx: SeasonTreeParticle[] = [];
           ctx.save();
-          for (const p of treeShakeParticlesRef.current) {
-            p.life += dtSec;
-            if (p.life >= p.maxLife) continue;
-            p.vy += p.gravity * dtSec;
-            if (p.kind === 'apple') {
-              p.x += p.vx * dtSec;
-              p.y += p.vy * dtSec;
-              if (p.y >= 246 && !p.bounced) {
-                p.y = 246;
-                p.vy = -Math.abs(p.vy) * 0.36;
-                p.vx *= 0.6;
-                p.bounced = true;
-              } else if (p.y >= 246) {
-                p.y = 246;
-                p.vy = 0;
-                p.vx *= Math.pow(0.85, dtSec * 60);
+          try {
+            for (const p of treeShakeParticlesRef.current) {
+              p.life += dtSec;
+              if (p.life >= p.maxLife) continue;
+              p.vy += p.gravity * dtSec;
+              if (p.kind === 'apple') {
+                p.x += p.vx * dtSec;
+                p.y += p.vy * dtSec;
+                if (p.y >= 246 && !p.bounced) {
+                  p.y = 246;
+                  p.vy = -Math.abs(p.vy) * 0.36;
+                  p.vx *= 0.6;
+                  p.bounced = true;
+                } else if (p.y >= 246) {
+                  p.y = 246;
+                  p.vy = 0;
+                  p.vx *= Math.pow(0.85, dtSec * 60);
+                }
+              } else {
+                const sway = Math.sin(p.life * 4.4 + p.phase) * (p.kind === 'snow' ? 14 : 22);
+                p.x += (p.vx + sway) * dtSec;
+                p.y += p.vy * dtSec;
               }
-            } else {
-              const sway = Math.sin(p.life * 4.4 + p.phase) * (p.kind === 'snow' ? 14 : 22);
-              p.x += (p.vx + sway) * dtSec;
-              p.y += p.vy * dtSec;
-            }
-            nextTreeFx.push(p);
+              nextTreeFx.push(p);
 
-            const fade = p.life > p.maxLife * 0.72 ? (p.maxLife - p.life) / (p.maxLife * 0.28) : 1;
-            ctx.globalAlpha = Math.max(0, Math.min(1, fade));
-            const ix = Math.round(p.x);
-            const iy = Math.round(p.y);
-            if (p.kind === 'apple') {
-              ctx.fillStyle = '#7f1d1d';
-              ctx.fillRect(ix - 2, iy - 2, 5, 5);
-              ctx.fillStyle = p.color;
-              ctx.fillRect(ix - 1, iy - 1, 3, 3);
-              ctx.fillStyle = p.accent;
-              ctx.fillRect(ix - 1, iy - 1, 1, 1);
-              ctx.fillStyle = '#22c55e';
-              ctx.fillRect(ix, iy - 3, 2, 1);
-            } else if (p.kind === 'snow') {
-              ctx.fillStyle = p.color;
-              if (p.size >= 2) {
-                ctx.fillRect(ix - 1, iy, 3, 1);
-                ctx.fillRect(ix, iy - 1, 1, 3);
-                ctx.fillStyle = '#ffffff';
+              const fade = p.life > p.maxLife * 0.72 ? (p.maxLife - p.life) / (p.maxLife * 0.28) : 1;
+              ctx.globalAlpha = Math.max(0, Math.min(1, fade));
+              const ix = Math.round(p.x);
+              const iy = Math.round(p.y);
+              if (p.kind === 'apple') {
+                ctx.fillStyle = '#7f1d1d';
+                ctx.fillRect(ix - 2, iy - 2, 5, 5);
+                ctx.fillStyle = p.color;
+                ctx.fillRect(ix - 1, iy - 1, 3, 3);
+                ctx.fillStyle = p.accent;
+                ctx.fillRect(ix - 1, iy - 1, 1, 1);
+                ctx.fillStyle = '#22c55e';
+                ctx.fillRect(ix, iy - 3, 2, 1);
+              } else if (p.kind === 'snow') {
+                ctx.fillStyle = p.color;
+                if (p.size >= 2) {
+                  ctx.fillRect(ix - 1, iy, 3, 1);
+                  ctx.fillRect(ix, iy - 1, 1, 3);
+                  ctx.fillStyle = '#ffffff';
+                  ctx.fillRect(ix, iy, 1, 1);
+                } else {
+                  ctx.fillRect(ix, iy, 2, 2);
+                }
+              } else if (p.kind === 'maple') {
+                ctx.fillStyle = p.color;
+                ctx.fillRect(ix - 1, iy, 3, 2);
+                ctx.fillRect(ix, iy - 1, 2, 3);
+                ctx.fillStyle = p.accent;
                 ctx.fillRect(ix, iy, 1, 1);
               } else {
-                ctx.fillRect(ix, iy, 2, 2);
+                ctx.fillStyle = p.color;
+                ctx.fillRect(ix, iy, 3, 2);
+                ctx.fillStyle = p.accent;
+                ctx.fillRect(ix, iy, 1, 1);
               }
-            } else if (p.kind === 'maple') {
-              ctx.fillStyle = p.color;
-              ctx.fillRect(ix - 1, iy, 3, 2);
-              ctx.fillRect(ix, iy - 1, 2, 3);
-              ctx.fillStyle = p.accent;
-              ctx.fillRect(ix, iy, 1, 1);
-            } else {
-              ctx.fillStyle = p.color;
-              ctx.fillRect(ix, iy, 3, 2);
-              ctx.fillStyle = p.accent;
-              ctx.fillRect(ix, iy, 1, 1);
             }
+          } finally {
+            ctx.restore();
           }
-          ctx.restore();
           treeShakeParticlesRef.current = nextTreeFx;
         }
 
@@ -4345,33 +4422,36 @@ export function PixelOutdoorWorld({
           const nowP = performance.now();
           const alive: typeof farmPopupsRef.current = [];
           ctx.save();
-          ctx.font = 'bold 6.2px "Microsoft YaHei", sans-serif';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          for (const pop of farmPopupsRef.current) {
-            const age = nowP - pop.createdAt;
-            if (age > 1400) continue;
-            alive.push(pop);
-            const prog = age / 1400;
-            const alpha = (prog < 0.15 ? prog / 0.15 : prog > 0.7 ? (1 - prog) / 0.3 : 1) * 0.9;
-            const col = pop.plotIndex % 3;
-            const row = Math.floor(pop.plotIndex / 3);
-            const cx = 243 + col * 78;
-            const cy = Math.round(212 + row * 30 - prog * 18);
-            const tw = Math.ceil(measureOutdoorTextWidthCached(ctx, pop.text));
-            const bw = Math.max(34, tw + 8);
-            const bh = 10;
-            const bx = Math.round(cx - bw / 2);
-            const by = Math.round(cy - bh / 2);
-            ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
-            ctx.fillStyle = pop.border;
-            ctx.fillRect(bx, by, bw, bh);
-            ctx.fillStyle = pop.bg;
-            ctx.fillRect(bx + 1, by + 1, bw - 2, bh - 2);
-            ctx.fillStyle = pop.fg;
-            ctx.fillText(pop.text, cx, cy + 0.5);
+          try {
+            ctx.font = 'bold 6.2px "Microsoft YaHei", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            for (const pop of farmPopupsRef.current) {
+              const age = nowP - pop.createdAt;
+              if (age > 1400) continue;
+              alive.push(pop);
+              const prog = age / 1400;
+              const alpha = (prog < 0.15 ? prog / 0.15 : prog > 0.7 ? (1 - prog) / 0.3 : 1) * 0.9;
+              const col = pop.plotIndex % 3;
+              const row = Math.floor(pop.plotIndex / 3);
+              const cx = 243 + col * 78;
+              const cy = Math.round(212 + row * 30 - prog * 18);
+              const tw = Math.ceil(measureOutdoorTextWidthCached(ctx, pop.text));
+              const bw = Math.max(34, tw + 8);
+              const bh = 10;
+              const bx = Math.round(cx - bw / 2);
+              const by = Math.round(cy - bh / 2);
+              ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+              ctx.fillStyle = pop.border;
+              ctx.fillRect(bx, by, bw, bh);
+              ctx.fillStyle = pop.bg;
+              ctx.fillRect(bx + 1, by + 1, bw - 2, bh - 2);
+              ctx.fillStyle = pop.fg;
+              ctx.fillText(pop.text, cx, cy + 0.5);
+            }
+          } finally {
+            ctx.restore();
           }
-          ctx.restore();
           farmPopupsRef.current = alive;
         }
 
@@ -7707,7 +7787,7 @@ export function PixelOutdoorWorld({
                     <PixelUiIcon name="trophy" size={20} />
                     <span>成就殿堂</span>
                     {showAchBadge && (
-                      <span className="absolute -top-1.5 -right-1.5 flex h-4 min-w-[16px] items-center justify-center border-2 border-[#2a170b] bg-[#e83b4a] px-1 text-[9px] font-black tabular-nums text-white">
+                      <span className="absolute -top-1.5 -right-1.5 flex h-4 min-w-[16px] items-center justify-center border-2 border-[#2a170b] bg-[#e83b4a] px-1 text-[10px] font-black tabular-nums text-white">
                         {unclaimedAchievements}
                       </span>
                     )}
@@ -7726,7 +7806,7 @@ export function PixelOutdoorWorld({
                     <PixelUiIcon name="fortune" size={20} />
                     <span>每日签筒</span>
                     {showFortuneBadge && (
-                      <span className="absolute top-1 right-1 flex h-4 items-center justify-center border-2 border-[#2a170b] bg-[#e83b4a] px-1 text-[9px] leading-none font-black text-white animate-pulse">
+                      <span className="absolute top-1 right-1 flex h-4 items-center justify-center border-2 border-[#2a170b] bg-[#e83b4a] px-1 text-[10px] leading-none font-black text-white animate-pulse">
                         免费
                       </span>
                     )}
@@ -8106,7 +8186,7 @@ export function PixelOutdoorWorld({
           {mobileMenuOpen ? <X className="h-3.5 w-3.5" /> : <PixelUiIcon name="menu" size={14} />}
           <span>菜单</span>
           {hasMobileBadge && !mobileMenuOpen && (
-            <span className="absolute -top-1.5 -right-1.5 flex h-4 min-w-[16px] items-center justify-center border border-[#2a170b] bg-rose-600 px-1 text-[9px] font-black tabular-nums text-white animate-pulse">
+            <span className="absolute -top-1.5 -right-1.5 flex h-4 min-w-[16px] items-center justify-center border border-[#2a170b] bg-rose-600 px-1 text-[10px] font-black tabular-nums text-white animate-pulse">
               {showAchBadge ? unclaimedAchievements : '!'}
             </span>
           )}
@@ -8854,11 +8934,11 @@ export function PixelOutdoorWorld({
                       <div className="flex flex-wrap items-center gap-1">
                         <span className="text-xs font-black text-cyan-100">潮汐灯塔海滨镇</span>
                         {lockSeaside.unlocked ? (
-                          <span className="rounded bg-cyan-500/25 px-1 py-0.5 text-[9px] font-black text-cyan-200">
+                          <span className="rounded bg-cyan-500/25 px-1 py-0.5 text-[10px] font-black text-cyan-200">
                             海滨干线
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-0.5 rounded bg-amber-500/25 px-1 py-0.5 text-[9px] font-black text-amber-200">
+                          <span className="inline-flex items-center gap-0.5 rounded bg-amber-500/25 px-1 py-0.5 text-[10px] font-black text-amber-200">
                             <PixelUiIcon name="lock" size={9} />
                             <span>未解锁</span>
                           </span>
@@ -8889,11 +8969,11 @@ export function PixelOutdoorWorld({
                       <div className="flex flex-wrap items-center gap-1">
                         <span className="text-xs font-black text-sky-100">极光雪松镇</span>
                         {lockAurora.unlocked ? (
-                          <span className="rounded bg-sky-500/25 px-1 py-0.5 text-[9px] font-black text-sky-200">
+                          <span className="rounded bg-sky-500/25 px-1 py-0.5 text-[10px] font-black text-sky-200">
                             北境雪线
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-0.5 rounded bg-amber-500/25 px-1 py-0.5 text-[9px] font-black text-amber-200">
+                          <span className="inline-flex items-center gap-0.5 rounded bg-amber-500/25 px-1 py-0.5 text-[10px] font-black text-amber-200">
                             <PixelUiIcon name="lock" size={9} />
                             <span>未解锁</span>
                           </span>
@@ -8924,11 +9004,11 @@ export function PixelOutdoorWorld({
                       <div className="flex flex-wrap items-center gap-1">
                         <span className="text-xs font-black text-orange-100">赤枫古镇</span>
                         {lockMaple.unlocked ? (
-                          <span className="rounded bg-orange-500/25 px-1 py-0.5 text-[9px] font-black text-orange-200">
+                          <span className="rounded bg-orange-500/25 px-1 py-0.5 text-[10px] font-black text-orange-200">
                             赤枫高原线
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-0.5 rounded bg-amber-500/25 px-1 py-0.5 text-[9px] font-black text-amber-200">
+                          <span className="inline-flex items-center gap-0.5 rounded bg-amber-500/25 px-1 py-0.5 text-[10px] font-black text-amber-200">
                             <PixelUiIcon name="lock" size={9} />
                             <span>未解锁</span>
                           </span>
@@ -8959,11 +9039,11 @@ export function PixelOutdoorWorld({
                       <div className="flex flex-wrap items-center gap-1">
                         <span className="text-xs font-black text-teal-100">珊瑚珍珠岛</span>
                         {lockCoral.unlocked ? (
-                          <span className="rounded bg-teal-500/25 px-1 py-0.5 text-[9px] font-black text-teal-200">
+                          <span className="rounded bg-teal-500/25 px-1 py-0.5 text-[10px] font-black text-teal-200">
                             海铁联运线
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-0.5 rounded bg-amber-500/25 px-1 py-0.5 text-[9px] font-black text-amber-200">
+                          <span className="inline-flex items-center gap-0.5 rounded bg-amber-500/25 px-1 py-0.5 text-[10px] font-black text-amber-200">
                             <PixelUiIcon name="lock" size={9} />
                             <span>未解锁</span>
                           </span>
