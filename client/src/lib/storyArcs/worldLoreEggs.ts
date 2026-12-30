@@ -53,7 +53,7 @@ export const WORLD_LORE_SPOTS: Readonly<Record<string, WorldLoreSpotDef>> = Obje
   {
     lore_valley_01: { zone: 'yard', x: 186, y: 296, shortLabel: '气象志残页' },
     lore_valley_02: { zone: 'market', x: 218, y: 274, shortLabel: '拉面记账本' },
-    lore_seaside_01: { zone: 'seaside', x: 106, y: 318, shortLabel: '404° 气压带' },
+    lore_seaside_01: { zone: 'seaside', x: 206, y: 328, shortLabel: '404° 气压带' },
     lore_seaside_02: { zone: 'seaside', x: 538, y: 326, shortLabel: '防海鸥守则' },
     lore_coral_01: { zone: 'coral_island', x: 412, y: 318, shortLabel: '大副航海志' },
     lore_coral_02: { zone: 'coral_island', x: 118, y: 312, shortLabel: '彩羽八卦录' },

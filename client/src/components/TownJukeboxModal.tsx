@@ -668,6 +668,7 @@ export function TownJukeboxModal({
       const theme = ZONE_THEMES[activeZone];
       const trackMeta =
         WORLD_BGM_CATALOG.find((t) => t.id === activeZone) ?? WORLD_BGM_CATALOG[0];
+      const activeBpm = status.bpm ?? trackMeta.bpm;
 
       if (isStaticReduced) {
         // Resting vinyl platter, resting tonearm, resting equalizer bars (no 60fps motion)
@@ -688,13 +689,13 @@ export function TownJukeboxModal({
           (targetArm - tonearmProgressRef.current) * Math.min(1, dt * 5.2);
 
         if (isSpinning) {
-          notePhaseRef.current += dt * (trackMeta.bpm / 60);
+          notePhaseRef.current += dt * (activeBpm / 60);
         }
 
         // Compute 16 visualizer bars from live Web Audio AnalyserNode + gentle floor pulse
         const liveBars = worldBgmEngine.getVisualizerBars(BAR_COUNT);
         const tSec = now * 0.001;
-        const beatHz = trackMeta.bpm / 60;
+        const beatHz = activeBpm / 60;
         let liveEnergySum = 0;
         for (let i = 0; i < BAR_COUNT; i++) {
           liveEnergySum += liveBars[i];
@@ -952,7 +953,7 @@ export function TownJukeboxModal({
       );
       ctx.fillStyle = '#d6b484';
       ctx.font = '11px monospace';
-      const bpmStr = `${trackMeta.bpm} BPM  ·  VOL ${Math.round(vol * 100)}%`;
+      const bpmStr = `${activeBpm} BPM  ·  VOL ${Math.round(vol * 100)}%`;
       ctx.fillText(bpmStr, ampX + 10, 38);
 
       // Recessed Obsidian 16-Bar LED Visualizer Bay
@@ -1502,7 +1503,9 @@ export function TownJukeboxModal({
 
                 <span className="px-plate ml-1 !py-0.5 text-[11px] font-mono tabular-nums text-[#fde68a] [@media(max-height:460px)]:ml-0.5 [@media(max-height:460px)]:!px-1.5 [@media(max-height:460px)]:!py-0 [@media(max-height:460px)]:text-[10px]">
                   {formatDuration(progress.currentTime)} /{' '}
-                  {formatDuration(progress.duration || activeCatalogItem.durationSec)}
+                  {formatDuration(
+                    progress.duration || bgmStatus.durationSec || activeCatalogItem.durationSec
+                  )}
                 </span>
 
                 <span className="hidden xl:inline-flex items-center gap-1 text-[10.5px] font-bold text-[#c9a87c] ml-1">

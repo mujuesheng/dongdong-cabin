@@ -2364,6 +2364,9 @@ function resolveOutdoorDoorstepSpawn(
   if (zone === 'market' && fromZone === 'midnight_cinema') {
     return { x: 454, y: 316, petX: 430, petY: 320 };
   }
+  if (zone === 'market' && fromZone === 'zoo_plaza') {
+    return { x: 566, y: 288, petX: 540, petY: 292 };
+  }
   return null;
 }
 
@@ -3607,6 +3610,13 @@ export function PixelOutdoorWorld({
     hoveredNpcIdRef.current = null;
     hoverCanvasPosRef.current = null;
     clearFireworks();
+    // Always arm edge-transition cooldown on zone entry so instant bounce-back cannot trigger
+    const enterNow =
+      typeof performance !== 'undefined' && typeof performance.now === 'function'
+        ? performance.now()
+        : Date.now();
+    zoneCooldownRef.current = enterNow + 700;
+
     // Ensure character & pet always spawn on valid dry walkable land and clear of left-edge signpost/settings HUD!
     const colMap = getOutdoorZoneCollision(zone, stateRef.current.builtProjects);
     const petColMap = getOutdoorPetCollision(zone, stateRef.current.builtProjects);
@@ -3668,6 +3678,10 @@ export function PixelOutdoorWorld({
         avatarRef.current.y = safeAv.y;
         petRef.current.x = safePet.x;
         petRef.current.y = safePet.y;
+      } else {
+        // Clamp inherited X safely away from <= 18 / >= 622 edge-trigger strips (e.g. WorldMap / Signpost arrival)
+        avatarRef.current.x = Math.max(32, Math.min(608, avatarRef.current.x));
+        petRef.current.x = Math.max(28, Math.min(612, petRef.current.x));
       }
     }
     if ((zone === 'market' || zone === 'hotspring') && avatarRef.current.x < 104) {
@@ -8150,6 +8164,20 @@ export function PixelOutdoorWorld({
         <button
           type="button"
           onClick={() => {
+            const now =
+              typeof performance !== 'undefined' && typeof performance.now === 'function'
+                ? performance.now()
+                : Date.now();
+            zoneCooldownRef.current = now + 700;
+            pathQueueRef.current = [];
+            pendingEdgeSpawnRef.current = {
+              targetZone: leftZone,
+              x: 564,
+              y: 304,
+              petX: 590,
+              petY: 308,
+              facing: 'left',
+            };
             soundEngine.playClick();
             onChangeZone(leftZone);
           }}
@@ -8211,6 +8239,21 @@ export function PixelOutdoorWorld({
         <button
           type="button"
           onClick={() => {
+            const now =
+              typeof performance !== 'undefined' && typeof performance.now === 'function'
+                ? performance.now()
+                : Date.now();
+            const entryX = rightZone === 'market' ? 116 : rightZone === 'hotspring' ? 112 : 96;
+            zoneCooldownRef.current = now + 700;
+            pathQueueRef.current = [];
+            pendingEdgeSpawnRef.current = {
+              targetZone: rightZone,
+              x: entryX,
+              y: 304,
+              petX: entryX - 26,
+              petY: 308,
+              facing: 'right',
+            };
             soundEngine.playClick();
             onChangeZone(rightZone);
           }}
@@ -8274,6 +8317,20 @@ export function PixelOutdoorWorld({
         <button
           type="button"
           onClick={() => {
+            const now =
+              typeof performance !== 'undefined' && typeof performance.now === 'function'
+                ? performance.now()
+                : Date.now();
+            zoneCooldownRef.current = now + 700;
+            pathQueueRef.current = [];
+            pendingEdgeSpawnRef.current = {
+              targetZone: leftZone,
+              x: 564,
+              y: 304,
+              petX: 590,
+              petY: 308,
+              facing: 'left',
+            };
             soundEngine.playClick();
             onChangeZone(leftZone);
           }}
@@ -8333,6 +8390,21 @@ export function PixelOutdoorWorld({
         <button
           type="button"
           onClick={() => {
+            const now =
+              typeof performance !== 'undefined' && typeof performance.now === 'function'
+                ? performance.now()
+                : Date.now();
+            const entryX = rightZone === 'market' ? 116 : rightZone === 'hotspring' ? 112 : 96;
+            zoneCooldownRef.current = now + 700;
+            pathQueueRef.current = [];
+            pendingEdgeSpawnRef.current = {
+              targetZone: rightZone,
+              x: entryX,
+              y: 304,
+              petX: entryX - 26,
+              petY: 308,
+              facing: 'right',
+            };
             soundEngine.playClick();
             onChangeZone(rightZone);
           }}

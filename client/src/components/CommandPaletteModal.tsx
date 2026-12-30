@@ -47,8 +47,8 @@ export type CommandActionId =
 export interface CommandPaletteModalProps {
   open: boolean;
   onClose: () => void;
-  onJumpZone: (zone: WorldZone) => void;
-  onExecuteAction: (actionId: CommandActionId) => void;
+  onJumpZone: (zone: WorldZone) => boolean | void;
+  onExecuteAction: (actionId: CommandActionId) => boolean | void;
   onReturnToTitle?: () => void;
 }
 
@@ -1197,17 +1197,27 @@ export function CommandPaletteModal({
           onClose();
           return;
         }
+        const res = onJumpZone(entry.zone);
+        if (res === false) {
+          soundEngine.playHurt();
+          onClose();
+          return;
+        }
         setRecentIds(recordRecentCommandId(entry.id));
         soundEngine.playDoorOpen();
-        onJumpZone(entry.zone);
       } else {
+        const res = onExecuteAction(entry.actionId);
+        if (res === false) {
+          soundEngine.playHurt();
+          onClose();
+          return;
+        }
         setRecentIds(recordRecentCommandId(entry.id));
         if (entry.actionId.startsWith('route_')) {
           soundEngine.playDoorOpen();
         } else {
           soundEngine.playClick();
         }
-        onExecuteAction(entry.actionId);
       }
       onClose();
     },

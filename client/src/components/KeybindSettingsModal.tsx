@@ -102,6 +102,18 @@ function getReservedKeyReason(e: KeyboardEvent): string | null {
   if (e.key === 'Process' || e.key === 'Dead' || e.key === 'Unidentified') {
     return '检测到输入法组合键，请切换为英文输入法后再按下按键';
   }
+  if (e.key.length === 1) {
+    const cp = e.key.charCodeAt(0);
+    if (
+      (cp >= 0x3000 && cp <= 0x303f) ||
+      (cp >= 0xff00 && cp <= 0xffef) ||
+      (cp >= 0x4e00 && cp <= 0x9fff) ||
+      cp === 0x00b7 ||
+      (cp >= 0x2014 && cp <= 0x2026)
+    ) {
+      return '检测到输入法组合键，请切换为英文输入法后再按下按键';
+    }
+  }
   return null;
 }
 
@@ -319,18 +331,20 @@ export function KeybindSettingsModal({
       // Never immediately bind standalone Control / Alt / Meta on keydown so OS/app chords
       // like Alt+Tab, Alt+Enter, and Ctrl+K are never hijacked (Shift remains bindable for Dash).
       if (isStandaloneBlockedModifier(e)) {
-        if (e.key === 'Meta' || e.key === 'OS' || e.code === 'MetaLeft' || e.code === 'MetaRight') {
-          playTactileSwitch(false);
-          setNotice({
-            tone: 'warning',
-            text: 'Win / Command 系统键为保留按键，无法绑定',
-          });
-        } else {
-          playTactileSwitch(false);
-          setNotice({
-            tone: 'warning',
-            text: 'Ctrl / Alt 为系统组合修饰键，暂不支持单独绑定，请选择 Shift 或其他按键',
-          });
+        if (!e.repeat) {
+          if (e.key === 'Meta' || e.key === 'OS' || e.code === 'MetaLeft' || e.code === 'MetaRight') {
+            playTactileSwitch(false);
+            setNotice({
+              tone: 'warning',
+              text: 'Win / Command 系统键为保留按键，无法绑定',
+            });
+          } else {
+            playTactileSwitch(false);
+            setNotice({
+              tone: 'warning',
+              text: 'Ctrl / Alt 为系统组合修饰键，暂不支持单独绑定，请选择 Shift 或其他按键',
+            });
+          }
         }
         return;
       }
@@ -405,7 +419,7 @@ export function KeybindSettingsModal({
         e.preventDefault();
         e.stopPropagation();
         e.stopImmediatePropagation();
-        armClickSuppressor();
+        if (e.button === 0) armClickSuppressor();
         setListening(null);
         playTactileSwitch(false);
         setNotice({ tone: 'info', text: '已取消本次按键绑定' });
@@ -420,7 +434,7 @@ export function KeybindSettingsModal({
       e.stopImmediatePropagation();
       const code = normalizeMouseButton(e.button);
       if (code) {
-        armClickSuppressor();
+        if (e.button === 0) armClickSuppressor();
         applyBind(code);
       }
     };

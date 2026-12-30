@@ -541,6 +541,7 @@ export function FishingMiniGameModal({
   const deferredCleanupsRef = useRef<Set<() => void>>(new Set());
   const milestoneNoticeTimerRef = useRef<number | null>(null);
   const rafRef = useRef<number | null>(null);
+  const windowBlurredRef = useRef<boolean>(false);
   const openRef = useRef<boolean>(open);
   openRef.current = open;
   const onFishCaughtRef = useRef(onFishCaught);
@@ -559,6 +560,7 @@ export function FishingMiniGameModal({
 
   const scheduleWhenActive = useCallback((fn: () => void) => {
     const isBlocked = () =>
+      windowBlurredRef.current ||
       (typeof document !== 'undefined' && document.hidden) ||
       (Boolean(modalRef.current) && !isElementTopmostDialog(modalRef.current));
     if (!openRef.current) return;
@@ -575,11 +577,17 @@ export function FishingMiniGameModal({
       cleanup();
       fn();
     };
+    const onFocusResume = () => {
+      windowBlurredRef.current = false;
+      tryResume();
+    };
     const unsubDialogs = subscribeVisibleDialogs(tryResume);
     document.addEventListener('visibilitychange', tryResume);
+    window.addEventListener('focus', onFocusResume);
     const cleanup = () => {
       unsubDialogs();
       document.removeEventListener('visibilitychange', tryResume);
+      window.removeEventListener('focus', onFocusResume);
       deferredCleanupsRef.current.delete(cleanup);
     };
     deferredCleanupsRef.current.add(cleanup);
@@ -632,6 +640,28 @@ export function FishingMiniGameModal({
     soundEngine.playClick();
     onClose();
   }, [clearAllTimers, stopLoop, clearAllHoldStates, onClose]);
+
+  // Track window blur/focus across waiting/bite/reeling phases while modal is open
+  useEffect(() => {
+    if (!open) {
+      windowBlurredRef.current = false;
+      return;
+    }
+    windowBlurredRef.current = false;
+    const onBlur = () => {
+      windowBlurredRef.current = true;
+    };
+    const onFocus = () => {
+      windowBlurredRef.current = false;
+    };
+    window.addEventListener('blur', onBlur);
+    window.addEventListener('focus', onFocus);
+    return () => {
+      window.removeEventListener('blur', onBlur);
+      window.removeEventListener('focus', onFocus);
+      windowBlurredRef.current = false;
+    };
+  }, [open]);
 
   // Sync wallet & codex whenever modal opens (and live across cross-modal/tab updates); clean up on close
   useEffect(() => {
@@ -1271,7 +1301,7 @@ export function FishingMiniGameModal({
       return ownDialog ? !isElementTopmostDialog(ownDialog) : false;
     };
 
-    let pausedByBlur = false;
+    let pausedByBlur = windowBlurredRef.current;
     let pausedByOcclusion = isOccludedByDialog();
 
     const tick = (now: number) => {
@@ -1663,11 +1693,13 @@ export function FishingMiniGameModal({
     };
 
     const onWindowBlur = () => {
+      windowBlurredRef.current = true;
       pausedByBlur = true;
       pauseReelLoop();
     };
 
     const onWindowFocus = () => {
+      windowBlurredRef.current = false;
       pausedByBlur = false;
       if (!document.hidden && !pausedByOcclusion) {
         startReelLoop();

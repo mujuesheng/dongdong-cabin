@@ -420,6 +420,14 @@ export function PixelCanvasStudioModal({
   }, []);
 
   const handleUndo = useCallback(() => {
+    if (isDrawingRef.current && strokeMutatedRef.current && strokeSnapshotRef.current) {
+      const snapshot = strokeSnapshotRef.current;
+      gridRef.current = snapshot;
+      setGrid(snapshot);
+      resetDragState();
+      soundEngine.playClick();
+      return;
+    }
     resetDragState();
     const prev = undoStackRef.current;
     if (prev.length === 0) return;

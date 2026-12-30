@@ -6,6 +6,7 @@ import { PixelUiIcon } from './PixelUiIcons';
 import { EDITION } from '../lib/editionConfig';
 import { PixelPortrait, PixelTypewriterText, StorySpeakerPortrait } from './PixelPortrait';
 import { DEFAULT_CHARACTER_NAMES, type CharacterConfig, type PetConfig } from '../lib/character';
+import type { WorldZone } from '../lib/world';
 import type { SkyMode } from './PixelCabinExterior';
 import {
   computeWalkPath,
@@ -94,6 +95,7 @@ export interface PixelMapleTownProps {
   character: CharacterConfig;
   pet: PetConfig;
   skyMode: SkyMode;
+  spawnFromZone?: WorldZone;
   onCycleSky: () => void;
   onOpenMap: () => void;
   onReturnStation: () => void;
@@ -438,6 +440,7 @@ export function PixelMapleTown({
   character,
   pet,
   skyMode,
+  spawnFromZone,
   onCycleSky,
   onOpenMap,
   onReturnStation,
@@ -513,12 +516,23 @@ export function PixelMapleTown({
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [cameoResult, setCameoResult] = useState<TriggerCameoResult | null>(null);
 
+  // Smart spawn point based on where the player arrived from
+  const initialSpawn =
+    spawnFromZone === 'maple_parade'
+      ? { x: 568, y: 282, facing: 'left' as const, petX: 542, petY: 286 }
+      : { x: 108, y: 294, facing: 'right' as const, petX: 80, petY: 300 };
+
   // Mutable animation refs for silky 60fps loop
-  const avatarRef = useRef({ x: 108, y: 294, facing: 'right' as 'left' | 'right', moving: false });
+  const avatarRef = useRef({
+    x: initialSpawn.x,
+    y: initialSpawn.y,
+    facing: initialSpawn.facing as 'left' | 'right',
+    moving: false,
+  });
   const petRef = useRef({
-    x: 80,
-    y: 300,
-    facing: 'right' as 'left' | 'right',
+    x: initialSpawn.petX,
+    y: initialSpawn.petY,
+    facing: initialSpawn.facing as 'left' | 'right',
     state: 'idle' as 'idle' | 'walking' | 'sleeping' | 'happy',
   });
   const pathQueueRef = useRef<WalkPoint[]>([]);

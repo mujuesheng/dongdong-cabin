@@ -93,7 +93,7 @@ function extractInlineResourceIds(content) {
 }
 
 function findReferencingNoteForAsset(assetId) {
-  const pattern = `%/api/resources/${assetId}/%`;
+  const pattern = `%/api/resources/%${assetId}/%`;
   const candidates = db
     .prepare(
       "SELECT id, is_published, content FROM notes WHERE content LIKE ? ESCAPE '\\' ORDER BY is_published DESC, id ASC"

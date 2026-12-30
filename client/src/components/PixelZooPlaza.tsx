@@ -86,6 +86,7 @@ export interface PixelZooPlazaProps {
   character: CharacterConfig;
   pet: PetConfig;
   skyMode: SkyMode;
+  spawnFromZone?: WorldZone;
   onChangeZone: (zone: WorldZone) => void;
   onOpenMap: () => void;
 }
@@ -1470,6 +1471,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
   character,
   pet,
   skyMode,
+  spawnFromZone,
   onChangeZone,
   onOpenMap,
 }) => {
@@ -1519,11 +1521,16 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
   const lastScrollMetricsRef = useRef({ scrollW: 0, clientW: 0, scrollL: -1 });
 
   const hoverPtRef = useRef<{ x: number; y: number } | null>(null);
+  const initialSpawn =
+    spawnFromZone === 'midnight_zoo'
+      ? { playerX: 320, playerY: 274, petX: 292, petY: 278 }
+      : { playerX: 118, playerY: 294, petX: 88, petY: 298 };
+
   const liveRef = useRef({
-    playerX: 118,
-    playerY: 294,
-    petX: 88,
-    petY: 298,
+    playerX: initialSpawn.playerX,
+    playerY: initialSpawn.playerY,
+    petX: initialSpawn.petX,
+    petY: initialSpawn.petY,
     facing: 'right' as 'left' | 'right',
     petFacing: 'right' as 'left' | 'right',
     walking: false,

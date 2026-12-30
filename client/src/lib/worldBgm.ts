@@ -109,6 +109,8 @@ export interface WorldBgmStatus {
   title: string;
   instruments: string;
   skyLabel: string;
+  bpm?: number;
+  durationSec?: number;
   muted: boolean;
   paused: boolean;
   externalMuted?: boolean;
@@ -901,6 +903,8 @@ class WorldBgmEngine {
       skyLabel: Object.prototype.hasOwnProperty.call(SKY_LABELS, this.currentSky)
         ? SKY_LABELS[this.currentSky]
         : SKY_LABELS.day,
+      bpm: track?.bpm,
+      durationSec: track?.durationSec,
       muted: this.muted,
       paused: this.paused,
       externalMuted: this.externalMuteSources.size > 0,

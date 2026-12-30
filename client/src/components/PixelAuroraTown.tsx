@@ -561,7 +561,7 @@ export function PixelAuroraTown({
     spawnFromZone === 'cloud_observatory'
       ? { x: 536, y: 336, facing: 'left' as const, petX: 510, petY: 338 }
       : spawnFromZone === 'snowstorm_manor'
-        ? { x: 556, y: 284, facing: 'left' as const, petX: 530, petY: 288 }
+        ? { x: 556, y: 278, facing: 'left' as const, petX: 530, petY: 288 }
         : { x: 112, y: 292, facing: 'right' as const, petX: 84, petY: 298 };
 
   // Mutable animation refs for silky 60fps loop

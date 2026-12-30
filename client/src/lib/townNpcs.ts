@@ -11,6 +11,7 @@
 
 import {
   findNearestWalkable,
+  hasLineOfSight,
   isPositionWalkable,
   moveWithCollision,
   OUTDOOR_COLLISIONS,
@@ -346,9 +347,9 @@ const ZONE_PLACEMENTS: Record<TownNpcZone, readonly ZonePlacement[]> = {
       homeX: 384,
       y: 314,
       minX: 310,
-      maxX: 422,
-      minY: 274,
-      maxY: 332,
+      maxX: 432,
+      minY: 314,
+      maxY: 336,
       initialDir: -1,
     },
   ],
@@ -1100,6 +1101,7 @@ function pickOrganicRoamTarget(npc: TownNpcRuntime, collisionMap?: ZoneCollision
     const rx = npc.minX + Math.random() * spanX;
     const ry = npc.minY + Math.random() * spanY;
     if (!isPositionWalkable(rx, ry, colMap)) continue;
+    if (!hasLineOfSight(npc.x, npc.y, rx, ry, colMap, 6)) continue;
     const d = Math.hypot(rx - npc.x, ry - npc.y);
     if (d >= 26 && d <= 150) {
       npc.targetX = rx;

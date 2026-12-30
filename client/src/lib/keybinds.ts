@@ -196,7 +196,7 @@ const ALLOWED_NAMED_INPUT_CODES = new Set<string>([
 function isValidInputCode(code: string): boolean {
   if (code.length === 1) {
     const cp = code.charCodeAt(0);
-    return cp >= 0x20 && cp !== 0x7f;
+    return cp >= 0x20 && cp <= 0x7e;
   }
   return /^mouse[0-4]$/.test(code) || ALLOWED_NAMED_INPUT_CODES.has(code);
 }

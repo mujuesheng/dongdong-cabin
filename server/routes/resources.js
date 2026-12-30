@@ -462,6 +462,16 @@ router.post('/upload', requireAdmin, handleResourceUpload, (req, res) => {
   const created = [];
   db.exec('BEGIN IMMEDIATE');
   try {
+    let effectivePublic = parsedPublic;
+    if (parsedNoteId !== null) {
+      const noteRow = db.prepare('SELECT is_published FROM notes WHERE id = ?').get(parsedNoteId);
+      if (noteRow && !noteRow.is_published) {
+        effectivePublic = 0;
+      }
+    } else if (parsedInline && body.is_public === undefined) {
+      effectivePublic = 0;
+    }
+
     const selectStmt = db.prepare(`
       SELECT r.*, c.name AS category_name, n.title AS note_title
       FROM resources r
@@ -491,7 +501,7 @@ router.post('/upload', requireAdmin, handleResourceUpload, (req, res) => {
         fileType,
         parsedNoteId,
         parsedCategoryId,
-        parsedPublic,
+        effectivePublic,
         parsedInline
       );
 
@@ -561,6 +571,28 @@ router.put('/:id', requireAdmin, (req, res) => {
       return res.status(400).json({ error: '关联的分类或笔记不存在' });
     }
 
+    let nextPublic = is_public ? 1 : 0;
+    if (
+      body.is_public === undefined &&
+      existing.note_id !== null &&
+      noteParsed.value !== existing.note_id
+    ) {
+      const prevNote = db
+        .prepare('SELECT is_published FROM notes WHERE id = ?')
+        .get(existing.note_id);
+      if (prevNote && !prevNote.is_published) {
+        nextPublic = 0;
+      }
+    }
+    if (noteParsed.value !== null) {
+      const targetNote = db
+        .prepare('SELECT is_published FROM notes WHERE id = ?')
+        .get(noteParsed.value);
+      if (targetNote && !targetNote.is_published) {
+        nextPublic = 0;
+      }
+    }
+
     const result = db
       .prepare(`
         UPDATE resources
@@ -572,7 +604,7 @@ router.put('/:id', requireAdmin, (req, res) => {
         description.trim(),
         categoryParsed.value,
         noteParsed.value,
-        is_public ? 1 : 0,
+        nextPublic,
         id
       );
 

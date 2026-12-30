@@ -120,7 +120,7 @@ function extractInlineResourceIds(content) {
 }
 
 function findReferencingNoteForAsset(assetId, excludeNoteId = null) {
-  const pattern = `%/api/resources/${assetId}/%`;
+  const pattern = `%/api/resources/%${assetId}/%`;
   const candidates =
     excludeNoteId !== null
       ? db

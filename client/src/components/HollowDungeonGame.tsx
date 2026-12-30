@@ -1917,6 +1917,8 @@ function createInitialSim() {
     diveSlamColor: '#f97316',
     diveSlamCore: '#fef08a',
     diveSlamRainbow: false,
+    diveSlamBurn: false,
+    diveSlamLifesteal: 0,
     floorTransition: null as FloorTransitionState | null,
     deathSequence: null as {
       elapsedMs: number;
@@ -1950,7 +1952,7 @@ function createInitialSim() {
     arcaneSoulAccumMs: 0,
     boomerangShields: [] as BoomerangShieldEntity[],
     shieldThrowCount: 0,
-    grapplingHook: null as GrapplingHookState | null,
+    grapplingHook: null as (GrapplingHookState & { damage: number }) | null,
     grappleCooldownMs: 0,
     grapplePullPrevX: 0,
     grapplePullPrevY: 0,
@@ -4977,6 +4979,9 @@ export function HollowDungeonGame({
     sim.invulnMs = 0;
     sim.dashInvulnMs = 0;
     sim.deathSequence = null;
+    sim.diveSlamActive = false;
+    sim.diveSlamBurn = false;
+    sim.diveSlamLifesteal = 0;
     sim.perfectDodgeSlowMoMs = 0;
     sim.perfectDodgeCooldownMs = 0;
     sim.perfectDodgeCounterMs = 0;
@@ -8727,6 +8732,21 @@ export function HollowDungeonGame({
       const pogoRelicMult = isDownPogo ? rBonus.pogoDmgMult : 1;
       const relicTotalMult = rBonus.dmgMult * lowHpMult * execMult * pogoRelicMult;
       const vulnMult = (en.vulnMs ?? 0) > 0 ? 1.3 : 1;
+      const bossRt = en.kind === 'boss' ? en.bossRuntime : undefined;
+      const bossP2Floor = bossRt ? Math.floor(en.maxHp * 0.545) : 0;
+      const bossP3Floor = bossRt ? Math.floor(en.maxHp * 0.245) : 0;
+      const bossAtPhaseFloor = Boolean(
+        bossRt &&
+          ((bossRt.phase === 1 && en.hp <= bossP2Floor) ||
+            (bossRt.phase === 2 && en.hp <= bossP3Floor))
+      );
+      if (bossAtPhaseFloor && bossRt && bossRt.shieldHp <= 0 && bossRt.staggerMs <= 0) {
+        if (isDownPogo && !options?.skipPogoBounce) {
+          triggerPogoBounce(en.x, en.y - en.h, weaponColor);
+        }
+        return;
+      }
+      const prevPerfectDodgeCounterMs = sim.perfectDodgeCounterMs;
       const consumedPerfectDodgeCounter =
         !options?.rawExact &&
         !quietHit &&
@@ -8773,6 +8793,7 @@ export function HollowDungeonGame({
           ) / 10;
 
       // Calamity Boss Phase-Gate Armor & Orbiting Shield Core (55% DR -> Shatter Stun + 1.6x Punish Window!)
+      let hitShield = false;
       if (en.kind === 'boss' && en.bossRuntime) {
         if (en.bossRuntime.phaseTransitionMs > 0) {
           // 85% DR during brief phase-shift roar so mega-bursts cannot skip phases!
@@ -8780,6 +8801,7 @@ export function HollowDungeonGame({
         }
         const shieldRes = resolveBossIncomingDamage(en, dmg);
         dmg = shieldRes.hpDmg;
+        hitShield = shieldRes.shieldHit;
         if (shieldRes.shieldShattered) {
           addShake(sim.cam, 10.5, 360);
           triggerHitstop(110);
@@ -8794,14 +8816,26 @@ export function HollowDungeonGame({
             spawnText(en.x, en.y - en.h - 14, '星核护盾', '#38bdf8');
           }
         }
-        // Phase-gate clamp: prevent single or same-frame multi-hit bursts from skipping clean across P2 (55%) or P3 (25%)
-        const p2Floor = Math.floor(en.maxHp * 0.545);
-        const p3Floor = Math.floor(en.maxHp * 0.245);
-        if (en.bossRuntime.phase === 1 && en.hp - dmg < p2Floor) {
-          dmg = Math.max(0, Math.round((en.hp - p2Floor) * 10) / 10);
-        } else if (en.bossRuntime.phase === 2 && en.hp - dmg < p3Floor) {
-          dmg = Math.max(0, Math.round((en.hp - p3Floor) * 10) / 10);
+        // Phase-gate clamp: prevent single or same-frame multi-hit bursts from skipping clean across P2 (55%) or P3 (25%),
+        // while still letting shield-break stagger (`1.6×` punish window) deal full damage down to 1 HP until phase transition triggers.
+        if (en.bossRuntime.staggerMs > 0) {
+          if (en.hp - dmg < 1) {
+            dmg = Math.max(0, Math.round((en.hp - 1) * 10) / 10);
+          }
+        } else if (en.bossRuntime.phase === 1 && en.hp - dmg < bossP2Floor) {
+          dmg = Math.max(0, Math.round((en.hp - bossP2Floor) * 10) / 10);
+        } else if (en.bossRuntime.phase === 2 && en.hp - dmg < bossP3Floor) {
+          dmg = Math.max(0, Math.round((en.hp - bossP3Floor) * 10) / 10);
         }
+      }
+      if (dmg <= 0 && !hitShield) {
+        if (consumedPerfectDodgeCounter) {
+          sim.perfectDodgeCounterMs = prevPerfectDodgeCounterMs;
+        }
+        if (isDownPogo && !options?.skipPogoBounce) {
+          triggerPogoBounce(en.x, en.y - en.h, weaponColor);
+        }
+        return;
       }
 
       en.hp -= dmg;
@@ -9133,14 +9167,16 @@ export function HollowDungeonGame({
         spawnParticles(hitX, hitY, weaponColor, 14, 4.4, 0.14);
       }
 
-      const dmgLabel = Number.isInteger(dmg) ? String(dmg) : dmg.toFixed(1);
-      spawnText(
-        hitX + (Math.random() - 0.5) * 12,
-        hitY - 14,
-        isCrit ? `CRIT! -${dmgLabel}` : `-${dmgLabel}`,
-        isCrit ? '#facc15' : '#ffffff',
-        isCrit || killed
-      );
+      if (dmg > 0) {
+        const dmgLabel = Number.isInteger(dmg) ? String(dmg) : dmg.toFixed(1);
+        spawnText(
+          hitX + (Math.random() - 0.5) * 12,
+          hitY - 14,
+          isCrit ? `CRIT! -${dmgLabel}` : `-${dmgLabel}`,
+          isCrit ? '#facc15' : '#ffffff',
+          isCrit || killed
+        );
+      }
 
       const orbCount = options?.soulOrbs ?? (lightHit ? 1 : 2);
       for (let s = 0; s < orbCount; s++) {
@@ -11809,6 +11845,8 @@ export function HollowDungeonGame({
               sim.diveSlamColor = colorOuter;
               sim.diveSlamCore = colorCore;
               sim.diveSlamRainbow = rainbow;
+              sim.diveSlamBurn = Boolean(curWeapon.burn);
+              sim.diveSlamLifesteal = curWeapon.lifestealChance ?? 0;
               sim.vx *= 0.25;
               sim.vy = 13.8;
               sim.dashInvulnMs = Math.max(sim.dashInvulnMs, 240);
@@ -13662,6 +13700,7 @@ export function HollowDungeonGame({
             lifeMs: 520,
             colorOuter: curWeapon.colorOuter,
             colorCore: curWeapon.colorCore,
+            damage: Math.max(3.5, Math.round(effDmg * 1.35 * 10) / 10),
           };
           soundEngine.playDash();
         }
@@ -14503,6 +14542,10 @@ export function HollowDungeonGame({
         const slamCore = sim.diveSlamCore;
         const slamDmg = sim.diveSlamDmg;
         const slamRadius = Math.max(92, sim.diveSlamRadius);
+        const slamBurn = sim.diveSlamBurn;
+        const slamLifesteal = sim.diveSlamLifesteal;
+        sim.diveSlamBurn = false;
+        sim.diveSlamLifesteal = 0;
 
         spawnPixelfx('landSmoke', sim.px, sim.py, 0, slamCol, slamCore, 1.45, 360);
         const diveWeaponId =
@@ -14558,8 +14601,8 @@ export function HollowDungeonGame({
           if (dist <= slamRadius) {
             en.vulnMs = Math.max(en.vulnMs ?? 0, 3600);
             damageEnemy(en, slamDmg, slamCol, en.x >= sim.px ? 1 : -1, false, {
-              burn: curWeapon.burn,
-              lifestealChance: curWeapon.lifestealChance,
+              burn: slamBurn,
+              lifestealChance: slamLifesteal,
               knockScale: 1.35,
             });
           }
@@ -14588,7 +14631,7 @@ export function HollowDungeonGame({
             pierceLeft: 4,
             bouncesLeft: 0,
             gravity: 0,
-            burn: curWeapon.burn,
+            burn: slamBurn,
             hitIds: new Set(),
             trail: [{ x: sim.px, y: sim.py - 12 }],
           });
@@ -14690,6 +14733,7 @@ export function HollowDungeonGame({
 
       // ---- 5. SUMMONER MINION AI (Strictly Bounded by Instructor-Upgradable Track Range & Whip Priority!) ----
       const pickMinionTarget = (): ActiveEnemy | null => {
+        if (cutscenePlaying) return null;
         const baseRange = sim.minionTrackRange;
         // 1) Strictly prioritize Whip-Tagged enemies (with +70px focus bonus so Whips command minions!)
         let bestTagged: ActiveEnemy | null = null;
@@ -14729,6 +14773,7 @@ export function HollowDungeonGame({
         dmgScale = 1,
         quietHit = false
       ) => {
+        if (cutscenePlaying) return;
         const hasTag = (en.whipTagMs ?? 0) > 0;
         const tagBonus = hasTag ? en.whipTagBonus ?? 0 : 0;
         const forcePrismCrit = Boolean(hasTag && en.prismCrit);
@@ -16071,6 +16116,7 @@ export function HollowDungeonGame({
             };
             endlessGameOverRef.current = summary;
             setEndlessGameOver(summary);
+            arenaResetDuringTick = true;
           } else if (isParkourModeRef.current) {
             // In Path of Pain, respawn cleanly at current room's checkpoint with full HP (never breaks saved run!)
             sim.px = sim.parkourSafeX;
@@ -16106,6 +16152,7 @@ export function HollowDungeonGame({
               sourceLabel: lethalSourceLabel,
             };
             setHud((prev) => ({ ...prev, hp: 0 }));
+            arenaResetDuringTick = true;
           }
         } else if (isParkourHazard && (room.kind === 'parkour' || sim.activeCheckpointId)) {
           sim.px = sim.parkourSafeX;
@@ -16705,7 +16752,7 @@ export function HollowDungeonGame({
           if (pd < 34 || wallHookDone || hk.lifeMs <= 0) {
             if (targetEn) {
               sim.dashInvulnMs = Math.max(sim.dashInvulnMs, 120);
-              damageEnemy(targetEn, Math.max(3.5, Math.round(effDmg * 1.35 * 10) / 10), hk.colorOuter, pdx >= 0 ? 1 : -1, false, {
+              damageEnemy(targetEn, hk.damage, hk.colorOuter, pdx >= 0 ? 1 : -1, false, {
                 forceCrit: true,
                 knockScale: 1.35,
               });
@@ -16740,7 +16787,14 @@ export function HollowDungeonGame({
       sim.enemies = sim.enemies.filter((e) => e.hp > 0);
 
       // Any room cleared of enemies stays permanently clear on this floor (Soul Knight style — never respawns mobs!)
-      if (prevAliveCount > 0 && sim.enemies.length === 0 && !sim.clearedCombatRooms.has(room.id)) {
+      if (
+        prevAliveCount > 0 &&
+        sim.enemies.length === 0 &&
+        !sim.clearedCombatRooms.has(room.id) &&
+        !sim.deathSequence &&
+        endlessGameOverRef.current === null &&
+        sim.hp > 0
+      ) {
         sim.clearedCombatRooms.add(room.id);
         // Smoothly crossfade from tense combat/boss BGM back to calm victory exploration BGM!
         syncRoomBgm(map, room, 0, 1.0);
@@ -17574,15 +17628,17 @@ export function HollowDungeonGame({
         if (merc.attackCdMs > 0) merc.attackCdMs -= dt;
         if (merc.swingMs > 0) merc.swingMs -= dt;
 
-        // Pick closest enemy within 300px of player
+        // Pick closest enemy within 300px of player (paused during boss intro cutscenes!)
         let mTarget: ActiveEnemy | null = null;
-        let mBestD = 300;
-        for (const en of sim.enemies) {
-          if (en.hp <= 0) continue;
-          const d = Math.hypot(en.x - sim.px, en.y - sim.py);
-          if (d < mBestD) {
-            mBestD = d;
-            mTarget = en;
+        if (!cutscenePlaying) {
+          let mBestD = 300;
+          for (const en of sim.enemies) {
+            if (en.hp <= 0) continue;
+            const d = Math.hypot(en.x - sim.px, en.y - sim.py);
+            if (d < mBestD) {
+              mBestD = d;
+              mTarget = en;
+            }
           }
         }
 
@@ -17651,7 +17707,7 @@ export function HollowDungeonGame({
             merc.vy = -7.2;
           }
 
-          if (mTarget && merc.attackCdMs <= 0 && Math.hypot(mTarget.x - merc.x, mTarget.y - merc.y) < 52) {
+          if (!cutscenePlaying && mTarget && merc.attackCdMs <= 0 && Math.hypot(mTarget.x - merc.x, mTarget.y - merc.y) < 52) {
             merc.attackCdMs = 540;
             merc.swingMs = 160;
             merc.facing = mTarget.x >= merc.x ? 1 : -1;

@@ -2814,6 +2814,7 @@ export function LyingFlatGame({
     const sim = simRef.current;
     if (
       sim.firstShieldUsed ||
+      room.shieldActiveMs > 0 ||
       room.id !== sim.playerRoomId ||
       room.isBreached ||
       !room.doorClosed ||

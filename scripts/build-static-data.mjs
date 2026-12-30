@@ -52,6 +52,7 @@ function normalizeFileType(fileType) {
 
 function safeSlug(str) {
   return String(str || 'note')
+    .replace(/[\x00-\x1f\x7f]+/g, '')
     .replace(/[\\/:*?"<>|]/g, '-')
     .replace(/\s+/g, '-')
     .replace(/-+/g, '-')
@@ -103,7 +104,7 @@ const UNSAFE_STATIC_UPLOAD_EXTS = new Set([
   '.svg',
 ]);
 const DANGEROUS_SVG_RE =
-  /<(?:[a-z0-9_.-]+:)?(?:script|foreignobject|iframe|embed|object|animate|animatemotion|animatetransform|set|handler|use|feimage|a)\b|<!(?:entity|doctype)\b|<\?xml-stylesheet\b|encoding\s*=(?!\s*["']?utf-8(?=["'\s?>]|$))|\bon\w+\s*=|(?:javascript|vbscript)\s*:|data\s*:\s*(?:text\/html|image\/svg\+xml|application\/xhtml\+xml|text\/xml|application\/xml)|&#/i;
+  /<(?:[a-z0-9_.-]+:)?(?:script|foreignobject|iframe|embed|object|animate|animatemotion|animatetransform|set|handler|use|feimage|a|meta|link|base|form|input|button|style|math|discard|audio|video)\b|<(?:[a-z0-9_.-]+:)?image\b[^>]*\b(?:[a-z0-9_.-]+:)?href\s*=\s*["']?\s*(?:https?:)?\/\/|https?:\/\/www\.w3\.org\/1999\/xhtml|<!(?:entity|doctype)\b|<\?xml-stylesheet\b|encoding\s*=(?!\s*["']?utf-8(?=["'\s?>]|$))|\bon\w+\s*=|(?:javascript|vbscript)\s*:|data\s*:\s*(?:text\/html|image\/svg\+xml|application\/xhtml\+xml|text\/xml|application\/xml)|&#/i;
 
 function isSafeStaticUpload(filePath, ext) {
   if (!UNSAFE_STATIC_UPLOAD_EXTS.has(ext)) return true;
@@ -267,7 +268,9 @@ async function exportFromSqlite() {
       let tags = [];
       try {
         const parsed = JSON.parse(n.tags || '[]');
-        if (Array.isArray(parsed)) tags = parsed.map(String);
+        if (Array.isArray(parsed)) {
+          tags = parsed.filter((t) => typeof t === 'string' && t.trim()).map((t) => t.trim());
+        }
       } catch {
         tags = [];
       }
@@ -328,6 +331,7 @@ async function exportFromSqlite() {
         return {
           ...g,
           is_public: Boolean(g.is_public),
+          screenshot_resource_id: shot ? g.screenshot_resource_id : null,
           screenshot_name: shot ? shot.original_name : null,
           screenshot_stored_name: shot ? shot.stored_name : null,
         };
@@ -448,6 +452,14 @@ function buildStaticDataFromContent() {
     if (stat.isSymbolicLink() || !stat.isFile()) continue;
     const raw = fs.readFileSync(fullPath, 'utf8');
     const { meta: fm, body } = parseFrontmatter(raw);
+    if (
+      fm.is_published === false ||
+      fm.is_published === 0 ||
+      fm.is_published === 'false' ||
+      fm.is_published === '0'
+    ) {
+      continue;
+    }
     const numPrefix = file.match(/^(\d+)-/);
     const fmId =
       typeof fm.id === 'number' &&
@@ -485,17 +497,27 @@ function buildStaticDataFromContent() {
     return { ...entry, id, title };
   });
 
+  const isPublicEntry = (x) =>
+    Boolean(
+      x &&
+        typeof x === 'object' &&
+        !Array.isArray(x) &&
+        x.is_public !== false &&
+        x.is_public !== 0 &&
+        x.is_public !== '0' &&
+        x.is_public !== 'false'
+    );
+
   // Build upload allowlist from public meta.resources and meta.games only
   const allowedUploadNames = new Set();
   for (const r of Array.isArray(meta.resources) ? meta.resources : []) {
-    if (r && r.is_public !== false && typeof r.stored_name === 'string' && r.stored_name.trim()) {
+    if (isPublicEntry(r) && typeof r.stored_name === 'string' && r.stored_name.trim()) {
       allowedUploadNames.add(path.basename(r.stored_name.trim()));
     }
   }
   for (const g of Array.isArray(meta.games) ? meta.games : []) {
     if (
-      g &&
-      g.is_public !== false &&
+      isPublicEntry(g) &&
       typeof g.screenshot_stored_name === 'string' &&
       g.screenshot_stored_name.trim()
     ) {
@@ -560,7 +582,7 @@ function buildStaticDataFromContent() {
   }
 
   const rawResources = Array.isArray(meta.resources)
-    ? meta.resources.filter((r) => r && r.is_public !== false)
+    ? meta.resources.filter(isPublicEntry)
     : [];
   const resources = rawResources
     .map((r) => {
@@ -699,7 +721,7 @@ function buildStaticDataFromContent() {
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'zh-Hans-CN'));
 
   const games = (Array.isArray(meta.games) ? meta.games : [])
-    .filter((g) => g && g.is_public !== false)
+    .filter(isPublicEntry)
     .map((g) => {
       const shotName =
         typeof g.screenshot_stored_name === 'string' && g.screenshot_stored_name.trim()

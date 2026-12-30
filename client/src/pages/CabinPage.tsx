@@ -325,7 +325,7 @@ function hasDailyFortuneAvailable(): boolean {
       typeof parsed.lastFreeSpinDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(parsed.lastFreeSpinDate)
         ? parsed.lastFreeSpinDate
         : null;
-    return lastFreeDate !== today || lastFreeSpinDate !== today;
+    return (!lastFreeDate || lastFreeDate < today) || (!lastFreeSpinDate || lastFreeSpinDate < today);
   } catch {
     return true;
   }
@@ -667,6 +667,9 @@ export function CabinPage() {
 
     const swapTimer = window.setTimeout(() => {
       pendingZoneRef.current = null;
+      if (FULLSCREEN_MINIGAME_ZONES.has(next)) {
+        closeAllTransientModals();
+      }
       if (next === 'dungeon') {
         clearCompositedBackdropCache();
       }
@@ -1212,7 +1215,10 @@ export function CabinPage() {
     const canOpenPauseMenu = () => {
       const ui = uiStateRef.current;
       if (ui.showTitleScreen || ui.pauseOpen) return false;
-      if (FULLSCREEN_MINIGAME_ZONES.has(ui.zone)) return false;
+      const effectiveZone = pendingZoneRef.current ?? ui.zone;
+      if (pendingZoneRef.current !== null || FULLSCREEN_MINIGAME_ZONES.has(effectiveZone)) {
+        return false;
+      }
       if (ui.mapOpen || hasBlockingModalExcludingMap()) {
         return false;
       }
@@ -1227,6 +1233,8 @@ export function CabinPage() {
       if (e.defaultPrevented) return;
       if (e.isComposing || e.keyCode === 229 || e.repeat) return;
       if (ui.pauseOpen) return;
+      const effectiveZone = pendingZoneRef.current ?? ui.zone;
+      const isZoneTransitioning = pendingZoneRef.current !== null;
       const target = e.target as HTMLElement | null;
       const isTyping =
         target &&
@@ -1245,7 +1253,8 @@ export function CabinPage() {
         !isTyping &&
         !ui.keybindsOpen &&
         !hasExternalKeybindDialog &&
-        !FULLSCREEN_MINIGAME_ZONES.has(ui.zone)
+        !isZoneTransitioning &&
+        !FULLSCREEN_MINIGAME_ZONES.has(effectiveZone)
       ) {
         if (ui.showGameSettings) {
           if (getFreshVisibleDialogs(false).length > 1) {
@@ -1268,7 +1277,8 @@ export function CabinPage() {
         !isTyping &&
         !ui.keybindsOpen &&
         !hasExternalKeybindDialog &&
-        !FULLSCREEN_MINIGAME_ZONES.has(ui.zone)
+        !isZoneTransitioning &&
+        !FULLSCREEN_MINIGAME_ZONES.has(effectiveZone)
       ) {
         if (ui.showGameSettings) {
           if (getFreshVisibleDialogs(false).length > 1) {
@@ -1288,7 +1298,8 @@ export function CabinPage() {
         !e.metaKey &&
         !e.altKey &&
         !isTyping &&
-        !FULLSCREEN_MINIGAME_ZONES.has(ui.zone) &&
+        !isZoneTransitioning &&
+        !FULLSCREEN_MINIGAME_ZONES.has(effectiveZone) &&
         !ui.mapOpen
       ) {
         const otherModalOpen = hasBlockingModalExcludingPassport();
@@ -1315,7 +1326,8 @@ export function CabinPage() {
         !e.metaKey &&
         !e.altKey &&
         !isTyping &&
-        !FULLSCREEN_MINIGAME_ZONES.has(ui.zone) &&
+        !isZoneTransitioning &&
+        !FULLSCREEN_MINIGAME_ZONES.has(effectiveZone) &&
         !hasBlockingModalExcludingMap()
       ) {
         if (ui.mapOpen) {
@@ -1349,7 +1361,7 @@ export function CabinPage() {
         return;
       }
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
-        if (FULLSCREEN_MINIGAME_ZONES.has(ui.zone)) return;
+        if (isZoneTransitioning || FULLSCREEN_MINIGAME_ZONES.has(effectiveZone)) return;
         if (ui.keybindsOpen) return;
         if (
           typeof document !== 'undefined' &&
@@ -1375,7 +1387,8 @@ export function CabinPage() {
         !e.metaKey &&
         !e.altKey &&
         !isTyping &&
-        !FULLSCREEN_MINIGAME_ZONES.has(ui.zone) &&
+        !isZoneTransitioning &&
+        !FULLSCREEN_MINIGAME_ZONES.has(effectiveZone) &&
         !ui.mapOpen &&
         !hasBlockingModalExcludingMap() &&
         !hasOpenDomDialog()
@@ -1385,6 +1398,8 @@ export function CabinPage() {
       }
     };
     const onOpenSettingsEvent = () => {
+      const effectiveZone = pendingZoneRef.current ?? zoneRef.current;
+      if (pendingZoneRef.current !== null || FULLSCREEN_MINIGAME_ZONES.has(effectiveZone)) return;
       setShowGameSettings(true);
     };
     window.addEventListener('keydown', onKeyDown);
@@ -1399,7 +1414,14 @@ export function CabinPage() {
         }
         return;
       }
-      if (ui.showTitleScreen || FULLSCREEN_MINIGAME_ZONES.has(ui.zone)) return;
+      const effectiveZone = pendingZoneRef.current ?? ui.zone;
+      if (
+        ui.showTitleScreen ||
+        pendingZoneRef.current !== null ||
+        FULLSCREEN_MINIGAME_ZONES.has(effectiveZone)
+      ) {
+        return;
+      }
 
       if (snap.justPressed.select) {
         if (!hasBlockingModalExcludingMap()) {
@@ -1439,15 +1461,25 @@ export function CabinPage() {
     };
   }, []);
 
-  const handleExecuteCommand = (actionId: CommandActionId) => {
+  const handleExecuteCommand = (actionId: CommandActionId): boolean => {
+    const effectiveZone = pendingZoneRef.current ?? zoneRef.current;
+    if (FULLSCREEN_MINIGAME_ZONES.has(effectiveZone)) {
+      showWayfindHintToast(effectiveZone, '当前处于全屏小游戏，请先退出后再打开小镇功能');
+      return false;
+    }
     if (
-      FULLSCREEN_MINIGAME_ZONES.has(zone) &&
-      (actionId === 'jukebox' ||
-        actionId === 'pomodoro' ||
-        actionId === 'musicbox' ||
-        actionId === 'arcade')
+      (actionId === 'pomodoro' ||
+        actionId === 'csquiz' ||
+        actionId === 'gaokao' ||
+        actionId === 'route_resources' ||
+        actionId === 'route_notes' ||
+        actionId === 'route_games') &&
+      !EDITION.hasStudyFeatures
     ) {
-      return;
+      return false;
+    }
+    if (actionId === 'route_admin' && !EDITION.hasAdminFeatures) {
+      return false;
     }
     closeAllTransientModals();
     switch (actionId) {
@@ -1471,28 +1503,24 @@ export function CabinPage() {
       case 'pause': setPauseOpen(true); break;
       case 'keybinds': setKeybindsOpen(true); break;
       case 'dailynews': setDailyNewsOpen(true); break;
-      case 'pomodoro': if (EDITION.hasStudyFeatures) setPomodoroOpen(true); break;
-      case 'csquiz': if (EDITION.hasStudyFeatures) setCsQuizOpen(true); break;
-      case 'gaokao': if (EDITION.hasStudyFeatures) setGaokaoAcademyOpen(true); break;
+      case 'pomodoro': setPomodoroOpen(true); break;
+      case 'csquiz': setCsQuizOpen(true); break;
+      case 'gaokao': setGaokaoAcademyOpen(true); break;
       case '3dview': open3DViewer('avatar'); break;
       case 'studio': openStudio('character'); break;
       case 'decorator': setDecoratorOpen(true); break;
       case 'map': setMapOpen(true); break;
-      case 'route_resources': if (EDITION.hasStudyFeatures) navigate('/resources'); break;
-      case 'route_notes': if (EDITION.hasStudyFeatures) navigate('/notes'); break;
-      case 'route_games': if (EDITION.hasStudyFeatures) navigate('/games'); break;
-      case 'route_admin': if (EDITION.hasAdminFeatures) navigate('/admin'); break;
+      case 'route_resources': navigate('/resources'); break;
+      case 'route_notes': navigate('/notes'); break;
+      case 'route_games': navigate('/games'); break;
+      case 'route_admin': navigate('/admin'); break;
     }
+    return true;
   };
 
   const handleOpenGuideModal = (modal: TownGuideModalKey) => {
-    if (
-      FULLSCREEN_MINIGAME_ZONES.has(zone) &&
-      (modal === 'jukebox' ||
-        modal === 'musicbox' ||
-        modal === 'arcade' ||
-        modal === 'kitchen')
-    ) {
+    const effectiveZone = pendingZoneRef.current ?? zoneRef.current;
+    if (FULLSCREEN_MINIGAME_ZONES.has(effectiveZone)) {
       return;
     }
     switch (modal) {
@@ -2049,6 +2077,7 @@ export function CabinPage() {
               character={character}
               pet={pet}
               skyMode={skyMode}
+              spawnFromZone={lastZoneRef.current}
               onCycleSky={handleCycleSky}
               onOpenMap={() => setMapOpen(true)}
               onReturnSeaside={() =>
@@ -2072,6 +2101,7 @@ export function CabinPage() {
               character={character}
               pet={pet}
               skyMode={skyMode}
+              spawnFromZone={lastZoneRef.current}
               onChangeZone={navigateToZone}
               onOpenMap={() => setMapOpen(true)}
             />
@@ -2125,6 +2155,7 @@ export function CabinPage() {
               character={character}
               pet={pet}
               skyMode={skyMode}
+              spawnFromZone={lastZoneRef.current}
               onCycleSky={handleCycleSky}
               onOpenMap={() => setMapOpen(true)}
               onReturnStation={() => navigateToZone('station')}

@@ -6,6 +6,7 @@ import { getTownHoneyCoins } from '../lib/townEconomy';
 import { isElementTopmostDialog } from '../lib/externalDialogTracker';
 import {
   TREASURE_CLUES,
+  TREASURE_HUNT_STORAGE_KEY,
   TREASURE_LOCK_SEQUENCE,
   TREASURE_REWARD_COINS,
   TREASURE_SYMBOLS,
@@ -96,13 +97,13 @@ export function TreasureHuntModal({
     }
   }, []);
 
-  const refreshState = useCallback(() => {
+  const refreshState = useCallback((resetDial = false) => {
     const next = loadTreasureHuntState();
     setHuntState(next);
     setWalletCoins(getTownHoneyCoins());
     if (next.solved) {
       setDialIndices(getSolvedDialIndices());
-    } else {
+    } else if (resetDial) {
       setDialIndices([...DEFAULT_UNSOLVED_DIAL]);
     }
   }, []);
@@ -114,15 +115,21 @@ export function TreasureHuntModal({
       setIsShaking(false);
       return;
     }
-    refreshState();
+    refreshState(true);
     setFeedback(null);
     setJustSolvedCoins(null);
     setIsShaking(false);
 
-    const onStorage = () => refreshState();
+    const onStorage = (ev: StorageEvent) => {
+      if (ev.key !== null && ev.key !== TREASURE_HUNT_STORAGE_KEY) {
+        setWalletCoins(getTownHoneyCoins());
+        return;
+      }
+      refreshState(false);
+    };
     const onSaveSlotChanged = () => {
       clearShakeAnimation();
-      refreshState();
+      refreshState(true);
       setFeedback(null);
       setJustSolvedCoins(null);
       setIsShaking(false);

@@ -1245,8 +1245,8 @@ export const STORY_NODE_WORLD_SPOTS: Readonly<Record<StoryQuestNodeId, StoryWorl
   q05_2: { x: 356, y: 290, shortLabel: '星光冰湖 · 示波器' },
   q05_3: { x: 424, y: 288, shortLabel: '冰湖畔 · 萧羽' },
   q05_4: { x: 488, y: 288, shortLabel: '祈愿钟楼 · 冰岩' },
-  q05_5: { x: 556, y: 288, shortLabel: '雪岭古堡石门' },
-  q05_6: { x: 556, y: 288, shortLabel: '雪霁极光急电台' },
+  q05_5: { x: 556, y: 274, shortLabel: '雪岭古堡石门' },
+  q05_6: { x: 556, y: 274, shortLabel: '雪霁极光急电台' },
   // Region 6: 404 星海动物园 & 终章
   q06_1: { x: 320, y: 272, shortLabel: '404 动物园正门' },
   q06_2: { x: 320, y: 272, shortLabel: '动物园检票守则碑' },

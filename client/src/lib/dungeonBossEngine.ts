@@ -199,6 +199,9 @@ export interface BossRuntimeState {
   dashWaypoints: Array<{ x: number; y: number }>;
   dashElapsedMs: number;
   dashDurationMs: number;
+  dashLiftStartY: number;
+  dashLiftTargetY: number;
+  dashWindupTotalMs: number;
   pinballBouncesLeft: number;
   /** Phase shift shockwave & PHASE II / III banner countdown (~1100ms, purely visual) */
   phaseBannerMs: number;
@@ -343,6 +346,9 @@ export function ensureBossRuntime(en: ActiveEnemy): {
       dashWaypoints: [],
       dashElapsedMs: 0,
       dashDurationMs: 600,
+      dashLiftStartY: en.y,
+      dashLiftTargetY: en.y,
+      dashWindupTotalMs: 0,
       pinballBouncesLeft: 0,
       phaseBannerMs: 0,
       dangerGlintMs: 0,
@@ -487,7 +493,7 @@ export function updateCalamityBossAI(rawCtx: CalamityBossUpdateCtx): void {
   // Check Phase Transitions (P1 -> P2 at 55%, P2 -> P3 Desperation at 25%)
   const hpRatio = en.hp / Math.max(1, en.maxHp);
   const desiredPhase: 1 | 2 | 3 = hpRatio <= 0.25 ? 3 : hpRatio <= 0.55 ? 2 : 1;
-  if (desiredPhase > rt.phase && !cutscenePlaying) {
+  if (desiredPhase > rt.phase && !cutscenePlaying && rt.staggerMs <= 0) {
     rt.phase = desiredPhase;
     rt.cycleIdx = 0;
     rt.activeMove = null;
@@ -692,6 +698,16 @@ export function updateCalamityBossAI(rawCtx: CalamityBossUpdateCtx): void {
       en.aiState = 'telegraph';
       en.vx *= Math.pow(0.84, step);
       en.x = clampArenaX(room, en.x + en.vx * step, en);
+      if (style === 'swoop_arc' && rt.dashWindupTotalMs > 0) {
+        const liftT = Math.max(0, Math.min(1, 1 - rt.subTimerMs / rt.dashWindupTotalMs));
+        const easedLift = 1 - (1 - liftT) * (1 - liftT);
+        en.y = clampArenaY(
+          en,
+          room,
+          rt.dashLiftStartY + (rt.dashLiftTargetY - rt.dashLiftStartY) * easedLift
+        );
+        en.grounded = en.y >= en.homeFloorY - 2;
+      }
       if (rt.subTimerMs <= 0) {
         rt.moveStage = 'active';
         en.aiState = 'attack';
@@ -1718,12 +1734,16 @@ function setupSignatureDash(
   const style = mv.dashStyle ?? 'straight';
   const tel = Math.max(175, rt.subTimerMs);
   rt.dashWaypoints = [];
+  rt.dashWindupTotalMs = 0;
 
   if (style === 'swoop_arc') {
     // U-shaped high parabolic swoop grazing the floor across the ENTIRE room!
+    // Smoothly lift from current en.y toward startY during windup instead of frame-1 upward teleport!
     const startX = en.x;
     const startY = clampArenaY(en, room, Math.min(en.y, en.homeFloorY - 135));
-    en.y = startY;
+    rt.dashLiftStartY = en.y;
+    rt.dashLiftTargetY = startY;
+    rt.dashWindupTotalMs = Math.max(1, rt.subTimerMs);
     const dir = px >= startX ? 1 : -1;
     const endX = clampArenaX(room, dir > 0 ? room.width - 54 : 54, en);
     const midX = (startX + endX) * 0.5;
