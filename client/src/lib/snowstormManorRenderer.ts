@@ -12,6 +12,7 @@
 import type { CharacterConfig } from './character';
 import { drawWorldCharacter, hash2d, px, rect, shadeHex } from './pixelRenderer';
 import {
+  disposeMysteryCastSpriteCache,
   drawMysteryCastSprite,
   type MysteryCastSpriteId,
 } from './mysteryCastSprites';
@@ -261,6 +262,7 @@ export function disposeSnowstormManorRendererCaches(): void {
     cachedManorMask.height = 0;
     cachedManorMask = null;
   }
+  disposeMysteryCastSpriteCache();
 }
 
 // ============================================================================

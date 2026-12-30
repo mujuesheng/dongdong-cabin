@@ -18,8 +18,13 @@ import {
   rect,
   shadeHex,
 } from './pixelRenderer';
-import { drawMysteryCastSprite, type MysteryCastSpriteId } from './mysteryCastSprites';
 import {
+  disposeMysteryCastSpriteCache,
+  drawMysteryCastSprite,
+  type MysteryCastSpriteId,
+} from './mysteryCastSprites';
+import {
+  disposeFoliageCache,
   drawCachedBotanicalHedge,
   drawCachedCypressTree,
   drawCachedFoliageCanopy,
@@ -224,6 +229,8 @@ export function disposeMidnightZooRendererCaches(): void {
     cachedZooMask.height = 0;
     cachedZooMask = null;
   }
+  disposeFoliageCache();
+  disposeMysteryCastSpriteCache();
 }
 
 // ============================================================================

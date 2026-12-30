@@ -24,7 +24,11 @@ import {
   renderHorrorSceneDetails,
   type HorrorSceneGrimeConfig,
 } from './horrorTheaterEngine';
-import { drawKoiActorBody, drawKoiActorOverlay } from './storyTheaterActors';
+import {
+  disposeStoryActorSpriteCache,
+  drawKoiActorBody,
+  drawKoiActorOverlay,
+} from './storyTheaterActors';
 import { drawStageAtmosphereLayer, getStageDepthProps } from './storyTheaterStageProps';
 import { drawGaokaoOrZhenjiaDeathGag } from './storyDeathGagsA';
 import { drawMoshiDeathGag } from './storyDeathGagsB';
@@ -4939,6 +4943,7 @@ export function disposeStoryTheaterRendererCaches(): void {
   }
   stageBackdropCache.clear();
   stageBackdropLruSeq = 0;
+  disposeStoryActorSpriteCache();
 }
 
 /**

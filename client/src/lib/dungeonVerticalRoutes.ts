@@ -71,6 +71,7 @@ const TOP_CATCH_DECK_Y = 122;
 const SHAFT_BOUNCE_SAFE_DIST = 112;
 
 function clamp(v: number, min: number, max: number): number {
+  if (!Number.isFinite(v)) return min;
   return v < min ? min : v > max ? max : v;
 }
 
@@ -102,8 +103,12 @@ export function pickArchitecturalShaftBounds(
   shaftW: number,
   wallW: number
 ): { minX: number; maxX: number } {
+  const safeRoomWidth = Number.isFinite(roomWidth) && roomWidth > 0 ? roomWidth : 1280;
+  const safeShaftW = Number.isFinite(shaftW) && shaftW > 0 ? shaftW : 120;
+  const safeWallW = Number.isFinite(wallW) && wallW >= 0 ? wallW : 28;
+
   if (roomKind === 'parkour') {
-    return { minX: 1760, maxX: 1760 + shaftW };
+    return { minX: 1760, maxX: 1760 + safeShaftW };
   }
 
   let anchorFrac = 0.5;
@@ -118,15 +123,15 @@ export function pickArchitecturalShaftBounds(
     anchorFrac = anchors[hashStr(roomId) % anchors.length];
   }
 
-  const minAllowed = wallW + 210;
-  const maxAllowed = roomWidth - wallW - 210 - shaftW;
-  const rawMinX = Math.round(roomWidth * anchorFrac - shaftW * 0.5);
+  const minAllowed = safeWallW + 210;
+  const maxAllowed = safeRoomWidth - safeWallW - 210 - safeShaftW;
+  const rawMinX = Math.round(safeRoomWidth * anchorFrac - safeShaftW * 0.5);
   const minX =
     maxAllowed > minAllowed
       ? clamp(rawMinX, minAllowed, maxAllowed)
-      : Math.round(roomWidth * 0.5 - shaftW * 0.5);
+      : Math.round(safeRoomWidth * 0.5 - safeShaftW * 0.5);
 
-  return { minX, maxX: minX + shaftW };
+  return { minX, maxX: minX + safeShaftW };
 }
 
 /**
@@ -139,13 +144,18 @@ export function createProtectedTopCatchDeck(
   roomWidth: number,
   wallW: number
 ): DungeonPlatform {
+  const safeRoomWidth = Number.isFinite(roomWidth) && roomWidth > 0 ? roomWidth : 1280;
+  const safeWallW = Number.isFinite(wallW) && wallW >= 0 ? wallW : 28;
+  const safeMinX = Number.isFinite(upShaft.minX) ? upShaft.minX : Math.round(safeRoomWidth * 0.5 - 60);
+  const safeMaxX =
+    Number.isFinite(upShaft.maxX) && upShaft.maxX > safeMinX ? upShaft.maxX : safeMinX + 120;
   const pad = 38;
-  const x0 = Math.max(wallW + 10, upShaft.minX - pad);
-  const x1 = Math.min(roomWidth - wallW - 10, upShaft.maxX + pad);
+  const x0 = Math.max(safeWallW + 10, safeMinX - pad);
+  const x1 = Math.min(safeRoomWidth - safeWallW - 10, safeMaxX + pad);
   return {
     x: Math.round(x0),
     y: TOP_CATCH_DECK_Y,
-    w: Math.max(upShaft.maxX - upShaft.minX + 48, Math.round(x1 - x0)),
+    w: Math.max(safeMaxX - safeMinX + 48, Math.round(x1 - x0)),
     h: 14,
     oneWay: true,
   };
@@ -239,7 +249,34 @@ function makeSafePlat(
  * Builds one of 8 handcrafted Hollow Knight × Dead Cells vertical ascent architectures
  * tailored to the room's `upShaft` X position and room height!
  */
-export function buildVerticalAscentArchitecture(input: VerticalRouteInput): VerticalRouteResult {
+export function buildVerticalAscentArchitecture(rawInput: VerticalRouteInput): VerticalRouteResult {
+  const safeWidth = Number.isFinite(rawInput.width) && rawInput.width > 0 ? rawInput.width : 1280;
+  const safeHeight = Number.isFinite(rawInput.height) && rawInput.height > 0 ? rawInput.height : 640;
+  const safeFloorY =
+    Number.isFinite(rawInput.floorY) && rawInput.floorY > TOP_CATCH_DECK_Y + 90
+      ? rawInput.floorY
+      : Math.max(TOP_CATCH_DECK_Y + 180, safeHeight - 60);
+  const safeWallW = Number.isFinite(rawInput.wallW) && rawInput.wallW >= 0 ? rawInput.wallW : 28;
+  const safeCeilH = Number.isFinite(rawInput.ceilH) && rawInput.ceilH >= 0 ? rawInput.ceilH : 26;
+  const safeShaftW = Number.isFinite(rawInput.shaftW) && rawInput.shaftW > 0 ? rawInput.shaftW : 120;
+  const safeUpMinX = Number.isFinite(rawInput.upShaft?.minX)
+    ? rawInput.upShaft.minX
+    : Math.round(safeWidth * 0.5 - safeShaftW * 0.5);
+  const safeUpMaxX =
+    Number.isFinite(rawInput.upShaft?.maxX) && rawInput.upShaft.maxX > safeUpMinX
+      ? rawInput.upShaft.maxX
+      : safeUpMinX + safeShaftW;
+  const input: VerticalRouteInput = {
+    ...rawInput,
+    width: safeWidth,
+    height: safeHeight,
+    floorY: safeFloorY,
+    wallW: safeWallW,
+    ceilH: safeCeilH,
+    shaftW: safeShaftW,
+    upShaft: { minX: safeUpMinX, maxX: safeUpMaxX },
+  };
+
   const { width, floorY, wallW, upShaft } = input;
   const catchDeck = createProtectedTopCatchDeck(upShaft, width, wallW);
   const routeName = pickVerticalRouteArchetype(input);
@@ -507,6 +544,13 @@ export function verifyAndPatchVerticalReachability(
   downShaft?: { minX: number; maxX: number }
 ): DungeonPlatform[] {
   if (!catchDeck) return platforms;
+  const safeRoomWidth = Number.isFinite(roomWidth) && roomWidth > 0 ? roomWidth : 1280;
+  const safeFloorY =
+    Number.isFinite(floorY) && floorY > TOP_CATCH_DECK_Y + 90 ? floorY : 580;
+  const safeWallW = Number.isFinite(wallW) && wallW >= 0 ? wallW : 28;
+  roomWidth = safeRoomWidth;
+  floorY = safeFloorY;
+  wallW = safeWallW;
 
   const MAX_JUMP_UP = 132; // Conservative double-jump height (actual ~154px)
   const MAX_BOUNCE_UP = 215;

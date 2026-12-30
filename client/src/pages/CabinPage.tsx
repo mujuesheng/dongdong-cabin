@@ -3278,7 +3278,7 @@ export function CabinPage() {
           role="status"
           aria-live="polite"
           data-gamepad-toast={gamepadToast.connected ? 'connected' : 'disconnected'}
-          className="pointer-events-none fixed bottom-[max(3.25rem,env(safe-area-inset-bottom))] left-1/2 z-[120] max-w-[calc(100vw-16px)] -translate-x-1/2 select-none"
+          className="pointer-events-none fixed bottom-[max(3.25rem,var(--safe-bottom))] max-md:bottom-[calc(7.25rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(3.5rem+var(--safe-bottom))] left-1/2 z-[120] max-w-[calc(100vw-16px)] -translate-x-1/2 select-none"
         >
           <div className="flex max-w-full items-center gap-2 border-2 border-[#2a170b] bg-[#3a2212] px-3.5 py-2 text-[#fef3c7] shadow-[0_3px_0_#1a0d05,inset_0_2px_0_#6b3f20]">
             <PixelUiIcon name="gamepad" size={16} />
@@ -3294,7 +3294,7 @@ export function CabinPage() {
             <span className="min-w-0 max-w-[120px] truncate text-xs font-bold text-[#fde68a] sm:max-w-[180px]">
               {formatGamepadToastLabel(gamepadToast.name)}
             </span>
-            <span className="border border-[#1a0d05] bg-[#5c351a] px-1.5 py-0.5 text-[10px] font-black text-[#fef3c7]">
+            <span className="shrink-0 whitespace-nowrap border border-[#1a0d05] bg-[#5c351a] px-1.5 py-0.5 text-[10px] font-black text-[#fef3c7]">
               {GAMEPAD_LAYOUT_BADGES[gamepadToast.layout]}
             </span>
           </div>

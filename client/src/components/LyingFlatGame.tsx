@@ -70,6 +70,8 @@ import {
   type DormMapId,
 } from '../lib/lyingFlatMap';
 import { clearStaticDormMapCache, drawLyingFlatWorld, screenToWorld } from '../lib/lyingFlatRenderer';
+import { clearCompositedBackdropCache } from '../lib/hdSceneBackdrop';
+import { disposePixelcoreLightingResources } from '../lib/pixelcoreLighting2D';
 import { resolvePlayerNb3SpriteId } from '../lib/nb3Customization';
 import {
   clearLyingFlatLightCanvas,
@@ -1440,12 +1442,15 @@ export function LyingFlatGame({
       }
       unsub();
       lyingFlatBgm.stop(0.18);
+      lyingFlatBgm.dispose();
       stopInstanceAmbient(0.3);
       setInstanceAmbientMuted(worldBgmEngine.getStatus().muted);
       pixelFxRef.current?.dispose();
       pixelFxRef.current = null;
       clearStaticDormMapCache();
       clearLyingFlatLightCanvas();
+      clearCompositedBackdropCache();
+      disposePixelcoreLightingResources();
     };
   }, []);
 
@@ -7417,6 +7422,7 @@ export function LyingFlatGame({
               <button
                 type="button"
                 data-active={touchControlsEnabled ? 'true' : undefined}
+                aria-pressed={touchControlsEnabled}
                 onClick={() => {
                   toggleTouchControls();
                   setTopMenuOpen(false);
@@ -9292,9 +9298,11 @@ export function LyingFlatGame({
               </div>
 
               {/* Modal Tabs */}
-              <div className="flex flex-wrap items-center gap-2 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-1.5">
+              <div role="tablist" className="flex flex-wrap items-center gap-2 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-1.5">
                 <button
                   type="button"
+                  role="tab"
+                  aria-selected={shopTab === 'perks'}
                   data-active={shopTab === 'perks' ? 'true' : undefined}
                   onClick={() => setShopTab('perks')}
                   className={`px-btn ${shopTab === 'perks' ? 'px-btn-accent' : ''}`}
@@ -9304,6 +9312,8 @@ export function LyingFlatGame({
                 </button>
                 <button
                   type="button"
+                  role="tab"
+                  aria-selected={shopTab === 'skins'}
                   data-active={shopTab === 'skins' ? 'true' : undefined}
                   onClick={() => setShopTab('skins')}
                   className={`px-btn ${shopTab === 'skins' ? 'px-btn-accent' : ''}`}
@@ -9579,9 +9589,11 @@ export function LyingFlatGame({
               </div>
 
               {/* Modal Tabs */}
-              <div className="flex flex-wrap items-center gap-1.5 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-1.5">
+              <div role="tablist" className="flex flex-wrap items-center gap-1.5 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-1.5">
                 <button
                   type="button"
+                  role="tab"
+                  aria-selected={codexTab === 'buildings'}
                   data-active={codexTab === 'buildings' ? 'true' : undefined}
                   onClick={() => setCodexTab('buildings')}
                   className={`px-btn ${codexTab === 'buildings' ? 'px-btn-accent' : ''}`}
@@ -9591,6 +9603,8 @@ export function LyingFlatGame({
                 </button>
                 <button
                   type="button"
+                  role="tab"
+                  aria-selected={codexTab === 'progression'}
                   data-active={codexTab === 'progression' ? 'true' : undefined}
                   onClick={() => setCodexTab('progression')}
                   className={`px-btn ${codexTab === 'progression' ? 'px-btn-accent' : ''}`}
@@ -9600,6 +9614,8 @@ export function LyingFlatGame({
                 </button>
                 <button
                   type="button"
+                  role="tab"
+                  aria-selected={codexTab === 'hunter'}
                   data-active={codexTab === 'hunter' ? 'true' : undefined}
                   onClick={() => setCodexTab('hunter')}
                   className={`px-btn ${codexTab === 'hunter' ? 'px-btn-accent' : ''}`}

@@ -1175,13 +1175,17 @@ export function GameSettingsModal({
                                   aria-pressed={active}
                                   title={opt.desc}
                                   onClick={() => handleSelectAmbience(opt.id)}
-                                  className={`inline-flex cursor-pointer items-center justify-center gap-1 whitespace-nowrap px-1 py-1 text-xs transition-colors sm:px-2.5 ${
+                                  className={`inline-flex min-w-0 cursor-pointer items-center justify-center gap-1 whitespace-nowrap px-1 py-1 text-[11px] min-[380px]:text-xs transition-colors sm:px-2.5 ${
                                     active
                                       ? 'bg-[#1e6b52] font-semibold text-[#faf6ee]'
                                       : 'font-medium text-[#2b241c] hover:bg-[#f1eadc] hover:text-[#1f1b16]'
                                   }`}
                                 >
-                                  <PixelUiIcon name={meta.icon} size={12} />
+                                  <PixelUiIcon
+                                    name={meta.icon}
+                                    size={12}
+                                    className="hidden min-[380px]:inline-block shrink-0"
+                                  />
                                   <span>{meta.shortLabel}</span>
                                 </button>
                               );

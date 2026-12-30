@@ -680,8 +680,12 @@ export interface InitialDormMapResult {
 }
 
 export function createDormitoryMap(mapId: DormMapId = 'classic_dorm'): InitialDormMapResult {
-  const isManor = mapId === 'twin_manor';
-  const isCampus = mapId === 'grand_campus';
+  const normalizedMapId: DormMapId =
+    mapId === 'twin_manor' || mapId === 'grand_campus' || mapId === 'classic_dorm'
+      ? mapId
+      : 'classic_dorm';
+  const isManor = normalizedMapId === 'twin_manor';
+  const isCampus = normalizedMapId === 'grand_campus';
   const blueprints = isManor
     ? TWIN_MANOR_BLUEPRINTS
     : isCampus
@@ -851,7 +855,7 @@ export function createDormitoryMap(mapId: DormMapId = 'classic_dorm'): InitialDo
   const aiSpawns = aiSpawnTiles.map((t) => tileToWorldCenter(t.tx, t.ty));
 
   return {
-    mapId,
+    mapId: normalizedMapId,
     grid,
     rooms,
     fountainCenter,
@@ -887,10 +891,11 @@ function isTileWalkable(
   if (tile === 'hallway' || tile === 'fountain' || tile === 'floor' || tile === 'bed') {
     return true;
   }
-  if (tile === 'door' && allowDoorAt !== undefined) {
+  if (tile === 'door' && allowDoorAt != null) {
     if (Array.isArray(allowDoorAt)) {
       for (let i = 0; i < allowDoorAt.length; i++) {
-        if (allowDoorAt[i].tx === tx && allowDoorAt[i].ty === ty) {
+        const d = allowDoorAt[i];
+        if (d != null && d.tx === tx && d.ty === ty) {
           return true;
         }
       }
@@ -916,6 +921,7 @@ export function findTilePath(
   allowDoorAt?: TileDoorAllowance
 ): Array<{ tx: number; ty: number }> {
   if (
+    !Array.isArray(grid) ||
     !Number.isInteger(startTx) ||
     !Number.isInteger(startTy) ||
     !Number.isInteger(goalTx) ||
@@ -924,7 +930,7 @@ export function findTilePath(
     return [];
   }
   const rows = grid.length;
-  if (rows === 0) return [];
+  if (rows === 0 || !Array.isArray(grid[0])) return [];
   const cols = grid[0].length;
   if (cols === 0) return [];
 
@@ -945,7 +951,11 @@ export function findTilePath(
     return [];
   }
 
-  if (!isTileWalkable(grid[goalTy][goalTx], goalTx, goalTy, allowDoorAt)) {
+  const goalRow = grid[goalTy];
+  if (!Array.isArray(goalRow) || goalTx >= goalRow.length) {
+    return [];
+  }
+  if (!isTileWalkable(goalRow[goalTx], goalTx, goalTy, allowDoorAt)) {
     return [];
   }
 
@@ -984,7 +994,9 @@ export function findTilePath(
       const nIdx = ny * cols + nx;
       if (visited[nIdx]) continue;
 
-      if (!isTileWalkable(grid[ny][nx], nx, ny, allowDoorAt)) continue;
+      const row = grid[ny];
+      if (!Array.isArray(row) || nx >= row.length) continue;
+      if (!isTileWalkable(row[nx], nx, ny, allowDoorAt)) continue;
 
       visited[nIdx] = 1;
       parent[nIdx] = cur;

@@ -1450,6 +1450,7 @@ export function CommandPaletteModal({
                 setQuery(e.target.value);
                 setSelectedIndex(0);
               }}
+              aria-label="搜索快捷传送"
               placeholder={
                 EDITION.hasStudyFeatures
                   ? '搜地点、游戏、刷题（支持拼音）'

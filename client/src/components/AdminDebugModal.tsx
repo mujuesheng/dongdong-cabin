@@ -624,6 +624,7 @@ export function AdminDebugModal({
             <button
               type="button"
               title="关闭 (ESC)"
+              aria-label="关闭管理员面板"
               onClick={handleClose}
               className="px-close"
             >
@@ -775,6 +776,7 @@ export function AdminDebugModal({
             <button
               type="button"
               title="关闭 (ESC)"
+              aria-label="关闭管理员面板"
               onClick={handleClose}
               className="px-close"
             >
@@ -786,7 +788,11 @@ export function AdminDebugModal({
         {/* Editorial Warm-Cream Paper Interior */}
         <div className="editorial-surface flex min-h-0 flex-1 flex-col overflow-hidden bg-[#F8F3E8] text-[#1F1B16]">
           {/* 4-Tab Underline Navigation Bar */}
-          <div className="flex shrink-0 flex-wrap items-center gap-4 border-b border-[#DFD6C5] bg-[#F1EADC] px-4 sm:px-5">
+          <div
+            role="tablist"
+            aria-label="管理员作弊台分类"
+            className="flex shrink-0 flex-wrap items-center gap-4 border-b border-[#DFD6C5] bg-[#F1EADC] px-4 sm:px-5"
+          >
             {(
               [
                 { id: 'stage', label: '地图与关卡', icon: MapIcon },
@@ -801,6 +807,8 @@ export function AdminDebugModal({
                 <button
                   key={tab.id}
                   type="button"
+                  role="tab"
+                  aria-selected={active}
                   data-active={active ? 'true' : undefined}
                   onClick={() => {
                     soundEngine.playClick();
@@ -1024,6 +1032,7 @@ export function AdminDebugModal({
                         onChange={(e) => setWeaponSearch(e.target.value)}
                         onKeyDown={stopInputKeyLeak}
                         onKeyUp={stopInputKeyLeak}
+                        aria-label="搜索武器"
                         placeholder="搜索中文名 / 英文名 / 效果关键词（如：长鞭、苍翠、苍穹、加特林...）"
                         className="w-full border border-[#C8BEA9] bg-[#F8F3E8] py-1.5 pr-8 pl-8 text-xs font-medium text-[#1F1B16] placeholder-[#8C7F6D] outline-none focus:border-[#1E6B52] focus:bg-[#FFFDF8]"
                       />
@@ -1367,6 +1376,7 @@ export function AdminDebugModal({
                         onChange={(e) => setCustomGoldInput(e.target.value)}
                         onKeyDown={stopInputKeyLeak}
                         onKeyUp={stopInputKeyLeak}
+                        aria-label="地牢局内金币增减数量"
                         className="w-32 select-text border border-[#C8BEA9] bg-[#F8F3E8] px-2.5 py-1.5 font-mono text-xs font-semibold text-[#1F1B16] outline-none focus:border-[#1E6B52] focus:bg-[#FFFDF8]"
                       />
                       <button
@@ -1421,6 +1431,7 @@ export function AdminDebugModal({
                         onChange={(e) => setTownCoinsInput(e.target.value)}
                         onKeyDown={stopInputKeyLeak}
                         onKeyUp={stopInputKeyLeak}
+                        aria-label="全站通用蜜罐币设定数量"
                         className="w-36 select-text border border-[#C8BEA9] bg-[#F8F3E8] px-2.5 py-1.5 font-mono text-xs font-semibold text-[#1F1B16] outline-none focus:border-[#1E6B52] focus:bg-[#FFFDF8]"
                       />
                       <button

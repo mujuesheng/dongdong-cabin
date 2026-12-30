@@ -12,7 +12,11 @@
 
 import type { CharacterConfig } from './character';
 import { drawWorldCharacter, hash2d, px, rect } from './pixelRenderer';
-import { drawMysteryCastSprite, type MysteryCastSpriteId } from './mysteryCastSprites';
+import {
+  disposeMysteryCastSpriteCache,
+  drawMysteryCastSprite,
+  type MysteryCastSpriteId,
+} from './mysteryCastSprites';
 import { drawHdInstanceBackdrop, preloadHdScenes, type HdSceneId } from './hdSceneBackdrop';
 import { isPixelcoreReducedMotion } from './pixelcoreLighting2D';
 import type { StoryEmoteId, StoryRenderActor } from './storyTheaterTypes';
@@ -128,6 +132,7 @@ export function disposeAmberMuseumRendererCaches(): void {
     canvas.height = 0;
   }
   cachedPenguinSprites.clear();
+  disposeMysteryCastSpriteCache();
 }
 
 // ============================================================================

@@ -734,6 +734,8 @@ export function PixelCabinExterior({
           type="button"
           onClick={handleToggleMusic}
           title={musicOn ? '暂停背景轻音乐' : '播放 8-bit 轻音乐'}
+          aria-label={musicOn ? '暂停背景轻音乐' : '播放 8-bit 轻音乐'}
+          aria-pressed={musicOn}
           className="stardew-btn flex h-8 w-8 items-center justify-center rounded-lg"
         >
           {musicOn ? <Music className="h-4 w-4 text-emerald-700" /> : <VolumeX className="h-4 w-4 opacity-70" />}
@@ -747,6 +749,7 @@ export function PixelCabinExterior({
               navigate('/admin');
             }}
             title="屋主管理后台"
+            aria-label="屋主管理后台"
             className="stardew-btn flex h-8 w-8 items-center justify-center rounded-lg"
           >
             <KeyRound className="h-4 w-4 text-amber-900" />
@@ -772,7 +775,16 @@ export function PixelCabinExterior({
               <div className="text-xs font-black text-[#8c4a18]">{dialogue.speaker}</div>
               <p className="mt-1 text-sm leading-relaxed font-bold">{dialogue.text}</p>
             </div>
-            <span className="anim-bob self-end text-xs font-black text-[#8c4a18]">▼ 点击关闭</span>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setDialogue(null);
+              }}
+              className="anim-bob appearance-none shrink-0 cursor-pointer self-end border-0 bg-transparent p-0 text-xs font-black text-[#8c4a18]"
+            >
+              ▼ 点击关闭
+            </button>
           </div>
         </div>
       )}

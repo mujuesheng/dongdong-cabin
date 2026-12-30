@@ -2057,6 +2057,17 @@ const cleanStoryBases = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
 const storyActorSpriteCache = new Map<string, HTMLCanvasElement>();
 let emptyStorySpriteSentinel: HTMLCanvasElement | null = null;
 
+/** Release all cached 72x96 story actor sprite canvases to reclaim VRAM on unmount. */
+export function disposeStoryActorSpriteCache(): void {
+  if (storyActorSpriteCache.size > 0) {
+    for (const canvas of storyActorSpriteCache.values()) {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
+    storyActorSpriteCache.clear();
+  }
+}
+
 function getEmptyStorySpriteSentinel(): HTMLCanvasElement {
   if (!emptyStorySpriteSentinel) {
     emptyStorySpriteSentinel = document.createElement('canvas');

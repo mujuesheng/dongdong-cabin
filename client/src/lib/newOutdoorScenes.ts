@@ -15,6 +15,7 @@ import { drawModularSpriteBottom } from './modularHdSprites';
 import { getLivingWorldSnapshot } from './livingNpcSchedule';
 import type { TownSeason } from './townSeason';
 import {
+  disposeFoliageCache,
   drawCachedFoliageCanopy,
   drawDistantNotchedTreeCrown,
   drawGnarledBranch,
@@ -66,6 +67,7 @@ export function disposeNewOutdoorSceneCaches(): void {
     canvas.height = 0;
   }
   staticLayerCache.clear();
+  disposeFoliageCache();
 }
 
 function drawCachedStaticLayer(

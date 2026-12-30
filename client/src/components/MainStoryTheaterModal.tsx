@@ -20,7 +20,7 @@ import {
   type StoryWorldAnchor,
 } from '../lib/mainStoryScript';
 import { soundEngine } from '../lib/sound';
-import { launchFireworkShow } from '../lib/townFireworks';
+import { disposeFireworkAudio, launchFireworkShow } from '../lib/townFireworks';
 import { saveEquippedTitleId } from '../lib/townPassport';
 import {
   StorySpeakerPortrait,
@@ -109,6 +109,15 @@ function isInteractiveControlTarget(target: EventTarget | null): boolean {
   );
 }
 
+function isOutdoorWorldMounted(): boolean {
+  if (typeof document === 'undefined') return false;
+  return Boolean(
+    document.querySelector(
+      '[data-outdoor-world-root], [data-outdoor-portal="true"], [data-outdoor-tag="true"], [data-outdoor-tags]',
+    ),
+  );
+}
+
 function exitActiveModalFullscreen(): boolean {
   const fsModals = Array.from(
     document.querySelectorAll<HTMLElement>('.px-modal[data-px-fullscreen="true"]'),
@@ -189,6 +198,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
 
   const backlog = useStoryBacklog(240);
   const completedRef = useRef(false);
+  const launchedFireworksRef = useRef(false);
   const loggedBeatKeysRef = useRef<Set<string>>(new Set());
 
   // Track a stable speaker-slot side so multi-character exchanges bounce naturally left/right in-world
@@ -205,9 +215,26 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
   );
 
   useEffect(() => {
+    return () => {
+      if (launchedFireworksRef.current) {
+        launchedFireworksRef.current = false;
+        if (!isOutdoorWorldMounted()) {
+          disposeFireworkAudio();
+        }
+      }
+    };
+  }, []);
+
+  useEffect(() => {
     if (!open) {
       setAutoPlay(false);
       lastCueKeyRef.current = '';
+      if (launchedFireworksRef.current) {
+        launchedFireworksRef.current = false;
+        if (!isOutdoorWorldMounted()) {
+          disposeFireworkAudio();
+        }
+      }
       return;
     }
     const firstIdx = findNextEligibleBeatIndex(0);
@@ -606,6 +633,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
       setCompletionResult(result);
       if (node.id === 'q06_6') {
         soundEngine.playSecretUnlock();
+        launchedFireworksRef.current = true;
         launchFireworkShow(14, true);
       } else if (result.unlockedRegion) {
         soundEngine.playSecretUnlock();
@@ -1467,6 +1495,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
                       type="button"
                       onClick={() => {
                         soundEngine.playEasterEggChime();
+                        launchedFireworksRef.current = true;
                         launchFireworkShow(12, true);
                       }}
                       className="px-btn !min-h-[28px] !px-3 text-xs font-black"

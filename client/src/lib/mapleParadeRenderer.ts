@@ -21,10 +21,12 @@ import {
   shadeHex,
 } from './pixelRenderer';
 import {
+  disposeMysteryCastSpriteCache,
   drawMysteryCastSprite,
   type MysteryCastSpriteId,
 } from './mysteryCastSprites';
 import {
+  disposeFoliageCache,
   drawCachedFoliageCanopy,
   drawCrispBambooLeafFan,
   drawGnarledBranch,
@@ -258,6 +260,8 @@ export function disposeMapleParadeRendererCaches(): void {
     cachedMapleMask = null;
   }
   releaseCachedSkyMap();
+  disposeFoliageCache();
+  disposeMysteryCastSpriteCache();
 }
 
 const BAYER4: readonly (readonly number[])[] = [

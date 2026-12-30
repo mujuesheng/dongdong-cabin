@@ -718,6 +718,7 @@ class LyingFlatBgmEngine {
   private lastVictoryMs = 0;
   private lastDefeatMs = 0;
   private studioPlayer = new StudioAudioPlayer();
+  private studioPlayerDisposed = false;
 
   constructor() {
     if (typeof window !== 'undefined') {
@@ -728,6 +729,26 @@ class LyingFlatBgmEngine {
     }
     this.studioPlayer.setVolume(this.volume);
     this.studioPlayer.setMuted(this.muted);
+  }
+
+  private ensureActiveResources(): void {
+    if (typeof window !== 'undefined') {
+      if (!this.sfxVolumeListenerCleanup) {
+        this.bindSfxVolumeListener();
+      }
+      if (!this.reloadAudioPrefsCleanup) {
+        this.bindReloadAudioPrefsSync();
+      }
+      if (!this.visibilityCleanup) {
+        this.bindVisibilityListener();
+      }
+    }
+    if (this.studioPlayerDisposed) {
+      this.studioPlayer = new StudioAudioPlayer();
+      this.studioPlayerDisposed = false;
+      this.studioPlayer.setVolume(this.volume);
+      this.studioPlayer.setMuted(this.isEffectivelyMuted());
+    }
   }
 
   private loadPersistence(): void {
@@ -1046,6 +1067,7 @@ class LyingFlatBgmEngine {
 
   private ensureAudio(): boolean {
     if (typeof window === 'undefined') return false;
+    this.ensureActiveResources();
     if (this.ctx && this.ctx.state === 'closed') {
       this.clearSfxReleaseTimers();
       this.activeSfxVoices = 0;
@@ -1273,6 +1295,7 @@ class LyingFlatBgmEngine {
 
   public unlock(): void {
     this.cancelSuspendTimer();
+    this.ensureActiveResources();
     this.studioPlayer.unlock();
     let sfxAudible = false;
     try {
@@ -1476,6 +1499,7 @@ class LyingFlatBgmEngine {
 
   public setMood(mood: LyingFlatBgmMood, crossfadeSec = 0.7): void {
     this.cancelSuspendTimer();
+    this.ensureActiveResources();
     try {
       soundEngine.stopBgm();
     } catch {
@@ -1524,10 +1548,10 @@ class LyingFlatBgmEngine {
     this.activeSfxVoices = 0;
     this.isRunning = false;
     this.desiredMood = null;
-    this.externalMuted = false;
     this.hiddenSuspendedCtx = false;
     this.clearGestureUnlock();
     this.studioPlayer.dispose();
+    this.studioPlayerDisposed = true;
 
     if (this.sfxVolumeListenerCleanup) {
       this.sfxVolumeListenerCleanup();

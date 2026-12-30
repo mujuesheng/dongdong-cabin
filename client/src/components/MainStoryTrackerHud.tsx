@@ -544,18 +544,17 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
                         <PixelUiIcon name="play" size={10} />
                         <span>重温大祭典</span>
                       </button>
-                      {onOpenPassport && (
+                      {(onOpenPassport || onOpenGuide) && (
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
-                            soundEngine.playClick();
-                            onOpenPassport();
+                            handleOpenPassportCard();
                           }}
                           className="inline-flex cursor-pointer items-center gap-1 text-[10px] font-black text-[#7c370f] underline decoration-[#b88246] underline-offset-2 transition hover:text-[#451a03]"
                         >
-                          <PixelUiIcon name="passport" size={11} />
-                          <span>剧情手账</span>
+                          <PixelUiIcon name={onOpenPassport ? 'passport' : 'guide'} size={11} />
+                          <span>{onOpenPassport ? '剧情手账' : '冒险指南'}</span>
                         </button>
                       )}
                     </div>
@@ -668,18 +667,26 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
                         </button>
                       )}
 
-                      {onOpenPassport && (
+                      {(onOpenPassport || onOpenGuide) && (
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
-                            soundEngine.playClick();
-                            onOpenPassport();
+                            handleOpenPassportCard();
                           }}
-                          title={`查看 ${totalCount} 幕主线手账与人物志`}
+                          aria-label={
+                            onOpenPassport
+                              ? `查看 ${totalCount} 幕主线手账与人物志`
+                              : '查看冒险指南与主线说明'
+                          }
+                          title={
+                            onOpenPassport
+                              ? `查看 ${totalCount} 幕主线手账与人物志`
+                              : '查看冒险指南与主线说明'
+                          }
                           className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-0.5 border border-[#7c370f] bg-[#f4e3bd] px-1.5 py-0.5 text-[10px] font-black text-[#5c3016] transition hover:bg-[#fde68a] [@media(pointer:coarse)]:min-h-[30px] [@media(pointer:coarse)]:min-w-[30px]"
                         >
-                          <PixelUiIcon name="passport" size={10} />
+                          <PixelUiIcon name={onOpenPassport ? 'passport' : 'guide'} size={10} />
                         </button>
                       )}
                     </div>

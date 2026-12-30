@@ -501,6 +501,7 @@ export function FarmSeedBar({
             soundEngine.playClick();
             onToggleAutoFarm();
           }}
+          aria-pressed={autoOn}
           data-active={autoOn}
           title={
             autoOn
@@ -725,6 +726,7 @@ export function FarmSeedBar({
                   onMouseLeave={() => setHoveredSeedId((prev) => (prev === crop.id ? null : prev))}
                   onFocus={() => setHoveredSeedId(crop.id)}
                   onBlur={() => setHoveredSeedId((prev) => (prev === crop.id ? null : prev))}
+                  aria-pressed={isSelected}
                   data-active={isSelected}
                   title={
                     metrics

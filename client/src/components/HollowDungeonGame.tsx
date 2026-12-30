@@ -67,7 +67,11 @@ import {
   type TouchDirectionState,
 } from './DungeonTouchControls';
 import { subscribeGamepadFrame } from '../lib/gamepadEngine';
-import { isPixelcoreReducedMotion } from '../lib/pixelcoreLighting2D';
+import {
+  disposePixelcoreLightingResources,
+  isPixelcoreReducedMotion,
+} from '../lib/pixelcoreLighting2D';
+import { clearCompositedBackdropCache } from '../lib/hdSceneBackdrop';
 import { useVisibilityPause } from '../lib/useVisibilityPause';
 const KeybindSettingsModal = lazy(() =>
   import('./KeybindSettingsModal').then((m) => ({ default: m.KeybindSettingsModal })),
@@ -1292,6 +1296,7 @@ function getCachedExitBeamGrad(
   }
   let grad = map.get(key);
   if (!grad) {
+    if (map.size >= 32) map.clear();
     grad = ctx.createLinearGradient(0, y0, 0, y1);
     grad.addColorStop(0, stop0);
     grad.addColorStop(1, stop1);
@@ -2474,7 +2479,10 @@ export function HollowDungeonGame({
       window.removeEventListener('keydown', unlockOnce);
       window.removeEventListener('beforeunload', handleBeforeUnload);
       dungeonBgmEngine.stop(0.18);
+      weaponSfx.dispose();
       clearBiomeBackdropCache();
+      clearCompositedBackdropCache();
+      disposePixelcoreLightingResources();
       disposeModularSpriteScratch();
       pixelFxRef.current.dispose();
       if (bossFriendlyVfxCanvasRef.current) {
@@ -20547,17 +20555,18 @@ export function HollowDungeonGame({
                   </span>
                 )}
                 {ownedRelics.length > 0 && (
-                  <span
+                  <button
+                    type="button"
                     title={`已持有 ${ownedRelics.length} 枚遗物羁绊：${ownedRelics.map((id) => getRelicDef(id).name).join('、')}`}
                     onClick={() => {
                       soundEngine.playClick();
                       setShowCodex(true);
                     }}
-                    className="inline-flex cursor-pointer items-center gap-1 rounded-[2px] border border-amber-400/70 bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-[11px] font-black text-amber-200 hover:border-amber-300 [@media(max-height:480px)]:py-0 [@media(max-height:480px)]:text-[10px]"
+                    className="appearance-none inline-flex cursor-pointer items-center gap-1 rounded-[2px] border border-amber-400/70 bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-[11px] font-black text-amber-200 hover:border-amber-300 [@media(max-height:480px)]:py-0 [@media(max-height:480px)]:text-[10px]"
                   >
                     <PixelUiIcon name="treasure" size={12} />
                     <span>遗物 ×{ownedRelics.length}</span>
-                  </span>
+                  </button>
                 )}
                 {ownedRelics.length > 0 &&
                   computeActiveRelicSynergies(ownedRelics).map((syn) => {
@@ -20571,7 +20580,8 @@ export function HollowDungeonGame({
                         ? `流派共鸣激活 · ${syn.meta.name} (${syn.count}/4 · 2件生效)：${syn.meta.tier2Desc}｜满4件：${syn.meta.tier4Desc}`
                         : `流派共鸣蓄势 · ${syn.meta.name} (${syn.count}/4)：再集 1 枚同流派遗物激活 2 件共鸣（${syn.meta.tier2Desc}）`;
                     return (
-                      <span
+                      <button
+                        type="button"
                         key={syn.id}
                         title={chipTitle}
                         onClick={() => {
@@ -20592,7 +20602,7 @@ export function HollowDungeonGame({
                                 borderColor: `${syn.meta.hex}55`,
                               }
                         }
-                        className={`inline-flex cursor-pointer items-center gap-0.5 rounded-[2px] border px-1.5 py-0.5 text-[10px] font-black transition-all [@media(max-height:480px)]:py-0 ${
+                        className={`appearance-none inline-flex cursor-pointer items-center gap-0.5 rounded-[2px] border px-1.5 py-0.5 text-[10px] font-black transition-all [@media(max-height:480px)]:py-0 ${
                           isActive
                             ? 'hover:brightness-110'
                             : 'bg-[#141022]/85 text-slate-300/80 opacity-85 hover:opacity-100'
@@ -20606,7 +20616,7 @@ export function HollowDungeonGame({
                         {isActive && (
                           <span className="text-[10px] leading-none text-yellow-300">★</span>
                         )}
-                      </span>
+                      </button>
                     );
                   })}
               </div>
@@ -21141,6 +21151,7 @@ export function HollowDungeonGame({
                   <button
                     type="button"
                     data-active={touchControlsEnabled ? 'true' : undefined}
+                    aria-pressed={touchControlsEnabled}
                     onClick={() => {
                       toggleTouchControls();
                       setMenuOpen(false);
@@ -21371,6 +21382,7 @@ export function HollowDungeonGame({
                   <button
                     type="button"
                     data-active={reduceFlash ? 'true' : undefined}
+                    aria-pressed={reduceFlash}
                     onClick={() => {
                       soundEngine.playClick();
                       setReduceFlash((v) => !v);
@@ -21396,6 +21408,7 @@ export function HollowDungeonGame({
                   <button
                     type="button"
                     data-active={crtLevel !== 'off' ? 'true' : undefined}
+                    aria-pressed={crtLevel !== 'off'}
                     onClick={() => {
                       soundEngine.playClick();
                       cycleDungeonCrtLevel();
@@ -21975,6 +21988,7 @@ export function HollowDungeonGame({
           <div
             role="dialog"
             aria-modal="true"
+            aria-label={stripUiEmojis(popup.title)}
             data-gamepad-owned="true"
             data-dungeon-internal-dialog="true"
             className="px-modal my-auto max-h-[calc(100%-16px)] w-full max-w-md cursor-pointer overflow-y-auto text-center"
@@ -21991,7 +22005,16 @@ export function HollowDungeonGame({
               </div>
               <p className="mt-2.5 text-xs leading-relaxed text-[var(--px-fg)]/90">{stripUiEmojis(popup.desc)}</p>
               <div className="mt-4">
-                <span className="px-btn px-btn-accent">{stripUiEmojis(popup.actionLabel ?? '点击继续探险 ▼')}</span>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    dismissPopup();
+                  }}
+                  className="px-btn px-btn-accent"
+                >
+                  {stripUiEmojis(popup.actionLabel ?? '点击继续探险 ▼')}
+                </button>
               </div>
             </div>
           </div>
@@ -22413,6 +22436,7 @@ export function HollowDungeonGame({
                   <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[var(--px-muted)]" />
                   <input
                     type="text"
+                    aria-label="搜索武器"
                     value={pickerSearch}
                     onChange={(e) => setPickerSearch(e.target.value)}
                     placeholder="搜索武器中文名、英文名或特性描述..."
@@ -22458,6 +22482,7 @@ export function HollowDungeonGame({
                       key={cf.id}
                       type="button"
                       data-active={pickerClass === cf.id ? 'true' : undefined}
+                      aria-pressed={pickerClass === cf.id}
                       onClick={() => {
                         soundEngine.playClick();
                         setPickerClass(cf.id);
@@ -22485,6 +22510,7 @@ export function HollowDungeonGame({
                       key={rf.id}
                       type="button"
                       data-active={pickerRarity === rf.id ? 'true' : undefined}
+                      aria-pressed={pickerRarity === rf.id}
                       onClick={() => {
                         soundEngine.playClick();
                         setPickerRarity(rf.id);

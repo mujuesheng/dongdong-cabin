@@ -17,7 +17,10 @@ import {
   resolveCanonicalTrainVisuals,
 } from './hdSceneLiveMotion';
 import { drawModularSpriteBottom } from './modularHdSprites';
-import { drawSteppedPixelWaterSurface } from './steppedPixelWater';
+import {
+  disposeSteppedWaterCache,
+  drawSteppedPixelWaterSurface,
+} from './steppedPixelWater';
 import type { TownSeason } from './townSeason';
 import type { RarityTier } from './townEconomy';
 import { getPetBondBonus } from './petBonding';
@@ -54,6 +57,7 @@ function applySeasideLighting(
 }
 import { drawGraniteBoulder } from './newOutdoorScenes';
 import {
+  disposeFoliageCache,
   drawCachedFoliageCanopy,
   drawGnarledBranch,
   type FoliagePalette,
@@ -5387,6 +5391,8 @@ export function drawSeasideAmberSubwayEntrance(
 }
 
 export function disposeSeasideSceneCaches(): void {
+  disposeFoliageCache();
+  disposeSteppedWaterCache();
   if (cachedSurfboardSprite) {
     cachedSurfboardSprite.width = 0;
     cachedSurfboardSprite.height = 0;

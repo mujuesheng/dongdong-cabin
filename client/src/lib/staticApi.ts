@@ -140,6 +140,7 @@ const STATIC_READONLY_MSG =
   '当前为 GitHub Pages 纯静态托管版：添加或修改笔记请直接编辑仓库内 content/notes/*.md 并推送至 GitHub，或启动本地 Express 后台管理。';
 
 let cachedIndexPromise: Promise<StaticIndexPayload> | null = null;
+const MAX_CACHED_NOTE_DETAILS = 24;
 const cachedNoteDetails = new Map<number, NoteDetail>();
 const inFlightNoteRequests = new Map<number, Promise<NoteDetail>>();
 
@@ -558,7 +559,10 @@ export const staticApi = {
     const numId = parsePositiveNoteId(id);
 
     let detail = cachedNoteDetails.get(numId);
-    if (!detail) {
+    if (detail) {
+      cachedNoteDetails.delete(numId);
+      cachedNoteDetails.set(numId, detail);
+    } else {
       let req = inFlightNoteRequests.get(numId);
       if (!req) {
         req = (async (): Promise<NoteDetail> => {
@@ -595,6 +599,14 @@ export const staticApi = {
               download_url: resolveStaticAssetUrl(a.download_url),
             })),
           };
+          if (cachedNoteDetails.has(numId)) {
+            cachedNoteDetails.delete(numId);
+          } else if (cachedNoteDetails.size >= MAX_CACHED_NOTE_DETAILS) {
+            const oldestKey = cachedNoteDetails.keys().next().value;
+            if (oldestKey !== undefined) {
+              cachedNoteDetails.delete(oldestKey);
+            }
+          }
           cachedNoteDetails.set(numId, normalized);
           return normalized;
         })().finally(() => {

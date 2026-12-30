@@ -467,6 +467,16 @@ export class StudioAudioPlayer {
     } catch {
       // Ignore media state errors
     }
+    try {
+      if (typeof deck.audio.removeAttribute === 'function') {
+        deck.audio.removeAttribute('src');
+      }
+      if (typeof deck.audio.load === 'function') {
+        deck.audio.load();
+      }
+    } catch {
+      // Ignore media element release errors
+    }
     deck.trackId = null;
     deck.url = '';
     deck.fallbackUrl = undefined;

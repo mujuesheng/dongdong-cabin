@@ -763,12 +763,13 @@ function preloadMapBgImages(): void {
     if (PRELOADED_MAP_IMAGES.has(src)) continue;
     const img = new Image();
     img.decoding = 'sync';
+    img.onerror = () => {
+      PRELOADED_MAP_IMAGES.delete(src);
+    };
     img.src = src;
     PRELOADED_MAP_IMAGES.set(src, img);
   }
 }
-
-preloadMapBgImages();
 
 function resolveInitialMapView(currentZone: WorldZone): {
   level: MapLevel;

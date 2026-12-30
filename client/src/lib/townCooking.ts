@@ -161,7 +161,7 @@ export interface StartCookingResult {
 
 export interface CookOutcomeResult {
   readonly ok: boolean;
-  readonly reason?: 'unknown_recipe' | 'save_failed';
+  readonly reason?: 'unknown_recipe' | 'invalid_grade' | 'save_failed';
   readonly recipe?: CookingRecipeDef;
   readonly grade: CookGrade;
   readonly action: CookAction;
@@ -542,15 +542,28 @@ function getCookingLocalDateStr(): string {
   ).padStart(2, '0')}`;
 }
 
+function isValidCalendarDateKey(raw: unknown): raw is string {
+  if (typeof raw !== 'string') return false;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+  if (!m) return false;
+  const y = Number(m[1]);
+  const mo = Number(m[2]);
+  const d = Number(m[3]);
+  const maxYear = new Date().getFullYear() + 1;
+  if (y < 2000 || y > maxYear || mo < 1 || mo > 12 || d < 1 || d > 31) return false;
+  const dt = new Date(y, mo - 1, d);
+  return dt.getFullYear() === y && dt.getMonth() === mo - 1 && dt.getDate() === d;
+}
+
 function sanitizeDateStr(value: unknown): string | undefined {
-  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+  if (isValidCalendarDateKey(value)) {
     return value;
   }
   return undefined;
 }
 
 function isActiveOrFutureCookingDate(stored: string | undefined, today: string): boolean {
-  return Boolean(stored && /^\d{4}-\d{2}-\d{2}$/.test(stored) && stored >= today);
+  return Boolean(isValidCalendarDateKey(stored) && stored >= today);
 }
 
 export function getTodayCookSellStatus(state?: CookingState): DailyCookSellStatus {
@@ -800,8 +813,13 @@ export function restoreCookedPantryDish(
 
   let loopSaved = true;
   let cookSaved = true;
+  let prevLoopState: GameplayLoopState | null = null;
   if (restoreLoop) {
     const loopState = loadGameplayLoopState();
+    prevLoopState = {
+      ...loopState,
+      dishPantry: { ...loopState.dishPantry },
+    };
     const prevLoopCount = Object.prototype.hasOwnProperty.call(loopState.dishPantry, safeId)
       ? toSafeNonNegInt(loopState.dishPantry[safeId], 0)
       : 0;
@@ -814,6 +832,9 @@ export function restoreCookedPantryDish(
       },
     };
     loopSaved = saveGameplayLoopState(nextLoopState);
+    if (restoreCooked && !loopSaved) {
+      return false;
+    }
   }
   if (restoreCooked) {
     const current = loadCookingState();
@@ -830,6 +851,9 @@ export function restoreCookedPantryDish(
       },
     });
     cookSaved = saveCookingState(nextCookState);
+    if (restoreLoop && loopSaved && !cookSaved && prevLoopState) {
+      saveGameplayLoopState(prevLoopState);
+    }
   }
   return loopSaved && cookSaved;
 }
@@ -999,11 +1023,19 @@ export function getChefTitle(totalCooked: number): ChefTitleInfo {
   return matched;
 }
 
+function isValidCookGrade(grade: unknown): grade is CookGrade {
+  return (
+    typeof grade === 'string' &&
+    Object.prototype.hasOwnProperty.call(COOK_GRADE_META, grade)
+  );
+}
+
 export function computeDishRewards(
   recipe: CookingRecipeDef,
   grade: CookGrade
 ): DishRewardPreview {
-  const meta = COOK_GRADE_META[grade];
+  const safeGrade: CookGrade = isValidCookGrade(grade) ? grade : 'ok';
+  const meta = COOK_GRADE_META[safeGrade];
   const cookingSellMult = getActiveFriendPerks().cookingSellMult;
   const sellCoins = Math.round(
     recipe.baseSellCoins * meta.sellMultiplier * cookingSellMult
@@ -1012,7 +1044,7 @@ export function computeDishRewards(
   const petXp = Math.round(recipe.petXp * meta.petXpMultiplier);
   const rawTip =
     Math.max(2, Math.round(recipe.ingredientCost * 0.25)) +
-    (grade === 'perfect' ? 2 : grade === 'good' ? 1 : 0);
+    (safeGrade === 'perfect' ? 2 : safeGrade === 'good' ? 1 : 0);
   const tastingTipCoins = Math.min(Math.max(1, recipe.ingredientCost - 2), rawTip);
   const chefXp = RARITY_CHEF_XP_BASE[recipe.rarity] + meta.chefXpBonus;
 
@@ -1163,13 +1195,14 @@ export function recordCookOutcome(
 ): CookOutcomeResult {
   const recipe = getCookingRecipeById(recipeId);
 
-  if (!recipe) {
+  if (!recipe || !isValidCookGrade(grade)) {
     const currentState = loadCookingState();
     const prevChefTitle = getChefTitle(currentState.totalCooked);
     const prevSellStatus = getTodayCookSellStatus(currentState);
     return {
       ok: false,
-      reason: 'unknown_recipe',
+      reason: !recipe ? 'unknown_recipe' : 'invalid_grade',
+      ...(recipe ? { recipe } : {}),
       grade,
       action,
       state: currentState,
@@ -1255,7 +1288,8 @@ export function recordCookOutcome(
     const sellCapped = prevSellStatus.usedToday >= DAILY_COOK_SELL_PROFIT_LIMIT;
     const nextUsedToday = prevSellStatus.usedToday + 1;
     const nextSellDate =
-      currentState.dailySellDate && currentState.dailySellDate > today
+      isValidCalendarDateKey(currentState.dailySellDate) &&
+      currentState.dailySellDate > today
         ? currentState.dailySellDate
         : today;
     const nextState = sanitizeCookingState({

@@ -4319,6 +4319,9 @@ function getCachedRoguelikeGrad(
   }
   let grad = map.get(key);
   if (!grad) {
+    if (map.size >= 32) {
+      map.clear();
+    }
     grad = create();
     map.set(key, grad);
   }

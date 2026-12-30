@@ -173,9 +173,30 @@ export function stepCompanionPetFollow(
 
   // 4. Maintain throttled A* waypoint queue when pathfinding is enabled
   if (usePathfinding) {
+    let hadInvalidWaypoint = false;
+    if (mem.path.length > 0) {
+      const cleanPath: WalkPoint[] = [];
+      for (let i = 0; i < mem.path.length; i++) {
+        const wp = mem.path[i];
+        if (wp && Number.isFinite(wp.x) && Number.isFinite(wp.y)) {
+          cleanPath.push(wp);
+        } else {
+          hadInvalidWaypoint = true;
+        }
+      }
+      if (hadInvalidWaypoint) {
+        mem.path = cleanPath;
+      }
+    }
+
     if (mem.path.length > 0) {
       const tail = mem.path[mem.path.length - 1]!;
-      if (Math.hypot(tail.x - goal.x, tail.y - goal.y) > 26 && nowMs >= mem.repathAtMs) {
+      const tailInvalid = !Number.isFinite(tail.x) || !Number.isFinite(tail.y);
+      if (
+        tailInvalid ||
+        hadInvalidWaypoint ||
+        (Math.hypot(tail.x - goal.x, tail.y - goal.y) > 26 && nowMs >= mem.repathAtMs)
+      ) {
         mem.path = hasLineOfSight(pet.x, pet.y, goal.x, goal.y, colMap, 4)
           ? []
           : computeWalkPath(pet.x, pet.y, goal.x, goal.y, colMap, gridStep);
@@ -183,15 +204,24 @@ export function stepCompanionPetFollow(
       }
     } else if (
       goalDist > 12 &&
-      nowMs >= mem.repathAtMs &&
+      (hadInvalidWaypoint || nowMs >= mem.repathAtMs) &&
       !hasLineOfSight(pet.x, pet.y, goal.x, goal.y, colMap, 4)
     ) {
       mem.path = computeWalkPath(pet.x, pet.y, goal.x, goal.y, colMap, gridStep);
       mem.repathAtMs = nowMs + 260;
     }
 
-    while (mem.path.length > 0 && Math.hypot(mem.path[0]!.x - pet.x, mem.path[0]!.y - pet.y) < 5) {
-      mem.path.shift();
+    while (mem.path.length > 0) {
+      const head = mem.path[0];
+      if (!head || !Number.isFinite(head.x) || !Number.isFinite(head.y)) {
+        mem.path.shift();
+        continue;
+      }
+      if (Math.hypot(head.x - pet.x, head.y - pet.y) < 5) {
+        mem.path.shift();
+      } else {
+        break;
+      }
     }
   } else {
     mem.path.length = 0;
@@ -202,7 +232,7 @@ export function stepCompanionPetFollow(
   const dy = activeTarget.y - pet.y;
   const dist = Math.hypot(dx, dy);
 
-  if (dist <= 0.5) {
+  if (!Number.isFinite(dist) || dist <= 0.5) {
     if (!leader.moving && goalDist <= stopThreshold) {
       mem.following = false;
       mem.curSpeed = 0;
@@ -230,7 +260,9 @@ export function stepCompanionPetFollow(
     goalDist > 12 &&
     nowMs >= mem.repathAtMs
   ) {
-    mem.path = computeWalkPath(pet.x, pet.y, goal.x, goal.y, colMap, gridStep);
+    mem.path = computeWalkPath(pet.x, pet.y, goal.x, goal.y, colMap, gridStep).filter(
+      (wp) => wp && Number.isFinite(wp.x) && Number.isFinite(wp.y)
+    );
     mem.repathAtMs = nowMs + 260;
     if (mem.path.length > 0) {
       const wdx = mem.path[0]!.x - pet.x;

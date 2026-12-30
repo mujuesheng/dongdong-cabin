@@ -17,7 +17,10 @@ import {
   resolveCanonicalTrainVisuals,
 } from './hdSceneLiveMotion';
 import { drawModularSpriteBottom } from './modularHdSprites';
-import { drawSteppedPixelWaterSurface } from './steppedPixelWater';
+import {
+  disposeSteppedWaterCache,
+  drawSteppedPixelWaterSurface,
+} from './steppedPixelWater';
 import { loadGameSettings } from './gameSettings';
 import type { ZoneCollisionMap } from './collision';
 import { hash2d, hexToRgb, px, rect, shadeHex } from './pixelRenderer';
@@ -47,7 +50,10 @@ function applyAuroraLighting(
   applyPixelcoreSceneLighting(ctx, AURORA_W, AURORA_H, 0, calmPreset);
 }
 import { drawGraniteBoulder } from './newOutdoorScenes';
-import { drawCachedStylizedConifer } from './pixelFoliageEngine';
+import {
+  disposeFoliageCache,
+  drawCachedStylizedConifer,
+} from './pixelFoliageEngine';
 import { EDITION } from './editionConfig';
 
 export const AURORA_W = 640;
@@ -4760,6 +4766,8 @@ export function renderAuroraTownScene(
 
 export function disposeAuroraTownSceneCaches(): void {
   releaseFallbackBackdropCaches();
+  disposeFoliageCache();
+  disposeSteppedWaterCache();
   if (auroraNpcSpriteCache.size > 0) {
     for (const canvas of auroraNpcSpriteCache.values()) {
       canvas.width = 0;

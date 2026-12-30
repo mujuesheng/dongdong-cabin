@@ -2680,6 +2680,7 @@ export function FurryGaokaoAcademyModal({
                           <div className="flex flex-wrap items-center gap-4 pt-0.5 text-xs">
                             <button
                               type="button"
+                              aria-expanded={battleShowHint}
                               onClick={() => {
                                 soundEngine.playClick();
                                 setBattleShowHint((v) => !v);
@@ -2707,6 +2708,7 @@ export function FurryGaokaoAcademyModal({
                             {viewMode === 'quiz' && currentCheatCard && (
                               <button
                                 type="button"
+                                aria-expanded={quizCheatCardOpen}
                                 onClick={() => {
                                   soundEngine.playClick();
                                   setQuizCheatCardOpen((v) => !v);
@@ -3188,6 +3190,7 @@ export function FurryGaokaoAcademyModal({
                       <div className="flex items-center gap-4">
                         <button
                           type="button"
+                          aria-expanded={blitzShowHint}
                           onClick={() => {
                             soundEngine.playClick();
                             setBlitzShowHint((v) => !v);
@@ -3372,6 +3375,7 @@ export function FurryGaokaoAcademyModal({
                       </span>
                       <button
                         type="button"
+                        aria-expanded={wrongBattleHint}
                         onClick={() => {
                           soundEngine.playClick();
                           setWrongBattleHint((v) => !v);

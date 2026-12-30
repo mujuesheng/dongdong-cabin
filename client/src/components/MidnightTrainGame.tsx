@@ -74,12 +74,15 @@ import {
 } from '../lib/cinematicCamera';
 import {
   createOtherworldState,
+  disposeOtherworldAudio,
   renderOtherworldOverlay,
   resetOtherworldState,
   stepOtherworldState,
   triggerOtherworldShift,
   type OtherworldState,
 } from '../lib/otherworldShiftEngine';
+import { disposePixelcoreLightingResources } from '../lib/pixelcoreLighting2D';
+import { disposeMysteryCastSpriteCache } from '../lib/mysteryCastSprites';
 import {
   HORROR_DEATH_DEFS,
   horrorAudio,
@@ -684,7 +687,8 @@ export function MidnightTrainGame({
       window.removeEventListener('furrytown:save-slot-changed', onSlotChanged);
       unsubBgm();
       clearTimers();
-      horrorAudio.stopAll();
+      horrorAudio.dispose();
+      disposeOtherworldAudio();
       bgmPlayerRef.current?.dispose(0.15);
       bgmPlayerRef.current = null;
       stopInstanceAmbient(0.3);
@@ -692,7 +696,14 @@ export function MidnightTrainGame({
     };
   }, [clearTimers]);
 
-  useEffect(() => () => disposeAnomalyTrainRendererCaches(), []);
+  useEffect(
+    () => () => {
+      disposeAnomalyTrainRendererCaches();
+      disposePixelcoreLightingResources();
+      disposeMysteryCastSpriteCache();
+    },
+    []
+  );
 
   useEffect(() => {
     const player = bgmPlayerRef.current;
@@ -4031,12 +4042,12 @@ export function MidnightTrainGame({
       </div>
 
       {/* MAIN 16:9 KOI-DENSITY TRAIN STAGE CONTAINER */}
-      <main className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#050811] px-2 py-1.5 max-md:p-0 [@media(max-height:540px)]:p-0 max-md:portrait:flex-col max-md:portrait:justify-start max-md:portrait:gap-2.5 max-md:portrait:px-2 max-md:portrait:pt-[calc(max(0.5rem,var(--safe-top))+2.5rem)] max-md:portrait:pb-[calc(max(0.75rem,var(--safe-bottom))+0.5rem)]">
+      <main className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#050811] px-2 py-1.5 max-md:p-0 [@media(max-height:540px)_and_(orientation:landscape)]:p-0 max-md:portrait:flex-col max-md:portrait:justify-start max-md:portrait:gap-2.5 max-md:portrait:px-2 max-md:portrait:pt-[calc(max(0.5rem,var(--safe-top))+2.5rem)] max-md:portrait:pb-[calc(max(0.75rem,var(--safe-bottom))+0.5rem)]">
         <div
           className="relative flex h-full w-full items-center justify-center [container-type:size] max-md:portrait:[container-type:normal] max-md:portrait:h-auto max-md:portrait:shrink-0"
         >
           <div
-            className="relative aspect-video h-[min(100cqh,calc(100cqw*9/16))] max-h-full w-[min(100cqw,calc(100cqh*16/9))] max-w-full overflow-hidden border-2 border-amber-500/45 bg-[#070b14] shadow-[0_0_40px_rgba(0,0,0,0.75)] [container-type:size] max-md:border-0 [@media(max-height:540px)]:border-0 max-md:portrait:[container-type:inline-size] max-md:portrait:h-auto max-md:portrait:w-full max-md:portrait:border-2"
+            className="relative aspect-video h-[min(100cqh,calc(100cqw*9/16))] max-h-full w-[min(100cqw,calc(100cqh*16/9))] max-w-full overflow-hidden border-2 border-amber-500/45 bg-[#070b14] shadow-[0_0_40px_rgba(0,0,0,0.75)] [container-type:size] max-md:border-0 [@media(max-height:540px)_and_(orientation:landscape)]:border-0 max-md:portrait:[container-type:inline-size] max-md:portrait:h-auto max-md:portrait:w-full max-md:portrait:border-2"
           >
             <canvas
               ref={canvasRef}
@@ -4059,7 +4070,7 @@ export function MidnightTrainGame({
                 className={`pointer-events-none absolute left-1/2 z-30 inline-flex max-w-[90cqw] -translate-x-1/2 items-center justify-center gap-1.5 border-2 px-3 py-1 text-center text-[11px] font-black shadow-[3px_3px_0_0_rgba(6,5,12,0.8)] transition-all duration-150 ${
                   stageMode === 'cutscene' && currentBeat && bubbleMode && (isNarratorBeat || !bubbleAnchor)
                     ? 'bottom-3 max-md:portrait:bottom-auto max-md:portrait:top-2'
-                    : 'top-2 max-md:top-9 [@media(max-height:540px)]:top-9 max-md:portrait:top-2'
+                    : 'top-2 max-md:top-9 [@media(max-height:540px)_and_(orientation:landscape)]:top-9 max-md:portrait:top-2'
                 } ${
                   toast.tone === 'good'
                     ? 'border-emerald-400/70 bg-emerald-950/90 text-emerald-100'

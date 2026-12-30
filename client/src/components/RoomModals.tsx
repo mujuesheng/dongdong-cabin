@@ -415,15 +415,15 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
           onClick={(e) => e.stopPropagation()}
         >
           {/* Header */}
-          <div className="px-modal-head flex-nowrap [@media(min-height:481px)_and_(max-height:660px)]:!py-1.5 [@media(max-height:480px)]:!py-1">
-            <div className="flex min-w-0 flex-1 items-center gap-2.5">
+          <div className="px-modal-head flex-nowrap !px-2.5 sm:!px-4 [@media(min-height:481px)_and_(max-height:660px)]:!py-1.5 [@media(max-height:480px)]:!py-1">
+            <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2.5">
               <HeaderIcon className="h-4 w-4 shrink-0 text-[#f5cd6e]" />
               <h2 className="truncate text-sm font-black sm:text-base">
                 {modalHeader.title}
               </h2>
             </div>
 
-            <div className="flex shrink-0 flex-nowrap items-center gap-1.5">
+            <div className="flex shrink-0 flex-nowrap items-center gap-1 sm:gap-1.5">
               {EDITION.hasStudyFeatures && onOpenPomodoro && active !== 'games' && (
                 <button
                   type="button"
@@ -431,10 +431,12 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
                     onClose();
                     onOpenPomodoro();
                   }}
-                  className="px-btn"
+                  title="番茄钟"
+                  aria-label="番茄钟"
+                  className="px-btn !px-2 sm:!px-3"
                 >
                   <PixelUiIcon name="clock" size={14} />
-                  <span>番茄钟</span>
+                  <span className="hidden sm:inline">番茄钟</span>
                 </button>
               )}
               {EDITION.hasStudyFeatures && onOpenCSQuiz && active !== 'games' && (
@@ -445,13 +447,12 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
                     onOpenCSQuiz();
                   }}
                   title="打开计科期末刷题擂台 · 100 道计科期末真题"
-                  aria-label="刷题擂台 · 100 道计科期末真题"
-                  className="px-btn px-btn-accent whitespace-nowrap"
+                  aria-label="刷题擂台"
+                  className="px-btn px-btn-accent whitespace-nowrap !px-2 sm:!px-3"
                 >
                   <PixelUiIcon name="trophy" size={14} />
-                  <span>
-                    刷题擂台
-                    <span className="hidden sm:inline"> · 100 道计科期末真题</span>
+                  <span className="hidden sm:inline">
+                    刷题擂台 · 100 道计科期末真题
                   </span>
                 </button>
               )}
@@ -459,10 +460,11 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
                 <Link
                   to={modalHeader.fullLink}
                   onClick={onClose}
-                  className="px-btn whitespace-nowrap"
+                  className="px-btn whitespace-nowrap !px-2 sm:!px-3"
                 >
                   <ExternalLink className="h-3.5 w-3.5" />
-                  <span>{modalHeader.fullLinkLabel}</span>
+                  <span className="hidden sm:inline">{modalHeader.fullLinkLabel}</span>
+                  <span className="sm:hidden">完整页</span>
                 </Link>
               )}
               <button
@@ -544,6 +546,9 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
                     type="text"
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
+                    aria-label={
+                      active === 'bookshelf' ? '搜索书架资料' : '搜索书桌笔记'
+                    }
                     placeholder={
                       active === 'bookshelf'
                         ? '搜索资料名称、学科分类或文件格式...'

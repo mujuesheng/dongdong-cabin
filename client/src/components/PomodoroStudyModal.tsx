@@ -2688,6 +2688,7 @@ export function PomodoroStudyModal({
                 </div>
                 <button
                   type="button"
+                  aria-pressed={!bgmStatus.muted}
                   onClick={() => {
                     soundEngine.playClick();
                     worldBgmEngine.toggleMute();
@@ -2816,6 +2817,7 @@ export function PomodoroStudyModal({
                   value={newTodoText}
                   onChange={(e) => setNewTodoText(e.target.value)}
                   maxLength={64}
+                  aria-label="添加学习任务"
                   placeholder="例如：复习操作系统 PV 信号量..."
                   className="min-w-0 flex-1 border-2 border-[var(--px-ink)] bg-[#fffdf7] px-2 py-1 text-xs font-medium text-[#3b210e] placeholder:text-[#8c6239] focus:border-[#d97706] focus:outline-none"
                 />

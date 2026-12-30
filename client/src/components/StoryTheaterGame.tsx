@@ -54,6 +54,8 @@ import {
   type CinematicShotConfig,
 } from '../lib/cinematicCamera';
 import { horrorAudio } from '../lib/horrorTheaterEngine';
+import { disposePixelcoreLightingResources } from '../lib/pixelcoreLighting2D';
+import { disposeStoryActorSpriteCache } from '../lib/storyTheaterActors';
 import { soundEngine } from '../lib/sound';
 import { StudioAudioPlayer, type StudioTrackSource } from '../lib/studioAudioPlayer';
 import { worldBgmEngine } from '../lib/worldBgm';
@@ -680,7 +682,15 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
     return () => document.removeEventListener('visibilitychange', onVisibilityChange);
   }, []);
 
-  useEffect(() => () => disposeStoryTheaterRendererCaches(), []);
+  useEffect(
+    () => () => {
+      horrorAudio.dispose();
+      disposeStoryTheaterRendererCaches();
+      disposePixelcoreLightingResources();
+      disposeStoryActorSpriteCache();
+    },
+    []
+  );
 
   useEffect(() => {
     const player = audioRef.current;
@@ -2984,7 +2994,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
           className="relative flex h-full w-full items-center justify-center [container-type:size] max-md:portrait:[container-type:normal] max-md:portrait:h-auto max-md:portrait:shrink-0"
         >
           <div
-            className="relative aspect-video h-[min(100cqh,calc(100cqw*9/16))] max-h-full w-[min(100cqw,calc(100cqh*16/9))] max-w-full overflow-hidden border-2 border-amber-400/55 bg-[#0e091b] shadow-2xl [container-type:size] max-md:border-0 [@media(max-height:540px)]:border-0 max-md:portrait:[container-type:inline-size] max-md:portrait:h-auto max-md:portrait:w-full max-md:portrait:border-2"
+            className="relative aspect-video h-[min(100cqh,calc(100cqw*9/16))] max-h-full w-[min(100cqw,calc(100cqh*16/9))] max-w-full overflow-hidden border-2 border-amber-400/55 bg-[#0e091b] shadow-2xl [container-type:size] max-md:border-0 [@media(max-height:540px)_and_(orientation:landscape)]:border-0 max-md:portrait:[container-type:inline-size] max-md:portrait:h-auto max-md:portrait:w-full max-md:portrait:border-2"
           >
             {/* Native 1280×720 2× Pixel Canvas */}
             <canvas
@@ -3245,7 +3255,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                   e.stopPropagation();
                   advanceBeat();
                 }}
-                className="absolute right-3 bottom-2.5 left-3 z-25 hidden max-h-[64cqh] cursor-pointer overflow-y-auto border-2 border-amber-300/80 bg-[#140c26]/96 px-3.5 py-2 shadow-[4px_4px_0_0_rgba(6,5,12,0.85)] max-md:block [@media(max-height:540px)]:block max-md:portrait:hidden"
+                className="absolute right-3 bottom-2.5 left-3 z-25 hidden max-h-[64cqh] cursor-pointer overflow-y-auto border-2 border-amber-300/80 bg-[#140c26]/96 px-3.5 py-2 shadow-[4px_4px_0_0_rgba(6,5,12,0.85)] max-md:block [@media(max-height:540px)_and_(orientation:landscape)]:block max-md:portrait:hidden"
               >
                 <div className="flex items-start gap-2.5">
                   <StorySpeakerPortrait

@@ -521,6 +521,7 @@ export function AdminCheatPanel({ onNotify }: AdminCheatPanelProps) {
               max={999999999}
               value={coinInput}
               onChange={(e) => setCoinInput(e.target.value)}
+              aria-label="自定义蜜罐币数量"
               placeholder="输入任意蜜罐币数量..."
               className="min-w-[160px] flex-1 border-2 border-[#a88339] bg-[#0c0c12] px-3 py-2 font-mono text-sm font-black text-[#f7df99] outline-none focus:border-[#f2d27e]"
             />
@@ -657,6 +658,7 @@ export function AdminCheatPanel({ onNotify }: AdminCheatPanelProps) {
                 key={item.key}
                 type="button"
                 onClick={() => toggleMysteryClear(item.key, !done)}
+                aria-pressed={done}
                 data-active={done}
                 className="px-card flex items-center justify-between gap-2 px-3 py-2 text-left transition hover:brightness-110"
               >
@@ -698,6 +700,7 @@ export function AdminCheatPanel({ onNotify }: AdminCheatPanelProps) {
                   rawDraftRef.current = item.value;
                   lastLoadedRawRef.current = item.value;
                 }}
+                aria-pressed={selectedKey === item.key}
                 data-active={selectedKey === item.key}
                 className="px-btn font-mono text-[10px]"
               >
@@ -713,6 +716,7 @@ export function AdminCheatPanel({ onNotify }: AdminCheatPanelProps) {
               <textarea
                 rows={6}
                 value={rawDraft}
+                aria-label="原始本地存储 JSON 数据"
                 onChange={(e) => {
                   const nextVal = e.target.value;
                   rawDraftRef.current = nextVal;

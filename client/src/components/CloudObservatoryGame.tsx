@@ -38,6 +38,8 @@ import {
 } from '../lib/instanceAmbientAudio';
 import { worldBgmEngine } from '../lib/worldBgm';
 import { horrorAudio } from '../lib/horrorTheaterEngine';
+import { disposePixelcoreLightingResources } from '../lib/pixelcoreLighting2D';
+import { disposeMysteryCastSpriteCache } from '../lib/mysteryCastSprites';
 import {
   StorySpeakerPortrait,
   resolvePlayerPortraitSpeakerId,
@@ -1068,11 +1070,13 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
       window.removeEventListener('furrytown:save-slot-changed', onSlotChanged);
       unsubBgm();
       clearTimers();
-      horrorAudio.stopAll();
+      horrorAudio.dispose();
       stopInstanceAmbient(0.3);
       worldBgmEngine.setExternalMute(false, 'cloud_observatory');
       setInstanceAmbientMuted(Boolean(worldBgmEngine.getStatus().muted));
       disposeCloudObservatoryRendererCaches();
+      disposePixelcoreLightingResources();
+      disposeMysteryCastSpriteCache();
     };
   }, [clearTimers]);
 
@@ -2928,9 +2932,9 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
       )}
 
       {/* MAIN 16:9 PIXEL OBSERVATORY STAGE */}
-      <main className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#050814] px-2 py-1.5 max-md:p-0 [@media(max-height:540px)]:p-0 max-md:portrait:flex-col max-md:portrait:justify-start max-md:portrait:gap-2 max-md:portrait:px-2 max-md:portrait:pt-[calc(max(0.45rem,var(--safe-top))+2.3rem)] max-md:portrait:pb-[calc(max(0.5rem,var(--safe-bottom))+0.4rem)]">
+      <main className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#050814] px-2 py-1.5 max-md:p-0 [@media(max-height:540px)_and_(orientation:landscape)]:p-0 max-md:portrait:flex-col max-md:portrait:justify-start max-md:portrait:gap-2 max-md:portrait:px-2 max-md:portrait:pt-[calc(max(0.45rem,var(--safe-top))+2.3rem)] max-md:portrait:pb-[calc(max(0.5rem,var(--safe-bottom))+0.4rem)]">
         <div className="relative flex h-full w-full items-center justify-center [container-type:size] max-md:portrait:[container-type:normal] max-md:portrait:h-auto max-md:portrait:shrink-0">
-          <div className="relative aspect-video h-[min(100cqh,calc(100cqw*9/16))] max-h-full w-[min(100cqw,calc(100cqh*16/9))] max-w-full overflow-hidden border-2 border-amber-400/50 bg-[#081022] shadow-[0_0_36px_rgba(0,0,0,0.85)] [container-type:size] max-md:border-0 [@media(max-height:540px)]:border-0 max-md:portrait:[container-type:inline-size] max-md:portrait:h-auto max-md:portrait:w-full max-md:portrait:border-2">
+          <div className="relative aspect-video h-[min(100cqh,calc(100cqw*9/16))] max-h-full w-[min(100cqw,calc(100cqh*16/9))] max-w-full overflow-hidden border-2 border-amber-400/50 bg-[#081022] shadow-[0_0_36px_rgba(0,0,0,0.85)] [container-type:size] max-md:border-0 [@media(max-height:540px)_and_(orientation:landscape)]:border-0 max-md:portrait:[container-type:inline-size] max-md:portrait:h-auto max-md:portrait:w-full max-md:portrait:border-2">
             <canvas
               ref={canvasRef}
               width={OBS_W * 2}
@@ -2950,7 +2954,7 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
                 className={`pointer-events-none absolute left-1/2 z-30 max-w-[90cqw] -translate-x-1/2 border-2 px-3 py-1 text-center text-[11px] font-black shadow-[3px_3px_0_0_rgba(6,5,12,0.85)] ${
                   stageMode === 'cutscene' && currentBeat && (isNarratorBeat || !bubbleAnchor)
                     ? 'bottom-3 max-md:portrait:bottom-auto max-md:portrait:top-2'
-                    : 'top-[max(8%,30px)] max-md:top-9 [@media(max-height:540px)]:top-9 max-md:portrait:top-2'
+                    : 'top-[max(8%,30px)] max-md:top-9 [@media(max-height:540px)_and_(orientation:landscape)]:top-9 max-md:portrait:top-2'
                 } ${
                   toast.tone === 'unlock'
                     ? 'border-emerald-400 bg-emerald-950/95 text-emerald-100'

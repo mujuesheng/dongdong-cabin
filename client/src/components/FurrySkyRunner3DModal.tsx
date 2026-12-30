@@ -3475,11 +3475,11 @@ export function FurrySkyRunner3DModal({
                   </p>
 
                   {/* 5-Zone Preview Strip */}
-                  <div className="mt-2 grid grid-cols-5 gap-1.5 text-[10px] [@media(max-height:460px)]:mt-1.5 [@media(max-height:460px)]:gap-1">
+                  <div className="mt-2 grid grid-cols-2 min-[380px]:grid-cols-3 sm:grid-cols-5 [@media(max-height:460px)_and_(min-width:520px)]:grid-cols-5 gap-1.5 text-[10px] [@media(max-height:460px)]:mt-1.5 [@media(max-height:460px)]:gap-1">
                     {ZONES.map((z) => (
                       <div
                         key={z.id}
-                        className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-1 py-1 [@media(max-height:460px)]:py-0.5"
+                        className="min-w-0 border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-1 py-1 [@media(max-height:460px)]:py-0.5"
                       >
                         <div className="flex justify-center">
                           <PixelUiIcon name={z.icon} size={14} />

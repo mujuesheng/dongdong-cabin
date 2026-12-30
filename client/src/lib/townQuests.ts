@@ -474,6 +474,19 @@ function readPhotoAlbumSnapshot(todayKey: string): PhotoAlbumSnapshot {
   }
 }
 
+function isValidCalendarDateKey(raw: unknown): raw is string {
+  if (typeof raw !== 'string') return false;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+  if (!m) return false;
+  const y = Number(m[1]);
+  const mo = Number(m[2]);
+  const d = Number(m[3]);
+  const maxYear = new Date().getFullYear() + 1;
+  if (y < 2000 || y > maxYear || mo < 1 || mo > 12 || d < 1 || d > 31) return false;
+  const dt = new Date(y, mo - 1, d);
+  return dt.getFullYear() === y && dt.getMonth() === mo - 1 && dt.getDate() === d;
+}
+
 function readDailyActivityCountById(todayKey: string, activityId: string): number {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return 0;
@@ -485,8 +498,7 @@ function readDailyActivityCountById(todayKey: string, activityId: string): numbe
     } | null;
     if (
       !parsed ||
-      typeof parsed.date !== 'string' ||
-      !/^\d{4}-\d{2}-\d{2}$/.test(parsed.date) ||
+      !isValidCalendarDateKey(parsed.date) ||
       parsed.date < todayKey ||
       !parsed.counts ||
       typeof parsed.counts !== 'object' ||
@@ -514,8 +526,7 @@ function readDailyActivityCount(todayKey: string): number {
     } | null;
     if (
       !parsed ||
-      typeof parsed.date !== 'string' ||
-      !/^\d{4}-\d{2}-\d{2}$/.test(parsed.date) ||
+      !isValidCalendarDateKey(parsed.date) ||
       parsed.date < todayKey ||
       !parsed.counts ||
       typeof parsed.counts !== 'object' ||
@@ -880,7 +891,7 @@ function loadOrCreateTodayRecord(
     const obj = parsed as Record<string, unknown>;
     const rawStoredDate = typeof obj.date === 'string' ? obj.date : '';
     const isActiveDate =
-      /^\d{4}-\d{2}-\d{2}$/.test(rawStoredDate) && rawStoredDate >= todayKey;
+      isValidCalendarDateKey(rawStoredDate) && rawStoredDate >= todayKey;
     if (!isActiveDate) {
       const fresh = createFreshDailyRecord(todayKey, now);
       if (!readOnly) {

@@ -520,16 +520,28 @@ export function getPlotRemainingMs(
   hasSprinkler: boolean,
   nowMs: number = Date.now()
 ): number {
-  if (plot.stage >= 2) return 0;
+  const safeStage =
+    typeof plot.stage === 'number' && Number.isFinite(plot.stage)
+      ? Math.max(0, Math.floor(plot.stage))
+      : 0;
+  if (safeStage >= 2) return 0;
+  const safeNowMs =
+    typeof nowMs === 'number' && Number.isFinite(nowMs) ? nowMs : Date.now();
   const stageMs = getFarmStageDurationMs(hasSprinkler, plot.cropId);
-  const startedAt = plot.wateredAt > 0 ? plot.wateredAt : nowMs;
-  const elapsedInStage = Math.max(0, nowMs - startedAt);
+  const startedAt =
+    typeof plot.wateredAt === 'number' &&
+    Number.isFinite(plot.wateredAt) &&
+    plot.wateredAt > 0
+      ? plot.wateredAt
+      : safeNowMs;
+  const elapsedInStage = Math.max(0, safeNowMs - startedAt);
   const remainingThisStage = Math.max(0, stageMs - elapsedInStage);
-  const futureStages = Math.max(0, 1 - plot.stage);
+  const futureStages = Math.max(0, 1 - safeStage);
   return remainingThisStage + futureStages * stageMs;
 }
 
 export function formatDurationZh(ms: number): string {
+  if (!Number.isFinite(ms) || ms <= 60_000) return '不到 1 分钟';
   const safe = Math.max(0, Math.floor(ms));
   if (safe <= 60_000) return '不到 1 分钟';
   const totalMins = Math.ceil(safe / 60_000);

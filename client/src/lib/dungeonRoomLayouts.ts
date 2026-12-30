@@ -294,7 +294,31 @@ interface BuildCtx {
 }
 
 function clamp(v: number, min: number, max: number): number {
+  if (!Number.isFinite(v)) return min;
   return Math.max(min, Math.min(max, v));
+}
+
+function sanitizeRoomDimensions(input: RoomLayoutInput): RoomLayoutInput {
+  const safeWidth = Number.isFinite(input.width) && input.width > 0 ? input.width : 1280;
+  const safeHeight = Number.isFinite(input.height) && input.height > 0 ? input.height : 640;
+  const minFloorY = TOP_CEILING_CLEARANCE + MIN_FLOOR_CLEARANCE + 24;
+  const safeFloorY =
+    Number.isFinite(input.floorY) && input.floorY >= minFloorY
+      ? input.floorY
+      : Math.max(minFloorY, safeHeight - 60);
+  if (
+    safeWidth === input.width &&
+    safeHeight === input.height &&
+    safeFloorY === input.floorY
+  ) {
+    return input;
+  }
+  return {
+    ...input,
+    width: safeWidth,
+    height: safeHeight,
+    floorY: safeFloorY,
+  };
 }
 
 function rangesOverlap(a0: number, a1: number, b0: number, b1: number): boolean {
@@ -2528,7 +2552,8 @@ function sanitizeChestSlots(
 // Public Entry Point: generateVariedRoomLayout
 // ============================================================================
 
-export function generateVariedRoomLayout(input: RoomLayoutInput): RoomLayoutOutput {
+export function generateVariedRoomLayout(rawInput: RoomLayoutInput): RoomLayoutOutput {
+  const input = sanitizeRoomDimensions(rawInput);
   const { kind, rng, stage } = input;
   const profile = rng.pick(ELEVATION_PROFILES);
   const ctx = createBuildCtx(input, profile);

@@ -1933,6 +1933,7 @@ export function FurryLeetCode100Modal({
                     <div className="border border-[#d9c193] bg-[#faf4e6] overflow-hidden">
                       <button
                         type="button"
+                        aria-expanded={showHint}
                         onClick={() => {
                           soundEngine.playClick();
                           setShowHint((v) => !v);
@@ -1960,6 +1961,7 @@ export function FurryLeetCode100Modal({
                     <div className="border border-[#d8cebc] bg-[#fffdf8] overflow-hidden">
                       <button
                         type="button"
+                        aria-expanded={showSolution}
                         onClick={() => {
                           soundEngine.playClick();
                           setShowSolution((v) => !v);

@@ -1145,8 +1145,20 @@ function hasBuiltProsperityProjectDirect(projectId: string): boolean {
   }
 }
 
-const isValidDateKey = (v: unknown): v is string =>
-  typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+function isValidCalendarDateKey(raw: unknown): raw is string {
+  if (typeof raw !== 'string') return false;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+  if (!m) return false;
+  const y = Number(m[1]);
+  const mo = Number(m[2]);
+  const d = Number(m[3]);
+  const maxYear = new Date().getFullYear() + 1;
+  if (y < 2000 || y > maxYear || mo < 1 || mo > 12 || d < 1 || d > 31) return false;
+  const dt = new Date(y, mo - 1, d);
+  return dt.getFullYear() === y && dt.getMonth() === mo - 1 && dt.getDate() === d;
+}
+
+const isValidDateKey = isValidCalendarDateKey;
 
 function getLocalDateKeyDirect(now: Date = new Date()): string {
   const y = now.getFullYear();
@@ -1399,7 +1411,7 @@ function hashDateKey(input: string): number {
  */
 export function getDailyFishingForecast(dateStr?: string): DailyFishingForecast {
   const key =
-    typeof dateStr === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateStr.trim())
+    typeof dateStr === 'string' && isValidCalendarDateKey(dateStr.trim())
       ? dateStr.trim()
       : getEconomyLocalDateStr();
   const tideHash = hashDateKey(`tide:${key}`);
@@ -1639,7 +1651,7 @@ export function recordFishCatch(
   const bounds = getFishSizeBounds(speciesId);
   const sizeCm = rolledSize
     ? rolledSize.sizeCm
-    : Math.round(Math.max(0.1, parsedOpts.sizeCm as number) * 10) / 10;
+    : Math.round(Math.min(10000, Math.max(0.1, parsedOpts.sizeCm as number)) * 10) / 10;
   const isCrownGiant =
     typeof parsedOpts.isCrownGiant === 'boolean'
       ? parsedOpts.isCrownGiant

@@ -1212,6 +1212,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
           <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
             <button
               type="button"
+              aria-expanded={sidebarOpen}
               onClick={() => {
                 soundEngine.playClick();
                 setSidebarOpen((v) => !v);
@@ -1283,6 +1284,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
             <div className="relative shrink-0">
               <button
                 type="button"
+                aria-expanded={settingsOpen}
                 onClick={() => {
                   soundEngine.playClick();
                   if (!settingsOpen && !isDesktopViewport) {
@@ -1678,6 +1680,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
 
                 <button
                   type="button"
+                  aria-expanded={showHint}
                   onClick={() => {
                     soundEngine.playClick();
                     setShowHint((v) => !v);
@@ -1909,6 +1912,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
 
                   <button
                     type="button"
+                    aria-expanded={showSolution}
                     onClick={() => {
                       soundEngine.playClick();
                       setShowSolution((v) => !v);
@@ -2236,6 +2240,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                 <div className="mb-3 grid grid-cols-2 gap-2">
                   <button
                     type="button"
+                    aria-pressed={aiConfig.mode === 'local'}
                     onClick={() => updateAiConfig({ mode: 'local' })}
                     className={`border p-2.5 text-left transition-colors cursor-pointer ${
                       aiConfig.mode === 'local'
@@ -2254,6 +2259,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
 
                   <button
                     type="button"
+                    aria-pressed={aiConfig.mode === 'ai'}
                     onClick={() => updateAiConfig({ mode: 'ai' })}
                     className={`border p-2.5 text-left transition-colors cursor-pointer ${
                       aiConfig.mode === 'ai'
@@ -2289,6 +2295,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                           <button
                             key={pid}
                             type="button"
+                            aria-pressed={aiConfig.provider === pid}
                             onClick={() => handleSelectProvider(pid)}
                             className={`border px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                               aiConfig.provider === pid

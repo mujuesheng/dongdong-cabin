@@ -788,6 +788,7 @@ export function DungeonVictoryCertificateModal({
                   </span>
                   <button
                     type="button"
+                    aria-pressed={effectiveClassFilter === 'all'}
                     data-active={effectiveClassFilter === 'all' ? 'true' : undefined}
                     onClick={() => handleSelectClassFilter('all')}
                     className={`px-btn shrink-0 px-2 py-0.5 text-[10px] ${
@@ -805,6 +806,7 @@ export function DungeonVictoryCertificateModal({
                       <button
                         key={opt.classId}
                         type="button"
+                        aria-pressed={active}
                         data-active={active ? 'true' : undefined}
                         title={`${opt.className} · 累计通关 ${opt.count} 次 · 最高评级 ${opt.bestGrade}`}
                         onClick={() => handleSelectClassFilter(opt.classId)}
@@ -834,6 +836,7 @@ export function DungeonVictoryCertificateModal({
                       <button
                         key={rec.id}
                         type="button"
+                        aria-pressed={active}
                         data-active={active ? 'true' : undefined}
                         title={
                           isFastestInView

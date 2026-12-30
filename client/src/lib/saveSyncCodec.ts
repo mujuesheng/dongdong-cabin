@@ -444,6 +444,9 @@ export async function previewCompactSyncCode(rawInput: string): Promise<SyncCode
   }
 
   const rec = parsed as Record<string, unknown>;
+  if (rec.v !== undefined && rec.v !== 1) {
+    return { ok: false, error: '同步码版本不受支持，请升级应用后重试' };
+  }
   const appId = rec.a ?? rec.app;
   if (appId !== SYNC_APP_ID) {
     return {

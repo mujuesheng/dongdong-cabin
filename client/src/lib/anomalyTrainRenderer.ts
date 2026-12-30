@@ -17,7 +17,11 @@ import {
 import { drawNb3Sprite } from './nb3SpriteEngine';
 import { resolvePlayerNb3SpriteId } from './nb3Customization';
 import { getCarriageByIndex } from './anomalyTrainData';
-import { drawKoiActorBody, drawKoiActorOverlay } from './storyTheaterActors';
+import {
+  disposeStoryActorSpriteCache,
+  drawKoiActorBody,
+  drawKoiActorOverlay,
+} from './storyTheaterActors';
 import type { StoryRenderActor } from './storyTheaterTypes';
 import {
   beginCinematicCameraTransform,
@@ -189,6 +193,7 @@ export function disposeAnomalyTrainRendererCaches(): void {
     cachedLightMask.height = 0;
     cachedLightMask = null;
   }
+  disposeStoryActorSpriteCache();
 }
 
 // ============================================================================

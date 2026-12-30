@@ -66,6 +66,8 @@ import { soundEngine } from '../lib/sound';
 import { subscribeGamepadFrame } from '../lib/gamepadEngine';
 import { getFreshVisibleDialogs, hasCachedVisibleDialog } from '../lib/externalDialogTracker';
 import { worldBgmEngine, type WorldBgmStatus } from '../lib/worldBgm';
+import { disposeFoliageCache } from '../lib/pixelFoliageEngine';
+import { disposePixelcoreLightingResources } from '../lib/pixelcoreLighting2D';
 import { getActiveStoryCutscene } from '../lib/storyArcs/worldOverlayHelper';
 
 const LANDMARK_STORY_BOOKS: Record<StoryLandmarkZone, StoryBookDef> = {
@@ -873,6 +875,8 @@ export function PixelStoryLandmarkHub({
         fountainPromptTimerRef.current = null;
       }
       vfxRef.current.clear();
+      disposeFoliageCache();
+      disposePixelcoreLightingResources();
     };
   }, []);
 

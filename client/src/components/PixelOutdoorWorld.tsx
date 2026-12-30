@@ -75,6 +75,7 @@ import { discoverTreasureClue } from '../lib/townTreasureHunt';
 import { clearFarmSpriteBlendCache, renderOutdoorScene } from '../lib/terrariaScenes';
 import {
   applyPixelcoreSceneLighting,
+  disposePixelcoreLightingResources,
   isPixelcoreReducedMotion,
   type PixelcoreLightingPreset,
 } from '../lib/pixelcoreLighting2D';
@@ -89,7 +90,11 @@ import {
   type WalkPoint,
   type ZoneCollisionMap,
 } from '../lib/collision';
-import { getLoadedHdSceneImage, resolveSeasonalOutdoorSceneId } from '../lib/hdSceneBackdrop';
+import {
+  clearCompositedBackdropCache,
+  getLoadedHdSceneImage,
+  resolveSeasonalOutdoorSceneId,
+} from '../lib/hdSceneBackdrop';
 import { preloadPlayerOutfit, preloadNb3Pose } from '../lib/nb3SpriteEngine';
 import { drawModularSpriteBottom } from '../lib/modularHdSprites';
 import {
@@ -2675,6 +2680,8 @@ export function PixelOutdoorWorld({
       disposeSteppedWaterCache();
       clearPondRimCache();
       clearFarmSpriteBlendCache();
+      clearCompositedBackdropCache();
+      disposePixelcoreLightingResources();
     };
   }, []);
 
@@ -9200,9 +9207,20 @@ export function PixelOutdoorWorld({
                 >
                   {stripLeadingEmoji(dialogue.speaker)}
                 </span>
-                <span className="anim-bob shrink-0 text-[10px] font-black text-[var(--px-muted)]">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (dialogueTyping) {
+                      setDialogueReveal((n) => n + 1);
+                    } else {
+                      setDialogue(null);
+                    }
+                  }}
+                  className="anim-bob appearance-none shrink-0 cursor-pointer border-0 bg-transparent p-0 text-[10px] font-black text-[var(--px-muted)]"
+                >
                   {dialogueTyping ? '▸ 跳过' : '▼ 关闭'}
-                </span>
+                </button>
               </div>
               <p className="mt-1.5 min-h-[2.25rem] text-xs leading-relaxed font-bold text-[var(--px-fg)] sm:text-[13px]">
                 <PixelTypewriterText

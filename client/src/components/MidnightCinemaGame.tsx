@@ -38,6 +38,8 @@ import {
 } from '../lib/instanceAmbientAudio';
 import { worldBgmEngine } from '../lib/worldBgm';
 import { horrorAudio } from '../lib/horrorTheaterEngine';
+import { disposePixelcoreLightingResources } from '../lib/pixelcoreLighting2D';
+import { disposeMysteryCastSpriteCache } from '../lib/mysteryCastSprites';
 import {
   StorySpeakerPortrait,
   resolvePlayerPortraitSpeakerId,
@@ -1042,11 +1044,13 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
       window.removeEventListener('furrytown:save-slot-changed', onSlotChanged);
       unsubBgm();
       clearTimers();
-      horrorAudio.stopAll();
+      horrorAudio.dispose();
       stopInstanceAmbient(0.3);
       setInstanceAmbientMuted(Boolean(worldBgmEngine.getStatus().muted));
       worldBgmEngine.setExternalMute(false, 'midnight_cinema');
       disposeMidnightCinemaRendererCaches();
+      disposePixelcoreLightingResources();
+      disposeMysteryCastSpriteCache();
     };
   }, [clearTimers]);
 
@@ -2456,7 +2460,7 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
           <div className="flex-1 overflow-y-auto p-3.5 sm:p-4">
             {/* Marquee Banner */}
             <div className="mb-3 border-2 border-[var(--px-accent)] bg-gradient-to-r from-[#2b0912] via-[#4a1220] to-[#2b0912] p-3 text-center">
-              <div className="font-mono text-[10px] font-black tracking-tight whitespace-nowrap text-amber-300 sm:tracking-widest">
+              <div className="font-mono text-[10px] font-black tracking-tight whitespace-normal break-words text-amber-300 sm:tracking-widest">
                 {'★\u00A0MIDNIGHT SCREENING · SEAT 13-13 · 35MM\u00A0★'}
               </div>
               <div className="mt-1 text-xs font-bold text-amber-100 sm:text-sm">
@@ -2589,7 +2593,7 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
 
           <div className="flex-1 overflow-y-auto p-3.5 sm:p-4">
             <div className="px-card space-y-2 p-3 text-xs leading-relaxed sm:text-sm">
-              <p className="text-[10px] font-black tracking-tight whitespace-nowrap text-[var(--px-accent)] sm:text-xs sm:tracking-widest">
+              <p className="text-[10px] font-black tracking-tight whitespace-normal break-words text-[var(--px-accent)] sm:text-xs sm:tracking-widest">
                 {'★\u00A0'}{CINEMA_ENDING_META.subtitle}{'\u00A0★'}
               </p>
               {CINEMA_ENDING_META.epilogue.map((line, i) => (
@@ -2807,9 +2811,9 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
       </div>
 
       {/* MAIN 16:9 STAGE + DOCKED PORTRAIT VN DECK */}
-      <main className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#0c0408] px-2 py-1.5 max-md:p-0 [@media(max-height:540px)]:p-0 max-md:portrait:flex-col max-md:portrait:justify-start max-md:portrait:gap-2 max-md:portrait:px-2 max-md:portrait:pt-[calc(max(0.5rem,var(--safe-top))+2.6rem)] max-md:portrait:pb-[calc(max(0.5rem,var(--safe-bottom))+0.4rem)]">
+      <main className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#0c0408] px-2 py-1.5 max-md:p-0 [@media(max-height:540px)_and_(orientation:landscape)]:p-0 max-md:portrait:flex-col max-md:portrait:justify-start max-md:portrait:gap-2 max-md:portrait:px-2 max-md:portrait:pt-[calc(max(0.5rem,var(--safe-top))+2.6rem)] max-md:portrait:pb-[calc(max(0.5rem,var(--safe-bottom))+0.4rem)]">
         <div className="relative flex h-full w-full items-center justify-center [container-type:size] max-md:portrait:[container-type:normal] max-md:portrait:h-auto max-md:portrait:shrink-0">
-          <div className="relative aspect-video h-[min(100cqh,calc(100cqw*9/16))] max-h-full w-[min(100cqw,calc(100cqh*16/9))] max-w-full overflow-hidden border-2 border-amber-400/50 bg-[#0d050a] shadow-[0_0_32px_rgba(0,0,0,0.85)] [container-type:size] max-md:border-0 [@media(max-height:540px)]:border-0 max-md:portrait:[container-type:inline-size] max-md:portrait:h-auto max-md:portrait:w-full max-md:portrait:border-2">
+          <div className="relative aspect-video h-[min(100cqh,calc(100cqw*9/16))] max-h-full w-[min(100cqw,calc(100cqh*16/9))] max-w-full overflow-hidden border-2 border-amber-400/50 bg-[#0d050a] shadow-[0_0_32px_rgba(0,0,0,0.85)] [container-type:size] max-md:border-0 [@media(max-height:540px)_and_(orientation:landscape)]:border-0 max-md:portrait:[container-type:inline-size] max-md:portrait:h-auto max-md:portrait:w-full max-md:portrait:border-2">
             <canvas
               ref={canvasRef}
               width={CINEMA_W * 2}
@@ -2829,7 +2833,7 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
                 className={`pointer-events-none absolute left-1/2 z-30 max-w-[90cqw] -translate-x-1/2 border-2 px-3 py-1 text-center text-[11px] font-black shadow-[3px_3px_0_0_rgba(6,5,12,0.82)] ${
                   stageMode === 'cutscene' && currentBeat && bubbleMode && (isNarratorBeat || !bubbleAnchor)
                     ? 'bottom-3 max-md:portrait:bottom-auto max-md:portrait:top-2'
-                    : 'top-2 max-md:top-9 [@media(max-height:540px)]:top-9 max-md:portrait:top-2'
+                    : 'top-2 max-md:top-9 [@media(max-height:540px)_and_(orientation:landscape)]:top-9 max-md:portrait:top-2'
                 } ${
                   toast.tone === 'unlock'
                     ? 'border-emerald-400/80 bg-emerald-950/92 text-emerald-100'
@@ -3369,14 +3373,14 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
               </div>
 
               {nearbyHotspot && (
-                <div className="fixed right-[max(0.4rem,var(--safe-right))] bottom-[max(0.4rem,var(--safe-bottom))] z-30">
+                <div className="fixed right-[max(0.4rem,var(--safe-right))] bottom-[max(0.4rem,var(--safe-bottom))] z-30 max-w-[calc(100%-164px)]">
                   <button
                     type="button"
                     onClick={() => triggerHotspotInteraction(nearbyHotspot)}
-                    className="px-btn px-btn-accent !h-9 !px-2.5 !text-[11px]"
+                    className="px-btn px-btn-accent !h-9 max-w-full min-w-0 !px-2.5 !text-[11px]"
                   >
-                    <Sparkles className="h-3.5 w-3.5" />
-                    <span className="max-w-[132px] truncate">{nearbyHotspot.label}</span>
+                    <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                    <span className="max-w-[100px] min-[375px]:max-w-[132px] truncate">{nearbyHotspot.label}</span>
                   </button>
                 </div>
               )}
@@ -3421,14 +3425,14 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
                 <button
                   type="button"
                   onClick={handleConfirmTabooRisk}
-                  className="px-btn !min-h-[38px] !border-rose-400 !bg-rose-950/90 !text-rose-100"
+                  className="px-btn !min-h-[38px] !whitespace-normal !leading-snug !py-1.5 text-left !border-rose-400 !bg-rose-950/90 !text-rose-100"
                 >
                   <span>[1] {activeTabooDef.riskLabel}</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleDeclineTabooRisk}
-                  className="px-btn px-btn-accent !min-h-[38px]"
+                  className="px-btn px-btn-accent !min-h-[38px] !whitespace-normal !leading-snug !py-1.5 text-left"
                 >
                   <span>[2] {activeTabooDef.safeLabel}</span>
                 </button>

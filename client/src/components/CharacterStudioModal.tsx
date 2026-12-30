@@ -831,6 +831,9 @@ export function CharacterStudioModal({
       img.src = character.customSpriteDataUrl;
       return () => {
         cancelled = true;
+        img.onload = null;
+        img.onerror = null;
+        img.src = '';
         if (pollTimer !== null) window.clearInterval(pollTimer);
       };
     }
@@ -1217,6 +1220,7 @@ export function CharacterStudioModal({
                             onChangeCharacter(updateSpeciesNickname(character, e.target.value))
                           }
                           onBlur={normalizeCharacterNickname}
+                          aria-label="角色昵称"
                           placeholder={`默认名：${DEFAULT_CHARACTER_NAMES[character.species]}`}
                           maxLength={18}
                           className="w-full border-2 border-[var(--px-ink)] bg-[#fffaf0] px-2 py-1 text-center text-xs font-bold text-[#3d2210] outline-none focus:border-[var(--px-accent)] [@media(max-height:480px)]:py-0.5 [[data-px-fullscreen=true]_&]:px-2.5 [[data-px-fullscreen=true]_&]:py-1.5"
@@ -1643,6 +1647,7 @@ export function CharacterStudioModal({
                     value={pet.name}
                     onChange={(e) => onChangePet({ ...pet, name: e.target.value })}
                     onBlur={normalizePetName}
+                    aria-label="宠物名字"
                     placeholder="给宠物起个名字..."
                     maxLength={12}
                     className="mt-1.5 [@media(max-height:480px)]:mt-1 w-full border-2 border-[var(--px-ink)] bg-[#fffaf0] px-2.5 py-1 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-0.5 text-center text-xs font-bold text-[#3d2210] outline-none focus:border-[var(--px-accent)]"

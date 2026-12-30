@@ -530,10 +530,19 @@ function normalizeLatexInput(raw: string): string {
 
 const GREEK_VAR_NAMES = ['varphi', 'alpha', 'theta', 'beta', 'phi'] as const;
 const GREEK_VAR_SET = new Set<string>(GREEK_VAR_NAMES);
+const MAX_MATH_TOKENS = 1024;
+const MAX_MATH_AST_NODES = 1024;
+const MAX_MATH_RECURSION_DEPTH = 128;
 
 function tokenizeMath(raw: string): MathToken[] {
   const s = normalizeLatexInput(raw);
   const tokens: MathToken[] = [];
+  const pushToken = (tok: MathToken) => {
+    if (tokens.length >= MAX_MATH_TOKENS) {
+      throw new Error('Expression exceeds maximum token limit');
+    }
+    tokens.push(tok);
+  };
   let i = 0;
   const n = s.length;
 
@@ -546,12 +555,12 @@ function tokenizeMath(raw: string): MathToken[] {
     }
 
     if (s.startsWith('«ABS_L»', i)) {
-      tokens.push({ kind: 'absOpen', value: '|' });
+      pushToken({ kind: 'absOpen', value: '|' });
       i += 7;
       continue;
     }
     if (s.startsWith('«ABS_R»', i)) {
-      tokens.push({ kind: 'absClose', value: '|' });
+      pushToken({ kind: 'absClose', value: '|' });
       i += 7;
       continue;
     }
@@ -573,7 +582,7 @@ function tokenizeMath(raw: string): MathToken[] {
           j = k;
         }
       }
-      tokens.push({ kind: 'num', value: s.slice(i, j) });
+      pushToken({ kind: 'num', value: s.slice(i, j) });
       i = j;
       continue;
     }
@@ -589,24 +598,24 @@ function tokenizeMath(raw: string): MathToken[] {
         // Escaped single symbol like \{ or \}
         if (i < n) {
           const sym = s[i++];
-          if (sym === '{') tokens.push({ kind: 'lparen', value: '(' });
-          else if (sym === '}') tokens.push({ kind: 'rparen', value: ')' });
+          if (sym === '{') pushToken({ kind: 'lparen', value: '(' });
+          else if (sym === '}') pushToken({ kind: 'rparen', value: ')' });
         }
         continue;
       }
 
       if (cmd === 'frac' || cmd === 'dfrac' || cmd === 'tfrac' || cmd === 'cfrac') {
-        tokens.push({ kind: 'frac', value: 'frac' });
+        pushToken({ kind: 'frac', value: 'frac' });
       } else if (cmd === 'sqrt') {
-        tokens.push({ kind: 'sqrt', value: 'sqrt' });
+        pushToken({ kind: 'sqrt', value: 'sqrt' });
       } else if (cmd === 'pi') {
-        tokens.push({ kind: 'const', value: 'pi' });
+        pushToken({ kind: 'const', value: 'pi' });
       } else if (cmd === 'infty') {
-        tokens.push({ kind: 'const', value: 'inf' });
+        pushToken({ kind: 'const', value: 'inf' });
       } else if (KNOWN_FUNCTIONS.has(cmd)) {
-        tokens.push({ kind: 'func', value: cmd });
+        pushToken({ kind: 'func', value: cmd });
       } else if (cmd === 'alpha' || cmd === 'beta' || cmd === 'theta' || cmd === 'varphi' || cmd === 'phi') {
-        tokens.push({ kind: 'var', value: cmd });
+        pushToken({ kind: 'var', value: cmd });
       } else if (
         cmd === 'text' ||
         cmd === 'mbox' ||
@@ -643,15 +652,15 @@ function tokenizeMath(raw: string): MathToken[] {
       i = j;
 
       if (lower === 'pi') {
-        tokens.push({ kind: 'const', value: 'pi' });
+        pushToken({ kind: 'const', value: 'pi' });
       } else if (lower === 'inf' || lower === 'infinity') {
-        tokens.push({ kind: 'const', value: 'inf' });
+        pushToken({ kind: 'const', value: 'inf' });
       } else if (lower === 'sqrt') {
-        tokens.push({ kind: 'sqrt', value: 'sqrt' });
+        pushToken({ kind: 'sqrt', value: 'sqrt' });
       } else if (KNOWN_FUNCTIONS.has(lower)) {
-        tokens.push({ kind: 'func', value: lower });
+        pushToken({ kind: 'func', value: lower });
       } else if (GREEK_VAR_SET.has(lower)) {
-        tokens.push({ kind: 'var', value: lower });
+        pushToken({ kind: 'var', value: lower });
       } else {
         // Handle implicit multiplication of concatenated symbols like "2xy", "ax", "nx", "ex"
         for (let k = 0; k < word.length; k++) {
@@ -665,7 +674,7 @@ function tokenizeMath(raw: string): MathToken[] {
             }
           }
           if (matchedGreek) {
-            tokens.push({ kind: 'var', value: matchedGreek });
+            pushToken({ kind: 'var', value: matchedGreek });
             k += matchedGreek.length - 1;
             continue;
           }
@@ -677,15 +686,15 @@ function tokenizeMath(raw: string): MathToken[] {
             }
           }
           if (matchedFunc) {
-            tokens.push({ kind: 'func', value: matchedFunc });
+            pushToken({ kind: 'func', value: matchedFunc });
             k += matchedFunc.length - 1;
             continue;
           }
           const c = word[k];
           if (c === 'e') {
-            tokens.push({ kind: 'const', value: 'e' });
+            pushToken({ kind: 'const', value: 'e' });
           } else {
-            tokens.push({ kind: 'var', value: c });
+            pushToken({ kind: 'var', value: c });
           }
         }
       }
@@ -694,52 +703,52 @@ function tokenizeMath(raw: string): MathToken[] {
 
     // Operators and delimiters
     if (ch === '+' || ch === '-' || ch === '*' || ch === '/' || ch === '^') {
-      tokens.push({ kind: 'op', value: ch });
+      pushToken({ kind: 'op', value: ch });
       i++;
       continue;
     }
     if (ch === '(') {
-      tokens.push({ kind: 'lparen', value: '(' });
+      pushToken({ kind: 'lparen', value: '(' });
       i++;
       continue;
     }
     if (ch === ')') {
-      tokens.push({ kind: 'rparen', value: ')' });
+      pushToken({ kind: 'rparen', value: ')' });
       i++;
       continue;
     }
     if (ch === '{') {
-      tokens.push({ kind: 'lbrace', value: '{' });
+      pushToken({ kind: 'lbrace', value: '{' });
       i++;
       continue;
     }
     if (ch === '}') {
-      tokens.push({ kind: 'rbrace', value: '}' });
+      pushToken({ kind: 'rbrace', value: '}' });
       i++;
       continue;
     }
     if (ch === '[') {
-      tokens.push({ kind: 'lbrack', value: '[' });
+      pushToken({ kind: 'lbrack', value: '[' });
       i++;
       continue;
     }
     if (ch === ']') {
-      tokens.push({ kind: 'rbrack', value: ']' });
+      pushToken({ kind: 'rbrack', value: ']' });
       i++;
       continue;
     }
     if (ch === '|') {
-      tokens.push({ kind: 'bar', value: '|' });
+      pushToken({ kind: 'bar', value: '|' });
       i++;
       continue;
     }
     if (ch === '!') {
-      tokens.push({ kind: 'bang', value: '!' });
+      pushToken({ kind: 'bang', value: '!' });
       i++;
       continue;
     }
     if (ch === '_') {
-      tokens.push({ kind: 'underscore', value: '_' });
+      pushToken({ kind: 'underscore', value: '_' });
       i++;
       continue;
     }
@@ -756,9 +765,34 @@ class LatexMathParser {
   private readonly tokens: MathToken[];
   private pos = 0;
   private barDepth = 0;
+  private nodeCount = 0;
+  private recursionDepth = 0;
 
   constructor(tokens: MathToken[]) {
+    if (tokens.length > MAX_MATH_TOKENS + 1) {
+      throw new Error('Expression exceeds maximum token limit');
+    }
     this.tokens = tokens;
+  }
+
+  private createNode<T extends MathAstNode>(node: T): T {
+    this.nodeCount++;
+    if (this.nodeCount > MAX_MATH_AST_NODES) {
+      throw new Error('Expression exceeds maximum AST node limit');
+    }
+    return node;
+  }
+
+  private withDepth<T>(fn: () => T): T {
+    this.recursionDepth++;
+    if (this.recursionDepth > MAX_MATH_RECURSION_DEPTH) {
+      throw new Error('Expression exceeds maximum recursion depth');
+    }
+    try {
+      return fn();
+    } finally {
+      this.recursionDepth--;
+    }
   }
 
   private peek(offset = 0): MathToken {
@@ -788,13 +822,15 @@ class LatexMathParser {
   }
 
   private parseAddSub(): MathAstNode {
-    let left = this.parseMulDiv();
-    while (this.peek().kind === 'op' && (this.peek().value === '+' || this.peek().value === '-')) {
-      const op = this.consume().value as '+' | '-';
-      const right = this.parseMulDiv();
-      left = { type: 'binary', op, left, right };
-    }
-    return left;
+    return this.withDepth(() => {
+      let left = this.parseMulDiv();
+      while (this.peek().kind === 'op' && (this.peek().value === '+' || this.peek().value === '-')) {
+        const op = this.consume().value as '+' | '-';
+        const right = this.parseMulDiv();
+        left = this.createNode({ type: 'binary', op, left, right });
+      }
+      return left;
+    });
   }
 
   private canStartImplicitMul(tok: MathToken): boolean {
@@ -819,10 +855,10 @@ class LatexMathParser {
       if (tok.kind === 'op' && (tok.value === '*' || tok.value === '/')) {
         const op = this.consume().value as '*' | '/';
         const right = this.parseUnary();
-        left = { type: 'binary', op, left, right };
+        left = this.createNode({ type: 'binary', op, left, right });
       } else if (this.canStartImplicitMul(tok)) {
         const right = this.parseUnary();
-        left = { type: 'binary', op: '*', left, right };
+        left = this.createNode({ type: 'binary', op: '*', left, right });
       } else {
         break;
       }
@@ -831,13 +867,15 @@ class LatexMathParser {
   }
 
   private parseUnary(): MathAstNode {
-    const tok = this.peek();
-    if (tok.kind === 'op' && (tok.value === '+' || tok.value === '-')) {
-      const op = this.consume().value as '+' | '-';
-      const arg = this.parseUnary();
-      return { type: 'unary', op, arg };
-    }
-    return this.parsePower();
+    return this.withDepth(() => {
+      const tok = this.peek();
+      if (tok.kind === 'op' && (tok.value === '+' || tok.value === '-')) {
+        const op = this.consume().value as '+' | '-';
+        const arg = this.parseUnary();
+        return this.createNode({ type: 'unary', op, arg });
+      }
+      return this.parsePower();
+    });
   }
 
   private parsePower(): MathAstNode {
@@ -845,31 +883,33 @@ class LatexMathParser {
     if (this.peek().kind === 'op' && this.peek().value === '^') {
       this.consume();
       const exp = this.parseExponent();
-      base = { type: 'binary', op: '^', left: base, right: exp };
+      base = this.createNode({ type: 'binary', op: '^', left: base, right: exp });
     }
     return base;
   }
 
   private parseExponent(): MathAstNode {
-    const tok = this.peek();
-    if (tok.kind === 'lbrace') {
-      this.consume();
-      const inner = this.parseAddSub();
-      this.expect('rbrace');
-      return inner;
-    }
-    if (tok.kind === 'op' && (tok.value === '+' || tok.value === '-')) {
-      const op = this.consume().value as '+' | '-';
-      return { type: 'unary', op, arg: this.parseExponent() };
-    }
-    return this.parsePower();
+    return this.withDepth(() => {
+      const tok = this.peek();
+      if (tok.kind === 'lbrace') {
+        this.consume();
+        const inner = this.parseAddSub();
+        this.expect('rbrace');
+        return inner;
+      }
+      if (tok.kind === 'op' && (tok.value === '+' || tok.value === '-')) {
+        const op = this.consume().value as '+' | '-';
+        return this.createNode({ type: 'unary', op, arg: this.parseExponent() });
+      }
+      return this.parsePower();
+    });
   }
 
   private parsePostfix(): MathAstNode {
     let node = this.parsePrimary();
     while (this.peek().kind === 'bang') {
       this.consume();
-      node = { type: 'fact', arg: node };
+      node = this.createNode({ type: 'fact', arg: node });
     }
     return node;
   }
@@ -890,7 +930,7 @@ class LatexMathParser {
       if (allowArgPower && this.peek().kind === 'op' && this.peek().value === '^') {
         this.consume();
         const exp = this.parseExponent();
-        return { type: 'binary', op: '^', left: node, right: exp };
+        return this.createNode({ type: 'binary', op: '^', left: node, right: exp });
       }
       return node;
     };
@@ -911,7 +951,7 @@ class LatexMathParser {
       this.consume();
       const inner = this.parseAddSub();
       this.expect('absClose');
-      return maybeAttachArgPower({ type: 'func', name: 'abs', arg: inner });
+      return maybeAttachArgPower(this.createNode({ type: 'func', name: 'abs', arg: inner }));
     }
     if (tok.kind === 'bar') {
       this.consume();
@@ -919,7 +959,7 @@ class LatexMathParser {
       const inner = this.parseAddSub();
       this.expect('bar');
       this.barDepth--;
-      return maybeAttachArgPower({ type: 'func', name: 'abs', arg: inner });
+      return maybeAttachArgPower(this.createNode({ type: 'func', name: 'abs', arg: inner }));
     }
     // Unparenthesized argument e.g. \sin 2x, \sin -x, \ln\frac{a}{b}, \arctan e^x, \cos\frac{t}{2}
     let arg = this.parseUnary();
@@ -933,7 +973,7 @@ class LatexMathParser {
         next.kind === 'sqrt'
       ) {
         const rhs = this.parsePower();
-        arg = { type: 'binary', op: '*', left: arg, right: rhs };
+        arg = this.createNode({ type: 'binary', op: '*', left: arg, right: rhs });
       } else {
         break;
       }
@@ -942,134 +982,136 @@ class LatexMathParser {
   }
 
   private parsePrimary(): MathAstNode {
-    const tok = this.peek();
+    return this.withDepth(() => {
+      const tok = this.peek();
 
-    if (tok.kind === 'num') {
-      this.consume();
-      return { type: 'num', value: parseFloat(tok.value) };
-    }
-
-    if (tok.kind === 'const') {
-      this.consume();
-      return { type: 'const', name: tok.value as 'pi' | 'e' | 'inf' };
-    }
-
-    if (tok.kind === 'var') {
-      this.consume();
-      return { type: 'var', name: tok.value };
-    }
-
-    if (tok.kind === 'frac') {
-      this.consume();
-      const num = this.parseBracedOrPrimary();
-      const den = this.parseBracedOrPrimary();
-      return { type: 'binary', op: '/', left: num, right: den };
-    }
-
-    if (tok.kind === 'sqrt') {
-      this.consume();
-      let degree: MathAstNode | undefined;
-      if (this.peek().kind === 'lbrack') {
+      if (tok.kind === 'num') {
         this.consume();
-        degree = this.parseAddSub();
-        this.expect('rbrack');
+        return this.createNode({ type: 'num', value: parseFloat(tok.value) });
       }
-      const radicand = this.parseBracedOrPrimary();
-      return { type: 'func', name: 'sqrt', arg: radicand, extra: degree };
-    }
 
-    if (tok.kind === 'func') {
-      const fnName = this.consume().value;
-      // Support subscripted logarithms like \log_a x, \log_{2} x, \log_{10}(x+1),
-      // trig/log power shorthand like \sin^2 x or \cos^2(x) or \ln^2 x or \log_a^2 x,
-      // and inverse function notation like \sin^{-1} x -> \arcsin(x)
-      let baseNode: MathAstNode | undefined;
-      let powerExp: MathAstNode | null = null;
-      if (fnName === 'log' && this.peek().kind === 'underscore') {
+      if (tok.kind === 'const') {
         this.consume();
-        baseNode = this.parseBracedOrPrimary();
+        return this.createNode({ type: 'const', name: tok.value as 'pi' | 'e' | 'inf' });
       }
-      if (this.peek().kind === 'op' && this.peek().value === '^') {
+
+      if (tok.kind === 'var') {
         this.consume();
-        powerExp = this.parseExponent();
+        return this.createNode({ type: 'var', name: tok.value });
       }
-      if (fnName === 'log' && !baseNode && this.peek().kind === 'underscore') {
+
+      if (tok.kind === 'frac') {
         this.consume();
-        baseNode = this.parseBracedOrPrimary();
+        const num = this.parseBracedOrPrimary();
+        const den = this.parseBracedOrPrimary();
+        return this.createNode({ type: 'binary', op: '/', left: num, right: den });
       }
-      const arg = this.parseFunctionArg(fnName);
-      if (powerExp) {
-        const isNegOne =
-          (powerExp.type === 'unary' &&
-            powerExp.op === '-' &&
-            powerExp.arg.type === 'num' &&
-            powerExp.arg.value === 1) ||
-          (powerExp.type === 'num' && powerExp.value === -1);
-        const inverseMap: Record<string, string> = {
-          sin: 'arcsin',
-          cos: 'arccos',
-          tan: 'arctan',
-          tg: 'arctan',
-          cot: 'arccot',
-          ctg: 'arcctg',
-          sinh: 'arsinh',
-          sh: 'arsinh',
-          cosh: 'arcosh',
-          ch: 'arcosh',
-          tanh: 'artanh',
-          th: 'artanh',
-        };
-        if (isNegOne && Object.prototype.hasOwnProperty.call(inverseMap, fnName)) {
-          return { type: 'func', name: inverseMap[fnName], arg };
+
+      if (tok.kind === 'sqrt') {
+        this.consume();
+        let degree: MathAstNode | undefined;
+        if (this.peek().kind === 'lbrack') {
+          this.consume();
+          degree = this.parseAddSub();
+          this.expect('rbrack');
         }
-        const callNode: MathAstNode = baseNode
-          ? { type: 'func', name: fnName, arg, extra: baseNode }
-          : { type: 'func', name: fnName, arg };
-        return { type: 'binary', op: '^', left: callNode, right: powerExp };
+        const radicand = this.parseBracedOrPrimary();
+        return this.createNode({ type: 'func', name: 'sqrt', arg: radicand, extra: degree });
       }
-      return baseNode
-        ? { type: 'func', name: fnName, arg, extra: baseNode }
-        : { type: 'func', name: fnName, arg };
-    }
 
-    if (tok.kind === 'lparen') {
-      this.consume();
-      const inner = this.parseAddSub();
-      this.expect('rparen');
-      return inner;
-    }
+      if (tok.kind === 'func') {
+        const fnName = this.consume().value;
+        // Support subscripted logarithms like \log_a x, \log_{2} x, \log_{10}(x+1),
+        // trig/log power shorthand like \sin^2 x or \cos^2(x) or \ln^2 x or \log_a^2 x,
+        // and inverse function notation like \sin^{-1} x -> \arcsin(x)
+        let baseNode: MathAstNode | undefined;
+        let powerExp: MathAstNode | null = null;
+        if (fnName === 'log' && this.peek().kind === 'underscore') {
+          this.consume();
+          baseNode = this.parseBracedOrPrimary();
+        }
+        if (this.peek().kind === 'op' && this.peek().value === '^') {
+          this.consume();
+          powerExp = this.parseExponent();
+        }
+        if (fnName === 'log' && !baseNode && this.peek().kind === 'underscore') {
+          this.consume();
+          baseNode = this.parseBracedOrPrimary();
+        }
+        const arg = this.parseFunctionArg(fnName);
+        if (powerExp) {
+          const isNegOne =
+            (powerExp.type === 'unary' &&
+              powerExp.op === '-' &&
+              powerExp.arg.type === 'num' &&
+              powerExp.arg.value === 1) ||
+            (powerExp.type === 'num' && powerExp.value === -1);
+          const inverseMap: Record<string, string> = {
+            sin: 'arcsin',
+            cos: 'arccos',
+            tan: 'arctan',
+            tg: 'arctan',
+            cot: 'arccot',
+            ctg: 'arcctg',
+            sinh: 'arsinh',
+            sh: 'arsinh',
+            cosh: 'arcosh',
+            ch: 'arcosh',
+            tanh: 'artanh',
+            th: 'artanh',
+          };
+          if (isNegOne && Object.prototype.hasOwnProperty.call(inverseMap, fnName)) {
+            return this.createNode({ type: 'func', name: inverseMap[fnName], arg });
+          }
+          const callNode: MathAstNode = baseNode
+            ? this.createNode({ type: 'func', name: fnName, arg, extra: baseNode })
+            : this.createNode({ type: 'func', name: fnName, arg });
+          return this.createNode({ type: 'binary', op: '^', left: callNode, right: powerExp });
+        }
+        return baseNode
+          ? this.createNode({ type: 'func', name: fnName, arg, extra: baseNode })
+          : this.createNode({ type: 'func', name: fnName, arg });
+      }
 
-    if (tok.kind === 'lbrace') {
-      this.consume();
-      const inner = this.parseAddSub();
-      this.expect('rbrace');
-      return inner;
-    }
+      if (tok.kind === 'lparen') {
+        this.consume();
+        const inner = this.parseAddSub();
+        this.expect('rparen');
+        return inner;
+      }
 
-    if (tok.kind === 'lbrack') {
-      this.consume();
-      const inner = this.parseAddSub();
-      this.expect('rbrack');
-      return inner;
-    }
+      if (tok.kind === 'lbrace') {
+        this.consume();
+        const inner = this.parseAddSub();
+        this.expect('rbrace');
+        return inner;
+      }
 
-    if (tok.kind === 'absOpen') {
-      this.consume();
-      const inner = this.parseAddSub();
-      this.expect('absClose');
-      return { type: 'func', name: 'abs', arg: inner };
-    }
+      if (tok.kind === 'lbrack') {
+        this.consume();
+        const inner = this.parseAddSub();
+        this.expect('rbrack');
+        return inner;
+      }
 
-    if (tok.kind === 'bar' && this.barDepth === 0) {
-      this.consume();
-      this.barDepth++;
-      const inner = this.parseAddSub();
-      this.expect('bar');
-      this.barDepth--;
-      return { type: 'func', name: 'abs', arg: inner };
-    }
+      if (tok.kind === 'absOpen') {
+        this.consume();
+        const inner = this.parseAddSub();
+        this.expect('absClose');
+        return this.createNode({ type: 'func', name: 'abs', arg: inner });
+      }
 
-    throw new Error(`Unexpected token in primary: ${tok.kind}(${tok.value})`);
+      if (tok.kind === 'bar' && this.barDepth === 0) {
+        this.consume();
+        this.barDepth++;
+        const inner = this.parseAddSub();
+        this.expect('bar');
+        this.barDepth--;
+        return this.createNode({ type: 'func', name: 'abs', arg: inner });
+      }
+
+      throw new Error(`Unexpected token in primary: ${tok.kind}(${tok.value})`);
+    });
   }
 }
 
@@ -1094,7 +1136,14 @@ function factorial(n: number): number {
   return res;
 }
 
-export function evalMathAst(node: MathAstNode, env: Readonly<Record<string, number>>): number {
+export function evalMathAst(
+  node: MathAstNode,
+  env: Readonly<Record<string, number>>,
+  depth = 0
+): number {
+  if (depth > MAX_MATH_RECURSION_DEPTH) {
+    return Number.NaN;
+  }
   switch (node.type) {
     case 'num':
       return node.value;
@@ -1103,7 +1152,7 @@ export function evalMathAst(node: MathAstNode, env: Readonly<Record<string, numb
       if (node.name === 'e') return Math.E;
       return Number.POSITIVE_INFINITY;
     case 'var': {
-      if (node.name in env) return env[node.name];
+      if (Object.prototype.hasOwnProperty.call(env, node.name)) return env[node.name];
       // Case-insensitive single-letter fallback (e.g. user wrote `r` for `R`)
       const lower = node.name.toLowerCase();
       for (const k of Object.keys(env)) {
@@ -1112,14 +1161,14 @@ export function evalMathAst(node: MathAstNode, env: Readonly<Record<string, numb
       return Number.NaN;
     }
     case 'unary': {
-      const v = evalMathAst(node.arg, env);
+      const v = evalMathAst(node.arg, env, depth + 1);
       return node.op === '-' ? -v : v;
     }
     case 'fact':
-      return factorial(evalMathAst(node.arg, env));
+      return factorial(evalMathAst(node.arg, env, depth + 1));
     case 'binary': {
-      const l = evalMathAst(node.left, env);
-      const r = evalMathAst(node.right, env);
+      const l = evalMathAst(node.left, env, depth + 1);
+      const r = evalMathAst(node.right, env, depth + 1);
       switch (node.op) {
         case '+':
           return l + r;
@@ -1138,11 +1187,11 @@ export function evalMathAst(node: MathAstNode, env: Readonly<Record<string, numb
       }
     }
     case 'func': {
-      const v = evalMathAst(node.arg, env);
+      const v = evalMathAst(node.arg, env, depth + 1);
       switch (node.name) {
         case 'sqrt': {
           if (node.extra) {
-            const deg = evalMathAst(node.extra, env);
+            const deg = evalMathAst(node.extra, env, depth + 1);
             if (!Number.isFinite(deg) || deg === 0) return Number.NaN;
             if (v < 0 && Math.abs(deg - Math.round(deg)) < 1e-9 && Math.round(deg) % 2 !== 0) {
               return -Math.pow(-v, 1 / deg);
@@ -1157,7 +1206,7 @@ export function evalMathAst(node: MathAstNode, env: Readonly<Record<string, numb
           return Math.log10(v);
         case 'log': {
           if (node.extra) {
-            const baseVal = evalMathAst(node.extra, env);
+            const baseVal = evalMathAst(node.extra, env, depth + 1);
             if (
               !Number.isFinite(baseVal) ||
               baseVal <= 0 ||
@@ -1462,7 +1511,10 @@ function unwrapOuterParens(expr: string): string {
   return s;
 }
 
-function astUsesVar(node: MathAstNode, varNameLower: string): boolean {
+function astUsesVar(node: MathAstNode, varNameLower: string, depth = 0): boolean {
+  if (depth > MAX_MATH_RECURSION_DEPTH) {
+    return false;
+  }
   switch (node.type) {
     case 'num':
     case 'const':
@@ -1471,13 +1523,16 @@ function astUsesVar(node: MathAstNode, varNameLower: string): boolean {
       return node.name.toLowerCase() === varNameLower;
     case 'unary':
     case 'fact':
-      return astUsesVar(node.arg, varNameLower);
+      return astUsesVar(node.arg, varNameLower, depth + 1);
     case 'binary':
-      return astUsesVar(node.left, varNameLower) || astUsesVar(node.right, varNameLower);
+      return (
+        astUsesVar(node.left, varNameLower, depth + 1) ||
+        astUsesVar(node.right, varNameLower, depth + 1)
+      );
     case 'func':
       return (
-        astUsesVar(node.arg, varNameLower) ||
-        (node.extra ? astUsesVar(node.extra, varNameLower) : false)
+        astUsesVar(node.arg, varNameLower, depth + 1) ||
+        (node.extra ? astUsesVar(node.extra, varNameLower, depth + 1) : false)
       );
   }
 }
@@ -1796,58 +1851,62 @@ export function checkNumericEquivalence(
   const minValid = problem.evalSpec.vars.length === 0 ? 1 : 8;
 
   const evaluatePass = (extraEnv?: Readonly<Record<string, number>>): boolean => {
-    const diffs: number[] = [];
-    const targetVals: number[] = [];
-    const tVals: number[] = [];
-    const cVals: number[] = [];
-    let validCount = 0;
+    try {
+      const diffs: number[] = [];
+      const targetVals: number[] = [];
+      const tVals: number[] = [];
+      const cVals: number[] = [];
+      let validCount = 0;
 
-    for (const pt of points) {
-      const tVal = evalMathAst(targetAst, pt);
-      const cVal = evalMathAst(candAst, extraEnv ? { ...pt, ...extraEnv } : pt);
-      if (Number.isNaN(tVal)) continue;
-      if (!Number.isFinite(tVal)) {
-        if (cVal === tVal) {
-          validCount++;
-          diffs.push(0);
-          continue;
-        }
-        return false;
-      }
-      if (!Number.isFinite(cVal)) {
-        return false;
-      }
-      validCount++;
-      targetVals.push(Math.abs(tVal));
-      tVals.push(tVal);
-      cVals.push(cVal);
-      diffs.push(cVal - tVal);
-    }
-
-    if (validCount < minValid) return false;
-
-    const scale = Math.max(1, ...targetVals);
-    if (evalSpec.upToConstant) {
-      const meanDiff = diffs.reduce((acc, d) => acc + d, 0) / diffs.length;
-      if (!Number.isFinite(meanDiff) || Math.abs(meanDiff) > 1e6 * scale) {
-        return false;
-      }
-      const maxDev = Math.max(...diffs.map((d) => Math.abs(d - meanDiff)));
-      if (!Number.isFinite(maxDev) || maxDev > 1e-4 * scale) {
-        return false;
-      }
-      if (tVals.length > 0) {
-        const maxPairDev = Math.max(
-          ...tVals.map((tv, idx) => Math.abs((cVals[idx] - cVals[0]) - (tv - tVals[0])))
-        );
-        if (!Number.isFinite(maxPairDev) || maxPairDev > 1e-4 * scale) {
+      for (const pt of points) {
+        const tVal = evalMathAst(targetAst, pt);
+        const cVal = evalMathAst(candAst, extraEnv ? { ...pt, ...extraEnv } : pt);
+        if (Number.isNaN(tVal)) continue;
+        if (!Number.isFinite(tVal)) {
+          if (cVal === tVal) {
+            validCount++;
+            diffs.push(0);
+            continue;
+          }
           return false;
         }
+        if (!Number.isFinite(cVal)) {
+          return false;
+        }
+        validCount++;
+        targetVals.push(Math.abs(tVal));
+        tVals.push(tVal);
+        cVals.push(cVal);
+        diffs.push(cVal - tVal);
       }
-      return true;
+
+      if (validCount < minValid) return false;
+
+      const scale = Math.max(1, ...targetVals);
+      if (evalSpec.upToConstant) {
+        const meanDiff = diffs.reduce((acc, d) => acc + d, 0) / diffs.length;
+        if (!Number.isFinite(meanDiff) || Math.abs(meanDiff) > 1e6 * scale) {
+          return false;
+        }
+        const maxDev = Math.max(...diffs.map((d) => Math.abs(d - meanDiff)));
+        if (!Number.isFinite(maxDev) || maxDev > 1e-4 * scale) {
+          return false;
+        }
+        if (tVals.length > 0) {
+          const maxPairDev = Math.max(
+            ...tVals.map((tv, idx) => Math.abs((cVals[idx] - cVals[0]) - (tv - tVals[0])))
+          );
+          if (!Number.isFinite(maxPairDev) || maxPairDev > 1e-4 * scale) {
+            return false;
+          }
+        }
+        return true;
+      }
+      const maxErr = Math.max(...diffs.map((d) => Math.abs(d)));
+      return Number.isFinite(maxErr) && maxErr <= 1e-4 * scale;
+    } catch {
+      return false;
     }
-    const maxErr = Math.max(...diffs.map((d) => Math.abs(d)));
-    return Number.isFinite(maxErr) && maxErr <= 1e-4 * scale;
   };
 
   if (astStillHasC) {
@@ -2240,7 +2299,9 @@ export async function gradeDemidovichSubmission(
   }
 
   const prompt = buildAiGradingPrompt(problem, submission, localReport);
-  const preset = AI_PROVIDER_PRESETS[config.provider];
+  const preset = Object.prototype.hasOwnProperty.call(AI_PROVIDER_PRESETS, config.provider)
+    ? AI_PROVIDER_PRESETS[config.provider]
+    : AI_PROVIDER_PRESETS.deepseek;
   const rawBaseUrl = config.baseUrl.trim() || preset.baseUrl;
   const baseUrl = validateAiBaseUrl(rawBaseUrl);
   if (!baseUrl) {

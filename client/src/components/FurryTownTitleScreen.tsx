@@ -2228,6 +2228,7 @@ export function FurryTownTitleScreen({
               {/* Window / Fullscreen Toggle */}
               <button
                 type="button"
+                aria-pressed={isFullscreen}
                 onClick={handleToggleFullscreen}
                 className="px-btn justify-between !py-2 text-xs"
               >

@@ -12,7 +12,10 @@
 
 import type { CharacterConfig } from './character';
 import { drawWorldCharacter, hash2d, px, rect, shadeHex } from './pixelRenderer';
-import { drawMysteryCastSprite } from './mysteryCastSprites';
+import {
+  disposeMysteryCastSpriteCache,
+  drawMysteryCastSprite,
+} from './mysteryCastSprites';
 import { drawHdInstanceBackdrop, preloadHdScenes, type HdSceneId } from './hdSceneBackdrop';
 import {
   applyPixelcoreSceneLighting,
@@ -194,6 +197,7 @@ export function disposeCloudObservatoryRendererCaches(): void {
     cachedStarfieldCanvas.height = 0;
     cachedStarfieldCanvas = null;
   }
+  disposeMysteryCastSpriteCache();
 }
 
 // ============================================================================

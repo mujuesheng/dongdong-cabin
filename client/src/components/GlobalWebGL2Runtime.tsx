@@ -1385,6 +1385,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
             </span>
             <button
               type="button"
+              aria-pressed={prefs.enabled}
               onClick={() => updatePrefs({ ...prefs, enabled: !prefs.enabled })}
               className={`px-btn ${prefs.enabled ? 'px-btn-accent' : ''}`}
             >
@@ -1406,6 +1407,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
                 type="button"
                 disabled={!prefs.enabled}
                 onClick={() => updatePrefs({ ...prefs, mode: m })}
+                aria-pressed={prefs.mode === m && prefs.enabled}
                 data-active={prefs.mode === m && prefs.enabled}
                 className="px-btn px-1 py-1 text-[10px] disabled:opacity-45"
                 title={MODE_LABELS[m].desc}
@@ -1433,6 +1435,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
                     type="button"
                     disabled={!prefs.enabled}
                     onClick={() => updatePrefs({ ...prefs, crtLevel: c.id as WebGL2CrtLevel })}
+                    aria-pressed={active}
                     data-active={active}
                     className="px-btn !min-h-[24px] px-1.5 py-0.5 text-[10px] whitespace-nowrap disabled:opacity-45"
                   >

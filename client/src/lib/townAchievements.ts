@@ -556,19 +556,15 @@ function readCipherVaultClears(): number {
     }
     if (parsed.cleared && typeof parsed.cleared === 'object' && !Array.isArray(parsed.cleared)) {
       const obj = parsed.cleared as Record<string, unknown>;
-      let count = 0;
+      const uniqueIds = new Set<number>();
       for (const k of Object.keys(obj)) {
-        if (
-          Object.prototype.hasOwnProperty.call(obj, k) &&
-          k !== '__proto__' &&
-          k !== 'constructor' &&
-          k !== 'prototype' &&
-          obj[k] === true
-        ) {
-          count += 1;
+        if (!Object.prototype.hasOwnProperty.call(obj, k)) continue;
+        const cid = normalizeCipherVaultId(k);
+        if (cid !== null && obj[k] === true) {
+          uniqueIds.add(cid);
         }
       }
-      return count;
+      return uniqueIds.size;
     }
     return 0;
   } catch {

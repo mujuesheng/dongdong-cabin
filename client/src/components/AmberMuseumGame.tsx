@@ -39,7 +39,11 @@ import {
 } from '../lib/instanceAmbientAudio';
 import { worldBgmEngine } from '../lib/worldBgm';
 import { horrorAudio } from '../lib/horrorTheaterEngine';
-import { isPixelcoreReducedMotion } from '../lib/pixelcoreLighting2D';
+import {
+  disposePixelcoreLightingResources,
+  isPixelcoreReducedMotion,
+} from '../lib/pixelcoreLighting2D';
+import { disposeMysteryCastSpriteCache } from '../lib/mysteryCastSprites';
 import {
   StorySpeakerPortrait,
   resolvePlayerPortraitSpeakerId,
@@ -1113,11 +1117,13 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
       window.removeEventListener('furrytown:save-slot-changed', onSlotChanged);
       unsubBgm();
       clearTimers();
-      horrorAudio.stopAll();
+      horrorAudio.dispose();
       stopInstanceAmbient(0.25);
       worldBgmEngine.setExternalMute(false, 'amber_museum');
       setInstanceAmbientMuted(Boolean(worldBgmEngine.getStatus().muted));
       disposeAmberMuseumRendererCaches();
+      disposePixelcoreLightingResources();
+      disposeMysteryCastSpriteCache();
     };
   }, [clearTimers]);
 
@@ -2376,14 +2382,14 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
           <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3 text-xs">
             {notebookTab === 'rules' && (
               <>
-                <div className="flex items-center justify-between border border-violet-400/50 bg-violet-950/50 px-2.5 py-1.5 text-[11px] font-bold text-violet-100">
+                <div className="flex items-center justify-between gap-2 border border-violet-400/50 bg-violet-950/50 px-2.5 py-1.5 text-[11px] font-bold text-violet-100">
                   <span>
                     当前手电：{flashlightMode === 'uv' ? '✦ 紫晶验真光（暗批已显影）' : '暖光手电（切紫晶光可见暗批）'}
                   </span>
                   <button
                     type="button"
                     onClick={handleToggleFlashlight}
-                    className="px-btn !min-h-0 !px-2 !py-0.5 !text-[10px]"
+                    className="px-btn shrink-0 !min-h-0 !px-2 !py-0.5 !text-[10px]"
                   >
                     切换光源
                   </button>
@@ -2786,9 +2792,9 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
       </div>
 
       {/* MAIN 16:9 PIXEL CANVAS STAGE + PORTRAIT VN DECK */}
-      <main className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#040711] px-2 py-1.5 max-md:p-0 [@media(max-height:540px)]:p-0 max-md:portrait:flex-col max-md:portrait:justify-start max-md:portrait:gap-2 max-md:portrait:px-2 max-md:portrait:pt-[calc(max(0.5rem,var(--safe-top))+2.5rem)] max-md:portrait:pb-[calc(max(0.5rem,var(--safe-bottom))+0.5rem)]">
+      <main className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#040711] px-2 py-1.5 max-md:p-0 [@media(max-height:540px)_and_(orientation:landscape)]:p-0 max-md:portrait:flex-col max-md:portrait:justify-start max-md:portrait:gap-2 max-md:portrait:px-2 max-md:portrait:pt-[calc(max(0.5rem,var(--safe-top))+2.5rem)] max-md:portrait:pb-[calc(max(0.5rem,var(--safe-bottom))+0.5rem)]">
         <div className="relative flex h-full w-full items-center justify-center [container-type:size] max-md:portrait:[container-type:normal] max-md:portrait:h-auto max-md:portrait:shrink-0">
-          <div className="relative aspect-video h-[min(100cqh,calc(100cqw*9/16))] max-h-full w-[min(100cqw,calc(100cqh*16/9))] max-w-full overflow-hidden border-2 border-sky-400/45 bg-[#050914] shadow-[0_0_40px_rgba(0,0,0,0.85)] max-md:border-0 [@media(max-height:540px)]:border-0 max-md:portrait:h-auto max-md:portrait:w-full max-md:portrait:border-2">
+          <div className="relative aspect-video h-[min(100cqh,calc(100cqw*9/16))] max-h-full w-[min(100cqw,calc(100cqh*16/9))] max-w-full overflow-hidden border-2 border-sky-400/45 bg-[#050914] shadow-[0_0_40px_rgba(0,0,0,0.85)] max-md:border-0 [@media(max-height:540px)_and_(orientation:landscape)]:border-0 max-md:portrait:h-auto max-md:portrait:w-full max-md:portrait:border-2">
             <canvas
               ref={canvasRef}
               width={MUSEUM_W * 2}
@@ -2805,7 +2811,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
             {/* Toast Pill */}
             {toast && (
               <div
-                className={`pointer-events-none absolute top-2 left-1/2 z-30 max-w-[90%] -translate-x-1/2 border-2 px-3 py-1 text-center text-[11px] font-black shadow-[3px_3px_0_0_rgba(6,5,12,0.85)] max-md:top-9 [@media(max-height:540px)]:top-9 max-md:portrait:top-2 ${
+                className={`pointer-events-none absolute top-2 left-1/2 z-30 max-w-[90%] -translate-x-1/2 border-2 px-3 py-1 text-center text-[11px] font-black shadow-[3px_3px_0_0_rgba(6,5,12,0.85)] max-md:top-9 [@media(max-height:540px)_and_(orientation:landscape)]:top-9 max-md:portrait:top-2 ${
                   toast.tone === 'unlock'
                     ? 'border-emerald-400 bg-emerald-950/95 text-emerald-100'
                     : toast.tone === 'danger'
@@ -3193,68 +3199,107 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
             </>
           )}
 
-          {/* Floating Touch D-Pad (Explore mode, compact landscape & portrait bottom corner) */}
+          {/* Floating Touch D-Pad + Room-Switch Arrows + Contextual CTA */}
           {stageMode === 'explore' && !mobileMenuOpen && (
-            <div className="fixed bottom-[max(0.5rem,var(--safe-bottom))] left-[max(0.5rem,var(--safe-left))] z-30 flex items-center gap-1">
-              <button
-                type="button"
-                aria-label="向左走"
-                onContextMenu={(e) => e.preventDefault()}
-                onPointerDown={(e) => {
-                  try {
-                    e.currentTarget.setPointerCapture?.(e.pointerId);
-                  } catch {
-                    // ignore capture error
-                  }
-                  liveRef.current.keyLeft = true;
-                  liveRef.current.walkTargetX = null;
-                }}
-                onPointerUp={() => {
-                  liveRef.current.keyLeft = false;
-                }}
-                onPointerLeave={() => {
-                  liveRef.current.keyLeft = false;
-                }}
-                onPointerCancel={() => {
-                  liveRef.current.keyLeft = false;
-                }}
-                onLostPointerCapture={() => {
-                  liveRef.current.keyLeft = false;
-                }}
-                className="px-btn px-btn-icon !h-9 !w-9 touch-none select-none"
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                aria-label="向右走"
-                onContextMenu={(e) => e.preventDefault()}
-                onPointerDown={(e) => {
-                  try {
-                    e.currentTarget.setPointerCapture?.(e.pointerId);
-                  } catch {
-                    // ignore capture error
-                  }
-                  liveRef.current.keyRight = true;
-                  liveRef.current.walkTargetX = null;
-                }}
-                onPointerUp={() => {
-                  liveRef.current.keyRight = false;
-                }}
-                onPointerLeave={() => {
-                  liveRef.current.keyRight = false;
-                }}
-                onPointerCancel={() => {
-                  liveRef.current.keyRight = false;
-                }}
-                onLostPointerCapture={() => {
-                  liveRef.current.keyRight = false;
-                }}
-                className="px-btn px-btn-icon !h-9 !w-9 touch-none select-none"
-              >
-                <ChevronRight className="h-4 w-4" />
-              </button>
-            </div>
+            <>
+              <div className="fixed bottom-[max(0.5rem,var(--safe-bottom))] left-[max(0.5rem,var(--safe-left))] z-30 flex items-center gap-1">
+                <button
+                  type="button"
+                  aria-label="向左走"
+                  onContextMenu={(e) => e.preventDefault()}
+                  onPointerDown={(e) => {
+                    try {
+                      e.currentTarget.setPointerCapture?.(e.pointerId);
+                    } catch {
+                      // ignore capture error
+                    }
+                    liveRef.current.keyLeft = true;
+                    liveRef.current.walkTargetX = null;
+                  }}
+                  onPointerUp={() => {
+                    liveRef.current.keyLeft = false;
+                  }}
+                  onPointerLeave={() => {
+                    liveRef.current.keyLeft = false;
+                  }}
+                  onPointerCancel={() => {
+                    liveRef.current.keyLeft = false;
+                  }}
+                  onLostPointerCapture={() => {
+                    liveRef.current.keyLeft = false;
+                  }}
+                  className="px-btn px-btn-icon !h-9 !w-9 touch-none select-none"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="向右走"
+                  onContextMenu={(e) => e.preventDefault()}
+                  onPointerDown={(e) => {
+                    try {
+                      e.currentTarget.setPointerCapture?.(e.pointerId);
+                    } catch {
+                      // ignore capture error
+                    }
+                    liveRef.current.keyRight = true;
+                    liveRef.current.walkTargetX = null;
+                  }}
+                  onPointerUp={() => {
+                    liveRef.current.keyRight = false;
+                  }}
+                  onPointerLeave={() => {
+                    liveRef.current.keyRight = false;
+                  }}
+                  onPointerCancel={() => {
+                    liveRef.current.keyRight = false;
+                  }}
+                  onLostPointerCapture={() => {
+                    liveRef.current.keyRight = false;
+                  }}
+                  className="px-btn px-btn-icon !h-9 !w-9 touch-none select-none"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+                {leftExit && (
+                  <button
+                    type="button"
+                    aria-label="向左切换房间"
+                    title="向左切换房间"
+                    onClick={() => enterRoom(leftExit.targetRoom, { fromSide: 'left' })}
+                    className="px-btn !h-8 !px-2 !text-[10px]"
+                  >
+                    ←
+                  </button>
+                )}
+                {rightExit && (
+                  <button
+                    type="button"
+                    aria-label="向右切换房间"
+                    title="向右切换房间"
+                    onClick={() => enterRoom(rightExit.targetRoom, { fromSide: 'right' })}
+                    className="px-btn !h-8 !px-2 !text-[10px]"
+                  >
+                    →
+                  </button>
+                )}
+              </div>
+
+              {nearbyHotspot && (
+                <div className="fixed right-[max(0.5rem,var(--safe-right))] bottom-[max(0.5rem,var(--safe-bottom))] z-30 max-w-[calc(100%-168px)]">
+                  <button
+                    type="button"
+                    onClick={() => triggerHotspot(nearbyHotspot)}
+                    className="px-btn px-btn-accent !h-9 max-w-full min-w-0 !px-2.5 !text-[11px]"
+                  >
+                    <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                    <span className="max-w-[100px] min-[375px]:max-w-[132px] truncate">
+                      {nearbyHotspot.label}
+                    </span>
+                  </button>
+                </div>
+              )}
+            </>
           )}
         </div>
       )}
@@ -3298,7 +3343,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
                 <button
                   type="button"
                   onClick={() => handleTriggerTrapDeath(activeTrap.id)}
-                  className="px-btn !justify-start !border-rose-400 !bg-rose-950/80 !text-rose-100"
+                  className="px-btn !justify-start !whitespace-normal !leading-snug !py-1.5 text-left !border-rose-400 !bg-rose-950/80 !text-rose-100"
                 >
                   <span>1. {activeTrap.dangerOptionLabel}</span>
                 </button>
@@ -3310,7 +3355,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
                     if (!mutedRef.current) soundEngine.playClick();
                     pushToast(msg, 'info', 3400);
                   }}
-                  className="px-btn px-btn-accent !justify-start"
+                  className="px-btn px-btn-accent !justify-start !whitespace-normal !leading-snug !py-1.5 text-left"
                 >
                   <span>2. {activeTrap.safeOptionLabel}</span>
                 </button>
@@ -3349,7 +3394,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
             <div className="p-3.5 text-xs leading-relaxed font-bold text-slate-200">
               已收录的线索、证言与机关进度都会自动保存，随时可以从入口大厅继续夜班调查。
             </div>
-            <div className="flex items-center justify-end gap-2 border-t-2 border-[var(--px-ink)] bg-[#0f172a] px-3 py-2">
+            <div className="flex flex-wrap items-center justify-end gap-2 border-t-2 border-[var(--px-ink)] bg-[#0f172a] px-3 py-2">
               <button
                 type="button"
                 onClick={() => setExitConfirmOpen(false)}

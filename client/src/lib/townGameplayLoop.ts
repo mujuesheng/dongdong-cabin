@@ -589,15 +589,25 @@ export const DAILY_FORTUNE_BLESSINGS: Readonly<
   },
 };
 
+function isValidCalendarDateKey(raw: unknown): raw is string {
+  if (typeof raw !== 'string') return false;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+  if (!m) return false;
+  const y = Number(m[1]);
+  const mo = Number(m[2]);
+  const d = Number(m[3]);
+  const maxYear = new Date().getFullYear() + 1;
+  if (y < 2000 || y > maxYear || mo < 1 || mo > 12 || d < 1 || d > 31) return false;
+  const dt = new Date(y, mo - 1, d);
+  return dt.getFullYear() === y && dt.getMonth() === mo - 1 && dt.getDate() === d;
+}
+
 function sanitizeDailyFortuneBlessing(
   raw: unknown
 ): PersistedDailyFortuneBlessing | undefined {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
   const obj = raw as Record<string, unknown>;
-  const date =
-    typeof obj.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(obj.date)
-      ? obj.date
-      : '';
+  const date = isValidCalendarDateKey(obj.date) ? obj.date : '';
   const blessingId =
     typeof obj.blessingId === 'string' && VALID_DAILY_FORTUNE_BLESSINGS.has(obj.blessingId)
       ? (obj.blessingId as DailyFortuneBlessingId)
@@ -611,7 +621,7 @@ function sanitizeDailyFortuneBlessing(
 }
 
 function resolveFortuneDateKey(dateStr?: string): string {
-  if (typeof dateStr === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+  if (isValidCalendarDateKey(dateStr)) {
     return dateStr;
   }
   return getLoopLocalDateKey();
@@ -773,11 +783,13 @@ function applyDailyLoopPillarOnState(
   pillar: DailyLoopPillarId,
   now: Date = new Date()
 ): void {
+  if (typeof pillar !== 'string' || !VALID_DAILY_LOOP_PILLARS.has(pillar)) {
+    return;
+  }
   const todayKey = getLoopLocalDateKey(now);
   const yesterdayKey = getYesterdayLoopDateKey(now);
   const isFutureLoopDate =
-    typeof st.dailyLoopDate === 'string' &&
-    /^\d{4}-\d{2}-\d{2}$/.test(st.dailyLoopDate) &&
+    isValidCalendarDateKey(st.dailyLoopDate) &&
     st.dailyLoopDate > todayKey;
 
   if (st.dailyLoopDate !== todayKey && !isFutureLoopDate) {
@@ -798,8 +810,7 @@ function applyDailyLoopPillarOnState(
         ? Math.max(0, Math.floor(st.dailyLoopStreakDays))
         : 0;
     const isFutureStreakDate =
-      typeof st.lastLoopStreakDate === 'string' &&
-      /^\d{4}-\d{2}-\d{2}$/.test(st.lastLoopStreakDate) &&
+      isValidCalendarDateKey(st.lastLoopStreakDate) &&
       st.lastLoopStreakDate > todayKey;
     if (isFutureStreakDate) {
       // Westward timezone travel or backward clock skew: preserve multi-day streak & date
@@ -823,8 +834,7 @@ function computeDailyLoopSummaryFromState(
 
   const isSameDay = st.dailyLoopDate === todayKey;
   const isFutureLoopDate =
-    typeof st.dailyLoopDate === 'string' &&
-    /^\d{4}-\d{2}-\d{2}$/.test(st.dailyLoopDate) &&
+    isValidCalendarDateKey(st.dailyLoopDate) &&
     st.dailyLoopDate > todayKey;
   const isActiveLoopDay = isSameDay || isFutureLoopDate;
   const todayPillars: DailyLoopPillarId[] = isActiveLoopDay
@@ -839,8 +849,7 @@ function computeDailyLoopSummaryFromState(
       ? Math.max(0, Math.floor(st.dailyLoopStreakDays))
       : 0;
   const isFutureStreakDate =
-    typeof st.lastLoopStreakDate === 'string' &&
-    /^\d{4}-\d{2}-\d{2}$/.test(st.lastLoopStreakDate) &&
+    isValidCalendarDateKey(st.lastLoopStreakDate) &&
     st.lastLoopStreakDate > todayKey;
   const streakActive =
     st.lastLoopStreakDate === todayKey ||
@@ -1032,14 +1041,15 @@ export function loadGameplayLoopState(): GameplayLoopState {
         parsed !== null &&
         Object.prototype.hasOwnProperty.call(parsed, 'migratedLegacyPantry') &&
         parsed.migratedLegacyPantry === true,
-      dailyLoopDate: typeof parsed?.dailyLoopDate === 'string' ? parsed.dailyLoopDate : '',
+      dailyLoopDate: isValidCalendarDateKey(parsed?.dailyLoopDate) ? parsed.dailyLoopDate : '',
       dailyLoopCategories: sanitizeDailyPillars(parsed?.dailyLoopCategories),
       dailyLoopStreakDays:
         typeof parsed?.dailyLoopStreakDays === 'number' && Number.isFinite(parsed.dailyLoopStreakDays)
           ? Math.max(0, Math.floor(parsed.dailyLoopStreakDays))
           : 0,
-      lastLoopStreakDate:
-        typeof parsed?.lastLoopStreakDate === 'string' ? parsed.lastLoopStreakDate : '',
+      lastLoopStreakDate: isValidCalendarDateKey(parsed?.lastLoopStreakDate)
+        ? parsed.lastLoopStreakDate
+        : '',
       dailyComboClaimedTiers: sanitizeClaimedComboTiers(parsed?.dailyComboClaimedTiers),
       ...(cleanBlessing ? { dailyFortuneBlessing: cleanBlessing } : {}),
     };
@@ -1197,6 +1207,9 @@ export function recordDailyLoopPillar(
   now: Date = new Date()
 ): DailyLoopStreakSummary {
   const st = loadGameplayLoopState();
+  if (typeof pillar !== 'string' || !VALID_DAILY_LOOP_PILLARS.has(pillar)) {
+    return computeDailyLoopSummaryFromState(st, now);
+  }
   applyDailyLoopPillarOnState(st, pillar, now);
   saveGameplayLoopState(st);
   return computeDailyLoopSummaryFromState(st, now);
@@ -1244,8 +1257,7 @@ export function claimDailyLoopComboBonus(
   const prevClaimedTiers = [...(st.dailyComboClaimedTiers ?? [])];
   const todayKey = getLoopLocalDateKey(now);
   const isFutureLoopDate =
-    typeof st.dailyLoopDate === 'string' &&
-    /^\d{4}-\d{2}-\d{2}$/.test(st.dailyLoopDate) &&
+    isValidCalendarDateKey(st.dailyLoopDate) &&
     st.dailyLoopDate > todayKey;
   st.dailyLoopDate = isFutureLoopDate ? st.dailyLoopDate : todayKey;
   st.dailyComboClaimedTiers = Array.from(

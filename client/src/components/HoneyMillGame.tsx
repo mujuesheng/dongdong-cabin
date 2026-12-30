@@ -42,6 +42,9 @@ import {
 import { StudioAudioPlayer } from '../lib/studioAudioPlayer';
 import { STUDIO_WORLD_TRACKS } from '../lib/studioMusicCatalog';
 import { worldBgmEngine } from '../lib/worldBgm';
+import { horrorAudio } from '../lib/horrorTheaterEngine';
+import { disposePixelcoreLightingResources } from '../lib/pixelcoreLighting2D';
+import { disposeMysteryCastSpriteCache } from '../lib/mysteryCastSprites';
 import {
   StorySpeakerPortrait,
   resolvePlayerPortraitSpeakerId,
@@ -1004,10 +1007,13 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
       clearTimers();
       bgmPlayerRef.current?.dispose(0.15);
       bgmPlayerRef.current = null;
+      horrorAudio.dispose();
       stopInstanceAmbient(0.3);
       setInstanceAmbientMuted(Boolean(worldBgmEngine.getStatus().muted));
       worldBgmEngine.setExternalMute(false, 'honey_mill');
       disposeHoneyMillRendererCaches();
+      disposePixelcoreLightingResources();
+      disposeMysteryCastSpriteCache();
     };
   }, [clearTimers]);
 
@@ -2997,9 +3003,9 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
       </div>
 
       {/* MAIN 16:9 STAGE + PORTRAIT DOCKED VN DECK */}
-      <main className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#241308] px-2 py-1.5 max-md:p-0 [@media(max-height:540px)]:p-0 max-md:portrait:flex-col max-md:portrait:justify-start max-md:portrait:gap-2 max-md:portrait:px-2 max-md:portrait:pt-[calc(max(0.5rem,var(--safe-top))+2.5rem)] max-md:portrait:pb-[calc(max(0.75rem,var(--safe-bottom))+0.5rem)]">
+      <main className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#241308] px-2 py-1.5 max-md:p-0 [@media(max-height:540px)_and_(orientation:landscape)]:p-0 max-md:portrait:flex-col max-md:portrait:justify-start max-md:portrait:gap-2 max-md:portrait:px-2 max-md:portrait:pt-[calc(max(0.5rem,var(--safe-top))+2.5rem)] max-md:portrait:pb-[calc(max(0.75rem,var(--safe-bottom))+0.5rem)]">
         <div className="relative flex h-full w-full items-center justify-center [container-type:size] max-md:portrait:[container-type:normal] max-md:portrait:h-auto max-md:portrait:shrink-0">
-          <div className="relative aspect-video h-[min(100cqh,calc(100cqw*9/16))] max-h-full w-[min(100cqw,calc(100cqh*16/9))] max-w-full overflow-hidden border-2 border-amber-400/70 bg-[#2a170b] shadow-[0_0_32px_rgba(0,0,0,0.65)] [container-type:size] max-md:border-0 [@media(max-height:540px)]:border-0 max-md:portrait:[container-type:inline-size] max-md:portrait:h-auto max-md:portrait:w-full max-md:portrait:border-2">
+          <div className="relative aspect-video h-[min(100cqh,calc(100cqw*9/16))] max-h-full w-[min(100cqw,calc(100cqh*16/9))] max-w-full overflow-hidden border-2 border-amber-400/70 bg-[#2a170b] shadow-[0_0_32px_rgba(0,0,0,0.65)] [container-type:size] max-md:border-0 [@media(max-height:540px)_and_(orientation:landscape)]:border-0 max-md:portrait:[container-type:inline-size] max-md:portrait:h-auto max-md:portrait:w-full max-md:portrait:border-2">
             <canvas
               ref={canvasRef}
               width={HONEY_W * 2}
@@ -3022,7 +3028,7 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
                   bubbleMode &&
                   (isNarratorBeat || !bubbleAnchor)
                     ? 'bottom-3 max-md:portrait:top-2 max-md:portrait:bottom-auto'
-                    : 'top-2 max-md:top-9 [@media(max-height:540px)]:top-9 max-md:portrait:top-2'
+                    : 'top-2 max-md:top-9 [@media(max-height:540px)_and_(orientation:landscape)]:top-9 max-md:portrait:top-2'
                 } ${
                   toast.tone === 'unlock'
                     ? 'border-emerald-700 bg-emerald-100/95 text-emerald-950'
@@ -3619,7 +3625,7 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
                     <button
                       type="button"
                       onClick={() => startHotspotCutscene(nearbyHotspot)}
-                      className="px-btn px-btn-accent !min-h-[32px] !px-2.5 !text-[11px] font-black"
+                      className="px-btn px-btn-accent max-w-full min-w-0 !min-h-[32px] !px-2.5 !text-[11px] font-black"
                     >
                       <PixelUiIcon name="sparkle" size={12} />
                       <span className="max-w-[110px] truncate">{nearbyHotspot.label}</span>
@@ -3629,9 +3635,9 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
                     <button
                       type="button"
                       onClick={() => enterRoom(nextActRoomTarget)}
-                      className="px-btn px-btn-accent !min-h-[32px] !px-2.5 !text-[11px] font-black"
+                      className="px-btn px-btn-accent max-w-full min-w-0 !min-h-[32px] !px-2.5 !text-[11px] font-black"
                     >
-                      <span>{HONEY_MILL_ROOMS[nextActRoomTarget].name} →</span>
+                      <span className="truncate">{HONEY_MILL_ROOMS[nextActRoomTarget].name} →</span>
                     </button>
                   )}
                 </div>

@@ -23,7 +23,8 @@ export function fixUploadedFilename(rawName = 'file') {
 }
 
 export function getSafeExtension(filename) {
-  const ext = path.extname(filename || '').toLowerCase();
+  const safeFilename = typeof filename === 'string' ? filename : '';
+  const ext = path.extname(safeFilename).toLowerCase();
   if (/^\.[a-z0-9]{1,10}$/.test(ext)) {
     return ext;
   }
@@ -31,8 +32,8 @@ export function getSafeExtension(filename) {
 }
 
 export function classifyFile(ext, mimeType = '') {
-  const e = (ext || '').toLowerCase();
-  const m = (mimeType || '').toLowerCase();
+  const e = (typeof ext === 'string' ? ext : '').toLowerCase();
+  const m = (typeof mimeType === 'string' ? mimeType : '').toLowerCase();
 
   if (m.startsWith('image/') || ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.bmp', '.ico', '.avif'].includes(e)) {
     return 'image';
@@ -68,6 +69,7 @@ export function classifyFile(ext, mimeType = '') {
 }
 
 export function buildContentDisposition(disposition, filename) {
+  const safeDisp = disposition === 'inline' ? 'inline' : 'attachment';
   const rawSafeName =
     path.basename(String(filename || 'download')).replace(/[\x00-\x1f\x7f"\\]/g, '_') || 'download';
   const safeName =
@@ -77,7 +79,7 @@ export function buildContentDisposition(disposition, filename) {
     /['()*]/g,
     (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`
   );
-  return `${disposition}; filename="${asciiFallback}"; filename*=UTF-8''${encoded}`;
+  return `${safeDisp}; filename="${asciiFallback}"; filename*=UTF-8''${encoded}`;
 }
 
 export function sanitizeDownloadFilename(title, ext = '.md') {

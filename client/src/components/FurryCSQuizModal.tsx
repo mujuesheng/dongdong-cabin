@@ -2853,6 +2853,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
 
                 <button
                   type="button"
+                  aria-pressed={untimedMode}
                   onClick={() => {
                     soundEngine.playClick();
                     setUntimedMode((v) => !v);
@@ -3236,6 +3237,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                   {/* Relaxed Untimed Toggle */}
                   <button
                     type="button"
+                    aria-pressed={untimedMode}
                     onClick={() => {
                       soundEngine.playClick();
                       setUntimedMode((v) => !v);

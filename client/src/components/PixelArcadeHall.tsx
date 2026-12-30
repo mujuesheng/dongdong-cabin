@@ -1977,6 +1977,7 @@ export function PixelArcadeHall({
               setShowAllTags((v) => !v);
             }}
             data-active={showAllTags ? 'true' : undefined}
+            aria-pressed={showAllTags}
             title={showAllTags ? '隐藏机台标签' : '显示全部机台标签'}
             aria-label={showAllTags ? '隐藏机台标签' : '显示全部机台标签'}
             className="px-btn px-btn-icon hidden sm:inline-flex"
@@ -1997,6 +1998,7 @@ export function PixelArcadeHall({
               }
             }}
             data-active={musicOn ? 'true' : undefined}
+            aria-pressed={musicOn}
             title={`黑胶点唱机：${bgmStatus.title}`}
             aria-label="切换背景音乐或点唱机"
             className="px-btn px-btn-icon"
@@ -2012,6 +2014,7 @@ export function PixelArcadeHall({
               setMoreMenuOpen((v) => !v);
             }}
             data-active={moreMenuOpen ? 'true' : undefined}
+            aria-expanded={moreMenuOpen}
             title={moreMenuOpen ? '收起菜单' : '更多功能'}
             aria-label={moreMenuOpen ? '收起菜单' : '更多功能'}
             className="px-btn px-btn-icon"
@@ -2252,6 +2255,8 @@ export function PixelArcadeHall({
               setEmotePickerOpen((v) => !v);
             }}
             data-active={emotePickerOpen ? 'true' : undefined}
+            aria-label="角色像素表情动作"
+            aria-expanded={emotePickerOpen}
             title={`角色像素表情动作（快捷键 1–${PLAYER_EMOTES.length}）`}
             className="px-btn px-btn-icon [@media(pointer:fine)]:!min-h-[24px] [@media(pointer:fine)]:!min-w-[24px]"
           >
@@ -2333,6 +2338,7 @@ export function PixelArcadeHall({
               data-active={emotePickerOpen ? 'true' : undefined}
               title={`角色像素表情动作（快捷键 1–${PLAYER_EMOTES.length}）`}
               aria-label="角色像素表情动作"
+              aria-expanded={emotePickerOpen}
               className="px-btn px-btn-icon [@media(pointer:fine)]:!min-h-[24px] [@media(pointer:fine)]:!min-w-[24px]"
             >
               <PixelUiIcon name="emote" size={14} />

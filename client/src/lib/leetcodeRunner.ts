@@ -61,45 +61,50 @@ export function buildLeetCodeWorkerSource(): string {
   return `
 'use strict';
 
+const _call = Function.prototype.call;
+const _bind = Function.prototype.bind;
+const _uncurry = (fn) => _bind.call(_call, fn);
 const _postMessage =
   typeof self !== 'undefined' && typeof self.postMessage === 'function'
-    ? self.postMessage.bind(self)
+    ? _bind.call(self.postMessage, self)
     : null;
 const _ObjectIs = Object.is;
 const _ArrayIsArray = Array.isArray;
 const _ObjectKeys = Object.keys;
-const _hasOwn = Object.prototype.hasOwnProperty;
+const _hasOwn = _uncurry(Object.prototype.hasOwnProperty);
+const _ObjToString = _uncurry(Object.prototype.toString);
 const _JSONStringify = JSON.stringify;
 const _JSONParse = JSON.parse;
-const _ArraySlice = Array.prototype.slice;
-const _ArraySort = Array.prototype.sort;
-const _ArrayMap = Array.prototype.map;
-const _ArrayJoin = Array.prototype.join;
-const _ArrayIndexOf = Array.prototype.indexOf;
-const _ArrayPush = Array.prototype.push;
-const _ArrayPop = Array.prototype.pop;
-const _ArrayShift = Array.prototype.shift;
+const _ArraySlice = _uncurry(Array.prototype.slice);
+const _ArraySort = _uncurry(Array.prototype.sort);
+const _ArrayMap = _uncurry(Array.prototype.map);
+const _ArrayJoin = _uncurry(Array.prototype.join);
+const _ArrayIndexOf = _uncurry(Array.prototype.indexOf);
+const _ArrayPush = _uncurry(Array.prototype.push);
+const _ArrayPop = _uncurry(Array.prototype.pop);
+const _ArrayShift = _uncurry(Array.prototype.shift);
 const _NumberIsNaN = Number.isNaN;
 const _NumberIsFinite = Number.isFinite;
 const _MathAbs = Math.abs;
 const _MathMax = Math.max;
 const _MathRound = Math.round;
 const _String = String;
-const _StringIncludes = String.prototype.includes;
+const _StringIncludes = _uncurry(String.prototype.includes);
 const _TypeError = TypeError;
 const _Set = Set;
-const _SetAdd = Set.prototype.add;
-const _SetHas = Set.prototype.has;
+const _SetAdd = _uncurry(Set.prototype.add);
+const _SetHas = _uncurry(Set.prototype.has);
 const _Map = Map;
-const _MapSet = Map.prototype.set;
-const _MapHas = Map.prototype.has;
-const _MapGet = Map.prototype.get;
-const _FunctionApply = Function.prototype.apply;
+const _MapSet = _uncurry(Map.prototype.set);
+const _MapHas = _uncurry(Map.prototype.has);
+const _MapGet = _uncurry(Map.prototype.get);
+const _FuncApply = _uncurry(Function.prototype.apply);
+const _FuncCall = _uncurry(Function.prototype.call);
 const _ReflectConstruct = Reflect.construct;
 const _DateNow = Date.now;
 const _perfNow =
   typeof performance !== 'undefined' && typeof performance.now === 'function'
-    ? performance.now.bind(performance)
+    ? _bind.call(performance.now, performance)
     : () => _DateNow();
 
 if (typeof self !== 'undefined') {
@@ -200,7 +205,7 @@ function _listToArray(head, limit = 10000) {
     if (++steps > limit) {
       throw new Error('链表疑似存在环或长度超过 ' + limit);
     }
-    _ArrayPush.call(out, cur.val);
+    _ArrayPush(out, cur.val);
     cur = cur.next;
   }
   return { ok: true, value: out };
@@ -212,19 +217,19 @@ function _buildTree(arr) {
   const q = [root];
   let idx = 1;
   while (q.length && idx < arr.length) {
-    const node = _ArrayShift.call(q);
+    const node = _ArrayShift(q);
     if (idx < arr.length) {
       const lv = arr[idx++];
       if (lv !== null && lv !== undefined) {
         node.left = new TreeNode(lv);
-        _ArrayPush.call(q, node.left);
+        _ArrayPush(q, node.left);
       }
     }
     if (idx < arr.length) {
       const rv = arr[idx++];
       if (rv !== null && rv !== undefined) {
         node.right = new TreeNode(rv);
-        _ArrayPush.call(q, node.right);
+        _ArrayPush(q, node.right);
       }
     }
   }
@@ -244,7 +249,7 @@ function _treeToArray(root, limit = 10000) {
   const q = [root];
   let count = 0;
   while (q.length) {
-    const node = _ArrayShift.call(q);
+    const node = _ArrayShift(q);
     if (node !== null && node !== undefined) {
       if (typeof node !== 'object' || _ArrayIsArray(node)) {
         return {
@@ -254,14 +259,14 @@ function _treeToArray(root, limit = 10000) {
         };
       }
       if (++count > limit) throw new Error('树节点数超出限制或存在环');
-      _ArrayPush.call(res, node.val);
-      _ArrayPush.call(q, node.left === undefined ? null : node.left);
-      _ArrayPush.call(q, node.right === undefined ? null : node.right);
+      _ArrayPush(res, node.val);
+      _ArrayPush(q, node.left === undefined ? null : node.left);
+      _ArrayPush(q, node.right === undefined ? null : node.right);
     } else {
-      _ArrayPush.call(res, null);
+      _ArrayPush(res, null);
     }
   }
-  while (res.length > 0 && res[res.length - 1] === null) _ArrayPop.call(res);
+  while (res.length > 0 && res[res.length - 1] === null) _ArrayPop(res);
   return { ok: true, value: res };
 }
 
@@ -285,10 +290,10 @@ function safeStringify(v) {
     if (
       err &&
       (err instanceof _TypeError || err.name === 'TypeError') &&
-      (_StringIncludes.call(msg, 'circular') ||
-        _StringIncludes.call(msg, 'Circular') ||
-        _StringIncludes.call(msg, 'cyclic') ||
-        _StringIncludes.call(msg, 'Cyclic'))
+      (_StringIncludes(msg, 'circular') ||
+        _StringIncludes(msg, 'Circular') ||
+        _StringIncludes(msg, 'cyclic') ||
+        _StringIncludes(msg, 'Cyclic'))
     ) {
       return '[Circular]';
     }
@@ -315,7 +320,7 @@ function deepEqual(a, b, tol = 0, depth = 0) {
   if (_ArrayIsArray(a)) {
     if (a.length !== b.length) return false;
     for (let i = 0; i < a.length; i++) {
-      if (_hasOwn.call(a, i) !== _hasOwn.call(b, i)) return false;
+      if (_hasOwn(a, i) !== _hasOwn(b, i)) return false;
       if (!deepEqual(a[i], b[i], tol, depth + 1)) return false;
     }
     return true;
@@ -325,7 +330,7 @@ function deepEqual(a, b, tol = 0, depth = 0) {
   if (ka.length !== kb.length) return false;
   for (let i = 0; i < ka.length; i++) {
     const k = ka[i];
-    if (!_hasOwn.call(b, k)) return false;
+    if (!_hasOwn(b, k)) return false;
     if (!deepEqual(a[k], b[k], tol, depth + 1)) return false;
   }
   return true;
@@ -333,8 +338,8 @@ function deepEqual(a, b, tol = 0, depth = 0) {
 
 function canonicalSort1D(arr) {
   if (!_ArrayIsArray(arr)) return arr;
-  const copy = _ArraySlice.call(arr);
-  return _ArraySort.call(copy, (x, y) => {
+  const copy = _ArraySlice(arr);
+  return _ArraySort(copy, (x, y) => {
     const sx = safeStringify(x);
     const sy = safeStringify(y);
     return sx < sy ? -1 : sx > sy ? 1 : 0;
@@ -346,7 +351,7 @@ function canonicalSort2D(arr, sortInner) {
   const mapped = [];
   for (let i = 0; i < arr.length; i++) {
     const row = arr[i];
-    _ArrayPush.call(mapped, sortInner && _ArrayIsArray(row) ? canonicalSort1D(row) : row);
+    _ArrayPush(mapped, sortInner && _ArrayIsArray(row) ? canonicalSort1D(row) : row);
   }
   return canonicalSort1D(mapped);
 }
@@ -367,13 +372,13 @@ function verifyBalancedBST(root, expectedNums) {
   let validBst = true;
   const dfs = (node, lo, hi) => {
     if (!node) return 0;
-    if (_SetHas.call(visited, node) || ++nodeCount > 10000) {
+    if (_SetHas(visited, node) || ++nodeCount > 10000) {
       throw new Error('二叉树节点数超出限制或存在环');
     }
-    _SetAdd.call(visited, node);
+    _SetAdd(visited, node);
     if (node.val <= lo || node.val >= hi) validBst = false;
     const lh = dfs(node.left, lo, node.val);
-    _ArrayPush.call(inorder, node.val);
+    _ArrayPush(inorder, node.val);
     const rh = dfs(node.right, node.val, hi);
     if (_MathAbs(lh - rh) > 1) balanced = false;
     return 1 + _MathMax(lh, rh);
@@ -408,10 +413,10 @@ function runJudgePayload(payload) {
 
   const logsRef = { list: [] };
   const activeConsole = {
-    log: (...a) => { if (logsRef.list.length < 40) _ArrayPush.call(logsRef.list, _ArrayJoin.call(_ArrayMap.call(a, safeStringify), ' ')); },
-    warn: (...a) => { if (logsRef.list.length < 40) _ArrayPush.call(logsRef.list, _ArrayJoin.call(_ArrayMap.call(a, safeStringify), ' ')); },
-    info: (...a) => { if (logsRef.list.length < 40) _ArrayPush.call(logsRef.list, _ArrayJoin.call(_ArrayMap.call(a, safeStringify), ' ')); },
-    error: (...a) => { if (logsRef.list.length < 40) _ArrayPush.call(logsRef.list, _ArrayJoin.call(_ArrayMap.call(a, safeStringify), ' ')); },
+    log: (...a) => { if (logsRef.list.length < 40) _ArrayPush(logsRef.list, _ArrayJoin(_ArrayMap(a, safeStringify), ' ')); },
+    warn: (...a) => { if (logsRef.list.length < 40) _ArrayPush(logsRef.list, _ArrayJoin(_ArrayMap(a, safeStringify), ' ')); },
+    info: (...a) => { if (logsRef.list.length < 40) _ArrayPush(logsRef.list, _ArrayJoin(_ArrayMap(a, safeStringify), ' ')); },
+    error: (...a) => { if (logsRef.list.length < 40) _ArrayPush(logsRef.list, _ArrayJoin(_ArrayMap(a, safeStringify), ' ')); },
   };
 
   let userTarget;
@@ -435,7 +440,7 @@ function runJudgePayload(payload) {
         funcName +
         ' !== "undefined" ? ' +
         funcName +
-        ' : undefined);\\n})();\\n})();'
+        ' : void 0);\\n})();\\n})();'
     );
     userTarget = factory(ListNode, TreeNode, _Node, Node, activeConsole, _unsetSentinel);
     if (userTarget === _unsetSentinel || typeof userTarget !== 'function') {
@@ -454,7 +459,7 @@ function runJudgePayload(payload) {
           input: '编译/加载阶段',
           expected: '无语法错误并导出 ' + funcName,
           actual: '',
-          stdout: logsRef.list.length ? _ArrayJoin.call(logsRef.list, '\\n') : undefined,
+          stdout: logsRef.list.length ? _ArrayJoin(logsRef.list, '\\n') : undefined,
           error: err && err.message ? err.message : _String(err),
         },
       ],
@@ -470,7 +475,7 @@ function runJudgePayload(payload) {
     if (idx > 0) logsRef.list = [];
     if (!tc || typeof tc !== 'object' || !_ArrayIsArray(tc.args)) {
       hasRuntimeError = true;
-      _ArrayPush.call(cases, {
+      _ArrayPush(cases, {
         index: idx,
         passed: false,
         input: '无效测试用例',
@@ -480,7 +485,7 @@ function runJudgePayload(payload) {
       });
       continue;
     }
-    const inputDisplay = tc.displayInput || _ArrayJoin.call(_ArrayMap.call(tc.args, safeStringify), ', ');
+    const inputDisplay = tc.displayInput || _ArrayJoin(_ArrayMap(tc.args, safeStringify), ', ');
     const expectedDisplay = safeStringify(tc.expected);
 
     try {
@@ -490,22 +495,22 @@ function runJudgePayload(payload) {
       let actualDisplay = '';
 
       if (judgeKind === 'standard') {
-        actual = _FunctionApply.call(userTarget, undefined, args);
+        actual = _FuncApply(userTarget, undefined, args);
         passed = deepEqual(actual, tc.expected, tol);
         actualDisplay = safeStringify(actual);
       } else if (judgeKind === 'unordered-array') {
-        actual = _FunctionApply.call(userTarget, undefined, args);
+        actual = _FuncApply(userTarget, undefined, args);
         passed = _ArrayIsArray(actual) && deepEqual(canonicalSort1D(actual), canonicalSort1D(tc.expected), tol);
         actualDisplay = safeStringify(actual);
       } else if (judgeKind === 'unordered-2d') {
-        actual = _FunctionApply.call(userTarget, undefined, args);
+        actual = _FuncApply(userTarget, undefined, args);
         const sortInner = Boolean(judgeMeta.sortInner);
         passed =
           _ArrayIsArray(actual) &&
           deepEqual(canonicalSort2D(actual, sortInner), canonicalSort2D(tc.expected, sortInner), tol);
         actualDisplay = safeStringify(actual);
       } else if (judgeKind === 'in-place-first-arg') {
-        _FunctionApply.call(userTarget, undefined, args);
+        _FuncApply(userTarget, undefined, args);
         actual = args[0];
         passed = deepEqual(actual, tc.expected, tol);
         actualDisplay = safeStringify(actual);
@@ -515,7 +520,7 @@ function runJudgePayload(payload) {
           const li = listIndices[k];
           args[li] = _buildList(args[li]);
         }
-        const ret = _FunctionApply.call(userTarget, undefined, args);
+        const ret = _FuncApply(userTarget, undefined, args);
         if (judgeMeta.returnsList) {
           const conv = _listToArray(ret);
           if (conv.ok) {
@@ -535,7 +540,7 @@ function runJudgePayload(payload) {
       } else if (judgeKind === 'linked-list-cycle') {
         const vals = args[0];
         const pos = args[1];
-        const nodes = _ArrayMap.call(vals, (v) => new ListNode(v));
+        const nodes = _ArrayMap(vals, (v) => new ListNode(v));
         for (let i = 0; i < nodes.length - 1; i++) nodes[i].next = nodes[i + 1];
         if (pos >= 0 && pos < nodes.length && nodes.length > 0) {
           nodes[nodes.length - 1].next = nodes[pos];
@@ -556,7 +561,7 @@ function runJudgePayload(payload) {
             actualDisplay = 'undefined';
             passed = false;
           } else {
-            const foundIdx = _ArrayIndexOf.call(nodes, ret);
+            const foundIdx = _ArrayIndexOf(nodes, ret);
             actual = foundIdx;
             actualDisplay = foundIdx >= 0 ? '节点索引 ' + foundIdx + ' (val=' + ret.val + ')' : '非原链表节点引用';
             passed = foundIdx >= 0 && actual === tc.expected;
@@ -568,7 +573,7 @@ function runJudgePayload(payload) {
           const ti = treeIndices[k];
           args[ti] = _buildTree(args[ti]);
         }
-        const ret = _FunctionApply.call(userTarget, undefined, args);
+        const ret = _FuncApply(userTarget, undefined, args);
         if (judgeMeta.returnsTree) {
           const conv = _treeToArray(ret);
           if (conv.ok) {
@@ -596,8 +601,8 @@ function runJudgePayload(payload) {
           if (typeof inst[method] !== 'function') {
             throw new Error('实例缺少方法 ' + method);
           }
-          const r = _FunctionApply.call(inst[method], inst, vals[k]);
-          _ArrayPush.call(out, r === undefined ? null : r);
+          const r = _FuncApply(inst[method], inst, vals[k]);
+          _ArrayPush(out, r === undefined ? null : r);
         }
         actual = out;
         passed = deepEqual(actual, tc.expected, tol);
@@ -608,16 +613,16 @@ function runJudgePayload(payload) {
         passed =
           typeof actual === 'string' &&
           actual.length === tc.expected.length &&
-          _StringIncludes.call(s, actual) &&
+          _StringIncludes(s, actual) &&
           isPalindromeStr(actual);
         actualDisplay = safeStringify(actual);
       } else if (judgeKind === 'custom') {
         const mode = judgeMeta.customMode;
         if (mode === 'intersection-list') {
           const [arrA, arrB, skipA, skipB, intersectVal] = args;
-          const headA = _buildList(_ArraySlice.call(arrA, 0, skipA));
-          const headB = _buildList(_ArraySlice.call(arrB, 0, skipB));
-          const shared = intersectVal !== 0 ? _buildList(_ArraySlice.call(arrA, skipA)) : null;
+          const headA = _buildList(_ArraySlice(arrA, 0, skipA));
+          const headB = _buildList(_ArraySlice(arrB, 0, skipB));
+          const shared = intersectVal !== 0 ? _buildList(_ArraySlice(arrA, skipA)) : null;
           let finalA = headA;
           if (finalA) {
             let p = finalA;
@@ -658,10 +663,10 @@ function runJudgePayload(payload) {
           }
         } else if (mode === 'copy-random-list') {
           const pairs = args[0];
-          const origNodes = _ArrayMap.call(pairs, (p) => new _Node(p[0], null, null));
+          const origNodes = _ArrayMap(pairs, (p) => new _Node(p[0], null, null));
           const origSet = new _Set();
           for (let i = 0; i < origNodes.length; i++) {
-            _SetAdd.call(origSet, origNodes[i]);
+            _SetAdd(origSet, origNodes[i]);
             origNodes[i].next = i + 1 < origNodes.length ? origNodes[i + 1] : null;
             const rIdx = pairs[i][1];
             origNodes[i].random = rIdx !== null && rIdx !== undefined ? origNodes[rIdx] : null;
@@ -681,26 +686,26 @@ function runJudgePayload(payload) {
                 validNodes = false;
                 break;
               }
-              if (copied.length > 2000 || _MapHas.call(copyIndex, cur)) throw new Error('复制链表疑似存在环');
-              if (_SetHas.call(origSet, cur)) deepCopyOk = false;
-              _MapSet.call(copyIndex, cur, copied.length);
-              _ArrayPush.call(copied, cur);
+              if (copied.length > 2000 || _MapHas(copyIndex, cur)) throw new Error('复制链表疑似存在环');
+              if (_SetHas(origSet, cur)) deepCopyOk = false;
+              _MapSet(copyIndex, cur, copied.length);
+              _ArrayPush(copied, cur);
               cur = cur.next;
             }
             if (!validNodes) {
               passed = false;
               actualDisplay = '复制链表中包含非节点元素(' + safeStringify(cur) + ')';
             } else {
-              const serialized = _ArrayMap.call(copied, (n) => [
+              const serialized = _ArrayMap(copied, (n) => [
                 n.val,
-                n.random ? (_MapHas.call(copyIndex, n.random) ? _MapGet.call(copyIndex, n.random) : -999) : null,
+                n.random ? (_MapHas(copyIndex, n.random) ? _MapGet(copyIndex, n.random) : -999) : null,
               ]);
               passed = deepCopyOk && deepEqual(serialized, tc.expected, 0);
               actualDisplay = deepCopyOk ? safeStringify(serialized) : '浅拷贝错误(复用了原链表节点)';
             }
           }
         } else if (mode === 'merge-k-lists') {
-          const heads = _ArrayMap.call(args[0], (a) => _buildList(a));
+          const heads = _ArrayMap(args[0], (a) => _buildList(a));
           const ret = userTarget(heads);
           const conv = _listToArray(ret);
           if (conv.ok) {
@@ -759,7 +764,7 @@ function runJudgePayload(payload) {
           const nodeSet = new _Set();
           const find = (u) => {
             if (!u) return;
-            _SetAdd.call(nodeSet, u);
+            _SetAdd(nodeSet, u);
             if (u.val === pVal) pNode = u;
             if (u.val === qVal) qNode = u;
             find(u.left);
@@ -767,7 +772,7 @@ function runJudgePayload(payload) {
           };
           find(root);
           const ret = userTarget(root, pNode, qNode);
-          passed = Boolean(ret && _SetHas.call(nodeSet, ret) && ret.val === tc.expected);
+          passed = Boolean(ret && _SetHas(nodeSet, ret) && ret.val === tc.expected);
           actualDisplay = ret ? _String(ret.val) : 'null';
         } else {
           throw new Error('未知自定义判题模式: ' + mode);
@@ -775,23 +780,23 @@ function runJudgePayload(payload) {
       }
 
       if (passed) passedCount++;
-      _ArrayPush.call(cases, {
+      _ArrayPush(cases, {
         index: idx,
         passed,
         input: inputDisplay,
         expected: expectedDisplay,
         actual: actualDisplay,
-        stdout: logsRef.list.length ? _ArrayJoin.call(logsRef.list, '\\n') : undefined,
+        stdout: logsRef.list.length ? _ArrayJoin(logsRef.list, '\\n') : undefined,
       });
     } catch (err) {
       hasRuntimeError = true;
-      _ArrayPush.call(cases, {
+      _ArrayPush(cases, {
         index: idx,
         passed: false,
         input: inputDisplay,
         expected: expectedDisplay,
         actual: '',
-        stdout: logsRef.list.length ? _ArrayJoin.call(logsRef.list, '\\n') : undefined,
+        stdout: logsRef.list.length ? _ArrayJoin(logsRef.list, '\\n') : undefined,
         error: err && err.message ? err.message : _String(err),
       });
     }
@@ -1199,7 +1204,8 @@ function buildLocalHeuristicReview(
   const hasBinarySearch = /(>> 1|\/\/ 2|lower_bound|upper_bound|bisect)/.test(trimmed);
   const hasStackQueue = /(stack<|queue<|deque|\.pop\(|\.shift\(|heapq|priority_queue)/.test(trimmed);
   const hasDp = /(\bdp\b|memo|cache)/.test(trimmed);
-  const hasRecursion = new RegExp(`\\b(dfs|bfs|backtrack|solve|${problem.funcName})\\s*\\(`).test(trimmed);
+  const escapedFuncName = problem.funcName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const hasRecursion = new RegExp(`\\b(dfs|bfs|backtrack|solve|${escapedFuncName})\\s*\\(`).test(trimmed);
   const loopCount = (trimmed.match(/\b(for|while)\b/g) || []).length;
 
   if (hasHash) strengths.push('善用哈希表/集合优化查找，有助于降低重复查询开销');

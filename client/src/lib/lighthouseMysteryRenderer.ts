@@ -22,6 +22,7 @@ import {
 } from './cinematicCamera';
 import { drawWorldCharacter, hash2d, rect, shadeHex } from './pixelRenderer';
 import {
+  disposeMysteryCastSpriteCache,
   drawMysteryCastSprite,
   type MysteryCastSpriteId,
 } from './mysteryCastSprites';
@@ -3094,6 +3095,7 @@ export function disposeLighthouseMysteryRendererCaches(): void {
     c.height = 0;
   }
   floorBackdropCache.clear();
+  disposeMysteryCastSpriteCache();
 }
 
 function getCachedFloorBackdrop(floorId: LighthouseFloorId): HTMLCanvasElement | null {

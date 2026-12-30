@@ -57,6 +57,7 @@ function getCachedZooPlazaGradient(
   }
   let grad = ctxMap.get(key);
   if (!grad) {
+    if (ctxMap.size >= 32) ctxMap.clear();
     grad = factory();
     ctxMap.set(key, grad);
   }

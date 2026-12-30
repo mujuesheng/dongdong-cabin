@@ -64,6 +64,17 @@ const OUTLINE_HEX = '#21130d';
 const MAX_CAST_SPRITE_CACHE = 96;
 const castSpriteCache = new Map<string, HTMLCanvasElement>();
 
+/** Release all cached 72x96 mystery cast sprite canvases to reclaim VRAM on unmount. */
+export function disposeMysteryCastSpriteCache(): void {
+  if (castSpriteCache.size > 0) {
+    for (const canvas of castSpriteCache.values()) {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
+    castSpriteCache.clear();
+  }
+}
+
 interface ColorRamp {
   hi2: string;
   hi: string;

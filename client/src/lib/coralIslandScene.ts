@@ -18,7 +18,10 @@ import {
   drawSwayingIndependentTree,
 } from './hdSceneLiveMotion';
 import { drawModularSpriteBottom } from './modularHdSprites';
-import { drawSteppedPixelWaterSurface } from './steppedPixelWater';
+import {
+  disposeSteppedWaterCache,
+  drawSteppedPixelWaterSurface,
+} from './steppedPixelWater';
 import type { ZoneCollisionMap } from './collision';
 import { hash2d, hexToRgb, shadeHex } from './pixelRenderer';
 import { drawNb3Sprite } from './nb3SpriteEngine';
@@ -5278,6 +5281,7 @@ export function renderCoralIslandScene(
 
 export function disposeCoralIslandSceneCaches(): void {
   releaseFallbackBackdropCaches();
+  disposeSteppedWaterCache();
   if (coralNpcCache.size > 0) {
     for (const canvas of coralNpcCache.values()) {
       canvas.width = 0;

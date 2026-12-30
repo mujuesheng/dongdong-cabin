@@ -1715,6 +1715,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
                           setPendingJsonImport(null);
                         }}
                         rows={3}
+                        aria-label="粘贴存档 JSON 备份"
                         placeholder={`在此粘贴完整的${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}存档 JSON（支持 v2 校验格式与 v1 旧版格式）`}
                         className="w-full resize-y border border-[#d8cebc] bg-[#fffdf8] p-2.5 font-mono text-xs text-[#1f1b16] placeholder:text-[#9b907f] focus:border-[#1e6b52] focus:outline-none"
                       />
@@ -1982,6 +1983,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
                         readOnly
                         value={syncExport.code}
                         rows={3}
+                        aria-label="跨设备同步码"
                         onFocus={(e) => e.currentTarget.select()}
                         className="w-full resize-none border border-[#d8cebc] bg-[#fffdf8] p-2.5 font-mono text-xs break-all text-[#1f1b16] focus:border-[#1e6b52] focus:outline-none"
                       />
@@ -2008,6 +2010,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
                     value={syncPasteInput}
                     onChange={(e) => setSyncPasteInput(e.target.value)}
                     rows={3}
+                    aria-label="粘贴跨设备同步码"
                     placeholder="在此粘贴来自另一台设备的同步码（以 DDC1- 或 DDC0- 开头，自动忽略换行与空格）..."
                     className="w-full resize-y border border-[#d8cebc] bg-[#f8f3e8] p-2.5 font-mono text-xs break-all text-[#1f1b16] placeholder:text-[#9b907f] focus:border-[#1e6b52] focus:bg-[#fffdf8] focus:outline-none"
                   />

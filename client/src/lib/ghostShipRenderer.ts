@@ -17,6 +17,7 @@ import {
   shadeHex,
 } from './pixelRenderer';
 import {
+  disposeMysteryCastSpriteCache,
   drawMysteryCastSprite,
   type MysteryCastSpriteId,
 } from './mysteryCastSprites';
@@ -242,6 +243,7 @@ export function disposeGhostShipRendererCaches(): void {
     }
     bayerPatternCache.clear();
   }
+  disposeMysteryCastSpriteCache();
 }
 
 // ============================================================================

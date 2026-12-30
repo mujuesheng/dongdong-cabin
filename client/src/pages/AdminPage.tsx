@@ -762,13 +762,15 @@ export function AdminPage() {
       )}
 
       {/* Tabs */}
-      <div className="mt-6 flex flex-wrap gap-2">
+      <div role="tablist" aria-label="后台管理分类" className="mt-6 flex flex-wrap gap-2">
         {tabs.map((t) => {
           const Icon = t.icon;
           return (
             <button
               key={t.id}
               type="button"
+              role="tab"
+              aria-selected={tab === t.id}
               onClick={() => setTab(t.id)}
               className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition-colors ${
                 tab === t.id

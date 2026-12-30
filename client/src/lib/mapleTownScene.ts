@@ -17,12 +17,16 @@ import {
   resolveCanonicalTrainVisuals,
 } from './hdSceneLiveMotion';
 import { drawModularSpriteBottom } from './modularHdSprites';
-import { drawSteppedPixelWaterSurface } from './steppedPixelWater';
+import {
+  disposeSteppedWaterCache,
+  drawSteppedPixelWaterSurface,
+} from './steppedPixelWater';
 import { loadGameSettings } from './gameSettings';
 import type { ZoneCollisionMap } from './collision';
 import { hash2d, hexToRgb, px, rect, shadeHex } from './pixelRenderer';
 import { drawNb3Sprite } from './nb3SpriteEngine';
 import {
+  disposeFoliageCache,
   drawCachedFoliageCanopy,
   drawDistantNotchedTreeCrown,
   drawGnarledBranch,
@@ -4907,6 +4911,8 @@ export function renderMapleTownScene(
 }
 
 export function disposeMapleTownSceneCaches(): void {
+  disposeFoliageCache();
+  disposeSteppedWaterCache();
   if (mapleNpcSpriteCache.size > 0) {
     for (const canvas of mapleNpcSpriteCache.values()) {
       canvas.width = 0;

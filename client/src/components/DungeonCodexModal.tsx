@@ -1844,6 +1844,7 @@ export function DungeonCodexModal({
                         value={bossQuery}
                         onChange={(e) => setBossQuery(e.target.value)}
                         onKeyDown={handleSearchInputKeyDown}
+                        aria-label="搜索首领图鉴"
                         placeholder="搜索生态 / 首领名 / 招式 / 破解攻略..."
                         className="w-full border border-[#C8BEA9] bg-[#F8F3E8] py-1.5 pl-8 pr-8 text-xs font-medium text-[#1F1B16] placeholder-[#8C7F6D] focus:border-[#1E6B52] focus:bg-[#FFFDF8] focus:outline-none"
                       />
@@ -2019,6 +2020,7 @@ export function DungeonCodexModal({
                         value={weaponQuery}
                         onChange={(e) => setWeaponQuery(e.target.value)}
                         onKeyDown={handleSearchInputKeyDown}
+                        aria-label="搜索武器图鉴"
                         placeholder="搜索武器名 / 特质 / 联动 / 词条..."
                         className="w-full border border-[#C8BEA9] bg-[#F8F3E8] py-1.5 pl-8 pr-8 text-xs font-medium text-[#1F1B16] placeholder-[#8C7F6D] focus:border-[#1E6B52] focus:bg-[#FFFDF8] focus:outline-none"
                       />
@@ -2194,6 +2196,7 @@ export function DungeonCodexModal({
                         value={enemyQuery}
                         onChange={(e) => setEnemyQuery(e.target.value)}
                         onKeyDown={handleSearchInputKeyDown}
+                        aria-label="搜索怪物图鉴"
                         placeholder={`全局搜索${TOTAL_BIOME_ENEMY_COUNT}种怪物名 / 技能 / 生态...`}
                         className="w-full border border-[#C8BEA9] bg-[#F8F3E8] py-1.5 pl-8 pr-8 text-xs font-medium text-[#1F1B16] placeholder-[#8C7F6D] focus:border-[#1E6B52] focus:bg-[#FFFDF8] focus:outline-none"
                       />
@@ -2532,6 +2535,7 @@ export function DungeonCodexModal({
                         value={relicQuery}
                         onChange={(e) => setRelicQuery(e.target.value)}
                         onKeyDown={handleSearchInputKeyDown}
+                        aria-label="搜索遗物图鉴"
                         placeholder="搜索遗物名 / 效果 / 流派羁绊..."
                         className="w-full border border-[#C8BEA9] bg-[#F8F3E8] py-1.5 pl-8 pr-8 text-xs font-medium text-[#1F1B16] placeholder-[#8C7F6D] focus:border-[#1E6B52] focus:bg-[#FFFDF8] focus:outline-none"
                       />
@@ -2762,6 +2766,7 @@ export function DungeonCodexModal({
                         value={synergyQuery}
                         onChange={(e) => setSynergyQuery(e.target.value)}
                         onKeyDown={handleSearchInputKeyDown}
+                        aria-label="搜索流派羁绊图鉴"
                         placeholder="搜索流派羁绊 / 遗物配方 / 职业..."
                         className="w-full border border-[#C8BEA9] bg-[#F8F3E8] py-1.5 pl-8 pr-8 text-xs font-medium text-[#1F1B16] placeholder-[#8C7F6D] focus:border-[#1E6B52] focus:bg-[#FFFDF8] focus:outline-none"
                       />

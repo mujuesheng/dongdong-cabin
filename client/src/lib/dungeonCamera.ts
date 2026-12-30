@@ -127,9 +127,19 @@ export type CameraConfigOptions = Partial<
 
 let nextShakeSeed = 1;
 
+const DEFAULT_DEADZONE_W = 72;
+const DEFAULT_DEADZONE_H = 44;
+const DEFAULT_DAMPING = 7.8;
+const DEFAULT_LOOKAHEAD_DAMPING = 4.2;
+const DEFAULT_AIM_LOOKAHEAD_DIST = 44;
+
 function clamp(v: number, min: number, max: number): number {
   if (!Number.isFinite(v)) return min;
   return v < min ? min : v > max ? max : v;
+}
+
+function sanitizeNonNegative(v: number | undefined, fallback: number): number {
+  return typeof v === 'number' && Number.isFinite(v) ? Math.max(0, v) : fallback;
 }
 
 function easeInOutCubic(t: number): number {
@@ -148,11 +158,11 @@ export function createCameraState(options?: CameraConfigOptions): CameraState {
     focusY: VIEW_H * 0.5,
     lookAheadX: 0,
     lookAheadY: 0,
-    deadzoneW: options?.deadzoneW ?? 72,
-    deadzoneH: options?.deadzoneH ?? 44,
-    damping: options?.damping ?? 7.8,
-    lookAheadDamping: options?.lookAheadDamping ?? 4.2,
-    aimLookAheadDist: options?.aimLookAheadDist ?? 44,
+    deadzoneW: sanitizeNonNegative(options?.deadzoneW, DEFAULT_DEADZONE_W),
+    deadzoneH: sanitizeNonNegative(options?.deadzoneH, DEFAULT_DEADZONE_H),
+    damping: sanitizeNonNegative(options?.damping, DEFAULT_DAMPING),
+    lookAheadDamping: sanitizeNonNegative(options?.lookAheadDamping, DEFAULT_LOOKAHEAD_DAMPING),
+    aimLookAheadDist: sanitizeNonNegative(options?.aimLookAheadDist, DEFAULT_AIM_LOOKAHEAD_DIST),
     shakes: [],
     trauma: 0,
     shakeStrength: 1,
@@ -356,6 +366,8 @@ export function stepCameraShakeOnly(
   cam: CameraState,
   dtMs: number
 ): { renderX: number; renderY: number; shakeOffsetX: number; shakeOffsetY: number } {
+  if (!Number.isFinite(cam.x)) cam.x = 0;
+  if (!Number.isFinite(cam.y)) cam.y = 0;
   const safeDtMs = clamp(dtMs, 0, 100);
   const { sx, sy } = stepShake(cam, safeDtMs, safeDtMs / 1000);
   const viewX = Math.round(cam.x);
@@ -372,8 +384,14 @@ export function stepCameraShakeOnly(
  * Updates shake layers and trauma decay, returning crisp pixel-rounded offsets.
  */
 function stepShake(cam: CameraState, dtMs: number, dtSec: number): { sx: number; sy: number } {
-  cam.shakeTime += dtSec;
-  cam.trauma = Math.max(0, cam.trauma - dtSec * 1.85);
+  const safeDtMs = clamp(dtMs, 0, 100);
+  const safeDtSec = Number.isFinite(dtSec) && dtSec >= 0 ? dtSec : safeDtMs / 1000;
+  if (!Number.isFinite(cam.shakeTime)) cam.shakeTime = 0;
+  if (!Number.isFinite(cam.trauma)) cam.trauma = 0;
+  if (!Number.isFinite(cam.shakeStrength)) cam.shakeStrength = 1;
+
+  cam.shakeTime += safeDtSec;
+  cam.trauma = clamp(cam.trauma - safeDtSec * 1.85, 0, 1);
 
   if (cam.shakeStrength <= 0) {
     cam.shakes.length = 0;
@@ -388,7 +406,18 @@ function stepShake(cam: CameraState, dtMs: number, dtSec: number): { sx: number;
 
   for (let i = cam.shakes.length - 1; i >= 0; i--) {
     const layer = cam.shakes[i];
-    layer.elapsedMs += dtMs;
+    if (
+      !layer ||
+      !Number.isFinite(layer.elapsedMs) ||
+      !Number.isFinite(layer.durationMs) ||
+      layer.durationMs <= 0 ||
+      !Number.isFinite(layer.power) ||
+      !Number.isFinite(layer.seed)
+    ) {
+      cam.shakes.splice(i, 1);
+      continue;
+    }
+    layer.elapsedMs += safeDtMs;
     if (layer.elapsedMs >= layer.durationMs) {
       cam.shakes.splice(i, 1);
       continue;
@@ -399,7 +428,12 @@ function stepShake(cam: CameraState, dtMs: number, dtSec: number): { sx: number;
     const amp = layer.power * decay;
     const t = layer.elapsedMs * 0.055 + layer.seed;
 
-    if (layer.dirX !== undefined && layer.dirY !== undefined) {
+    if (
+      layer.dirX !== undefined &&
+      layer.dirY !== undefined &&
+      Number.isFinite(layer.dirX) &&
+      Number.isFinite(layer.dirY)
+    ) {
       // Crisp directional kick + light perpendicular shudder
       const kick = Math.cos(layer.elapsedMs * 0.032) * amp;
       const perp = Math.sin(t * 2.1) * amp * 0.28;
@@ -427,8 +461,11 @@ function stepShake(cam: CameraState, dtMs: number, dtSec: number): { sx: number;
     return { sx: 0, sy: 0 };
   }
 
-  const sx = Math.round(clamp(rawX * cam.shakeStrength, -22, 22));
-  const sy = Math.round(clamp(rawY * cam.shakeStrength, -18, 18));
+  if (!Number.isFinite(rawX)) rawX = 0;
+  if (!Number.isFinite(rawY)) rawY = 0;
+  const strength = clamp(cam.shakeStrength, 0, 1);
+  const sx = Math.round(clamp(rawX * strength, -22, 22));
+  const sy = Math.round(clamp(rawY * strength, -18, 18));
   cam.shakeOffsetX = sx;
   cam.shakeOffsetY = sy;
   return { sx, sy };
@@ -479,6 +516,12 @@ export function updateCamera(cam: CameraState, params: CameraUpdateParams): Came
   const safeVx = Number.isFinite(vx) ? vx : 0;
   const safeVy = Number.isFinite(vy) ? vy : 0;
   const safeVerticalBias = Number.isFinite(verticalBias) ? verticalBias : 0;
+
+  cam.deadzoneW = sanitizeNonNegative(cam.deadzoneW, DEFAULT_DEADZONE_W);
+  cam.deadzoneH = sanitizeNonNegative(cam.deadzoneH, DEFAULT_DEADZONE_H);
+  cam.damping = sanitizeNonNegative(cam.damping, DEFAULT_DAMPING);
+  cam.lookAheadDamping = sanitizeNonNegative(cam.lookAheadDamping, DEFAULT_LOOKAHEAD_DAMPING);
+  cam.aimLookAheadDist = sanitizeNonNegative(cam.aimLookAheadDist, DEFAULT_AIM_LOOKAHEAD_DIST);
 
   if (!Number.isFinite(cam.focusX)) cam.focusX = safePx;
   if (!Number.isFinite(cam.focusY)) cam.focusY = safePy;

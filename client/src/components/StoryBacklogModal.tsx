@@ -895,6 +895,7 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
                     type="text"
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
+                    aria-label="搜索剧情对话记录"
                     placeholder="搜索角色、台词或章节..."
                     className="w-full border border-[#b4834b] bg-[#FFFDF8] py-1 pr-6 pl-7 text-xs font-semibold text-[#1F1B16] outline-none placeholder:text-[#8c7355] focus:border-[#593318] [@media(max-height:460px)]:py-0.5 [@media(max-height:460px)]:text-[11px]"
                   />

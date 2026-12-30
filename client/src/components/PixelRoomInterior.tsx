@@ -86,9 +86,11 @@ import {
 import { clearLivingMixPlateCache, drawModularSpriteBottom, renderIndoorScene, WORLD_H, WORLD_W } from '../lib/terrariaScenes';
 import {
   applyPixelcoreSceneLighting,
+  disposePixelcoreLightingResources,
   isPixelcoreReducedMotion,
   type PixelcoreLightingPreset,
 } from '../lib/pixelcoreLighting2D';
+import { clearCompositedBackdropCache } from '../lib/hdSceneBackdrop';
 import {
   computeWalkPath,
   findNearestWalkable,
@@ -1274,6 +1276,8 @@ export function PixelRoomInterior({
       window.removeEventListener('storage', syncBlessing);
       window.removeEventListener('focus', syncBlessing);
       clearLivingMixPlateCache();
+      clearCompositedBackdropCache();
+      disposePixelcoreLightingResources();
     };
   }, []);
 
@@ -4681,9 +4685,16 @@ export function PixelRoomInterior({
                 <span className="truncate text-[11px] font-black text-[#8c4a18]">
                   {stripLeadingEmoji(dialogue.speaker)}
                 </span>
-                <span className="anim-bob shrink-0 text-[10px] font-black text-[#8c4a18]">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setDialogue(null);
+                  }}
+                  className="anim-bob appearance-none shrink-0 cursor-pointer border-0 bg-transparent p-0 text-[10px] font-black text-[#8c4a18]"
+                >
                   ▼ 关闭
-                </span>
+                </button>
               </div>
               <p className="mt-0.5 text-xs leading-snug font-bold">
                 <PixelTypewriterText text={dialogue.text} speakerId={dialogue.speaker} />
