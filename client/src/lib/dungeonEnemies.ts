@@ -249,8 +249,13 @@ const CORE_ENEMY_DIMENSIONS: Partial<Record<EnemyKind, { w: number; h: number }>
 };
 
 function getEnemyDimensions(kind: EnemyKind, scale = 1): { w: number; h: number } {
-  const extra = EXTRA_ENEMY_META[kind];
-  const base = extra ? { w: extra.w, h: extra.h } : CORE_ENEMY_DIMENSIONS[kind] ?? { w: 24, h: 28 };
+  const extra = Object.prototype.hasOwnProperty.call(EXTRA_ENEMY_META, kind)
+    ? EXTRA_ENEMY_META[kind]
+    : undefined;
+  const coreDim = Object.prototype.hasOwnProperty.call(CORE_ENEMY_DIMENSIONS, kind)
+    ? CORE_ENEMY_DIMENSIONS[kind]
+    : undefined;
+  const base = extra ? { w: extra.w, h: extra.h } : coreDim ?? { w: 24, h: 28 };
   return {
     w: Math.max(16, Math.round(base.w * scale)),
     h: Math.max(16, Math.round(base.h * scale)),
@@ -258,7 +263,9 @@ function getEnemyDimensions(kind: EnemyKind, scale = 1): { w: number; h: number 
 }
 
 function getDisplayName(kind: EnemyKind, variant: number, bossVariant?: BossVariant): string {
-  const extra = EXTRA_ENEMY_META[kind];
+  const extra = Object.prototype.hasOwnProperty.call(EXTRA_ENEMY_META, kind)
+    ? EXTRA_ENEMY_META[kind]
+    : undefined;
   if (extra) {
     return extra.names[Math.abs(variant) % extra.names.length];
   }
@@ -280,14 +287,16 @@ function getDisplayName(kind: EnemyKind, variant: number, bossVariant?: BossVari
     case 'astralMage':
       return '星穹秘法学者';
     case 'boss':
-      return BOSS_NAMES[bossVariant ?? 'abyssOverlord'];
+      return bossVariant && Object.prototype.hasOwnProperty.call(BOSS_NAMES, bossVariant)
+        ? BOSS_NAMES[bossVariant]
+        : BOSS_NAMES.abyssOverlord;
     default:
       return '地牢魔物';
   }
 }
 
 function computeEnemyHp(kind: EnemyKind, floorDepth: number, isElite: boolean, specHpMult = 1): number {
-  const safeDepth = Math.max(1, floorDepth);
+  const safeDepth = Number.isFinite(floorDepth) ? Math.max(1, Math.min(15, Math.round(floorDepth))) : 1;
   const stage = safeDepth <= 5 ? 1 : safeDepth <= 10 ? 2 : 3;
   const sub = ((safeDepth - 1) % 5) / 4; // 0..1 within the current stage
 
@@ -314,8 +323,13 @@ function computeEnemyHp(kind: EnemyKind, floorDepth: number, isElite: boolean, s
     crystalGolem: 34,
   };
 
-  const extra = EXTRA_ENEMY_META[kind];
-  const baseHp = extra ? Math.round(21 * extra.hpMult) : coreBaseHpMap[kind] ?? 20;
+  const extra = Object.prototype.hasOwnProperty.call(EXTRA_ENEMY_META, kind)
+    ? EXTRA_ENEMY_META[kind]
+    : undefined;
+  const coreBaseHp = Object.prototype.hasOwnProperty.call(coreBaseHpMap, kind)
+    ? coreBaseHpMap[kind]
+    : undefined;
+  const baseHp = extra ? Math.round(21 * extra.hpMult) : coreBaseHp ?? 20;
   const eliteMult = isElite ? 1.65 : 1.0;
   return Math.max(1, Math.round(baseHp * stageMult * eliteMult * specHpMult));
 }
@@ -808,8 +822,9 @@ export function spawnBiomeEnemies(
   biomeBoss?: BiomeBossDef,
   biomeStyle?: BiomeBackdropStyle
 ): ActiveEnemy[] {
-  const rng = createLocalRng((seed ^ hashString(room.id) ^ Math.imul(floorDepth, 2654435761)) >>> 0);
-  const diff = getFloorDifficultyProfile(floorDepth);
+  const safeDepth = Number.isFinite(floorDepth) ? Math.max(1, Math.min(15, Math.round(floorDepth))) : 1;
+  const rng = createLocalRng((seed ^ hashString(room.id) ^ Math.imul(safeDepth, 2654435761)) >>> 0);
+  const diff = getFloorDifficultyProfile(safeDepth);
   const result: ActiveEnemy[] = [];
   const usedKinds = new Set<EnemyKind>();
   const usedSpecIds = new Set<string>();
@@ -834,7 +849,7 @@ export function spawnBiomeEnemies(
       const snap = snapToFloorBelow(room, sp.x, sp.y, sp.patrolMin, sp.patrolMax, dims.w * 0.5, dims.h);
       const bossScript = resolveBossAIScript(biomeBoss?.id, bossVariant);
       const baseBossHp =
-        computeEnemyHp('boss', floorDepth, false) + Math.round((biomeBoss?.hpBonus ?? 0) * 2.5);
+        computeEnemyHp('boss', safeDepth, false) + Math.round((biomeBoss?.hpBonus ?? 0) * 2.5);
       const bossHp = Math.round(baseBossHp * bossScript.hpMult);
       const bossEnemy: ActiveEnemy = {
         id: sp.id,
@@ -928,7 +943,7 @@ export function spawnBiomeEnemies(
     usedKinds.add(picked.kind);
     if (pickedSpec) usedSpecIds.add(pickedSpec.id);
     const dims = getEnemyDimensions(picked.kind, pickedSpec?.skin.scale ?? 1);
-    const hp = computeEnemyHp(picked.kind, floorDepth, isEliteRoom, pickedSpec?.combat.hpMult ?? 1);
+    const hp = computeEnemyHp(picked.kind, safeDepth, isEliteRoom, pickedSpec?.combat.hpMult ?? 1);
     const isGrounded = GROUNDED_KINDS.has(picked.kind);
     const displayName = pickedSpec ? pickedSpec.name : getDisplayName(picked.kind, picked.variant);
     const entryGraceMs = diff.stage === 1 ? Math.round(550 + (5 - Math.min(5, diff.floorDepth)) * 120) : 0;
@@ -1046,6 +1061,7 @@ export function updateEnemyAI(params: {
   playSlash: () => void;
   playHit: () => void;
 }): void {
+  if (!params.en.isTrainingDummy && (!Number.isFinite(params.en.hp) || params.en.hp <= 0)) return;
   updateEnemyAICore(params);
   // Strictly keep every enemy out of solid brick walls/terraces after every AI step!
   resolveEnemyOutOfSolidBricks(params.en, params.room);
@@ -1077,8 +1093,8 @@ function updateEnemyAICore(params: {
     en,
     px,
     py,
-    dt: rawDt,
-    step: rawStep,
+    dt: inRawDt,
+    step: inRawStep,
     now,
     floorDepth = 1,
     activeRoomProjCount = 0,
@@ -1091,6 +1107,13 @@ function updateEnemyAICore(params: {
     playSlash,
     playHit,
   } = params;
+
+  if (!en.isTrainingDummy && (!Number.isFinite(en.hp) || en.hp <= 0)) return;
+  const rawDt = Number.isFinite(inRawDt) && inRawDt > 0 ? Math.min(inRawDt, 100) : 0;
+  const rawStep =
+    Number.isFinite(inRawStep) && inRawStep >= 0
+      ? Math.min(inRawStep, 6)
+      : rawDt / 16.667;
 
   const isBoss = en.kind === 'boss';
   const diff = getFloorDifficultyProfile(floorDepth);

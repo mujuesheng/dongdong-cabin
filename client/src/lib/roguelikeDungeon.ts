@@ -127,7 +127,7 @@ export function rollProgressChestRarity(
   context: 'treasure' | 'elite' | 'combat',
   rand: () => number = Math.random
 ): ChestRarity {
-  const d = Math.max(1, Math.min(15, Math.round(floorDepth)));
+  const d = Number.isFinite(floorDepth) ? Math.max(1, Math.min(15, Math.round(floorDepth))) : 1;
   const r = rand();
   if (context === 'treasure') {
     if (d <= 2) return r < 0.2 ? 'common' : 'fine'; // 1-1~1-2: mostly 蓝武器箱
@@ -308,17 +308,20 @@ export function getSawbladePosition(
   saw: SawbladeHazard,
   now: number
 ): { x: number; y: number } {
+  const sx = Number.isFinite(saw.x) ? saw.x : 0;
+  const sy = Number.isFinite(saw.y) ? saw.y : 0;
   if (saw.endX === undefined && saw.endY === undefined) {
-    return { x: saw.x, y: saw.y };
+    return { x: sx, y: sy };
   }
-  const ex = saw.endX ?? saw.x;
-  const ey = saw.endY ?? saw.y;
-  const speed = saw.speed ?? 1.5;
-  const phase = saw.phase ?? 0;
-  const t = 0.5 - 0.5 * Math.cos((now / 1000) * speed + phase);
+  const ex = saw.endX !== undefined && Number.isFinite(saw.endX) ? saw.endX : sx;
+  const ey = saw.endY !== undefined && Number.isFinite(saw.endY) ? saw.endY : sy;
+  const safeNow = Number.isFinite(now) ? now : 0;
+  const speed = saw.speed !== undefined && Number.isFinite(saw.speed) ? saw.speed : 1.5;
+  const phase = saw.phase !== undefined && Number.isFinite(saw.phase) ? saw.phase : 0;
+  const t = 0.5 - 0.5 * Math.cos((safeNow / 1000) * speed + phase);
   return {
-    x: saw.x + (ex - saw.x) * t,
-    y: saw.y + (ey - saw.y) * t,
+    x: sx + (ex - sx) * t,
+    y: sy + (ey - sy) * t,
   };
 }
 
@@ -2653,20 +2656,22 @@ export function generateFloorMap(
   seed?: number,
   biomeOverride?: BiomeDef
 ): FloorMap {
-  const floorDepth = (stage - 1) * 5 + subFloor;
+  const safeStage = (Number.isFinite(stage) ? Math.max(1, Math.min(3, Math.round(stage))) : 1) as DungeonStage;
+  const safeSubFloor = (Number.isFinite(subFloor) ? Math.max(1, Math.min(5, Math.round(subFloor))) : 1) as DungeonSubFloor;
+  const floorDepth = (safeStage - 1) * 5 + safeSubFloor;
   const baseSeed =
     seed !== undefined
       ? (seed >>> 0) || 1337
       : ((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0) || 1337;
   // Mix stage & subFloor into RNG state so passing a run seed produces distinct floors 1-1..3-5
   const floorSeed =
-    (baseSeed ^ Math.imul(stage * 73856093 + subFloor * 19349663, 0x9e3779b1)) >>> 0 || 1337;
+    (baseSeed ^ Math.imul(safeStage * 73856093 + safeSubFloor * 19349663, 0x9e3779b1)) >>> 0 || 1337;
   const rng = createRng(floorSeed);
-  const cfg = STAGE_CONFIGS[stage];
-  const biome = biomeOverride ?? rollBiomeForStage(stage, baseSeed);
-  const stageBoss = pickBiomeBoss(biome, baseSeed ^ Math.imul(stage, 99173));
+  const cfg = STAGE_CONFIGS[safeStage];
+  const biome = biomeOverride ?? rollBiomeForStage(safeStage, baseSeed);
+  const stageBoss = pickBiomeBoss(biome, baseSeed ^ Math.imul(safeStage, 99173));
 
-  const { nodes, startId, bossOrPortalId, parkourId } = generateFloorGraph(stage, subFloor, rng);
+  const { nodes, startId, bossOrPortalId, parkourId } = generateFloorGraph(safeStage, safeSubFloor, rng);
 
   const rooms: Record<string, RoguelikeRoomDef> = {};
   const roomList: RoguelikeRoomDef[] = [];
@@ -2677,8 +2682,8 @@ export function generateFloorMap(
   for (const node of nodes.values()) {
     const def = buildRoomDef(
       node,
-      stage,
-      subFloor,
+      safeStage,
+      safeSubFloor,
       floorDepth,
       biome,
       combatNameCursor,
@@ -2689,7 +2694,7 @@ export function generateFloorMap(
     def.theme = biome.legacyTheme;
     if (def.kind === 'start') {
       def.name = `${biome.roomNamePrefix}入口营地`;
-      def.subtitle = `${biome.enName} — FLOOR ${stage}-${subFloor}`;
+      def.subtitle = `${biome.enName} — FLOOR ${safeStage}-${safeSubFloor}`;
     } else if (def.kind === 'combat') {
       def.name = biome.combatRoomNames[biomeCombatIdx % biome.combatRoomNames.length];
       def.subtitle = biome.enName;
@@ -2712,11 +2717,11 @@ export function generateFloorMap(
   enforceUniversalTeleportSafety(rooms);
 
   return {
-    stage,
-    subFloor,
+    stage: safeStage,
+    subFloor: safeSubFloor,
     floorDepth,
     stageName: `${biome.emoji} ${biome.name}`,
-    floorCode: `${stage}-${subFloor}`,
+    floorCode: `${safeStage}-${safeSubFloor}`,
     biome,
     stageBoss,
     seed: baseSeed,

@@ -597,8 +597,13 @@ export function FurryTownTitleScreen({
     const img = new Image();
     img.onload = () => {
       if (cancelled) return;
-      keyArtRef.current = img;
-      setKeyArtReady(true);
+      if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+        keyArtRef.current = img;
+        setKeyArtReady(true);
+      } else {
+        keyArtRef.current = null;
+        setKeyArtReady(false);
+      }
     };
     img.onerror = () => {
       if (cancelled) return;
@@ -663,7 +668,7 @@ export function FurryTownTitleScreen({
 
           // 1. Key-art panoramic town vista
           const img = keyArtRef.current;
-          if (img && img.complete && img.naturalWidth > 0) {
+          if (img && img.complete && img.naturalWidth > 0 && img.naturalHeight > 0) {
             ctx.drawImage(img, 0, 0, 640, 360);
           } else {
             ctx.fillStyle = '#3875a8';

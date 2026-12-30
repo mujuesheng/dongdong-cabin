@@ -699,20 +699,37 @@ export function TownPassportModal({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    canvas.width = RADAR_W * dpr;
-    canvas.height = RADAR_H * dpr;
-    if (canvas.width <= 0 || canvas.height <= 0) return;
+    const syncDpr = () => {
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const nextW = Math.max(1, Math.round(RADAR_W * dpr));
+      const nextH = Math.max(1, Math.round(RADAR_H * dpr));
+      if (canvas.width !== nextW || canvas.height !== nextH) {
+        canvas.width = nextW;
+        canvas.height = nextH;
+      }
+      return canvas.width > 0 && canvas.height > 0;
+    };
 
-    if (prefersReducedMotion) {
+    const drawRadarFrame = (progress: number, pulsePhase: number) => {
+      if (!syncDpr()) return;
       ctx.save();
       try {
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        drawPassportRadarChart(ctx, profile.axes, 1, 0);
+        ctx.setTransform(canvas.width / RADAR_W, 0, 0, canvas.height / RADAR_H, 0, 0);
+        drawPassportRadarChart(ctx, profile.axes, progress, pulsePhase);
       } finally {
         ctx.restore();
       }
-      return;
+    };
+
+    if (!syncDpr()) return;
+
+    if (prefersReducedMotion) {
+      drawRadarFrame(1, 0);
+      const onResize = () => drawRadarFrame(1, 0);
+      window.addEventListener('resize', onResize);
+      return () => {
+        window.removeEventListener('resize', onResize);
+      };
     }
 
     const isOccluded = () =>
@@ -739,22 +756,20 @@ export function TownPassportModal({
     const renderRadar = (now: number) => {
       rafId = 0;
       if (!mounted || document.hidden || pausedByOcclusion) return;
-      if (canvas.width <= 0 || canvas.height <= 0) return;
       const elapsed = Math.max(0, now - startedAt);
       const progress = Math.min(1, elapsed / animDurationMs);
       const pulsePhase = elapsed / 520;
 
-      ctx.save();
-      try {
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        drawPassportRadarChart(ctx, profile.axes, progress, pulsePhase);
-      } finally {
-        ctx.restore();
-      }
+      drawRadarFrame(progress, pulsePhase);
 
       if (mounted && !document.hidden && !pausedByOcclusion) {
         rafId = window.requestAnimationFrame(renderRadar);
       }
+    };
+
+    const onResize = () => {
+      if (!mounted) return;
+      syncDpr();
     };
 
     const onVisibilityChange = () => {
@@ -778,11 +793,13 @@ export function TownPassportModal({
       }
     };
 
+    window.addEventListener('resize', onResize);
     document.addEventListener('visibilitychange', onVisibilityChange);
     const unsubDialogs = subscribeVisibleDialogs(onVisibleDialogsChange);
     startLoop();
     return () => {
       mounted = false;
+      window.removeEventListener('resize', onResize);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       unsubDialogs();
       stopLoop();

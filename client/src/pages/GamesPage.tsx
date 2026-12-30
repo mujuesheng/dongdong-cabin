@@ -17,6 +17,7 @@ export function GamesPage() {
   const [copiedId, setCopiedId] = useState<number | null>(null);
   const [previewImage, setPreviewImage] = useState<{ src: string; alt?: string } | null>(null);
   const copyTimerRef = useRef<number | null>(null);
+  const copySeqRef = useRef(0);
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -45,6 +46,7 @@ export function GamesPage() {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      copySeqRef.current += 1;
       if (copyTimerRef.current !== null) {
         window.clearTimeout(copyTimerRef.current);
         copyTimerRef.current = null;
@@ -54,6 +56,7 @@ export function GamesPage() {
 
   const handleCopy = async (game: GameItem) => {
     if (!game.account_id) return;
+    const seq = ++copySeqRef.current;
     let copied = false;
     if (navigator.clipboard?.writeText) {
       try {
@@ -63,7 +66,7 @@ export function GamesPage() {
         copied = false;
       }
     }
-    if (!mountedRef.current) return;
+    if (!mountedRef.current || seq !== copySeqRef.current) return;
     if (!copied) {
       try {
         const textarea = document.createElement('textarea');
@@ -80,7 +83,7 @@ export function GamesPage() {
         copied = false;
       }
     }
-    if (!mountedRef.current) return;
+    if (!mountedRef.current || seq !== copySeqRef.current) return;
     if (copied) {
       setCopiedId(game.id);
       notify(`已复制 ${game.name} 账号：${game.account_id}`);
@@ -89,7 +92,7 @@ export function GamesPage() {
       }
       copyTimerRef.current = window.setTimeout(() => {
         copyTimerRef.current = null;
-        if (mountedRef.current) {
+        if (mountedRef.current && seq === copySeqRef.current) {
           setCopiedId(null);
         }
       }, 2000);

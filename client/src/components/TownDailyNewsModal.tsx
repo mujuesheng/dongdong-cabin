@@ -761,7 +761,25 @@ const TOWN_SECRET_ENTRIES: readonly TownSecretEntry[] = [
 // ---------------------------------------------------------------------------
 
 function isDateAtOrAfter(raw: unknown, todayKey: string): boolean {
-  return typeof raw === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw) && raw >= todayKey;
+  if (typeof raw !== 'string') return false;
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+  if (!match) return false;
+  const y = Number(match[1]);
+  const m = Number(match[2]);
+  const d = Number(match[3]);
+  const currentYear = new Date().getFullYear();
+  if (y < 2000 || y > currentYear + 1 || m < 1 || m > 12 || d < 1 || d > 31) {
+    return false;
+  }
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  if (
+    dt.getUTCFullYear() !== y ||
+    dt.getUTCMonth() + 1 !== m ||
+    dt.getUTCDate() !== d
+  ) {
+    return false;
+  }
+  return raw >= todayKey;
 }
 
 function readDailyNpcGiftClaimed(todayKey: string): boolean {

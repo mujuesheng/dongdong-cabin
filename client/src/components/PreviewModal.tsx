@@ -192,7 +192,7 @@ export function PreviewModal({ resource, imageUrl, onClose }: PreviewModalProps)
               type="button"
               onClick={onClose}
               aria-label="关闭预览"
-              className="rounded-lg p-1.5 text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+              className="rounded-lg p-1.5 text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
             >
               <X className="h-5 w-5" />
             </button>
@@ -200,7 +200,7 @@ export function PreviewModal({ resource, imageUrl, onClose }: PreviewModalProps)
         </div>
 
         <div
-          className={`min-h-0 flex-1 bg-zinc-100/80 dark:bg-zinc-950/90 ${
+          className={`min-h-0 flex-1 overscroll-contain bg-zinc-100/80 dark:bg-zinc-950/90 ${
             isPdf ? 'flex flex-col overflow-hidden' : 'overflow-auto'
           }`}
         >

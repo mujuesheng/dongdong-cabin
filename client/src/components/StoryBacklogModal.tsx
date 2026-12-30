@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ArrowDownToLine, ArrowUpToLine, LocateFixed, Search, Star, X } from 'lucide-react';
 import {
   PixelPortrait,
@@ -696,10 +697,10 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
   const showQuickScroll = filteredEntries.length > QUICK_SCROLL_THRESHOLD;
   chapterAnchorRefs.current.clear();
 
-  return (
+  const content = (
     <div
       data-px-theme={isWarm ? 'cabin' : 'mystery'}
-      className="safe-modal-pad pointer-events-auto fixed inset-0 z-[75] flex items-center justify-center bg-black/75"
+      className="pixel-ui-scope safe-modal-pad pointer-events-auto fixed inset-0 z-[75] flex items-center justify-center bg-black/75"
       onMouseDown={(e) => {
         backdropDownRef.current =
           e.target === e.currentTarget &&
@@ -1305,6 +1306,8 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(content, document.body) : content;
 };
 
 export default StoryBacklogModal;

@@ -2768,6 +2768,45 @@ export function HollowDungeonGame({
     title: string;
     desc: string;
   } | null>(null);
+  const bannerTimerRef = useRef<number | null>(null);
+  const lootTimerRef = useRef<number | null>(null);
+  const clearTransientHudTimersAndBanners = () => {
+    if (victoryCertTimerRef.current !== null) {
+      window.clearTimeout(victoryCertTimerRef.current);
+      victoryCertTimerRef.current = null;
+    }
+    if (bannerTimerRef.current !== null) {
+      window.clearTimeout(bannerTimerRef.current);
+      bannerTimerRef.current = null;
+    }
+    setBanner(null);
+    if (lootTimerRef.current !== null) {
+      window.clearTimeout(lootTimerRef.current);
+      lootTimerRef.current = null;
+    }
+    setLootToast(null);
+    if (bossIntroTimerRef.current !== null) {
+      window.clearTimeout(bossIntroTimerRef.current);
+      bossIntroTimerRef.current = null;
+    }
+    setBossIntroBanner(null);
+    lastBossIntroSigRef.current = '';
+    if (bossDefeatTimerRef.current !== null) {
+      window.clearTimeout(bossDefeatTimerRef.current);
+      bossDefeatTimerRef.current = null;
+    }
+    setBossDefeatBanner(null);
+    if (bossShieldFlashTimerRef.current !== null) {
+      window.clearTimeout(bossShieldFlashTimerRef.current);
+      bossShieldFlashTimerRef.current = null;
+    }
+    setBossShieldBreakFlash(false);
+    if (soulRejectTimerRef.current !== null) {
+      window.clearTimeout(soulRejectTimerRef.current);
+      soulRejectTimerRef.current = null;
+    }
+    setSoulRejectPulse(null);
+  };
   const [popup, setPopup] = useState<{
     icon: PixelUiIconName;
     title: string;
@@ -2860,6 +2899,7 @@ export function HollowDungeonGame({
     };
     window.addEventListener(KEYBINDS_CHANGED_EVENT, onKeybindsChanged);
     const onSaveSlotChanged = () => {
+      clearTransientHudTimersAndBanners();
       const nextClearRecords = loadDungeonClearRecords();
       setClearRecords(nextClearRecords);
       setSavedRunSummary(readPersistedRoguelikeRun()?.summary ?? null);
@@ -2886,37 +2926,6 @@ export function HollowDungeonGame({
       setEditingTouchLayout(false);
       setMapExpanded(false);
       setInspectedWeaponIdx(null);
-      if (bannerTimerRef.current !== null) {
-        window.clearTimeout(bannerTimerRef.current);
-        bannerTimerRef.current = null;
-      }
-      setBanner(null);
-      if (lootTimerRef.current !== null) {
-        window.clearTimeout(lootTimerRef.current);
-        lootTimerRef.current = null;
-      }
-      setLootToast(null);
-      if (bossIntroTimerRef.current !== null) {
-        window.clearTimeout(bossIntroTimerRef.current);
-        bossIntroTimerRef.current = null;
-      }
-      setBossIntroBanner(null);
-      lastBossIntroSigRef.current = '';
-      if (bossDefeatTimerRef.current !== null) {
-        window.clearTimeout(bossDefeatTimerRef.current);
-        bossDefeatTimerRef.current = null;
-      }
-      setBossDefeatBanner(null);
-      if (bossShieldFlashTimerRef.current !== null) {
-        window.clearTimeout(bossShieldFlashTimerRef.current);
-        bossShieldFlashTimerRef.current = null;
-      }
-      setBossShieldBreakFlash(false);
-      if (soulRejectTimerRef.current !== null) {
-        window.clearTimeout(soulRejectTimerRef.current);
-        soulRejectTimerRef.current = null;
-      }
-      setSoulRejectPulse(null);
       if (selectedClassRef.current !== null) {
         // Abort the live run cleanly WITHOUT persisting cross-slot state
         clearAllInputsRef.current();
@@ -2969,10 +2978,6 @@ export function HollowDungeonGame({
         popupRef.current = null;
         setShowInstructor(false);
         setMenuOpen(false);
-        if (victoryCertTimerRef.current !== null) {
-          window.clearTimeout(victoryCertTimerRef.current);
-          victoryCertTimerRef.current = null;
-        }
         setVictoryCertificate(null);
         showClassSelectRef.current = true;
         setSelectedClass(null);
@@ -3082,8 +3087,6 @@ export function HollowDungeonGame({
   const lastPoofAtRef = useRef<number>(0);
   const lastZapAtRef = useRef<number>(0);
   const lastBossFxAtRef = useRef<number>(0);
-  const bannerTimerRef = useRef<number | null>(null);
-  const lootTimerRef = useRef<number | null>(null);
 
   // Mobile / Touch Virtual Gamepad + Compact Menu + Smart Auto-Aim State
   const TOUCH_PREF_STORAGE_KEY = 'dongdong_dungeon_touch_pref_v1';
@@ -4920,10 +4923,7 @@ export function HollowDungeonGame({
   };
 
   const resetTransientFloorAndRunState = (sim: typeof simRef.current): void => {
-    if (victoryCertTimerRef.current !== null) {
-      window.clearTimeout(victoryCertTimerRef.current);
-      victoryCertTimerRef.current = null;
-    }
+    clearTransientHudTimersAndBanners();
     sim.secretWallsByRoom = {};
     sim.secretWall = null;
     sim.claimedSecretWallRoomIds.clear();
@@ -4979,12 +4979,6 @@ export function HollowDungeonGame({
   ) => {
     // Any temporary Path of Pain Trial Relic expires as soon as you leave the current floor!
     const expiredNames = expireTrialWeapons();
-    if (expiredNames.length > 0) {
-      showLootBanner(
-        `绒锋试炼神器【${expiredNames.join(' / ')}】已消散`,
-        '绒锋试炼奖励武器仅在获得当层生效，步入新层后灵力散尽回归星海！'
-      );
-    }
 
     if (forcedBiomeId) {
       const explicit = getBiomeById(forcedBiomeId);
@@ -5023,6 +5017,12 @@ export function HollowDungeonGame({
 
     const sim = simRef.current;
     resetTransientFloorAndRunState(sim);
+    if (expiredNames.length > 0) {
+      showLootBanner(
+        `绒锋试炼神器【${expiredNames.join(' / ')}】已消散`,
+        '绒锋试炼奖励武器仅在获得当层生效，步入新层后灵力散尽回归星海！'
+      );
+    }
     if (
       !(stage === 1 && subFloor === 1 && sim.totalRoomsVisited <= 1) &&
       !isParkourModeRef.current &&
@@ -6130,6 +6130,7 @@ export function HollowDungeonGame({
       hallOfGodsRef.current = { active: false, biomeId: '', startedAtMs: 0 };
       setBossRushInfo({ active: false, round: 0, totalRounds: 5, cleared: false, totalHoneyEarned: 0 });
       resetEndlessTower();
+      clearTransientHudTimersAndBanners();
       showClassSelectRef.current = true;
       setSelectedClass(null);
       return false;
@@ -21523,6 +21524,7 @@ export function HollowDungeonGame({
                       setPopup(null);
                       popupRef.current = null;
                       setShowInstructor(false);
+                      clearTransientHudTimersAndBanners();
                       setSelectedClass(null);
                     }}
                     className="px-btn justify-start"
@@ -21656,54 +21658,6 @@ export function HollowDungeonGame({
           }}
         />
       )}
-
-      {/* Scoped Pixel Keyframes for Non-Blocking Boss Intro Curtain & P2/P3 Phase Transition Spectacle */}
-      <style>{`
-        @keyframes pxBossCurtainTop {
-          0% { transform: translateY(-100%); opacity: 0; }
-          15% { transform: translateY(0); opacity: 1; }
-          78% { transform: translateY(0); opacity: 1; }
-          100% { transform: translateY(-100%); opacity: 0; }
-        }
-        @keyframes pxBossCurtainBottom {
-          0% { transform: translateY(100%); opacity: 0; }
-          15% { transform: translateY(0); opacity: 1; }
-          78% { transform: translateY(0); opacity: 1; }
-          100% { transform: translateY(100%); opacity: 0; }
-        }
-        @keyframes pxBossIntroPlaque {
-          0% { transform: translateY(-10px) scale(0.96); opacity: 0; }
-          16% { transform: translateY(0) scale(1); opacity: 1; }
-          76% { transform: translateY(0) scale(1); opacity: 1; }
-          100% { transform: translateY(-6px) scale(0.98); opacity: 0; }
-        }
-        @keyframes pxBossPhaseBanner {
-          0% { transform: scale(1.08); opacity: 0; }
-          12% { transform: scale(1); opacity: 1; }
-          76% { transform: scale(1); opacity: 1; }
-          100% { transform: translateY(-8px) scale(0.98); opacity: 0; }
-        }
-        .px-boss-curtain-top {
-          animation: pxBossCurtainTop 1.3s steps(12, end) forwards;
-        }
-        .px-boss-curtain-bottom {
-          animation: pxBossCurtainBottom 1.3s steps(12, end) forwards;
-        }
-        .px-boss-intro-plaque {
-          animation: pxBossIntroPlaque 1.3s ease-out forwards;
-        }
-        .px-boss-phase-banner {
-          animation: pxBossPhaseBanner 1.55s ease-out forwards;
-        }
-        @media (prefers-reduced-motion: reduce) {
-          .px-boss-curtain-top,
-          .px-boss-curtain-bottom,
-          .px-boss-intro-plaque,
-          .px-boss-phase-banner {
-            animation: none !important;
-          }
-        }
-      `}</style>
 
       {/* Non-Blocking Hollow Knight / Dead Cells Style Boss Intro Pixel Letterbox Curtain (1.3s, NEVER locks input!) */}
       {selectedClass && bossIntroBanner && (() => {
@@ -21983,7 +21937,7 @@ export function HollowDungeonGame({
       {popup && (
         <div
           onClick={dismissPopup}
-          className="fixed inset-0 z-40 flex items-center justify-center overflow-y-auto bg-[#06050c]/78 p-4"
+          className="safe-modal-pad fixed inset-0 z-40 flex items-center justify-center overflow-y-auto bg-[#06050c]/78"
         >
           <div
             role="dialog"
@@ -21991,7 +21945,8 @@ export function HollowDungeonGame({
             aria-label={stripUiEmojis(popup.title)}
             data-gamepad-owned="true"
             data-dungeon-internal-dialog="true"
-            className="px-modal my-auto max-h-[calc(100%-16px)] w-full max-w-md cursor-pointer overflow-y-auto text-center"
+            data-no-fullscreen="true"
+            className="px-modal my-auto flex max-h-[calc(100%-16px)] w-full max-w-md cursor-pointer flex-col overflow-hidden text-center"
           >
             <div className="px-modal-head flex-nowrap justify-center">
               <h3 className="flex min-w-0 items-center justify-center gap-1.5 text-base font-black text-[var(--px-head-fg)]">
@@ -21999,7 +21954,7 @@ export function HollowDungeonGame({
                 <span className="truncate">{stripUiEmojis(popup.title)}</span>
               </h3>
             </div>
-            <div className="p-4">
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
               <div className="flex justify-center">
                 <PixelUiIcon name={popup.icon} size={36} />
               </div>
@@ -22351,6 +22306,7 @@ export function HollowDungeonGame({
               setHallOfGodsOpen(false);
               if (floorMapRef.current?.floorCode === '众神殿堂' && !hallOfGodsRef.current?.active) {
                 clearAllInputs();
+                clearTransientHudTimersAndBanners();
                 showClassSelectRef.current = true;
                 setSelectedClass(null);
               }
@@ -22372,7 +22328,7 @@ export function HollowDungeonGame({
             }
             trainingPickerBackdropDownRef.current = false;
           }}
-          className="fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-[#06050c]/82 p-2.5 sm:p-3"
+          className="safe-modal-pad fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-[#06050c]/82"
         >
           <div
             role="dialog"
@@ -22590,7 +22546,7 @@ export function HollowDungeonGame({
 
       {/* Endless Abyss Tower Floor Clear Intermission Reward Modal */}
       {selectedClass && endlessTowerInfo.active && endlessIntermission && (
-        <div className="fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-[#06050c]/84 p-2.5 sm:p-4">
+        <div className="safe-modal-pad fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-[#06050c]/84">
           <div
             role="dialog"
             aria-modal="true"
@@ -22969,7 +22925,7 @@ export function HollowDungeonGame({
 
       {/* Endless Abyss Tower Run Defeat Summary Modal */}
       {selectedClass && endlessTowerInfo.active && endlessGameOver && (
-        <div className="fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-[#06050c]/84 p-2.5 sm:p-4">
+        <div className="safe-modal-pad fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-[#06050c]/84">
           <div
             role="dialog"
             aria-modal="true"
@@ -23049,6 +23005,7 @@ export function HollowDungeonGame({
                   onClick={() => {
                     soundEngine.playClick();
                     resetEndlessTower();
+                    clearTransientHudTimersAndBanners();
                     setSelectedClass(null);
                   }}
                   className="px-btn px-5 py-2 text-xs sm:text-sm"
@@ -23063,7 +23020,7 @@ export function HollowDungeonGame({
 
       {/* Celebratory Boss Rush 5/5 Clear Banner Modal */}
       {selectedClass && bossRushInfo.active && bossRushInfo.cleared && (
-        <div className="fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-[#06050c]/84 p-2.5 sm:p-4">
+        <div className="safe-modal-pad fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-[#06050c]/84">
           <div
             role="dialog"
             aria-modal="true"
@@ -23130,6 +23087,7 @@ export function HollowDungeonGame({
     hallOfGodsRef.current = { active: false, biomeId: '', startedAtMs: 0 };
                     bossRushClearedRef.current = false;
                     setBossRushInfo({ active: false, round: 0, totalRounds: BOSS_RUSH_TOTAL_ROUNDS, cleared: false, totalHoneyEarned: 0 });
+                    clearTransientHudTimersAndBanners();
                     setSelectedClass(null);
                   }}
                   className="px-btn px-5 py-2 text-xs sm:text-sm"
@@ -23157,7 +23115,7 @@ export function HollowDungeonGame({
           : null;
 
         return (
-          <div className="fixed inset-0 z-[76] flex items-center justify-center overflow-y-auto bg-[#06050c]/86 p-2.5 sm:p-4">
+          <div className="safe-modal-pad fixed inset-0 z-[76] flex items-center justify-center overflow-y-auto bg-[#06050c]/86">
             <div
               role="dialog"
               aria-modal="true"
@@ -23651,7 +23609,7 @@ export function HollowDungeonGame({
 
       {/* 3-Choice Roguelike Relic Synergy Draft Modal (Elite & Boss Clear Reward!) */}
       {selectedClass && relicDraftChoices && relicDraftChoices.length > 0 && (
-        <div className="fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-[#06050c]/84 p-2.5 sm:p-4">
+        <div className="safe-modal-pad fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-[#06050c]/84">
           <div
             role="dialog"
             aria-modal="true"

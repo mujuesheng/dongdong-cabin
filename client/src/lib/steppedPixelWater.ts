@@ -163,7 +163,9 @@ export function drawSteppedPixelWaterSurface(
   const rawPx = rect.pxSize ?? 2;
   const p = Math.max(2, Math.round(Number.isFinite(rawPx) ? rawPx : 2));
   const safeSwashHeight = Number.isFinite(swashHeight) ? Math.max(0, swashHeight) : 0;
-  const pal = WATER_PALETTES[archetype];
+  const pal = Object.prototype.hasOwnProperty.call(WATER_PALETTES, archetype)
+    ? WATER_PALETTES[archetype]
+    : WATER_PALETTES.ocean;
   const calmFps = archetype === 'onsen' || archetype === 'pond' ? 4 : 7;
   const safeTimeSec = Math.max(0, Number.isFinite(timeSec) ? timeSec : 0);
   const stepIdx = isPixelcoreReducedMotion() ? 0 : Math.floor(safeTimeSec * calmFps);

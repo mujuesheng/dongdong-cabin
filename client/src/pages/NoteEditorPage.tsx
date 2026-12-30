@@ -724,7 +724,7 @@ export function NoteEditorPage() {
                 置顶展示
               </label>
             </div>
-            <span className="hidden text-[11px] font-medium text-zinc-400 md:inline dark:text-zinc-500">
+            <span className="hidden text-[11px] font-medium text-zinc-600 md:inline dark:text-zinc-400">
               快捷键 Ctrl+S 随时保存
             </span>
           </div>

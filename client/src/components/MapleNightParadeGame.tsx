@@ -2986,7 +2986,7 @@ export function MapleNightParadeGame({
 
     return (
       <div
-        className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2"
+        className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/75"
         role="dialog"
         aria-modal="true"
         aria-label="赤枫五幕剧情卷宗"
@@ -4821,7 +4821,7 @@ export function MapleNightParadeGame({
       {/* Safe Escape Confirm Overlay (Return to Lobby) */}
       {exitConfirmOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#06050c]/80 p-3"
+          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#06050c]/80"
           role="dialog"
           aria-modal="true"
           aria-label="确认返回大厅"

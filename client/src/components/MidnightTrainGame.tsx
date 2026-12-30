@@ -2984,7 +2984,7 @@ export function MidnightTrainGame({
 
     return (
       <div
-        className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2"
+        className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/75"
         role="dialog"
         aria-modal="true"
         aria-label="K404 列车守则与线索手账"
@@ -3252,7 +3252,7 @@ export function MidnightTrainGame({
 
     return (
       <div
-        className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2"
+        className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/75"
         role="dialog"
         aria-modal="true"
         aria-label="K404 怪谈异常档案"
@@ -5011,7 +5011,7 @@ export function MidnightTrainGame({
         const hasLoop = save.unlockedEndings.includes('passenger404');
         return (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-[#06050c]/85 p-3"
+            className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#06050c]/85"
             role="dialog"
             aria-modal="true"
             aria-label="06号驾驶舱 · 终章制动抉择"
@@ -5145,7 +5145,7 @@ export function MidnightTrainGame({
       {/* Safe Escape Confirm Overlay (Return to Lobby) */}
       {exitConfirmOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#06050c]/80 p-3"
+          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#06050c]/80"
           role="dialog"
           aria-modal="true"
           aria-label="确认返回大厅"

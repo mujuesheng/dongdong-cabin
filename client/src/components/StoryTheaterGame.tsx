@@ -2181,7 +2181,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
 
     return (
       <div
-        className="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 p-2 sm:p-3"
+        className="safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-black/75"
         onMouseDown={(e) => {
           backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
         }}
@@ -2283,7 +2283,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
       : clamp(checkpointAct, 0, book.acts.length);
     return (
       <div
-        className="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 p-2 sm:p-3"
+        className="safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-black/75"
         onMouseDown={(e) => {
           backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
         }}

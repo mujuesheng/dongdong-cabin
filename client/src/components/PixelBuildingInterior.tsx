@@ -2619,7 +2619,7 @@ export function PixelBuildingInterior({
       {/* ========== WELCOME / FEEDBACK TOAST BANNER ========== */}
       {toastMsg && !activeNpcDialog && !logbookModalOpen && (
         <div
-          className={`pointer-events-none fixed left-1/2 z-[80] w-[min(calc(100%-1.5rem),460px)] -translate-x-1/2 [@media(max-height:460px)]:max-w-[min(calc(100%-1.5rem),460px)] ${
+          className={`pointer-events-none fixed left-1/2 z-[46] w-[min(calc(100%-1.5rem),460px)] -translate-x-1/2 [@media(max-height:460px)]:max-w-[min(calc(100%-1.5rem),460px)] ${
             playerAction && !activeCameo
               ? 'bottom-[max(4.25rem,calc(var(--safe-bottom)+3.4rem))] max-md:bottom-[calc(10.5rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(6.75rem+var(--safe-bottom))]'
               : 'bottom-[max(1rem,var(--safe-bottom))] max-md:bottom-[calc(7.25rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(3.75rem+var(--safe-bottom))]'
@@ -2776,7 +2776,7 @@ export function PixelBuildingInterior({
           aria-modal="true"
           aria-label="角色气泡表情"
           data-interior-inline-dialog="true"
-          className="safe-modal-pad fixed inset-0 z-40 flex items-end justify-center bg-black/35 md:items-start md:justify-end md:pt-[max(4rem,calc(var(--safe-top)+3.25rem))] md:pr-[max(1rem,var(--safe-right))]"
+          className="safe-modal-pad fixed inset-0 z-[70] flex items-end justify-center bg-black/35 md:items-start md:justify-end md:pt-[max(4rem,calc(var(--safe-top)+3.25rem))] md:pr-[max(1rem,var(--safe-right))]"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) setEmoteBarOpen(false);
           }}
@@ -2818,174 +2818,178 @@ export function PixelBuildingInterior({
       )}
 
       {/* ========== EXCLUSIVE INTERIOR NPC DIALOGUE MODAL ========== */}
-      {activeNpcDialog && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={activeNpcDialog.npc.name}
-          data-interior-inline-dialog="true"
-          className="safe-modal-pad fixed inset-0 z-[75] flex items-end justify-center bg-black/68 backdrop-blur-[2px] sm:items-center [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-1"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setActiveNpcDialog(null);
-          }}
-        >
+      {activeNpcDialog &&
+        typeof document !== 'undefined' &&
+        createPortal(
           <div
-            data-no-fullscreen="true"
-            className="px-modal max-h-full w-full max-w-lg"
-            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label={activeNpcDialog.npc.name}
+            data-interior-inline-dialog="true"
+            data-px-theme={pxTheme}
+            className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[70] flex items-end justify-center bg-black/68 backdrop-blur-[2px] sm:items-center [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-1"
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget) setActiveNpcDialog(null);
+            }}
           >
-            <div className="px-modal-head shrink-0 flex-nowrap items-start gap-2 sm:items-center [@media(max-height:480px)]:!px-2.5 [@media(max-height:480px)]:!py-1">
-              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
-                <span className="inline-flex min-w-0 items-center gap-1.5">
-                  <PixelUiIcon name="paw" size={16} className="shrink-0" />
-                  <span className="truncate text-sm font-black">
-                    {activeNpcDialog.npc.name}
+            <div
+              data-no-fullscreen="true"
+              className="px-modal max-h-full w-full max-w-lg"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="px-modal-head shrink-0 flex-nowrap items-start gap-2 sm:items-center [@media(max-height:480px)]:!px-2.5 [@media(max-height:480px)]:!py-1">
+                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="inline-flex min-w-0 items-center gap-1.5">
+                    <PixelUiIcon name="paw" size={16} className="shrink-0" />
+                    <span className="truncate text-sm font-black">
+                      {activeNpcDialog.npc.name}
+                    </span>
                   </span>
-                </span>
-                <span
-                  title={activeNpcDialog.npc.title}
-                  className="px-plate max-w-full min-w-0 !whitespace-normal text-[10px] leading-snug"
-                >
-                  {activeNpcDialog.npc.title}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setActiveNpcDialog(null)}
-                aria-label="关闭"
-                className="px-close shrink-0"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="min-h-0 flex-1 overflow-y-auto space-y-3 p-4 text-[var(--px-fg)] [@media(max-height:480px)]:space-y-1.5 [@media(max-height:480px)]:p-2">
-              {activeNpcDialog.dailyGiftEarned > 0 && (
-                <div className="px-card flex items-center gap-1.5 border-[var(--px-accent)] px-3 py-1.5 text-xs font-black [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[11px]">
-                  <PixelUiIcon name="sparkle" size={13} />
-                  <span className="inline-flex items-center gap-1 tabular-nums">
-                    <span>每日首次问候礼：获赠 +{activeNpcDialog.dailyGiftEarned}</span>
-                    <PixelUiIcon name="honey" size={12} />
-                    <span>蜜罐币！</span>
+                  <span
+                    title={activeNpcDialog.npc.title}
+                    className="px-plate max-w-full min-w-0 !whitespace-normal text-[10px] leading-snug"
+                  >
+                    {activeNpcDialog.npc.title}
                   </span>
                 </div>
-              )}
-
-              <div className="px-card flex items-start gap-3 p-3 [@media(max-height:480px)]:gap-2 [@media(max-height:480px)]:p-1.5">
-                <PixelPortrait
-                  npcId={activeNpcDialog.npc.id}
-                  speakerName={activeNpcDialog.npc.name}
-                  expression={activeNpcDialog.expression}
-                  dialogueText={activeNpcDialog.text}
-                  size="lg"
-                  tone="wood"
-                  className="[@media(max-height:480px)]:!h-12 [@media(max-height:480px)]:!w-12"
-                />
-                <p className="min-w-0 flex-1 text-sm leading-relaxed font-bold [@media(max-height:480px)]:text-xs [@media(max-height:480px)]:leading-snug">
-                  「<PixelTypewriterText text={activeNpcDialog.text} speakerId={activeNpcDialog.npc.id} />」
-                </p>
+                <button
+                  type="button"
+                  onClick={() => setActiveNpcDialog(null)}
+                  aria-label="关闭"
+                  className="px-close shrink-0"
+                >
+                  <X className="h-4 w-4" />
+                </button>
               </div>
 
-              <FriendGiftBar
-                npcId={activeNpcDialog.npc.id}
-                onGiftGiven={(res) => {
-                  setCoins(getTownHoneyCoins());
-                  setActiveNpcDialog((prev) =>
-                    prev
-                      ? {
-                          ...prev,
-                          text: res.replyText,
-                          expression: res.leveledUp ? 'surprised' : 'happy',
-                        }
-                      : prev
-                  );
-                }}
-              />
-            </div>
+              <div className="min-h-0 flex-1 overflow-y-auto space-y-3 p-4 text-[var(--px-fg)] [@media(max-height:480px)]:space-y-1.5 [@media(max-height:480px)]:p-2">
+                {activeNpcDialog.dailyGiftEarned > 0 && (
+                  <div className="px-card flex items-center gap-1.5 border-[var(--px-accent)] px-3 py-1.5 text-xs font-black [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[11px]">
+                    <PixelUiIcon name="sparkle" size={13} />
+                    <span className="inline-flex items-center gap-1 tabular-nums">
+                      <span>每日首次问候礼：获赠 +{activeNpcDialog.dailyGiftEarned}</span>
+                      <PixelUiIcon name="honey" size={12} />
+                      <span>蜜罐币！</span>
+                    </span>
+                  </div>
+                )}
 
-            <div className="shrink-0 border-t border-[var(--px-border)]/40 px-4 py-2.5 text-[var(--px-fg)] [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-1.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {buildingId === 'ramen_interior' && (
+                <div className="px-card flex items-start gap-3 p-3 [@media(max-height:480px)]:gap-2 [@media(max-height:480px)]:p-1.5">
+                  <PixelPortrait
+                    npcId={activeNpcDialog.npc.id}
+                    speakerName={activeNpcDialog.npc.name}
+                    expression={activeNpcDialog.expression}
+                    dialogueText={activeNpcDialog.text}
+                    size="lg"
+                    tone="wood"
+                    className="[@media(max-height:480px)]:!h-12 [@media(max-height:480px)]:!w-12"
+                  />
+                  <p className="min-w-0 flex-1 text-sm leading-relaxed font-bold [@media(max-height:480px)]:text-xs [@media(max-height:480px)]:leading-snug">
+                    「<PixelTypewriterText text={activeNpcDialog.text} speakerId={activeNpcDialog.npc.id} />」
+                  </p>
+                </div>
+
+                <FriendGiftBar
+                  npcId={activeNpcDialog.npc.id}
+                  onGiftGiven={(res) => {
+                    setCoins(getTownHoneyCoins());
+                    setActiveNpcDialog((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            text: res.replyText,
+                            expression: res.leveledUp ? 'surprised' : 'happy',
+                          }
+                        : prev
+                    );
+                  }}
+                />
+              </div>
+
+              <div className="shrink-0 border-t border-[var(--px-border)]/40 px-4 py-2.5 text-[var(--px-fg)] [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {buildingId === 'ramen_interior' && (
+                      <button
+                        type="button"
+                        onClick={() => handleTriggerInteriorCameo('ramen')}
+                        className="px-btn px-btn-accent inline-flex shrink-0 items-center gap-1 whitespace-nowrap px-2.5 py-1.5 text-xs"
+                      >
+                        <PixelUiIcon name="sparkle" size={12} />
+                        <span>星辉控温彩蛋</span>
+                      </button>
+                    )}
+
+                    {buildingId === 'tavern_interior' && (
+                      <button
+                        type="button"
+                        onClick={() => handleTriggerInteriorCameo('tavern')}
+                        className="px-btn px-btn-accent inline-flex shrink-0 items-center gap-1 whitespace-nowrap px-2.5 py-1.5 text-xs"
+                      >
+                        <PixelUiIcon name="crown" size={12} />
+                        <span>午夜碰杯彩蛋</span>
+                      </button>
+                    )}
+
+                    {buildingId === 'magic_shop_interior' && (
+                      <button
+                        type="button"
+                        onClick={() => handleTriggerInteriorCameo('magic_shop')}
+                        className="px-btn px-btn-accent inline-flex shrink-0 items-center gap-1 whitespace-nowrap px-2.5 py-1.5 text-xs"
+                      >
+                        <PixelUiIcon name="rain" size={12} />
+                        <span>魔导书架彩蛋</span>
+                      </button>
+                    )}
+
+                    {activeNpcDialog.npc.specialAction && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundEngine.playSecretUnlock();
+                          const specialId = activeNpcDialog.npc.specialAction!.specialId;
+                          setActiveNpcDialog(null);
+                          if (specialId === 'rf_magic_shop') {
+                            setMagicShopModalTab('shop');
+                          } else if (onTriggerSpecial) {
+                            onTriggerSpecial(specialId);
+                          }
+                        }}
+                        className="px-btn px-btn-accent inline-flex shrink-0 items-center gap-1 whitespace-nowrap px-2.5 py-1.5 text-xs"
+                      >
+                        <PixelUiIcon name="sparkle" size={12} />
+                        <span>{stripLeadingEmoji(activeNpcDialog.npc.specialAction.label)}</span>
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="ml-auto flex shrink-0 items-center gap-1.5">
                     <button
                       type="button"
-                      onClick={() => handleTriggerInteriorCameo('ramen')}
-                      className="px-btn px-btn-accent inline-flex shrink-0 items-center gap-1 whitespace-nowrap px-2.5 py-1.5 text-xs"
+                      onClick={cycleNpcLine}
+                      className="px-btn inline-flex shrink-0 items-center gap-1 whitespace-nowrap px-2.5 py-1.5 text-xs"
                     >
-                      <PixelUiIcon name="sparkle" size={12} />
-                      <span>星辉控温彩蛋</span>
+                      <PixelUiIcon name="emote" size={13} />
+                      <span>继续聊聊</span>
                     </button>
-                  )}
 
-                  {buildingId === 'tavern_interior' && (
-                    <button
-                      type="button"
-                      onClick={() => handleTriggerInteriorCameo('tavern')}
-                      className="px-btn px-btn-accent inline-flex shrink-0 items-center gap-1 whitespace-nowrap px-2.5 py-1.5 text-xs"
-                    >
-                      <PixelUiIcon name="crown" size={12} />
-                      <span>午夜碰杯彩蛋</span>
-                    </button>
-                  )}
-
-                  {buildingId === 'magic_shop_interior' && (
-                    <button
-                      type="button"
-                      onClick={() => handleTriggerInteriorCameo('magic_shop')}
-                      className="px-btn px-btn-accent inline-flex shrink-0 items-center gap-1 whitespace-nowrap px-2.5 py-1.5 text-xs"
-                    >
-                      <PixelUiIcon name="rain" size={12} />
-                      <span>魔导书架彩蛋</span>
-                    </button>
-                  )}
-
-                  {activeNpcDialog.npc.specialAction && (
                     <button
                       type="button"
                       onClick={() => {
-                        soundEngine.playSecretUnlock();
-                        const specialId = activeNpcDialog.npc.specialAction!.specialId;
+                        soundEngine.playClick();
                         setActiveNpcDialog(null);
-                        if (specialId === 'rf_magic_shop') {
-                          setMagicShopModalTab('shop');
-                        } else if (onTriggerSpecial) {
-                          onTriggerSpecial(specialId);
-                        }
                       }}
-                      className="px-btn px-btn-accent inline-flex shrink-0 items-center gap-1 whitespace-nowrap px-2.5 py-1.5 text-xs"
+                      className="px-btn shrink-0 whitespace-nowrap px-3 py-1.5 text-xs"
                     >
-                      <PixelUiIcon name="sparkle" size={12} />
-                      <span>{stripLeadingEmoji(activeNpcDialog.npc.specialAction.label)}</span>
+                      再见
                     </button>
-                  )}
-                </div>
-
-                <div className="ml-auto flex shrink-0 items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={cycleNpcLine}
-                    className="px-btn inline-flex shrink-0 items-center gap-1 whitespace-nowrap px-2.5 py-1.5 text-xs"
-                  >
-                    <PixelUiIcon name="emote" size={13} />
-                    <span>继续聊聊</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundEngine.playClick();
-                      setActiveNpcDialog(null);
-                    }}
-                    className="px-btn shrink-0 whitespace-nowrap px-3 py-1.5 text-xs"
-                  >
-                    再见
-                  </button>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
 
       {/* ========== RF CUI MINGZHE MAGIC SHOP & BARD HEAL MODAL ========== */}
       {magicShopModalTab &&
@@ -3017,7 +3021,7 @@ export function PixelBuildingInterior({
             aria-label="风语酒馆委托悬赏板"
             data-interior-inline-dialog="true"
             data-px-theme="cabin"
-            className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[45] flex items-center justify-center bg-black/65"
+            className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-black/65"
             onMouseDown={(e) => {
               if (e.target === e.currentTarget) setTavernBoardOpen(false);
             }}

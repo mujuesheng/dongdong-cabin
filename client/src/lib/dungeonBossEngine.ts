@@ -366,21 +366,22 @@ export function resolveBossIncomingDamage(
   if (!Number.isFinite(dmg) || dmg <= 0) {
     return { hpDmg: 0, shieldHit: false, shieldShattered: false, staggerBonus: false };
   }
+  const safeDmg = Math.min(dmg, 1e9);
   const rt = en.bossRuntime;
   if (!rt) {
-    return { hpDmg: dmg, shieldHit: false, shieldShattered: false, staggerBonus: false };
+    return { hpDmg: safeDmg, shieldHit: false, shieldShattered: false, staggerBonus: false };
   }
   if (rt.staggerMs > 0) {
     // 1.6x Calamity punish window!
     return {
-      hpDmg: Math.round(dmg * 1.6 * 10) / 10,
+      hpDmg: Math.round(safeDmg * 1.6 * 10) / 10,
       shieldHit: false,
       shieldShattered: false,
       staggerBonus: true,
     };
   }
   if (rt.shieldHp > 0) {
-    rt.shieldHp = Math.max(0, rt.shieldHp - dmg);
+    rt.shieldHp = Math.max(0, rt.shieldHp - safeDmg);
     const ratio = rt.shieldMaxHp > 0 ? rt.shieldHp / rt.shieldMaxHp : 0;
     const baseCores = Math.max(1, rt.shieldMaxCores || rt.shieldCores);
     rt.shieldCores = rt.shieldHp <= 0 ? 0 : Math.max(1, Math.ceil(ratio * baseCores));
@@ -395,26 +396,36 @@ export function resolveBossIncomingDamage(
       en.aiState = 'recover';
       earshotAudio.play('boss_shield_break', 1.0);
       return {
-        hpDmg: Math.max(0.5, Math.round(dmg * 0.6 * 10) / 10),
+        hpDmg: Math.max(0.5, Math.round(safeDmg * 0.6 * 10) / 10),
         shieldHit: true,
         shieldShattered: true,
         staggerBonus: false,
       };
     }
     return {
-      hpDmg: Math.max(0.4, Math.round(dmg * 0.45 * 10) / 10),
+      hpDmg: Math.max(0.4, Math.round(safeDmg * 0.45 * 10) / 10),
       shieldHit: true,
       shieldShattered: false,
       staggerBonus: false,
     };
   }
-  return { hpDmg: dmg, shieldHit: false, shieldShattered: false, staggerBonus: false };
+  return { hpDmg: safeDmg, shieldHit: false, shieldShattered: false, staggerBonus: false };
 }
 
 /**
  * Advances one tick of the Calamity 24-Boss Independent AI State Machine.
  */
-export function updateCalamityBossAI(ctx: CalamityBossUpdateCtx): void {
+export function updateCalamityBossAI(rawCtx: CalamityBossUpdateCtx): void {
+  if (!Number.isFinite(rawCtx.en.hp) || rawCtx.en.hp <= 0) return;
+  const safeDt = Number.isFinite(rawCtx.dt) && rawCtx.dt > 0 ? Math.min(rawCtx.dt, 100) : 0;
+  const safeStep =
+    Number.isFinite(rawCtx.step) && rawCtx.step >= 0
+      ? Math.min(rawCtx.step, 6)
+      : safeDt / 16.667;
+  const ctx: CalamityBossUpdateCtx =
+    safeDt === rawCtx.dt && safeStep === rawCtx.step
+      ? rawCtx
+      : { ...rawCtx, dt: safeDt, step: safeStep };
   const {
     en,
     room,
@@ -2748,7 +2759,9 @@ export function updateAndCheckBossHazards(
   const pCx = px;
   const pCy = py - 15;
   void dashInvulnMs;
-  const step = dt / 16.667;
+  const safeDt = Number.isFinite(dt) && dt > 0 ? Math.min(dt, 100) : 0;
+  const safeRoomWidth = Number.isFinite(roomWidth) && roomWidth > 0 ? roomWidth : 960;
+  const step = safeDt / 16.667;
 
   const bossInterrupted =
     !boss ||
@@ -2760,7 +2773,7 @@ export function updateAndCheckBossHazards(
 
   for (let i = hazards.length - 1; i >= 0; i--) {
     const h = hazards[i]!;
-    h.ageMs += dt;
+    h.ageMs += safeDt;
     if (h.ageMs >= h.telegraphMs + h.activeMs) {
       hazards.splice(i, 1);
       continue;
@@ -2803,7 +2816,7 @@ export function updateAndCheckBossHazards(
     if (h.kind === 'sweeper_wheel') {
       h.x += h.vx * step;
       const minX = 36 + h.radius * 0.5;
-      const maxX = Math.max(minX + 40, roomWidth - 36 - h.radius * 0.5);
+      const maxX = Math.max(minX + 40, safeRoomWidth - 36 - h.radius * 0.5);
       if (h.x < minX) {
         h.x = minX;
         h.vx = Math.abs(h.vx);
@@ -2814,7 +2827,7 @@ export function updateAndCheckBossHazards(
     } else if (h.kind === 'phantom_clone') {
       h.x += h.vx * step;
       h.y += h.vy * step;
-      if (h.x < 28 || h.x > roomWidth - 28) {
+      if (h.x < 28 || h.x > safeRoomWidth - 28) {
         hazards.splice(i, 1);
         continue;
       }

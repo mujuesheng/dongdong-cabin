@@ -63,11 +63,18 @@ export function getPendulumBallPos(
   trap: PendulumTrap,
   now: number
 ): { x: number; y: number; angle: number } {
-  const t = now * 0.001;
-  const angle = Math.sin(t * trap.speed + trap.phase) * trap.maxAngle;
+  const safeNow = Number.isFinite(now) ? now : 0;
+  const speed = Number.isFinite(trap.speed) ? trap.speed : 0;
+  const phase = Number.isFinite(trap.phase) ? trap.phase : 0;
+  const maxAngle = Number.isFinite(trap.maxAngle) ? trap.maxAngle : 0;
+  const pivotX = Number.isFinite(trap.pivotX) ? trap.pivotX : 0;
+  const pivotY = Number.isFinite(trap.pivotY) ? trap.pivotY : 0;
+  const armLength = Number.isFinite(trap.armLength) ? trap.armLength : 0;
+  const t = safeNow * 0.001;
+  const angle = Math.sin(t * speed + phase) * maxAngle;
   return {
-    x: trap.pivotX + Math.sin(angle) * trap.armLength,
-    y: trap.pivotY + Math.cos(angle) * trap.armLength,
+    x: pivotX + Math.sin(angle) * armLength,
+    y: pivotY + Math.cos(angle) * armLength,
     angle,
   };
 }
@@ -79,10 +86,13 @@ export function getFlameVentState(
   trap: FlameVentTrap,
   now: number
 ): { active: boolean; telegraph: boolean; ratio: number } {
-  const period = Math.max(200, trap.periodMs);
-  const activeMs = Math.min(Math.max(80, trap.activeMs), period - 120);
+  const safeNow = Number.isFinite(now) ? now : 0;
+  const safePhase = Number.isFinite(trap.phaseMs) ? trap.phaseMs : 0;
+  const period = Math.max(200, Number.isFinite(trap.periodMs) ? trap.periodMs : 2000);
+  const rawActive = Number.isFinite(trap.activeMs) ? trap.activeMs : 600;
+  const activeMs = Math.min(Math.max(80, rawActive), period - 120);
   const telegraphMs = Math.min(550, Math.max(80, period - activeMs));
-  const cycle = (((now + trap.phaseMs) % period) + period) % period;
+  const cycle = (((safeNow + safePhase) % period) + period) % period;
 
   if (cycle < activeMs) {
     const rampIn = Math.min(1, cycle / 90);
@@ -125,11 +135,12 @@ export function getFlameVentHitbox(
 ): FlameVentHitbox | null {
   const st = getFlameVentState(trap, now);
   if (!st.active) return null;
-  const x = Math.round(trap.x);
-  const y = Math.round(trap.y);
-  const w = Math.max(10, Math.round(trap.width));
+  const x = Math.round(Number.isFinite(trap.x) ? trap.x : 0);
+  const y = Math.round(Number.isFinite(trap.y) ? trap.y : 0);
+  const w = Math.max(10, Math.round(Number.isFinite(trap.width) ? trap.width : 16));
   const mouthY = trap.dir === 'up' ? y - 6 : y + 6;
-  const colH = Math.max(8, Math.round(trap.jetHeight * st.ratio));
+  const safeJetH = Number.isFinite(trap.jetHeight) ? trap.jetHeight : 48;
+  const colH = Math.max(8, Math.round(safeJetH * st.ratio));
   return {
     x: x + 3,
     y: trap.dir === 'up' ? mouthY - colH : mouthY,
@@ -146,10 +157,13 @@ export function getLaserGateState(
   trap: LaserGateTrap,
   now: number
 ): { active: boolean; telegraph: boolean; ratio: number } {
-  const period = Math.max(200, trap.periodMs);
-  const activeMs = Math.min(Math.max(80, trap.activeMs), period - 120);
+  const safeNow = Number.isFinite(now) ? now : 0;
+  const safePhase = Number.isFinite(trap.phaseMs) ? trap.phaseMs : 0;
+  const period = Math.max(200, Number.isFinite(trap.periodMs) ? trap.periodMs : 2000);
+  const rawActive = Number.isFinite(trap.activeMs) ? trap.activeMs : 600;
+  const activeMs = Math.min(Math.max(80, rawActive), period - 120);
   const telegraphMs = Math.min(600, Math.max(80, period - activeMs));
-  const cycle = (((now + trap.phaseMs) % period) + period) % period;
+  const cycle = (((safeNow + safePhase) % period) + period) % period;
 
   if (cycle < activeMs) {
     const rampIn = Math.min(1, cycle / 70);
@@ -181,42 +195,49 @@ export function getCrusherRect(
   trap: CrusherTrap,
   now: number
 ): { x: number; y: number; w: number; h: number; slamming: boolean; shudder: boolean } {
-  const period = Math.max(600, trap.periodMs);
-  const cycle = (((now + trap.phaseMs) % period) + period) % period;
+  const safeNow = Number.isFinite(now) ? now : 0;
+  const safePhase = Number.isFinite(trap.phaseMs) ? trap.phaseMs : 0;
+  const period = Math.max(600, Number.isFinite(trap.periodMs) ? trap.periodMs : 2000);
+  const cycle = (((safeNow + safePhase) % period) + period) % period;
   const t = cycle / period;
+  const topY = Number.isFinite(trap.topY) ? trap.topY : 0;
+  const bottomY = Number.isFinite(trap.bottomY) ? trap.bottomY : topY;
+  const tx = Number.isFinite(trap.x) ? trap.x : 0;
+  const tw = Number.isFinite(trap.w) ? trap.w : 0;
+  const th = Number.isFinite(trap.h) ? trap.h : 0;
 
-  let y = trap.topY;
+  let y = topY;
   let slamming = false;
   let shudder = false;
 
   if (t < 0.30) {
     // Poised at top
-    y = trap.topY;
+    y = topY;
   } else if (t < 0.44) {
     // Warning shudder before drop
-    y = trap.topY;
+    y = topY;
     shudder = true;
   } else if (t < 0.56) {
     // Rapid gravity-accelerated slam down
     const p = (t - 0.44) / 0.12;
     const eased = p * p;
-    y = trap.topY + (trap.bottomY - trap.topY) * eased;
+    y = topY + (bottomY - topY) * eased;
     slamming = true;
   } else if (t < 0.72) {
     // Brief rest at impact floor
-    y = trap.bottomY;
+    y = bottomY;
   } else {
     // Smooth winch back up
     const p = (t - 0.72) / 0.28;
     const smooth = p * p * (3 - 2 * p);
-    y = trap.bottomY - (trap.bottomY - trap.topY) * smooth;
+    y = bottomY - (bottomY - topY) * smooth;
   }
 
   return {
-    x: trap.x,
+    x: tx,
     y,
-    w: trap.w,
-    h: trap.h,
+    w: tw,
+    h: th,
     slamming,
     shudder,
   };
@@ -252,7 +273,8 @@ export function isHazardSafeFromZones(
   return true;
 }
 
-function getTrapFullBounds(trap: BiomeTrap): { x: number; y: number; w: number; h: number } {
+function getTrapFullBounds(trap: BiomeTrap): { x: number; y: number; w: number; h: number } | null {
+  if (!trap || typeof trap !== 'object') return null;
   switch (trap.kind) {
     case 'pendulum': {
       const reach = trap.armLength + trap.ballRadius;
@@ -299,6 +321,8 @@ function getTrapFullBounds(trap: BiomeTrap): { x: number; y: number; w: number; 
         h: trap.bottomY - trap.topY + trap.h + 7,
       };
     }
+    default:
+      return null;
   }
 }
 
@@ -309,6 +333,7 @@ export function filterTrapsSafe(traps: BiomeTrap[], safeZones: SafeZoneRect[]): 
   if (safeZones.length === 0) return traps.slice();
   return traps.filter((trap) => {
     const b = getTrapFullBounds(trap);
+    if (!b) return false;
     return isHazardSafeFromZones(b.x, b.y, b.w, b.h, safeZones);
   });
 }
@@ -651,7 +676,11 @@ const BIOME_TRAP_SKINS: Record<BiomeBackdropStyle, BiomeTrapSkin> = {
 };
 
 export function getBiomeTrapSkin(biome: BiomeDef): BiomeTrapSkin {
-  const skin = BIOME_TRAP_SKINS[biome.backdropStyle];
+  const style = biome?.backdropStyle;
+  const skin =
+    style && Object.prototype.hasOwnProperty.call(BIOME_TRAP_SKINS, style)
+      ? BIOME_TRAP_SKINS[style]
+      : undefined;
   if (skin) return skin;
   return {
     spikeStyle: 'steelBarbed',

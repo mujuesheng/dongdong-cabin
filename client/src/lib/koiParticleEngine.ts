@@ -70,8 +70,9 @@ const PAW_TOES: ReadonlyArray<readonly [number, number]> = [
 ];
 
 function trimPool(pool: KoiParticle[], maxCount = DEFAULT_MAX_PARTICLES): void {
-  if (pool.length > maxCount) {
-    pool.splice(0, pool.length - maxCount);
+  const limit = Number.isFinite(maxCount) ? Math.max(0, Math.floor(maxCount)) : DEFAULT_MAX_PARTICLES;
+  if (pool.length > limit) {
+    pool.splice(0, pool.length - limit);
   }
 }
 

@@ -439,14 +439,16 @@ function encodeCompressedThumbnail(
   scale = 1,
   quality = 0.8
 ): string {
+  if (sourceCanvas.width <= 0 || sourceCanvas.height <= 0) return '';
   const out = document.createElement('canvas');
-  out.width = Math.round(sourceCanvas.width * scale);
-  out.height = Math.round(sourceCanvas.height * scale);
+  out.width = Math.max(1, Math.round(sourceCanvas.width * scale));
+  out.height = Math.max(1, Math.round(sourceCanvas.height * scale));
   try {
     const oCtx = out.getContext('2d');
     if (!oCtx) {
       try {
-        return sourceCanvas.toDataURL('image/jpeg', quality);
+        const res = sourceCanvas.toDataURL('image/jpeg', quality);
+        return res.startsWith('data:image/') ? res : '';
       } catch {
         return '';
       }
@@ -463,7 +465,8 @@ function encodeCompressedThumbnail(
       // fallback to jpeg below
     }
     try {
-      return out.toDataURL('image/jpeg', quality);
+      const res = out.toDataURL('image/jpeg', quality);
+      return res.startsWith('data:image/') ? res : '';
     } catch {
       return '';
     }
@@ -566,7 +569,8 @@ async function downloadDataUrlAsPng(dataUrl: string, filename: string) {
     }
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(img, 0, 0, CANVAS_W, CANVAS_H);
-    triggerPngDownload(canvas.toDataURL('image/png'), filename);
+    const pngUrl = canvas.toDataURL('image/png');
+    triggerPngDownload(pngUrl.startsWith('data:image/png') ? pngUrl : dataUrl, filename);
   } finally {
     canvas.width = 0;
     canvas.height = 0;
@@ -680,9 +684,13 @@ function drawCoverPixelImage(
   try {
     ctx.imageSmoothingEnabled = false;
 
+    const isValidImage =
+      image instanceof HTMLImageElement
+        ? image.complete && image.naturalWidth > 0 && image.naturalHeight > 0
+        : Boolean(image && image.width > 0 && image.height > 0);
     const srcW = image instanceof HTMLImageElement ? image.naturalWidth : image?.width ?? 0;
     const srcH = image instanceof HTMLImageElement ? image.naturalHeight : image?.height ?? 0;
-    if (image && srcW > 0 && srcH > 0) {
+    if (image && isValidImage && srcW > 0 && srcH > 0) {
       const srcAspect = srcW / srcH;
       const dstAspect = dw / dh;
 
@@ -692,11 +700,11 @@ function drawCoverPixelImage(
       let sh = srcH;
 
       if (srcAspect > dstAspect) {
-        sw = Math.round(srcH * dstAspect);
-        sx = Math.round((srcW - sw) / 2);
+        sw = Math.max(1, Math.min(srcW, Math.round(srcH * dstAspect)));
+        sx = Math.max(0, Math.round((srcW - sw) / 2));
       } else if (srcAspect < dstAspect) {
-        sh = Math.round(srcW / dstAspect);
-        sy = Math.round((srcH - sh) / 2);
+        sh = Math.max(1, Math.min(srcH, Math.round(srcW / dstAspect)));
+        sy = Math.max(0, Math.round((srcH - sh) / 2));
       }
 
       ctx.drawImage(image, sx, sy, sw, sh, dx, dy, dw, dh);
@@ -1822,7 +1830,8 @@ export function PixelPhotoStudioModal({
     const img = new Image();
     img.onload = () => {
       if (cancelled) return;
-      loadedImageRef.current = img;
+      loadedImageRef.current =
+        img.complete && img.naturalWidth > 0 && img.naturalHeight > 0 ? img : null;
       setImageVersion((v) => v + 1);
     };
     img.onerror = () => {
@@ -2161,9 +2170,18 @@ export function PixelPhotoStudioModal({
 
   const handleDownloadCurrentPng = useCallback(() => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!canvas || canvas.width <= 0 || canvas.height <= 0) {
+      soundEngine.playHurt();
+      showNotice('高清 PNG 导出失败，请稍后重试');
+      return;
+    }
     try {
       const pngUrl = canvas.toDataURL('image/png');
+      if (!pngUrl.startsWith('data:image/png')) {
+        soundEngine.playHurt();
+        showNotice('高清 PNG 导出失败，请稍后重试');
+        return;
+      }
       soundEngine.playHeal();
       triggerPngDownload(
         pngUrl,

@@ -146,6 +146,7 @@ function getRarityRank(rarity: WeaponRarity): number {
 export function getEffectiveWeaponRange(
   weapon: Pick<WeaponCodexInput, 'classId' | 'attackStyle' | 'rarity' | 'range'>
 ): number {
+  if (!weapon || typeof weapon !== 'object') return 0;
   const baseRange = Number.isFinite(weapon.range) && weapon.range > 0 ? weapon.range : 0;
   if (weapon.classId === 'warrior' && weapon.attackStyle === 'melee') {
     const mult = 1 + getRarityRank(weapon.rarity) * 0.5;
@@ -161,6 +162,7 @@ export function getEffectiveWeaponRange(
 export function estimateWeaponDps(
   weapon: Pick<WeaponCodexInput, 'damage' | 'cooldown' | 'projectileCount'>
 ): number {
+  if (!weapon || typeof weapon !== 'object') return 0;
   const dmg = typeof weapon.damage === 'number' && Number.isFinite(weapon.damage) ? weapon.damage : 0;
   const cdMs =
     typeof weapon.cooldown === 'number' && Number.isFinite(weapon.cooldown) ? weapon.cooldown : 0;
@@ -202,8 +204,12 @@ function resolveQuirkKey(
   weapon: Pick<WeaponCodexInput, 'id' | 'name' | 'enName' | 'weaponShape' | 'behavior'> &
     Partial<Pick<WeaponCodexInput, 'attackStyle'>>
 ): QuirkKey {
-  const splitId = weapon.id.replace(/([a-z0-9])([A-Z])/g, '$1 $2');
-  const key = `${splitId} ${weapon.name} ${weapon.enName}`.toLowerCase();
+  if (!weapon || typeof weapon !== 'object') return 'none';
+  const rawId = typeof weapon.id === 'string' ? weapon.id : '';
+  const rawName = typeof weapon.name === 'string' ? weapon.name : '';
+  const rawEnName = typeof weapon.enName === 'string' ? weapon.enName : '';
+  const splitId = rawId.replace(/([a-z0-9])([A-Z])/g, '$1 $2');
+  const key = `${splitId} ${rawName} ${rawEnName}`.toLowerCase();
   const shape: WeaponShape = weapon.weaponShape;
 
   if (
@@ -396,6 +402,7 @@ export function resolveWeaponQuirkSummary(
   weapon: Pick<WeaponCodexInput, 'id' | 'name' | 'enName' | 'weaponShape' | 'behavior'> &
     Partial<Pick<WeaponCodexInput, 'attackStyle'>>
 ): string | null {
+  if (!weapon || typeof weapon !== 'object') return null;
   const kind = resolveQuirkKey(weapon);
   if (kind === 'none') return null;
   return QUIRK_SUMMARIES[kind];
@@ -415,7 +422,10 @@ function resolveElementFlags(weapon: WeaponCodexInput): {
   isPoison: boolean;
   isPrism: boolean;
 } {
-  const key = `${weapon.id} ${weapon.name} ${weapon.enName}`.toLowerCase();
+  const rawId = typeof weapon.id === 'string' ? weapon.id : '';
+  const rawName = typeof weapon.name === 'string' ? weapon.name : '';
+  const rawEnName = typeof weapon.enName === 'string' ? weapon.enName : '';
+  const key = `${rawId} ${rawName} ${rawEnName}`.toLowerCase();
   const whip: WhipEffectKind | undefined = weapon.whipEffect;
 
   const isFlame =
@@ -585,6 +595,16 @@ function collectComboMatches(
  * and combo synergies) for any weapon definition.
  */
 export function computeWeaponCodexInsight(weapon: WeaponCodexInput): WeaponCodexInsight {
+  if (!weapon || typeof weapon !== 'object') {
+    return {
+      estimatedDps: 0,
+      speedLabel: '均衡',
+      rangeTier: '近身',
+      archetypeTags: [],
+      quirkSummary: null,
+      comboMatches: [],
+    };
+  }
   const estimatedDps = estimateWeaponDps(weapon);
   const speedLabel = classifyWeaponSpeed(weapon.cooldown);
   const effectiveRange = getEffectiveWeaponRange(weapon);

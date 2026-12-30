@@ -1021,7 +1021,7 @@ export function DungeonMiniMap({
         aria-modal="true"
         aria-label="地牢全图"
         data-px-theme="dungeon"
-        className="fixed inset-0 z-50 flex items-center justify-center bg-black/78 p-3 sm:p-4"
+        className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/78"
         onMouseDown={(e) => {
           e.stopPropagation();
           if (e.target === e.currentTarget) {

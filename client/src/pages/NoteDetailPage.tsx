@@ -1153,7 +1153,7 @@ export function NoteDetailPage() {
             aria-label="本篇目录导航"
           >
             <div
-              className="safe-pb flex max-h-[78dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl border-t border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
+              className="safe-pb flex max-h-[78dvh] w-full max-w-xl flex-col overflow-hidden overscroll-contain rounded-t-3xl border-t border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex shrink-0 items-center justify-between border-b border-zinc-200/80 px-5 py-3.5 dark:border-zinc-800">
@@ -1186,7 +1186,7 @@ export function NoteDetailPage() {
 
               <nav
                 aria-label="移动端文章目录"
-                className="min-h-0 flex-1 space-y-1 overflow-y-auto px-4 py-3 text-sm"
+                className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain px-4 py-3 text-sm"
               >
                 {headings.map((h) => {
                   const isActive = activeHeadingId === h.id;

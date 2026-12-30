@@ -1516,6 +1516,31 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
     if (!open) return;
     let rafId = 0;
     let disposed = false;
+    let cssSize = 140;
+
+    const measureCssSize = () => {
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      cssSize = Math.max(140, Math.floor(rect.width));
+    };
+    measureCssSize();
+
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver((entries) => {
+            const entry = entries[0];
+            if (entry) {
+              cssSize = Math.max(140, Math.floor(entry.contentRect.width));
+            } else {
+              measureCssSize();
+            }
+          })
+        : null;
+    if (resizeObserver && canvasRef.current) {
+      resizeObserver.observe(canvasRef.current);
+    }
+    window.addEventListener('resize', measureCssSize);
 
     const render = (now: number) => {
       rafId = 0;
@@ -1526,9 +1551,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
       if (!ctx) return;
 
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const rect = canvas.getBoundingClientRect();
-      const cssSize = Math.max(140, Math.floor(rect.width));
-      const targetPx = Math.floor(cssSize * dpr);
+      const targetPx = Math.max(1, Math.round(cssSize * dpr));
 
       if (canvas.width !== targetPx || canvas.height !== targetPx) {
         canvas.width = targetPx;
@@ -1536,7 +1559,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
       }
 
       ctx.save();
-      ctx.scale(dpr, dpr);
+      ctx.setTransform(targetPx / cssSize, 0, 0, targetPx / cssSize, 0, 0);
 
       const S = cssSize;
       const frame = Math.max(14, S * 0.032);
@@ -2023,6 +2046,8 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
     scheduleFrame();
     return () => {
       disposed = true;
+      window.removeEventListener('resize', measureCssSize);
+      resizeObserver?.disconnect();
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       if (rafId !== 0) {
         window.cancelAnimationFrame(rafId);

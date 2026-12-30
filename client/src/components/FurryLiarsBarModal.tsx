@@ -951,6 +951,7 @@ function TavernParticleLayer({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const particlesRef = useRef<Particle[]>([]);
   const lastSignalIdRef = useRef<number>(0);
+  const logicalSizeRef = useRef<{ w: number; h: number }>({ w: 320, h: 240 });
 
   useEffect(() => {
     if (!burstSignal || burstSignal.id === lastSignalIdRef.current) return;
@@ -958,8 +959,9 @@ function TavernParticleLayer({
 
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const cx = canvas.width / 2;
-    const cy = canvas.height * 0.44;
+    const { w: cssW, h: cssH } = logicalSizeRef.current;
+    const cx = cssW / 2;
+    const cy = cssH * 0.44;
 
     const spawn = (count: number, factory: (i: number) => Particle) => {
       for (let i = 0; i < count; i++) {
@@ -1067,10 +1069,26 @@ function TavernParticleLayer({
     let rafId = 0;
     let disposed = false;
     let occluded = isOccluded();
+    let cssW = 320;
+    let cssH = 240;
+    const syncCanvasMetrics = (measureRect: boolean) => {
+      if (measureRect) {
+        const rect = canvas.getBoundingClientRect();
+        cssW = Math.max(320, Math.floor(rect.width));
+        cssH = Math.max(240, Math.floor(rect.height));
+        logicalSizeRef.current = { w: cssW, h: cssH };
+      }
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const nextW = Math.max(1, Math.round(cssW * dpr));
+      const nextH = Math.max(1, Math.round(cssH * dpr));
+      if (canvas.width !== nextW || canvas.height !== nextH) {
+        canvas.width = nextW;
+        canvas.height = nextH;
+      }
+      return { nextW, nextH };
+    };
     const resize = () => {
-      const rect = canvas.getBoundingClientRect();
-      canvas.width = Math.max(320, Math.floor(rect.width));
-      canvas.height = Math.max(240, Math.floor(rect.height));
+      syncCanvasMetrics(true);
     };
     resize();
     window.addEventListener('resize', resize);
@@ -1080,8 +1098,8 @@ function TavernParticleLayer({
 
     // Subtle floating candle embers
     const embers = Array.from({ length: 18 }, () => ({
-      x: Math.random() * canvas.width,
-      y: Math.random() * canvas.height,
+      x: Math.random() * cssW,
+      y: Math.random() * cssH,
       r: 1.1 + Math.random() * 1.9,
       vy: -(0.2 + Math.random() * 0.45),
       phase: Math.random() * Math.PI * 2,
@@ -1096,7 +1114,9 @@ function TavernParticleLayer({
       lastTs = now;
       const step = dt * 60;
 
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const { nextW, nextH } = syncCanvasMetrics(false);
+      ctx.setTransform(nextW / cssW, 0, 0, nextH / cssH, 0, 0);
+      ctx.clearRect(0, 0, cssW, cssH);
 
       // Draw gentle tavern embers
       for (const e of embers) {
@@ -1104,8 +1124,8 @@ function TavernParticleLayer({
         e.phase += 0.03 * step;
         e.x += Math.sin(e.phase) * 0.28 * step;
         if (e.y < -6) {
-          e.y = canvas.height + 6;
-          e.x = Math.random() * canvas.width;
+          e.y = cssH + 6;
+          e.x = Math.random() * cssW;
         }
         const a = 0.2 + 0.25 * (0.5 + 0.5 * Math.sin(e.phase * 1.6));
         ctx.fillStyle = `rgba(251, 191, 36, ${a.toFixed(3)})`;

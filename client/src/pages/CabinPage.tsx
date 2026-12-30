@@ -1594,6 +1594,10 @@ export function CabinPage() {
         keepPause: options?.preservePause,
         keepBackup: options?.preserveBackup,
       });
+      if (zoneLockToastTimerRef.current !== null) {
+        window.clearTimeout(zoneLockToastTimerRef.current);
+        zoneLockToastTimerRef.current = null;
+      }
       setZoneLockToast(null);
       setSaveSlotEpoch((n) => n + 1);
       if (typeof window !== 'undefined') {
@@ -1710,6 +1714,19 @@ export function CabinPage() {
   }, []);
 
   const handleReturnToTitle = () => {
+    clearSceneTransitionTimers();
+    pendingZoneRef.current = null;
+    setSceneTransition((prev) => (prev.phase === 'idle' ? prev : { ...prev, phase: 'idle' }));
+    if (zoneLockToastTimerRef.current !== null) {
+      window.clearTimeout(zoneLockToastTimerRef.current);
+      zoneLockToastTimerRef.current = null;
+    }
+    setZoneLockToast(null);
+    if (autoSaveTimerRef.current !== null) {
+      window.clearTimeout(autoSaveTimerRef.current);
+      autoSaveTimerRef.current = null;
+    }
+    setAutoSaveFlash(false);
     saveActiveSlotSnapshot({ allowCreateIfEmpty: !showTitleScreenRef.current });
     closeAllTransientModals();
     clearCompositedBackdropCache();

@@ -10082,7 +10082,7 @@ export function PixelOutdoorWorld({
             role="status"
             aria-live="polite"
             data-px-theme={zone === 'market' || zone === 'station' ? 'lantern' : 'cabin'}
-            className="pointer-events-none fixed bottom-[max(1.25rem,var(--safe-bottom))] left-1/2 z-[80] w-[min(calc(100%-1.5rem),460px)] -translate-x-1/2 max-md:bottom-[calc(10.5rem+var(--safe-bottom))] [@media(max-height:460px)]:bottom-[calc(3.5rem+var(--safe-bottom))]"
+            className="pointer-events-none fixed bottom-[max(1.25rem,var(--safe-bottom))] left-1/2 z-[46] w-[min(calc(100%-1.5rem),460px)] -translate-x-1/2 max-md:bottom-[calc(10.5rem+var(--safe-bottom))] [@media(max-height:460px)]:bottom-[calc(3.5rem+var(--safe-bottom))]"
           >
             <div className="px-hud-bar w-full justify-center gap-1.5 border-amber-400/90 px-3.5 py-2 text-center text-xs font-black text-[var(--px-fg)] shadow-xl">
               <PixelUiIcon name="lock" size={13} className="shrink-0" />

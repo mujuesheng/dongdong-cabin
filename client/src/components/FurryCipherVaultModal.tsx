@@ -1026,9 +1026,16 @@ function LaserPuzzleCanvas({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = LASER_CANVAS_SIZE * dpr;
-    canvas.height = LASER_CANVAS_SIZE * dpr;
+    const syncDpr = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const nextW = Math.max(1, Math.round(LASER_CANVAS_SIZE * dpr));
+      const nextH = Math.max(1, Math.round(LASER_CANVAS_SIZE * dpr));
+      if (canvas.width !== nextW || canvas.height !== nextH) {
+        canvas.width = nextW;
+        canvas.height = nextH;
+      }
+    };
+    syncDpr();
 
     const modalEl = canvas.closest<HTMLElement>(
       '.px-modal, [role="dialog"], [role="alertdialog"], [aria-modal="true"]'
@@ -1042,9 +1049,18 @@ function LaserPuzzleCanvas({
     const render = (now: number) => {
       rafId = 0;
       if (disposed || document.hidden || occluded) return;
+      syncDpr();
+      if (canvas.width <= 0 || canvas.height <= 0) return;
       const t = now * 0.001;
       ctx.save();
-      ctx.scale(dpr, dpr);
+      ctx.setTransform(
+        canvas.width / LASER_CANVAS_SIZE,
+        0,
+        0,
+        canvas.height / LASER_CANVAS_SIZE,
+        0,
+        0
+      );
 
       const n = level.gridSize;
       const cell = LASER_CANVAS_SIZE / n;
@@ -1433,12 +1449,14 @@ function LaserPuzzleCanvas({
       }
     };
 
+    window.addEventListener('resize', syncDpr);
     document.addEventListener('visibilitychange', syncLoopState);
     const unsubDialogs = subscribeVisibleDialogs(syncLoopState);
     syncLoopState();
     return () => {
       disposed = true;
       stopLoop();
+      window.removeEventListener('resize', syncDpr);
       document.removeEventListener('visibilitychange', syncLoopState);
       unsubDialogs();
     };

@@ -397,7 +397,9 @@ export function updateExtraEnemyAI(params: ExtraEnemyAIParams): boolean {
     playHit,
   } = params;
 
-  const meta = EXTRA_ENEMY_META[en.kind];
+  const meta = Object.prototype.hasOwnProperty.call(EXTRA_ENEMY_META, en.kind)
+    ? EXTRA_ENEMY_META[en.kind]
+    : undefined;
   if (!meta) return false;
 
   const step = Number.isFinite(rawStep) && rawStep >= 0 ? rawStep : 1;

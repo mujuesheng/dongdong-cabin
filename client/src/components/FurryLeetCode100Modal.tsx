@@ -438,12 +438,28 @@ export function FurryLeetCode100Modal({
   const copyResetTimerRef = useRef<number | null>(null);
   const caretRafRef = useRef<number | null>(null);
   const mountedRef = useRef(true);
+  const openRef = useRef(open);
+  openRef.current = open;
+  const copySeqRef = useRef(0);
   const judgeSeqRef = useRef(0);
   const reviewSeqRef = useRef(0);
   const judgeAbortRef = useRef<AbortController | null>(null);
   const reviewAbortRef = useRef<AbortController | null>(null);
   const runningRef = useRef(false);
   const reviewingRef = useRef(false);
+
+  const resetCopyAndCaret = useCallback(() => {
+    copySeqRef.current += 1;
+    if (copyResetTimerRef.current !== null) {
+      window.clearTimeout(copyResetTimerRef.current);
+      copyResetTimerRef.current = null;
+    }
+    if (caretRafRef.current !== null) {
+      window.cancelAnimationFrame(caretRafRef.current);
+      caretRafRef.current = null;
+    }
+    setCopiedSolution(false);
+  }, []);
 
   const abortJudge = useCallback(() => {
     if (judgeAbortRef.current) {
@@ -536,6 +552,7 @@ export function FurryLeetCode100Modal({
   // Sync coins, reload latest localStorage save & reset session stats when opened;
   // abort and invalidate in-flight async submissions on close
   useEffect(() => {
+    openRef.current = open;
     if (open) {
       const loaded = loadSave();
       saveRef.current = loaded;
@@ -563,6 +580,7 @@ export function FurryLeetCode100Modal({
         abortReview();
         judgeSeqRef.current += 1;
         reviewSeqRef.current += 1;
+        resetCopyAndCaret();
         runningRef.current = false;
         reviewingRef.current = false;
         setRunning(false);
@@ -597,6 +615,7 @@ export function FurryLeetCode100Modal({
       abortReview();
       judgeSeqRef.current += 1;
       reviewSeqRef.current += 1;
+      resetCopyAndCaret();
       runningRef.current = false;
       reviewingRef.current = false;
       setRunning(false);
@@ -611,7 +630,7 @@ export function FurryLeetCode100Modal({
       setSidebarOpenMobile(false);
       setIsFullscreen(false);
     }
-  }, [open, abortJudge, abortReview]);
+  }, [open, abortJudge, abortReview, resetCopyAndCaret]);
 
   // Keep built-in Fullscreen button state in sync with Alt+Enter / Escape / enhancer toggles
   useEffect(() => {
@@ -656,6 +675,7 @@ export function FurryLeetCode100Modal({
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      copySeqRef.current += 1;
       abortJudge();
       abortReview();
       if (copyResetTimerRef.current !== null) {
@@ -683,6 +703,7 @@ export function FurryLeetCode100Modal({
       abortReview();
       judgeSeqRef.current += 1;
       reviewSeqRef.current += 1;
+      resetCopyAndCaret();
       runningRef.current = false;
       reviewingRef.current = false;
       setRunning(false);
@@ -697,7 +718,15 @@ export function FurryLeetCode100Modal({
       setNonJsNotice(false);
       setLastCoachEvent('idle');
     },
-    [abortJudge, abortReview],
+    [abortJudge, abortReview, resetCopyAndCaret],
+  );
+
+  const handleSolutionLangChange = useCallback(
+    (next: CodeLanguage) => {
+      resetCopyAndCaret();
+      setSolutionLang(next);
+    },
+    [resetCopyAndCaret],
   );
 
   const selectProblem = useCallback(
@@ -707,6 +736,7 @@ export function FurryLeetCode100Modal({
       abortReview();
       judgeSeqRef.current += 1;
       reviewSeqRef.current += 1;
+      resetCopyAndCaret();
       runningRef.current = false;
       reviewingRef.current = false;
       setRunning(false);
@@ -725,7 +755,7 @@ export function FurryLeetCode100Modal({
       setSidebarOpenMobile(false);
       setSave((prev) => ({ ...prev, lastProblemId: id }));
     },
-    [abortJudge, abortReview],
+    [abortJudge, abortReview, resetCopyAndCaret],
   );
 
   const updateCode = useCallback(
@@ -1048,6 +1078,11 @@ export function FurryLeetCode100Modal({
   }, [reviewing, currentProblem, language, currentCode, judgeResult, abortReview]);
 
   const handleCopySolution = useCallback(async () => {
+    const seq = ++copySeqRef.current;
+    if (copyResetTimerRef.current !== null) {
+      window.clearTimeout(copyResetTimerRef.current);
+      copyResetTimerRef.current = null;
+    }
     const txt = currentProblem.solution[solutionLang];
     let copied = false;
     if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
@@ -1058,6 +1093,7 @@ export function FurryLeetCode100Modal({
         copied = false;
       }
     }
+    if (!mountedRef.current || !openRef.current || seq !== copySeqRef.current) return;
     if (!copied && typeof document !== 'undefined') {
       const ta = document.createElement('textarea');
       ta.value = txt;
@@ -1077,7 +1113,7 @@ export function FurryLeetCode100Modal({
         document.body.removeChild(ta);
       }
     }
-    if (!mountedRef.current) return;
+    if (!mountedRef.current || !openRef.current || seq !== copySeqRef.current) return;
     if (!copied) {
       soundEngine.playHurt();
       return;
@@ -1088,7 +1124,7 @@ export function FurryLeetCode100Modal({
       window.clearTimeout(copyResetTimerRef.current);
     }
     copyResetTimerRef.current = window.setTimeout(() => {
-      if (mountedRef.current) {
+      if (mountedRef.current && openRef.current && seq === copySeqRef.current) {
         setCopiedSolution(false);
       }
       copyResetTimerRef.current = null;
@@ -1995,7 +2031,7 @@ export function FurryLeetCode100Modal({
                                 <button
                                   key={lang}
                                   type="button"
-                                  onClick={() => setSolutionLang(lang)}
+                                  onClick={() => handleSolutionLangChange(lang)}
                                   className={`border px-2.5 py-1 text-[11px] transition-colors cursor-pointer ${
                                     solutionLang === lang
                                       ? 'border-[#1e6b52] bg-[#1e6b52] font-semibold text-[#faf6ee]'

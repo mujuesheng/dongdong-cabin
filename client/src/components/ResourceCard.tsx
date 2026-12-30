@@ -174,7 +174,7 @@ export function ResourceCard({
           </p>
         )}
 
-        <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs text-zinc-400 dark:text-zinc-500">
+        <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs text-zinc-600 dark:text-zinc-400">
           {resource.category_name && (
             <span className="max-w-full truncate rounded-md bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
               {resource.category_name}

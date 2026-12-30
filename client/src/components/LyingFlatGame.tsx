@@ -9304,7 +9304,7 @@ export function LyingFlatGame({
             role="dialog"
             aria-modal="true"
             aria-label="蜜罐币商店"
-            className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#06050c]/82 p-2"
+            className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#06050c]/82"
             onClick={() => setShopOpen(false)}
           >
             <div
@@ -9601,7 +9601,7 @@ export function LyingFlatGame({
             role="dialog"
             aria-modal="true"
             aria-label="宿舍建筑与猎梦者百科"
-            className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#06050c]/82 p-2"
+            className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#06050c]/82"
             onClick={() => setCodexOpen(false)}
           >
             <div

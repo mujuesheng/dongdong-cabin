@@ -639,23 +639,27 @@ function recolorPixelsInRect(
   const iw = Math.min(HIRES_CHAR_W - ix, Math.round(w));
   const ih = Math.min(HIRES_CHAR_H - iy, Math.round(h));
   if (iw <= 0 || ih <= 0) return;
-  const img = c.getImageData(ix, iy, iw, ih);
-  const d = img.data;
-  const [tr, tg, tb] = hexToRgb(targetHex);
-  const [nr, ng, nb] = hexToRgb(replacementHex);
-  for (let i = 0; i < d.length; i += 4) {
-    if (
-      d[i + 3] > 128 &&
-      Math.abs(d[i] - tr) <= tolerance &&
-      Math.abs(d[i + 1] - tg) <= tolerance &&
-      Math.abs(d[i + 2] - tb) <= tolerance
-    ) {
-      d[i] = nr;
-      d[i + 1] = ng;
-      d[i + 2] = nb;
+  try {
+    const img = c.getImageData(ix, iy, iw, ih);
+    const d = img.data;
+    const [tr, tg, tb] = hexToRgb(targetHex);
+    const [nr, ng, nb] = hexToRgb(replacementHex);
+    for (let i = 0; i < d.length; i += 4) {
+      if (
+        d[i + 3] > 128 &&
+        Math.abs(d[i] - tr) <= tolerance &&
+        Math.abs(d[i + 1] - tg) <= tolerance &&
+        Math.abs(d[i + 2] - tb) <= tolerance
+      ) {
+        d[i] = nr;
+        d[i + 1] = ng;
+        d[i + 2] = nb;
+      }
     }
+    c.putImageData(img, ix, iy);
+  } catch {
+    return;
   }
-  c.putImageData(img, ix, iy);
 }
 
 // Logical-canvas helper primitives for stage props, emotes & nameplates

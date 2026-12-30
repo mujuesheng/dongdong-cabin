@@ -3158,7 +3158,7 @@ export function rollClassChestWeapon(
   chestTier: 'starter' | 'normal' | 'elite' | 'legendary',
   floorDepth = 1
 ): FurryWeaponDef | null {
-  const ownedSet = new Set<FurryWeaponId>(ownedIds);
+  const ownedSet = new Set<FurryWeaponId>(ownedIds ?? []);
   const pool = FURRY_WEAPONS.filter(
     (w) => w.classId === classId && !ownedSet.has(w.id) && !w.isStarter
   );
@@ -3233,7 +3233,9 @@ export function rollClassChestWeapon(
     },
   };
 
-  const { start, end } = stageTables[stage][chestTier];
+  const safeTier: 'starter' | 'normal' | 'elite' | 'legendary' =
+    Object.prototype.hasOwnProperty.call(stageTables[stage], chestTier) ? chestTier : 'normal';
+  const { start, end } = stageTables[stage][safeTier];
   const rarities: WeaponRarity[] = ['common', 'fine', 'epic', 'legendary'];
 
   const buckets = rarities
@@ -3276,7 +3278,7 @@ export function rollWeaponByChestRarity(
   ownedIds: FurryWeaponId[],
   chestRarity: WeaponRarity
 ): FurryWeaponDef | null {
-  const ownedSet = new Set<FurryWeaponId>(ownedIds);
+  const ownedSet = new Set<FurryWeaponId>(ownedIds ?? []);
   const unownedPool = FURRY_WEAPONS.filter(
     (w) => w.classId === classId && !ownedSet.has(w.id) && !w.isStarter
   );
@@ -3289,7 +3291,13 @@ export function rollWeaponByChestRarity(
     legendary: { common: 0, fine: 0, epic: 25, legendary: 75 },
   };
 
-  const weights = CHEST_RARITY_TABLES[chestRarity];
+  const safeRarity: WeaponRarity = Object.prototype.hasOwnProperty.call(
+    CHEST_RARITY_TABLES,
+    chestRarity
+  )
+    ? chestRarity
+    : 'common';
+  const weights = CHEST_RARITY_TABLES[safeRarity];
   const order: WeaponRarity[] = ['legendary', 'epic', 'fine', 'common'];
   const weightedBuckets = order
     .map((rarity) => {
@@ -3313,11 +3321,11 @@ export function rollWeaponByChestRarity(
 
   // If every weapon in the chest's table is already owned, pick closest remaining unowned class weapon
   const fallbackOrder: WeaponRarity[] =
-    chestRarity === 'common'
+    safeRarity === 'common'
       ? ['common', 'fine', 'epic', 'legendary']
-      : chestRarity === 'fine'
+      : safeRarity === 'fine'
         ? ['fine', 'common', 'epic', 'legendary']
-        : chestRarity === 'epic'
+        : safeRarity === 'epic'
           ? ['epic', 'fine', 'legendary', 'common']
           : ['legendary', 'epic', 'fine', 'common'];
   for (const r of fallbackOrder) {

@@ -854,6 +854,7 @@ export function PixelSeasideTown({
   const biteTimerRef = useRef<number | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const poolDigTimerRef = useRef<number | null>(null);
+  const wasBeachcombOpenRef = useRef(false);
   const onChangeZoneRef = useRef(onChangeZone);
   onChangeZoneRef.current = onChangeZone;
 
@@ -929,6 +930,14 @@ export function PixelSeasideTown({
 
   const clearPlayerAction = useCallback(() => {
     clearPendingPanelTimer();
+    if (activePanelRef.current !== 'beachcomb') {
+      if (poolDigTimerRef.current !== null) {
+        window.clearTimeout(poolDigTimerRef.current);
+        poolDigTimerRef.current = null;
+      }
+      diggingPoolRef.current = null;
+      setDiggingPool(null);
+    }
     const prevAction = playerActionRef.current;
     if (prevAction !== null) {
       playerActionRef.current = null;
@@ -1094,6 +1103,7 @@ export function PixelSeasideTown({
       setK404LoungeOpen(false);
       setCameoResult(null);
       setTrainCutscene(null);
+      diggingPoolRef.current = null;
       setDiggingPool(null);
       setLastTreasure(null);
       fishPhaseRef.current = 'idle';
@@ -1360,6 +1370,7 @@ export function PixelSeasideTown({
   const triggerPoolDig = useCallback(
     (poolIndex: number) => {
       if (diggingPoolRef.current !== null) return;
+      diggingPoolRef.current = poolIndex;
       markSeasideSpotDiscovered(`pool_${poolIndex}`);
       soundEngine.playJump();
       setDiggingPool(poolIndex);
@@ -1375,6 +1386,7 @@ export function PixelSeasideTown({
         const res = recordBeachcombFind(found.id);
         if (!res.saved) {
           setSeasideSave(res.save);
+          diggingPoolRef.current = null;
           setDiggingPool(null);
           soundEngine.playHurt();
           showToast('本地存储空间不足，本次赶海未能写入存档，请先清理浏览器存储后重试。');
@@ -1387,6 +1399,7 @@ export function PixelSeasideTown({
             saveSeasideSave(prevSave);
             setSeasideSave(prevSave);
             setCoins(credit.coins);
+            diggingPoolRef.current = null;
             setDiggingPool(null);
             soundEngine.playHurt();
             showToast('本地存储空间不足，蜜罐币入账失败，本次赶海已回滚，请先清理浏览器存储后重试。');
@@ -1408,6 +1421,7 @@ export function PixelSeasideTown({
           coinsEarned,
           dailyCapped: res.dailyCapped,
         });
+        diggingPoolRef.current = null;
         setDiggingPool(null);
 
         soundEngine.playSecretUnlock();
@@ -1746,18 +1760,22 @@ export function PixelSeasideTown({
       setFishPhase((prev) => (prev === 'waiting' || prev === 'bite' ? 'idle' : prev));
       setHookedFish(null);
     }
+    const beachcombJustClosed = wasBeachcombOpenRef.current && activePanel !== 'beachcomb';
+    wasBeachcombOpenRef.current = activePanel === 'beachcomb';
     if (
       trainCutscene ||
       k404LoungeOpen ||
       moreMenuOpen ||
       emoteBarOpen ||
       cameoResult ||
+      beachcombJustClosed ||
       (activePanel !== 'beachcomb' && playerActionRef.current?.propId !== 'tide_cove')
     ) {
       if (poolDigTimerRef.current !== null) {
         window.clearTimeout(poolDigTimerRef.current);
         poolDigTimerRef.current = null;
       }
+      diggingPoolRef.current = null;
       setDiggingPool(null);
     }
   }, [activePanel, cameoResult, k404LoungeOpen, trainCutscene, moreMenuOpen, emoteBarOpen, clearPendingPanelTimer, clearGamepadDirs]);
@@ -3834,7 +3852,7 @@ export function PixelSeasideTown({
           aria-modal="true"
           aria-label="角色气泡表情"
           data-seaside-inline-dialog="true"
-          className="safe-modal-pad fixed inset-0 z-40 flex items-end justify-center bg-black/35 md:items-start md:justify-end md:pt-[max(4rem,calc(var(--safe-top)+3.25rem))] md:pr-[max(1rem,var(--safe-right))]"
+          className="safe-modal-pad fixed inset-0 z-[70] flex items-end justify-center bg-black/35 md:items-start md:justify-end md:pt-[max(4rem,calc(var(--safe-top)+3.25rem))] md:pr-[max(1rem,var(--safe-right))]"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) setEmoteBarOpen(false);
           }}

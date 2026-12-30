@@ -1965,11 +1965,6 @@ function drawMascotPanel(
 
   // Render Player's Customized Pixel Furry Character dancing to the beat!
   const beatIndex = Math.max(0, Math.floor(rt.songTimeMs / Math.max(1, rt.beatMs)));
-  const walkPhase =
-    rt.phase === 'playing'
-      ? Math.floor((nowMs / (isFever ? 110 : 170)) % 4)
-      : Math.floor((nowMs / 340) % 2);
-  const sprite = getCharacterSpriteCanvas(character, walkPhase, false);
   const drawW = 108; // Crisp 72x96 hi-res sprite scaled cleanly to 108x144
   const drawH = 144;
 
@@ -2023,18 +2018,25 @@ function drawMascotPanel(
         }));
 
   if (!drewNb3Dancer) {
-    if (flipDir) {
-      ctx.translate(Math.round(stageCenterX + drawW / 2 + missWobble), Math.round(stageFloorY - drawH + 8 - hopY));
-      ctx.scale(-1, 1);
-      ctx.drawImage(sprite, 0, 0, drawW, drawH);
-    } else {
-      ctx.drawImage(
-        sprite,
-        Math.round(stageCenterX - drawW / 2 + missWobble),
-        Math.round(stageFloorY - drawH + 8 - hopY),
-        drawW,
-        drawH
-      );
+    const walkPhase =
+      rt.phase === 'playing'
+        ? Math.floor((nowMs / (isFever ? 110 : 170)) % 4)
+        : Math.floor((nowMs / 340) % 2);
+    const sprite = getCharacterSpriteCanvas(character, walkPhase, false);
+    if (sprite.width > 0 && sprite.height > 0) {
+      if (flipDir) {
+        ctx.translate(Math.round(stageCenterX + drawW / 2 + missWobble), Math.round(stageFloorY - drawH + 8 - hopY));
+        ctx.scale(-1, 1);
+        ctx.drawImage(sprite, 0, 0, drawW, drawH);
+      } else {
+        ctx.drawImage(
+          sprite,
+          Math.round(stageCenterX - drawW / 2 + missWobble),
+          Math.round(stageFloorY - drawH + 8 - hopY),
+          drawW,
+          drawH
+        );
+      }
     }
   }
   ctx.restore();

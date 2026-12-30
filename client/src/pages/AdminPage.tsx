@@ -57,6 +57,7 @@ export function AdminPage() {
 
   // Lifecycle & request sequencing / in-flight mutation guards
   const mountedRef = useRef(true);
+  const authSessionSeqRef = useRef(0);
   const loadAllSeqRef = useRef(0);
   const loadGuestbookSeqRef = useRef(0);
   const loadAllAbortRef = useRef<AbortController | null>(null);
@@ -103,6 +104,7 @@ export function AdminPage() {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      authSessionSeqRef.current += 1;
       loadAllSeqRef.current += 1;
       loadGuestbookSeqRef.current += 1;
       loadAllAbortRef.current?.abort();
@@ -205,6 +207,7 @@ export function AdminPage() {
     if (auth.authenticated) {
       loadAll();
     } else {
+      authSessionSeqRef.current += 1;
       loadAllSeqRef.current += 1;
       loadGuestbookSeqRef.current += 1;
       loadAllAbortRef.current?.abort();
@@ -297,6 +300,7 @@ export function AdminPage() {
     if (busyActionsRef.current.has('logout')) return;
     busyActionsRef.current.add('logout');
     setLoggingOut(true);
+    authSessionSeqRef.current += 1;
     loadAllSeqRef.current += 1;
     loadGuestbookSeqRef.current += 1;
     loadAllAbortRef.current?.abort();
@@ -339,6 +343,7 @@ export function AdminPage() {
       notify('请先选择要上传的文件', 'error');
       return;
     }
+    const session = authSessionSeqRef.current;
     const fileCount = uploadFiles.length;
     busyActionsRef.current.add('uploadResources');
     setUploading(true);
@@ -349,7 +354,7 @@ export function AdminPage() {
         category_id: uploadCatId ? Number(uploadCatId) : null,
         is_public: true,
       });
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || authSessionSeqRef.current !== session) return;
       setUploadFiles([]);
       if (uploadFilesInputRef.current) {
         uploadFilesInputRef.current.value = '';
@@ -357,12 +362,12 @@ export function AdminPage() {
       setUploadTitle('');
       setUploadDesc('');
       await loadAll();
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || authSessionSeqRef.current !== session) return;
       await refreshSettings();
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || authSessionSeqRef.current !== session) return;
       notify(`成功上传 ${fileCount} 个资料文件！`);
     } catch (err: unknown) {
-      if (mountedRef.current) {
+      if (mountedRef.current && authSessionSeqRef.current === session) {
         notify(err instanceof Error ? err.message : '上传失败', 'error');
       }
     } finally {
@@ -380,6 +385,7 @@ export function AdminPage() {
       notify('请填写游戏名称', 'error');
       return;
     }
+    const session = authSessionSeqRef.current;
     busyActionsRef.current.add('createGame');
     setSavingGame(true);
     let uploadedScreenshotId: number | null = null;
@@ -392,7 +398,7 @@ export function AdminPage() {
           is_inline_asset: true,
         });
         uploadedScreenshotId = uploaded[0]?.id ?? null;
-        if (!mountedRef.current) {
+        if (!mountedRef.current || authSessionSeqRef.current !== session) {
           if (uploadedScreenshotId !== null) {
             void api.deleteResource(uploadedScreenshotId).catch(() => {});
           }
@@ -410,7 +416,7 @@ export function AdminPage() {
         is_public: true,
       });
       uploadedScreenshotId = null;
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || authSessionSeqRef.current !== session) return;
       setGameName('');
       setGameAccount('');
       setGameServer('');
@@ -420,15 +426,15 @@ export function AdminPage() {
         gameScreenshotInputRef.current.value = '';
       }
       await loadAll();
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || authSessionSeqRef.current !== session) return;
       await refreshSettings();
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || authSessionSeqRef.current !== session) return;
       notify('已添加游戏名片到游戏机！');
     } catch (err: unknown) {
       if (uploadedScreenshotId !== null) {
         void api.deleteResource(uploadedScreenshotId).catch(() => {});
       }
-      if (mountedRef.current) {
+      if (mountedRef.current && authSessionSeqRef.current === session) {
         notify(err instanceof Error ? err.message : '添加失败', 'error');
       }
     } finally {
@@ -442,19 +448,23 @@ export function AdminPage() {
   const handleCreateCategory = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!catName.trim() || busyActionsRef.current.has('createCategory')) return;
+    const session = authSessionSeqRef.current;
     busyActionsRef.current.add('createCategory');
     setCreatingCategory(true);
     try {
       await api.createCategory({ name: catName.trim(), description: catDesc.trim() });
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || authSessionSeqRef.current !== session) return;
       setCatName('');
       setCatDesc('');
       await loadAll();
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || authSessionSeqRef.current !== session) return;
       await refreshSettings();
-      if (mountedRef.current) notify('分类已创建');
+      if (!mountedRef.current || authSessionSeqRef.current !== session) return;
+      notify('分类已创建');
     } catch (err: unknown) {
-      if (mountedRef.current) notify(err instanceof Error ? err.message : '创建失败', 'error');
+      if (mountedRef.current && authSessionSeqRef.current === session) {
+        notify(err instanceof Error ? err.message : '创建失败', 'error');
+      }
     } finally {
       busyActionsRef.current.delete('createCategory');
       if (mountedRef.current) setCreatingCategory(false);
@@ -464,6 +474,7 @@ export function AdminPage() {
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
     if (busyActionsRef.current.has('saveSettings')) return;
+    const session = authSessionSeqRef.current;
     busyActionsRef.current.add('saveSettings');
     setSavingSettings(true);
     try {
@@ -473,14 +484,16 @@ export function AdminPage() {
         owner_name: ownerName,
         footer_text: footerText,
       });
+      if (!mountedRef.current || authSessionSeqRef.current !== session) return;
       settingsDirtyRef.current = false;
-      if (mountedRef.current) {
-        setSettingsDirty(false);
-      }
+      setSettingsDirty(false);
       await refreshSettings();
-      if (mountedRef.current) notify('站点设置已保存');
+      if (!mountedRef.current || authSessionSeqRef.current !== session) return;
+      notify('站点设置已保存');
     } catch (err: unknown) {
-      if (mountedRef.current) notify(err instanceof Error ? err.message : '保存失败', 'error');
+      if (mountedRef.current && authSessionSeqRef.current === session) {
+        notify(err instanceof Error ? err.message : '保存失败', 'error');
+      }
     } finally {
       busyActionsRef.current.delete('saveSettings');
       if (mountedRef.current) setSavingSettings(false);
@@ -490,17 +503,21 @@ export function AdminPage() {
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
     if (busyActionsRef.current.has('changePassword')) return;
+    const session = authSessionSeqRef.current;
     busyActionsRef.current.add('changePassword');
     setChangingPassword(true);
     try {
       await api.changePassword(curPwd, newPwd);
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || authSessionSeqRef.current !== session) return;
       setCurPwd('');
       setNewPwd('');
       await refreshAuth();
-      if (mountedRef.current) notify('管理员密码修改成功');
+      if (!mountedRef.current || authSessionSeqRef.current !== session) return;
+      notify('管理员密码修改成功');
     } catch (err: unknown) {
-      if (mountedRef.current) notify(err instanceof Error ? err.message : '修改失败', 'error');
+      if (mountedRef.current && authSessionSeqRef.current === session) {
+        notify(err instanceof Error ? err.message : '修改失败', 'error');
+      }
     } finally {
       busyActionsRef.current.delete('changePassword');
       if (mountedRef.current) setChangingPassword(false);
@@ -511,6 +528,7 @@ export function AdminPage() {
     const key = `deleteGuestbook:${entry.id}`;
     if (busyActionsRef.current.has(key)) return;
     if (!confirm(`确定删除来自「${entry.nickname}」的这条访客留言吗？`)) return;
+    const session = authSessionSeqRef.current;
     busyActionsRef.current.add(key);
     setDeletingGuestbookIds((prev) => {
       const next = new Set(prev);
@@ -519,11 +537,13 @@ export function AdminPage() {
     });
     try {
       await api.deleteGuestbook(entry.id);
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || authSessionSeqRef.current !== session) return;
       setGuestbook((prev) => prev.filter((item) => item.id !== entry.id));
       notify('访客留言已删除');
     } catch (err: unknown) {
-      if (mountedRef.current) notify(err instanceof Error ? err.message : '删除留言失败', 'error');
+      if (mountedRef.current && authSessionSeqRef.current === session) {
+        notify(err instanceof Error ? err.message : '删除留言失败', 'error');
+      }
     } finally {
       busyActionsRef.current.delete(key);
       if (mountedRef.current) {
@@ -639,7 +659,7 @@ export function AdminPage() {
   }
 
   if (auth.loading) {
-    return <div className="mx-auto max-w-4xl px-4 py-16 text-center text-sm text-zinc-500">加载中...</div>;
+    return <div className="mx-auto max-w-4xl px-4 py-16 text-center text-sm text-zinc-500 dark:text-zinc-400">加载中...</div>;
   }
 
   if (!auth.authenticated) {
@@ -677,7 +697,7 @@ export function AdminPage() {
               onChange={(e) => setPassword(e.target.value)}
               placeholder="请输入密码..."
               autoFocus
-              className="mt-1.5 w-full rounded-xl border-2 border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-indigo-400 dark:focus:bg-zinc-900"
+              className="mt-1.5 w-full rounded-xl border-2 border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-400 dark:focus:border-indigo-400 dark:focus:bg-zinc-900"
             />
           </div>
 
@@ -808,7 +828,7 @@ export function AdminPage() {
                         >
                           {n.is_published ? '公开' : '草稿'}
                         </span>
-                        {n.category_name && <span className="text-zinc-500">{n.category_name}</span>}
+                        {n.category_name && <span className="text-zinc-500 dark:text-zinc-400">{n.category_name}</span>}
                         <span className="text-zinc-400">{formatDate(n.updated_at)}</span>
                       </div>
                       <Link
@@ -833,6 +853,7 @@ export function AdminPage() {
                           const key = `deleteNote:${n.id}`;
                           if (busyActionsRef.current.has(key)) return;
                           if (!confirm(`确定删除笔记「${n.title}」吗？`)) return;
+                          const session = authSessionSeqRef.current;
                           busyActionsRef.current.add(key);
                           setDeletingNoteIds((prev) => {
                             const next = new Set(prev);
@@ -841,13 +862,14 @@ export function AdminPage() {
                           });
                           try {
                             await api.deleteNote(n.id);
-                            if (!mountedRef.current) return;
+                            if (!mountedRef.current || authSessionSeqRef.current !== session) return;
                             await loadAll();
-                            if (!mountedRef.current) return;
+                            if (!mountedRef.current || authSessionSeqRef.current !== session) return;
                             await refreshSettings();
-                            if (mountedRef.current) notify('笔记已删除');
+                            if (!mountedRef.current || authSessionSeqRef.current !== session) return;
+                            notify('笔记已删除');
                           } catch (err: unknown) {
-                            if (mountedRef.current) {
+                            if (mountedRef.current && authSessionSeqRef.current === session) {
                               notify(err instanceof Error ? err.message : '操作失败', 'error');
                             }
                           } finally {
@@ -891,7 +913,7 @@ export function AdminPage() {
                   aria-label="选择要上传的资料文件"
                   multiple
                   onChange={(e) => setUploadFiles(Array.from(e.target.files || []))}
-                  className="w-full min-w-0 rounded-xl border border-zinc-200 bg-zinc-50 p-2 text-xs text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-900"
+                  className="w-full min-w-0 rounded-xl border border-zinc-200 bg-zinc-50 p-2 text-xs text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-400 dark:focus:bg-zinc-900"
                 />
                 <input
                   type="text"
@@ -899,13 +921,13 @@ export function AdminPage() {
                   value={uploadTitle}
                   onChange={(e) => setUploadTitle(e.target.value)}
                   placeholder="显示标题（单文件可选，留空用原文件名）"
-                  className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-900"
+                  className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-400 dark:focus:bg-zinc-900"
                 />
                 <select
                   aria-label="资料分类"
                   value={uploadCatId}
                   onChange={(e) => setUploadCatId(e.target.value)}
-                  className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-900 dark:[color-scheme:dark]"
+                  className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-400 dark:focus:bg-zinc-900 dark:[color-scheme:dark]"
                 >
                   <option value="">不指定分类</option>
                   {categories.map((c) => (
@@ -922,7 +944,7 @@ export function AdminPage() {
                   value={uploadDesc}
                   onChange={(e) => setUploadDesc(e.target.value)}
                   placeholder="资料简介说明（可选）"
-                  className="flex-1 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-900"
+                  className="flex-1 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-400 dark:focus:bg-zinc-900"
                 />
                 <button
                   type="submit"
@@ -974,6 +996,7 @@ export function AdminPage() {
                         const key = `deleteResource:${r.id}`;
                         if (busyActionsRef.current.has(key)) return;
                         if (!confirm(`确定删除资料「${r.title}」吗？`)) return;
+                        const session = authSessionSeqRef.current;
                         busyActionsRef.current.add(key);
                         setDeletingResourceIds((prev) => {
                           const next = new Set(prev);
@@ -982,13 +1005,14 @@ export function AdminPage() {
                         });
                         try {
                           await api.deleteResource(r.id);
-                          if (!mountedRef.current) return;
+                          if (!mountedRef.current || authSessionSeqRef.current !== session) return;
                           await loadAll();
-                          if (!mountedRef.current) return;
+                          if (!mountedRef.current || authSessionSeqRef.current !== session) return;
                           await refreshSettings();
-                          if (mountedRef.current) notify('资料已删除');
+                          if (!mountedRef.current || authSessionSeqRef.current !== session) return;
+                          notify('资料已删除');
                         } catch (err: unknown) {
-                          if (mountedRef.current) {
+                          if (mountedRef.current && authSessionSeqRef.current === session) {
                             notify(err instanceof Error ? err.message : '操作失败', 'error');
                           }
                         } finally {
@@ -1032,7 +1056,7 @@ export function AdminPage() {
                   value={gameName}
                   onChange={(e) => setGameName(e.target.value)}
                   placeholder="游戏名称（如：原神 / Steam）*"
-                  className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-900"
+                  className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-400 dark:focus:bg-zinc-900"
                 />
                 <input
                   type="text"
@@ -1040,7 +1064,7 @@ export function AdminPage() {
                   value={gamePlatform}
                   onChange={(e) => setGamePlatform(e.target.value)}
                   placeholder="平台（PC / Switch / 手机）"
-                  className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-900"
+                  className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-400 dark:focus:bg-zinc-900"
                 />
                 <input
                   type="text"
@@ -1048,7 +1072,7 @@ export function AdminPage() {
                   value={gameAccount}
                   onChange={(e) => setGameAccount(e.target.value)}
                   placeholder="UID / 好友码 / 游戏 ID"
-                  className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-900"
+                  className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-400 dark:focus:bg-zinc-900"
                 />
                 <input
                   type="text"
@@ -1056,7 +1080,7 @@ export function AdminPage() {
                   value={gameServer}
                   onChange={(e) => setGameServer(e.target.value)}
                   placeholder="区服 / 在线时间"
-                  className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-900"
+                  className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-400 dark:focus:bg-zinc-900"
                 />
               </div>
               <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -1066,7 +1090,7 @@ export function AdminPage() {
                   value={gameDesc}
                   onChange={(e) => setGameDesc(e.target.value)}
                   placeholder="简介 / 欢迎一起开黑的话"
-                  className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white sm:col-span-2 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-900"
+                  className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white sm:col-span-2 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-400 dark:focus:bg-zinc-900"
                 />
                 <input
                   ref={gameScreenshotInputRef}
@@ -1074,7 +1098,7 @@ export function AdminPage() {
                   aria-label="上传游戏账号截图"
                   accept="image/*"
                   onChange={(e) => setGameScreenshot(e.target.files?.[0] || null)}
-                  className="w-full min-w-0 rounded-xl border border-zinc-200 bg-zinc-50 p-1.5 text-xs text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-900"
+                  className="w-full min-w-0 rounded-xl border border-zinc-200 bg-zinc-50 p-1.5 text-xs text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-400 dark:focus:bg-zinc-900"
                 />
               </div>
               <button
@@ -1123,6 +1147,7 @@ export function AdminPage() {
                       const key = `deleteGame:${g.id}`;
                       if (busyActionsRef.current.has(key)) return;
                       if (!confirm(`确定删除游戏「${g.name}」吗？`)) return;
+                      const session = authSessionSeqRef.current;
                       busyActionsRef.current.add(key);
                       setDeletingGameIds((prev) => {
                         const next = new Set(prev);
@@ -1131,13 +1156,14 @@ export function AdminPage() {
                       });
                       try {
                         await api.deleteGame(g.id);
-                        if (!mountedRef.current) return;
+                        if (!mountedRef.current || authSessionSeqRef.current !== session) return;
                         await loadAll();
-                        if (!mountedRef.current) return;
+                        if (!mountedRef.current || authSessionSeqRef.current !== session) return;
                         await refreshSettings();
-                        if (mountedRef.current) notify('已删除该游戏名片');
+                        if (!mountedRef.current || authSessionSeqRef.current !== session) return;
+                        notify('已删除该游戏名片');
                       } catch (err: unknown) {
-                        if (mountedRef.current) {
+                        if (mountedRef.current && authSessionSeqRef.current === session) {
                           notify(err instanceof Error ? err.message : '操作失败', 'error');
                         }
                       } finally {
@@ -1175,7 +1201,7 @@ export function AdminPage() {
                 value={catName}
                 onChange={(e) => setCatName(e.target.value)}
                 placeholder="新分类名称"
-                className="min-w-0 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white sm:w-auto dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-900"
+                className="min-w-0 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white sm:w-auto dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-400 dark:focus:bg-zinc-900"
               />
               <input
                 type="text"
@@ -1183,7 +1209,7 @@ export function AdminPage() {
                 value={catDesc}
                 onChange={(e) => setCatDesc(e.target.value)}
                 placeholder="分类简介（可选）"
-                className="min-w-0 w-full flex-1 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white sm:w-auto dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-900"
+                className="min-w-0 w-full flex-1 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white sm:w-auto dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-400 dark:focus:bg-zinc-900"
               />
               <button
                 type="submit"
@@ -1211,6 +1237,7 @@ export function AdminPage() {
                       const key = `deleteCategory:${c.id}`;
                       if (busyActionsRef.current.has(key)) return;
                       if (!confirm(`确定删除分类「${c.name}」吗？`)) return;
+                      const session = authSessionSeqRef.current;
                       busyActionsRef.current.add(key);
                       setDeletingCategoryIds((prev) => {
                         const next = new Set(prev);
@@ -1219,14 +1246,15 @@ export function AdminPage() {
                       });
                       try {
                         await api.deleteCategory(c.id);
-                        if (!mountedRef.current) return;
+                        if (!mountedRef.current || authSessionSeqRef.current !== session) return;
                         setUploadCatId((prev) => (prev === String(c.id) ? '' : prev));
                         await loadAll();
-                        if (!mountedRef.current) return;
+                        if (!mountedRef.current || authSessionSeqRef.current !== session) return;
                         await refreshSettings();
-                        if (mountedRef.current) notify('分类已删除');
+                        if (!mountedRef.current || authSessionSeqRef.current !== session) return;
+                        notify('分类已删除');
                       } catch (err: unknown) {
-                        if (mountedRef.current) {
+                        if (mountedRef.current && authSessionSeqRef.current === session) {
                           notify(err instanceof Error ? err.message : '操作失败', 'error');
                         }
                       } finally {
@@ -1272,7 +1300,7 @@ export function AdminPage() {
                     value={guestbookQuery}
                     onChange={(e) => setGuestbookQuery(e.target.value)}
                     placeholder="搜索昵称、头衔或留言内容..."
-                    className="w-full rounded-xl border border-zinc-200 bg-zinc-50 py-2 pl-8 pr-3 text-xs text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-900"
+                    className="w-full rounded-xl border border-zinc-200 bg-zinc-50 py-2 pl-8 pr-3 text-xs text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-400 dark:focus:bg-zinc-900"
                   />
                 </div>
                 <button
@@ -1368,7 +1396,7 @@ export function AdminPage() {
                     setSettingsDirty(true);
                     setSiteTitle(e.target.value);
                   }}
-                  className="mt-1 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-900"
+                  className="mt-1 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-400 dark:focus:bg-zinc-900"
                 />
               </div>
               <div>
@@ -1384,7 +1412,7 @@ export function AdminPage() {
                     setSettingsDirty(true);
                     setOwnerName(e.target.value);
                   }}
-                  className="mt-1 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-900"
+                  className="mt-1 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-400 dark:focus:bg-zinc-900"
                 />
               </div>
               <div>
@@ -1400,7 +1428,7 @@ export function AdminPage() {
                     setSettingsDirty(true);
                     setSiteSubtitle(e.target.value);
                   }}
-                  className="mt-1 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-900"
+                  className="mt-1 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-400 dark:focus:bg-zinc-900"
                 />
               </div>
               <div>
@@ -1416,7 +1444,7 @@ export function AdminPage() {
                     setSettingsDirty(true);
                     setFooterText(e.target.value);
                   }}
-                  className="mt-1 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-900"
+                  className="mt-1 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-400 dark:focus:bg-zinc-900"
                 />
               </div>
               <div className="flex flex-wrap items-center gap-2.5">
@@ -1454,7 +1482,7 @@ export function AdminPage() {
                   type="password"
                   value={curPwd}
                   onChange={(e) => setCurPwd(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-900"
+                  className="mt-1 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-400 dark:focus:bg-zinc-900"
                 />
               </div>
               <div>
@@ -1466,7 +1494,7 @@ export function AdminPage() {
                   type="password"
                   value={newPwd}
                   onChange={(e) => setNewPwd(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-900"
+                  className="mt-1 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-indigo-500 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-400 dark:focus:bg-zinc-900"
                 />
               </div>
               <button

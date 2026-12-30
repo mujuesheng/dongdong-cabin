@@ -514,6 +514,21 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
         activeSubmissionSeqRef.current += 1;
         gradingRef.current = false;
         setGrading(false);
+        setSettingsOpen(false);
+        if (rafRef.current !== null) {
+          window.cancelAnimationFrame(rafRef.current);
+          rafRef.current = null;
+        }
+        if (caretRafRef.current !== null) {
+          window.cancelAnimationFrame(caretRafRef.current);
+          caretRafRef.current = null;
+        }
+        particlePoolRef.current = [];
+        const celebrateCanvas = celebrateCanvasRef.current;
+        if (celebrateCanvas && celebrateCanvas.width > 0 && celebrateCanvas.height > 0) {
+          const ctx = celebrateCanvas.getContext('2d');
+          ctx?.clearRect(0, 0, celebrateCanvas.width, celebrateCanvas.height);
+        }
         const reloaded = loadProgressSave();
         progressRef.current = reloaded;
         setProgress(reloaded);
@@ -546,6 +561,10 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
         window.cancelAnimationFrame(rafRef.current);
         rafRef.current = null;
         particlePoolRef.current = [];
+      }
+      if (caretRafRef.current !== null) {
+        window.cancelAnimationFrame(caretRafRef.current);
+        caretRafRef.current = null;
       }
     }
   }, [open, abortGrading]);

@@ -2499,6 +2499,9 @@ export function FurrySkyRunner3DModal({
       }
     };
 
+    let lastW = 0;
+    let lastH = 0;
+    let lastDpr = 0;
     const syncViewportSize = (rawW: number, rawH: number) => {
       if (
         destroyed ||
@@ -2512,9 +2515,16 @@ export function FurrySkyRunner3DModal({
       }
       const w = Math.max(Math.floor(rawW), 240);
       const h = Math.max(Math.floor(rawH), 180);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      if (w === lastW && h === lastH && dpr === lastDpr) {
+        return;
+      }
+      lastW = w;
+      lastH = h;
+      lastDpr = dpr;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setPixelRatio(dpr);
       renderer.setSize(w, h, false);
       if (!pausedByVisibility) {
         renderer.render(scene, camera);
@@ -3069,6 +3079,7 @@ export function FurrySkyRunner3DModal({
       contextLost = false;
       contextLostRef.current = false;
       renderedPausedFrame = false;
+      lastW = 0;
       setWebglError(null);
       lastTime = performance.now();
       syncFromContainer();

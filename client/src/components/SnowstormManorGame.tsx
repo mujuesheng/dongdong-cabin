@@ -3345,7 +3345,7 @@ export function SnowstormManorGame({
 
     return (
       <div
-        className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2"
+        className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/75"
         role="dialog"
         aria-modal="true"
         aria-label="雪松古堡密室卷宗"
@@ -5107,7 +5107,7 @@ export function SnowstormManorGame({
       {/* Safe Escape Confirm Overlay (Return to Lobby) */}
       {exitConfirmOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#06050c]/80 p-3"
+          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#06050c]/80"
           role="dialog"
           aria-modal="true"
           aria-label="确认返回大厅"
@@ -5164,7 +5164,7 @@ export function SnowstormManorGame({
       {/* 1-Step High-Risk Taboo Prompt for Dining Hall Poisoned Blackberry Wine Chalice */}
       {showWineTrapPrompt && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#06050c]/80 p-3"
+          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#06050c]/80"
           role="dialog"
           aria-modal="true"
           aria-label="禁忌试探：未验毒的黑莓酒杯"

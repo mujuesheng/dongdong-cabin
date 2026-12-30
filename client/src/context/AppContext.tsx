@@ -170,7 +170,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       <div
         role="status"
         aria-live="polite"
-        className="no-print pointer-events-none fixed right-[max(1rem,var(--safe-right))] bottom-[max(1.25rem,var(--safe-bottom))] z-[90] flex max-w-[calc(100vw-2rem)] flex-col gap-2"
+        className="no-print pointer-events-none fixed right-[max(1rem,var(--safe-right))] bottom-[max(1.25rem,var(--safe-bottom))] z-[110] flex max-w-[calc(100vw-2rem)] flex-col gap-2"
       >
         {toasts.map((t) => (
           <div

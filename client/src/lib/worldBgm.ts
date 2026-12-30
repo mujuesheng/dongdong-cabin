@@ -187,6 +187,10 @@ function isValidBgmZone(value: unknown): value is WorldBgmZone {
   return typeof value === 'string' && (VALID_BGM_ZONES as readonly string[]).includes(value);
 }
 
+function isValidBgmSky(value: unknown): value is WorldBgmSky {
+  return value === 'day' || value === 'sunset' || value === 'night';
+}
+
 const SKY_LABELS: Record<WorldBgmSky, string> = {
   day: '晴朗白昼',
   sunset: '暖阳黄昏',
@@ -648,7 +652,10 @@ class WorldBgmEngine {
   }
 
   private getEffectivePlayerVolume(): number {
-    return clamp(this.volume * SKY_VOLUME_SCALE[this.currentSky] * this.getDuckScale(), 0, 1);
+    const skyScale = Object.prototype.hasOwnProperty.call(SKY_VOLUME_SCALE, this.currentSky)
+      ? SKY_VOLUME_SCALE[this.currentSky]
+      : 1.0;
+    return clamp(this.volume * skyScale * this.getDuckScale(), 0, 1);
   }
 
   private getSafeStorage(): Storage | null {
@@ -877,7 +884,9 @@ class WorldBgmEngine {
       sky: this.currentSky,
       title: track?.title ?? '静候入园',
       instruments: track?.instruments ?? '工作室原声 (CC BY 4.0)',
-      skyLabel: SKY_LABELS[this.currentSky],
+      skyLabel: Object.prototype.hasOwnProperty.call(SKY_LABELS, this.currentSky)
+        ? SKY_LABELS[this.currentSky]
+        : SKY_LABELS.day,
       muted: this.muted,
       paused: this.paused,
       externalMuted: this.externalMuteSources.size > 0,
@@ -1006,8 +1015,12 @@ class WorldBgmEngine {
 
   /** Returns normalized [0..1] energy bars for live Jukebox vinyl visualization. */
   public getVisualizerBars(barCount = 16): number[] {
-    const out = new Array<number>(barCount).fill(0);
+    const count = Number.isFinite(barCount)
+      ? Math.max(0, Math.min(128, Math.floor(barCount)))
+      : 16;
+    const out = new Array<number>(count).fill(0);
     if (
+      count === 0 ||
       !this.isPlaying ||
       this.paused ||
       this.isEffectivelyMuted() ||
@@ -1035,8 +1048,8 @@ class WorldBgmEngine {
       }
     }
 
-    for (let i = 0; i < barCount; i++) {
-      const pos = i / Math.max(1, barCount - 1);
+    for (let i = 0; i < count; i++) {
+      const pos = i / Math.max(1, count - 1);
       const arch = 1 - Math.abs(pos - 0.42) * 0.62;
       const pulse =
         0.46 +
@@ -1673,7 +1686,7 @@ class WorldBgmEngine {
       this.cabinDecorTheme = cabinDecorTheme;
     }
 
-    if (sky && sky !== this.currentSky) {
+    if (sky && isValidBgmSky(sky) && sky !== this.currentSky) {
       this.currentSky = sky;
       try {
         this.player.setVolume(this.getEffectivePlayerVolume(), 0.45);
@@ -1752,7 +1765,7 @@ class WorldBgmEngine {
   }
 
   public setSky(sky: WorldBgmSky): void {
-    if (this.currentSky === sky) return;
+    if (!isValidBgmSky(sky) || this.currentSky === sky) return;
     this.currentSky = sky;
     try {
       this.player.setVolume(this.getEffectivePlayerVolume(), 0.55);

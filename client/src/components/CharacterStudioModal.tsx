@@ -547,11 +547,13 @@ function renderPixelAvatar256(
   pet: PetConfig,
   backdrop: AvatarBackdropId,
   includePet: boolean
-) {
-  canvas.width = 256;
-  canvas.height = 256;
+): boolean {
+  if (canvas.width !== 256 || canvas.height !== 256) {
+    canvas.width = 256;
+    canvas.height = 256;
+  }
   const ctx = canvas.getContext('2d');
-  if (!ctx) return;
+  if (!ctx) return false;
 
   ctx.imageSmoothingEnabled = false;
   ctx.clearRect(0, 0, 256, 256);
@@ -636,6 +638,7 @@ function renderPixelAvatar256(
     }
 
     drawAvatarBorder64(ctx, backdrop);
+    return true;
   } finally {
     ctx.restore();
   }
@@ -1055,15 +1058,21 @@ export function CharacterStudioModal({
       return;
     }
 
+    let ok = false;
     let dataUrl = '';
     const offscreen = document.createElement('canvas');
     try {
-      renderPixelAvatar256(offscreen, character, pet, avatarBackdrop, includePetInAvatar);
-      dataUrl = offscreen.toDataURL('image/png');
+      ok = renderPixelAvatar256(offscreen, character, pet, avatarBackdrop, includePetInAvatar);
+      if (ok) {
+        dataUrl = offscreen.toDataURL('image/png');
+      }
+    } catch {
+      return;
     } finally {
       offscreen.width = 0;
       offscreen.height = 0;
     }
+    if (!ok || !dataUrl.startsWith('data:image/png')) return;
 
     const link = document.createElement('a');
     link.href = dataUrl;

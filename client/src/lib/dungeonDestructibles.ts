@@ -95,6 +95,8 @@ export function getDestructibleMaterial(variant: DestructibleVariant): Destructi
     case 'crystalPot':
     case 'cyberPod':
       return 'crystal';
+    default:
+      return 'wood';
   }
 }
 
@@ -111,6 +113,8 @@ export function getDestructibleBreakSfx(variant: DestructibleVariant): EarshotSf
       return 'break_pottery';
     case 'crystal':
       return 'break_crystal';
+    default:
+      return 'break_wood';
   }
 }
 
@@ -249,7 +253,11 @@ export function spawnRoomDestructibles(
   if (room.kind === 'parkour' || room.victoryTrophy) return [];
 
   const rng = createHashRng((seed ^ hashStr(room.id) ^ 0x51f15e) >>> 0);
-  const pool = BIOME_DESTRUCTIBLES[biome.backdropStyle] ?? ['stoneStatue', 'streetLamp', 'woodCrate', 'clayPot'];
+  const style = biome?.backdropStyle;
+  const pool: readonly DestructibleVariant[] =
+    style && Object.prototype.hasOwnProperty.call(BIOME_DESTRUCTIBLES, style)
+      ? BIOME_DESTRUCTIBLES[style]
+      : ['stoneStatue', 'streetLamp', 'woodCrate', 'clayPot'];
   const floorY = room.height - 48;
   const targetCount =
     room.kind === 'boss'

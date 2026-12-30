@@ -2789,7 +2789,7 @@ export function PixelStoryLandmarkHub({
           aria-modal="true"
           aria-label="角色气泡表情"
           data-landmark-inline-dialog="true"
-          className="safe-modal-pad fixed inset-0 z-40 flex items-end justify-center bg-black/35 md:items-start md:justify-end md:pt-[max(4rem,calc(var(--safe-top)+3.25rem))] md:pr-[max(1rem,var(--safe-right))]"
+          className="safe-modal-pad fixed inset-0 z-[70] flex items-end justify-center bg-black/35 md:items-start md:justify-end md:pt-[max(4rem,calc(var(--safe-top)+3.25rem))] md:pr-[max(1rem,var(--safe-right))]"
           onMouseDown={handleInlineBackdropMouseDown}
           onClick={(e) =>
             handleInlineBackdropClick(e, () => {

@@ -1952,11 +1952,12 @@ export function updateBiomeEnemySignatureSkill(params: BiomeSkillUpdateParams): 
     playHit,
   } = params;
 
-  if (en.hp <= 0) return;
+  if (!Number.isFinite(en.hp) || en.hp <= 0) return;
+  const safeDt = Number.isFinite(dt) && dt > 0 ? Math.min(dt, 100) : 0;
 
   // Tick down temporary frontal guard from `shieldCounter` before any cooldown early returns
   if (en.shieldFrontTimerMs !== undefined && en.shieldFrontTimerMs > 0) {
-    en.shieldFrontTimerMs = Math.max(0, en.shieldFrontTimerMs - dt);
+    en.shieldFrontTimerMs = Math.max(0, en.shieldFrontTimerMs - safeDt);
     if (en.shieldFrontTimerMs <= 0) {
       en.shieldFrontTimerMs = 0;
       if (en.kind !== 'shieldKnight' && en.kind !== 'mortarTurtle') {
@@ -1974,7 +1975,7 @@ export function updateBiomeEnemySignatureSkill(params: BiomeSkillUpdateParams): 
     return;
   }
 
-  en.biomeSkillTimer -= dt;
+  en.biomeSkillTimer -= safeDt;
   if (en.biomeSkillTimer > 0) return;
 
   const targetY = py - 18;
