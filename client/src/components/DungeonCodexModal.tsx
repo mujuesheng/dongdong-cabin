@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, Search, X } from 'lucide-react';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
+import { isElementTopmostDialog } from '../lib/externalDialogTracker';
 import {
   FURRY_CLASSES,
   FURRY_WEAPONS,
@@ -947,6 +948,7 @@ export function DungeonCodexModal({
   onCloseRef.current = onClose;
 
   const handleSearchInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
     if (e.key === 'Escape' && !e.nativeEvent.isComposing && e.keyCode !== 229) {
       if (e.repeat || document.fullscreenElement) return;
       e.preventDefault();
@@ -955,47 +957,18 @@ export function DungeonCodexModal({
     }
   };
 
-  // Fullscreen-first, effective-z topmost & IME-safe Escape handling (bubble phase)
+  // Fullscreen-first, topmost-dialog & IME-safe Escape handling (bubble phase)
   useEffect(() => {
     if (!open) return;
     const handleKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.key !== 'Escape') return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.repeat) {
         e.preventDefault();
         return;
       }
-      const ownDialog = dialogRootRef.current;
-      if (ownDialog) {
-        const getEffectiveZ = (el: HTMLElement): number => {
-          let cur: HTMLElement | null = el;
-          let outerZ = 0;
-          while (cur && cur !== document.body && cur !== document.documentElement) {
-            const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
-            if (Number.isFinite(z)) outerZ = z;
-            cur = cur.parentElement;
-          }
-          return outerZ;
-        };
-        const allDialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).filter(
-          (el) =>
-            el.isConnected &&
-            !el.hidden &&
-            el.getAttribute('aria-hidden') !== 'true' &&
-            window.getComputedStyle(el).display !== 'none' &&
-            window.getComputedStyle(el).visibility !== 'hidden' &&
-            el.getClientRects().length > 0
-        );
-        const ownIdx = allDialogs.indexOf(ownDialog);
-        if (ownIdx >= 0) {
-          const ownZ = getEffectiveZ(ownDialog);
-          const hasHigherOrLater = allDialogs.some((other, idx) => {
-            if (other === ownDialog) return false;
-            const otherZ = getEffectiveZ(other);
-            return otherZ > ownZ || (otherZ === ownZ && idx > ownIdx);
-          });
-          if (hasHigherOrLater) return;
-        }
-      }
+      if (!isElementTopmostDialog(dialogRootRef.current ?? modalRef.current)) return;
+      if (typeof document !== 'undefined' && document.fullscreenElement) return;
       const active = document.activeElement as HTMLElement | null;
       if (
         active &&
@@ -1013,14 +986,15 @@ export function DungeonCodexModal({
         e.preventDefault();
         e.stopPropagation();
         modalRef.current.removeAttribute('data-px-fullscreen');
-        const fsBtn = modalRef.current.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+        const fsBtn = modalRef.current.querySelector<HTMLButtonElement>(
+          '[data-px-fullscreen-btn], .px-fullscreen-btn'
+        );
         fsBtn?.setAttribute('aria-pressed', 'false');
         window.requestAnimationFrame(() => {
           window.dispatchEvent(new Event('resize'));
         });
         return;
       }
-      if (typeof document !== 'undefined' && document.fullscreenElement) return;
       e.preventDefault();
       e.stopPropagation();
       onCloseRef.current();
@@ -1638,6 +1612,15 @@ export function DungeonCodexModal({
                 role="tablist"
                 aria-label="地下城百科分类"
                 onKeyDown={(e) => {
+                  if (
+                    e.altKey ||
+                    e.ctrlKey ||
+                    e.metaKey ||
+                    e.nativeEvent.isComposing ||
+                    e.keyCode === 229
+                  ) {
+                    return;
+                  }
                   if (
                     e.key !== 'ArrowLeft' &&
                     e.key !== 'ArrowRight' &&

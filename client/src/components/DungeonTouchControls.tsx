@@ -632,6 +632,7 @@ function DraggableControlWrapper({
       onPointerUp={editMode ? handleEditPointerEnd : undefined}
       onPointerCancel={editMode ? handleEditPointerEnd : undefined}
       onLostPointerCapture={editMode ? handleEditPointerEnd : undefined}
+      onContextMenu={(e) => e.preventDefault()}
       style={{
         left: `${clamped.cx}px`,
         top: `${clamped.cy}px`,
@@ -904,6 +905,7 @@ export function DungeonTouchControls({
   useEffect(() => {
     if (!editMode) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape') {
         if (document.fullscreenElement) return;

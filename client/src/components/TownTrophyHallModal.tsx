@@ -299,6 +299,7 @@ export function TownTrophyHallModal({
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (!isElementTopmostDialog(modalRef.current)) return;
       if (e.key !== 'Escape') return;
       if (e.repeat) {
@@ -658,6 +659,7 @@ export function TownTrophyHallModal({
                       : undefined
                   }
                   onKeyDown={(e) => {
+                    if (e.altKey || e.ctrlKey || e.metaKey || e.nativeEvent.isComposing || e.keyCode === 229) return;
                     if (
                       e.key !== 'ArrowLeft' &&
                       e.key !== 'ArrowRight' &&

@@ -2,7 +2,10 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Search, X } from 'lucide-react';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { EDITION } from '../lib/editionConfig';
-import { isElementTopmostDialog } from '../lib/externalDialogTracker';
+import {
+  isElementTopmostDialog,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 import { isPixelcoreReducedMotion } from '../lib/pixelcoreLighting2D';
 import { soundEngine } from '../lib/sound';
 import {
@@ -1194,6 +1197,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
       if (!isElementTopmostDialog(modalRef.current ?? dialogRootRef.current)) return;
       if (e.key === 'Escape' && !e.altKey && !e.ctrlKey && !e.metaKey) {
         if (e.repeat) return;
+        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         const active = document.activeElement as HTMLElement | null;
         if (
           active &&
@@ -1207,7 +1211,6 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
           active.blur();
           return;
         }
-        if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
           e.stopPropagation();
@@ -1270,17 +1273,21 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, handleClose, handleLiftPot, handleStartCook]);
 
-  // 60fps Pixel Hearth + Timing Bar Canvas Loop (zero blur, dt-normalized, pauses on hidden tab)
+  // 60fps Pixel Hearth + Timing Bar Canvas Loop (zero blur, dt-normalized, pauses on hidden tab or dialog occlusion)
   useEffect(() => {
     if (!open) return;
     let mounted = true;
     let rafId = 0;
     let lastTs = performance.now();
     let steamAccum = 0;
+    let pausedByOcclusion = !isElementTopmostDialog(
+      modalRef.current ?? dialogRootRef.current
+    );
 
     const frame = (now: number) => {
       rafId = 0;
-      if (!mounted || document.hidden) return;
+      if (!mounted || document.hidden || pausedByOcclusion) return;
+      rafId = window.requestAnimationFrame(frame);
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
       lastTs = now;
       const step = dt * 60;
@@ -1331,6 +1338,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
 
       const canvas = canvasRef.current;
       if (canvas) {
+        if (canvas.width <= 0 || canvas.height <= 0) return;
         const ctx = canvas.getContext('2d');
         if (ctx) {
           ctx.imageSmoothingEnabled = false;
@@ -1384,40 +1392,39 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
             }
             const alpha = Math.max(0, 1 - p.life / p.maxLife);
             ctx.save();
-            ctx.globalAlpha = alpha;
-            if (p.kind === 'star') {
-              drawPixelStar(ctx, p.x, p.y, p.color, p.size);
-            } else if (p.kind === 'heart') {
-              drawPixelHeart(ctx, p.x, p.y, p.color, p.size);
-            } else if (p.kind === 'spark') {
-              ctx.fillStyle = p.color;
-              ctx.fillRect(Math.round(p.x), Math.round(p.y), 3, 3);
-              ctx.fillStyle = '#ffffff';
-              ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1);
-            } else {
-              const s = Math.max(2, Math.round(p.size));
-              ctx.fillStyle = p.color;
-              ctx.fillRect(Math.round(p.x - s / 2), Math.round(p.y - s / 2), s, s);
-              ctx.fillRect(
-                Math.round(p.x - s / 2 + 2),
-                Math.round(p.y - s / 2 - 2),
-                Math.max(2, s - 2),
-                Math.max(2, s - 2)
-              );
+            try {
+              ctx.globalAlpha = alpha;
+              if (p.kind === 'star') {
+                drawPixelStar(ctx, p.x, p.y, p.color, p.size);
+              } else if (p.kind === 'heart') {
+                drawPixelHeart(ctx, p.x, p.y, p.color, p.size);
+              } else if (p.kind === 'spark') {
+                ctx.fillStyle = p.color;
+                ctx.fillRect(Math.round(p.x), Math.round(p.y), 3, 3);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1);
+              } else {
+                const s = Math.max(2, Math.round(p.size));
+                ctx.fillStyle = p.color;
+                ctx.fillRect(Math.round(p.x - s / 2), Math.round(p.y - s / 2), s, s);
+                ctx.fillRect(
+                  Math.round(p.x - s / 2 + 2),
+                  Math.round(p.y - s / 2 - 2),
+                  Math.max(2, s - 2),
+                  Math.max(2, s - 2)
+                );
+              }
+            } finally {
+              ctx.restore();
             }
-            ctx.restore();
           }
         }
       }
-
-      if (mounted && !document.hidden) {
-        rafId = window.requestAnimationFrame(frame);
-      }
     };
 
-    const onVisibilityChange = () => {
+    const syncLoopState = () => {
       if (!mounted) return;
-      if (document.hidden) {
+      if (document.hidden || pausedByOcclusion) {
         if (rafId) {
           window.cancelAnimationFrame(rafId);
           rafId = 0;
@@ -1428,12 +1435,23 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
       }
     };
 
+    const onVisibilityChange = () => {
+      syncLoopState();
+    };
+
+    const unsubscribeDialogs = subscribeVisibleDialogs(() => {
+      if (!mounted) return;
+      pausedByOcclusion = !isElementTopmostDialog(
+        modalRef.current ?? dialogRootRef.current
+      );
+      syncLoopState();
+    });
+
     document.addEventListener('visibilitychange', onVisibilityChange);
-    if (!document.hidden) {
-      rafId = window.requestAnimationFrame(frame);
-    }
+    syncLoopState();
     return () => {
       mounted = false;
+      unsubscribeDialogs();
       document.removeEventListener('visibilitychange', onVisibilityChange);
       if (rafId) {
         window.cancelAnimationFrame(rafId);
@@ -2302,6 +2320,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                   ref={canvasRef}
                   width={CANVAS_W}
                   height={CANVAS_H}
+                  onContextMenu={(e) => e.preventDefault()}
                   onClick={() => {
                     if (phase === 'cooking') {
                       handleLiftPot();

@@ -7306,7 +7306,7 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
     <div
       ref={dialogRootRef}
       data-px-theme="mystery"
-      className="pixel-ui-scope fixed inset-0 z-[85] flex items-center justify-center bg-[#080612]/85 p-2 [@media(min-height:680px)]:p-4"
+      className="pixel-ui-scope fixed inset-0 z-[70] flex items-center justify-center bg-[#080612]/85 p-2 [@media(min-height:680px)]:p-4"
       style={
         {
           '--px-ink': '#090714',

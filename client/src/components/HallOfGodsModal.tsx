@@ -229,9 +229,22 @@ export function HallOfGodsModal({
       if (!isElementTopmostDialog(modalRef.current)) return;
 
       if (e.key === 'Escape') {
+        if (e.altKey || e.ctrlKey || e.metaKey) return;
         if (e.repeat) return;
-        if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') return;
         if (typeof document !== 'undefined' && document.fullscreenElement) return;
+        if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
+          e.preventDefault();
+          e.stopPropagation();
+          modalRef.current.removeAttribute('data-px-fullscreen');
+          modalRef.current
+            .querySelector<HTMLButtonElement>('[data-px-fullscreen-btn], .px-fullscreen-btn')
+            ?.setAttribute('aria-pressed', 'false');
+          soundEngine.playClick();
+          window.requestAnimationFrame(() => {
+            window.dispatchEvent(new Event('resize'));
+          });
+          return;
+        }
         e.preventDefault();
         e.stopPropagation();
         soundEngine.playClick();
@@ -257,6 +270,7 @@ export function HallOfGodsModal({
         e.key === 'ArrowUp' ||
         e.key === 'ArrowDown'
       ) {
+        if (e.altKey || e.ctrlKey || e.metaKey) return;
         e.preventDefault();
         const curIdx = activeBiome
           ? Math.max(
@@ -729,6 +743,15 @@ export function HallOfGodsModal({
                       aria-selected={active}
                       tabIndex={active ? 0 : -1}
                       onKeyDown={(e) => {
+                        if (
+                          e.altKey ||
+                          e.ctrlKey ||
+                          e.metaKey ||
+                          e.nativeEvent.isComposing ||
+                          e.keyCode === 229
+                        ) {
+                          return;
+                        }
                         let nextIdx: number | null = null;
                         if (e.key === 'ArrowRight') {
                           nextIdx = (idx + 1) % stageTabs.length;

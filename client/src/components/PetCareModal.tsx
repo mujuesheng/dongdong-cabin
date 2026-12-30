@@ -7,7 +7,10 @@ import { drawWorldPet, getPetSpriteCanvas } from '../lib/pixelRenderer';
 import { drawNb3Sprite, resolvePetNb3SpriteId } from '../lib/nb3SpriteEngine';
 import { soundEngine } from '../lib/sound';
 import { EDITION } from '../lib/editionConfig';
-import { isElementTopmostDialog } from '../lib/externalDialogTracker';
+import {
+  isElementTopmostDialog,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 import {
   TOWN_RARITY_META,
   getTownHoneyCoins,
@@ -667,21 +670,41 @@ export function PetCareModal({
     };
   }, []);
 
-  // Gentle cooldown countdown ticker for homemade dish feeding
+  // Gentle cooldown countdown ticker for homemade dish feeding (pauses while tab is hidden)
   useEffect(() => {
     if (!open || homemadeCooldownUntil <= getMonoNow()) return;
-    const timer = window.setInterval(() => {
+    let timer = 0;
+    const syncCooldown = () => {
       const current = getMonoNow();
       setNowMs(current);
       if (current >= homemadeCooldownUntil) {
         homemadeCooldownUntilBySlot.delete(String(getActiveSlotId()));
-        window.clearInterval(timer);
+        if (timer) {
+          window.clearInterval(timer);
+          timer = 0;
+        }
       }
+    };
+    timer = window.setInterval(() => {
+      if (document.hidden) return;
+      syncCooldown();
     }, 400);
-    return () => window.clearInterval(timer);
+    const onVisibilityChange = () => {
+      if (!document.hidden) {
+        syncCooldown();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (timer) {
+        window.clearInterval(timer);
+        timer = 0;
+      }
+    };
   }, [open, homemadeCooldownUntil]);
 
-  // Topmost-dialog guarded, input-blur & fullscreen-first ESC key handling (guarded against IME, repeat & modifier chords)
+  // Topmost-dialog guarded, fullscreen-first & input-blur ESC key handling (guarded against IME, repeat & modifier chords)
   useEffect(() => {
     if (!open) return;
 
@@ -694,6 +717,9 @@ export function PetCareModal({
         !event.ctrlKey &&
         !event.metaKey
       ) {
+        if (typeof document !== 'undefined' && document.fullscreenElement) {
+          return;
+        }
         const activeEl = document.activeElement as HTMLElement | null;
         if (
           activeEl &&
@@ -705,9 +731,6 @@ export function PetCareModal({
           event.preventDefault();
           event.stopPropagation();
           activeEl.blur();
-          return;
-        }
-        if (typeof document !== 'undefined' && document.fullscreenElement) {
           return;
         }
         if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
@@ -794,7 +817,7 @@ export function PetCareModal({
     []
   );
 
-  // Interactive 220x160 pixel canvas animation loop (zero blur effects)
+  // Interactive 220x160 pixel canvas animation loop (zero blur effects, pauses on hidden tab or dialog occlusion)
   useEffect(() => {
     if (!open) return;
     const canvas = canvasRef.current;
@@ -806,15 +829,20 @@ export function PetCareModal({
     let rafId = 0;
     let lastTs = performance.now();
     let ambientAccum = 0;
+    let pausedByOcclusion = !isElementTopmostDialog(
+      modalRef.current ?? dialogRootRef.current
+    );
 
     const render = (now: number) => {
       rafId = 0;
-      if (!mounted || document.hidden) return;
+      if (!mounted || document.hidden || pausedByOcclusion) return;
+      rafId = window.requestAnimationFrame(render);
       const dt = Math.min(0.05, Math.max(0, (now - lastTs) / 1000));
       lastTs = now;
       const step = dt * 60;
       const width = canvas.width;
       const height = canvas.height;
+      if (width <= 0 || height <= 0) return;
       ctx.imageSmoothingEnabled = false;
       ctx.clearRect(0, 0, width, height);
 
@@ -953,13 +981,16 @@ export function PetCareModal({
         const midW = Math.max(4, Math.round(shadowHalfW * airScale));
         const rimW = Math.max(2, midW - 3);
         ctx.save();
-        ctx.translate(Math.round(petX), 128);
-        ctx.scale(Math.abs(scaleX), Math.abs(scaleY));
-        ctx.fillStyle = `rgba(20, 12, 8, ${(0.28 * airScale).toFixed(3)})`;
-        ctx.fillRect(-rimW, -2, rimW * 2, 1);
-        ctx.fillRect(-midW, -1, midW * 2, 2);
-        ctx.fillRect(-rimW, 1, rimW * 2, 1);
-        ctx.restore();
+        try {
+          ctx.translate(Math.round(petX), 128);
+          ctx.scale(Math.abs(scaleX), Math.abs(scaleY));
+          ctx.fillStyle = `rgba(20, 12, 8, ${(0.28 * airScale).toFixed(3)})`;
+          ctx.fillRect(-rimW, -2, rimW * 2, 1);
+          ctx.fillRect(-midW, -1, midW * 2, 2);
+          ctx.fillRect(-rimW, 1, rimW * 2, 1);
+        } finally {
+          ctx.restore();
+        }
 
         ctx.save();
         try {
@@ -1015,10 +1046,13 @@ export function PetCareModal({
         }
       } else {
         ctx.save();
-        ctx.translate(Math.round(petX), Math.round(petY));
-        ctx.scale(scaleX, scaleY);
-        drawWorldPet(ctx, 0, 0, pet, facing, animState, now);
-        ctx.restore();
+        try {
+          ctx.translate(Math.round(petX), Math.round(petY));
+          ctx.scale(scaleX, scaleY);
+          drawWorldPet(ctx, 0, 0, pet, facing, animState, now);
+        } finally {
+          ctx.restore();
+        }
       }
 
       // Gentle ambient hearts/sparkles for ecstatic or high-bond pets (~0.7s interval)
@@ -1057,23 +1091,22 @@ export function PetCareModal({
             ? Math.max(0, 1 - (p.life - p.maxLife * 0.7) / (p.maxLife * 0.3))
             : 1;
         ctx.save();
-        ctx.globalAlpha = alpha;
-        if (p.kind === 'heart') {
-          drawPixelHeart(ctx, p.x, p.y, p.color, p.scale);
-        } else {
-          drawPixelStar(ctx, p.x, p.y, p.color, p.scale);
+        try {
+          ctx.globalAlpha = alpha;
+          if (p.kind === 'heart') {
+            drawPixelHeart(ctx, p.x, p.y, p.color, p.scale);
+          } else {
+            drawPixelStar(ctx, p.x, p.y, p.color, p.scale);
+          }
+        } finally {
+          ctx.restore();
         }
-        ctx.restore();
-      }
-
-      if (mounted && !document.hidden) {
-        rafId = window.requestAnimationFrame(render);
       }
     };
 
-    const onVisibilityChange = () => {
+    const syncLoopState = () => {
       if (!mounted) return;
-      if (document.hidden) {
+      if (document.hidden || pausedByOcclusion) {
         if (rafId) {
           window.cancelAnimationFrame(rafId);
           rafId = 0;
@@ -1084,12 +1117,23 @@ export function PetCareModal({
       }
     };
 
+    const onVisibilityChange = () => {
+      syncLoopState();
+    };
+
+    const unsubscribeDialogs = subscribeVisibleDialogs(() => {
+      if (!mounted) return;
+      pausedByOcclusion = !isElementTopmostDialog(
+        modalRef.current ?? dialogRootRef.current
+      );
+      syncLoopState();
+    });
+
     document.addEventListener('visibilitychange', onVisibilityChange);
-    if (!document.hidden) {
-      rafId = window.requestAnimationFrame(render);
-    }
+    syncLoopState();
     return () => {
       mounted = false;
+      unsubscribeDialogs();
       document.removeEventListener('visibilitychange', onVisibilityChange);
       if (rafId) {
         window.cancelAnimationFrame(rafId);
@@ -1581,8 +1625,10 @@ export function PetCareModal({
                     tabIndex={0}
                     role="button"
                     aria-label={`摸摸${pet.name}贴贴互动`}
+                    onContextMenu={(e) => e.preventDefault()}
                     onClick={handleCanvasPat}
                     onKeyDown={(e) => {
+                      if (e.altKey || e.ctrlKey || e.metaKey) return;
                       if (e.nativeEvent.isComposing || e.keyCode === 229) return;
                       if (e.key === 'Enter' || e.key === ' ' || e.code === 'Space') {
                         e.preventDefault();

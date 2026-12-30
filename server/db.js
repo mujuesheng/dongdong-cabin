@@ -204,6 +204,9 @@ function initSchema() {
     CREATE INDEX IF NOT EXISTS idx_notes_published ON notes(is_published);
     CREATE INDEX IF NOT EXISTS idx_resources_note ON resources(note_id);
     CREATE INDEX IF NOT EXISTS idx_resources_category ON resources(category_id);
+    CREATE INDEX IF NOT EXISTS idx_games_screenshot_resource_id ON games(screenshot_resource_id);
+    CREATE INDEX IF NOT EXISTS idx_resources_stored_name ON resources(stored_name);
+    CREATE INDEX IF NOT EXISTS idx_resources_inline_public ON resources(is_inline_asset, is_public);
   `);
 }
 

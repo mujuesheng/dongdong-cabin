@@ -61,14 +61,24 @@ function isInteractiveControlTarget(target: EventTarget | null): boolean {
   );
 }
 
-function exitActiveModalFullscreen(): boolean {
-  const fsModals = Array.from(
-    document.querySelectorAll<HTMLElement>('.px-modal[data-px-fullscreen="true"]'),
-  ).filter((el) => el.getClientRects().length > 0);
+function exitActiveModalFullscreen(root: HTMLElement | null): boolean {
+  if (!root) return false;
+  const candidates: HTMLElement[] = [];
+  if (root.matches('.px-modal[data-px-fullscreen="true"]')) {
+    candidates.push(root);
+  }
+  candidates.push(
+    ...Array.from(
+      root.querySelectorAll<HTMLElement>('.px-modal[data-px-fullscreen="true"]'),
+    ),
+  );
+  const fsModals = candidates.filter((el) => el.getClientRects().length > 0);
   const topFs = fsModals[fsModals.length - 1];
   if (!topFs) return false;
   topFs.removeAttribute('data-px-fullscreen');
-  const fsBtn = topFs.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+  const fsBtn = topFs.querySelector<HTMLButtonElement>(
+    '[data-px-fullscreen-btn], .px-fullscreen-btn',
+  );
   fsBtn?.setAttribute('aria-pressed', 'false');
   soundEngine.playClick();
   window.requestAnimationFrame(() => {
@@ -415,7 +425,8 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
     setSaveErrorToast(null);
     completedRef.current = true;
     setPuzzleOpen(false);
-    finishedAtRef.current = Date.now();
+    finishedAtRef.current =
+      typeof performance !== 'undefined' ? performance.now() : Date.now();
     setResult(res);
     soundEngine.playSecretUnlock();
     onCompleted?.();
@@ -424,7 +435,8 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
   useEffect(() => {
     if (!open || !finished) return;
     if (finishedAtRef.current === 0) {
-      finishedAtRef.current = Date.now();
+      finishedAtRef.current =
+        typeof performance !== 'undefined' ? performance.now() : Date.now();
     }
     completionCloseButtonRef.current?.focus({ preventScroll: true });
     const rafId = window.requestAnimationFrame(() => {
@@ -569,7 +581,8 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
         }
         ev.preventDefault();
         ev.stopPropagation();
-        if (ev.repeat || Date.now() - finishedAtRef.current < 400) {
+        const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        if (ev.repeat || now - finishedAtRef.current < 400) {
           return;
         }
         soundEngine.playClick();
@@ -599,7 +612,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
         if (document.fullscreenElement) {
           return;
         }
-        if (exitActiveModalFullscreen()) {
+        if (exitActiveModalFullscreen(dialogRootRef.current)) {
           ev.preventDefault();
           ev.stopPropagation();
           ev.stopImmediatePropagation();
@@ -680,7 +693,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
       if (isEditableKeyboardTarget(document.activeElement)) return;
 
       if (snap.justPressed.cancel) {
-        if (exitActiveModalFullscreen()) return;
+        if (exitActiveModalFullscreen(dialogRootRef.current)) return;
         soundEngine.playClick();
         st.onClose();
         return;

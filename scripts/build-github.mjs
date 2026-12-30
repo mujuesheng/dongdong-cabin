@@ -137,6 +137,16 @@ function terminateActiveChild(signal) {
   });
 }
 
+function pruneDevOnlyDistFiles(outDir) {
+  const sunoPromptNotesPath = path.join(outDir, 'bgm', 'SUNO_PROMPTS_24_BIOMES.md');
+  if (fs.existsSync(sunoPromptNotesPath)) {
+    fs.unlinkSync(sunoPromptNotesPath);
+    console.log(
+      `[build-github] Removed dev prompt notes from dist: ${path.relative(CLIENT_DIR, sunoPromptNotesPath)}`
+    );
+  }
+}
+
 function rewritePureGameManifest(targetName, outDir) {
   if (targetName !== 'steam' && targetName !== 'mobile-game') return;
   const manifestPath = path.join(outDir, 'manifest.webmanifest');
@@ -171,11 +181,11 @@ function buildNotFoundRedirectHtml() {
         function buildTarget(rootPath, subPath) {
           var normalizedRoot = rootPath.endsWith('/') ? rootPath : rootPath + '/';
           if (hash && hash.indexOf('#/') === 0) {
-            return normalizedRoot + hash;
+            return normalizedRoot + search + hash;
           }
           var cleanSub = subPath.replace(/^\\/+/, '');
           if (!cleanSub || cleanSub === '404.html' || cleanSub === 'index.html') {
-            return normalizedRoot + (hash && hash !== '#' ? hash : '');
+            return normalizedRoot + search + (hash && hash !== '#' ? hash : '');
           }
           return normalizedRoot + '#/' + cleanSub + search;
         }
@@ -427,6 +437,7 @@ try {
     };
     await runStep(process.execPath, [tscBin, '-b'], CLIENT_DIR, viteBuildEnv);
     await runStep(process.execPath, [viteBin, 'build'], CLIENT_DIR, viteBuildEnv);
+    pruneDevOnlyDistFiles(DIST_STATIC_DIR);
 
     console.log('=== [3/3] Finalizing GitHub Pages SPA fallback, .nojekyll & optional CNAME ===');
     const indexHtml = path.join(DIST_STATIC_DIR, 'index.html');

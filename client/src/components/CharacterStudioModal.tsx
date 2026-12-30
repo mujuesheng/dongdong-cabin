@@ -557,69 +557,60 @@ function renderPixelAvatar256(
   ctx.clearRect(0, 0, 256, 256);
 
   ctx.save();
-  ctx.scale(4, 4);
-  ctx.imageSmoothingEnabled = false;
+  try {
+    ctx.scale(4, 4);
+    ctx.imageSmoothingEnabled = false;
 
-  drawAvatarBackdrop64(ctx, backdrop);
+    drawAvatarBackdrop64(ctx, backdrop);
 
-  const charX = includePet ? 22 : 32;
-  const charY = 55;
-  const playerOutfitNb3Id = resolvePlayerNb3SpriteId(character);
-  const playerBaseNb3Id =
-    character.species === 'ramian' ? 'town_ramian_bluepanda' : `player_${character.species}`;
-  const charShadowHalfW =
-    character.species === 'bear' || character.species === 'panda'
-      ? 12
-      : character.species === 'wolf'
-        ? 11
-        : character.species === 'bunny' || character.species === 'deer'
-          ? 9
-          : 10;
+    const charX = includePet ? 22 : 32;
+    const charY = 55;
+    const playerOutfitNb3Id = resolvePlayerNb3SpriteId(character);
+    const playerBaseNb3Id =
+      character.species === 'ramian' ? 'town_ramian_bluepanda' : `player_${character.species}`;
+    const charShadowHalfW =
+      character.species === 'bear' || character.species === 'panda'
+        ? 12
+        : character.species === 'wolf'
+          ? 11
+          : character.species === 'bunny' || character.species === 'deer'
+            ? 9
+            : 10;
 
-  const drewStaticChar =
-    character.mode !== 'imageSprite' &&
-    (drawNb3Sprite(ctx, playerOutfitNb3Id, charX, charY, {
-      facing: 'right',
-      moving: false,
-      scale: 1.0,
-      drawShadow: true,
-      shadowHalfW: charShadowHalfW,
-      deterministicStatic: true,
-      characterConfig: character,
-    }) ||
-      (playerOutfitNb3Id !== playerBaseNb3Id &&
-        drawNb3Sprite(ctx, playerBaseNb3Id, charX, charY, {
-          facing: 'right',
-          moving: false,
-          scale: 1.0,
-          drawShadow: true,
-          shadowHalfW: charShadowHalfW,
-          deterministicStatic: true,
-          characterConfig: character,
-        })));
-
-  if (!drewStaticChar) {
-    drawWorldCharacter(ctx, charX, charY, character, 'right', false, 0, false);
-  }
-
-  if (includePet) {
-    const petX = 44;
-    const petY = 56;
-    const petSpriteId = resolvePetNb3SpriteId(pet);
-    const petFallbackId = `pet_${pet.species}`;
-    const petShadowHalfW = pet.species === 'penguin' ? 8 : pet.species === 'panda' ? 12 : 11;
-    const drewStaticPet =
-      drawNb3Sprite(ctx, petSpriteId, petX, petY, {
-        facing: 'left',
+    const drewStaticChar =
+      character.mode !== 'imageSprite' &&
+      (drawNb3Sprite(ctx, playerOutfitNb3Id, charX, charY, {
+        facing: 'right',
         moving: false,
         scale: 1.0,
         drawShadow: true,
-        shadowHalfW: petShadowHalfW,
+        shadowHalfW: charShadowHalfW,
         deterministicStatic: true,
-        petConfig: pet,
+        characterConfig: character,
       }) ||
-      (petSpriteId !== petFallbackId &&
-        drawNb3Sprite(ctx, petFallbackId, petX, petY, {
+        (playerOutfitNb3Id !== playerBaseNb3Id &&
+          drawNb3Sprite(ctx, playerBaseNb3Id, charX, charY, {
+            facing: 'right',
+            moving: false,
+            scale: 1.0,
+            drawShadow: true,
+            shadowHalfW: charShadowHalfW,
+            deterministicStatic: true,
+            characterConfig: character,
+          })));
+
+    if (!drewStaticChar) {
+      drawWorldCharacter(ctx, charX, charY, character, 'right', false, 0, false);
+    }
+
+    if (includePet) {
+      const petX = 44;
+      const petY = 56;
+      const petSpriteId = resolvePetNb3SpriteId(pet);
+      const petFallbackId = `pet_${pet.species}`;
+      const petShadowHalfW = pet.species === 'penguin' ? 8 : pet.species === 'panda' ? 12 : 11;
+      const drewStaticPet =
+        drawNb3Sprite(ctx, petSpriteId, petX, petY, {
           facing: 'left',
           moving: false,
           scale: 1.0,
@@ -627,15 +618,27 @@ function renderPixelAvatar256(
           shadowHalfW: petShadowHalfW,
           deterministicStatic: true,
           petConfig: pet,
-        }));
+        }) ||
+        (petSpriteId !== petFallbackId &&
+          drawNb3Sprite(ctx, petFallbackId, petX, petY, {
+            facing: 'left',
+            moving: false,
+            scale: 1.0,
+            drawShadow: true,
+            shadowHalfW: petShadowHalfW,
+            deterministicStatic: true,
+            petConfig: pet,
+          }));
 
-    if (!drewStaticPet) {
-      drawWorldPet(ctx, petX, petY, pet, 'left', 'happy', 0);
+      if (!drewStaticPet) {
+        drawWorldPet(ctx, petX, petY, pet, 'left', 'happy', 0);
+      }
     }
-  }
 
-  drawAvatarBorder64(ctx, backdrop);
-  ctx.restore();
+    drawAvatarBorder64(ctx, backdrop);
+  } finally {
+    ctx.restore();
+  }
 }
 
 export function CharacterStudioModal({
@@ -717,6 +720,7 @@ export function CharacterStudioModal({
     if (!open) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.key !== 'Escape') return;
       if (e.repeat) return;
       if (typeof document !== 'undefined' && document.fullscreenElement) return;

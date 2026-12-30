@@ -21,7 +21,10 @@ import {
   type RarityTier,
   type TownMetaState,
 } from '../lib/townEconomy';
-import { isElementTopmostDialog } from '../lib/externalDialogTracker';
+import {
+  isElementTopmostDialog,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 import { soundEngine } from '../lib/sound';
 
 // ---------------------------------------------------------------------------
@@ -2692,6 +2695,11 @@ export function GachaViewer3DModal({
       );
     };
 
+    const onContextMenu = (e: MouseEvent) => {
+      e.preventDefault();
+    };
+
+    dom.addEventListener('contextmenu', onContextMenu);
     dom.addEventListener('pointerdown', onPointerDown);
     dom.addEventListener('pointermove', onPointerMove);
     dom.addEventListener('pointerup', onPointerUp);
@@ -2702,9 +2710,10 @@ export function GachaViewer3DModal({
     window.addEventListener('pointerup', onPointerUp);
     window.addEventListener('pointercancel', onPointerUp);
 
-    // Animation loop + Graceful WebGL Context Loss & Visibility Pause/Resume
+    // Animation loop + Graceful WebGL Context Loss, Visibility & Dialog Occlusion Pause/Resume
     let rafId = 0;
     let pausedByVisibility = typeof document !== 'undefined' ? document.hidden : false;
+    let pausedByOcclusion = !isElementTopmostDialog(modalRef.current);
     let lastTime = performance.now();
     let elapsed = 0;
     let lastW = width;
@@ -2745,7 +2754,7 @@ export function GachaViewer3DModal({
     };
 
     const tick = (now: number) => {
-      if (destroyed || contextLost || pausedByVisibility) {
+      if (destroyed || contextLost || pausedByVisibility || pausedByOcclusion) {
         rafId = 0;
         return;
       }
@@ -2802,11 +2811,26 @@ export function GachaViewer3DModal({
           window.cancelAnimationFrame(rafId);
           rafId = 0;
         }
-      } else if (!contextLost && !rafId) {
+      } else if (!contextLost && !pausedByOcclusion && !rafId) {
         lastTime = performance.now();
         rafId = window.requestAnimationFrame(tick);
       }
     };
+
+    const unsubscribeDialogs = subscribeVisibleDialogs(() => {
+      if (destroyed) return;
+      pausedByOcclusion = !isElementTopmostDialog(modalRef.current);
+      if (pausedByOcclusion) {
+        clearActivePointers();
+        if (rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else if (!contextLost && !pausedByVisibility && !rafId) {
+        lastTime = performance.now();
+        rafId = window.requestAnimationFrame(tick);
+      }
+    });
 
     const onContextLost = (e: Event) => {
       e.preventDefault();
@@ -2827,7 +2851,7 @@ export function GachaViewer3DModal({
       lastTime = performance.now();
       syncViewportSize(container.clientWidth, container.clientHeight);
       renderNow();
-      if (!pausedByVisibility && !rafId) {
+      if (!pausedByVisibility && !pausedByOcclusion && !rafId) {
         rafId = window.requestAnimationFrame(tick);
       }
     };
@@ -2879,12 +2903,13 @@ export function GachaViewer3DModal({
     };
     window.addEventListener('resize', onWindowResize);
 
-    if (!pausedByVisibility) {
+    if (!pausedByVisibility && !pausedByOcclusion) {
       rafId = window.requestAnimationFrame(tick);
     }
 
     return () => {
       destroyed = true;
+      unsubscribeDialogs();
       clearActivePointers();
       if (rafId) {
         window.cancelAnimationFrame(rafId);
@@ -2907,6 +2932,7 @@ export function GachaViewer3DModal({
       document.removeEventListener('visibilitychange', onVisibilityChange);
       dom.removeEventListener('webglcontextlost', onContextLost);
       dom.removeEventListener('webglcontextrestored', onContextRestored);
+      dom.removeEventListener('contextmenu', onContextMenu);
       dom.removeEventListener('pointerdown', onPointerDown);
       dom.removeEventListener('pointermove', onPointerMove);
       dom.removeEventListener('pointerup', onPointerUp);
@@ -3132,6 +3158,7 @@ export function GachaViewer3DModal({
                 <div
                   ref={stageRef}
                   data-webgl2-ignore="true"
+                  onContextMenu={(e) => e.preventDefault()}
                   className="absolute inset-0 h-full w-full touch-none cursor-grab active:cursor-grabbing"
                 />
 

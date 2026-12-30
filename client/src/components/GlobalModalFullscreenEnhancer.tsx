@@ -593,20 +593,23 @@ export function GlobalModalFullscreenEnhancer() {
         }
       }
 
-      // Restore focus cleanly if the top modal unmounted and no new modal took over
-      if (addedModals.length === 0 && removedEntries.some((r) => r.wasTop)) {
-        const remainingTop = focusStack[focusStack.length - 1]?.modal ?? null;
+      // Restore focus cleanly if a modal unmounted and no new modal took over
+      if (addedModals.length === 0 && removedEntries.length > 0) {
+        const remainingTop =
+          getTopmostActiveOverlay(true) ?? focusStack[focusStack.length - 1]?.modal ?? null;
         const activeEl = document.activeElement;
         const noOtherElementTookFocus =
           !activeEl ||
           activeEl === document.body ||
           activeEl === document.documentElement ||
           !activeEl.isConnected;
+        const shouldRestoreFocus =
+          removedEntries.some((r) => r.wasTop) || noOtherElementTookFocus;
         const focusEscapedRemainingTop = Boolean(
           remainingTop && (!activeEl || !remainingTop.contains(activeEl)),
         );
 
-        if (noOtherElementTookFocus || focusEscapedRemainingTop) {
+        if (shouldRestoreFocus && (noOtherElementTookFocus || focusEscapedRemainingTop)) {
           // removedEntries is collected in reverse-pop order (topmost child B -> parent A):
           // walk it to find the first restorable opener allowed by the remaining stack.
           let target: FocusableDomElement | null = null;
@@ -792,7 +795,12 @@ export function GlobalModalFullscreenEnhancer() {
               target.getAttribute('data-px-fullscreen-backdrop') === 'true' ||
               focusStack.some((entry) => target === entry.modal);
             if (isDirectModalOrBackdrop) {
-              hasModalAttrChange = true;
+              if (
+                m.attributeName !== 'style' ||
+                !isPureTransformStyleMutation(target, m.oldValue)
+              ) {
+                hasModalAttrChange = true;
+              }
             } else if (target.childElementCount > 0) {
               const isStrictAncestorOfModal =
                 focusStack.some(

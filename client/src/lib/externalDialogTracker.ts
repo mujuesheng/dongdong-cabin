@@ -52,7 +52,13 @@ function createsNonZIndexStackingContext(style: CSSStyleDeclaration): boolean {
     translate?: string;
     scale?: string;
     rotate?: string;
+    maskImage?: string;
+    webkitMaskImage?: string;
+    containerType?: string;
   };
+  const willChange = style.willChange || '';
+  const containerType =
+    extStyle.containerType || style.getPropertyValue?.('container-type') || '';
   return (
     style.position === 'fixed' ||
     style.position === 'sticky' ||
@@ -65,9 +71,13 @@ function createsNonZIndexStackingContext(style: CSSStyleDeclaration): boolean {
     (Boolean(style.perspective) && style.perspective !== 'none') ||
     (Boolean(style.mixBlendMode) && style.mixBlendMode !== 'normal') ||
     (Boolean(style.clipPath) && style.clipPath !== 'none') ||
+    (Boolean(extStyle.maskImage) && extStyle.maskImage !== 'none') ||
+    (Boolean(extStyle.webkitMaskImage) && extStyle.webkitMaskImage !== 'none') ||
     style.isolation === 'isolate' ||
     (Number.isFinite(opacity) && opacity < 1) ||
-    /\b(layout|paint|strict|content)\b/.test(style.contain || '')
+    /\b(layout|paint|strict|content)\b/.test(style.contain || '') ||
+    /\b(transform|opacity|filter|backdrop-filter|perspective|clip-path|mask)\b/i.test(willChange) ||
+    /\b(size|inline-size)\b/i.test(containerType)
   );
 }
 
@@ -196,10 +206,11 @@ type Listener = () => void;
 let observer: MutationObserver | null = null;
 let initialized = false;
 let dirty = true;
-let scheduledRaf = 0;
+let scheduledRaf: number | null = null;
 let cachedDialogs: HTMLElement[] = [];
 let cachedModalOrDialogs: HTMLElement[] = [];
 let cachedAllMounted: HTMLElement[] = [];
+let cachedStackingOrder: HTMLElement[] = [];
 const listeners = new Set<Listener>();
 
 function arraysEqual(a: readonly HTMLElement[], b: readonly HTMLElement[]): boolean {
@@ -212,22 +223,38 @@ function arraysEqual(a: readonly HTMLElement[], b: readonly HTMLElement[]): bool
 
 function recomputeNow(): boolean {
   dirty = false;
+  if (scheduledRaf !== null) {
+    if (typeof window !== 'undefined' && typeof window.cancelAnimationFrame === 'function') {
+      window.cancelAnimationFrame(scheduledRaf);
+    }
+    scheduledRaf = null;
+  }
   if (typeof document === 'undefined') {
-    const changed = cachedDialogs.length > 0 || cachedModalOrDialogs.length > 0;
+    const changed =
+      cachedDialogs.length > 0 ||
+      cachedModalOrDialogs.length > 0 ||
+      cachedStackingOrder.length > 0;
     cachedDialogs = [];
     cachedModalOrDialogs = [];
     cachedAllMounted = [];
+    cachedStackingOrder = [];
     return changed;
   }
   const rawAll = Array.from(document.querySelectorAll(MODAL_OR_DIALOG_SELECTOR)).filter(
     (el): el is HTMLElement => el instanceof HTMLElement
   );
   cachedAllMounted = rawAll;
-  const nextDialogs = Array.from(document.querySelectorAll(DIALOG_SELECTOR)).filter(isDialogElementVisible);
   const nextAll = rawAll.filter(isDialogElementVisible);
-  const changed = !arraysEqual(cachedDialogs, nextDialogs) || !arraysEqual(cachedModalOrDialogs, nextAll);
+  const nextDialogs = nextAll.filter((el) => el.matches(DIALOG_SELECTOR));
+  const nextStackingOrder =
+    nextAll.length > 1 ? [...nextAll].sort(compareDialogStackingOrder) : nextAll;
+  const changed =
+    !arraysEqual(cachedDialogs, nextDialogs) ||
+    !arraysEqual(cachedModalOrDialogs, nextAll) ||
+    !arraysEqual(cachedStackingOrder, nextStackingOrder);
   cachedDialogs = nextDialogs;
   cachedModalOrDialogs = nextAll;
+  cachedStackingOrder = nextStackingOrder;
   return changed;
 }
 
@@ -244,13 +271,13 @@ function notifyListeners(): void {
 
 function scheduleRefresh(): void {
   dirty = true;
-  if (scheduledRaf) return;
+  if (scheduledRaf !== null) return;
   if (typeof window === 'undefined' || typeof window.requestAnimationFrame !== 'function') {
     if (recomputeNow()) notifyListeners();
     return;
   }
   scheduledRaf = window.requestAnimationFrame(() => {
-    scheduledRaf = 0;
+    scheduledRaf = null;
     if (recomputeNow()) {
       notifyListeners();
     }
@@ -328,6 +355,8 @@ function ensureInitialized(): void {
           if (
             m.attributeName === 'role' ||
             m.attributeName === 'aria-modal' ||
+            m.attributeName === 'data-px-fullscreen' ||
+            m.attributeName === 'data-px-fullscreen-backdrop' ||
             isDirectDialog
           ) {
             relevant = true;
@@ -360,7 +389,17 @@ function ensureInitialized(): void {
     subtree: true,
     attributes: true,
     attributeOldValue: true,
-    attributeFilter: ['role', 'aria-modal', 'hidden', 'aria-hidden', 'inert', 'class', 'style'],
+    attributeFilter: [
+      'role',
+      'aria-modal',
+      'data-px-fullscreen',
+      'data-px-fullscreen-backdrop',
+      'hidden',
+      'aria-hidden',
+      'inert',
+      'class',
+      'style',
+    ],
   });
 }
 

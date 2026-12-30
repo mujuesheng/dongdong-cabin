@@ -1734,7 +1734,7 @@ const QUESTION_BANK: readonly QuizQuestion[] = [
     prompt: '设 A 为 n 阶实对称矩阵，以下哪一组条件不是“A 为正定矩阵”的充要条件？',
     options: [
       'A 的全部特征值均严格大于 0',
-      'A 的各阶顺序主子式（Leading Principal Minors）全部严格大于 0（赫尔维茨定理）',
+      'A 的各阶顺序主子式（Leading Principal Minors）全部严格大于 0（西尔维斯特准则）',
       '存在可逆实矩阵 C 使得 A = CᵀC',
       'A 的行列式 |A| > 0 且主对角线元素全部大于 0',
     ],

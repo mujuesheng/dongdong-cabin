@@ -137,7 +137,7 @@ export const FriendCameoDialogCard: React.FC<FriendCameoDialogCardProps> = ({
 
   return (
     <div
-      className="pointer-events-none fixed inset-x-0 bottom-[max(0.75rem,var(--safe-bottom))] z-[65] flex justify-center pl-[max(0.75rem,var(--safe-left))] pr-[max(0.75rem,var(--safe-right))] sm:bottom-[max(1.25rem,var(--safe-bottom))] [@media(max-height:460px)]:bottom-[max(0.5rem,var(--safe-bottom))]"
+      className="pixel-ui-scope pointer-events-none fixed inset-x-0 bottom-[max(0.75rem,var(--safe-bottom))] z-[45] flex justify-center pl-[max(0.75rem,var(--safe-left))] pr-[max(0.75rem,var(--safe-right))] sm:bottom-[max(1.25rem,var(--safe-bottom))] [@media(max-height:460px)]:bottom-[max(0.5rem,var(--safe-bottom))]"
     >
       <div
         ref={dialogRef}

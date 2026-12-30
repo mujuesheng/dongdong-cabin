@@ -312,6 +312,7 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
 
   // Refresh balance & collection when modal opens; clean up on close
   useEffect(() => {
+    backdropPointerDownRef.current = false;
     if (open) {
       setCoins(getTownHoneyCoins());
       setMeta(loadTownMeta());
@@ -632,10 +633,16 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
       data-px-theme="cabin"
       className="pixel-ui-scope safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/60 [@media(max-height:480px)]:pt-[max(0.25rem,var(--safe-top))] [@media(max-height:480px)]:pr-[max(0.25rem,var(--safe-right))] [@media(max-height:480px)]:pb-[max(0.25rem,var(--safe-bottom))] [@media(max-height:480px)]:pl-[max(0.25rem,var(--safe-left))]"
       onPointerDown={(e) => {
-        backdropPointerDownRef.current = e.button === 0 && e.target === e.currentTarget;
+        backdropPointerDownRef.current =
+          e.button === 0 &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
       }}
       onClick={(e) => {
-        const shouldClose = backdropPointerDownRef.current && e.target === e.currentTarget;
+        const shouldClose =
+          backdropPointerDownRef.current &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
         backdropPointerDownRef.current = false;
         if (shouldClose) handleClose();
       }}

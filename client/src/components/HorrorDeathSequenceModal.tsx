@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   HORROR_DEATH_DEFS,
   horrorAudio,
@@ -1627,11 +1628,11 @@ export function HorrorDeathSequenceModal({
 
   const visibleEpitaph = epitaphFull.slice(0, typedEpitaphLen);
 
-  return (
+  const modalContent = (
     <div
       ref={dialogRef}
       onClick={handleDialogClick}
-      className="fixed inset-0 z-[82] overflow-hidden select-none bg-transparent"
+      className="pixel-ui-scope fixed inset-0 z-[82] overflow-hidden select-none bg-transparent"
       role="dialog"
       aria-modal="true"
       aria-label={`${def.code} ${def.title}`}
@@ -1799,4 +1800,8 @@ export function HorrorDeathSequenceModal({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' && document.body
+    ? createPortal(modalContent, document.body)
+    : modalContent;
 }

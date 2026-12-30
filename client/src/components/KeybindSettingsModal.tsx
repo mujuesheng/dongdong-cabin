@@ -215,6 +215,7 @@ export function KeybindSettingsModal({
     if (!listening) {
       const handleEscClose = (e: KeyboardEvent) => {
         if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.repeat || e.key !== 'Escape') return;
+        if (e.altKey || e.ctrlKey || e.metaKey) return;
         const modalEl = modalRef.current;
         if (!isElementTopmostDialog(modalEl)) return;
         if (typeof document !== 'undefined' && document.fullscreenElement) return;

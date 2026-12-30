@@ -269,7 +269,9 @@ export function initAndroidBridge(): void {
       resetBackExitConfirmation();
       flushSaveBeforeSuspend();
       worldBgmEngine.setExternalMute(true, 'android_background');
-      void CapApp.exitApp().catch(() => {});
+      void CapApp.exitApp().catch(() => {
+        worldBgmEngine.setExternalMute(false, 'android_background');
+      });
       return;
     }
 

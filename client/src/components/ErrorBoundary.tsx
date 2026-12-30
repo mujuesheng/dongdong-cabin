@@ -1,6 +1,7 @@
 import { Component, Fragment, createRef, type ErrorInfo, type ReactNode } from 'react';
 import { IS_STATIC_MODE } from '../lib/api';
 import { EDITION } from '../lib/editionConfig';
+import { isElementTopmostDialog } from '../lib/externalDialogTracker';
 import { resetFailedLazyComponents } from '../lib/lazyWithRetry';
 import { exportCompactSyncCode } from '../lib/saveSyncCodec';
 import {
@@ -8,106 +9,6 @@ import {
   DEVICE_CALIBRATED_PREF_KEYS,
   isManagedSaveKey,
 } from '../utils/saveIntegrity';
-
-interface StackingLayer {
-  el: HTMLElement;
-  z: number;
-}
-
-function createsNonZIndexStackingContext(style: CSSStyleDeclaration): boolean {
-  const opacity = Number.parseFloat(style.opacity || '1');
-  return (
-    (Boolean(style.transform) && style.transform !== 'none') ||
-    (Boolean(style.filter) && style.filter !== 'none') ||
-    (Boolean(style.backdropFilter) && style.backdropFilter !== 'none') ||
-    (Boolean(style.perspective) && style.perspective !== 'none') ||
-    style.isolation === 'isolate' ||
-    (Number.isFinite(opacity) && opacity < 1) ||
-    /\b(layout|paint|strict|content)\b/.test(style.contain || '')
-  );
-}
-
-function getStackingChain(el: HTMLElement, fallbackSelfZ?: number): StackingLayer[] {
-  const chain: StackingLayer[] = [];
-  let cur: HTMLElement | null = el;
-  while (
-    cur &&
-    cur !== document.body &&
-    cur !== document.documentElement &&
-    cur.id !== 'root'
-  ) {
-    const style = window.getComputedStyle(cur);
-    if (style.zIndex !== 'auto') {
-      const parsed = Number.parseInt(style.zIndex, 10);
-      if (Number.isFinite(parsed)) {
-        chain.push({ el: cur, z: parsed });
-      }
-    } else if (cur === el && typeof fallbackSelfZ === 'number') {
-      chain.push({ el: cur, z: fallbackSelfZ });
-    } else if (createsNonZIndexStackingContext(style)) {
-      chain.push({ el: cur, z: 0 });
-    }
-    cur = cur.parentElement;
-  }
-  chain.reverse();
-  return chain;
-}
-
-function compareOverlayStackingOrder(
-  a: HTMLElement,
-  b: HTMLElement,
-  fallbackAZ?: number
-): number {
-  if (a === b) return 0;
-  const chainA = getStackingChain(a, fallbackAZ);
-  const chainB = getStackingChain(b);
-  const len = Math.max(chainA.length, chainB.length);
-  for (let i = 0; i < len; i++) {
-    const layerA = chainA[i];
-    const layerB = chainB[i];
-    if (layerA && layerB && layerA.el === layerB.el) continue;
-    const zA = layerA?.z ?? 0;
-    const zB = layerB?.z ?? 0;
-    if (zA !== zB) return zA - zB;
-    break;
-  }
-  const pos = a.compareDocumentPosition(b);
-  if (pos & Node.DOCUMENT_POSITION_FOLLOWING) return -1;
-  if (pos & Node.DOCUMENT_POSITION_PRECEDING) return 1;
-  return 0;
-}
-
-function hasHigherVisibleDialogAbove(selfEl: HTMLElement | null, fallbackZ: number): boolean {
-  if (typeof document === 'undefined') return false;
-  const dialogs = document.querySelectorAll<HTMLElement>(
-    '[role="dialog"], [role="alertdialog"], .px-modal:not([aria-modal="false"])'
-  );
-  for (const el of dialogs) {
-    if (selfEl && (el === selfEl || selfEl.contains(el) || el.contains(selfEl))) continue;
-    if (!el.isConnected) continue;
-    if (el.closest('[aria-hidden="true"], [inert], [hidden]')) continue;
-    const style = window.getComputedStyle(el);
-    if (
-      style.display === 'none' ||
-      style.visibility === 'hidden' ||
-      style.visibility === 'collapse' ||
-      Number.parseFloat(style.opacity || '1') <= 0.01
-    ) {
-      continue;
-    }
-    const rect = el.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) continue;
-    if (selfEl) {
-      if (compareOverlayStackingOrder(selfEl, el, fallbackZ) < 0) {
-        return true;
-      }
-    } else {
-      const otherRootZ = getStackingChain(el)[0]?.z ?? 0;
-      if (otherRootZ > fallbackZ) return true;
-    }
-  }
-  return false;
-}
 
 export interface ErrorBoundaryProps {
   children: ReactNode;
@@ -271,7 +172,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     if (!this.props.overlay || !this.state.hasError) return;
     const dismiss = this.props.onClose || this.props.onReset;
     if (!dismiss) return;
-    if (hasHigherVisibleDialogAbove(this.overlayRef.current, 95)) return;
+    if (!isElementTopmostDialog(this.overlayRef.current)) return;
     e.preventDefault();
     e.stopPropagation();
     this.rescueGen += 1;

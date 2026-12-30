@@ -165,6 +165,8 @@ export function resolveCastPortraitId(
   if (
     combined.includes('bunny_newsie') ||
     combined.includes('rabbit_voice') ||
+    combined.includes('bunny_cloud') ||
+    combined.includes('云朵') ||
     combined.includes('xueqiu') ||
     combined.includes('雪球') ||
     (combined.includes('垂耳兔') && !combined.includes('mili') && !combined.includes('米粒'))
@@ -191,12 +193,12 @@ export function resolveCastPortraitId(
     return 'wangcai';
   }
   if (combined.includes('ayan') || combined.includes('阿焰')) return 'ayan';
-  if (combined.includes('aju') || combined.includes('阿橘')) return 'aju';
+  if (combined.includes('aju') || combined.includes('阿橘') || combined.includes('老橘')) return 'aju';
   if (combined.includes('boen') || combined.includes('owl_passenger') || combined.includes('伯恩')) return 'boen';
   if (combined.includes('linling') || combined.includes('fox_girl') || combined.includes('林铃')) return 'linling';
   if (combined.includes('fubo') || combined.includes('chef_shiba') || combined.includes('福伯')) return 'fubo';
   if (combined.includes('luchen') || combined.includes('wolf_inspector') || combined.includes('cargo_wolf') || combined.includes('陆沉')) return 'luchen';
-  if (combined.includes('penguin_coach') || combined.includes('yuangungun') || combined.includes('圆滚滚')) return 'yuangungun';
+  if (combined.includes('penguin_coach') || combined.includes('yuangungun') || combined.includes('圆滚滚') || combined.includes('白企')) return 'yuangungun';
   if (combined.includes('polar_ranger') || combined.includes('bingyan') || combined.includes('冰岩')) return 'bingyan';
   if (combined.includes('fox_miko') || combined.includes('feiying') || combined.includes('feiyin') || combined.includes('绯樱')) return 'feiying';
   if (combined.includes('turtle_shipwright') || combined.includes('qingke') || combined.includes('青壳')) return 'qingke';
@@ -212,7 +214,7 @@ export function resolveCastPortraitId(
   if (combined.includes('orca_captain') || combined.includes('mochao') || combined.includes('墨潮')) return 'mochao';
   if (combined.includes('redfox_mate') || combined.includes('chiwei') || combined.includes('赤尾')) return 'chiwei';
   if (combined.includes('sloth_clerk') || combined.includes('manpai') || combined.includes('慢拍')) return 'manpai';
-  if (combined.includes('sika_deer') || combined.includes('lingdang') || combined.includes('铃铛')) return 'lingdang';
+  if (combined.includes('sika_deer') || combined.includes('lingdang') || combined.includes('铃铛') || combined.includes('林鹿')) return 'lingdang';
   if (combined.includes('owl_director') || combined.includes('yexiao') || combined.includes('夜鸮')) return 'yexiao';
   if (combined.includes('tanuki_teller') || combined.includes('ali') || combined.includes('阿狸')) return 'ali';
   if (combined.includes('ninetails_elder') || combined.includes('jiuyao') || combined.includes('baili') || combined.includes('九曜')) return 'jiuyao';
@@ -236,7 +238,7 @@ export function resolveCastPortraitId(
   // Wave 7: Final 12 Mystery Secondary Cast -> 64 total bespoke HD portraits (100% cast coverage)
   if (combined.includes('dolphin_keeper') || combined.includes('weilan') || combined.includes('蔚蓝')) return 'weilan';
   if (combined.includes('white_lion') || combined.includes('baizong') || combined.includes('白鬃')) return 'baizong';
-  if (combined.includes('snowy_owl') || combined.includes('snowowl_nav') || combined.includes('xingyu') || combined.includes('星羽')) return 'xingyu';
+  if (combined.includes('snowy_owl') || combined.includes('snowowl_nav') || combined.includes('allen_owl') || combined.includes('艾伦') || combined.includes('xingyu') || combined.includes('星羽')) return 'xingyu';
   if (combined.includes('bear_bosun') || combined.includes('tiemao') || combined.includes('铁锚')) return 'tiemao';
   if (combined.includes('seal_spirit') || combined.includes('chaoyin') || combined.includes('潮音')) return 'chaoyin';
   if (combined.includes('blackcat_craft') || combined.includes('black_cat_artisan') || combined.includes('mozhua') || combined.includes('moying') || combined.includes('墨爪')) return 'mozhua';
@@ -245,6 +247,8 @@ export function resolveCastPortraitId(
     combined.includes('owl_teacher') ||
     combined.includes('owl_doctor') ||
     combined.includes('baiyu_owl') ||
+    combined.includes('chief_baiyu') ||
+    combined.includes('白羽长老') ||
     combined.includes('白羽先生') ||
     combined.includes('白羽医生') ||
     combined.includes('猫头鹰老师') ||

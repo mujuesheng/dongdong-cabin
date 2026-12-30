@@ -437,6 +437,7 @@ export function DungeonMiniMap({
   useEffect(() => {
     if (!expanded) return;
     const handleKey = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.defaultPrevented || e.key !== 'Escape') return;
       if (e.isComposing || e.keyCode === 229 || e.repeat) return;
       if (document.fullscreenElement) return;

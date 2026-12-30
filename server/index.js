@@ -153,24 +153,34 @@ app.use('/api', (req, res, next) => {
 });
 
 // Serve custom Suno / ACE-Step 1.5 BGM audio files directly from client/public/bgm (no rebuild needed!)
-app.use('/bgm', express.static(CLIENT_PUBLIC_BGM));
+const BGM_AUDIO_EXTS = new Set(['.mp3', '.ogg', '.wav', '.m4a', '.webm']);
+app.use(
+  '/bgm',
+  (req, res, next) => {
+    if (!BGM_AUDIO_EXTS.has(path.extname(req.path).toLowerCase())) {
+      return res.status(404).end();
+    }
+    return next();
+  },
+  express.static(CLIENT_PUBLIC_BGM)
+);
 
 app.get('/api/bgm/list', (_req, res) => {
   const tracks = Object.create(null);
-  const audioExts = new Set(['.mp3', '.ogg', '.wav', '.m4a', '.webm']);
   const dirs = [CLIENT_PUBLIC_BGM, path.join(CLIENT_DIST, 'bgm')];
   for (const dir of dirs) {
     if (!fs.existsSync(dir)) continue;
     try {
       for (const file of fs.readdirSync(dir)) {
-        const ext = path.extname(file).toLowerCase();
-        if (!audioExts.has(ext)) continue;
+        const rawExt = path.extname(file);
+        const ext = rawExt.toLowerCase();
+        if (!BGM_AUDIO_EXTS.has(ext)) continue;
         try {
           if (!fs.statSync(path.join(dir, file)).isFile()) continue;
         } catch {
           continue;
         }
-        const base = path.basename(file, ext);
+        const base = path.basename(file, rawExt);
         if (!tracks[base]) {
           tracks[base] = `/bgm/${encodeURIComponent(file)}`;
         }
@@ -427,7 +437,7 @@ app.use('/steam', (req, res, next) => {
   }
   const steamIndex = path.join(CLIENT_DIST_STEAM, 'index.html');
   if (req.method === 'GET' && fs.existsSync(steamIndex)) {
-    return res.sendFile(steamIndex);
+    return res.sendFile('index.html', { root: CLIENT_DIST_STEAM });
   }
   return next();
 });
@@ -440,7 +450,7 @@ app.use((req, res, next) => {
   }
   const webIndex = path.join(CLIENT_DIST, 'index.html');
   if (req.method === 'GET' && !req.path.startsWith('/api/') && fs.existsSync(webIndex)) {
-    return res.sendFile(webIndex);
+    return res.sendFile('index.html', { root: CLIENT_DIST });
   }
   return next();
 });

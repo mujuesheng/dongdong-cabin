@@ -418,8 +418,8 @@ router.post('/upload', requireAdmin, handleResourceUpload, (req, res) => {
   const description = normalizeQueryParam(body.description, '');
   const category_id = normalizeQueryParam(body.category_id, '');
   const note_id = normalizeQueryParam(body.note_id, '');
-  const is_public = body.is_public ?? 'true';
-  const is_inline_asset = body.is_inline_asset ?? 'false';
+  const is_public = normalizeQueryParam(body.is_public, 'true');
+  const is_inline_asset = normalizeQueryParam(body.is_inline_asset, 'false');
 
   if (title.trim().length > MAX_RESOURCE_TITLE_LEN) {
     cleanupUploadedFiles(files);
@@ -628,7 +628,7 @@ function createSendFileCallback(res, next) {
       res.removeHeader('Content-Type');
       res.removeHeader('Cache-Control');
       res.removeHeader('Content-Security-Policy');
-      if (err.code === 'ENOENT') {
+      if (err.code === 'ENOENT' || err.status === 404 || err.statusCode === 404) {
         res.status(404).json({ error: '磁盘上未找到该文件' });
         return;
       }
@@ -662,7 +662,7 @@ router.get('/:id/view', (req, res, next) => {
   if (needsSandboxCsp) {
     res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
   }
-  res.setHeader('Content-Type', safeMime);
+  res.setHeader('Content-Type', safeMime === 'text/plain' ? 'text/plain; charset=utf-8' : safeMime);
   res.setHeader(
     'Content-Disposition',
     buildContentDisposition(isSafeInline ? 'inline' : 'attachment', resource.original_name)
@@ -672,7 +672,7 @@ router.get('/:id/view', (req, res, next) => {
     'Cache-Control',
     isPublicViewable ? 'private, max-age=60, must-revalidate' : 'private, no-store'
   );
-  res.sendFile(filePath, createSendFileCallback(res, next));
+  res.sendFile(path.basename(filePath), { root: path.dirname(filePath) }, createSendFileCallback(res, next));
 });
 
 router.get('/:id/download', (req, res, next) => {
@@ -690,7 +690,10 @@ router.get('/:id/download', (req, res, next) => {
     return res.status(404).json({ error: '磁盘上未找到该文件' });
   }
 
-  if (req.method !== 'HEAD') {
+  if (
+    req.method !== 'HEAD' &&
+    (!req.headers.range || /^bytes=0-/i.test(String(req.headers.range).trim()))
+  ) {
     db.prepare('UPDATE resources SET downloads = downloads + 1 WHERE id = ?').run(id);
   }
 
@@ -703,7 +706,7 @@ router.get('/:id/download', (req, res, next) => {
   if (!isPublicDownloadable) {
     res.setHeader('Cache-Control', 'private, no-store');
   }
-  res.sendFile(filePath, createSendFileCallback(res, next));
+  res.sendFile(path.basename(filePath), { root: path.dirname(filePath) }, createSendFileCallback(res, next));
 });
 
 export default router;

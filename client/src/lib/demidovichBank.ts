@@ -561,7 +561,8 @@ export const DEMIDOVICH_PROBLEMS: readonly DemidovichProblem[] = [
     statementLatex:
       '证明：对任意 $x > 0$，恒有经典对数双边不等式 $$\\frac{x}{1+x} < \\ln(1+x) < x$$',
     hintLatex: '对 $f(t) = \\ln(1+t)$ 在闭区间 $[0, x]$ 上应用拉格朗日中值定理，再由 $0 < \\xi < x$ 放缩导数值 $\\frac{1}{1+\\xi}$。',
-    answerLatex: '\\text{对 } \\ln(1+t) \\text{ 在 } [0,x] \\text{ 用拉格朗日中值定理}',
+    answerLatex:
+      '\\text{对 } \\ln(1+t) \\text{ 在 } [0,x] \\text{ 用拉格朗日中值定理，得 } \\ln(1+x)=\\frac{x}{1+\\xi}\\ (0<\\xi<x)\\text{，放缩得 } \\frac{x}{1+x}<\\ln(1+x)<x',
     keySteps: [
       { label: '选取 $f(t)=\\ln(1+t)$ 并在 $[0,x]$ 应用拉格朗日中值定理', patterns: ['拉格朗日', 'lagrange', '\\ln(1+t)', '[0,x]', '[0, x]', '单调'], weight: 0.45 },
       { label: '得出 $\\ln(1+x) = \\frac{x}{1+\\xi}$ ($0<\\xi<x$)', patterns: ['1+\\xi', '\\xi', 'f\'('], weight: 0.3 },

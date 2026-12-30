@@ -438,8 +438,10 @@ class GamepadEngine {
       this.releaseAllSynthKeys();
       this.suppressedUntilRelease.clear();
       this.suppressedActionsUntilRelease.clear();
-      this.suppressEdgesOnNextResume = false;
-      this.suppressSynthEdgesOnNextResume = false;
+      if (this.isDocumentVisible() && (this.isDocumentFocused() || hasActiveVirtualGamepad())) {
+        this.suppressEdgesOnNextResume = false;
+        this.suppressSynthEdgesOnNextResume = false;
+      }
       if (connected) {
         this.lastConnectedPadName = padName;
         this.lastConnectedPadIndex = padIndex;
@@ -483,8 +485,10 @@ class GamepadEngine {
       this.releaseAllSynthKeys();
       this.suppressedUntilRelease.clear();
       this.suppressedActionsUntilRelease.clear();
-      this.suppressEdgesOnNextResume = false;
-      this.suppressSynthEdgesOnNextResume = false;
+      if (this.isDocumentVisible() && (this.isDocumentFocused() || hasActiveVirtualGamepad())) {
+        this.suppressEdgesOnNextResume = false;
+        this.suppressSynthEdgesOnNextResume = false;
+      }
       if (this.synthStarted) {
         this.startSynthLoopIfNeeded();
       }
@@ -618,6 +622,10 @@ class GamepadEngine {
     }
   }
 
+  private isDocumentVisible(): boolean {
+    return typeof document === 'undefined' || (!document.hidden && document.visibilityState === 'visible');
+  }
+
   private isDocumentFocused(): boolean {
     if (typeof document === 'undefined') return true;
     if (typeof document.hasFocus !== 'function') return true;
@@ -628,19 +636,17 @@ class GamepadEngine {
     this.releaseAllSynthKeys();
     const pad = readNativeGamepad();
     if (pad) {
-      for (let i = 0; i <= 15; i++) {
-        if (isRawButtonDown(pad, i)) {
-          this.suppressedUntilRelease.add(i);
-        }
-      }
+      this.suppressCurrentlyPressedRawButtons(pad);
     }
-    this.suppressEdgesOnNextResume = true;
     this.suppressSynthEdgesOnNextResume = true;
-    if (this.latestSnapshot.connected) {
-      this.emitDisconnectedIdleSnapshot();
-    } else {
-      this.clearPrevHeld();
-      this.resetNavRepeats();
+    if (!hasActiveVirtualGamepad()) {
+      this.suppressEdgesOnNextResume = true;
+      if (this.latestSnapshot.connected) {
+        this.emitDisconnectedIdleSnapshot();
+      } else {
+        this.clearPrevHeld();
+        this.resetNavRepeats();
+      }
     }
     this.stopSynthLoop();
     this.syncWatchers();
@@ -655,7 +661,7 @@ class GamepadEngine {
 
   private handleVisibilityChange = (): void => {
     if (typeof document === 'undefined') return;
-    if (document.hidden || document.visibilityState !== 'visible') {
+    if (!this.isDocumentVisible()) {
       this.releaseAllSynthKeys();
       this.suppressEdgesOnNextResume = true;
       this.suppressSynthEdgesOnNextResume = true;
@@ -691,7 +697,7 @@ class GamepadEngine {
     ) {
       return;
     }
-    if (typeof document !== 'undefined' && document.visibilityState !== 'visible') {
+    if (!this.isDocumentVisible()) {
       return;
     }
     if (!this.isDocumentFocused()) {
@@ -714,7 +720,7 @@ class GamepadEngine {
       return;
     }
 
-    if (typeof document !== 'undefined' && document.visibilityState !== 'visible') {
+    if (!this.isDocumentVisible()) {
       this.releaseAllSynthKeys();
       this.clearPrevHeld();
       this.resetNavRepeats();
@@ -734,29 +740,21 @@ class GamepadEngine {
     }
 
     if (!this.isDocumentFocused()) {
-      for (let i = 0; i <= 15; i++) {
-        if (isRawButtonDown(pad, i)) {
-          this.suppressedUntilRelease.add(i);
-        }
-      }
+      this.suppressCurrentlyPressedRawButtons(pad);
       this.suppressSynthEdgesOnNextResume = true;
       this.releaseAllSynthKeys();
       return;
     }
 
     if (isEditableElementFocused() || isUiOverlayActive()) {
-      for (let i = 0; i <= 15; i++) {
-        if (isRawButtonDown(pad, i)) {
-          this.suppressedUntilRelease.add(i);
-        }
-      }
+      this.suppressCurrentlyPressedRawButtons(pad);
       this.releaseAllSynthKeys();
       if (
         this.synthRafId === null &&
         this.synthStarted &&
         this.directInputConsumerCount === 0 &&
         typeof window !== 'undefined' &&
-        (typeof document === 'undefined' || document.visibilityState === 'visible')
+        this.isDocumentVisible()
       ) {
         this.synthRafId = window.requestAnimationFrame(this.synthTick);
       }
@@ -860,7 +858,7 @@ class GamepadEngine {
       this.synthStarted &&
       this.directInputConsumerCount === 0 &&
       typeof window !== 'undefined' &&
-      (typeof document === 'undefined' || document.visibilityState === 'visible')
+      this.isDocumentVisible()
     ) {
       this.synthRafId = window.requestAnimationFrame(this.synthTick);
     }
@@ -902,7 +900,7 @@ class GamepadEngine {
 
   private shouldSuppressPolling(): boolean {
     if (typeof document === 'undefined') return false;
-    if (document.visibilityState !== 'visible') return true;
+    if (!this.isDocumentVisible()) return true;
     if (
       !hasActiveVirtualGamepad() &&
       typeof document.hasFocus === 'function' &&
@@ -1050,8 +1048,7 @@ class GamepadEngine {
     this.rafId = null;
     const overlayBefore = isUiOverlayActive();
 
-    const isVisible =
-      typeof document === 'undefined' || document.visibilityState === 'visible';
+    const isVisible = this.isDocumentVisible();
     if (
       this.frameListeners.size === 0 ||
       !isVisible ||
@@ -1099,8 +1096,7 @@ class GamepadEngine {
       }
     }
 
-    const stillVisible =
-      typeof document === 'undefined' || document.visibilityState === 'visible';
+    const stillVisible = this.isDocumentVisible();
     const stillActive = this.isDocumentFocused() || hasActiveVirtualGamepad();
     if (
       this.rafId === null &&
@@ -1157,8 +1153,7 @@ class GamepadEngine {
 
     const hasFrame = this.frameListeners.size > 0;
     const hasConn = this.connectionListeners.size > 0;
-    const isVisible =
-      typeof document === 'undefined' || document.visibilityState === 'visible';
+    const isVisible = this.isDocumentVisible();
     const isFocused = this.isDocumentFocused();
     const hasVirtual = hasActiveVirtualGamepad();
     const shouldRunRaf =
@@ -1203,7 +1198,8 @@ class GamepadEngine {
     }
 
     // Lightweight virtual/native connection monitor whenever listeners wait without active RAF
-    const needsConnWatch = (hasConn || hasFrame) && !shouldRunRaf && isVisible;
+    const needsConnWatch =
+      (hasConn || hasFrame) && !shouldRunRaf && isVisible && (isFocused || hasVirtual);
     if (needsConnWatch && this.connWatchTimer === null) {
       this.connWatchTimer = window.setInterval(() => {
         const info = this.resolveCurrentConnection();
@@ -1244,11 +1240,7 @@ class GamepadEngine {
         if (prevDirectCount === 1 && this.directInputConsumerCount === 0) {
           const pad = readNativeGamepad();
           if (pad) {
-            for (let i = 0; i <= 15; i++) {
-              if (isRawButtonDown(pad, i)) {
-                this.suppressedUntilRelease.add(i);
-              }
-            }
+            this.suppressCurrentlyPressedRawButtons(pad);
           }
           if (this.synthStarted) {
             this.startSynthLoopIfNeeded();

@@ -43,6 +43,11 @@ import {
   StorySpeakerPortrait,
   resolvePlayerPortraitSpeakerId,
 } from './PixelPortrait';
+import {
+  StoryBacklogModal,
+  StoryBacklogTriggerButton,
+  useStoryBacklog,
+} from './StoryBacklogModal';
 import type { StoryRenderActor } from '../lib/storyTheaterTypes';
 import {
   AMBER_MUSEUM_FIRST_CLEAR_REWARD,
@@ -819,12 +824,17 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
   const [activeTrap, setActiveTrap] = useState<MuseumTrapDef | null>(null);
   const [showNotebook, setShowNotebook] = useState(false);
   const [notebookTab, setNotebookTab] = useState<'clues' | 'rules' | 'testimonies'>('clues');
+  const [showBacklog, setShowBacklog] = useState(false);
   const [showHints, setShowHints] = useState(false);
   const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [nearbyHotspotId, setNearbyHotspotId] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
   const [earnedFirstClearCoins, setEarnedFirstClearCoins] = useState(0);
+
+  const backlog = useStoryBacklog();
+  const appendBacklog = backlog.pushEntry;
+  const resetBacklog = backlog.clearEntries;
 
   // Audio mute state synced with worldBgmEngine
   const [muted, setMuted] = useState(() => worldBgmEngine.getStatus().muted);
@@ -860,6 +870,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
   const modalOpenRef = useRef(false);
   modalOpenRef.current =
     showNotebook ||
+    showBacklog ||
     exitConfirmOpen ||
     mobileMenuOpen ||
     activeMinigame !== null ||
@@ -1079,10 +1090,12 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
     setActiveDeathId(null);
     setActiveTrap(null);
     setShowNotebook(false);
+    setShowBacklog(false);
     setExitConfirmOpen(false);
     setMobileMenuOpen(false);
     setEarnedFirstClearCoins(0);
     setToast(null);
+    resetBacklog();
     liveRef.current = createRoomLiveState(MUSEUM_ROOMS.sub_platform);
   };
 
@@ -1125,8 +1138,15 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
           }
         }
       }
+      appendBacklog({
+        speaker: beat.speakerId === 'player' ? playerDisplayName : beat.speakerName,
+        speakerId: resolvePortraitForSpeaker(beat.speakerId, character),
+        text: beat.text,
+        chapter: MUSEUM_ROOMS[s.roomId].name,
+        tag: beat.speakerId === 'narrator' ? 'system' : 'dialogue',
+      });
     },
-    [playCueSfx]
+    [appendBacklog, character, playCueSfx, playerDisplayName]
   );
 
   const launchCutscene = useCallback(
@@ -1214,11 +1234,15 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
       setActiveDeathId(null);
       setActiveTrap(null);
       setShowNotebook(false);
+      setShowBacklog(false);
       setExitConfirmOpen(false);
       setMobileMenuOpen(false);
       setEarnedFirstClearCoins(0);
       setFlashlightMode('warm');
       flashlightRef.current = 'warm';
+      if (resetProgress) {
+        resetBacklog();
+      }
 
       const isResume = !resetProgress && (initClues.length > 0 || initMinigames.length > 0);
       const startRoomId: MuseumRoomId = isResume
@@ -1238,7 +1262,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
         launchCutscene(MUSEUM_INTRO_BEATS, 'intro', null);
       }
     },
-    [applyBeatChoreography, clearTimers, launchCutscene]
+    [applyBeatChoreography, clearTimers, launchCutscene, resetBacklog]
   );
 
   // ---- Finalize True Ending (STRICT Persist-Before-Reward!) ----
@@ -1482,13 +1506,23 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
   }, [launchCutscene]);
 
   // ---- Trap Choice Handlers ----
-  const handleTriggerTrapDeath = useCallback((deathId: MuseumDeathId) => {
-    setActiveTrap(null);
-    const res = recordAmberMuseumDeath(deathId);
-    setSave(res.save);
-    setDiscoveredDeaths([...res.save.discoveredDeaths]);
-    setActiveDeathId(deathId);
-  }, []);
+  const handleTriggerTrapDeath = useCallback(
+    (deathId: MuseumDeathId) => {
+      setActiveTrap(null);
+      const res = recordAmberMuseumDeath(deathId);
+      setSave(res.save);
+      setDiscoveredDeaths([...res.save.discoveredDeaths]);
+      const def = MUSEUM_DEATH_DEFS[deathId];
+      appendBacklog({
+        speaker: '禁忌死局',
+        text: `${def.code} · ${def.title}：${def.subtitle}`,
+        chapter: MUSEUM_ROOMS[liveRef.current.roomId].name,
+        tag: 'system',
+      });
+      setActiveDeathId(deathId);
+    },
+    [appendBacklog]
+  );
 
   const handleRetryFromDeath = useCallback(() => {
     if (!activeDeathId) return;
@@ -1603,6 +1637,11 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
           setExitConfirmOpen(false);
           return;
         }
+        if (showBacklog) {
+          e.preventDefault();
+          setShowBacklog(false);
+          return;
+        }
         if (showNotebook) {
           e.preventDefault();
           setShowNotebook(false);
@@ -1626,8 +1665,22 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
       }
 
       if (phaseRef.current !== 'playing' || inInput) return;
-      if (modalOpenRef.current) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (
+        !e.repeat &&
+        (e.key === 'l' || e.key === 'L') &&
+        !showNotebook &&
+        !mobileMenuOpen &&
+        !exitConfirmOpen &&
+        activeMinigame === null &&
+        activeDeathId === null &&
+        activeTrap === null
+      ) {
+        e.preventDefault();
+        setShowBacklog((v) => !v);
+        return;
+      }
+      if (modalOpenRef.current) return;
       const inBtn = Boolean(target?.closest('button, a[href], summary, [role="button"]'));
 
       if (!e.repeat && (e.key === 'f' || e.key === 'F')) {
@@ -1726,6 +1779,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
     hasFreshExternalDialog,
     mobileMenuOpen,
     handleExitMuseum,
+    showBacklog,
     showNotebook,
     triggerHotspot,
   ]);
@@ -2537,6 +2591,12 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
             <span>守则/卷宗</span>
           </button>
 
+          <StoryBacklogTriggerButton
+            count={backlog.count}
+            onClick={() => setShowBacklog(true)}
+            variant="mystery"
+          />
+
           <button
             type="button"
             onClick={() => setShowHints((v) => !v)}
@@ -2901,6 +2961,16 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
                 </button>
                 <button
                   type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setShowBacklog(true);
+                  }}
+                  className="px-btn !text-[11px]"
+                >
+                  剧情回放 ({backlog.count})
+                </button>
+                <button
+                  type="button"
                   onClick={() => setShowHints((v) => !v)}
                   className={`px-btn !text-[11px] ${showHints ? 'px-btn-accent' : ''}`}
                 >
@@ -3077,6 +3147,8 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
                 type="button"
                 onClick={() => {
                   setExitConfirmOpen(false);
+                  setShowBacklog(false);
+                  resetBacklog();
                   setPhase('lobby');
                 }}
                 className="px-btn"
@@ -3118,6 +3190,13 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
       )}
 
       {renderNotebookModal()}
+      <StoryBacklogModal
+        open={showBacklog}
+        onClose={() => setShowBacklog(false)}
+        entries={backlog.entries}
+        title="第 0 号展厅 · 对话回放"
+        theme="mystery"
+      />
     </div>
   );
 };
