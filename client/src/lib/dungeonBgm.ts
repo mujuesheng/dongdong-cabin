@@ -76,7 +76,7 @@ function formatDurationMMSS(totalSec: number): string {
 
 class DungeonBgmEngine {
   private player: StudioAudioPlayer;
-  private customTrackMap: Record<string, string> = {};
+  private customTrackMap: Record<string, string> = Object.create(null);
 
   private currentBiome: BiomeBackdropStyle | null = null;
   private currentMood: BgmMood = 'explore';
@@ -138,7 +138,7 @@ class DungeonBgmEngine {
           bgmMuted?: unknown;
           bgmVolume?: unknown;
         } | null;
-        if (prefs && typeof prefs === 'object') {
+        if (prefs && typeof prefs === 'object' && !Array.isArray(prefs)) {
           if (typeof prefs.bgmMuted === 'boolean') {
             this.muted = prefs.bgmMuted;
             loadedMuted = true;
@@ -654,11 +654,22 @@ class DungeonBgmEngine {
       })
       .then((data) => {
         if (controller.signal.aborted) return;
-        if (data && data.tracks && typeof data.tracks === 'object') {
-          this.customTrackMap = data.tracks as Record<string, string>;
+        if (data && data.tracks && typeof data.tracks === 'object' && !Array.isArray(data.tracks)) {
+          const sanitizedTracks: Record<string, string> = Object.create(null);
+          const rawTracks = data.tracks as Record<string, unknown>;
+          for (const k of Object.keys(rawTracks)) {
+            const v = rawTracks[k];
+            if (typeof v === 'string') {
+              sanitizedTracks[k] = v;
+            }
+          }
+          this.customTrackMap = sanitizedTracks;
           if (this.desiredBiome && this.isRunning) {
             const key = `${this.desiredBiome}_${this.desiredMood}`;
-            if (this.customTrackMap[key]) {
+            if (
+              Object.prototype.hasOwnProperty.call(this.customTrackMap, key) &&
+              this.customTrackMap[key]
+            ) {
               const b = this.desiredBiome;
               const m = this.desiredMood;
               this.currentBiome = null;
@@ -691,7 +702,9 @@ class DungeonBgmEngine {
     }
 
     const safeCrossfade = Number.isFinite(crossfadeSec) ? Math.max(0.035, crossfadeSec) : 0.85;
-    const customUrl = this.customTrackMap[key];
+    const customUrl = Object.prototype.hasOwnProperty.call(this.customTrackMap, key)
+      ? this.customTrackMap[key]
+      : undefined;
     const primaryUrl =
       customUrl || (EDITION.allowExternalAudio ? studioTrack.remoteUrl : studioTrack.fallbackLocalPath);
     const fallbackUrl =

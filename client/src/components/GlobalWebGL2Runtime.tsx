@@ -458,7 +458,7 @@ function getTopmostFullscreenOverlay(): HTMLElement | null {
     }
   }
 
-  const dialogs = getCachedVisibleDialogs(false);
+  const dialogs = getCachedVisibleDialogs(true);
   for (let i = 0; i < dialogs.length; i++) {
     const el = dialogs[i];
     if (el.hasAttribute('data-webgl2-panel')) continue;
@@ -966,8 +966,8 @@ export const GlobalWebGL2Runtime: React.FC = () => {
           if (isSurfaceOccluded(s)) continue;
           if (
             s.geomDirty ||
-            s.geom.w <= 0 ||
-            s.geom.h <= 0 ||
+            s.geom.w < 0 ||
+            s.geom.h < 0 ||
             s.geom.srcW !== s.source.width ||
             s.geom.srcH !== s.source.height
           ) {
@@ -1291,6 +1291,8 @@ export const GlobalWebGL2Runtime: React.FC = () => {
         'data-touch-edit-mode',
         'data-title-screen',
         'data-fullscreen-minigame',
+        'data-px-fullscreen',
+        'aria-modal',
         'role',
       ],
     });

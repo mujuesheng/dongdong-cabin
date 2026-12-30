@@ -554,7 +554,8 @@ export function drawPixelfxSwordCombo(
   colCore: string,
   now: number
 ): void {
-  const t = Math.max(0, se.life / se.maxLife);
+  if (!Number.isFinite(se.maxLife) || se.maxLife <= 0 || !Number.isFinite(se.life)) return;
+  const t = Math.max(0, Math.min(1, se.life / se.maxLife));
   const progress = 1 - t;
   const step = se.comboStep ?? 0;
   const r = Math.max(32, se.radius * 0.88);

@@ -302,7 +302,11 @@ export function trySaveAnomalyTrainSave(save: AnomalyTrainSave): boolean {
     cachedAnomalyTrainRaw = serialized;
     cachedAnomalyTrainSave = normalized;
     if (typeof window !== 'undefined') {
-      window.dispatchEvent(new Event('dongdong:anomaly-train-changed'));
+      try {
+        window.dispatchEvent(new Event('dongdong:anomaly-train-changed'));
+      } catch {
+        // Ignore post-write event dispatch errors without invalidating committed cache
+      }
     }
     return true;
   } catch {

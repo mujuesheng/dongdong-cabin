@@ -234,7 +234,9 @@ export function loadKeybinds(): KeybindMap {
         const merged = cloneKeybinds(DEFAULT_KEYBINDS);
 
         for (const a of DUNGEON_ACTIONS) {
-          const entry = record[a.id];
+          const entry = Object.prototype.hasOwnProperty.call(record, a.id)
+            ? record[a.id]
+            : undefined;
           if (Array.isArray(entry)) {
             merged[a.id] = [
               sanitizeStoredInputCode(entry[0]),
@@ -245,7 +247,7 @@ export function loadKeybinds(): KeybindMap {
 
         // Auto-migrate legacy saved keybinds where 'w' was secondary jump:
         // Space is now strictly Jump, while W / ArrowUp are dedicated to Up (Peek / Uppercut)!
-        if (!record.up) {
+        if (!Object.prototype.hasOwnProperty.call(record, 'up') || !record.up) {
           merged.up = ['w', 'arrowup'];
           if (merged.jump[0] === 'w' || merged.jump[0] === 'arrowup') merged.jump[0] = ' ';
           if (merged.jump[1] === 'w' || merged.jump[1] === 'arrowup') merged.jump[1] = null;
@@ -342,7 +344,7 @@ export function normalizeKeyboardEvent(e: KeyboardEvent): InputCode | null {
 }
 
 export function normalizeMouseButton(button: number): InputCode | null {
-  if (button >= 0 && button <= 4) {
+  if (Number.isInteger(button) && button >= 0 && button <= 4) {
     return `mouse${button}`;
   }
   return null;
@@ -439,6 +441,12 @@ export function rebindAction(
   }
 
   const next = cloneKeybinds(map);
+  if (!Object.prototype.hasOwnProperty.call(next, actionId)) {
+    return {
+      next,
+      conflictLabel: null,
+    };
+  }
   const oldCode = next[actionId][slotIndex];
   const otherSlot: 0 | 1 = slotIndex === 0 ? 1 : 0;
   let conflictLabel: string | null = null;

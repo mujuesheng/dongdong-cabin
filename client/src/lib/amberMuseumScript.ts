@@ -1286,7 +1286,11 @@ export function trySaveAmberMuseumSave(next: AmberMuseumSave): {
       return { save: sanitized, persisted: false };
     }
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(sanitized));
-    window.dispatchEvent(new Event('dongdong:amber-museum-changed'));
+    try {
+      window.dispatchEvent(new Event('dongdong:amber-museum-changed'));
+    } catch {
+      // Ignore post-write event dispatch errors
+    }
     return { save: sanitized, persisted: true };
   } catch {
     return { save: sanitized, persisted: false };

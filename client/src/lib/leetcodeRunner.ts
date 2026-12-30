@@ -1126,9 +1126,25 @@ function loadSharedAiConfig(): SharedAiConfig | null {
   try {
     const raw = window.localStorage.getItem(SHARED_AI_CONFIG_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as SharedAiConfig;
-    if (!parsed || typeof parsed !== 'object') return null;
-    return parsed;
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    const obj = parsed as Record<string, unknown>;
+    const mode =
+      typeof obj.mode === 'string' && (obj.mode === 'local' || obj.mode === 'ai')
+        ? obj.mode
+        : undefined;
+    const provider =
+      typeof obj.provider === 'string' &&
+      (obj.provider === 'deepseek' ||
+        obj.provider === 'openai' ||
+        obj.provider === 'gemini' ||
+        obj.provider === 'custom')
+        ? obj.provider
+        : undefined;
+    const apiKey = typeof obj.apiKey === 'string' ? obj.apiKey : undefined;
+    const baseUrl = typeof obj.baseUrl === 'string' ? obj.baseUrl : undefined;
+    const model = typeof obj.model === 'string' ? obj.model : undefined;
+    return { mode, provider, apiKey, baseUrl, model };
   } catch {
     return null;
   }
@@ -1136,7 +1152,12 @@ function loadSharedAiConfig(): SharedAiConfig | null {
 
 export function hasConfiguredAiKey(): boolean {
   const cfg = loadSharedAiConfig();
-  return Boolean(cfg && cfg.mode === 'ai' && cfg.apiKey && cfg.apiKey.trim().length > 6);
+  return Boolean(
+    cfg &&
+      cfg.mode === 'ai' &&
+      typeof cfg.apiKey === 'string' &&
+      cfg.apiKey.trim().length > 6,
+  );
 }
 
 /**
@@ -1272,7 +1293,7 @@ export async function reviewLeetCodeSolution(
 
   const localFallback = () => buildLocalHeuristicReview(problem, language, code, lastJudge);
   const cfg = loadSharedAiConfig();
-  const apiKey = cfg?.apiKey?.trim() || '';
+  const apiKey = typeof cfg?.apiKey === 'string' ? cfg.apiKey.trim() : '';
 
   if (cfg?.mode !== 'ai' || !apiKey) {
     return localFallback();

@@ -134,11 +134,15 @@ function loadMapleExploreState(): MapleExploreState {
   try {
     const raw = window.localStorage.getItem(MAPLE_EXPLORE_KEY);
     if (!raw) return { visited: [], rewarded: false };
-    const parsed = JSON.parse(raw) as Partial<MapleExploreState>;
-    const visited = Array.isArray(parsed.visited)
-      ? Array.from(new Set(parsed.visited.filter((id): id is string => typeof id === 'string' && MAPLE_EXPLORE_ID_SET.has(id))))
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { visited: [], rewarded: false };
+    }
+    const rec = parsed as Partial<MapleExploreState>;
+    const visited = Array.isArray(rec.visited)
+      ? Array.from(new Set(rec.visited.filter((id): id is string => typeof id === 'string' && MAPLE_EXPLORE_ID_SET.has(id))))
       : [];
-    return { visited, rewarded: Boolean(parsed.rewarded) };
+    return { visited, rewarded: rec.rewarded === true };
   } catch {
     return { visited: [], rewarded: false };
   }
@@ -1346,6 +1350,7 @@ export function PixelMapleTown({
       );
 
     const onEscapeCapture = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.isComposing || e.keyCode === 229) return;
       if (e.key !== 'Escape' || e.defaultPrevented) return;
       if (typeof document !== 'undefined' && document.fullscreenElement) return;
@@ -2218,6 +2223,7 @@ export function PixelMapleTown({
             data-webgl2-scene="vivid_outdoor"
             width={MAPLE_W * 2}
             height={MAPLE_H * 2}
+            onContextMenu={(e) => e.preventDefault()}
             className="pixel-art block h-full w-full"
             style={{ imageRendering: 'pixelated' }}
           />
@@ -2228,6 +2234,7 @@ export function PixelMapleTown({
             viewBox="0 0 640 360"
             preserveAspectRatio="none"
             className="game-no-select absolute inset-0 h-full w-full"
+            onContextMenu={(e) => e.preventDefault()}
             onMouseEnter={(e) => {
               refreshStageSvgRect(e.currentTarget);
             }}

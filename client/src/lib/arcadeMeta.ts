@@ -281,7 +281,11 @@ export function saveArcadeMeta(state: ArcadeMetaState): boolean {
       recentGameIds: sanitizeRecentGameIds(state.recentGameIds),
     };
     window.localStorage.setItem(ARCADE_META_STORAGE_KEY, JSON.stringify(sanitized));
-    emitArcadeMetaUpdated();
+    try {
+      emitArcadeMetaUpdated();
+    } catch {
+      // Ignore post-write event dispatch errors
+    }
     return true;
   } catch {
     // Ignore storage quota or private-browsing errors

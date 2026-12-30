@@ -1205,16 +1205,19 @@ function drawRadialHalo(
     return g;
   });
   ctx.save();
-  if (alpha < 1) {
-    ctx.globalAlpha *= alpha;
+  try {
+    if (alpha < 1) {
+      ctx.globalAlpha *= alpha;
+    }
+    ctx.translate(x, y);
+    ctx.scale(outerR, outerR);
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(0, 0, 1, 0, Math.PI * 2);
+    ctx.fill();
+  } finally {
+    ctx.restore();
   }
-  ctx.translate(x, y);
-  ctx.scale(outerR, outerR);
-  ctx.fillStyle = grad;
-  ctx.beginPath();
-  ctx.arc(0, 0, 1, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
 }
 
 function drawNeonPolyline(
@@ -1230,25 +1233,28 @@ function drawNeonPolyline(
 
   // Soft outer glow pass
   ctx.save();
-  ctx.globalAlpha = 0.24;
-  ctx.strokeStyle = outerColor;
-  ctx.lineWidth = width + 7;
-  ctx.beginPath();
-  ctx.moveTo(points[0].x, points[0].y);
-  for (let i = 1; i < points.length; i++) ctx.lineTo(points[i].x, points[i].y);
-  ctx.stroke();
+  try {
+    ctx.globalAlpha = 0.24;
+    ctx.strokeStyle = outerColor;
+    ctx.lineWidth = width + 7;
+    ctx.beginPath();
+    ctx.moveTo(points[0].x, points[0].y);
+    for (let i = 1; i < points.length; i++) ctx.lineTo(points[i].x, points[i].y);
+    ctx.stroke();
 
-  // Mid vibrant neon pass
-  ctx.globalAlpha = 0.78;
-  ctx.lineWidth = width + 2;
-  ctx.stroke();
+    // Mid vibrant neon pass
+    ctx.globalAlpha = 0.78;
+    ctx.lineWidth = width + 2;
+    ctx.stroke();
 
-  // Crisp bright core pass
-  ctx.globalAlpha = 1;
-  ctx.strokeStyle = coreColor;
-  ctx.lineWidth = Math.max(1.5, width - 1);
-  ctx.stroke();
-  ctx.restore();
+    // Crisp bright core pass
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = coreColor;
+    ctx.lineWidth = Math.max(1.5, width - 1);
+    ctx.stroke();
+  } finally {
+    ctx.restore();
+  }
 }
 
 function drawPixelFurryFace(
@@ -1374,6 +1380,8 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
   const rafRef = useRef<number | null>(null);
   const pausedFrameDrawnRef = useRef<boolean>(false);
   const wakeLoopRef = useRef<(() => void) | null>(null);
+  const stopLoopRef = useRef<(() => void) | null>(null);
+  const occludedRef = useRef<boolean>(false);
   const themeRef = useRef<TableThemeId>('cyber');
   const mutedRef = useRef<boolean>(false);
   const modalRef = useRef<HTMLDivElement | null>(null);
@@ -1725,10 +1733,20 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
   useVisibilityPause(pauseIfPlaying, open, { includeBlur: true });
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      occludedRef.current = false;
+      return;
+    }
     const checkOcclusion = () => {
-      if (modalRef.current && !isElementTopmostDialog(modalRef.current)) {
+      const occluded = Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
+      const wasOccluded = occludedRef.current;
+      occludedRef.current = occluded;
+      if (occluded) {
         pauseIfPlaying();
+        stopLoopRef.current?.();
+      } else if (wasOccluded) {
+        pausedFrameDrawnRef.current = false;
+        wakeLoopRef.current?.();
       }
     };
     checkOcclusion();
@@ -1881,18 +1899,19 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
 
     const handleKeyUp = (e: KeyboardEvent) => {
       if (isTypingTarget(e.target)) return;
+      const isTopmost = isElementTopmostDialog(modalRef.current);
       const key = e.key;
       const lower = key.toLowerCase();
 
       if (lower === 'a' || lower === 'z' || key === 'ArrowLeft') {
-        e.preventDefault();
+        if (isTopmost) e.preventDefault();
         setLeftFlipper(false);
       } else if (lower === 'd' || key === '/' || key === 'ArrowRight') {
-        e.preventDefault();
+        if (isTopmost) e.preventDefault();
         setRightFlipper(false);
       } else if (e.code === 'Space' || key === ' ') {
         if (stateRef.current.plungerHolding) {
-          e.preventDefault();
+          if (isTopmost) e.preventDefault();
           releasePlunger();
           return;
         }
@@ -1905,7 +1924,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
         ) {
           return;
         }
-        e.preventDefault();
+        if (isTopmost) e.preventDefault();
         releasePlunger();
       }
     };
@@ -2787,6 +2806,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
       const theme = PINBALL_THEMES[themeRef.current];
 
       ctx.save();
+      try {
 
       // Micro screen shake
       if (s.shakeTimer > 0) {
@@ -2867,29 +2887,32 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
       // Playfield center retro chevron & Multiplier Badge on table floor
       const mult = MULTIPLIER_STEPS[s.multIndex];
       ctx.save();
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.strokeStyle =
-        mult >= 5
-          ? 'rgba(250, 204, 21, 0.55)'
-          : mult >= 2
-          ? 'rgba(34, 211, 238, 0.42)'
-          : 'rgba(148, 163, 184, 0.2)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(PLAY_CENTER_X, 434, 34, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(PLAY_CENTER_X, 434, 27, 0, Math.PI * 2);
-      ctx.stroke();
+      try {
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.strokeStyle =
+          mult >= 5
+            ? 'rgba(250, 204, 21, 0.55)'
+            : mult >= 2
+            ? 'rgba(34, 211, 238, 0.42)'
+            : 'rgba(148, 163, 184, 0.2)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(PLAY_CENTER_X, 434, 34, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(PLAY_CENTER_X, 434, 27, 0, Math.PI * 2);
+        ctx.stroke();
 
-      ctx.fillStyle = mult >= 5 ? '#facc15' : mult >= 2 ? '#67e8f9' : 'rgba(148, 163, 184, 0.55)';
-      ctx.font = '900 20px ui-monospace, SFMono-Regular, Menlo, monospace';
-      ctx.fillText(`×${mult}`, PLAY_CENTER_X, 431);
-      ctx.font = '700 8px ui-monospace, SFMono-Regular, Menlo, monospace';
-      ctx.fillStyle = 'rgba(203, 213, 225, 0.65)';
-      ctx.fillText('MULTIPLIER', PLAY_CENTER_X, 449);
-      ctx.restore();
+        ctx.fillStyle = mult >= 5 ? '#facc15' : mult >= 2 ? '#67e8f9' : 'rgba(148, 163, 184, 0.55)';
+        ctx.font = '900 20px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.fillText(`×${mult}`, PLAY_CENTER_X, 431);
+        ctx.font = '700 8px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.fillStyle = 'rgba(203, 213, 225, 0.65)';
+        ctx.fillText('MULTIPLIER', PLAY_CENTER_X, 449);
+      } finally {
+        ctx.restore();
+      }
 
       // 3. Plunger Chute Background Track & Spring Plunger
       ctx.fillStyle = 'rgba(2, 6, 23, 0.55)';
@@ -3011,20 +3034,23 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
       const gx2 = CHUTE_DIVIDER_X + Math.sin(gateAngle) * 56;
       const gy2 = 152 - Math.cos(gateAngle) * 70;
       ctx.save();
-      ctx.strokeStyle = s.gateSwing > 0.1 ? '#facc15' : '#94a3b8';
-      ctx.lineWidth = 2.5;
-      ctx.setLineDash(DASH_5_4);
-      ctx.beginPath();
-      ctx.moveTo(CHUTE_DIVIDER_X, 150);
-      ctx.lineTo(gx2, gy2);
-      ctx.stroke();
-      ctx.setLineDash(DASH_EMPTY);
-      // Hinge dot
-      ctx.fillStyle = '#facc15';
-      ctx.beginPath();
-      ctx.arc(CHUTE_DIVIDER_X, 152, 4, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      try {
+        ctx.strokeStyle = s.gateSwing > 0.1 ? '#facc15' : '#94a3b8';
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash(DASH_5_4);
+        ctx.beginPath();
+        ctx.moveTo(CHUTE_DIVIDER_X, 150);
+        ctx.lineTo(gx2, gy2);
+        ctx.stroke();
+        ctx.setLineDash(DASH_EMPTY);
+        // Hinge dot
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.arc(CHUTE_DIVIDER_X, 152, 4, 0, Math.PI * 2);
+        ctx.fill();
+      } finally {
+        ctx.restore();
+      }
 
       // 5. Upper 3-Lane Rollovers (F · U · R) & Dividers
       for (const div of LANE_DIVIDERS) {
@@ -3370,13 +3396,16 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
       for (const r of s.rings) {
         const alpha = clamp(r.life / r.maxLife, 0, 1);
         ctx.save();
-        ctx.globalAlpha = alpha * 0.85;
-        ctx.strokeStyle = r.color;
-        ctx.lineWidth = 2.5 * alpha + 1;
-        ctx.beginPath();
-        ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
+        try {
+          ctx.globalAlpha = alpha * 0.85;
+          ctx.strokeStyle = r.color;
+          ctx.lineWidth = 2.5 * alpha + 1;
+          ctx.beginPath();
+          ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2);
+          ctx.stroke();
+        } finally {
+          ctx.restore();
+        }
       }
 
       // 13. Balls & Luminous Trails
@@ -3387,12 +3416,15 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
           const pt = ball.trail[t];
           const frac = (t + 1) / ball.trail.length;
           ctx.save();
-          ctx.globalAlpha = frac * 0.34;
-          ctx.fillStyle = edgeCol;
-          ctx.beginPath();
-          ctx.arc(pt.x, pt.y, BALL_R * (0.35 + frac * 0.55), 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
+          try {
+            ctx.globalAlpha = frac * 0.34;
+            ctx.fillStyle = edgeCol;
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, BALL_R * (0.35 + frac * 0.55), 0, Math.PI * 2);
+            ctx.fill();
+          } finally {
+            ctx.restore();
+          }
         }
 
         // Outer halo
@@ -3416,12 +3448,15 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
           return g;
         });
         ctx.save();
-        ctx.translate(ball.x, ball.y);
-        ctx.fillStyle = bGrad;
-        ctx.beginPath();
-        ctx.arc(0, 0, BALL_R, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
+        try {
+          ctx.translate(ball.x, ball.y);
+          ctx.fillStyle = bGrad;
+          ctx.beginPath();
+          ctx.arc(0, 0, BALL_R, 0, Math.PI * 2);
+          ctx.fill();
+        } finally {
+          ctx.restore();
+        }
 
         // Crisp specular pixel glint
         ctx.fillStyle = '#ffffff';
@@ -3432,17 +3467,20 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
       for (const pt of s.particles) {
         const alpha = clamp(pt.life / pt.maxLife, 0, 1);
         ctx.save();
-        ctx.globalAlpha = alpha;
-        ctx.fillStyle = pt.color;
-        const rx = Math.round(pt.x);
-        const ry = Math.round(pt.y);
-        if (pt.kind === 'star') {
-          ctx.fillRect(rx - 1, ry - pt.size, 2, pt.size * 2);
-          ctx.fillRect(rx - pt.size, ry - 1, pt.size * 2, 2);
-        } else {
-          ctx.fillRect(rx - pt.size / 2, ry - pt.size / 2, pt.size, pt.size);
+        try {
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = pt.color;
+          const rx = Math.round(pt.x);
+          const ry = Math.round(pt.y);
+          if (pt.kind === 'star') {
+            ctx.fillRect(rx - 1, ry - pt.size, 2, pt.size * 2);
+            ctx.fillRect(rx - pt.size, ry - 1, pt.size * 2, 2);
+          } else {
+            ctx.fillRect(rx - pt.size / 2, ry - pt.size / 2, pt.size, pt.size);
+          }
+        } finally {
+          ctx.restore();
         }
-        ctx.restore();
       }
       renderKoiParticles(ctx, s.koiParticles, nowMs);
 
@@ -3450,56 +3488,67 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
       for (const pop of s.popups) {
         const alpha = clamp(pop.life / pop.maxLife, 0, 1);
         ctx.save();
-        ctx.globalAlpha = alpha;
-        ctx.font = `900 ${Math.round(12 * pop.scale)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        // Crisp pixel outline
-        ctx.fillStyle = '#020617';
-        ctx.fillText(pop.text, pop.x + 1, pop.y + 1);
-        ctx.fillText(pop.text, pop.x - 1, pop.y - 1);
-        ctx.fillStyle = pop.color;
-        ctx.fillText(pop.text, pop.x, pop.y);
-        ctx.restore();
+        try {
+          ctx.globalAlpha = alpha;
+          ctx.font = `900 ${Math.round(12 * pop.scale)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          // Crisp pixel outline
+          ctx.fillStyle = '#020617';
+          ctx.fillText(pop.text, pop.x + 1, pop.y + 1);
+          ctx.fillText(pop.text, pop.x - 1, pop.y - 1);
+          ctx.fillStyle = pop.color;
+          ctx.fillText(pop.text, pop.x, pop.y);
+        } finally {
+          ctx.restore();
+        }
       }
 
       // 16. Top-center Event Banner (non-blocking, nudged clear of upper lane arch)
       if (s.bannerTimer > 0 && s.phase === 'playing') {
         const alpha = Math.min(1, s.bannerTimer * 1.4);
         ctx.save();
-        ctx.globalAlpha = alpha;
-        const bw = 272;
-        const bh = 24;
-        const bx = Math.round(PLAY_CENTER_X - bw / 2);
-        const by = 72;
-        ctx.fillStyle = 'rgba(9, 10, 28, 0.86)';
-        ctx.fillRect(bx, by, bw, bh);
-        const ox = bx - 1;
-        const oy = by - 1;
-        const ow = bw + 2;
-        const oh = bh + 2;
-        const bt = 2;
-        ctx.fillStyle = s.bannerColor;
-        ctx.fillRect(ox, oy, ow, bt);
-        ctx.fillRect(ox, oy + oh - bt, ow, bt);
-        ctx.fillRect(ox, oy + bt, bt, oh - bt * 2);
-        ctx.fillRect(ox + ow - bt, oy + bt, bt, oh - bt * 2);
+        try {
+          ctx.globalAlpha = alpha;
+          const bw = 272;
+          const bh = 24;
+          const bx = Math.round(PLAY_CENTER_X - bw / 2);
+          const by = 72;
+          ctx.fillStyle = 'rgba(9, 10, 28, 0.86)';
+          ctx.fillRect(bx, by, bw, bh);
+          const ox = bx - 1;
+          const oy = by - 1;
+          const ow = bw + 2;
+          const oh = bh + 2;
+          const bt = 2;
+          ctx.fillStyle = s.bannerColor;
+          ctx.fillRect(ox, oy, ow, bt);
+          ctx.fillRect(ox, oy + oh - bt, ow, bt);
+          ctx.fillRect(ox, oy + bt, bt, oh - bt * 2);
+          ctx.fillRect(ox + ow - bt, oy + bt, bt, oh - bt * 2);
 
-        ctx.fillStyle = s.bannerColor;
-        ctx.font = '800 11px ui-sans-serif, system-ui, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(s.bannerText, PLAY_CENTER_X, by + bh / 2 + 0.5);
-        ctx.restore();
+          ctx.fillStyle = s.bannerColor;
+          ctx.font = '800 11px ui-sans-serif, system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(s.bannerText, PLAY_CENTER_X, by + bh / 2 + 0.5);
+        } finally {
+          ctx.restore();
+        }
       }
 
-      ctx.restore();
+      } finally {
+        ctx.restore();
+      }
     };
 
     pausedFrameDrawnRef.current = false;
 
     let disposed = false;
     let inTick = false;
+
+    const isOccluded = () =>
+      Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
 
     const stopRaf = () => {
       if (rafRef.current !== null) {
@@ -3527,7 +3576,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
 
     const loop = (now: number) => {
       rafRef.current = null;
-      if (disposed || (typeof document !== 'undefined' && document.hidden)) {
+      if (disposed || (typeof document !== 'undefined' && document.hidden) || occludedRef.current) {
         return;
       }
       const s = stateRef.current;
@@ -3542,7 +3591,12 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
           rafRef.current = null;
           return;
         }
-        if (!disposed && !(typeof document !== 'undefined' && document.hidden) && rafRef.current === null) {
+        if (
+          !disposed &&
+          !(typeof document !== 'undefined' && document.hidden) &&
+          !occludedRef.current &&
+          rafRef.current === null
+        ) {
           rafRef.current = requestAnimationFrame(loop);
         }
         return;
@@ -3574,7 +3628,12 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
         inTick = false;
       }
 
-      if (!disposed && !(typeof document !== 'undefined' && document.hidden) && rafRef.current === null) {
+      if (
+        !disposed &&
+        !(typeof document !== 'undefined' && document.hidden) &&
+        !occludedRef.current &&
+        rafRef.current === null
+      ) {
         rafRef.current = requestAnimationFrame(loop);
       }
     };
@@ -3582,11 +3641,13 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
     const startLoop = () => {
       if (disposed || inTick || rafRef.current !== null) return;
       if (typeof document !== 'undefined' && document.hidden) return;
+      if (occludedRef.current) return;
       lastTime = performance.now();
       rafRef.current = requestAnimationFrame(loop);
     };
 
     wakeLoopRef.current = startLoop;
+    stopLoopRef.current = stopRaf;
 
     const handleResize = () => {
       pausedFrameDrawnRef.current = false;
@@ -3610,6 +3671,8 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
         stopRaf();
         return;
       }
+      occludedRef.current = isOccluded();
+      if (occludedRef.current) return;
       pausedFrameDrawnRef.current = false;
       lastTime = performance.now();
       renderNow(lastTime);
@@ -3625,6 +3688,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
     return () => {
       disposed = true;
       wakeLoopRef.current = null;
+      stopLoopRef.current = null;
       window.removeEventListener('resize', handleResize);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       canvasResizeObserver?.disconnect();

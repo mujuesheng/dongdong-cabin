@@ -1949,7 +1949,11 @@ function saveSideQuestState(state: SideQuestSaveState): boolean {
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
       window.localStorage.setItem(SIDE_QUESTS_STORAGE_KEY, JSON.stringify(state));
-      window.dispatchEvent(new CustomEvent(SIDE_QUESTS_CHANGED_EVENT, { detail: state }));
+      try {
+        window.dispatchEvent(new CustomEvent(SIDE_QUESTS_CHANGED_EVENT, { detail: state }));
+      } catch {
+        // Ignore post-write event dispatch errors
+      }
       return true;
     }
     return false;

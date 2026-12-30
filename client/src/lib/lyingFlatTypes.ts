@@ -1349,7 +1349,7 @@ export function loadLyingFlatSave(): LyingFlatShopState {
     const raw = window.localStorage.getItem(LYING_FLAT_SAVE_KEY);
     if (!raw) return cloneDefaultSave();
     const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object') {
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       return cloneDefaultSave();
     }
     const obj = parsed as Record<string, unknown>;

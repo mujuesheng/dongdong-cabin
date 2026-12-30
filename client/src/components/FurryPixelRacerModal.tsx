@@ -899,10 +899,13 @@ function drawSkyAndParallax(
 
   // Stepped retro sky gradient (cached unit-height gradient scaled to hy + 16)
   ctx.save();
-  ctx.scale(1, hy + 16);
-  ctx.fillStyle = getCachedRacerSkyGrad(ctx, cfg);
-  ctx.fillRect(0, 0, CANVAS_W, (hy + 20) / (hy + 16));
-  ctx.restore();
+  try {
+    ctx.scale(1, hy + 16);
+    ctx.fillStyle = getCachedRacerSkyGrad(ctx, cfg);
+    ctx.fillRect(0, 0, CANVAS_W, (hy + 20) / (hy + 16));
+  } finally {
+    ctx.restore();
+  }
 
   // Subtle retro pixel dither bands in upper sky
   ctx.fillStyle = 'rgba(255,255,255,0.04)';
@@ -1285,12 +1288,15 @@ function drawCheckeredArch(
   rect(ctx, bx, topY + stripeH, bw, Math.max(4, bannerH - stripeH * 2), accentColor);
   if (spriteScale > 0.22) {
     ctx.save();
-    ctx.font = `900 ${Math.max(8, Math.round(14 * spriteScale))}px monospace`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#0f172a';
-    ctx.fillText(label, centerX, topY + bannerH * 0.52);
-    ctx.restore();
+    try {
+      ctx.font = `900 ${Math.max(8, Math.round(14 * spriteScale))}px monospace`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#0f172a';
+      ctx.fillText(label, centerX, topY + bannerH * 0.52);
+    } finally {
+      ctx.restore();
+    }
   }
 }
 
@@ -1462,12 +1468,11 @@ function drawPlayerFurryKart(
   nowSec: number
 ): void {
   // Brief blink feedback on bump invulnerability
-  if (bumpCooldown > 0 && Math.floor(nowSec * 22) % 2 === 0) {
-    ctx.save();
-    ctx.globalAlpha = 0.55;
-  } else {
-    ctx.save();
-  }
+  ctx.save();
+  try {
+    if (bumpCooldown > 0 && Math.floor(nowSec * 22) % 2 === 0) {
+      ctx.globalAlpha = 0.55;
+    }
 
   const cx = CANVAS_W / 2 + Math.round(steerVisual * 14);
   const rumbleBounce = speedRatio > 0.08 ? Math.round(Math.sin(nowSec * (26 + speedRatio * 22)) * (nitroActive ? 2.2 : 1.3)) : 0;
@@ -1592,7 +1597,9 @@ function drawPlayerFurryKart(
   rect(ctx, wingX - 42, by - 51, 84, 5, nitroActive ? '#38bdf8' : hullLight);
   rect(ctx, wingX - 40, by - 51, 80, 2, nitroActive ? '#ffffff' : '#f8fafc');
 
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 function drawNitroSpeedLines(ctx: CanvasRenderingContext2D, intensity: number, nowSec: number): void {
@@ -1707,6 +1714,8 @@ export function FurryPixelRacerModal({
   const backdropDownRef = useRef<boolean>(false);
   const pausedFrameDrawnRef = useRef(false);
   const wakeLoopRef = useRef<(() => void) | null>(null);
+  const stopLoopRef = useRef<(() => void) | null>(null);
+  const occludedRef = useRef<boolean>(false);
   const engineRef = useRef<EngineState>(createInitialEngine('sunset'));
   const inputRef = useRef<InputState>({ left: false, right: false, up: false, down: false, nitro: false });
   const characterRef = useRef<CharacterConfig>(character);
@@ -1886,10 +1895,20 @@ export function FurryPixelRacerModal({
   useVisibilityPause(pauseIfPlaying, open, { includeBlur: true });
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      occludedRef.current = false;
+      return;
+    }
     const checkOcclusion = () => {
-      if (modalRef.current && !isElementTopmostDialog(modalRef.current)) {
+      const occluded = Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
+      const wasOccluded = occludedRef.current;
+      occludedRef.current = occluded;
+      if (occluded) {
         pauseIfPlaying();
+        stopLoopRef.current?.();
+      } else if (wasOccluded) {
+        pausedFrameDrawnRef.current = false;
+        wakeLoopRef.current?.();
       }
     };
     checkOcclusion();
@@ -2229,6 +2248,9 @@ export function FurryPixelRacerModal({
     let hudAccum = 0;
     pausedFrameDrawnRef.current = false;
 
+    const isOccluded = () =>
+      Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
+
     const stopRaf = () => {
       if (rafId !== 0) {
         window.cancelAnimationFrame(rafId);
@@ -2238,7 +2260,7 @@ export function FurryPixelRacerModal({
 
     const tick = (now: number) => {
       rafId = 0;
-      if (disposed || (typeof document !== 'undefined' && document.hidden)) {
+      if (disposed || (typeof document !== 'undefined' && document.hidden) || occludedRef.current) {
         return;
       }
       const eng = engineRef.current;
@@ -2607,12 +2629,15 @@ export function FurryPixelRacerModal({
       }
 
       // ---------------- RENDER PSEUDO-3D HIGHWAY ----------------
-      const canvas = canvasRef.current;
-      if (canvas) {
+      const renderHighway = () => {
+        const canvas = canvasRef.current;
+        if (!canvas) return;
+        if (canvas.width <= 0 || canvas.height <= 0) return;
         const ctx = canvas.getContext('2d');
-        if (ctx) {
-          ctx.imageSmoothingEnabled = false;
-          ctx.save();
+        if (!ctx) return;
+        ctx.imageSmoothingEnabled = false;
+        ctx.save();
+        try {
 
           // Screen shake on bump or heavy nitro roar
           if (eng.shakeTimer > 0) {
@@ -2851,50 +2876,52 @@ export function FurryPixelRacerModal({
             if (!hasProps && !segCoins && !segRivals && !hasArch) continue;
 
             ctx.save();
-            ctx.beginPath();
-            ctx.rect(0, 0, CANVAS_W, seg.clipY);
-            ctx.clip();
+            try {
+              ctx.beginPath();
+              ctx.rect(0, 0, CANVAS_W, seg.clipY);
+              ctx.clip();
 
-            // Roadside scenery & Torii arches
-            for (const prop of seg.props) {
-              if (prop.kind === 'torii') {
-                drawToriiArch(ctx, seg.sx1, seg.sy1, seg.sw1, spriteScale);
-              } else {
-                const px = seg.sx1 + seg.sw1 * prop.offset;
-                drawScenerySprite(ctx, prop, px, seg.sy1, spriteScale, eng.visualTime);
+              // Roadside scenery & Torii arches
+              for (const prop of seg.props) {
+                if (prop.kind === 'torii') {
+                  drawToriiArch(ctx, seg.sx1, seg.sy1, seg.sw1, spriteScale);
+                } else {
+                  const px = seg.sx1 + seg.sw1 * prop.offset;
+                  drawScenerySprite(ctx, prop, px, seg.sy1, spriteScale, eng.visualTime);
+                }
               }
-            }
 
-            // Start / Finish Checkered Arches
-            if (seg.isStart) {
-              drawCheckeredArch(ctx, seg.sx1, seg.sy1, seg.sw1, spriteScale, 'START', cfg.accentColor);
-            } else if (seg.isFinish) {
-              drawCheckeredArch(ctx, seg.sx1, seg.sy1, seg.sw1, spriteScale, 'FINISH', '#facc15');
-            }
-
-            // Golden Honey Coin orbs
-            if (segCoins) {
-              for (const coin of segCoins) {
-                const pct = clamp((coin.z - seg.z1) / SEGMENT_LENGTH, 0, 1);
-                const cx = lerp(seg.sx1, seg.sx2, pct) + lerp(seg.sw1, seg.sw2, pct) * coin.offset;
-                const cy = lerp(seg.sy1, seg.sy2, pct);
-                const cs = lerp(seg.scale1, seg.scale2, pct) * 1290;
-                drawHoneyCoinOrb(ctx, cx, cy, cs, coin.bobPhase, eng.visualTime);
+              // Start / Finish Checkered Arches
+              if (seg.isStart) {
+                drawCheckeredArch(ctx, seg.sx1, seg.sy1, seg.sw1, spriteScale, 'START', cfg.accentColor);
+              } else if (seg.isFinish) {
+                drawCheckeredArch(ctx, seg.sx1, seg.sy1, seg.sw1, spriteScale, 'FINISH', '#facc15');
               }
-            }
 
-            // Rival Furry Karts
-            if (segRivals) {
-              for (const rival of segRivals) {
-                const pct = clamp((rival.z - seg.z1) / SEGMENT_LENGTH, 0, 1);
-                const rx = lerp(seg.sx1, seg.sx2, pct) + lerp(seg.sw1, seg.sw2, pct) * rival.offset;
-                const ry = lerp(seg.sy1, seg.sy2, pct);
-                const rs = lerp(seg.scale1, seg.scale2, pct) * 1290;
-                drawRivalKart(ctx, rival, rx, ry, rs, eng.visualTime);
+              // Golden Honey Coin orbs
+              if (segCoins) {
+                for (const coin of segCoins) {
+                  const pct = clamp((coin.z - seg.z1) / SEGMENT_LENGTH, 0, 1);
+                  const cx = lerp(seg.sx1, seg.sx2, pct) + lerp(seg.sw1, seg.sw2, pct) * coin.offset;
+                  const cy = lerp(seg.sy1, seg.sy2, pct);
+                  const cs = lerp(seg.scale1, seg.scale2, pct) * 1290;
+                  drawHoneyCoinOrb(ctx, cx, cy, cs, coin.bobPhase, eng.visualTime);
+                }
               }
-            }
 
-            ctx.restore();
+              // Rival Furry Karts
+              if (segRivals) {
+                for (const rival of segRivals) {
+                  const pct = clamp((rival.z - seg.z1) / SEGMENT_LENGTH, 0, 1);
+                  const rx = lerp(seg.sx1, seg.sx2, pct) + lerp(seg.sw1, seg.sw2, pct) * rival.offset;
+                  const ry = lerp(seg.sy1, seg.sy2, pct);
+                  const rs = lerp(seg.scale1, seg.scale2, pct) * 1290;
+                  drawRivalKart(ctx, rival, rx, ry, rs, eng.visualTime);
+                }
+              }
+            } finally {
+              ctx.restore();
+            }
           }
 
           // 5. Drifting Sakura Petals overlay
@@ -2935,29 +2962,34 @@ export function FurryPixelRacerModal({
           for (const pop of eng.popups) {
             const alpha = clamp(pop.life / 0.35, 0, 1);
             ctx.save();
-            ctx.globalAlpha = alpha;
-            ctx.textAlign = 'center';
-            ctx.font = '900 13px monospace';
-            ctx.fillStyle = '#0f172a';
-            ctx.fillText(pop.text, Math.round(pop.x) + 2, Math.round(pop.y) + 2);
-            ctx.fillStyle = pop.color;
-            ctx.fillText(pop.text, Math.round(pop.x), Math.round(pop.y));
-            if (pop.subtext) {
-              ctx.font = 'bold 10px monospace';
+            try {
+              ctx.globalAlpha = alpha;
+              ctx.textAlign = 'center';
+              ctx.font = '900 13px monospace';
               ctx.fillStyle = '#0f172a';
-              ctx.fillText(pop.subtext, Math.round(pop.x) + 1, Math.round(pop.y) + 14);
-              ctx.fillStyle = '#fef9c3';
-              ctx.fillText(pop.subtext, Math.round(pop.x), Math.round(pop.y) + 13);
+              ctx.fillText(pop.text, Math.round(pop.x) + 2, Math.round(pop.y) + 2);
+              ctx.fillStyle = pop.color;
+              ctx.fillText(pop.text, Math.round(pop.x), Math.round(pop.y));
+              if (pop.subtext) {
+                ctx.font = 'bold 10px monospace';
+                ctx.fillStyle = '#0f172a';
+                ctx.fillText(pop.subtext, Math.round(pop.x) + 1, Math.round(pop.y) + 14);
+                ctx.fillStyle = '#fef9c3';
+                ctx.fillText(pop.subtext, Math.round(pop.x), Math.round(pop.y) + 13);
+              }
+            } finally {
+              ctx.restore();
             }
-            ctx.restore();
           }
 
           // 11. In-Canvas Top HUD Bar & Countdown Traffic Light
           drawCanvasOverlayHud(ctx, eng, cfg);
 
+        } finally {
           ctx.restore();
         }
-      }
+      };
+      renderHighway();
 
       if (eng.phase === 'paused') {
         pausedFrameDrawnRef.current = true;
@@ -2977,7 +3009,12 @@ export function FurryPixelRacerModal({
         inTick = false;
       }
 
-      if (!disposed && !(typeof document !== 'undefined' && document.hidden) && rafId === 0) {
+      if (
+        !disposed &&
+        !(typeof document !== 'undefined' && document.hidden) &&
+        !occludedRef.current &&
+        rafId === 0
+      ) {
         rafId = window.requestAnimationFrame(tick);
       }
     };
@@ -2985,11 +3022,13 @@ export function FurryPixelRacerModal({
     const startRaf = () => {
       if (disposed || inTick || rafId !== 0) return;
       if (typeof document !== 'undefined' && document.hidden) return;
+      if (occludedRef.current) return;
       lastTs = performance.now();
       rafId = window.requestAnimationFrame(tick);
     };
 
     wakeLoopRef.current = startRaf;
+    stopLoopRef.current = stopRaf;
 
     const onVisibilityChange = () => {
       if (typeof document !== 'undefined' && document.hidden) {
@@ -3013,6 +3052,7 @@ export function FurryPixelRacerModal({
     return () => {
       disposed = true;
       wakeLoopRef.current = null;
+      stopLoopRef.current = null;
       stopRaf();
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', onVisibilityChange);

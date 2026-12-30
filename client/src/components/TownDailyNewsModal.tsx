@@ -1083,6 +1083,7 @@ export function TownDailyNewsModal({
       if (e.isComposing || e.keyCode === 229) return;
       if (e.defaultPrevented || e.repeat) return;
       if (e.key !== 'Escape') return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (!isElementTopmostDialog(modalRef.current)) return;
       if (typeof document !== 'undefined' && document.fullscreenElement) return;
       if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {

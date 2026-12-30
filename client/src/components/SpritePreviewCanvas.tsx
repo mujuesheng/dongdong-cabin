@@ -61,9 +61,24 @@ export function CharacterPreviewCanvas({ config }: { config: CharacterConfig }) 
   }, [config.mode, config.species, config.outfitStyle]);
 
   useEffect(() => {
+    const el = ref.current;
+    if (el && (el.width === 0 || el.height === 0)) {
+      el.width = 256;
+      el.height = 288;
+    }
+    return () => {
+      if (el) {
+        el.width = 0;
+        el.height = 0;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
     let raf = 0;
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
     let stopped = false;
+    let inViewport = true;
 
     const drawFrame = (t: number): boolean => {
       const el = ref.current;
@@ -268,7 +283,7 @@ export function CharacterPreviewCanvas({ config }: { config: CharacterConfig }) 
 
     const render = (t: number) => {
       raf = 0;
-      if (stopped || (typeof document !== 'undefined' && document.hidden)) return;
+      if (stopped || !inViewport || (typeof document !== 'undefined' && document.hidden)) return;
       drawFrame(t);
       if (!isPixelcoreReducedMotion()) {
         raf = requestAnimationFrame(render);
@@ -277,13 +292,13 @@ export function CharacterPreviewCanvas({ config }: { config: CharacterConfig }) 
 
     const startOrDrawStatic = () => {
       stopLoop();
-      if (stopped || (typeof document !== 'undefined' && document.hidden)) return;
+      if (stopped || !inViewport || (typeof document !== 'undefined' && document.hidden)) return;
       if (isPixelcoreReducedMotion()) {
         if (!drawFrame(0)) {
           let attempt = 0;
           const retryStatic = () => {
             retryTimer = null;
-            if (stopped || (typeof document !== 'undefined' && document.hidden)) return;
+            if (stopped || !inViewport || (typeof document !== 'undefined' && document.hidden)) return;
             if (!isPixelcoreReducedMotion()) {
               raf = requestAnimationFrame(render);
               return;
@@ -310,6 +325,26 @@ export function CharacterPreviewCanvas({ config }: { config: CharacterConfig }) 
       }
     };
 
+    let io: IntersectionObserver | null = null;
+    const canvasEl = ref.current;
+    if (canvasEl && typeof IntersectionObserver !== 'undefined') {
+      io = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[0];
+          const nextVisible = Boolean(entry?.isIntersecting);
+          if (nextVisible === inViewport) return;
+          inViewport = nextVisible;
+          if (!inViewport) {
+            stopLoop();
+          } else {
+            startOrDrawStatic();
+          }
+        },
+        { threshold: 0 }
+      );
+      io.observe(canvasEl);
+    }
+
     startOrDrawStatic();
     document.addEventListener('visibilitychange', onVisibilityChange);
 
@@ -329,6 +364,7 @@ export function CharacterPreviewCanvas({ config }: { config: CharacterConfig }) 
     return () => {
       stopped = true;
       stopLoop();
+      io?.disconnect();
       document.removeEventListener('visibilitychange', onVisibilityChange);
       if (mql) {
         if (typeof mql.removeEventListener === 'function') {
@@ -379,9 +415,24 @@ export function PetPreviewCanvas({ config }: { config: PetConfig }) {
   }, [config.species]);
 
   useEffect(() => {
+    const el = ref.current;
+    if (el && (el.width === 0 || el.height === 0)) {
+      el.width = 256;
+      el.height = 256;
+    }
+    return () => {
+      if (el) {
+        el.width = 0;
+        el.height = 0;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
     let raf = 0;
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
     let stopped = false;
+    let inViewport = true;
 
     const drawFrame = (t: number): boolean => {
       const el = ref.current;
@@ -443,7 +494,7 @@ export function PetPreviewCanvas({ config }: { config: PetConfig }) {
 
     const render = (t: number) => {
       raf = 0;
-      if (stopped || (typeof document !== 'undefined' && document.hidden)) return;
+      if (stopped || !inViewport || (typeof document !== 'undefined' && document.hidden)) return;
       drawFrame(t);
       if (!isPixelcoreReducedMotion()) {
         raf = requestAnimationFrame(render);
@@ -452,13 +503,13 @@ export function PetPreviewCanvas({ config }: { config: PetConfig }) {
 
     const startOrDrawStatic = () => {
       stopLoop();
-      if (stopped || (typeof document !== 'undefined' && document.hidden)) return;
+      if (stopped || !inViewport || (typeof document !== 'undefined' && document.hidden)) return;
       if (isPixelcoreReducedMotion()) {
         if (!drawFrame(0)) {
           let attempt = 0;
           const retryStatic = () => {
             retryTimer = null;
-            if (stopped || (typeof document !== 'undefined' && document.hidden)) return;
+            if (stopped || !inViewport || (typeof document !== 'undefined' && document.hidden)) return;
             if (!isPixelcoreReducedMotion()) {
               raf = requestAnimationFrame(render);
               return;
@@ -485,6 +536,26 @@ export function PetPreviewCanvas({ config }: { config: PetConfig }) {
       }
     };
 
+    let io: IntersectionObserver | null = null;
+    const canvasEl = ref.current;
+    if (canvasEl && typeof IntersectionObserver !== 'undefined') {
+      io = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[0];
+          const nextVisible = Boolean(entry?.isIntersecting);
+          if (nextVisible === inViewport) return;
+          inViewport = nextVisible;
+          if (!inViewport) {
+            stopLoop();
+          } else {
+            startOrDrawStatic();
+          }
+        },
+        { threshold: 0 }
+      );
+      io.observe(canvasEl);
+    }
+
     startOrDrawStatic();
     document.addEventListener('visibilitychange', onVisibilityChange);
 
@@ -504,6 +575,7 @@ export function PetPreviewCanvas({ config }: { config: PetConfig }) {
     return () => {
       stopped = true;
       stopLoop();
+      io?.disconnect();
       document.removeEventListener('visibilitychange', onVisibilityChange);
       if (mql) {
         if (typeof mql.removeEventListener === 'function') {

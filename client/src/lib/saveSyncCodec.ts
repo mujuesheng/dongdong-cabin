@@ -511,6 +511,17 @@ export async function previewCompactSyncCode(rawInput: string): Promise<SyncCode
   };
 }
 
+function invalidateAllSyncedCaches(): void {
+  invalidateCustomMuralCache();
+  invalidateGameSettingsCache();
+  invalidateAnomalyTrainSaveCache();
+  invalidateMainStoryCache();
+  invalidateWorldLoreCache();
+  invalidateIndoorPropsStoryCache();
+  invalidateLivingWorldSnapshotCache();
+  reloadAllAudioPersistence();
+}
+
 /**
  * Safely writes validated `dongdong_*` and `furry_town_*` entries into `localStorage`.
  * Snapshots existing managed keys in memory first and rolls back atomically on failure
@@ -520,6 +531,14 @@ export function applyCompactSyncData(
   data: Record<string, string>,
   options?: ApplyCompactSyncOptions
 ): number {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    lastApplyCompactSyncStatus = {
+      restoredCount: 0,
+      slotPersisted: false,
+      warning: '无效的跨设备同步存档数据，未能恢复。',
+    };
+    return 0;
+  }
   let storage: Storage | null = null;
   if (typeof window !== 'undefined') {
     try {
@@ -602,14 +621,7 @@ export function applyCompactSyncData(
       storage.setItem(key, value);
       writtenKeys.push(key);
     }
-    invalidateCustomMuralCache();
-    invalidateGameSettingsCache();
-    invalidateAnomalyTrainSaveCache();
-    invalidateMainStoryCache();
-    invalidateWorldLoreCache();
-    invalidateIndoorPropsStoryCache();
-    invalidateLivingWorldSnapshotCache();
-    reloadAllAudioPersistence();
+    invalidateAllSyncedCaches();
     let slotPersisted = true;
     let slotWarning: string | null = null;
     if (hasMeaningfulGameplayData) {
@@ -652,6 +664,11 @@ export function applyCompactSyncData(
       } catch {
         // Best-effort rollback
       }
+    }
+    try {
+      invalidateAllSyncedCaches();
+    } catch {
+      // Best-effort cache invalidation after rollback
     }
     lastApplyCompactSyncStatus = {
       restoredCount: 0,

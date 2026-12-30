@@ -600,7 +600,8 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
       completedRef.current = true;
       setPuzzleOpen(false);
       setAutoPlay(false);
-      finishedAtRef.current = Date.now();
+      finishedAtRef.current =
+        typeof performance !== 'undefined' ? performance.now() : Date.now();
       const result = completeStoryNode(node.id, choiceOverride ?? chosenId);
       setCompletionResult(result);
       if (node.id === 'q06_6') {
@@ -885,7 +886,9 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
         }
         ev.preventDefault();
         ev.stopPropagation();
-        if (ev.repeat || Date.now() - finishedAtRef.current < 400) {
+        const nowMs =
+          typeof performance !== 'undefined' ? performance.now() : Date.now();
+        if (ev.repeat || nowMs - finishedAtRef.current < 400) {
           return;
         }
         soundEngine.playClick();

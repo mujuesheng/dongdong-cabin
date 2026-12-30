@@ -1292,6 +1292,8 @@ export function FurrySpaceInvadersModal({
 
   const pausedFrameDrawnRef = useRef<boolean>(false);
   const wakeLoopRef = useRef<(() => void) | null>(null);
+  const stopLoopRef = useRef<(() => void) | null>(null);
+  const occludedRef = useRef<boolean>(false);
 
   const syncHudNow = useCallback(() => {
     const s = stateRef.current;
@@ -1529,10 +1531,20 @@ export function FurrySpaceInvadersModal({
   useVisibilityPause(pauseIfPlaying, open, { includeBlur: true });
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      occludedRef.current = false;
+      return;
+    }
     const checkOcclusion = () => {
-      if (modalRef.current && !isElementTopmostDialog(modalRef.current)) {
+      const occluded = Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
+      const wasOccluded = occludedRef.current;
+      occludedRef.current = occluded;
+      if (occluded) {
         pauseIfPlaying();
+        stopLoopRef.current?.();
+      } else if (wasOccluded) {
+        pausedFrameDrawnRef.current = false;
+        wakeLoopRef.current?.();
       }
     };
     checkOcclusion();
@@ -2869,6 +2881,7 @@ export function FurrySpaceInvadersModal({
 
       ctx.imageSmoothingEnabled = false;
       ctx.save();
+      try {
 
       // Light arcade screen shake
       if (s.shakeTime > 0 && s.shakeMag > 0) {
@@ -2948,15 +2961,18 @@ export function FurrySpaceInvadersModal({
       // 10. Floating Score / Power-Up Labels
       for (const fl of s.floaters) {
         ctx.save();
-        ctx.globalAlpha = clamp(fl.life / fl.maxLife, 0, 1);
-        ctx.font = `bold ${Math.round(12 * fl.scale)}px monospace`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillStyle = '#090d1e';
-        ctx.fillText(fl.text, Math.round(fl.x) + 1, Math.round(fl.y) + 1);
-        ctx.fillStyle = fl.color;
-        ctx.fillText(fl.text, Math.round(fl.x), Math.round(fl.y));
-        ctx.restore();
+        try {
+          ctx.globalAlpha = clamp(fl.life / fl.maxLife, 0, 1);
+          ctx.font = `bold ${Math.round(12 * fl.scale)}px monospace`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = '#090d1e';
+          ctx.fillText(fl.text, Math.round(fl.x) + 1, Math.round(fl.y) + 1);
+          ctx.fillStyle = fl.color;
+          ctx.fillText(fl.text, Math.round(fl.x), Math.round(fl.y));
+        } finally {
+          ctx.restore();
+        }
       }
 
       // 11. Top Boss HP Bar (Wave 5 & Endless Boss Waves)
@@ -3000,38 +3016,49 @@ export function FurrySpaceInvadersModal({
       if (s.phase === 'playing' && s.waveBannerTimer > 0) {
         const alpha = clamp(s.waveBannerTimer * 1.4, 0, 1);
         ctx.save();
-        ctx.globalAlpha = alpha;
-        pxRect(ctx, 74, CANVAS_H * 0.41, CANVAS_W - 148, 56, 'rgba(9, 13, 30, 0.88)');
-        pxRect(ctx, 74, CANVAS_H * 0.41, CANVAS_W - 148, 2, waveMeta.accent);
-        pxRect(ctx, 74, CANVAS_H * 0.41 + 54, CANVAS_W - 148, 2, waveMeta.accent);
-        ctx.font = 'bold 16px monospace';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillStyle = '#ffffff';
-        ctx.fillText(s.waveBannerTitle, CANVAS_W / 2, CANVAS_H * 0.41 + 21);
-        ctx.font = 'bold 11px monospace';
-        ctx.fillStyle = '#fde68a';
-        ctx.fillText(s.waveBannerSub, CANVAS_W / 2, CANVAS_H * 0.41 + 41);
-        ctx.restore();
+        try {
+          ctx.globalAlpha = alpha;
+          pxRect(ctx, 74, CANVAS_H * 0.41, CANVAS_W - 148, 56, 'rgba(9, 13, 30, 0.88)');
+          pxRect(ctx, 74, CANVAS_H * 0.41, CANVAS_W - 148, 2, waveMeta.accent);
+          pxRect(ctx, 74, CANVAS_H * 0.41 + 54, CANVAS_W - 148, 2, waveMeta.accent);
+          ctx.font = 'bold 16px monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(s.waveBannerTitle, CANVAS_W / 2, CANVAS_H * 0.41 + 21);
+          ctx.font = 'bold 11px monospace';
+          ctx.fillStyle = '#fde68a';
+          ctx.fillText(s.waveBannerSub, CANVAS_W / 2, CANVAS_H * 0.41 + 41);
+        } finally {
+          ctx.restore();
+        }
       }
 
       // 13. Brief Impact / Smart Bomb Screen Flash
       if (s.flashAlpha > 0.01) {
         ctx.save();
-        ctx.globalAlpha = s.flashAlpha;
-        ctx.fillStyle = s.flashColor;
-        ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-        ctx.restore();
+        try {
+          ctx.globalAlpha = s.flashAlpha;
+          ctx.fillStyle = s.flashColor;
+          ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+        } finally {
+          ctx.restore();
+        }
       }
 
-      ctx.restore();
+      } finally {
+        ctx.restore();
+      }
     };
 
     pausedFrameDrawnRef.current = false;
 
+    const isOccluded = () =>
+      Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
+
     const tick = (nowMs: number) => {
       rafId = 0;
-      if (disposed || (typeof document !== 'undefined' && document.hidden)) {
+      if (disposed || (typeof document !== 'undefined' && document.hidden) || occludedRef.current) {
         return;
       }
       const s = stateRef.current;
@@ -3064,7 +3091,12 @@ export function FurrySpaceInvadersModal({
         inTick = false;
       }
 
-      if (!disposed && !(typeof document !== 'undefined' && document.hidden) && rafId === 0) {
+      if (
+        !disposed &&
+        !(typeof document !== 'undefined' && document.hidden) &&
+        !occludedRef.current &&
+        rafId === 0
+      ) {
         rafId = window.requestAnimationFrame(tick);
       }
     };
@@ -3072,11 +3104,13 @@ export function FurrySpaceInvadersModal({
     const startRaf = () => {
       if (disposed || inTick || rafId !== 0) return;
       if (typeof document !== 'undefined' && document.hidden) return;
+      if (occludedRef.current) return;
       lastTime = performance.now();
       rafId = window.requestAnimationFrame(tick);
     };
 
     wakeLoopRef.current = startRaf;
+    stopLoopRef.current = stopRaf;
 
     const onVisibilityChange = () => {
       if (typeof document !== 'undefined' && document.hidden) {
@@ -3101,6 +3135,7 @@ export function FurrySpaceInvadersModal({
     return () => {
       disposed = true;
       wakeLoopRef.current = null;
+      stopLoopRef.current = null;
       stopRaf();
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', onVisibilityChange);

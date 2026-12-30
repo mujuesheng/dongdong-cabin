@@ -710,9 +710,20 @@ export function interactFarmPlot(idx: number): FarmPlotInteractResult {
       ...current,
       plots: nextPlots,
     });
-    if (saveRes.ok) {
-      recordDailyLoopPillar('flower');
+    if (!saveRes.ok) {
+      return {
+        action: 'invalid',
+        plotIndex: idx,
+        state: current,
+        plot,
+        crop,
+        coinsEarned: 0,
+        seedCostSpent: 0,
+        netCoins: 0,
+        coinsTotal: getTownHoneyCoins(),
+      };
     }
+    recordDailyLoopPillar('flower');
     const nextState = saveRes.state;
 
     return {
@@ -1307,11 +1318,15 @@ export function tickFarmGrowthOnly(
     return { state: current, ticked: false };
   }
 
-  const nextState = saveFarmSave({
+  const saveRes = trySaveFarmSave({
     ...current,
     plots: nextPlots,
     lastSprinklerTickAt: safeNow,
   });
+  if (!saveRes.ok) {
+    return { state: current, ticked: false };
+  }
+  const nextState = saveRes.state;
 
   const idx = firstAdvancedIdx ?? 0;
   return {

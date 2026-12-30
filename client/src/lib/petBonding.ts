@@ -442,7 +442,7 @@ export function loadPetBondState(): PetBondState {
       return createDefaultPetBondState();
     }
     const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object') {
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       return createDefaultPetBondState();
     }
     const obj = parsed as Record<string, unknown>;
@@ -515,11 +515,23 @@ export function trySavePetBondState(
       (sanitized.feedsCount + sanitized.brushesCount + sanitized.playsCount > 0 ||
         sanitized.xp > 0)
     ) {
-      markExplorationDone('pet');
+      try {
+        markExplorationDone('pet');
+      } catch {
+        // Ignore post-write exploration tracking errors
+      }
     }
     if (emitEvent && typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('dongdong:pet-bond-changed'));
-      window.dispatchEvent(new CustomEvent('dongdong:achievement-check'));
+      try {
+        window.dispatchEvent(new CustomEvent('dongdong:pet-bond-changed'));
+      } catch {
+        // Ignore post-write event dispatch errors
+      }
+      try {
+        window.dispatchEvent(new CustomEvent('dongdong:achievement-check'));
+      } catch {
+        // Ignore post-write event dispatch errors
+      }
     }
     return { ok: true, state: sanitized };
   } catch {
@@ -705,11 +717,23 @@ export function performPetCareAction(
     saveRes.state.feedsCount + saveRes.state.brushesCount + saveRes.state.playsCount > 0 ||
     saveRes.state.xp > 0
   ) {
-    markExplorationDone('pet');
+    try {
+      markExplorationDone('pet');
+    } catch {
+      // Ignore post-write exploration tracking errors
+    }
   }
   if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('dongdong:pet-bond-changed'));
-    window.dispatchEvent(new CustomEvent('dongdong:achievement-check'));
+    try {
+      window.dispatchEvent(new CustomEvent('dongdong:pet-bond-changed'));
+    } catch {
+      // Ignore post-write event dispatch errors
+    }
+    try {
+      window.dispatchEvent(new CustomEvent('dongdong:achievement-check'));
+    } catch {
+      // Ignore post-write event dispatch errors
+    }
   }
 
   const baseReaction = pickRandom(action.reactions);
@@ -1241,11 +1265,23 @@ export function performPetTrick(
     bondSave.state.feedsCount + bondSave.state.brushesCount + bondSave.state.playsCount > 0 ||
     bondSave.state.xp > 0
   ) {
-    markExplorationDone('pet');
+    try {
+      markExplorationDone('pet');
+    } catch {
+      // Ignore post-write exploration tracking errors
+    }
   }
   if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('dongdong:pet-bond-changed'));
-    window.dispatchEvent(new CustomEvent('dongdong:achievement-check'));
+    try {
+      window.dispatchEvent(new CustomEvent('dongdong:pet-bond-changed'));
+    } catch {
+      // Ignore post-write event dispatch errors
+    }
+    try {
+      window.dispatchEvent(new CustomEvent('dongdong:achievement-check'));
+    } catch {
+      // Ignore post-write event dispatch errors
+    }
   }
 
   return {

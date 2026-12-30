@@ -554,8 +554,9 @@ export class WebGL2PixelEngine {
       preserveDrawingBuffer: false,
       powerPreference: 'high-performance',
     });
-    if (!gl) {
+    if (!gl || gl.isContextLost()) {
       this.gl = null;
+      this.contextLost = Boolean(gl);
       return;
     }
 
@@ -632,19 +633,21 @@ export class WebGL2PixelEngine {
       this.srcH = 0;
     } catch (err) {
       console.warn('[WebGL2PixelEngine] init failed, falling back to 2D:', err);
-      try {
-        if (this.sceneTex) gl.deleteTexture(this.sceneTex);
-        if (this.vao) gl.deleteVertexArray(this.vao);
-        if (this.extractProg) gl.deleteProgram(this.extractProg);
-        if (this.blurProg) gl.deleteProgram(this.blurProg);
-        if (this.compositeProg) gl.deleteProgram(this.compositeProg);
-      } catch {
-        // Ignore cleanup errors on lost or invalid context
-      }
-      try {
-        gl.getExtension('WEBGL_lose_context')?.loseContext();
-      } catch {
-        // Ignore unsupported extension
+      if (!gl.isContextLost()) {
+        try {
+          if (this.sceneTex) gl.deleteTexture(this.sceneTex);
+          if (this.vao) gl.deleteVertexArray(this.vao);
+          if (this.extractProg) gl.deleteProgram(this.extractProg);
+          if (this.blurProg) gl.deleteProgram(this.blurProg);
+          if (this.compositeProg) gl.deleteProgram(this.compositeProg);
+        } catch {
+          // Ignore cleanup errors on lost or invalid context
+        }
+        try {
+          gl.getExtension('WEBGL_lose_context')?.loseContext();
+        } catch {
+          // Ignore unsupported extension
+        }
       }
       this.sceneTex = null;
       this.vao = null;
@@ -924,37 +927,35 @@ export class WebGL2PixelEngine {
     this.canvas.removeEventListener('webglcontextrestored', this.handleContextRestored);
     const gl = this.gl;
     if (!gl) return;
-    this.destroyBloomTargets(gl);
-    const contextAlive = !gl.isContextLost();
-    if (this.sceneTex) {
-      if (contextAlive) gl.deleteTexture(this.sceneTex);
-      this.sceneTex = null;
-    }
-    if (this.vao) {
-      if (contextAlive) gl.deleteVertexArray(this.vao);
-      this.vao = null;
-    }
-    if (this.extractProg) {
-      if (contextAlive) gl.deleteProgram(this.extractProg);
-      this.extractProg = null;
-    }
-    if (this.blurProg) {
-      if (contextAlive) gl.deleteProgram(this.blurProg);
-      this.blurProg = null;
-    }
-    if (this.compositeProg) {
-      if (contextAlive) gl.deleteProgram(this.compositeProg);
-      this.compositeProg = null;
-    }
-    // Eagerly release GPU WebGL2 context slot so rapid scene switching never hits browser/WebView context limits
-    if (contextAlive) {
+    try {
+      this.destroyBloomTargets(gl);
+      const contextAlive = !gl.isContextLost();
       try {
-        gl.getExtension('WEBGL_lose_context')?.loseContext();
+        if (this.sceneTex && contextAlive) gl.deleteTexture(this.sceneTex);
+        if (this.vao && contextAlive) gl.deleteVertexArray(this.vao);
+        if (this.extractProg && contextAlive) gl.deleteProgram(this.extractProg);
+        if (this.blurProg && contextAlive) gl.deleteProgram(this.blurProg);
+        if (this.compositeProg && contextAlive) gl.deleteProgram(this.compositeProg);
       } catch {
-        // Ignore unsupported extension
+        // Ignore cleanup errors on lost or invalid context
+      } finally {
+        this.sceneTex = null;
+        this.vao = null;
+        this.extractProg = null;
+        this.blurProg = null;
+        this.compositeProg = null;
       }
+      // Eagerly release GPU WebGL2 context slot so rapid scene switching never hits browser/WebView context limits
+      if (contextAlive && !gl.isContextLost()) {
+        try {
+          gl.getExtension('WEBGL_lose_context')?.loseContext();
+        } catch {
+          // Ignore unsupported extension
+        }
+      }
+    } finally {
+      this.gl = null;
     }
-    this.gl = null;
   }
 }
 

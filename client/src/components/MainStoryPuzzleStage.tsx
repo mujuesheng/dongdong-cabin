@@ -18,7 +18,10 @@ import type {
   RhythmChimePuzzleSpec,
   StoryPuzzleSpec,
 } from '../lib/storyArcs/types';
-import { isElementTopmostDialog } from '../lib/externalDialogTracker';
+import {
+  isElementTopmostDialog,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 import { soundEngine } from '../lib/sound';
 import { PixelPortrait } from './PixelPortrait';
 import { PixelUiIcon } from './PixelUiIcons';
@@ -197,9 +200,22 @@ const OscilloscopePuzzle: React.FC<{
       ctx.stroke();
     };
 
+    const getOwnerDialog = (): HTMLElement | null =>
+      canvas.closest<HTMLElement>(
+        '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal',
+      );
+
+    let occluded = false;
+    const isOccluded = (): boolean => {
+      const ownerDialog = getOwnerDialog();
+      return ownerDialog ? !isElementTopmostDialog(ownerDialog) : false;
+    };
+
+    const isPaused = () => disposed || document.hidden || occluded;
+
     const render = (now: number) => {
       rafId = 0;
-      if (disposed || document.hidden) return;
+      if (isPaused()) return;
       if (reducedMotion) {
         drawFrame(0);
         return;
@@ -208,39 +224,51 @@ const OscilloscopePuzzle: React.FC<{
       lastTime = now;
       elapsedMs += dtMs;
       drawFrame(elapsedMs * 0.003);
-      if (!disposed && !document.hidden) {
+      if (!isPaused()) {
         rafId = requestAnimationFrame(render);
       }
     };
 
-    const syncMotion = (nextReduced: boolean) => {
-      reducedMotion = nextReduced;
-      if (rafId) {
-        cancelAnimationFrame(rafId);
-        rafId = 0;
-      }
+    const syncLoopState = () => {
+      if (disposed) return;
       if (reducedMotion) {
-        drawFrame(0);
-      } else if (!disposed && !document.hidden) {
-        lastTime = performance.now();
-        rafId = requestAnimationFrame(render);
-      }
-    };
-
-    const onVisibilityChange = () => {
-      if (document.hidden) {
         if (rafId) {
           cancelAnimationFrame(rafId);
           rafId = 0;
         }
-      } else if (!disposed && !reducedMotion && !rafId) {
+        drawFrame(0);
+        return;
+      }
+      if (document.hidden || occluded) {
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else if (!rafId) {
         lastTime = performance.now();
         rafId = requestAnimationFrame(render);
       }
     };
 
+    const syncOcclusion = () => {
+      if (disposed) return;
+      occluded = isOccluded();
+      syncLoopState();
+    };
+
+    const syncMotion = (nextReduced: boolean) => {
+      reducedMotion = nextReduced;
+      syncLoopState();
+    };
+
+    const onVisibilityChange = () => {
+      syncLoopState();
+    };
+
     document.addEventListener('visibilitychange', onVisibilityChange);
-    syncMotion(reducedMotion);
+    const unsubDialogs = subscribeVisibleDialogs(syncOcclusion);
+    syncOcclusion();
+    const initSyncRafId = requestAnimationFrame(syncOcclusion);
     const onMotionChange = (ev: MediaQueryListEvent) => syncMotion(ev.matches);
     if (mq) {
       if (typeof mq.addEventListener === 'function') {
@@ -253,6 +281,8 @@ const OscilloscopePuzzle: React.FC<{
     return () => {
       disposed = true;
       document.removeEventListener('visibilitychange', onVisibilityChange);
+      unsubDialogs();
+      cancelAnimationFrame(initSyncRafId);
       if (rafId) cancelAnimationFrame(rafId);
       if (mq) {
         if (typeof mq.removeEventListener === 'function') {
@@ -1470,7 +1500,8 @@ export const MainStoryPuzzleStage: React.FC<MainStoryPuzzleStageProps> = ({
       solvedAtRef.current = 0;
       return;
     }
-    solvedAtRef.current = Date.now();
+    solvedAtRef.current =
+      typeof performance !== 'undefined' ? performance.now() : Date.now();
     continueButtonRef.current?.focus({ preventScroll: true });
     const rafId = window.requestAnimationFrame(() => {
       continueButtonRef.current?.focus({ preventScroll: true });
@@ -1502,6 +1533,7 @@ export const MainStoryPuzzleStage: React.FC<MainStoryPuzzleStageProps> = ({
         return;
       }
       if (ev.key === 'Escape') {
+        if (ev.altKey || ev.ctrlKey || ev.metaKey) return;
         if (ev.repeat) return;
         if (document.fullscreenElement) {
           return;
@@ -1536,7 +1568,9 @@ export const MainStoryPuzzleStage: React.FC<MainStoryPuzzleStageProps> = ({
       ) {
         ev.preventDefault();
         ev.stopPropagation();
-        if (ev.repeat || Date.now() - solvedAtRef.current < 250) {
+        const nowMs =
+          typeof performance !== 'undefined' ? performance.now() : Date.now();
+        if (ev.repeat || nowMs - solvedAtRef.current < 250) {
           return;
         }
         soundEngine.playPageTurn();

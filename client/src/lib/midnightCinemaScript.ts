@@ -471,7 +471,11 @@ export function trySaveMidnightCinemaSave(next: MidnightCinemaSave): {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(sanitized));
     if (typeof window !== 'undefined') {
-      window.dispatchEvent(new Event('dongdong:midnight-cinema-changed'));
+      try {
+        window.dispatchEvent(new Event('dongdong:midnight-cinema-changed'));
+      } catch {
+        // Ignore post-write event dispatch errors
+      }
     }
     return { save: sanitized, persisted: true };
   } catch {

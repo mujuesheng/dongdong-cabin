@@ -144,17 +144,21 @@ function loadAuroraExploreState(): AuroraExploreState {
   try {
     const raw = window.localStorage.getItem(AURORA_EXPLORE_KEY);
     if (!raw) return { visited: [], rewarded: false };
-    const parsed = JSON.parse(raw) as Partial<AuroraExploreState>;
-    const visited = Array.isArray(parsed.visited)
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { visited: [], rewarded: false };
+    }
+    const rec = parsed as Partial<AuroraExploreState>;
+    const visited = Array.isArray(rec.visited)
       ? Array.from(
           new Set(
-            parsed.visited.filter(
+            rec.visited.filter(
               (id): id is string => typeof id === 'string' && AURORA_EXPLORE_ID_SET.has(id)
             )
           )
         )
       : [];
-    return { visited, rewarded: Boolean(parsed.rewarded) };
+    return { visited, rewarded: rec.rewarded === true };
   } catch {
     return { visited: [], rewarded: false };
   }
@@ -1601,6 +1605,7 @@ export function PixelAuroraTown({
       );
 
     const onEscapeCapture = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.isComposing || e.keyCode === 229) return;
       if (e.key !== 'Escape' || e.defaultPrevented) return;
       if (typeof document !== 'undefined' && document.fullscreenElement) return;
@@ -2752,6 +2757,7 @@ export function PixelAuroraTown({
             data-webgl2-scene="vivid_outdoor"
             width={AURORA_W * 2}
             height={AURORA_H * 2}
+            onContextMenu={(e) => e.preventDefault()}
             className="pixel-art block h-full w-full"
             style={{ imageRendering: 'pixelated' }}
           />
@@ -2762,6 +2768,7 @@ export function PixelAuroraTown({
             viewBox="0 0 640 360"
             preserveAspectRatio="none"
             className={`game-no-select absolute inset-0 h-full w-full ${hoveredId === 'cameo_aurora_xiaoyu' ? 'cursor-pointer' : ''}`}
+            onContextMenu={(e) => e.preventDefault()}
             onMouseEnter={(e) => {
               refreshStageSvgRect(e.currentTarget);
             }}

@@ -106,6 +106,41 @@ function ensureCacheInvalidationListeners(): void {
 
 ensureCacheInvalidationListeners();
 
+function sanitizeGameSettings(raw: unknown): GameSettings {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { ...DEFAULT_GAME_SETTINGS };
+  }
+  const obj = raw as Record<string, unknown>;
+  const hasOwn = (key: keyof GameSettings): boolean =>
+    Object.prototype.hasOwnProperty.call(obj, key);
+  const rawSpeed = hasOwn('typewriterSpeed') ? obj.typewriterSpeed : undefined;
+  const speed: TypewriterSpeedMode =
+    rawSpeed === 'fast' || rawSpeed === 'instant' ? rawSpeed : 'normal';
+  const rawPromptMode = hasOwn('inputPromptMode') ? obj.inputPromptMode : undefined;
+  const inputPromptMode: InputPromptMode =
+    rawPromptMode === 'keyboard' ||
+    rawPromptMode === 'xbox' ||
+    rawPromptMode === 'playstation' ||
+    rawPromptMode === 'switch' ||
+    rawPromptMode === 'auto'
+      ? rawPromptMode
+      : 'auto';
+  const rawWeather = hasOwn('weatherParticlesEnabled')
+    ? obj.weatherParticlesEnabled
+    : undefined;
+  const rawShake = hasOwn('screenShakeEnabled') ? obj.screenShakeEnabled : undefined;
+  const rawFps = hasOwn('showFpsCounter') ? obj.showFpsCounter : undefined;
+  const rawAutoSky = hasOwn('autoRealTimeSky') ? obj.autoRealTimeSky : undefined;
+  return {
+    weatherParticlesEnabled: typeof rawWeather === 'boolean' ? rawWeather : true,
+    screenShakeEnabled: typeof rawShake === 'boolean' ? rawShake : true,
+    showFpsCounter: typeof rawFps === 'boolean' ? rawFps : false,
+    typewriterSpeed: speed,
+    inputPromptMode,
+    autoRealTimeSky: typeof rawAutoSky === 'boolean' ? rawAutoSky : false,
+  };
+}
+
 export function loadGameSettings(): GameSettings {
   ensureCacheInvalidationListeners();
   if (memoryOverrideActive && cachedSettings) {
@@ -129,41 +164,8 @@ export function loadGameSettings(): GameSettings {
       return cachedSettings;
     }
     const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      cachedSettingsRaw = raw;
-      cachedSettings = { ...DEFAULT_GAME_SETTINGS };
-      return cachedSettings;
-    }
-    const obj = parsed as Record<string, unknown>;
-    const hasOwn = (key: keyof GameSettings): boolean =>
-      Object.prototype.hasOwnProperty.call(obj, key);
-    const rawSpeed = hasOwn('typewriterSpeed') ? obj.typewriterSpeed : undefined;
-    const speed: TypewriterSpeedMode =
-      rawSpeed === 'fast' || rawSpeed === 'instant' ? rawSpeed : 'normal';
-    const rawPromptMode = hasOwn('inputPromptMode') ? obj.inputPromptMode : undefined;
-    const inputPromptMode: InputPromptMode =
-      rawPromptMode === 'keyboard' ||
-      rawPromptMode === 'xbox' ||
-      rawPromptMode === 'playstation' ||
-      rawPromptMode === 'switch' ||
-      rawPromptMode === 'auto'
-        ? rawPromptMode
-        : 'auto';
-    const rawWeather = hasOwn('weatherParticlesEnabled')
-      ? obj.weatherParticlesEnabled
-      : undefined;
-    const rawShake = hasOwn('screenShakeEnabled') ? obj.screenShakeEnabled : undefined;
-    const rawFps = hasOwn('showFpsCounter') ? obj.showFpsCounter : undefined;
-    const rawAutoSky = hasOwn('autoRealTimeSky') ? obj.autoRealTimeSky : undefined;
     cachedSettingsRaw = raw;
-    cachedSettings = {
-      weatherParticlesEnabled: typeof rawWeather === 'boolean' ? rawWeather : true,
-      screenShakeEnabled: typeof rawShake === 'boolean' ? rawShake : true,
-      showFpsCounter: typeof rawFps === 'boolean' ? rawFps : false,
-      typewriterSpeed: speed,
-      inputPromptMode,
-      autoRealTimeSky: typeof rawAutoSky === 'boolean' ? rawAutoSky : false,
-    };
+    cachedSettings = sanitizeGameSettings(parsed);
     return cachedSettings;
   } catch {
     cachedSettingsRaw = undefined;
@@ -174,10 +176,12 @@ export function loadGameSettings(): GameSettings {
 
 export function updateGameSettings(patch: Partial<GameSettings>): GameSettings {
   ensureCacheInvalidationListeners();
-  const next: GameSettings = {
+  const safePatch =
+    patch && typeof patch === 'object' && !Array.isArray(patch) ? patch : {};
+  const next: GameSettings = sanitizeGameSettings({
     ...loadGameSettings(),
-    ...patch,
-  };
+    ...safePatch,
+  });
   const serialized = JSON.stringify(next);
   cachedSettingsRaw = serialized;
   cachedSettings = next;
@@ -193,7 +197,13 @@ export function updateGameSettings(patch: Partial<GameSettings>): GameSettings {
       // Preserve in-memory settings when localStorage quota is exceeded
       memoryOverrideActive = true;
     }
-    window.dispatchEvent(new CustomEvent<GameSettings>(GAME_SETTINGS_CHANGED_EVENT, { detail: next }));
+    try {
+      window.dispatchEvent(
+        new CustomEvent<GameSettings>(GAME_SETTINGS_CHANGED_EVENT, { detail: next }),
+      );
+    } catch {
+      // Ignore event dispatch errors in restricted environments
+    }
   }
   return next;
 }

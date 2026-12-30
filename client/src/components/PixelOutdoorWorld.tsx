@@ -3216,8 +3216,8 @@ export function PixelOutdoorWorld({
   // One-Click Auto-Farm Manager live ticker (runs seamlessly across outdoor zones & spawns plot FX in farm!)
   useEffect(() => {
     if (!farmState.autoManaged) return;
-    const id = window.setInterval(() => {
-      if (isTitleScreenActive()) {
+    const runTick = () => {
+      if (document.hidden || isTitleScreenActive()) {
         return;
       }
       const res = tickAutoFarm(Date.now());
@@ -3228,21 +3228,41 @@ export function PixelOutdoorWorld({
           pushFarmEvents(res.events);
         }
       }
-    }, 1000);
-    return () => window.clearInterval(id);
+    };
+    const id = window.setInterval(runTick, 1000);
+    const onVisibilityChange = () => {
+      if (!document.hidden && !isTitleScreenActive()) {
+        runTick();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
   }, [zone, farmState.autoManaged, farmState.hasSprinkler]);
 
   // Standalone natural growth / Auto-Sprinkler background tick when visiting the Pixel Farm without Auto-Manager!
   useEffect(() => {
     if (zone !== 'farm' || farmState.autoManaged) return;
-    const id = window.setInterval(() => {
-      if (isTitleScreenActive()) return;
+    const runTick = () => {
+      if (document.hidden || isTitleScreenActive()) return;
       const res = tickAutoSprinkler(Date.now());
       if (res.ticked) {
         setFarmState(res.state);
       }
-    }, 2000);
-    return () => window.clearInterval(id);
+    };
+    const id = window.setInterval(runTick, 2000);
+    const onVisibilityChange = () => {
+      if (!document.hidden && !isTitleScreenActive()) {
+        runTick();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
   }, [zone, farmState.hasSprinkler, farmState.autoManaged]);
 
   useEffect(() => {
@@ -3374,7 +3394,8 @@ export function PixelOutdoorWorld({
       collisionMap: getOutdoorZoneCollision(zone, stateRef.current.builtProjects),
     });
     npcsRef.current = clampZoneNpcsInBounds(createZoneNpcs(zone, skyMode, buildNpcOpts()), zone, skyMode);
-    const id = window.setInterval(() => {
+    const syncZoneNpcs = () => {
+      if (document.hidden || isTitleScreenActive()) return;
       const freshNpcs = clampZoneNpcsInBounds(createZoneNpcs(zone, skyMode, buildNpcOpts()), zone, skyMode);
       const prevById = new Map(npcsRef.current.map((npc) => [npc.id, npc]));
       npcsRef.current = clampZoneNpcsInBounds(
@@ -3403,8 +3424,18 @@ export function PixelOutdoorWorld({
         zone,
         skyMode
       );
-    }, 55000);
-    return () => window.clearInterval(id);
+    };
+    const id = window.setInterval(syncZoneNpcs, 55000);
+    const onVisibilityChange = () => {
+      if (!document.hidden && !isTitleScreenActive()) {
+        syncZoneNpcs();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
   }, [zone, skyMode, character.species]);
 
   useEffect(() => {
@@ -3625,12 +3656,12 @@ export function PixelOutdoorWorld({
     };
 
     const onEscapeCapture = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (
         e.key !== 'Escape' ||
         e.defaultPrevented ||
         e.isComposing ||
         e.keyCode === 229 ||
-        e.repeat ||
         Boolean(document.fullscreenElement)
       ) {
         return;
@@ -3644,6 +3675,21 @@ export function PixelOutdoorWorld({
         hasExternalDialog() ||
         getFreshVisibleDialogs().some((el) => el.hasAttribute('data-farm-seed-popover'))
       ) {
+        return;
+      }
+      if (e.repeat) {
+        if (
+          s.entranceConfirmOpen ||
+          s.stationBoardOpen ||
+          s.mobileMenuOpen ||
+          s.emotePickerOpen ||
+          s.hasDialogue ||
+          Boolean(activeActionRef.current)
+        ) {
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+        }
         return;
       }
       if (s.entranceConfirmOpen) {
@@ -4388,9 +4434,9 @@ export function PixelOutdoorWorld({
           return;
         }
         const shot = photo.begin(canvas);
+        try {
         const baseCtx = shot?.ctx ?? canvas.getContext('2d');
         if (!baseCtx || baseCtx.canvas.width <= 0 || baseCtx.canvas.height <= 0) {
-          shot?.finish();
           scheduleNext();
           return;
         }
@@ -5034,7 +5080,9 @@ export function PixelOutdoorWorld({
           season: s.season,
         });
         updateAndRenderFireworks(ctx, HIRES_W, HIRES_H, dtMs);
-        shot?.finish();
+        } finally {
+          shot?.finish();
+        }
       }
 
       scheduleNext();
@@ -6830,6 +6878,7 @@ export function PixelOutdoorWorld({
           data-webgl2-scene={zone === 'pond' || zone === 'hotspring' ? 'coastal_water' : 'vivid_outdoor'}
           width={HIRES_W}
           height={HIRES_H}
+          onContextMenu={(e) => e.preventDefault()}
           className="pixel-art block h-full w-full"
           style={{ imageRendering: 'pixelated' }}
         />
@@ -6840,6 +6889,7 @@ export function PixelOutdoorWorld({
           viewBox="0 0 640 360"
           preserveAspectRatio="none"
           className="absolute inset-0 h-full w-full"
+          onContextMenu={(e) => e.preventDefault()}
           onClickCapture={handleStageSvgClickCapture}
           onMouseEnter={(e) => {
             refreshStageSvgRect(e.currentTarget);

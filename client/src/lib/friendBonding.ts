@@ -662,7 +662,11 @@ export function saveFriendBondState(state: Record<string, FriendBondProgress>): 
   try {
     if (typeof window === 'undefined' || !window.localStorage) return false;
     window.localStorage.setItem(FRIEND_BOND_STORAGE_KEY, JSON.stringify(state));
-    window.dispatchEvent(new CustomEvent(FRIEND_BOND_CHANGED_EVENT, { detail: state }));
+    try {
+      window.dispatchEvent(new CustomEvent(FRIEND_BOND_CHANGED_EVENT, { detail: state }));
+    } catch {
+      // Ignore post-write event dispatch errors
+    }
     return true;
   } catch {
     return false;

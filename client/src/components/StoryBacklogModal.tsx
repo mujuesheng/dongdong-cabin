@@ -570,6 +570,10 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
       const inInput = isEditable(target) || isEditable(active);
 
       if (e.key === 'Escape') {
+        if (e.altKey || e.ctrlKey || e.metaKey) return;
+        if (typeof document !== 'undefined' && document.fullscreenElement) {
+          return;
+        }
         if (inInput) {
           e.preventDefault();
           e.stopPropagation();
@@ -581,9 +585,6 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
             editable?.blur();
           }
           soundEngine.playClick();
-          return;
-        }
-        if (typeof document !== 'undefined' && document.fullscreenElement) {
           return;
         }
         if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {

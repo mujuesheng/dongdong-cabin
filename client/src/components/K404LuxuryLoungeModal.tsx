@@ -3,7 +3,10 @@ import { createPortal } from 'react-dom';
 import { Sparkles, TrainFront, Volume2, VolumeX, X } from 'lucide-react';
 import type { CharacterConfig, PetConfig } from '../lib/character';
 import { EDITION } from '../lib/editionConfig';
-import { isElementTopmostDialog } from '../lib/externalDialogTracker';
+import {
+  isElementTopmostDialog,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 import { StudioAudioPlayer } from '../lib/studioAudioPlayer';
 import { STUDIO_WORLD_TRACKS } from '../lib/studioMusicCatalog';
 import { worldBgmEngine } from '../lib/worldBgm';
@@ -559,18 +562,22 @@ function renderK404LuxuryLounge(
   const railSway = Math.sin(t * 2.3) * 0.65;
 
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
+  try {
+    ctx.imageSmoothingEnabled = false;
 
-  // 1. Deep Obsidian-Amethyst Base Fill
-  fillR(ctx, 0, 0, LOUNGE_W, LOUNGE_H, '#120b22');
+    // 1. Deep Obsidian-Amethyst Base Fill
+    fillR(ctx, 0, 0, LOUNGE_W, LOUNGE_H, '#120b22');
 
-  // 2. Outside Panoramic Scenic Vista (clipped to window area)
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(56, 42, 528, 182);
-  ctx.clip();
-  drawPanoramicOutside(ctx, t, windowMode);
-  ctx.restore();
+    // 2. Outside Panoramic Scenic Vista (clipped to window area)
+    ctx.save();
+    try {
+      ctx.beginPath();
+      ctx.rect(56, 42, 528, 182);
+      ctx.clip();
+      drawPanoramicOutside(ctx, t, windowMode);
+    } finally {
+      ctx.restore();
+    }
 
   // 3. Vaulted Obsidian-Gold Dome Ceiling & Arched Window Frames
   // Top bulkhead vault
@@ -818,9 +825,12 @@ function renderK404LuxuryLounge(
     const ny = 186 - np * 74;
     const alpha = Math.sin(np * Math.PI);
     ctx.save();
-    ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
-    drawPixelNote(ctx, nx, ny, noteColors[n % noteColors.length], n % 2 === 0);
-    ctx.restore();
+    try {
+      ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+      drawPixelNote(ctx, nx, ny, noteColors[n % noteColors.length], n % 2 === 0);
+    } finally {
+      ctx.restore();
+    }
   }
 
   // 8. Plush Royal Crimson-Purple Velvet Lounge Booths with Gold Piping (x: 102..354, y: 204..294)
@@ -963,12 +973,15 @@ function renderK404LuxuryLounge(
   if (actor.clickRipple && timeMs < actor.clickRipple.until) {
     const p = 1 - (actor.clickRipple.until - timeMs) / 520;
     ctx.save();
-    ctx.strokeStyle = `rgba(254, 240, 138, ${(1 - p) * 0.85})`;
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.ellipse(actor.clickRipple.x, actor.clickRipple.y, 4 + p * 12, 2 + p * 5, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
+    try {
+      ctx.strokeStyle = `rgba(254, 240, 138, ${(1 - p) * 0.85})`;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.ellipse(actor.clickRipple.x, actor.clickRipple.y, 4 + p * 12, 2 + p * 5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    } finally {
+      ctx.restore();
+    }
   }
 
   // 10. Walkable Player Furry Character & Roaming Companion Pet Inside the VIP Starlight Lounge!
@@ -1031,8 +1044,9 @@ function renderK404LuxuryLounge(
       drawPixelStar(ctx, Math.round(sx), Math.round(sy), 2, col);
     }
   }
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 // ============================================================================
@@ -1335,12 +1349,8 @@ export function K404LuxuryLoungeModal({
     };
   }, []);
 
-  // Keep honey coin balance & slot-scoped state live while open
+  // Reset slot-scoped lounge state unconditionally on save-slot switch (even when closed)
   useEffect(() => {
-    if (!open) return;
-    const syncCoins = () => {
-      setCoins(getTownHoneyCoins());
-    };
     const handleSlotChanged = () => {
       setCoins(getTownHoneyCoins());
       setDailyRewardClaimed(hasClaimedDailyActivityToday('k404_lounge_drink'));
@@ -1352,13 +1362,23 @@ export function K404LuxuryLoungeModal({
         toastTimerRef.current = null;
       }
     };
+    window.addEventListener('furrytown:save-slot-changed', handleSlotChanged);
+    return () => {
+      window.removeEventListener('furrytown:save-slot-changed', handleSlotChanged);
+    };
+  }, []);
+
+  // Keep honey coin balance live while open
+  useEffect(() => {
+    if (!open) return;
+    const syncCoins = () => {
+      setCoins(getTownHoneyCoins());
+    };
     window.addEventListener('dongdong:coins-changed', syncCoins);
     window.addEventListener('storage', syncCoins);
-    window.addEventListener('furrytown:save-slot-changed', handleSlotChanged);
     return () => {
       window.removeEventListener('dongdong:coins-changed', syncCoins);
       window.removeEventListener('storage', syncCoins);
-      window.removeEventListener('furrytown:save-slot-changed', handleSlotChanged);
     };
   }, [open]);
 
@@ -1493,10 +1513,14 @@ export function K404LuxuryLoungeModal({
   // 60fps Koi-Density Walkable Lounge Simulation & Render Loop (2x native 1280x720)
   useEffect(() => {
     if (!open) return;
+    const isOccluded = () =>
+      Boolean(modalRef.current) && !isElementTopmostDialog(modalRef.current);
+
     let rafId = 0;
     let lastTs = performance.now();
     let nearAccum = 0;
-    let paused = document.hidden;
+    let pausedByOcclusion = isOccluded();
+    let paused = document.hidden || pausedByOcclusion;
 
     const tick = (now: number) => {
       rafId = 0;
@@ -1597,7 +1621,7 @@ export function K404LuxuryLoungeModal({
 
       // 4. Render 2x HiDPI frame
       const canvas = canvasRef.current;
-      if (canvas) {
+      if (canvas && canvas.width > 0 && canvas.height > 0) {
         const ctx = canvas.getContext('2d');
         if (ctx) {
           ctx.setTransform(2, 0, 0, 2, 0, 0);
@@ -1618,15 +1642,17 @@ export function K404LuxuryLoungeModal({
       }
     };
 
-    const onVisibilityChange = () => {
-      if (document.hidden) {
-        paused = true;
+    const syncPauseState = () => {
+      const nextPaused = document.hidden || pausedByOcclusion;
+      if (nextPaused === paused) return;
+      paused = nextPaused;
+      if (paused) {
+        keysRef.current.clear();
         if (rafId) {
           window.cancelAnimationFrame(rafId);
           rafId = 0;
         }
       } else {
-        paused = false;
         lastTs = performance.now();
         if (!rafId) {
           rafId = window.requestAnimationFrame(tick);
@@ -1634,13 +1660,24 @@ export function K404LuxuryLoungeModal({
       }
     };
 
+    const onVisibilityChange = () => {
+      syncPauseState();
+    };
+
+    const onVisibleDialogsChange = () => {
+      pausedByOcclusion = isOccluded();
+      syncPauseState();
+    };
+
     document.addEventListener('visibilitychange', onVisibilityChange);
+    const unsubDialogs = subscribeVisibleDialogs(onVisibleDialogsChange);
     if (!paused) {
       rafId = window.requestAnimationFrame(tick);
     }
     return () => {
       paused = true;
       document.removeEventListener('visibilitychange', onVisibilityChange);
+      unsubDialogs();
       if (rafId) {
         window.cancelAnimationFrame(rafId);
         rafId = 0;
@@ -1724,7 +1761,7 @@ export function K404LuxuryLoungeModal({
     >
       <div
         ref={modalRef}
-        className="px-modal game-no-select relative flex max-h-[96dvh] w-full max-w-4xl flex-col text-[var(--px-fg)]"
+        className="px-modal game-no-select relative flex max-h-[96dvh] w-full max-w-4xl flex-col text-[var(--px-fg)] [@media(max-height:480px)]:h-full [@media(max-height:480px)]:max-h-full"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Koi Stardust Particle Overlay */}
@@ -1923,10 +1960,20 @@ export function K404LuxuryLoungeModal({
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
-                    onPointerDown={() => holdMove('a', true)}
+                    onContextMenu={(e) => e.preventDefault()}
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      try {
+                        e.currentTarget.setPointerCapture(e.pointerId);
+                      } catch {
+                        // Ignore pointer capture errors
+                      }
+                      holdMove('a', true);
+                    }}
                     onPointerUp={() => holdMove('a', false)}
                     onPointerLeave={() => holdMove('a', false)}
                     onPointerCancel={() => holdMove('a', false)}
+                    onLostPointerCapture={() => holdMove('a', false)}
                     className="px-btn h-8 w-9 touch-none px-0 text-xs"
                     aria-label="向左走"
                   >
@@ -1934,10 +1981,20 @@ export function K404LuxuryLoungeModal({
                   </button>
                   <button
                     type="button"
-                    onPointerDown={() => holdMove('w', true)}
+                    onContextMenu={(e) => e.preventDefault()}
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      try {
+                        e.currentTarget.setPointerCapture(e.pointerId);
+                      } catch {
+                        // Ignore pointer capture errors
+                      }
+                      holdMove('w', true);
+                    }}
                     onPointerUp={() => holdMove('w', false)}
                     onPointerLeave={() => holdMove('w', false)}
                     onPointerCancel={() => holdMove('w', false)}
+                    onLostPointerCapture={() => holdMove('w', false)}
                     className="px-btn h-8 w-9 touch-none px-0 text-xs"
                     aria-label="向上走"
                   >
@@ -1945,10 +2002,20 @@ export function K404LuxuryLoungeModal({
                   </button>
                   <button
                     type="button"
-                    onPointerDown={() => holdMove('s', true)}
+                    onContextMenu={(e) => e.preventDefault()}
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      try {
+                        e.currentTarget.setPointerCapture(e.pointerId);
+                      } catch {
+                        // Ignore pointer capture errors
+                      }
+                      holdMove('s', true);
+                    }}
                     onPointerUp={() => holdMove('s', false)}
                     onPointerLeave={() => holdMove('s', false)}
                     onPointerCancel={() => holdMove('s', false)}
+                    onLostPointerCapture={() => holdMove('s', false)}
                     className="px-btn h-8 w-9 touch-none px-0 text-xs"
                     aria-label="向下走"
                   >
@@ -1956,10 +2023,20 @@ export function K404LuxuryLoungeModal({
                   </button>
                   <button
                     type="button"
-                    onPointerDown={() => holdMove('d', true)}
+                    onContextMenu={(e) => e.preventDefault()}
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      try {
+                        e.currentTarget.setPointerCapture(e.pointerId);
+                      } catch {
+                        // Ignore pointer capture errors
+                      }
+                      holdMove('d', true);
+                    }}
                     onPointerUp={() => holdMove('d', false)}
                     onPointerLeave={() => holdMove('d', false)}
                     onPointerCancel={() => holdMove('d', false)}
+                    onLostPointerCapture={() => holdMove('d', false)}
                     className="px-btn h-8 w-9 touch-none px-0 text-xs"
                     aria-label="向右走"
                   >

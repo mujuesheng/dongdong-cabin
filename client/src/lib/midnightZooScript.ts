@@ -239,7 +239,11 @@ export function trySaveMidnightZooSave(next: MidnightZooSave): {
   try {
     localStorage.setItem(MIDNIGHT_ZOO_SAVE_KEY, JSON.stringify(sanitized));
     if (typeof window !== 'undefined') {
-      window.dispatchEvent(new Event('dongdong:midnight-zoo-changed'));
+      try {
+        window.dispatchEvent(new Event('dongdong:midnight-zoo-changed'));
+      } catch {
+        // Ignore post-write event dispatch errors
+      }
     }
     return { save: sanitized, persisted: true };
   } catch {

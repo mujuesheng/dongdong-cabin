@@ -330,7 +330,11 @@ export function saveCustomMural(grid: string[]): boolean {
     }
     cacheInitialized = true;
     cachedMural = sanitized;
-    window.dispatchEvent(new CustomEvent('dongdong:mural-changed'));
+    try {
+      window.dispatchEvent(new CustomEvent('dongdong:mural-changed'));
+    } catch {
+      // Ignore post-write event dispatch errors
+    }
     return true;
   } catch {
     return false;

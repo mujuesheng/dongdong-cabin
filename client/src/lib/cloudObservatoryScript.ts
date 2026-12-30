@@ -300,7 +300,11 @@ export function trySaveCloudObservatorySave(next: CloudObservatorySave): {
       return { save: sanitized, persisted: false };
     }
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(sanitized));
-    window.dispatchEvent(new Event(CLOUD_OBSERVATORY_CHANGED_EVENT));
+    try {
+      window.dispatchEvent(new Event(CLOUD_OBSERVATORY_CHANGED_EVENT));
+    } catch {
+      // Ignore post-write event dispatch errors
+    }
     return { save: sanitized, persisted: true };
   } catch {
     return { save: sanitized, persisted: false };

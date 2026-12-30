@@ -105,33 +105,36 @@ const QUIRK_SUMMARIES: Record<Exclude<QuirkKey, 'none'>, string> = {
   arcaneFlow: '魔能涌流：手持持续缓慢回复灵魂能量',
 };
 
-const BEHAVIOR_TAG_MAP: Record<WeaponBehavior, string> = {
-  meleeSlash: '连斩',
-  meleeWave: '剑气',
-  meleeBounceCat: '弹射剑',
-  meleeZenith: '万刃环绕',
-  meleeSlam: '重砸',
-  meleeFlurry: '疾刺',
-  meleeLifesteal: '噬血',
-  rangedSingle: '点射',
-  rangedSpread: '散射',
-  rangedPierce: '穿透',
-  rangedRapid: '连射',
-  rangedRail: '狙击',
-  rangedExplosive: '爆破',
-  rangedBounce: '跳弹',
-  rangedLaser: '光束',
-  mageBolt: '奥弹',
-  mageBounce: '折跃',
-  mageFan: '扇幕',
-  mageMeteor: '星落',
-  mageChain: '雷链',
-  mageBlackHole: '引力场',
-  mageHoming: '制导',
-  mageMultiLaser: '棱镜光束',
-  summonMinion: '灵兽召唤',
-  summonWhip: '标记鞭',
-};
+const BEHAVIOR_TAG_MAP: Record<WeaponBehavior, string> = Object.assign(
+  Object.create(null) as Record<WeaponBehavior, string>,
+  {
+    meleeSlash: '连斩',
+    meleeWave: '剑气',
+    meleeBounceCat: '弹射剑',
+    meleeZenith: '万刃环绕',
+    meleeSlam: '重砸',
+    meleeFlurry: '疾刺',
+    meleeLifesteal: '噬血',
+    rangedSingle: '点射',
+    rangedSpread: '散射',
+    rangedPierce: '穿透',
+    rangedRapid: '连射',
+    rangedRail: '狙击',
+    rangedExplosive: '爆破',
+    rangedBounce: '跳弹',
+    rangedLaser: '光束',
+    mageBolt: '奥弹',
+    mageBounce: '折跃',
+    mageFan: '扇幕',
+    mageMeteor: '星落',
+    mageChain: '雷链',
+    mageBlackHole: '引力场',
+    mageHoming: '制导',
+    mageMultiLaser: '棱镜光束',
+    summonMinion: '灵兽召唤',
+    summonWhip: '标记鞭',
+  }
+);
 
 function getRarityRank(rarity: WeaponRarity): number {
   return Object.prototype.hasOwnProperty.call(RARITY_RANK, rarity)
@@ -447,7 +450,9 @@ function collectArchetypeTags(
     if (tag && !tags.includes(tag)) tags.push(tag);
   };
 
-  const behaviorTag = BEHAVIOR_TAG_MAP[weapon.behavior];
+  const behaviorTag = Object.prototype.hasOwnProperty.call(BEHAVIOR_TAG_MAP, weapon.behavior)
+    ? BEHAVIOR_TAG_MAP[weapon.behavior]
+    : undefined;
   if (behaviorTag) pushTag(behaviorTag);
 
   if (elements.isFlame) pushTag('灼烧');

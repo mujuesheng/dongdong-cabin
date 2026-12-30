@@ -3325,10 +3325,13 @@ export function drawMysteryCastSprite(
 ): void {
   const facing = opts?.facing ?? 'right';
   const scale = opts?.scale ?? 1.52;
-  const timeMs = opts?.timeMs ?? 0;
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(scale) || scale <= 0) return;
+  const rawTimeMs = opts?.timeMs ?? 0;
+  const timeMs = Number.isFinite(rawTimeMs) ? rawTimeMs : 0;
   const speaking = opts?.speaking ?? false;
   const highlight = opts?.highlight ?? false;
-  const bobPhase = opts?.bobPhase ?? 0;
+  const rawBobPhase = opts?.bobPhase ?? 0;
+  const bobPhase = Number.isFinite(rawBobPhase) ? rawBobPhase : 0;
 
   const drawX = Math.round(x);
   const drawY = Math.round(y);

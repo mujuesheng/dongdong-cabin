@@ -14,7 +14,10 @@ import {
   type TownMetaState,
 } from '../lib/townEconomy';
 import { EDITION } from '../lib/editionConfig';
-import { isElementTopmostDialog } from '../lib/externalDialogTracker';
+import {
+  isElementTopmostDialog,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 import { isPixelcoreReducedMotion } from '../lib/pixelcoreLighting2D';
 import { soundEngine } from '../lib/sound';
 
@@ -652,16 +655,19 @@ function drawPixelStarSparkle(
   alpha: number
 ) {
   ctx.save();
-  ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
-  ctx.fillStyle = color;
-  const rx = Math.round(x);
-  const ry = Math.round(y);
-  const s = Math.max(1, Math.round(size));
-  ctx.fillRect(rx - s, ry, s * 2 + 1, 1);
-  ctx.fillRect(rx, ry - s, 1, s * 2 + 1);
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(rx, ry, 1, 1);
-  ctx.restore();
+  try {
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+    ctx.fillStyle = color;
+    const rx = Math.round(x);
+    const ry = Math.round(y);
+    const s = Math.max(1, Math.round(size));
+    ctx.fillRect(rx - s, ry, s * 2 + 1, 1);
+    ctx.fillRect(rx, ry - s, 1, s * 2 + 1);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(rx, ry, 1, 1);
+  } finally {
+    ctx.restore();
+  }
 }
 
 function drawKelp(
@@ -673,33 +679,36 @@ function drawKelp(
   let prevX = stalk.x;
   const alpha = stalk.foreground ? 0.92 : 0.78;
   ctx.save();
-  ctx.globalAlpha = alpha;
+  try {
+    ctx.globalAlpha = alpha;
 
-  for (let i = 1; i <= stalk.segments; i++) {
-    const ratio = i / stalk.segments;
-    const sway = Math.sin(t * stalk.speed + stalk.phase + i * 0.52) * (3 + ratio * 10);
-    const nx = stalk.x + sway;
-    const ny = stalk.baseY - i * stalk.segLen;
-    const w = i === stalk.segments ? 4 : i > stalk.segments - 2 ? 5 : 6;
+    for (let i = 1; i <= stalk.segments; i++) {
+      const ratio = i / stalk.segments;
+      const sway = Math.sin(t * stalk.speed + stalk.phase + i * 0.52) * (3 + ratio * 10);
+      const nx = stalk.x + sway;
+      const ny = stalk.baseY - i * stalk.segLen;
+      const w = i === stalk.segments ? 4 : i > stalk.segments - 2 ? 5 : 6;
 
-    // Stem pixel block
-    pxRect(ctx, (prevX + nx) * 0.5 - w / 2, ny, w, stalk.segLen + 2, theme.kelpDark);
-    pxRect(ctx, (prevX + nx) * 0.5 - w / 2 + 1, ny + 1, Math.max(2, w - 2), stalk.segLen, theme.kelpLight);
+      // Stem pixel block
+      pxRect(ctx, (prevX + nx) * 0.5 - w / 2, ny, w, stalk.segLen + 2, theme.kelpDark);
+      pxRect(ctx, (prevX + nx) * 0.5 - w / 2 + 1, ny + 1, Math.max(2, w - 2), stalk.segLen, theme.kelpLight);
 
-    // Side leaf frond
-    if (i >= 2 && i < stalk.segments) {
-      const dir = i % 2 === 0 ? 1 : -1;
-      const leafX = nx + dir * 4;
-      pxRect(ctx, leafX, ny + 3, 6 * dir, 4, theme.kelpLight);
-      pxRect(ctx, leafX + dir * 4, ny + 2, 3 * dir, 3, theme.kelpTip);
+      // Side leaf frond
+      if (i >= 2 && i < stalk.segments) {
+        const dir = i % 2 === 0 ? 1 : -1;
+        const leafX = nx + dir * 4;
+        pxRect(ctx, leafX, ny + 3, 6 * dir, 4, theme.kelpLight);
+        pxRect(ctx, leafX + dir * 4, ny + 2, 3 * dir, 3, theme.kelpTip);
+      }
+      if (i === stalk.segments) {
+        pxRect(ctx, nx - 2, ny - 3, 4, 4, theme.kelpTip);
+      }
+
+      prevX = nx;
     }
-    if (i === stalk.segments) {
-      pxRect(ctx, nx - 2, ny - 3, 4, 4, theme.kelpTip);
-    }
-
-    prevX = nx;
+  } finally {
+    ctx.restore();
   }
-  ctx.restore();
 }
 
 function drawCoral(
@@ -715,40 +724,43 @@ function drawCoral(
   const sway = Math.sin(t * 1.4 + coral.x * 0.05) * 1.2;
 
   ctx.save();
-  if (coral.kind === 'stag') {
-    // Trunk
-    pxRect(ctx, x - 4 * s, y - 16 * s, 8 * s, 18 * s, baseColor);
-    // Left branch
-    pxRect(ctx, x - 14 * s + sway, y - 24 * s, 6 * s, 14 * s, baseColor);
-    pxRect(ctx, x - 12 * s + sway, y - 14 * s, 10 * s, 5 * s, baseColor);
-    // Right branch
-    pxRect(ctx, x + 8 * s + sway, y - 28 * s, 6 * s, 18 * s, baseColor);
-    pxRect(ctx, x + 2 * s + sway, y - 16 * s, 10 * s, 5 * s, baseColor);
-    // Center tip
-    pxRect(ctx, x - 3 * s + sway * 0.6, y - 30 * s, 6 * s, 16 * s, baseColor);
-    // Bright pixel tips
-    pxRect(ctx, x - 13 * s + sway, y - 25 * s, 4 * s, 3 * s, 'rgba(255,255,255,0.45)');
-    pxRect(ctx, x - 2 * s + sway * 0.6, y - 31 * s, 4 * s, 3 * s, 'rgba(255,255,255,0.45)');
-    pxRect(ctx, x + 9 * s + sway, y - 29 * s, 4 * s, 3 * s, 'rgba(255,255,255,0.45)');
-  } else if (coral.kind === 'dome') {
-    pxRect(ctx, x - 14 * s, y - 8 * s, 28 * s, 10 * s, baseColor);
-    pxRect(ctx, x - 11 * s, y - 14 * s, 22 * s, 8 * s, baseColor);
-    pxRect(ctx, x - 7 * s, y - 17 * s, 14 * s, 4 * s, baseColor);
-    // Pixel ridges
-    pxRect(ctx, x - 9 * s, y - 11 * s, 4 * s, 3 * s, 'rgba(255,255,255,0.34)');
-    pxRect(ctx, x - 1 * s, y - 14 * s, 5 * s, 3 * s, 'rgba(255,255,255,0.34)');
-    pxRect(ctx, x + 6 * s, y - 9 * s, 4 * s, 3 * s, 'rgba(255,255,255,0.34)');
-  } else {
-    // Sea fan
-    pxRect(ctx, x - 2 * s, y - 14 * s, 4 * s, 16 * s, baseColor);
-    pxRect(ctx, x - 14 * s + sway, y - 24 * s, 28 * s, 12 * s, baseColor);
-    pxRect(ctx, x - 10 * s + sway, y - 28 * s, 20 * s, 6 * s, baseColor);
-    // Lattice holes for crisp pixel texture
-    pxRect(ctx, x - 8 * s + sway, y - 21 * s, 3 * s, 3 * s, 'rgba(0,0,0,0.22)');
-    pxRect(ctx, x + 4 * s + sway, y - 22 * s, 3 * s, 3 * s, 'rgba(0,0,0,0.22)');
-    pxRect(ctx, x - 2 * s + sway, y - 18 * s, 4 * s, 3 * s, 'rgba(255,255,255,0.32)');
+  try {
+    if (coral.kind === 'stag') {
+      // Trunk
+      pxRect(ctx, x - 4 * s, y - 16 * s, 8 * s, 18 * s, baseColor);
+      // Left branch
+      pxRect(ctx, x - 14 * s + sway, y - 24 * s, 6 * s, 14 * s, baseColor);
+      pxRect(ctx, x - 12 * s + sway, y - 14 * s, 10 * s, 5 * s, baseColor);
+      // Right branch
+      pxRect(ctx, x + 8 * s + sway, y - 28 * s, 6 * s, 18 * s, baseColor);
+      pxRect(ctx, x + 2 * s + sway, y - 16 * s, 10 * s, 5 * s, baseColor);
+      // Center tip
+      pxRect(ctx, x - 3 * s + sway * 0.6, y - 30 * s, 6 * s, 16 * s, baseColor);
+      // Bright pixel tips
+      pxRect(ctx, x - 13 * s + sway, y - 25 * s, 4 * s, 3 * s, 'rgba(255,255,255,0.45)');
+      pxRect(ctx, x - 2 * s + sway * 0.6, y - 31 * s, 4 * s, 3 * s, 'rgba(255,255,255,0.45)');
+      pxRect(ctx, x + 9 * s + sway, y - 29 * s, 4 * s, 3 * s, 'rgba(255,255,255,0.45)');
+    } else if (coral.kind === 'dome') {
+      pxRect(ctx, x - 14 * s, y - 8 * s, 28 * s, 10 * s, baseColor);
+      pxRect(ctx, x - 11 * s, y - 14 * s, 22 * s, 8 * s, baseColor);
+      pxRect(ctx, x - 7 * s, y - 17 * s, 14 * s, 4 * s, baseColor);
+      // Pixel ridges
+      pxRect(ctx, x - 9 * s, y - 11 * s, 4 * s, 3 * s, 'rgba(255,255,255,0.34)');
+      pxRect(ctx, x - 1 * s, y - 14 * s, 5 * s, 3 * s, 'rgba(255,255,255,0.34)');
+      pxRect(ctx, x + 6 * s, y - 9 * s, 4 * s, 3 * s, 'rgba(255,255,255,0.34)');
+    } else {
+      // Sea fan
+      pxRect(ctx, x - 2 * s, y - 14 * s, 4 * s, 16 * s, baseColor);
+      pxRect(ctx, x - 14 * s + sway, y - 24 * s, 28 * s, 12 * s, baseColor);
+      pxRect(ctx, x - 10 * s + sway, y - 28 * s, 20 * s, 6 * s, baseColor);
+      // Lattice holes for crisp pixel texture
+      pxRect(ctx, x - 8 * s + sway, y - 21 * s, 3 * s, 3 * s, 'rgba(0,0,0,0.22)');
+      pxRect(ctx, x + 4 * s + sway, y - 22 * s, 3 * s, 3 * s, 'rgba(0,0,0,0.22)');
+      pxRect(ctx, x - 2 * s + sway, y - 18 * s, 4 * s, 3 * s, 'rgba(255,255,255,0.32)');
+    }
+  } finally {
+    ctx.restore();
   }
-  ctx.restore();
 }
 
 function drawTreasureChest(
@@ -784,16 +796,19 @@ function drawTreasureChest(
     pxRect(ctx, bx - 8, by - 4, 16, 3, '#fef08a');
     // Upward translucent shimmer rays (no blur!)
     ctx.save();
-    ctx.globalAlpha = openAmount * (0.28 + 0.1 * Math.sin(t * 7));
-    ctx.fillStyle = '#fef08a';
-    ctx.beginPath();
-    ctx.moveTo(bx - 12, by - 2);
-    ctx.lineTo(bx + 12, by - 2);
-    ctx.lineTo(bx + 22, by - 36);
-    ctx.lineTo(bx - 22, by - 36);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
+    try {
+      ctx.globalAlpha = openAmount * (0.28 + 0.1 * Math.sin(t * 7));
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.moveTo(bx - 12, by - 2);
+      ctx.lineTo(bx + 12, by - 2);
+      ctx.lineTo(bx + 22, by - 36);
+      ctx.lineTo(bx - 22, by - 36);
+      ctx.closePath();
+      ctx.fill();
+    } finally {
+      ctx.restore();
+    }
   }
 
   // Chest lid
@@ -827,32 +842,37 @@ function drawPixelFish(
   const finFlutter = Math.sin(t * 9.5 * speedBoost + swimPhase * 1.3);
 
   ctx.save();
-  ctx.translate(Math.round(x), Math.round(y));
+  try {
+    ctx.translate(Math.round(x), Math.round(y));
 
-  // Rarity shimmer aura for epic / legendary (layered crisp pixel glow, ZERO blur)
-  if (species.rarity === 'epic' || species.rarity === 'legendary') {
-    const auraColor = species.rarity === 'legendary' ? '#fde047' : '#c084fc';
-    const auraPulse = 0.14 + 0.08 * Math.sin(t * 4.2 + swimPhase);
+    // Rarity shimmer aura for epic / legendary (layered crisp pixel glow, ZERO blur)
+    if (species.rarity === 'epic' || species.rarity === 'legendary') {
+      const auraColor = species.rarity === 'legendary' ? '#fde047' : '#c084fc';
+      const auraPulse = 0.14 + 0.08 * Math.sin(t * 4.2 + swimPhase);
+      ctx.save();
+      try {
+        ctx.globalAlpha = auraPulse;
+        ctx.fillStyle = auraColor;
+        ctx.fillRect(Math.round(-16 * p), Math.round(-8 * p), Math.round(32 * p), Math.round(16 * p));
+        ctx.globalAlpha = auraPulse * 0.7;
+        ctx.fillRect(Math.round(-13 * p), Math.round(-10 * p), Math.round(26 * p), Math.round(20 * p));
+      } finally {
+        ctx.restore();
+      }
+
+      // Orbiting pixel sparkles
+      const s1x = Math.cos(t * 2.4 + swimPhase) * 15 * p;
+      const s1y = Math.sin(t * 3.1 + swimPhase) * 8 * p;
+      const s2x = Math.cos(t * 2.1 + swimPhase + 3.1) * 14 * p;
+      const s2y = Math.sin(t * 2.7 + swimPhase + 2.2) * 9 * p;
+      drawPixelStarSparkle(ctx, s1x, s1y, 2, auraColor, 0.85);
+      drawPixelStarSparkle(ctx, s2x, s2y, 2, '#ffffff', 0.75);
+    }
+
+    // Flip horizontally according to facing direction (sprite faces right by default)
     ctx.save();
-    ctx.globalAlpha = auraPulse;
-    ctx.fillStyle = auraColor;
-    ctx.fillRect(Math.round(-16 * p), Math.round(-8 * p), Math.round(32 * p), Math.round(16 * p));
-    ctx.globalAlpha = auraPulse * 0.7;
-    ctx.fillRect(Math.round(-13 * p), Math.round(-10 * p), Math.round(26 * p), Math.round(20 * p));
-    ctx.restore();
-
-    // Orbiting pixel sparkles
-    const s1x = Math.cos(t * 2.4 + swimPhase) * 15 * p;
-    const s1y = Math.sin(t * 3.1 + swimPhase) * 8 * p;
-    const s2x = Math.cos(t * 2.1 + swimPhase + 3.1) * 14 * p;
-    const s2y = Math.sin(t * 2.7 + swimPhase + 2.2) * 9 * p;
-    drawPixelStarSparkle(ctx, s1x, s1y, 2, auraColor, 0.85);
-    drawPixelStarSparkle(ctx, s2x, s2y, 2, '#ffffff', 0.75);
-  }
-
-  // Flip horizontally according to facing direction (sprite faces right by default)
-  ctx.save();
-  ctx.scale(facing, 1);
+    try {
+      ctx.scale(facing, 1);
 
   // Subtle pitch tilt based on vertical velocity
   const pitch = Math.max(-0.22, Math.min(0.22, fish.vy * 0.0045));
@@ -1022,8 +1042,9 @@ function drawPixelFish(
     r(halfLen - 2.6, -2.2, 2.2, 2.2, '#ffffff');
     r(halfLen - 1.6, -2.0, 1.2, 1.7, '#0f172a');
   }
-
-  ctx.restore(); // unflip & unrotate
+    } finally {
+      ctx.restore(); // unflip & unrotate
+    }
 
   // Gleaming integer-pixel golden crown above crown-trophy species (zero blur)
   if (hasCrownTrophy) {
@@ -1068,8 +1089,9 @@ function drawPixelFish(
       ctx.fillRect(-1, caretY + 4, 2, 2);
     }
   }
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -1111,6 +1133,7 @@ export function AquariumModal({
   const hoveredUidRef = useRef<string | null>(null);
   const crownSpeciesRef = useRef<ReadonlySet<string>>(new Set());
   const toastTimerRef = useRef<number | null>(null);
+  const toastSeqRef = useRef<number>(0);
   const feedingComboTimerRef = useRef<number | null>(null);
   const bloopAudioCtxRef = useRef<AudioContext | null>(null);
   const bloopMasterGainRef = useRef<GainNode | null>(null);
@@ -1144,7 +1167,8 @@ export function AquariumModal({
     if (toastTimerRef.current !== null) {
       window.clearTimeout(toastTimerRef.current);
     }
-    setToast({ id: Date.now(), text });
+    toastSeqRef.current += 1;
+    setToast({ id: toastSeqRef.current, text });
     toastTimerRef.current = window.setTimeout(() => {
       setToast(null);
       toastTimerRef.current = null;
@@ -1929,17 +1953,23 @@ export function AquariumModal({
     if (!open) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
+    if (canvas.width <= 0 || canvas.height <= 0) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
+
+    const isOccluded = () =>
+      Boolean(modalRef.current) && !isElementTopmostDialog(modalRef.current);
 
     let rafId = 0;
     let lastTs = performance.now();
     let elapsed = 0;
-    let paused = document.hidden;
+    let pausedByOcclusion = isOccluded();
+    let paused = document.hidden || pausedByOcclusion;
 
     const renderFrame = (now: number) => {
       rafId = 0;
       if (paused) return;
+      if (canvas.width <= 0 || canvas.height <= 0) return;
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
       lastTs = now;
       elapsed += dt;
@@ -2268,49 +2298,55 @@ export function AquariumModal({
 
       // (B) Crisp Stepped Integer-Pixel Ambient Light Rays (ZERO blur, authentic 16-bit look)
       ctx.save();
-      const rayStartY = WATER_TOP_Y - 2;
-      const rayEndY = SEABED_BASE_Y + 8;
-      const raySpanY = rayEndY - rayStartY;
-      const sliceH = 8;
-      for (let i = 0; i < 5; i++) {
-        const swayOffset = Math.round(Math.sin(fxElapsed * 0.45 + i * 1.3) * 16);
-        const rayBaseX = 62 + i * 146 + swayOffset;
-        const topW = 32 + (i % 2) * 16;
-        const botW = Math.round(topW * 2.1);
-        const pulse = 0.74 + 0.26 * Math.sin(fxElapsed * 0.85 + i * 1.7);
-        ctx.globalAlpha = pulse;
-        ctx.fillStyle = i % 2 === 0 ? theme.rayColor : theme.raySecondaryColor;
-        for (let sy = rayStartY; sy < rayEndY; sy += sliceH) {
-          const frac = (sy - rayStartY) / raySpanY;
-          const x = Math.round(rayBaseX + frac * 72);
-          const w = Math.round(topW + frac * (botW - topW));
-          ctx.fillRect(x, sy, w, sliceH);
+      try {
+        const rayStartY = WATER_TOP_Y - 2;
+        const rayEndY = SEABED_BASE_Y + 8;
+        const raySpanY = rayEndY - rayStartY;
+        const sliceH = 8;
+        for (let i = 0; i < 5; i++) {
+          const swayOffset = Math.round(Math.sin(fxElapsed * 0.45 + i * 1.3) * 16);
+          const rayBaseX = 62 + i * 146 + swayOffset;
+          const topW = 32 + (i % 2) * 16;
+          const botW = Math.round(topW * 2.1);
+          const pulse = 0.74 + 0.26 * Math.sin(fxElapsed * 0.85 + i * 1.7);
+          ctx.globalAlpha = pulse;
+          ctx.fillStyle = i % 2 === 0 ? theme.rayColor : theme.raySecondaryColor;
+          for (let sy = rayStartY; sy < rayEndY; sy += sliceH) {
+            const frac = (sy - rayStartY) / raySpanY;
+            const x = Math.round(rayBaseX + frac * 72);
+            const w = Math.round(topW + frac * (botW - topW));
+            ctx.fillRect(x, sy, w, sliceH);
+          }
         }
+      } finally {
+        ctx.restore();
       }
-      ctx.restore();
 
       // (B2) Polar Aurora Pixel Ribbons & Twinkling Starlight for 极光星夜
       if (theme.id === 'aurora_night') {
         ctx.save();
-        for (let ax = 0; ax < CANVAS_W; ax += 12) {
-          const curtainH =
-            16 + Math.round(Math.sin(fxElapsed * 1.2 + ax * 0.024) * 7 + Math.cos(ax * 0.05) * 4);
-          const yOff = Math.round(Math.sin(fxElapsed * 0.9 + ax * 0.018) * 3);
-          ctx.fillStyle =
-            (Math.floor(ax / 12) % 3 === 0)
-              ? 'rgba(52, 211, 153, 0.24)'
-              : 'rgba(192, 132, 252, 0.2)';
-          ctx.fillRect(ax, WATER_TOP_Y + 2 + yOff, 10, curtainH);
+        try {
+          for (let ax = 0; ax < CANVAS_W; ax += 12) {
+            const curtainH =
+              16 + Math.round(Math.sin(fxElapsed * 1.2 + ax * 0.024) * 7 + Math.cos(ax * 0.05) * 4);
+            const yOff = Math.round(Math.sin(fxElapsed * 0.9 + ax * 0.018) * 3);
+            ctx.fillStyle =
+              (Math.floor(ax / 12) % 3 === 0)
+                ? 'rgba(52, 211, 153, 0.24)'
+                : 'rgba(192, 132, 252, 0.2)';
+            ctx.fillRect(ax, WATER_TOP_Y + 2 + yOff, 10, curtainH);
+          }
+          // Crisp twinkling 2px stars reflected near upper water band
+          for (let st = 0; st < 16; st++) {
+            const sx = ((st * 89 + 23) % (CANVAS_W - 24)) + 12;
+            const sy = 6 + ((st * 13) % 16);
+            const bright = Math.sin(fxElapsed * 2.8 + st * 1.7) > 0.1;
+            ctx.fillStyle = bright ? '#fef9c3' : '#a7f3d0';
+            ctx.fillRect(sx, sy, bright ? 2 : 1, bright ? 2 : 1);
+          }
+        } finally {
+          ctx.restore();
         }
-        // Crisp twinkling 2px stars reflected near upper water band
-        for (let st = 0; st < 16; st++) {
-          const sx = ((st * 89 + 23) % (CANVAS_W - 24)) + 12;
-          const sy = 6 + ((st * 13) % 16);
-          const bright = Math.sin(fxElapsed * 2.8 + st * 1.7) > 0.1;
-          ctx.fillStyle = bright ? '#fef9c3' : '#a7f3d0';
-          ctx.fillRect(sx, sy, bright ? 2 : 1, bright ? 2 : 1);
-        }
-        ctx.restore();
       }
 
       // (C) Water Surface Wave Crest & Shimmer
@@ -2387,13 +2423,16 @@ export function AquariumModal({
         const col = mi % 2 === 0 ? theme.moteColor : theme.moteSecondaryColor;
         const twinkle = 0.42 + 0.58 * Math.abs(Math.sin(fxElapsed * 2.4 + m.phase));
         ctx.save();
-        ctx.globalAlpha = twinkle;
-        if (theme.id === 'aurora_night' && mi % 4 === 0) {
-          drawPixelStarSparkle(ctx, m.x, m.y, 1, col, twinkle);
-        } else {
-          pxRect(ctx, m.x, m.y, m.size, m.size, col);
+        try {
+          ctx.globalAlpha = twinkle;
+          if (theme.id === 'aurora_night' && mi % 4 === 0) {
+            drawPixelStarSparkle(ctx, m.x, m.y, 1, col, twinkle);
+          } else {
+            pxRect(ctx, m.x, m.y, m.size, m.size, col);
+          }
+        } finally {
+          ctx.restore();
         }
-        ctx.restore();
       }
 
       // (I) Swimming Fish (depth sorted back-to-front)
@@ -2407,10 +2446,13 @@ export function AquariumModal({
         if (fish.y > SEABED_BASE_Y - 90) {
           const proximity = 1 - (SEABED_BASE_Y - fish.y) / 90;
           ctx.save();
-          ctx.globalAlpha = Math.max(0, proximity * 0.22);
-          ctx.fillStyle = '#000000';
-          ctx.fillRect(Math.round(fish.x - 14), SEABED_BASE_Y + 6, 28, 4);
-          ctx.restore();
+          try {
+            ctx.globalAlpha = Math.max(0, proximity * 0.22);
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(Math.round(fish.x - 14), SEABED_BASE_Y + 6, 28, 4);
+          } finally {
+            ctx.restore();
+          }
         }
 
         const isSelectedFish = selUid
@@ -2448,27 +2490,30 @@ export function AquariumModal({
         const left = bx - r;
         const top = by - r;
         ctx.save();
-        ctx.globalAlpha = b.alpha;
-        ctx.fillStyle = b.starlight ? 'rgba(224, 247, 255, 0.28)' : theme.bubbleFill;
-        ctx.fillRect(left, top, d, d);
-        ctx.fillStyle = b.starlight ? (b.tint ?? '#bae6fd') : theme.bubbleStroke;
-        ctx.fillRect(left, top, d, 1);
-        ctx.fillRect(left, top + d - 1, d, 1);
-        ctx.fillRect(left, top + 1, 1, Math.max(0, d - 2));
-        ctx.fillRect(left + d - 1, top + 1, 1, Math.max(0, d - 2));
-        // Tiny top-left specular pixel
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(
-          left + 1,
-          top + 1,
-          b.starlight && r >= 4 ? 2 : 1,
-          b.starlight && r >= 4 ? 2 : 1
-        );
-        if (b.starlight && r >= 4 && Math.sin(fxElapsed * 8 + b.wobblePhase) > 0.35) {
-          ctx.fillStyle = b.tint ?? '#fef08a';
-          ctx.fillRect(bx + r + 1, top, 1, 1);
+        try {
+          ctx.globalAlpha = b.alpha;
+          ctx.fillStyle = b.starlight ? 'rgba(224, 247, 255, 0.28)' : theme.bubbleFill;
+          ctx.fillRect(left, top, d, d);
+          ctx.fillStyle = b.starlight ? (b.tint ?? '#bae6fd') : theme.bubbleStroke;
+          ctx.fillRect(left, top, d, 1);
+          ctx.fillRect(left, top + d - 1, d, 1);
+          ctx.fillRect(left, top + 1, 1, Math.max(0, d - 2));
+          ctx.fillRect(left + d - 1, top + 1, 1, Math.max(0, d - 2));
+          // Tiny top-left specular pixel
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(
+            left + 1,
+            top + 1,
+            b.starlight && r >= 4 ? 2 : 1,
+            b.starlight && r >= 4 ? 2 : 1
+          );
+          if (b.starlight && r >= 4 && Math.sin(fxElapsed * 8 + b.wobblePhase) > 0.35) {
+            ctx.fillStyle = b.tint ?? '#fef08a';
+            ctx.fillRect(bx + r + 1, top, 1, 1);
+          }
+        } finally {
+          ctx.restore();
         }
-        ctx.restore();
       }
 
       // (M) Burst & Floating Particles (+1 heart, sparkles, ripples)
@@ -2476,67 +2521,74 @@ export function AquariumModal({
         const progress = pt.life / pt.maxLife;
         const alpha = Math.max(0, 1 - progress);
         ctx.save();
-        ctx.globalAlpha = alpha;
-        if (pt.kind === 'ring') {
-          const rad = pt.size + progress * 22;
-          const rx = Math.round(pt.x - rad);
-          const ry = Math.round(pt.y - rad * 0.45);
-          const rw = Math.max(4, Math.round(rad * 2));
-          const rh = Math.max(4, Math.round(rad * 0.9));
-          ctx.fillStyle = pt.color;
-          ctx.fillRect(rx, ry, rw, 2);
-          ctx.fillRect(rx, ry + rh - 2, rw, 2);
-          ctx.fillRect(rx, ry + 2, 2, Math.max(0, rh - 4));
-          ctx.fillRect(rx + rw - 2, ry + 2, 2, Math.max(0, rh - 4));
-        } else if (pt.kind === 'sparkle') {
-          drawPixelStarSparkle(ctx, pt.x, pt.y, pt.size, pt.color, alpha);
-        } else if (pt.kind === 'plusOne') {
-          ctx.font = 'bold 12px monospace';
-          ctx.textAlign = 'center';
-          ctx.fillStyle = '#4c0519';
-          ctx.fillText('+1', Math.round(pt.x) + 1, Math.round(pt.y) + 1);
-          ctx.fillStyle = pt.color;
-          ctx.fillText('+1', Math.round(pt.x), Math.round(pt.y));
-        } else if (pt.kind === 'heart') {
-          drawPixelHeart(ctx, pt.x, pt.y, pt.color, 2);
+        try {
+          ctx.globalAlpha = alpha;
+          if (pt.kind === 'ring') {
+            const rad = pt.size + progress * 22;
+            const rx = Math.round(pt.x - rad);
+            const ry = Math.round(pt.y - rad * 0.45);
+            const rw = Math.max(4, Math.round(rad * 2));
+            const rh = Math.max(4, Math.round(rad * 0.9));
+            ctx.fillStyle = pt.color;
+            ctx.fillRect(rx, ry, rw, 2);
+            ctx.fillRect(rx, ry + rh - 2, rw, 2);
+            ctx.fillRect(rx, ry + 2, 2, Math.max(0, rh - 4));
+            ctx.fillRect(rx + rw - 2, ry + 2, 2, Math.max(0, rh - 4));
+          } else if (pt.kind === 'sparkle') {
+            drawPixelStarSparkle(ctx, pt.x, pt.y, pt.size, pt.color, alpha);
+          } else if (pt.kind === 'plusOne') {
+            ctx.font = 'bold 12px monospace';
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#4c0519';
+            ctx.fillText('+1', Math.round(pt.x) + 1, Math.round(pt.y) + 1);
+            ctx.fillStyle = pt.color;
+            ctx.fillText('+1', Math.round(pt.x), Math.round(pt.y));
+          } else if (pt.kind === 'heart') {
+            drawPixelHeart(ctx, pt.x, pt.y, pt.color, 2);
+          }
+        } finally {
+          ctx.restore();
         }
-        ctx.restore();
       }
 
       // (N) Subtle Aquarium Glass Sheen Streaks
       ctx.save();
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.045)';
-      ctx.beginPath();
-      ctx.moveTo(42, 0);
-      ctx.lineTo(86, 0);
-      ctx.lineTo(18, CANVAS_H);
-      ctx.lineTo(-26, CANVAS_H);
-      ctx.closePath();
-      ctx.fill();
+      try {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.045)';
+        ctx.beginPath();
+        ctx.moveTo(42, 0);
+        ctx.lineTo(86, 0);
+        ctx.lineTo(18, CANVAS_H);
+        ctx.lineTo(-26, CANVAS_H);
+        ctx.closePath();
+        ctx.fill();
 
-      ctx.beginPath();
-      ctx.moveTo(106, 0);
-      ctx.lineTo(122, 0);
-      ctx.lineTo(54, CANVAS_H);
-      ctx.lineTo(38, CANVAS_H);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
+        ctx.beginPath();
+        ctx.moveTo(106, 0);
+        ctx.lineTo(122, 0);
+        ctx.lineTo(54, CANVAS_H);
+        ctx.lineTo(38, CANVAS_H);
+        ctx.closePath();
+        ctx.fill();
+      } finally {
+        ctx.restore();
+      }
 
       if (!paused) {
         rafId = window.requestAnimationFrame(renderFrame);
       }
     };
 
-    const onVisibilityChange = () => {
-      if (document.hidden) {
-        paused = true;
+    const syncPauseState = () => {
+      const nextPaused = document.hidden || pausedByOcclusion;
+      if (nextPaused === paused) return;
+      paused = nextPaused;
+      if (paused) {
         if (rafId) {
           window.cancelAnimationFrame(rafId);
           rafId = 0;
         }
       } else {
-        paused = false;
         lastTs = performance.now();
         if (!rafId) {
           rafId = window.requestAnimationFrame(renderFrame);
@@ -2544,13 +2596,24 @@ export function AquariumModal({
       }
     };
 
+    const onVisibilityChange = () => {
+      syncPauseState();
+    };
+
+    const onVisibleDialogsChange = () => {
+      pausedByOcclusion = isOccluded();
+      syncPauseState();
+    };
+
     document.addEventListener('visibilitychange', onVisibilityChange);
+    const unsubDialogs = subscribeVisibleDialogs(onVisibleDialogsChange);
     if (!paused) {
       renderFrame(performance.now());
     }
     return () => {
       paused = true;
       document.removeEventListener('visibilitychange', onVisibilityChange);
+      unsubDialogs();
       if (rafId) {
         window.cancelAnimationFrame(rafId);
         rafId = 0;
@@ -2809,6 +2872,7 @@ export function AquariumModal({
                     data-webgl2-ignore="true"
                     width={CANVAS_W}
                     height={CANVAS_H}
+                    onContextMenu={(e) => e.preventDefault()}
                     onClick={handleCanvasClick}
                     onMouseMove={handleCanvasMouseMove}
                     onMouseLeave={handleCanvasMouseLeave}

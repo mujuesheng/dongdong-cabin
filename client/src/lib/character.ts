@@ -1135,7 +1135,10 @@ const VALID_PET_SPECIES_MAP = new Map<PetSpecies, (typeof PET_SPECIES_OPTIONS)[n
 const VALID_PET_OUTFIT_SET = new Set<PetOutfit>(PET_OUTFIT_OPTIONS.map((opt) => opt.id));
 
 function sanitizePetConfig(raw: unknown): PetConfig {
-  const obj = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : null;
+  const obj =
+    raw && typeof raw === 'object' && !Array.isArray(raw)
+      ? (raw as Record<string, unknown>)
+      : null;
   const rawSpecies = typeof obj?.species === 'string' ? (obj.species as PetSpecies) : 'cat';
   const speciesMeta = VALID_PET_SPECIES_MAP.get(rawSpecies) ?? PET_SPECIES_OPTIONS[0];
   const rawOutfit = typeof obj?.outfit === 'string' ? (obj.outfit as PetOutfit) : 'scarf';
@@ -1160,7 +1163,7 @@ export function loadOrCreatePet(): PetConfig {
     const raw = localStorage.getItem(PET_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === 'object') {
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
         return sanitizePetConfig(parsed);
       }
     }

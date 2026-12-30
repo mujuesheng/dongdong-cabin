@@ -142,6 +142,7 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
     () => !isSuppressed && !hidden && shouldShowNewPlayerWelcome(),
   );
   const welcomeClaimedRef = useRef(false);
+  const welcomeDismissedInSessionRef = useRef(false);
   const welcomeDialogRef = useRef<HTMLDivElement | null>(null);
 
   const refreshState = useCallback(() => {
@@ -175,7 +176,11 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
   useEffect(() => {
     if (isSuppressed || hidden) {
       setWelcomeOpen(false);
-    } else if (!welcomeClaimedRef.current && shouldShowNewPlayerWelcome()) {
+    } else if (
+      !welcomeClaimedRef.current &&
+      !welcomeDismissedInSessionRef.current &&
+      shouldShowNewPlayerWelcome()
+    ) {
       setWelcomeOpen(true);
     }
   }, [isSuppressed, hidden]);
@@ -183,6 +188,7 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
   useEffect(() => {
     const onSaveSlotChanged = () => {
       welcomeClaimedRef.current = readWelcomeSeen();
+      welcomeDismissedInSessionRef.current = false;
       setCollapsed(readInitialCollapsed());
       refreshState();
       setWelcomeOpen(!isSuppressed && !hidden && shouldShowNewPlayerWelcome());
@@ -244,10 +250,12 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
     if (welcomeClaimedRef.current) return;
     if (readWelcomeSeen()) {
       welcomeClaimedRef.current = true;
+      welcomeDismissedInSessionRef.current = true;
       setWelcomeOpen(false);
       return;
     }
     if (!persistWelcomeSeen()) {
+      welcomeDismissedInSessionRef.current = true;
       soundEngine.playHurt();
       setWelcomeOpen(false);
       return;
@@ -266,6 +274,7 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
       soundEngine.playHurt();
       return;
     }
+    welcomeDismissedInSessionRef.current = true;
     addDishToPantry(WELCOME_GIFT_RECIPE_ID, 1, { recordDailyPillar: false });
     soundEngine.playSecretUnlock();
     setWelcomeOpen(false);
@@ -276,6 +285,7 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
   }, [refreshState]);
 
   const handleSkipWelcome = useCallback(() => {
+    welcomeDismissedInSessionRef.current = true;
     soundEngine.playClick();
     persistWelcomeSeen();
     setWelcomeOpen(false);

@@ -131,11 +131,15 @@ function loadCoralExploreState(): CoralOuterExploreState {
   try {
     const raw = window.localStorage.getItem(CORAL_EXPLORE_STORAGE_KEY);
     if (!raw) return { discoveredIds: [] };
-    const parsed = JSON.parse(raw) as Partial<CoralOuterExploreState>;
-    const ids = Array.isArray(parsed.discoveredIds)
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { discoveredIds: [] };
+    }
+    const rec = parsed as Partial<CoralOuterExploreState>;
+    const ids = Array.isArray(rec.discoveredIds)
       ? Array.from(
           new Set(
-            parsed.discoveredIds.filter(
+            rec.discoveredIds.filter(
               (id): id is string => typeof id === 'string' && CORAL_EXPLORE_VALID_IDS.has(id)
             )
           )
@@ -143,7 +147,7 @@ function loadCoralExploreState(): CoralOuterExploreState {
       : [];
     return {
       discoveredIds: ids,
-      completedRewardClaimed: Boolean(parsed.completedRewardClaimed),
+      completedRewardClaimed: rec.completedRewardClaimed === true,
     };
   } catch {
     return { discoveredIds: [] };
@@ -1368,6 +1372,7 @@ export function PixelCoralIsland({
       );
 
     const onEscapeCapture = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.isComposing || e.keyCode === 229) return;
       if (e.key !== 'Escape' || e.defaultPrevented) return;
       if (typeof document !== 'undefined' && document.fullscreenElement) return;
@@ -2239,6 +2244,7 @@ export function PixelCoralIsland({
             data-webgl2-scene="coastal_water"
             width={CORAL_W * 2}
             height={CORAL_H * 2}
+            onContextMenu={(e) => e.preventDefault()}
             className="pixel-art block h-full w-full"
             style={{ imageRendering: 'pixelated' }}
           />
@@ -2249,6 +2255,7 @@ export function PixelCoralIsland({
             viewBox="0 0 640 360"
             preserveAspectRatio="none"
             className="game-no-select absolute inset-0 h-full w-full"
+            onContextMenu={(e) => e.preventDefault()}
             onMouseEnter={(e) => {
               refreshStageSvgRect(e.currentTarget);
             }}

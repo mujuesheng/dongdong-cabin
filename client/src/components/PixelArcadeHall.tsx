@@ -778,6 +778,7 @@ export function PixelArcadeHall({
         hasVisibleDialog('[data-arcade-inline-dialog]'));
 
     const onEscapeCapture = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.isComposing || e.keyCode === 229) return;
       if (e.key !== 'Escape' || e.defaultPrevented || isBlockedByExternalOverlay()) return;
       if (document.fullscreenElement) return;
@@ -1290,105 +1291,105 @@ export function PixelArcadeHall({
           return;
         }
         const shot = photo.begin(canvas);
-        const ctx = shot?.ctx ?? canvas.getContext('2d');
-        if (!ctx || ctx.canvas.width <= 0 || ctx.canvas.height <= 0) {
-          shot?.finish();
-          scheduleNext();
-          return;
-        }
-        const avLayer = getDepthLayerForY(av.y);
-        const ptLayer = getDepthLayerForY(pt.y);
-        const isPettingNow = timeMs < petHeartUntilRef.current;
+        try {
+          const ctx = shot?.ctx ?? canvas.getContext('2d');
+          if (ctx && ctx.canvas.width > 0 && ctx.canvas.height > 0) {
+            const avLayer = getDepthLayerForY(av.y);
+            const ptLayer = getDepthLayerForY(pt.y);
+            const isPettingNow = timeMs < petHeartUntilRef.current;
 
-        const drawPlayerAndEmote = () => {
-          if (shot) return;
-          ctx.save();
-          try {
-            ctx.setTransform(2, 0, 0, 2, 0, 0);
-            ctx.imageSmoothingEnabled = false;
-            drawWorldCharacter(
-              ctx,
-              av.x / 2,
-              av.y / 2,
-              s.character,
-              av.facing,
-              av.moving,
-              timeMs
-            );
-            if (activeEmoteRef.current) {
-              if (timeMs >= activeEmoteRef.current.expiresAt) {
-                activeEmoteRef.current = null;
-              } else {
-                drawPlayerEmote(ctx, av.x / 2, av.y / 2, activeEmoteRef.current, timeMs);
+            const drawPlayerAndEmote = () => {
+              if (shot) return;
+              ctx.save();
+              try {
+                ctx.setTransform(2, 0, 0, 2, 0, 0);
+                ctx.imageSmoothingEnabled = false;
+                drawWorldCharacter(
+                  ctx,
+                  av.x / 2,
+                  av.y / 2,
+                  s.character,
+                  av.facing,
+                  av.moving,
+                  timeMs
+                );
+                if (activeEmoteRef.current) {
+                  if (timeMs >= activeEmoteRef.current.expiresAt) {
+                    activeEmoteRef.current = null;
+                  } else {
+                    drawPlayerEmote(ctx, av.x / 2, av.y / 2, activeEmoteRef.current, timeMs);
+                  }
+                }
+              } finally {
+                ctx.restore();
               }
-            }
-          } finally {
-            ctx.restore();
-          }
-        };
+            };
 
-        const drawPetAndBubble = () => {
-          ctx.save();
-          try {
-            ctx.setTransform(2, 0, 0, 2, 0, 0);
-            ctx.imageSmoothingEnabled = false;
-            drawWorldPet(
+            const drawPetAndBubble = () => {
+              ctx.save();
+              try {
+                ctx.setTransform(2, 0, 0, 2, 0, 0);
+                ctx.imageSmoothingEnabled = false;
+                drawWorldPet(
+                  ctx,
+                  pt.x / 2,
+                  pt.y / 2,
+                  s.pet,
+                  pt.facing,
+                  pt.state,
+                  timeMs
+                );
+                if (isPettingNow) {
+                  const hProg = 1 - (petHeartUntilRef.current - timeMs) / 2000;
+                  drawMiniPixelHeart(ctx, pt.x / 2, pt.y / 2 - 28 - hProg * 18);
+                }
+                const bubbleText = getActivePetBubbleText(
+                  {
+                    zone: 'arcade',
+                    skyMode: s.skyMode,
+                    petName: s.pet.name,
+                    musicOn: s.musicOn,
+                    pettingActive: isPettingNow,
+                  },
+                  timeMs
+                );
+                if (bubbleText) {
+                  drawPetSpeechBubble(ctx, pt.x / 2, pt.y / 2, bubbleText, timeMs, isPettingNow);
+                }
+              } finally {
+                ctx.restore();
+              }
+            };
+
+            renderArcadeHallScene(
               ctx,
-              pt.x / 2,
-              pt.y / 2,
-              s.pet,
-              pt.facing,
-              pt.state,
-              timeMs
-            );
-            if (isPettingNow) {
-              const hProg = 1 - (petHeartUntilRef.current - timeMs) / 2000;
-              drawMiniPixelHeart(ctx, pt.x / 2, pt.y / 2 - 28 - hProg * 18);
-            }
-            const bubbleText = getActivePetBubbleText(
-              {
-                zone: 'arcade',
-                skyMode: s.skyMode,
-                petName: s.pet.name,
-                musicOn: s.musicOn,
-                pettingActive: isPettingNow,
+              timeMs / 1000,
+              s.hoveredId ?? s.nearbyId,
+              { x: av.x, y: av.y },
+              (layer) => {
+                const drawAv = avLayer === layer;
+                const drawPt = ptLayer === layer;
+                if (drawAv && drawPt) {
+                  if (pt.y < av.y) {
+                    drawPetAndBubble();
+                    drawPlayerAndEmote();
+                  } else {
+                    drawPlayerAndEmote();
+                    drawPetAndBubble();
+                  }
+                } else if (drawAv) {
+                  drawPlayerAndEmote();
+                } else if (drawPt) {
+                  drawPetAndBubble();
+                }
               },
-              timeMs
+              s.hasTrophyKiosk,
+              reducedMotionRef.current
             );
-            if (bubbleText) {
-              drawPetSpeechBubble(ctx, pt.x / 2, pt.y / 2, bubbleText, timeMs, isPettingNow);
-            }
-          } finally {
-            ctx.restore();
           }
-        };
-
-        renderArcadeHallScene(
-          ctx,
-          timeMs / 1000,
-          s.hoveredId ?? s.nearbyId,
-          { x: av.x, y: av.y },
-          (layer) => {
-            const drawAv = avLayer === layer;
-            const drawPt = ptLayer === layer;
-            if (drawAv && drawPt) {
-              if (pt.y < av.y) {
-                drawPetAndBubble();
-                drawPlayerAndEmote();
-              } else {
-                drawPlayerAndEmote();
-                drawPetAndBubble();
-              }
-            } else if (drawAv) {
-              drawPlayerAndEmote();
-            } else if (drawPt) {
-              drawPetAndBubble();
-            }
-          },
-          s.hasTrophyKiosk,
-          reducedMotionRef.current
-        );
-        shot?.finish();
+        } finally {
+          shot?.finish();
+        }
       }
 
       scheduleNext();
@@ -1525,6 +1526,7 @@ export function PixelArcadeHall({
             data-webgl2-scene="cozy_indoor"
             width={ARCADE_W}
             height={ARCADE_H}
+            onContextMenu={(e) => e.preventDefault()}
             className="pixel-art block h-full w-full"
             style={{ imageRendering: 'pixelated' }}
           />
@@ -1533,6 +1535,7 @@ export function PixelArcadeHall({
           <svg
             viewBox="0 0 1280 720"
             preserveAspectRatio="none"
+            onContextMenu={(e) => e.preventDefault()}
             className="absolute inset-0 h-full w-full"
           >
             {/* Walkable floor click target */}

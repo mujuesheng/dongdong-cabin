@@ -342,7 +342,11 @@ export function loadStoryTheaterSave(): StoryTheaterSaveState {
 export function trySaveStoryTheaterSave(next: StoryTheaterSaveState): boolean {
   try {
     localStorage.setItem(STORY_SAVE_KEY, JSON.stringify(next));
-    window.dispatchEvent(new Event('dongdong:story-theater-changed'));
+    try {
+      window.dispatchEvent(new Event('dongdong:story-theater-changed'));
+    } catch {
+      // Ignore post-write event dispatch errors
+    }
     return true;
   } catch {
     return false;

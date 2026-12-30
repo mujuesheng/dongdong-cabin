@@ -471,6 +471,7 @@ export function PixelStoryLandmarkHub({
   const moreMenuOpenRef = useRef<boolean>(false);
   const emoteBarOpenRef = useRef<boolean>(false);
   const theaterOpenRef = useRef<boolean>(false);
+  const syncLoopPauseStateRef = useRef<(() => void) | null>(null);
   const fountainWishPromptRef = useRef<boolean>(false);
   const landmarkRef = useRef<StoryLandmarkZone>(landmark);
   const skyModeRef = useRef<SkyMode>(skyMode);
@@ -1309,6 +1310,7 @@ export function PixelStoryLandmarkHub({
       );
 
     const onEscapeCapture = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (document.fullscreenElement) return;
       if (e.isComposing || e.keyCode === 229) return;
       if (e.key !== 'Escape' || e.defaultPrevented) return;
@@ -1615,6 +1617,7 @@ export function PixelStoryLandmarkHub({
       const flag = document.documentElement.dataset.titleScreenOpen;
       return (
         document.hidden ||
+        theaterOpenRef.current ||
         flag === 'true' ||
         (flag === undefined && Boolean(document.querySelector('[data-title-screen="furry-town"]')))
       );
@@ -1932,6 +1935,7 @@ export function PixelStoryLandmarkHub({
       }
     };
 
+    syncLoopPauseStateRef.current = syncLoopPauseState;
     document.addEventListener('visibilitychange', syncLoopPauseState);
     window.addEventListener('furrytown:title-screen-changed', syncLoopPauseState);
     if (!isLoopPaused()) {
@@ -1939,6 +1943,7 @@ export function PixelStoryLandmarkHub({
     }
     return () => {
       mounted = false;
+      syncLoopPauseStateRef.current = null;
       document.removeEventListener('visibilitychange', syncLoopPauseState);
       window.removeEventListener('furrytown:title-screen-changed', syncLoopPauseState);
       if (rafId) {
@@ -1947,6 +1952,11 @@ export function PixelStoryLandmarkHub({
       }
     };
   }, []);
+
+  useEffect(() => {
+    theaterOpenRef.current = theaterOpen;
+    syncLoopPauseStateRef.current?.();
+  }, [theaterOpen]);
 
   // Ground click-to-walk & pet pat handler
   const handleGroundClick = (e: React.MouseEvent<SVGRectElement>) => {
@@ -2101,6 +2111,7 @@ export function PixelStoryLandmarkHub({
             data-webgl2-scene="vivid_outdoor"
             width={LANDMARK_W * 2}
             height={LANDMARK_H * 2}
+            onContextMenu={(e) => e.preventDefault()}
             className="pixel-art block h-full w-full"
             style={{ imageRendering: 'pixelated' }}
           />
@@ -2109,6 +2120,7 @@ export function PixelStoryLandmarkHub({
           <svg
             viewBox="0 0 640 360"
             preserveAspectRatio="none"
+            onContextMenu={(e) => e.preventDefault()}
             className="game-no-select absolute inset-0 h-full w-full"
           >
             {/* Sky sun/moon click to cycle sky */}

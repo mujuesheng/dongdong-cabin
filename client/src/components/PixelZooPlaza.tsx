@@ -2328,6 +2328,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
             width={W * 2}
             height={H * 2}
             onClick={handleCanvasClick}
+            onContextMenu={(e) => e.preventDefault()}
             onMouseEnter={(e) => refreshStageRect(e.currentTarget)}
             onMouseMove={handleMouseMove}
             onMouseLeave={() => {

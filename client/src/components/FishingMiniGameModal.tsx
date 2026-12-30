@@ -538,6 +538,7 @@ export function FishingMiniGameModal({
   const pointerHoldingRef = useRef<boolean>(false);
   const heldKeysRef = useRef<Set<string>>(new Set());
   const timersRef = useRef<number[]>([]);
+  const deferredCleanupsRef = useRef<Set<() => void>>(new Set());
   const milestoneNoticeTimerRef = useRef<number | null>(null);
   const rafRef = useRef<number | null>(null);
   const openRef = useRef<boolean>(open);
@@ -550,6 +551,38 @@ export function FishingMiniGameModal({
       window.clearTimeout(id);
     }
     timersRef.current = [];
+    for (const cleanup of deferredCleanupsRef.current) {
+      cleanup();
+    }
+    deferredCleanupsRef.current.clear();
+  }, []);
+
+  const scheduleWhenActive = useCallback((fn: () => void) => {
+    const isBlocked = () =>
+      (typeof document !== 'undefined' && document.hidden) ||
+      (Boolean(modalRef.current) && !isElementTopmostDialog(modalRef.current));
+    if (!openRef.current) return;
+    if (!isBlocked()) {
+      fn();
+      return;
+    }
+    const tryResume = () => {
+      if (!openRef.current) {
+        cleanup();
+        return;
+      }
+      if (isBlocked()) return;
+      cleanup();
+      fn();
+    };
+    const unsubDialogs = subscribeVisibleDialogs(tryResume);
+    document.addEventListener('visibilitychange', tryResume);
+    const cleanup = () => {
+      unsubDialogs();
+      document.removeEventListener('visibilitychange', tryResume);
+      deferredCleanupsRef.current.delete(cleanup);
+    };
+    deferredCleanupsRef.current.add(cleanup);
   }, []);
 
   const stopLoop = useCallback(() => {
@@ -696,27 +729,33 @@ export function FishingMiniGameModal({
     const waitMs = 700 + Math.floor(Math.random() * 700);
     const biteTimer = window.setTimeout(() => {
       if (!openRef.current) return;
-      setPhase('bite');
-      soundEngine.playCatMeow();
-      // Dramatic bite splash + golden alert star glints
-      emitKoiSplash(koiParticlesRef.current, TANK_WIDTH / 2, 42, '#7dd3fc', 18);
-      emitKoiBurst(koiParticlesRef.current, TANK_WIDTH / 2, 42, '#facc15', {
-        count: 8,
-        speed: 88,
-        coreColor: '#ffffff',
-        kind: 'starGlint',
-        gravity: 55,
-        ringRadius: 24,
-      });
-
-      const reelTimer = window.setTimeout(() => {
+      scheduleWhenActive(() => {
         if (!openRef.current) return;
-        setPhase('reeling');
-      }, 420);
-      timersRef.current.push(reelTimer);
+        setPhase('bite');
+        soundEngine.playCatMeow();
+        // Dramatic bite splash + golden alert star glints
+        emitKoiSplash(koiParticlesRef.current, TANK_WIDTH / 2, 42, '#7dd3fc', 18);
+        emitKoiBurst(koiParticlesRef.current, TANK_WIDTH / 2, 42, '#facc15', {
+          count: 8,
+          speed: 88,
+          coreColor: '#ffffff',
+          kind: 'starGlint',
+          gravity: 55,
+          ringRadius: 24,
+        });
+
+        const reelTimer = window.setTimeout(() => {
+          if (!openRef.current) return;
+          scheduleWhenActive(() => {
+            if (!openRef.current) return;
+            setPhase('reeling');
+          });
+        }, 420);
+        timersRef.current.push(reelTimer);
+      });
     }, waitMs);
     timersRef.current.push(biteTimer);
-  }, [clearAllTimers, stopLoop, clearAllHoldStates]);
+  }, [clearAllTimers, stopLoop, clearAllHoldStates, scheduleWhenActive]);
 
   const hookBiteNow = useCallback(
     (source?: { kind: 'pointer' } | { kind: 'key'; code: string }) => {
@@ -880,18 +919,24 @@ export function FishingMiniGameModal({
     if (!open || tab !== 'play' || phase === 'reeling') return;
     const canvas = canvasRef.current;
     if (!canvas) return;
+    if (canvas.width <= 0 || canvas.height <= 0) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    const isOccluded = () =>
+      Boolean(modalRef.current) && !isElementTopmostDialog(modalRef.current);
+
     let frameId = 0;
     let cancelled = false;
+    let pausedByOcclusion = isOccluded();
     const startTs = performance.now();
     let lastAmbientTs = startTs;
     let celebrationSparkAccum = 0;
 
     const drawAmbient = (now: number) => {
       frameId = 0;
-      if (cancelled || document.hidden) return;
+      if (cancelled || document.hidden || pausedByOcclusion) return;
+      if (canvas.width <= 0 || canvas.height <= 0) return;
       const dt = Math.min(0.05, Math.max(0.001, (now - lastAmbientTs) / 1000));
       lastAmbientTs = now;
       const t = (now - startTs) / 1000;
@@ -1009,13 +1054,13 @@ export function FishingMiniGameModal({
       // Koi-density micro-pixel splashes, bubbles & catch celebration particles
       renderKoiParticles(ctx, koiParticlesRef.current, now);
 
-      if (!cancelled && !document.hidden) {
+      if (!cancelled && !document.hidden && !pausedByOcclusion) {
         frameId = window.requestAnimationFrame(drawAmbient);
       }
     };
 
     const startAmbient = () => {
-      if (cancelled || frameId || document.hidden) return;
+      if (cancelled || frameId || document.hidden || pausedByOcclusion) return;
       lastAmbientTs = performance.now();
       frameId = window.requestAnimationFrame(drawAmbient);
     };
@@ -1035,11 +1080,24 @@ export function FishingMiniGameModal({
       }
     };
 
+    const onVisibleDialogsChange = () => {
+      const occluded = isOccluded();
+      if (occluded === pausedByOcclusion) return;
+      pausedByOcclusion = occluded;
+      if (pausedByOcclusion) {
+        stopAmbient();
+      } else {
+        startAmbient();
+      }
+    };
+
     document.addEventListener('visibilitychange', onVisibilityChange);
+    const unsubDialogs = subscribeVisibleDialogs(onVisibleDialogsChange);
     startAmbient();
     return () => {
       cancelled = true;
       document.removeEventListener('visibilitychange', onVisibilityChange);
+      unsubDialogs();
       stopAmbient();
     };
   }, [open, tab, phase, activeFish]);
@@ -1049,6 +1107,7 @@ export function FishingMiniGameModal({
     if (!open || tab !== 'play' || phase !== 'reeling' || !activeFish) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
+    if (canvas.width <= 0 || canvas.height <= 0) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
@@ -1148,58 +1207,60 @@ export function FishingMiniGameModal({
       facingRight: boolean
     ) => {
       ctx.save();
-      ctx.translate(Math.round(cx), Math.round(cy));
-      if (!facingRight) ctx.scale(-1, 1);
+      try {
+        ctx.translate(Math.round(cx), Math.round(cy));
+        if (!facingRight) ctx.scale(-1, 1);
 
-      const wag = Math.sin(t * (10 + diff * 3)) * 1.8;
+        const wag = Math.sin(t * (10 + diff * 3)) * 1.8;
 
-      // Rarity shimmer aura for epic/legendary
-      if (species.rarity === 'epic' || species.rarity === 'legendary') {
-        ctx.fillStyle =
-          species.rarity === 'legendary'
-            ? 'rgba(251, 191, 36, 0.28)'
-            : 'rgba(192, 132, 252, 0.26)';
-        ctx.beginPath();
-        ctx.arc(0, 0, 15 + Math.sin(t * 7) * 2, 0, Math.PI * 2);
-        ctx.fill();
+        // Rarity shimmer aura for epic/legendary
+        if (species.rarity === 'epic' || species.rarity === 'legendary') {
+          ctx.fillStyle =
+            species.rarity === 'legendary'
+              ? 'rgba(251, 191, 36, 0.28)'
+              : 'rgba(192, 132, 252, 0.26)';
+          ctx.beginPath();
+          ctx.arc(0, 0, 15 + Math.sin(t * 7) * 2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Catch glow ring when inside green bar
+        if (overlapping) {
+          ctx.strokeStyle = 'rgba(254, 240, 138, 0.85)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(0, 0, 13, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // Pixel tail fin (animated wag)
+        ctx.fillStyle = species.finColor;
+        ctx.fillRect(-13, Math.round(-4 + wag * 0.5), 4, 8);
+        ctx.fillRect(-15, Math.round(-6 + wag), 3, 4);
+        ctx.fillRect(-15, Math.round(2 + wag), 3, 4);
+
+        // Top & bottom fins
+        ctx.fillRect(-4, -9, 7, 3);
+        ctx.fillRect(-3, 6, 5, 3);
+
+        // Main fish body
+        ctx.fillStyle = species.bodyColor;
+        ctx.fillRect(-9, -5, 18, 10);
+        ctx.fillRect(-6, -7, 12, 14);
+        ctx.fillRect(9, -3, 3, 6);
+
+        // Specular pixel highlight
+        ctx.fillStyle = 'rgba(255,255,255,0.42)';
+        ctx.fillRect(-5, -5, 8, 2);
+
+        // Pixel eye
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(4, -3, 3, 3);
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(5, -2, 2, 2);
+      } finally {
+        ctx.restore();
       }
-
-      // Catch glow ring when inside green bar
-      if (overlapping) {
-        ctx.strokeStyle = 'rgba(254, 240, 138, 0.85)';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.arc(0, 0, 13, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-
-      // Pixel tail fin (animated wag)
-      ctx.fillStyle = species.finColor;
-      ctx.fillRect(-13, Math.round(-4 + wag * 0.5), 4, 8);
-      ctx.fillRect(-15, Math.round(-6 + wag), 3, 4);
-      ctx.fillRect(-15, Math.round(2 + wag), 3, 4);
-
-      // Top & bottom fins
-      ctx.fillRect(-4, -9, 7, 3);
-      ctx.fillRect(-3, 6, 5, 3);
-
-      // Main fish body
-      ctx.fillStyle = species.bodyColor;
-      ctx.fillRect(-9, -5, 18, 10);
-      ctx.fillRect(-6, -7, 12, 14);
-      ctx.fillRect(9, -3, 3, 6);
-
-      // Specular pixel highlight
-      ctx.fillStyle = 'rgba(255,255,255,0.42)';
-      ctx.fillRect(-5, -5, 8, 2);
-
-      // Pixel eye
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(4, -3, 3, 3);
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(5, -2, 2, 2);
-
-      ctx.restore();
     };
 
     const isOccludedByDialog = () => {
@@ -1216,6 +1277,7 @@ export function FishingMiniGameModal({
     const tick = (now: number) => {
       rafRef.current = null;
       if (finished || document.hidden || pausedByBlur || pausedByOcclusion) return;
+      if (canvas.width <= 0 || canvas.height <= 0) return;
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
       const t = now / 1000;
@@ -1892,6 +1954,7 @@ export function FishingMiniGameModal({
                 <div className="flex shrink-0 items-stretch justify-center gap-3 select-none">
                   {/* Interactive Water Column */}
                   <div
+                    onContextMenu={(e) => e.preventDefault()}
                     onPointerDown={(e) => {
                       if (phase === 'bite') {
                         e.preventDefault();
@@ -1915,7 +1978,7 @@ export function FishingMiniGameModal({
                     onPointerCancel={() => setPointerHoldState(false)}
                     onLostPointerCapture={() => setPointerHoldState(false)}
                     className={`relative overflow-hidden border-[3px] border-[var(--px-ink)] bg-[#082f49] shadow-[inset_0_0_12px_rgba(0,0,0,0.45),3px_3px_0_0_var(--px-ink)] [@media(max-height:480px)]:!h-[154px] ${
-                      phase === 'reeling' ? 'cursor-pointer touch-none' : ''
+                      phase === 'reeling' || phase === 'bite' ? 'cursor-pointer touch-none' : ''
                     }`}
                     style={{ width: TANK_WIDTH + 6, height: TANK_HEIGHT + 6 }}
                   >
@@ -2020,6 +2083,7 @@ export function FishingMiniGameModal({
                     <button
                       type="button"
                       data-fishing-action="true"
+                      onContextMenu={(e) => e.preventDefault()}
                       onPointerDown={(e) => {
                         e.preventDefault();
                         try {

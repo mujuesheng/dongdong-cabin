@@ -747,14 +747,33 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
     }
 
     let windowBlurred = false;
+    let timer: number | null = null;
 
     const isOccludedByExternalDialog = () =>
       Boolean(modalCardRef.current) && !isElementTopmostDialog(modalCardRef.current);
+
+    const stopClockInterval = () => {
+      if (timer !== null) {
+        window.clearInterval(timer);
+        timer = null;
+      }
+    };
+
+    const startClockInterval = () => {
+      if (timer !== null) return;
+      timer = window.setInterval(() => {
+        if (document.hidden || pausedAtRef.current !== null) return;
+        if (startTimeRef.current !== null) {
+          setElapsedMs(elapsedBeforePauseRef.current + (performance.now() - startTimeRef.current));
+        }
+      }, 100);
+    };
 
     const pauseClock = () => {
       if (pausedAtRef.current === null) {
         pausedAtRef.current = performance.now();
       }
+      stopClockInterval();
     };
 
     const resumeClock = () => {
@@ -766,6 +785,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
           startTimeRef.current += pausedDur;
         }
       }
+      startClockInterval();
     };
 
     const syncClockPauseState = () => {
@@ -796,18 +816,12 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
     window.addEventListener('blur', handleWindowBlur);
     window.addEventListener('focus', handleWindowFocus);
     const unsubscribeDialogs = subscribeVisibleDialogs(syncClockPauseState);
-    const timer = window.setInterval(() => {
-      if (document.hidden || pausedAtRef.current !== null) return;
-      if (startTimeRef.current !== null) {
-        setElapsedMs(elapsedBeforePauseRef.current + (performance.now() - startTimeRef.current));
-      }
-    }, 100);
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('blur', handleWindowBlur);
       window.removeEventListener('focus', handleWindowFocus);
       unsubscribeDialogs();
-      window.clearInterval(timer);
+      stopClockInterval();
     };
   }, [open, status]);
 

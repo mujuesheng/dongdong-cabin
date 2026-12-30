@@ -199,7 +199,9 @@ export const KoiParticleOverlay = forwardRef<KoiOverlayHandle, KoiParticleOverla
           return;
         }
 
-        const dtSec = lastTsRef.current ? Math.min(0.05, (ts - lastTsRef.current) / 1000) : 1 / 60;
+        const dtSec = lastTsRef.current
+          ? Math.min(0.05, Math.max(0, (ts - lastTsRef.current) / 1000))
+          : 1 / 60;
         lastTsRef.current = ts;
 
         const { w, h, dpr } = sizeRef.current;
@@ -322,6 +324,7 @@ export const KoiParticleOverlay = forwardRef<KoiOverlayHandle, KoiParticleOverla
           const canvas = canvasRef.current;
           if (!canvas) return;
           const rect = canvas.getBoundingClientRect();
+          if (rect.width <= 0 || rect.height <= 0) return;
           applyCanvasDimensions(rect.width, rect.height);
           const x = clientX - rect.left;
           const y = clientY - rect.top;
@@ -413,6 +416,10 @@ export const KoiParticleOverlay = forwardRef<KoiOverlayHandle, KoiParticleOverla
         if (fxMgrRef.current) {
           fxMgrRef.current.dispose();
           fxMgrRef.current = null;
+        }
+        if (canvas) {
+          canvas.width = 0;
+          canvas.height = 0;
         }
       };
     }, [applyCanvasDimensions, syncCanvasSize]);

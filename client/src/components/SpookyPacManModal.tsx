@@ -1226,107 +1226,112 @@ function drawFurryHero(
   const faceLeft = player.dir === 'left';
 
   ctx.save();
-  ctx.translate(Math.round(px), Math.round(py + bounce));
+  try {
+    ctx.translate(Math.round(px), Math.round(py + bounce));
 
-  // Soft grounded shadow ellipse under paws
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
-  ctx.beginPath();
-  ctx.ellipse(0, 12, 10, 4, 0, 0, Math.PI * 2);
-  ctx.fill();
+    // Soft grounded shadow ellipse under paws
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+    ctx.beginPath();
+    ctx.ellipse(0, 12, 10, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
 
-  // Cute outfit cloak / hoodie torso
-  ctx.fillStyle = outfit;
-  ctx.fillRect(-8, 2, 16, 10);
-  ctx.fillStyle = 'rgba(255,255,255,0.22)';
-  ctx.fillRect(-6, 3, 12, 2);
+    // Cute outfit cloak / hoodie torso
+    ctx.fillStyle = outfit;
+    ctx.fillRect(-8, 2, 16, 10);
+    ctx.fillStyle = 'rgba(255,255,255,0.22)';
+    ctx.fillRect(-6, 3, 12, 2);
 
-  // Tiny marching paws
-  const pawStep = player.moving ? Math.sin(player.chompPhase * 2) * 2.5 : 0;
-  ctx.fillStyle = fur;
-  ctx.fillRect(-6, 10 + Math.round(pawStep), 4, 3);
-  ctx.fillRect(2, 10 - Math.round(pawStep), 4, 3);
+    // Tiny marching paws
+    const pawStep = player.moving ? Math.sin(player.chompPhase * 2) * 2.5 : 0;
+    ctx.fillStyle = fur;
+    ctx.fillRect(-6, 10 + Math.round(pawStep), 4, 3);
+    ctx.fillRect(2, 10 - Math.round(pawStep), 4, 3);
 
-  // Cute furry species ears
-  const species = character.species;
-  if (species === 'bunny') {
-    ctx.fillStyle = fur;
-    ctx.fillRect(-7, -18, 4, 9);
-    ctx.fillRect(3, -18, 4, 9);
-    ctx.fillStyle = skin;
-    ctx.fillRect(-6, -16, 2, 6);
-    ctx.fillRect(4, -16, 2, 6);
-  } else if (species === 'bear') {
-    ctx.fillStyle = fur;
-    ctx.fillRect(-9, -13, 5, 5);
-    ctx.fillRect(4, -13, 5, 5);
-    ctx.fillStyle = skin;
-    ctx.fillRect(-8, -12, 3, 3);
-    ctx.fillRect(5, -12, 3, 3);
-  } else if (species === 'human') {
-    // Stylized hair tuft
-    ctx.fillStyle = fur;
-    ctx.fillRect(-8, -13, 16, 5);
-    ctx.fillRect(-3, -16, 6, 3);
-  } else {
-    // Fox / Cat / Wolf pointy ears
-    ctx.fillStyle = fur;
-    ctx.fillRect(-9, -15, 5, 6);
-    ctx.fillRect(4, -15, 5, 6);
-    ctx.fillRect(-8, -17, 3, 2);
-    ctx.fillRect(5, -17, 3, 2);
-    ctx.fillStyle = skin;
-    ctx.fillRect(-8, -14, 3, 4);
-    ctx.fillRect(5, -14, 3, 4);
+    // Cute furry species ears
+    const species = character.species;
+    if (species === 'bunny') {
+      ctx.fillStyle = fur;
+      ctx.fillRect(-7, -18, 4, 9);
+      ctx.fillRect(3, -18, 4, 9);
+      ctx.fillStyle = skin;
+      ctx.fillRect(-6, -16, 2, 6);
+      ctx.fillRect(4, -16, 2, 6);
+    } else if (species === 'bear') {
+      ctx.fillStyle = fur;
+      ctx.fillRect(-9, -13, 5, 5);
+      ctx.fillRect(4, -13, 5, 5);
+      ctx.fillStyle = skin;
+      ctx.fillRect(-8, -12, 3, 3);
+      ctx.fillRect(5, -12, 3, 3);
+    } else if (species === 'human') {
+      // Stylized hair tuft
+      ctx.fillStyle = fur;
+      ctx.fillRect(-8, -13, 16, 5);
+      ctx.fillRect(-3, -16, 6, 3);
+    } else {
+      // Fox / Cat / Wolf pointy ears
+      ctx.fillStyle = fur;
+      ctx.fillRect(-9, -15, 5, 6);
+      ctx.fillRect(4, -15, 5, 6);
+      ctx.fillRect(-8, -17, 3, 2);
+      ctx.fillRect(5, -17, 3, 2);
+      ctx.fillStyle = skin;
+      ctx.fillRect(-8, -14, 3, 4);
+      ctx.fillRect(5, -14, 3, 4);
+    }
+
+    // Head
+    ctx.fillStyle = species === 'human' ? skin : fur;
+    ctx.fillRect(-9, -10, 18, 13);
+    ctx.fillRect(-10, -8, 20, 9);
+
+    // Cheek fluff / muzzle for furry species
+    if (species !== 'human') {
+      ctx.fillStyle = skin;
+      ctx.fillRect(-5, -3, 10, 6);
+    }
+
+    // Eyes + chomp expression
+    const eyeShift = faceLeft ? -2 : player.dir === 'right' ? 2 : 0;
+    const eyeY = player.dir === 'up' ? -7 : -5;
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(-5 + eyeShift, eyeY, 3, 3);
+    ctx.fillRect(2 + eyeShift, eyeY, 3, 3);
+    // Bright eye sparkles
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(-5 + eyeShift, eyeY, 1, 1);
+    ctx.fillRect(2 + eyeShift, eyeY, 1, 1);
+
+    // Cute animated chomping mouth
+    const chompOpen = player.moving && Math.sin(player.chompPhase * 2.4) > 0.15;
+    if (chompOpen) {
+      ctx.fillStyle = '#fb7185';
+      ctx.fillRect(-2 + eyeShift, -1, 4, 3);
+    } else {
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(-1 + eyeShift, -1, 2, 1);
+    }
+
+    // Held Flashlight pointing along aimAngle!
+    ctx.save();
+    try {
+      ctx.rotate(player.aimAngle);
+      // Torch body
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(6, -2.5, 9, 5);
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(7, -1.5, 6, 2);
+      // Brass bezel + glowing bulb tip
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(14, -3.5, 3, 7);
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(16, -2.5, 2, 5);
+    } finally {
+      ctx.restore();
+    }
+  } finally {
+    ctx.restore();
   }
-
-  // Head
-  ctx.fillStyle = species === 'human' ? skin : fur;
-  ctx.fillRect(-9, -10, 18, 13);
-  ctx.fillRect(-10, -8, 20, 9);
-
-  // Cheek fluff / muzzle for furry species
-  if (species !== 'human') {
-    ctx.fillStyle = skin;
-    ctx.fillRect(-5, -3, 10, 6);
-  }
-
-  // Eyes + chomp expression
-  const eyeShift = faceLeft ? -2 : player.dir === 'right' ? 2 : 0;
-  const eyeY = player.dir === 'up' ? -7 : -5;
-  ctx.fillStyle = '#0f172a';
-  ctx.fillRect(-5 + eyeShift, eyeY, 3, 3);
-  ctx.fillRect(2 + eyeShift, eyeY, 3, 3);
-  // Bright eye sparkles
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(-5 + eyeShift, eyeY, 1, 1);
-  ctx.fillRect(2 + eyeShift, eyeY, 1, 1);
-
-  // Cute animated chomping mouth
-  const chompOpen = player.moving && Math.sin(player.chompPhase * 2.4) > 0.15;
-  if (chompOpen) {
-    ctx.fillStyle = '#fb7185';
-    ctx.fillRect(-2 + eyeShift, -1, 4, 3);
-  } else {
-    ctx.fillStyle = '#1e293b';
-    ctx.fillRect(-1 + eyeShift, -1, 2, 1);
-  }
-
-  // Held Flashlight pointing along aimAngle!
-  ctx.save();
-  ctx.rotate(player.aimAngle);
-  // Torch body
-  ctx.fillStyle = '#475569';
-  ctx.fillRect(6, -2.5, 9, 5);
-  ctx.fillStyle = '#94a3b8';
-  ctx.fillRect(7, -1.5, 6, 2);
-  // Brass bezel + glowing bulb tip
-  ctx.fillStyle = '#f59e0b';
-  ctx.fillRect(14, -3.5, 3, 7);
-  ctx.fillStyle = '#fef08a';
-  ctx.fillRect(16, -2.5, 2, 5);
-  ctx.restore();
-
-  ctx.restore();
 }
 
 function drawGhostBody(
@@ -1346,56 +1351,58 @@ function drawGhostBody(
   const trimColor = isFright ? (blinkWhite ? '#93c5fd' : '#60a5fa') : 'rgba(255,255,255,0.28)';
 
   ctx.save();
-  ctx.translate(gx, gy);
+  try {
+    ctx.translate(gx, gy);
 
-  // Ground shadow
-  ctx.fillStyle = 'rgba(0,0,0,0.4)';
-  ctx.beginPath();
-  ctx.ellipse(0, 13, 10, 3.5, 0, 0, Math.PI * 2);
-  ctx.fill();
+    // Ground shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.4)';
+    ctx.beginPath();
+    ctx.ellipse(0, 13, 10, 3.5, 0, 0, Math.PI * 2);
+    ctx.fill();
 
-  // Spooky pixel dome body
-  ctx.fillStyle = bodyColor;
-  ctx.fillRect(-8, -11, 16, 3);
-  ctx.fillRect(-10, -8, 20, 16);
-  ctx.fillRect(-11, -5, 22, 12);
+    // Spooky pixel dome body
+    ctx.fillStyle = bodyColor;
+    ctx.fillRect(-8, -11, 16, 3);
+    ctx.fillRect(-10, -8, 20, 16);
+    ctx.fillRect(-11, -5, 22, 12);
 
-  // Animated wavy ghost hem
-  const wave = Math.floor(elapsed * 9 + ghost.bobPhase) % 2;
-  ctx.fillRect(-10, 8, 5, wave === 0 ? 4 : 2);
-  ctx.fillRect(-3, 8, 6, wave === 0 ? 2 : 4);
-  ctx.fillRect(5, 8, 5, wave === 0 ? 4 : 2);
+    // Animated wavy ghost hem
+    const wave = Math.floor(elapsed * 9 + ghost.bobPhase) % 2;
+    ctx.fillRect(-10, 8, 5, wave === 0 ? 4 : 2);
+    ctx.fillRect(-3, 8, 6, wave === 0 ? 2 : 4);
+    ctx.fillRect(5, 8, 5, wave === 0 ? 4 : 2);
 
-  // Top highlight pixel gleam
-  ctx.fillStyle = trimColor;
-  ctx.fillRect(-6, -9, 5, 2);
-  ctx.fillRect(-8, -7, 2, 3);
+    // Top highlight pixel gleam
+    ctx.fillStyle = trimColor;
+    ctx.fillRect(-6, -9, 5, 2);
+    ctx.fillRect(-8, -7, 2, 3);
 
-  // Face
-  if (isFright) {
-    ctx.fillStyle = blinkWhite ? '#1e3a8a' : '#fef08a';
-    ctx.fillRect(-5, -3, 3, 3);
-    ctx.fillRect(2, -3, 3, 3);
-    // Wiggly frightened mouth
-    ctx.fillRect(-6, 3, 2, 2);
-    ctx.fillRect(-3, 2, 2, 2);
-    ctx.fillRect(0, 3, 2, 2);
-    ctx.fillRect(3, 2, 2, 2);
-  } else {
-    const v = DIR_VEC[ghost.dir];
-    const lx = Math.round(v.dx * 2);
-    const ly = Math.round(v.dy * 1.5);
-    // Sclera
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(-7, -5, 5, 6);
-    ctx.fillRect(2, -5, 5, 6);
-    // Pupils tracking movement direction
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(-5 + lx, -3 + ly, 3, 3);
-    ctx.fillRect(4 + lx, -3 + ly, 3, 3);
+    // Face
+    if (isFright) {
+      ctx.fillStyle = blinkWhite ? '#1e3a8a' : '#fef08a';
+      ctx.fillRect(-5, -3, 3, 3);
+      ctx.fillRect(2, -3, 3, 3);
+      // Wiggly frightened mouth
+      ctx.fillRect(-6, 3, 2, 2);
+      ctx.fillRect(-3, 2, 2, 2);
+      ctx.fillRect(0, 3, 2, 2);
+      ctx.fillRect(3, 2, 2, 2);
+    } else {
+      const v = DIR_VEC[ghost.dir];
+      const lx = Math.round(v.dx * 2);
+      const ly = Math.round(v.dy * 1.5);
+      // Sclera
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(-7, -5, 5, 6);
+      ctx.fillRect(2, -5, 5, 6);
+      // Pupils tracking movement direction
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(-5 + lx, -3 + ly, 3, 3);
+      ctx.fillRect(4 + lx, -3 + ly, 3, 3);
+    }
+  } finally {
+    ctx.restore();
   }
-
-  ctx.restore();
 }
 
 function drawGhostEyesInShadow(
@@ -1415,18 +1422,21 @@ function drawGhostEyesInShadow(
     const gy = Math.round(OFFSET_Y + ghost.y);
     const v = DIR_VEC[ghost.dir];
     ctx.save();
-    ctx.translate(gx, gy);
-    ctx.fillStyle = 'rgba(186, 230, 253, 0.25)';
-    ctx.beginPath();
-    ctx.arc(0, -1, 12, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(-6, -4, 5, 6);
-    ctx.fillRect(1, -4, 5, 6);
-    ctx.fillStyle = '#0284c7';
-    ctx.fillRect(-4 + Math.round(v.dx * 1.5), -2 + Math.round(v.dy * 1.5), 3, 3);
-    ctx.fillRect(3 + Math.round(v.dx * 1.5), -2 + Math.round(v.dy * 1.5), 3, 3);
-    ctx.restore();
+    try {
+      ctx.translate(gx, gy);
+      ctx.fillStyle = 'rgba(186, 230, 253, 0.25)';
+      ctx.beginPath();
+      ctx.arc(0, -1, 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(-6, -4, 5, 6);
+      ctx.fillRect(1, -4, 5, 6);
+      ctx.fillStyle = '#0284c7';
+      ctx.fillRect(-4 + Math.round(v.dx * 1.5), -2 + Math.round(v.dy * 1.5), 3, 3);
+      ctx.fillRect(3 + Math.round(v.dx * 1.5), -2 + Math.round(v.dy * 1.5), 3, 3);
+    } finally {
+      ctx.restore();
+    }
     return;
   }
 
@@ -1451,34 +1461,36 @@ function drawGhostEyesInShadow(
     : ghost.eyeGlow;
 
   ctx.save();
-  ctx.translate(gx, gy);
+  try {
+    ctx.translate(gx, gy);
 
-  // Soft concentric halo circles (NO shadowBlur!)
-  ctx.globalAlpha = alpha * 0.22;
-  ctx.fillStyle = glowColor;
-  ctx.beginPath();
-  ctx.arc(-4 + lx, -3 + ly, 7.5, 0, Math.PI * 2);
-  ctx.arc(4 + lx, -3 + ly, 7.5, 0, Math.PI * 2);
-  ctx.fill();
+    // Soft concentric halo circles (NO shadowBlur!)
+    ctx.globalAlpha = alpha * 0.22;
+    ctx.fillStyle = glowColor;
+    ctx.beginPath();
+    ctx.arc(-4 + lx, -3 + ly, 7.5, 0, Math.PI * 2);
+    ctx.arc(4 + lx, -3 + ly, 7.5, 0, Math.PI * 2);
+    ctx.fill();
 
-  ctx.globalAlpha = alpha * 0.45;
-  ctx.beginPath();
-  ctx.arc(-4 + lx, -3 + ly, 4.2, 0, Math.PI * 2);
-  ctx.arc(4 + lx, -3 + ly, 4.2, 0, Math.PI * 2);
-  ctx.fill();
+    ctx.globalAlpha = alpha * 0.45;
+    ctx.beginPath();
+    ctx.arc(-4 + lx, -3 + ly, 4.2, 0, Math.PI * 2);
+    ctx.arc(4 + lx, -3 + ly, 4.2, 0, Math.PI * 2);
+    ctx.fill();
 
-  // Sharp glowing pixel eyes
-  ctx.globalAlpha = Math.min(1, alpha * 1.15);
-  ctx.fillStyle = glowColor;
-  ctx.fillRect(-6 + lx, -5 + ly, 4, 3);
-  ctx.fillRect(2 + lx, -5 + ly, 4, 3);
+    // Sharp glowing pixel eyes
+    ctx.globalAlpha = Math.min(1, alpha * 1.15);
+    ctx.fillStyle = glowColor;
+    ctx.fillRect(-6 + lx, -5 + ly, 4, 3);
+    ctx.fillRect(2 + lx, -5 + ly, 4, 3);
 
-  // Hot white iris pinpoint
-  ctx.fillStyle = '#fff7ed';
-  ctx.fillRect(-5 + lx, -4 + ly, 2, 1.5);
-  ctx.fillRect(3 + lx, -4 + ly, 2, 1.5);
-
-  ctx.restore();
+    // Hot white iris pinpoint
+    ctx.fillStyle = '#fff7ed';
+    ctx.fillRect(-5 + lx, -4 + ly, 2, 1.5);
+    ctx.fillRect(3 + lx, -4 + ly, 2, 1.5);
+  } finally {
+    ctx.restore();
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -1499,6 +1511,8 @@ export function SpookyPacManModal({
   const lightCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const pausedFrameDrawnRef = useRef(false);
   const wakeLoopRef = useRef<(() => void) | null>(null);
+  const stopLoopRef = useRef<(() => void) | null>(null);
+  const occludedRef = useRef<boolean>(false);
   const audioRef = useRef<SpookyAudioSynth | null>(null);
   const worldRef = useRef<GameWorld | null>(null);
 
@@ -1648,10 +1662,20 @@ export function SpookyPacManModal({
   useVisibilityPause(pauseIfPlaying, open, { includeBlur: true });
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      occludedRef.current = false;
+      return;
+    }
     const checkOcclusion = () => {
-      if (modalRef.current && !isElementTopmostDialog(modalRef.current)) {
+      const occluded = Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
+      const wasOccluded = occludedRef.current;
+      occludedRef.current = occluded;
+      if (occluded) {
         pauseIfPlaying();
+        stopLoopRef.current?.();
+      } else if (wasOccluded) {
+        pausedFrameDrawnRef.current = false;
+        wakeLoopRef.current?.();
       }
     };
     checkOcclusion();
@@ -2526,6 +2550,7 @@ export function SpookyPacManModal({
       const lightCtx = lightCanvas?.getContext('2d') ?? null;
 
       ctx.save();
+      try {
 
       // Screen shake offset on chomp / hit
       if (w.shakeTimer > 0) {
@@ -2822,38 +2847,40 @@ export function SpookyPacManModal({
         const screenPy = OFFSET_Y + py;
 
         ctx.save();
-        ctx.beginPath();
-        ctx.moveTo(screenPx, screenPy);
-        for (let i = 0; i < CONE_RAYS; i++) {
-          ctx.lineTo(OFFSET_X + w.conePoly[i].x, OFFSET_Y + w.conePoly[i].y);
+        try {
+          ctx.beginPath();
+          ctx.moveTo(screenPx, screenPy);
+          for (let i = 0; i < CONE_RAYS; i++) {
+            ctx.lineTo(OFFSET_X + w.conePoly[i].x, OFFSET_Y + w.conePoly[i].y);
+          }
+          ctx.closePath();
+          ctx.clip();
+
+          // Subtle volumetric warm beam cone glow
+          const volGrad = ctx.createRadialGradient(
+            screenPx,
+            screenPy,
+            6,
+            screenPx,
+            screenPy,
+            effectiveBeamRange
+          );
+          const beamTintAlpha = (w.powerTimer > 0 ? 0.18 : 0.14) * w.flickerLevel;
+          volGrad.addColorStop(0, `rgba(255, 244, 196, ${beamTintAlpha.toFixed(3)})`);
+          volGrad.addColorStop(0.55, `rgba(254, 215, 128, ${(beamTintAlpha * 0.45).toFixed(3)})`);
+          volGrad.addColorStop(1, 'rgba(254, 215, 128, 0)');
+          ctx.fillStyle = volGrad;
+          ctx.fillRect(OFFSET_X, OFFSET_Y, MAZE_W, MAZE_H);
+
+          // Floating dust motes illuminated inside the flashlight beam!
+          for (const m of w.dustMotes) {
+            const shimmer = 0.35 + Math.sin(w.elapsed * 3.8 + m.phase) * 0.35;
+            ctx.fillStyle = `rgba(254, 243, 199, ${(shimmer * w.flickerLevel).toFixed(3)})`;
+            ctx.fillRect(OFFSET_X + m.x, OFFSET_Y + m.y, m.size, m.size);
+          }
+        } finally {
+          ctx.restore();
         }
-        ctx.closePath();
-        ctx.clip();
-
-        // Subtle volumetric warm beam cone glow
-        const volGrad = ctx.createRadialGradient(
-          screenPx,
-          screenPy,
-          6,
-          screenPx,
-          screenPy,
-          effectiveBeamRange
-        );
-        const beamTintAlpha = (w.powerTimer > 0 ? 0.18 : 0.14) * w.flickerLevel;
-        volGrad.addColorStop(0, `rgba(255, 244, 196, ${beamTintAlpha.toFixed(3)})`);
-        volGrad.addColorStop(0.55, `rgba(254, 215, 128, ${(beamTintAlpha * 0.45).toFixed(3)})`);
-        volGrad.addColorStop(1, 'rgba(254, 215, 128, 0)');
-        ctx.fillStyle = volGrad;
-        ctx.fillRect(OFFSET_X, OFFSET_Y, MAZE_W, MAZE_H);
-
-        // Floating dust motes illuminated inside the flashlight beam!
-        for (const m of w.dustMotes) {
-          const shimmer = 0.35 + Math.sin(w.elapsed * 3.8 + m.phase) * 0.35;
-          ctx.fillStyle = `rgba(254, 243, 199, ${(shimmer * w.flickerLevel).toFixed(3)})`;
-          ctx.fillRect(OFFSET_X + m.x, OFFSET_Y + m.y, m.size, m.size);
-        }
-
-        ctx.restore();
       }
 
       // 8. Golden Power Orb Radiance Wash & Expanding Shockwave Ring
@@ -2891,9 +2918,12 @@ export function SpookyPacManModal({
       ctx.globalAlpha = 1;
       if (w.koiParticles.length > 0) {
         ctx.save();
-        ctx.translate(OFFSET_X, OFFSET_Y);
-        renderKoiParticles(ctx, w.koiParticles, performance.now());
-        ctx.restore();
+        try {
+          ctx.translate(OFFSET_X, OFFSET_Y);
+          renderKoiParticles(ctx, w.koiParticles, performance.now());
+        } finally {
+          ctx.restore();
+        }
       }
 
       // 11. Floating Combo & Reward Popups (+200 -> +400 -> +800 -> +1600)
@@ -2917,10 +2947,15 @@ export function SpookyPacManModal({
         ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
       }
 
-      ctx.restore();
+      } finally {
+        ctx.restore();
+      }
     };
 
     let disposed = false;
+
+    const isOccluded = () =>
+      Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
 
     const stopRaf = () => {
       if (rafId !== 0) {
@@ -2931,7 +2966,7 @@ export function SpookyPacManModal({
 
     const tick = (now: number) => {
       rafId = 0;
-      if (disposed || (typeof document !== 'undefined' && document.hidden)) {
+      if (disposed || (typeof document !== 'undefined' && document.hidden) || occludedRef.current) {
         return;
       }
       const w = worldRef.current;
@@ -2966,7 +3001,12 @@ export function SpookyPacManModal({
         }
       }
 
-      if (!disposed && !(typeof document !== 'undefined' && document.hidden)) {
+      if (
+        !disposed &&
+        !(typeof document !== 'undefined' && document.hidden) &&
+        !occludedRef.current &&
+        rafId === 0
+      ) {
         rafId = window.requestAnimationFrame(tick);
       }
     };
@@ -2974,12 +3014,14 @@ export function SpookyPacManModal({
     const startRaf = () => {
       if (disposed || rafId !== 0) return;
       if (typeof document !== 'undefined' && document.hidden) return;
+      if (occludedRef.current) return;
       lastTime = performance.now();
       rafId = window.requestAnimationFrame(tick);
     };
 
     pausedFrameDrawnRef.current = false;
     wakeLoopRef.current = startRaf;
+    stopLoopRef.current = stopRaf;
 
     const onVisibilityChange = () => {
       if (typeof document !== 'undefined' && document.hidden) {
@@ -3003,6 +3045,7 @@ export function SpookyPacManModal({
     return () => {
       disposed = true;
       wakeLoopRef.current = null;
+      stopLoopRef.current = null;
       stopRaf();
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', onVisibilityChange);

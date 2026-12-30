@@ -9,7 +9,10 @@ import {
 } from '../lib/character';
 import { drawWorldCharacter, drawWorldPet } from '../lib/pixelRenderer';
 import { EDITION } from '../lib/editionConfig';
-import { isElementTopmostDialog } from '../lib/externalDialogTracker';
+import {
+  isElementTopmostDialog,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 import { soundEngine } from '../lib/sound';
 import {
   FRIEND_BOND_CHANGED_EVENT,
@@ -523,6 +526,7 @@ export function TownPassportModal({
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.key !== 'Escape') return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.repeat) {
         e.preventDefault();
         return;
@@ -582,30 +586,34 @@ export function TownPassportModal({
     }
   }, []);
 
-  // Animated Pixel Character + Pet Portrait Canvas (pauses on hidden tab; static frame on reduced motion)
+  // Animated Pixel Character + Pet Portrait Canvas (pauses on hidden tab or external occlusion; static frame on reduced motion)
   useEffect(() => {
     if (!open || activeTab !== 'archive') return;
     const canvas = portraitCanvasRef.current;
     if (!canvas) return;
+    if (canvas.width <= 0 || canvas.height <= 0) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
     const drawPortraitFrame = (now: number) => {
+      if (canvas.width <= 0 || canvas.height <= 0) return;
       ctx.save();
-      ctx.setTransform(PORTRAIT_SCALE, 0, 0, PORTRAIT_SCALE, 0, 0);
-      ctx.imageSmoothingEnabled = false;
-      ctx.clearRect(0, 0, PORTRAIT_LOGICAL_W, PORTRAIT_LOGICAL_H);
+      try {
+        ctx.setTransform(PORTRAIT_SCALE, 0, 0, PORTRAIT_SCALE, 0, 0);
+        ctx.imageSmoothingEnabled = false;
+        ctx.clearRect(0, 0, PORTRAIT_LOGICAL_W, PORTRAIT_LOGICAL_H);
 
-      drawPassportPortraitBackdrop(
-        ctx,
-        PORTRAIT_LOGICAL_W,
-        PORTRAIT_LOGICAL_H,
-        now
-      );
-      drawWorldCharacter(ctx, 38, 60, character, 'right', false, now, false);
-      drawWorldPet(ctx, 78, 60, pet, 'left', 'happy', now);
-
-      ctx.restore();
+        drawPassportPortraitBackdrop(
+          ctx,
+          PORTRAIT_LOGICAL_W,
+          PORTRAIT_LOGICAL_H,
+          now
+        );
+        drawWorldCharacter(ctx, 38, 60, character, 'right', false, now, false);
+        drawWorldPet(ctx, 78, 60, pet, 'left', 'happy', now);
+      } finally {
+        ctx.restore();
+      }
     };
 
     if (prefersReducedMotion) {
@@ -613,13 +621,30 @@ export function TownPassportModal({
       return;
     }
 
+    const isOccluded = () =>
+      Boolean(modalRef.current) && !isElementTopmostDialog(modalRef.current);
+
     let mounted = true;
     let rafId = 0;
+    let pausedByOcclusion = isOccluded();
+
+    const stopLoop = () => {
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
+    const startLoop = () => {
+      if (!mounted || rafId || document.hidden || pausedByOcclusion) return;
+      rafId = window.requestAnimationFrame(render);
+    };
+
     const render = (now: number) => {
       rafId = 0;
-      if (!mounted || document.hidden) return;
+      if (!mounted || document.hidden || pausedByOcclusion) return;
       drawPortraitFrame(now);
-      if (mounted && !document.hidden) {
+      if (mounted && !document.hidden && !pausedByOcclusion) {
         rafId = window.requestAnimationFrame(render);
       }
     };
@@ -627,30 +652,36 @@ export function TownPassportModal({
     const onVisibilityChange = () => {
       if (!mounted) return;
       if (document.hidden) {
-        if (rafId) {
-          window.cancelAnimationFrame(rafId);
-          rafId = 0;
-        }
-      } else if (!rafId) {
-        rafId = window.requestAnimationFrame(render);
+        stopLoop();
+      } else {
+        startLoop();
+      }
+    };
+
+    const onVisibleDialogsChange = () => {
+      if (!mounted) return;
+      const occluded = isOccluded();
+      if (occluded === pausedByOcclusion) return;
+      pausedByOcclusion = occluded;
+      if (pausedByOcclusion) {
+        stopLoop();
+      } else {
+        startLoop();
       }
     };
 
     document.addEventListener('visibilitychange', onVisibilityChange);
-    if (!document.hidden) {
-      rafId = window.requestAnimationFrame(render);
-    }
+    const unsubDialogs = subscribeVisibleDialogs(onVisibleDialogsChange);
+    startLoop();
     return () => {
       mounted = false;
       document.removeEventListener('visibilitychange', onVisibilityChange);
-      if (rafId) {
-        window.cancelAnimationFrame(rafId);
-        rafId = 0;
-      }
+      unsubDialogs();
+      stopLoop();
     };
   }, [open, activeTab, character, pet, prefersReducedMotion]);
 
-  // Animated 260x230 6-Axis Radar Chart Canvas (pauses on hidden tab; static settled frame on reduced motion)
+  // Animated 260x230 6-Axis Radar Chart Canvas (pauses on hidden tab or external occlusion; static settled frame on reduced motion)
   useEffect(() => {
     if (!open || activeTab !== 'archive') return;
     const canvas = radarCanvasRef.current;
@@ -661,33 +692,57 @@ export function TownPassportModal({
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     canvas.width = RADAR_W * dpr;
     canvas.height = RADAR_H * dpr;
+    if (canvas.width <= 0 || canvas.height <= 0) return;
 
     if (prefersReducedMotion) {
       ctx.save();
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      drawPassportRadarChart(ctx, profile.axes, 1, 0);
-      ctx.restore();
+      try {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        drawPassportRadarChart(ctx, profile.axes, 1, 0);
+      } finally {
+        ctx.restore();
+      }
       return;
     }
+
+    const isOccluded = () =>
+      Boolean(modalRef.current) && !isElementTopmostDialog(modalRef.current);
 
     const startedAt = performance.now();
     const animDurationMs = 680;
     let mounted = true;
     let rafId = 0;
+    let pausedByOcclusion = isOccluded();
+
+    const stopLoop = () => {
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
+    const startLoop = () => {
+      if (!mounted || rafId || document.hidden || pausedByOcclusion) return;
+      rafId = window.requestAnimationFrame(renderRadar);
+    };
 
     const renderRadar = (now: number) => {
       rafId = 0;
-      if (!mounted || document.hidden) return;
+      if (!mounted || document.hidden || pausedByOcclusion) return;
+      if (canvas.width <= 0 || canvas.height <= 0) return;
       const elapsed = now - startedAt;
       const progress = Math.min(1, elapsed / animDurationMs);
       const pulsePhase = elapsed / 520;
 
       ctx.save();
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      drawPassportRadarChart(ctx, profile.axes, progress, pulsePhase);
-      ctx.restore();
+      try {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        drawPassportRadarChart(ctx, profile.axes, progress, pulsePhase);
+      } finally {
+        ctx.restore();
+      }
 
-      if (mounted && !document.hidden) {
+      if (mounted && !document.hidden && !pausedByOcclusion) {
         rafId = window.requestAnimationFrame(renderRadar);
       }
     };
@@ -695,26 +750,32 @@ export function TownPassportModal({
     const onVisibilityChange = () => {
       if (!mounted) return;
       if (document.hidden) {
-        if (rafId) {
-          window.cancelAnimationFrame(rafId);
-          rafId = 0;
-        }
-      } else if (!rafId) {
-        rafId = window.requestAnimationFrame(renderRadar);
+        stopLoop();
+      } else {
+        startLoop();
+      }
+    };
+
+    const onVisibleDialogsChange = () => {
+      if (!mounted) return;
+      const occluded = isOccluded();
+      if (occluded === pausedByOcclusion) return;
+      pausedByOcclusion = occluded;
+      if (pausedByOcclusion) {
+        stopLoop();
+      } else {
+        startLoop();
       }
     };
 
     document.addEventListener('visibilitychange', onVisibilityChange);
-    if (!document.hidden) {
-      rafId = window.requestAnimationFrame(renderRadar);
-    }
+    const unsubDialogs = subscribeVisibleDialogs(onVisibleDialogsChange);
+    startLoop();
     return () => {
       mounted = false;
       document.removeEventListener('visibilitychange', onVisibilityChange);
-      if (rafId) {
-        window.cancelAnimationFrame(rafId);
-        rafId = 0;
-      }
+      unsubDialogs();
+      stopLoop();
     };
   }, [open, activeTab, profile.axes, prefersReducedMotion]);
 

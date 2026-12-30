@@ -220,12 +220,20 @@ export function appendDungeonClearRecord(
   };
   const updated = [record, ...existing].slice(0, MAX_STORED_RECORDS);
   if (typeof window !== 'undefined') {
+    let persisted = false;
     try {
       window.localStorage.setItem(CLEAR_RECORDS_STORAGE_KEY, JSON.stringify(updated));
+      persisted = true;
     } catch {
       // Ignore private-mode storage quota errors
     }
-    window.dispatchEvent(new Event('furrytown:main-story-changed'));
+    if (persisted) {
+      try {
+        window.dispatchEvent(new Event('furrytown:main-story-changed'));
+      } catch {
+        // Ignore event dispatch errors in restricted environments
+      }
+    }
   }
   return record;
 }
@@ -553,7 +561,7 @@ export function compareRunWithHistory(
 
   const currentRunNumber =
     currentValid && typeof current.runNumber === 'number' && Number.isFinite(current.runNumber)
-      ? current.runNumber
+      ? Math.max(0, Math.floor(current.runNumber))
       : 0;
 
   return {

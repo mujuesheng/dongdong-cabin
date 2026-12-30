@@ -131,7 +131,11 @@ export function loadAiGraderConfig(): AiGraderConfig {
   try {
     const raw = window.localStorage.getItem(AI_CONFIG_STORAGE_KEY);
     if (!raw) return def;
-    const parsed = JSON.parse(raw) as Partial<AiGraderConfig>;
+    const parsedRaw: unknown = JSON.parse(raw);
+    if (!parsedRaw || typeof parsedRaw !== 'object' || Array.isArray(parsedRaw)) {
+      return def;
+    }
+    const parsed = parsedRaw as Partial<AiGraderConfig>;
     const provider: AiProviderId =
       parsed.provider === 'deepseek' ||
       parsed.provider === 'openai' ||

@@ -97,6 +97,7 @@ export function stepCompanionPetFollow(
   }
   const dt = Math.min(0.05, opts.dtSec);
   const nowMs = Number.isFinite(opts.nowMs) ? opts.nowMs : 0;
+  if (mem.repathAtMs > nowMs + 1000) mem.repathAtMs = 0;
 
   const offsetX = Number.isFinite(opts.offsetX) ? opts.offsetX! : 26;
   const offsetY = Number.isFinite(opts.offsetY) ? opts.offsetY! : 4;
@@ -104,7 +105,10 @@ export function stepCompanionPetFollow(
   const leaderSpeed = Number.isFinite(leader.speed) && leader.speed! >= 0 ? leader.speed! : 84;
   const idleState = opts.idleState ?? 'idle';
   const usePathfinding = opts.usePathfinding ?? true;
-  const gridStep = opts.gridStep ?? 10;
+  const gridStep =
+    typeof opts.gridStep === 'number' && Number.isFinite(opts.gridStep) && opts.gridStep > 0
+      ? opts.gridStep
+      : 10;
 
   // 1. Keep pet out of unwalkable geometry if pushed by zone transitions or props
   if (!Number.isFinite(pet.x) || !Number.isFinite(pet.y) || !isPositionWalkable(pet.x, pet.y, colMap)) {
@@ -131,8 +135,8 @@ export function stepCompanionPetFollow(
 
   const rawGoalX = leader.x + mem.side * offsetX;
   let rawGoalY = leader.y + offsetY;
-  if (opts.yMin !== undefined) rawGoalY = Math.max(opts.yMin, rawGoalY);
-  if (opts.yMax !== undefined) rawGoalY = Math.min(opts.yMax, rawGoalY);
+  if (typeof opts.yMin === 'number' && Number.isFinite(opts.yMin)) rawGoalY = Math.max(opts.yMin, rawGoalY);
+  if (typeof opts.yMax === 'number' && Number.isFinite(opts.yMax)) rawGoalY = Math.min(opts.yMax, rawGoalY);
 
   const goal = isPositionWalkable(rawGoalX, rawGoalY, colMap)
     ? { x: rawGoalX, y: rawGoalY }

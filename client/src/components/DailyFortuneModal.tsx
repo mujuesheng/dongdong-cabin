@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { EDITION } from '../lib/editionConfig';
-import { isElementTopmostDialog } from '../lib/externalDialogTracker';
+import {
+  isElementTopmostDialog,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 import { isPixelcoreReducedMotion } from '../lib/pixelcoreLighting2D';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { soundEngine } from '../lib/sound';
@@ -1229,55 +1232,58 @@ function renderLuckyWheelCanvas(
       wedge.textColor === '#faf5ff';
 
     ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(flipLabel ? mid + Math.PI : mid);
-    ctx.textAlign = flipLabel ? 'left' : 'right';
-    ctx.textBaseline = 'middle';
-    ctx.font = wedge.isJackpot
-      ? '900 13px "Inter", "Microsoft YaHei", sans-serif'
-      : '800 13px "Inter", "Microsoft YaHei", sans-serif';
+    try {
+      ctx.translate(cx, cy);
+      ctx.rotate(flipLabel ? mid + Math.PI : mid);
+      ctx.textAlign = flipLabel ? 'left' : 'right';
+      ctx.textBaseline = 'middle';
+      ctx.font = wedge.isJackpot
+        ? '900 13px "Inter", "Microsoft YaHei", sans-serif'
+        : '800 13px "Inter", "Microsoft YaHei", sans-serif';
 
-    // Crisp 1px offset shadow behind text for high readability (zero shadowBlur)
-    ctx.fillStyle = wedge.isJackpot
-      ? '#450a0a'
-      : isLightText
-      ? 'rgba(15,23,42,0.48)'
-      : 'rgba(255,255,255,0.28)';
-    ctx.fillText(wedge.shortLabel, labelX + 1, 1);
+      // Crisp 1px offset shadow behind text for high readability (zero shadowBlur)
+      ctx.fillStyle = wedge.isJackpot
+        ? '#450a0a'
+        : isLightText
+        ? 'rgba(15,23,42,0.48)'
+        : 'rgba(255,255,255,0.28)';
+      ctx.fillText(wedge.shortLabel, labelX + 1, 1);
 
-    ctx.fillStyle = wedge.textColor;
-    ctx.fillText(wedge.shortLabel, labelX, 0);
+      ctx.fillStyle = wedge.textColor;
+      ctx.fillText(wedge.shortLabel, labelX, 0);
 
-    // Crisp pixel icon centered on (ix, 0) so flipped left-half wedges stay upright
-    const ix = flipLabel ? -(WHEEL_INNER_RADIUS - 18) : WHEEL_INNER_RADIUS - 18;
-    const iy = -4;
-    if (wedge.isJackpot) {
-      const cx0 = flipLabel ? ix - 5 : ix - 4;
-      ctx.fillStyle = '#2a170b';
-      ctx.fillRect(cx0, iy, 9, 8);
-      ctx.fillStyle = '#fde047';
-      ctx.fillRect(cx0 + 1, iy + 3, 7, 4);
-      ctx.fillRect(cx0 + 1, iy + 1, 1, 2);
-      ctx.fillRect(cx0 + 4, iy + 1, 1, 2);
-      ctx.fillRect(cx0 + 7, iy + 1, 1, 2);
-      ctx.fillStyle = '#dc2626';
-      ctx.fillRect(cx0 + 4, iy + 4, 1, 2);
-    } else {
-      const cx0 = ix - 4;
-      ctx.fillStyle = '#2a170b';
-      ctx.fillRect(cx0 + 1, iy, 6, 8);
-      ctx.fillRect(cx0, iy + 1, 8, 6);
-      ctx.fillStyle = '#f59e0b';
-      ctx.fillRect(cx0 + 1, iy + 1, 6, 6);
-      ctx.fillStyle = '#fef08a';
-      ctx.fillRect(cx0 + 2, iy + 2, 3, 2);
+      // Crisp pixel icon centered on (ix, 0) so flipped left-half wedges stay upright
+      const ix = flipLabel ? -(WHEEL_INNER_RADIUS - 18) : WHEEL_INNER_RADIUS - 18;
+      const iy = -4;
+      if (wedge.isJackpot) {
+        const cx0 = flipLabel ? ix - 5 : ix - 4;
+        ctx.fillStyle = '#2a170b';
+        ctx.fillRect(cx0, iy, 9, 8);
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(cx0 + 1, iy + 3, 7, 4);
+        ctx.fillRect(cx0 + 1, iy + 1, 1, 2);
+        ctx.fillRect(cx0 + 4, iy + 1, 1, 2);
+        ctx.fillRect(cx0 + 7, iy + 1, 1, 2);
+        ctx.fillStyle = '#dc2626';
+        ctx.fillRect(cx0 + 4, iy + 4, 1, 2);
+      } else {
+        const cx0 = ix - 4;
+        ctx.fillStyle = '#2a170b';
+        ctx.fillRect(cx0 + 1, iy, 6, 8);
+        ctx.fillRect(cx0, iy + 1, 8, 6);
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillRect(cx0 + 1, iy + 1, 6, 6);
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(cx0 + 2, iy + 2, 3, 2);
+      }
+
+      // Subtle pixel gem/dot closer to center hub (mirrored onto same radial band)
+      const pipX = flipLabel ? -39 : 34;
+      ctx.fillStyle = wedge.rimColor;
+      ctx.fillRect(pipX, -2, 5, 4);
+    } finally {
+      ctx.restore();
     }
-
-    // Subtle pixel gem/dot closer to center hub (mirrored onto same radial band)
-    const pipX = flipLabel ? -39 : 34;
-    ctx.fillStyle = wedge.rimColor;
-    ctx.fillRect(pipX, -2, 5, 4);
-    ctx.restore();
   }
 
   // Inner wood border around wedges
@@ -1347,45 +1353,47 @@ function renderLuckyWheelCanvas(
   ctx.fillRect(pivotX - 12, 6, 24, 3);
 
   ctx.save();
-  ctx.translate(pivotX, pivotY);
-  ctx.rotate(flapperAngle);
+  try {
+    ctx.translate(pivotX, pivotY);
+    ctx.rotate(flapperAngle);
 
-  // Pointer triangular wooden & crimson tongue
-  ctx.beginPath();
-  ctx.moveTo(-10, -2);
-  ctx.lineTo(10, -2);
-  ctx.lineTo(4, 24);
-  ctx.lineTo(0, 31);
-  ctx.lineTo(-4, 24);
-  ctx.closePath();
-  ctx.fillStyle = '#3d1c0a';
-  ctx.fill();
+    // Pointer triangular wooden & crimson tongue
+    ctx.beginPath();
+    ctx.moveTo(-10, -2);
+    ctx.lineTo(10, -2);
+    ctx.lineTo(4, 24);
+    ctx.lineTo(0, 31);
+    ctx.lineTo(-4, 24);
+    ctx.closePath();
+    ctx.fillStyle = '#3d1c0a';
+    ctx.fill();
 
-  ctx.beginPath();
-  ctx.moveTo(-7, 0);
-  ctx.lineTo(7, 0);
-  ctx.lineTo(2.5, 22);
-  ctx.lineTo(0, 27);
-  ctx.lineTo(-2.5, 22);
-  ctx.closePath();
-  ctx.fillStyle = '#dc2626';
-  ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-7, 0);
+    ctx.lineTo(7, 0);
+    ctx.lineTo(2.5, 22);
+    ctx.lineTo(0, 27);
+    ctx.lineTo(-2.5, 22);
+    ctx.closePath();
+    ctx.fillStyle = '#dc2626';
+    ctx.fill();
 
-  // Golden center stripe on pointer
-  ctx.fillStyle = '#fde047';
-  ctx.fillRect(-1.5, 4, 3, 15);
+    // Golden center stripe on pointer
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(-1.5, 4, 3, 15);
 
-  // Brass pivot rivet
-  ctx.beginPath();
-  ctx.arc(0, 0, 6, 0, TWO_PI);
-  ctx.fillStyle = '#3d1c0a';
-  ctx.fill();
-  ctx.beginPath();
-  ctx.arc(0, 0, 4, 0, TWO_PI);
-  ctx.fillStyle = '#fde047';
-  ctx.fill();
-
-  ctx.restore();
+    // Brass pivot rivet
+    ctx.beginPath();
+    ctx.arc(0, 0, 6, 0, TWO_PI);
+    ctx.fillStyle = '#3d1c0a';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(0, 0, 4, 0, TWO_PI);
+    ctx.fillStyle = '#fde047';
+    ctx.fill();
+  } finally {
+    ctx.restore();
+  }
 
   // 8. Crisp Pixelfx Kinetic Bursts (zero blur)
   for (let i = 0; i < vfxList.length; i++) {
@@ -1455,6 +1463,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
   const vfxRef = useRef<PixelfxEffectEntity[]>([]);
   const lastFrameTimeRef = useRef<number>(0);
   const hiddenAtRef = useRef<number>(0);
+  const wakeLoopRef = useRef<(() => void) | null>(null);
 
   const todayStr = getTodayDateStr();
   const hasDrawnToday = isDateAtOrAfter(fortuneState.lastFreeDate, todayStr);
@@ -1699,6 +1708,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
       confettiRef.current = [];
       vfxRef.current = [];
       highlightWedgeRef.current = null;
+      highlightUntilRef.current = 0;
       setIsShaking(false);
       setIsSpinning(false);
       setCheckInRewardFlash(null);
@@ -1710,6 +1720,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
       setFortuneState(latest);
       setHoneyCoins(recovery ? recovery.coinsTotal : getTownHoneyCoins());
       setActiveBlessing(getActiveDailyFortuneBlessing(today));
+      wakeLoopRef.current?.();
     };
     window.addEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
     return () => {
@@ -1747,9 +1758,10 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, onClose]);
 
-  // Canvas requestAnimationFrame loop (active only while open, cleaned up cleanly)
+  // Canvas requestAnimationFrame loop (active only while open & animating; pauses on hidden/occluded and stops when settled)
   useEffect(() => {
     if (!open) {
+      wakeLoopRef.current = null;
       if (rafRef.current !== null) {
         window.cancelAnimationFrame(rafRef.current);
         rafRef.current = null;
@@ -1761,14 +1773,25 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
       confettiRef.current = [];
       vfxRef.current = [];
       highlightWedgeRef.current = null;
+      highlightUntilRef.current = 0;
       return;
     }
 
+    const isOccluded = () =>
+      Boolean(modalRef.current) && !isElementTopmostDialog(modalRef.current);
+
     let disposed = false;
+    let pausedByOcclusion = isOccluded();
+    const isPaused = () =>
+      (typeof document !== 'undefined' && document.hidden) || pausedByOcclusion;
+    let wasPaused = isPaused();
+    if (wasPaused) {
+      hiddenAtRef.current = performance.now();
+    }
 
     const loop = (now: number) => {
       rafRef.current = null;
-      if (disposed || (typeof document !== 'undefined' && document.hidden)) {
+      if (disposed || isPaused()) {
         return;
       }
       const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTimeRef.current) / 1000));
@@ -1846,9 +1869,13 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
         highlightWedgeRef.current !== null && now < highlightUntilRef.current
           ? highlightWedgeRef.current
           : null;
+      if (activeHighlight === null && highlightWedgeRef.current !== null) {
+        highlightWedgeRef.current = null;
+        highlightUntilRef.current = 0;
+      }
 
       const canvas = canvasRef.current;
-      if (canvas) {
+      if (canvas && canvas.width > 0 && canvas.height > 0) {
         const ctx = canvas.getContext('2d');
         if (ctx) {
           renderLuckyWheelCanvas(
@@ -1863,14 +1890,21 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
         }
       }
 
-      if (!disposed && !(typeof document !== 'undefined' && document.hidden)) {
+      const hasActiveMotion =
+        Boolean(pendingSpinRef.current) ||
+        Math.abs(flapperAngleRef.current) > 0.004 ||
+        confettiRef.current.length > 0 ||
+        vfxRef.current.length > 0 ||
+        activeHighlight !== null;
+
+      if (!disposed && !isPaused() && hasActiveMotion) {
         rafRef.current = window.requestAnimationFrame(loop);
       }
     };
 
     const startLoop = () => {
       if (disposed || rafRef.current !== null) return;
-      if (typeof document !== 'undefined' && document.hidden) return;
+      if (isPaused()) return;
       lastFrameTimeRef.current = performance.now();
       rafRef.current = window.requestAnimationFrame(loop);
     };
@@ -1882,18 +1916,21 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
       }
     };
 
-    const onVisibilityChange = () => {
-      if (document.hidden) {
+    const syncPauseState = () => {
+      const nextPaused = isPaused();
+      if (nextPaused === wasPaused) return;
+      wasPaused = nextPaused;
+      if (nextPaused) {
         hiddenAtRef.current = performance.now();
         stopLoop();
       } else {
         if (hiddenAtRef.current > 0) {
-          const hiddenDelta = Math.max(0, performance.now() - hiddenAtRef.current);
+          const pausedDelta = Math.max(0, performance.now() - hiddenAtRef.current);
           if (pendingSpinRef.current) {
-            pendingSpinRef.current.startTime += hiddenDelta;
+            pendingSpinRef.current.startTime += pausedDelta;
           }
           if (highlightUntilRef.current > 0) {
-            highlightUntilRef.current += hiddenDelta;
+            highlightUntilRef.current += pausedDelta;
           }
           hiddenAtRef.current = 0;
         }
@@ -1901,18 +1938,31 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
       }
     };
 
+    const onVisibilityChange = () => {
+      syncPauseState();
+    };
+
+    const onVisibleDialogsChange = () => {
+      pausedByOcclusion = isOccluded();
+      syncPauseState();
+    };
+
+    wakeLoopRef.current = startLoop;
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', onVisibilityChange);
     }
+    const unsubDialogs = subscribeVisibleDialogs(onVisibleDialogsChange);
     startLoop();
 
     return () => {
       disposed = true;
+      wakeLoopRef.current = null;
       hiddenAtRef.current = 0;
       stopLoop();
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', onVisibilityChange);
       }
+      unsubDialogs();
       if (pendingSpinRef.current) {
         settlePendingSpin(false);
       }
@@ -2142,6 +2192,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
     };
     setIsSpinning(true);
     setWheelNotice(null);
+    wakeLoopRef.current?.();
   }, [isSpinning, showNotice]);
 
   if (!open) return null;

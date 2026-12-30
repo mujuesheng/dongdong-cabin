@@ -57,17 +57,23 @@ export function PixelCabinExterior({
   useEffect(() => {
     if (!dialogue) return;
     const onEscapeCapture = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (
         e.key !== 'Escape' ||
         e.defaultPrevented ||
         e.isComposing ||
         e.keyCode === 229 ||
-        e.repeat ||
         (typeof document !== 'undefined' && Boolean(document.fullscreenElement))
       ) {
         return;
       }
       if (getFreshVisibleDialogs().some((el) => !el.closest('[data-exterior-inline-dialog]'))) {
+        return;
+      }
+      if (e.repeat) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
         return;
       }
       e.preventDefault();

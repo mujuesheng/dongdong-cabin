@@ -203,7 +203,7 @@ function readEndlessBestFloor(): number {
   const direct = asNonNegInt(raw);
   if (direct > 0) return direct;
   const parsed = safeJsonParse(raw) as Record<string, unknown> | null;
-  if (parsed && typeof parsed === 'object') {
+  if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
     return asNonNegInt(parsed.bestFloor ?? parsed.floor ?? parsed.best ?? 0);
   }
   return 0;
@@ -215,12 +215,12 @@ function readBossRushClears(): number {
     const direct = asNonNegInt(raw);
     if (direct > 0 || raw.trim() === '0') return direct;
     const parsed = safeJsonParse(raw) as Record<string, unknown> | null;
-    if (parsed && typeof parsed === 'object') {
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
       return asNonNegInt(parsed.clears ?? parsed.count ?? 0);
     }
   }
   const hollow = safeJsonParse(safeGetItem(HOLLOW_SAVE_KEY)) as Record<string, unknown> | null;
-  if (hollow && typeof hollow === 'object') {
+  if (hollow && typeof hollow === 'object' && !Array.isArray(hollow)) {
     return asNonNegInt(hollow.bossRushClears);
   }
   return 0;

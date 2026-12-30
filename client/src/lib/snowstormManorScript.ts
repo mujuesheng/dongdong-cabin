@@ -268,7 +268,11 @@ export function trySaveSnowstormManorSave(next: SnowstormManorSave): {
   try {
     localStorage.setItem(SNOWSTORM_MANOR_SAVE_KEY, JSON.stringify(sanitized));
     if (typeof window !== 'undefined') {
-      window.dispatchEvent(new Event('dongdong:snowstorm-manor-changed'));
+      try {
+        window.dispatchEvent(new Event('dongdong:snowstorm-manor-changed'));
+      } catch {
+        // Ignore post-write event dispatch errors
+      }
     }
     return { save: sanitized, persisted: true };
   } catch {

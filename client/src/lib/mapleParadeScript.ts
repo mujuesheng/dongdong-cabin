@@ -232,7 +232,11 @@ export function trySaveMapleParadeSave(next: MapleParadeSave): {
   try {
     localStorage.setItem(MAPLE_PARADE_SAVE_KEY, JSON.stringify(sanitized));
     if (typeof window !== 'undefined') {
-      window.dispatchEvent(new Event('dongdong:maple-parade-changed'));
+      try {
+        window.dispatchEvent(new Event('dongdong:maple-parade-changed'));
+      } catch {
+        // Ignore post-write event dispatch errors
+      }
     }
     return { save: sanitized, persisted: true };
   } catch {

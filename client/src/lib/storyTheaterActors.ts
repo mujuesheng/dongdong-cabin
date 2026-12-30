@@ -337,6 +337,7 @@ const ACTOR_META: Record<StoryActorSpecies, ActorMeta> = {
 // ============================================================================
 
 function clamp(v: number, min: number, max: number): number {
+  if (!Number.isFinite(v)) return min;
   return Math.max(min, Math.min(max, v));
 }
 
@@ -540,7 +541,14 @@ function stripOuterOutline(src: HTMLCanvasElement): HTMLCanvasElement {
     out.height = 0;
     return src;
   }
-  const img = sCtx.getImageData(0, 0, w, h);
+  let img: ImageData;
+  try {
+    img = sCtx.getImageData(0, 0, w, h);
+  } catch {
+    out.width = 0;
+    out.height = 0;
+    return src;
+  }
   const d = img.data;
   const [or, og, ob] = hexToRgb(OUTLINE);
 
@@ -570,7 +578,14 @@ function applyHiResOutline(src: HTMLCanvasElement, outlineHex = OUTLINE): HTMLCa
     out.height = 0;
     return src;
   }
-  const sData = sCtx.getImageData(0, 0, w, h).data;
+  let sData: Uint8ClampedArray;
+  try {
+    sData = sCtx.getImageData(0, 0, w, h).data;
+  } catch {
+    out.width = 0;
+    out.height = 0;
+    return src;
+  }
   const [or, og, ob] = hexToRgb(outlineHex);
   const dImg = oCtx.createImageData(w, h);
   const dData = dImg.data;
@@ -710,9 +725,22 @@ function drawLayeredHalo(
   maxAlpha: number,
   layers = 3
 ): void {
-  for (let i = layers; i >= 1; i--) {
-    const frac = i / layers;
-    const alpha = (maxAlpha / layers) * (1.28 - frac * 0.55);
+  if (
+    !Number.isFinite(cx) ||
+    !Number.isFinite(cy) ||
+    !Number.isFinite(rx) ||
+    !Number.isFinite(ry) ||
+    rx <= 0 ||
+    ry <= 0 ||
+    !Number.isFinite(maxAlpha) ||
+    maxAlpha <= 0
+  ) {
+    return;
+  }
+  const safeLayers = Number.isFinite(layers) ? Math.max(1, Math.round(layers)) : 3;
+  for (let i = safeLayers; i >= 1; i--) {
+    const frac = i / safeLayers;
+    const alpha = (maxAlpha / safeLayers) * (1.28 - frac * 0.55);
     ctx.fillStyle = `rgba(${r},${g},${b},${alpha.toFixed(3)})`;
     ctx.beginPath();
     ctx.ellipse(
@@ -739,19 +767,22 @@ function drawPixelTextOutlined(
   outlineColor = OUTLINE
 ): void {
   ctx.save();
-  ctx.font = `bold ${size}px "Microsoft YaHei", "PingFang SC", monospace`;
-  ctx.textAlign = align;
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = outlineColor;
-  const rx = Math.round(x);
-  const ry = Math.round(y);
-  ctx.fillText(text, rx - 1, ry);
-  ctx.fillText(text, rx + 1, ry);
-  ctx.fillText(text, rx, ry - 1);
-  ctx.fillText(text, rx, ry + 1);
-  ctx.fillStyle = color;
-  ctx.fillText(text, rx, ry);
-  ctx.restore();
+  try {
+    ctx.font = `bold ${size}px "Microsoft YaHei", "PingFang SC", monospace`;
+    ctx.textAlign = align;
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = outlineColor;
+    const rx = Math.round(x);
+    const ry = Math.round(y);
+    ctx.fillText(text, rx - 1, ry);
+    ctx.fillText(text, rx + 1, ry);
+    ctx.fillText(text, rx, ry - 1);
+    ctx.fillText(text, rx, ry + 1);
+    ctx.fillStyle = color;
+    ctx.fillText(text, rx, ry);
+  } finally {
+    ctx.restore();
+  }
 }
 
 // ============================================================================
@@ -2024,6 +2055,16 @@ function applyExpressionOverlay72(
 const MAX_STORY_ACTOR_SPRITE_CACHE = 360;
 const cleanStoryBases = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
 const storyActorSpriteCache = new Map<string, HTMLCanvasElement>();
+let emptyStorySpriteSentinel: HTMLCanvasElement | null = null;
+
+function getEmptyStorySpriteSentinel(): HTMLCanvasElement {
+  if (!emptyStorySpriteSentinel) {
+    emptyStorySpriteSentinel = document.createElement('canvas');
+    emptyStorySpriteSentinel.width = 0;
+    emptyStorySpriteSentinel.height = 0;
+  }
+  return emptyStorySpriteSentinel;
+}
 
 function getStoryActorSprite72x96(
   species: StoryActorSpecies,
@@ -2051,10 +2092,7 @@ function getStoryActorSprite72x96(
   try {
     const c = raw.getContext('2d', { willReadFrequently: recolorsEars });
     if (!c) {
-      const empty = document.createElement('canvas');
-      empty.width = HIRES_CHAR_W;
-      empty.height = HIRES_CHAR_H;
-      return empty;
+      return getEmptyStorySpriteSentinel();
     }
     c.imageSmoothingEnabled = false;
 
@@ -2098,10 +2136,7 @@ function getStoryActorSprite72x96(
   }
 
   if (outlined === raw) {
-    const empty = document.createElement('canvas');
-    empty.width = HIRES_CHAR_W;
-    empty.height = HIRES_CHAR_H;
-    return empty;
+    return getEmptyStorySpriteSentinel();
   }
 
   if (storyActorSpriteCache.size >= MAX_STORY_ACTOR_SPRITE_CACHE) {
@@ -2140,25 +2175,29 @@ interface ActorKinematics {
 }
 
 function computeActorKinematics(actor: StoryRenderActor, time: number): ActorKinematics {
+  const safeTime = Number.isFinite(time) ? time : 0;
+  const safeX = Number.isFinite(actor.x) ? actor.x : 0;
+  const safeY = Number.isFinite(actor.y) ? actor.y : 0;
+  const safeHopOffset = Number.isFinite(actor.hopOffset) ? actor.hopOffset : 0;
   const meta = ACTOR_META[actor.species] ?? ACTOR_META.snow_fox;
   const seed = hashSeed(actor.id || actor.name || actor.species);
   const dir: -1 | 1 = actor.facing === 'right' ? 1 : -1;
-  const vx = actor.vx ?? 0;
-  const vy = actor.vy ?? 0;
+  const vx = Number.isFinite(actor.vx) ? (actor.vx as number) : 0;
+  const vy = Number.isFinite(actor.vy) ? (actor.vy as number) : 0;
   const speed = Math.hypot(vx, vy);
   const isWalking = actor.walking || actor.pose === 'walk' || speed > 12;
 
   // Exact same 130ms 4-frame walk cadence as drawWorldCharacter!
-  const walkPhase = isWalking ? Math.floor((time * 1000) / 130) % 4 : 0;
+  const walkPhase = isWalking ? (((Math.floor((safeTime * 1000) / 130) % 4) + 4) % 4) : 0;
 
-  const idleBreath = isWalking ? 0 : Math.sin(time * 2.8 + seed) * 0.75;
-  const waveHop = actor.pose === 'wave' ? Math.abs(Math.sin(time * 6.5 + seed)) * 2.2 : 0;
-  const shockLift = actor.pose === 'shock_jump' ? 8 + Math.abs(Math.sin(time * 18)) * 5 : 0;
+  const idleBreath = isWalking ? 0 : Math.sin(safeTime * 2.8 + seed) * 0.75;
+  const waveHop = actor.pose === 'wave' ? Math.abs(Math.sin(safeTime * 6.5 + seed)) * 2.2 : 0;
+  const shockLift = actor.pose === 'shock_jump' ? 8 + Math.abs(Math.sin(safeTime * 18)) * 5 : 0;
   const kneelDrop = actor.pose === 'kneel_defeat' ? 5.5 : 0;
   const sleepDrop = actor.pose === 'sleep_desk' ? 4.5 : 0;
-  const totalLift = actor.hopOffset + idleBreath + waveHop + shockLift - kneelDrop - sleepDrop;
+  const totalLift = safeHopOffset + idleBreath + waveHop + shockLift - kneelDrop - sleepDrop;
 
-  let sy = actor.squashY ?? 1;
+  let sy = Number.isFinite(actor.squashY) ? (actor.squashY as number) : 1;
   let sx = 1 / Math.sqrt(Math.max(0.75, Math.min(1.25, sy)));
   if (actor.pose === 'kneel_defeat') {
     sy *= 0.86;
@@ -2172,7 +2211,7 @@ function computeActorKinematics(actor: StoryRenderActor, time: number): ActorKin
   if (actor.pose === 'sleep_desk') {
     lean += dir * 0.1;
   } else if (actor.pose === 'shock_jump') {
-    lean += Math.sin(time * 38) * 0.04;
+    lean += Math.sin(safeTime * 38) * 0.04;
   }
 
   const scaleMul = meta.scaleMul ?? 1.0;
@@ -2183,8 +2222,8 @@ function computeActorKinematics(actor: StoryRenderActor, time: number): ActorKin
   const headTopOffset = Math.min(legacyHeadTop, -76 * scaleMul);
 
   return {
-    x: Math.round(actor.x),
-    y: Math.round(actor.y),
+    x: Math.round(safeX),
+    y: Math.round(safeY),
     dir,
     speed,
     isWalking,
@@ -2287,8 +2326,10 @@ export function drawKoiActorBody(
   actor: StoryRenderActor,
   time: number
 ): void {
+  if (!Number.isFinite(actor.x) || !Number.isFinite(actor.y)) return;
+  const safeTime = Number.isFinite(time) ? time : 0;
   const meta = ACTOR_META[actor.species] ?? ACTOR_META.snow_fox;
-  const kin = computeActorKinematics(actor, time);
+  const kin = computeActorKinematics(actor, safeTime);
 
   // 1. Ground Contact Shadow (matches drawWorldCharacter's soft grounded presence)
   const liftScale = clamp(1 - Math.max(0, kin.totalLift) * 0.016, 0.68, 1.05);
@@ -2300,23 +2341,26 @@ export function drawKoiActorBody(
 
   // 2. Active Speaker Golden Ground Aura (concentric translucent halos, zero blur)
   if (actor.isSpeaking) {
-    const pulse = 0.88 + 0.12 * Math.sin(time * 5.2);
+    const pulse = 0.88 + 0.12 * Math.sin(safeTime * 5.2);
     drawLayeredHalo(ctx, kin.x, kin.y + 1, 22 * pulse, 7.8 * pulse, 251, 191, 36, 0.38, 3);
     ctx.save();
-    ctx.strokeStyle = 'rgba(254, 240, 138, 0.76)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.ellipse(kin.x, kin.y + 1, Math.round(17 * pulse), Math.round(5.5 * pulse), 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
+    try {
+      ctx.strokeStyle = 'rgba(254, 240, 138, 0.76)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.ellipse(kin.x, kin.y + 1, Math.round(17 * pulse), Math.round(5.5 * pulse), 0, 0, Math.PI * 2);
+      ctx.stroke();
+    } finally {
+      ctx.restore();
+    }
   }
 
   // 3. Zombie Hound Icy Paw Mist (layered frost halo + rising frost vapor pixels)
   if (meta.isZombie) {
     drawLayeredHalo(ctx, kin.x, kin.y + 1, 20, 7, 103, 232, 249, 0.25, 3);
     for (let i = 0; i < 6; i++) {
-      const mx = kin.x - 14 + ((i * 6 + Math.sin(time * 2.4 + i) * 5) % 28);
-      const my = kin.y + 2 - ((time * 10 + i * 5) % 14);
+      const mx = kin.x - 14 + ((i * 6 + Math.sin(safeTime * 2.4 + i) * 5) % 28);
+      const my = kin.y + 2 - ((safeTime * 10 + i * 5) % 14);
       rect(
         ctx,
         mx,
@@ -2330,7 +2374,7 @@ export function drawKoiActorBody(
 
   // 4. Walking Footstep Dust Puffs
   if (actor.walking || kin.speed > 12) {
-    drawFootstepDust(ctx, kin.x, kin.y + 1, kin.dir, time, kin.seed);
+    drawFootstepDust(ctx, kin.x, kin.y + 1, kin.dir, safeTime, kin.seed);
   }
 
   // 5. Composite NB3 Studio Sprite (or lazily bake 72x96 fallback) + Held Props at exact 1:1 Protagonist Scale!
@@ -2348,7 +2392,7 @@ export function drawKoiActorBody(
   const drewNb3 = drawNb3Sprite(ctx, `story_${actor.species}`, 0, 0, {
     facing: actor.facing,
     moving: Boolean(actor.walking || kin.speed > 12),
-    timeMs: time * 1000,
+    timeMs: safeTime * 1000,
     scale: STAGE_SCALE * kin.scaleMul,
     drawShadow: false,
     speaking: actor.isSpeaking,
@@ -2363,9 +2407,9 @@ export function drawKoiActorBody(
       expr = 'shock';
     } else if (actor.pose === 'kneel_defeat') {
       expr = 'defeat';
-    } else if (Math.sin(time * 0.95 + kin.seed * 3.1) > 0.972) {
+    } else if (Math.sin(safeTime * 0.95 + kin.seed * 3.1) > 0.972) {
       expr = 'blink';
-    } else if (actor.isSpeaking && Math.floor(time * 9.5) % 2 === 0) {
+    } else if (actor.isSpeaking && Math.floor(safeTime * 9.5) % 2 === 0) {
       expr = 'talk';
     }
     const sprite = getStoryActorSprite72x96(actor.species, actor.outfitColor, kin.walkPhase, expr);
@@ -2388,12 +2432,12 @@ export function drawKoiActorBody(
 
   // Subtle cheek sweatdrop when emote === 'sweat'
   if (actor.emote === 'sweat') {
-    const dropY = Math.round((time * 8) % 3);
+    const dropY = Math.round((safeTime * 8) % 3);
     outlinedRect(ctx, -kin.dir * 11, kin.headTopOffset + 9 + dropY, 2, 4, '#38bdf8', '#0284c7');
   }
 
   // Facing-aware held props & pose accents
-  drawHeldPoseProp(ctx, actor, kin.dir, time);
+  drawHeldPoseProp(ctx, actor, kin.dir, safeTime);
   } finally {
     ctx.restore();
   }
@@ -2519,15 +2563,17 @@ export function drawKoiActorOverlay(
   actor: StoryRenderActor,
   time: number
 ): void {
+  if (!Number.isFinite(actor.x) || !Number.isFinite(actor.y)) return;
+  const safeTime = Number.isFinite(time) ? time : 0;
   const meta = ACTOR_META[actor.species] ?? ACTOR_META.snow_fox;
-  const kin = computeActorKinematics(actor, time);
+  const kin = computeActorKinematics(actor, safeTime);
   const headWorldY = Math.round(kin.y - kin.totalLift + kin.headTopOffset);
 
   // 1. Floating Zzz for sleep_desk pose
   if (actor.pose === 'sleep_desk') {
     for (let i = 0; i < 3; i++) {
-      const p = (time * 0.65 + i * 0.33) % 1;
-      const zx = kin.x + 12 + p * 12 + Math.sin(time * 3 + i) * 3;
+      const p = (safeTime * 0.65 + i * 0.33) % 1;
+      const zx = kin.x + 12 + p * 12 + Math.sin(safeTime * 3 + i) * 3;
       const zy = headWorldY - 4 - p * 26;
       drawPixelTextOutlined(
         ctx,
@@ -2548,47 +2594,50 @@ export function drawKoiActorOverlay(
     const bubbleY = actor.isSpeaking
       ? Math.max(14, headWorldY - 4)
       : Math.max(14, headWorldY - 14 - meta.emoteClearance);
-    drawEmoteBubble(ctx, emoteX, bubbleY, actor.emote, time);
+    drawEmoteBubble(ctx, emoteX, bubbleY, actor.emote, safeTime);
   }
 
   // 3. Crisp Stepped Rounded Nameplate Pill below feet
   const label = actor.name;
   ctx.save();
-  ctx.font = 'bold 9px "Microsoft YaHei", "PingFang SC", monospace';
-  const tw = Math.ceil(ctx.measureText(label).width);
-  const pillW = Math.max(36, tw + (actor.isSpeaking ? 16 : 12));
-  const pillH = 13;
-  const pillX = Math.round(kin.x - pillW / 2);
-  const pillY = Math.round(kin.y + 6);
+  try {
+    ctx.font = 'bold 9px "Microsoft YaHei", "PingFang SC", monospace';
+    const tw = Math.ceil(ctx.measureText(label).width);
+    const pillW = Math.max(36, tw + (actor.isSpeaking ? 16 : 12));
+    const pillH = 13;
+    const pillX = Math.round(kin.x - pillW / 2);
+    const pillY = Math.round(kin.y + 6);
 
-  const borderCol = actor.isSpeaking
-    ? '#fbbf24'
-    : actor.isPlayer
-    ? '#38bdf8'
-    : '#475569';
-  const topHighlight = actor.isSpeaking
-    ? 'rgba(254, 240, 138, 0.7)'
-    : actor.isPlayer
-    ? 'rgba(125, 211, 252, 0.4)'
-    : 'rgba(148, 163, 184, 0.25)';
+    const borderCol = actor.isSpeaking
+      ? '#fbbf24'
+      : actor.isPlayer
+      ? '#38bdf8'
+      : '#475569';
+    const topHighlight = actor.isSpeaking
+      ? 'rgba(254, 240, 138, 0.7)'
+      : actor.isPlayer
+      ? 'rgba(125, 211, 252, 0.4)'
+      : 'rgba(148, 163, 184, 0.25)';
 
-  ctx.fillStyle = borderCol;
-  ctx.fillRect(pillX, pillY - 1, pillW, pillH + 2);
-  ctx.fillRect(pillX - 1, pillY, pillW + 2, pillH);
-  ctx.fillStyle = actor.isSpeaking ? 'rgba(28, 18, 44, 0.92)' : 'rgba(15, 10, 28, 0.84)';
-  ctx.fillRect(pillX, pillY, pillW, pillH);
-  ctx.fillStyle = topHighlight;
-  ctx.fillRect(pillX + 1, pillY, pillW - 2, 1);
+    ctx.fillStyle = borderCol;
+    ctx.fillRect(pillX, pillY - 1, pillW, pillH + 2);
+    ctx.fillRect(pillX - 1, pillY, pillW + 2, pillH);
+    ctx.fillStyle = actor.isSpeaking ? 'rgba(28, 18, 44, 0.92)' : 'rgba(15, 10, 28, 0.84)';
+    ctx.fillRect(pillX, pillY, pillW, pillH);
+    ctx.fillStyle = topHighlight;
+    ctx.fillRect(pillX + 1, pillY, pillW - 2, 1);
 
-  if (actor.isSpeaking) {
-    const blinkPip = Math.sin(time * 7.5) > -0.2 ? '#fef08a' : '#f59e0b';
-    rect(ctx, pillX + 3, pillY + 6, 2, 2, blinkPip);
-    rect(ctx, pillX + pillW - 5, pillY + 6, 2, 2, blinkPip);
+    if (actor.isSpeaking) {
+      const blinkPip = Math.sin(safeTime * 7.5) > -0.2 ? '#fef08a' : '#f59e0b';
+      rect(ctx, pillX + 3, pillY + 6, 2, 2, blinkPip);
+      rect(ctx, pillX + pillW - 5, pillY + 6, 2, 2, blinkPip);
+    }
+
+    ctx.fillStyle = actor.isSpeaking ? '#fef08a' : actor.isPlayer ? '#e0f2fe' : '#f1f5f9';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, kin.x, pillY + 7);
+  } finally {
+    ctx.restore();
   }
-
-  ctx.fillStyle = actor.isSpeaking ? '#fef08a' : actor.isPlayer ? '#e0f2fe' : '#f1f5f9';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(label, kin.x, pillY + 7);
-  ctx.restore();
 }

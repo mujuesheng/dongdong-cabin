@@ -88,7 +88,11 @@ import { isAmberMuseumCleared } from '../lib/amberMuseumScript';
 import { soundEngine } from '../lib/sound';
 import { isPixelcoreReducedMotion } from '../lib/pixelcoreLighting2D';
 import { subscribeGamepadFrame } from '../lib/gamepadEngine';
-import { getFreshVisibleDialogs, hasCachedVisibleDialog } from '../lib/externalDialogTracker';
+import {
+  getFreshVisibleDialogs,
+  hasCachedVisibleDialog,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 import { worldBgmEngine, type WorldBgmStatus } from '../lib/worldBgm';
 import { drawNb3Sprite, preloadNb3Sprites } from '../lib/nb3SpriteEngine';
 import {
@@ -133,11 +137,15 @@ function loadSeasideExploreState(): SeasideOuterExploreState {
   try {
     const raw = window.localStorage.getItem(SEASIDE_EXPLORE_STORAGE_KEY);
     if (!raw) return { discoveredIds: [] };
-    const parsed = JSON.parse(raw) as Partial<SeasideOuterExploreState>;
-    const ids = Array.isArray(parsed.discoveredIds)
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { discoveredIds: [] };
+    }
+    const rec = parsed as Partial<SeasideOuterExploreState>;
+    const ids = Array.isArray(rec.discoveredIds)
       ? Array.from(
           new Set(
-            parsed.discoveredIds.filter(
+            rec.discoveredIds.filter(
               (id): id is string => typeof id === 'string' && SEASIDE_EXPLORE_VALID_IDS.has(id)
             )
           )
@@ -145,7 +153,7 @@ function loadSeasideExploreState(): SeasideOuterExploreState {
       : [];
     return {
       discoveredIds: ids,
-      completedRewardClaimed: Boolean(parsed.completedRewardClaimed),
+      completedRewardClaimed: rec.completedRewardClaimed === true,
     };
   } catch {
     return { discoveredIds: [] };
@@ -1768,6 +1776,7 @@ export function PixelSeasideTown({
       );
 
     const onEscapeCapture = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.isComposing || e.keyCode === 229) return;
       if (e.key !== 'Escape' || e.defaultPrevented) return;
       if (typeof document !== 'undefined' && document.fullscreenElement) return;
@@ -2600,12 +2609,25 @@ export function PixelSeasideTown({
     // Speed scales gently with fish difficulty (fair & fun on mobile + desktop)
     const speedPerSec = 54 + hookedFish.difficulty * 15;
 
+    let pausedByDialog = false;
+    let pausedByTitle = false;
+
+    const refreshFishingPauseFlags = () => {
+      const flag = document.documentElement.dataset.titleScreenOpen;
+      pausedByTitle =
+        flag === 'true' ||
+        (flag === undefined && Boolean(document.querySelector('[data-title-screen="furry-town"]')));
+      pausedByDialog = hasVisibleDialog('[data-seaside-inline-dialog="true"]');
+    };
+
+    const isFishingLoopPaused = () => document.hidden || pausedByTitle || pausedByDialog;
+
     if (cursorElRef.current) {
       cursorElRef.current.style.left = `${barCursorRef.current}%`;
     }
     const tick = (now: number) => {
       rafId = 0;
-      if (disposed || document.hidden) return;
+      if (disposed || isFishingLoopPaused()) return;
       const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
       last = now;
       let next = barCursorRef.current + barDirRef.current * speedPerSec * dt;
@@ -2623,7 +2645,7 @@ export function PixelSeasideTown({
       rafId = window.requestAnimationFrame(tick);
     };
     const startLoop = () => {
-      if (disposed || document.hidden || rafId !== 0) return;
+      if (disposed || isFishingLoopPaused() || rafId !== 0) return;
       last = performance.now();
       rafId = window.requestAnimationFrame(tick);
     };
@@ -2633,18 +2655,23 @@ export function PixelSeasideTown({
         rafId = 0;
       }
     };
-    const onVisibilityChange = () => {
-      if (document.hidden) {
+    const syncFishingLoop = () => {
+      refreshFishingPauseFlags();
+      if (isFishingLoopPaused()) {
         stopLoop();
       } else {
         startLoop();
       }
     };
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    startLoop();
+    document.addEventListener('visibilitychange', syncFishingLoop);
+    window.addEventListener('furrytown:title-screen-changed', syncFishingLoop);
+    const unsubscribeDialogs = subscribeVisibleDialogs(syncFishingLoop);
+    syncFishingLoop();
     return () => {
       disposed = true;
-      document.removeEventListener('visibilitychange', onVisibilityChange);
+      document.removeEventListener('visibilitychange', syncFishingLoop);
+      window.removeEventListener('furrytown:title-screen-changed', syncFishingLoop);
+      unsubscribeDialogs();
       stopLoop();
     };
   }, [activePanel, fishTab, fishPhase, hookedFish]);
@@ -2970,6 +2997,7 @@ export function PixelSeasideTown({
             data-webgl2-scene="coastal_water"
             width={SEASIDE_W * 2}
             height={SEASIDE_H * 2}
+            onContextMenu={(e) => e.preventDefault()}
             className="pixel-art block h-full w-full"
             style={{ imageRendering: 'pixelated' }}
           />
@@ -2980,6 +3008,7 @@ export function PixelSeasideTown({
             viewBox="0 0 640 360"
             preserveAspectRatio="none"
             className="game-no-select absolute inset-0 h-full w-full"
+            onContextMenu={(e) => e.preventDefault()}
             onMouseEnter={(e) => {
               refreshStageSvgRect(e.currentTarget);
             }}

@@ -292,7 +292,11 @@ export function trySaveGhostShipSave(next: GhostShipSave): {
   try {
     localStorage.setItem(GHOST_SHIP_SAVE_KEY, JSON.stringify(stamped));
     if (typeof window !== 'undefined') {
-      window.dispatchEvent(new Event('dongdong:ghost-ship-changed'));
+      try {
+        window.dispatchEvent(new Event('dongdong:ghost-ship-changed'));
+      } catch {
+        // Ignore post-write event dispatch errors
+      }
     }
     return { save: stamped, persisted: true };
   } catch {

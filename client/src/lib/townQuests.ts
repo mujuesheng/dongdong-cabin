@@ -788,7 +788,7 @@ function sanitizeBaseline(
   raw: unknown,
   fallback: DailyQuestBaseline
 ): DailyQuestBaseline {
-  if (!raw || typeof raw !== 'object') return fallback;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return fallback;
   const obj = raw as Record<string, unknown>;
   return {
     fishCaught: toSafeNonNegInt(obj.fishCaught, fallback.fishCaught),
@@ -869,7 +869,7 @@ function loadOrCreateTodayRecord(
     }
 
     const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object') {
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       const fresh = createFreshDailyRecord(todayKey, now);
       if (!readOnly) {
         saveDailyRecord(fresh);

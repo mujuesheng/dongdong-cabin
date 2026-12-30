@@ -2181,8 +2181,10 @@ export function drawCrispBambooLeafFan(
   seed: number,
   scale = 1
 ): void {
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(scale) || scale <= 0) return;
+  const safeSeed = Number.isFinite(seed) ? seed : 0;
   const safeSway = !isPixelcoreReducedMotion() && Number.isFinite(sway) ? sway : 0;
-  const safeScale = Number.isFinite(scale) ? Math.max(0.1, Math.min(8, scale)) : 1;
+  const safeScale = Math.max(0.1, Math.min(8, scale));
   const bx = Math.round(x + safeSway);
   const by = Math.round(y);
 
@@ -2200,7 +2202,7 @@ export function drawCrispBambooLeafFan(
 
   for (let i = 0; i < blades.length; i++) {
     const b = blades[i]!;
-    const jitter = (hash2d(seed + i * 7, 19) - 0.5) * 0.16;
+    const jitter = (hash2d(safeSeed + i * 7, 19) - 0.5) * 0.16;
     const ang = b.angle + jitter;
     const len = Math.round(b.len * safeScale);
     const cos = Math.cos(ang) * dir;
@@ -2237,6 +2239,10 @@ export function drawDistantNotchedTreeCrown(
   hiCol: string,
   seed: number
 ): void {
+  if (!Number.isFinite(tx) || !Number.isFinite(topY) || !Number.isFinite(radius) || radius <= 0) {
+    return;
+  }
+  const safeSeed = Number.isFinite(seed) ? seed : 0;
   const ix = Math.round(tx);
   const iy = Math.round(topY + radius + 2);
   const r = Math.max(5, Math.round(radius));
@@ -2245,7 +2251,7 @@ export function drawDistantNotchedTreeCrown(
     [-Math.round(r * 0.45), 2, 0],
     [Math.round(r * 0.45), 3, 1],
     [0, -Math.round(r * 0.3), 2],
-    [Math.round((hash2d(seed, 5) - 0.5) * r * 0.5), 1, 0],
+    [Math.round((hash2d(safeSeed, 5) - 0.5) * r * 0.5), 1, 0],
   ];
 
   for (const [ox, oy, idx] of offsets) {
@@ -2256,7 +2262,7 @@ export function drawDistantNotchedTreeCrown(
   }
   stampDirect(
     ctx,
-    OAK_STAMPS_SM[Math.floor(hash2d(seed, 11) * OAK_STAMPS_SM.length) % OAK_STAMPS_SM.length]!,
+    OAK_STAMPS_SM[Math.floor(hash2d(safeSeed, 11) * OAK_STAMPS_SM.length) % OAK_STAMPS_SM.length]!,
     ix - 2,
     iy - Math.round(r * 0.35),
     hiCol

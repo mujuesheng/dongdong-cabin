@@ -260,7 +260,11 @@ export function trySaveLighthouseMysterySave(next: LighthouseMysterySave): {
   }
   try {
     window.localStorage.setItem(LIGHTHOUSE_SAVE_KEY, JSON.stringify(sanitized));
-    window.dispatchEvent(new Event('dongdong:lighthouse-mystery-changed'));
+    try {
+      window.dispatchEvent(new Event('dongdong:lighthouse-mystery-changed'));
+    } catch {
+      // Ignore post-write event dispatch errors
+    }
     return { save: sanitized, persisted: true };
   } catch {
     return { save: sanitized, persisted: false };

@@ -934,6 +934,7 @@ function drawCritterSprite(
 
   // Clip cleanly at the burrow mouth line so critter genuinely emerges from inside!
   ctx.save();
+  try {
   ctx.beginPath();
   ctx.rect(x - 62, y - 92, 124, 96);
   ctx.clip();
@@ -1171,7 +1172,9 @@ function drawCritterSprite(
     }
   }
 
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 
   // Overlays drawn UNCLIPPED above critter (Hazard badge for Bomb, Mini HP Bar for King Slime!)
   if (critter === 'bomb_goblin' && !isWhacked && pop > 0.35) {
@@ -1301,36 +1304,38 @@ function drawToyMallet(ctx: CanvasRenderingContext2D, swing: MalletSwing): void 
   }
 
   ctx.save();
-  ctx.globalAlpha = alpha;
-  // Pivot to the right-bottom of burrow so mallet swings naturally onto center
-  ctx.translate(Math.round(swing.x + 34), Math.round(swing.y - 8));
-  ctx.rotate(angle);
+  try {
+    ctx.globalAlpha = alpha;
+    // Pivot to the right-bottom of burrow so mallet swings naturally onto center
+    ctx.translate(Math.round(swing.x + 34), Math.round(swing.y - 8));
+    ctx.rotate(angle);
 
-  // Wooden handle
-  rect(ctx, -4, -36, 10, 44, '#0f172a');
-  rect(ctx, -2, -34, 6, 40, '#b45309');
-  rect(ctx, -2, -34, 2, 40, '#f59e0b');
-  // Grip tape at bottom
-  rect(ctx, -2, -4, 6, 10, '#7c2d12');
+    // Wooden handle
+    rect(ctx, -4, -36, 10, 44, '#0f172a');
+    rect(ctx, -2, -34, 6, 40, '#b45309');
+    rect(ctx, -2, -34, 2, 40, '#f59e0b');
+    // Grip tape at bottom
+    rect(ctx, -2, -4, 6, 10, '#7c2d12');
 
-  // Chunky wooden pixel toy mallet head with festive red & gold caps!
-  const headMain = swing.outcome === 'king' ? '#a855f7' : '#d97706';
-  const headHi = swing.outcome === 'king' ? '#e879f9' : '#fbbf24';
-  const capCol = swing.outcome === 'bomb' ? '#ef4444' : '#f43f5e';
+    // Chunky wooden pixel toy mallet head with festive red & gold caps!
+    const headMain = swing.outcome === 'king' ? '#a855f7' : '#d97706';
+    const headHi = swing.outcome === 'king' ? '#e879f9' : '#fbbf24';
+    const capCol = swing.outcome === 'bomb' ? '#ef4444' : '#f43f5e';
 
-  rect(ctx, -26, -54, 48, 24, '#0f172a');
-  rect(ctx, -24, -52, 44, 20, headMain);
-  rect(ctx, -24, -52, 44, 5, headHi);
-  // Left & Right toy mallet bumper caps
-  rect(ctx, -28, -50, 6, 16, '#0f172a');
-  rect(ctx, -26, -48, 4, 12, capCol);
-  rect(ctx, 18, -50, 6, 16, '#0f172a');
-  rect(ctx, 18, -48, 4, 12, capCol);
-  // Star emblem on mallet side
-  rect(ctx, -6, -45, 8, 6, '#fef08a');
-  rect(ctx, -4, -47, 4, 10, '#fef08a');
-
-  ctx.restore();
+    rect(ctx, -26, -54, 48, 24, '#0f172a');
+    rect(ctx, -24, -52, 44, 20, headMain);
+    rect(ctx, -24, -52, 44, 5, headHi);
+    // Left & Right toy mallet bumper caps
+    rect(ctx, -28, -50, 6, 16, '#0f172a');
+    rect(ctx, -26, -48, 4, 12, capCol);
+    rect(ctx, 18, -50, 6, 16, '#0f172a');
+    rect(ctx, 18, -48, 4, 12, capCol);
+    // Star emblem on mallet side
+    rect(ctx, -6, -45, 8, 6, '#fef08a');
+    rect(ctx, -4, -47, 4, 10, '#fef08a');
+  } finally {
+    ctx.restore();
+  }
 }
 
 function drawFeverFrameAndBanner(
@@ -1405,6 +1410,8 @@ export function FurryWhackMoleModal({
   const sfxRef = useRef<boolean>(true);
   const pausedFrameDrawnRef = useRef<boolean>(false);
   const wakeLoopRef = useRef<(() => void) | null>(null);
+  const stopLoopRef = useRef<(() => void) | null>(null);
+  const occludedRef = useRef<boolean>(false);
   const characterRef = useRef<CharacterConfig>(character);
   characterRef.current = character;
 
@@ -1600,10 +1607,20 @@ export function FurryWhackMoleModal({
   useVisibilityPause(pauseIfPlaying, open, { includeBlur: true });
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      occludedRef.current = false;
+      return;
+    }
     const checkOcclusion = () => {
-      if (modalRef.current && !isElementTopmostDialog(modalRef.current)) {
+      const occluded = Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
+      const wasOccluded = occludedRef.current;
+      occludedRef.current = occluded;
+      if (occluded) {
         pauseIfPlaying();
+        stopLoopRef.current?.();
+      } else if (wasOccluded) {
+        pausedFrameDrawnRef.current = false;
+        wakeLoopRef.current?.();
       }
     };
     checkOcclusion();
@@ -2153,6 +2170,9 @@ export function FurryWhackMoleModal({
     let lastTs = performance.now();
     pausedFrameDrawnRef.current = false;
 
+    const isOccluded = () =>
+      Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
+
     const stopRaf = () => {
       if (rafId !== 0) {
         window.cancelAnimationFrame(rafId);
@@ -2200,7 +2220,7 @@ export function FurryWhackMoleModal({
 
     const tick = (now: number) => {
       rafId = 0;
-      if (disposed || (typeof document !== 'undefined' && document.hidden)) {
+      if (disposed || (typeof document !== 'undefined' && document.hidden) || occludedRef.current) {
         return;
       }
       const eng = engineRef.current;
@@ -2360,6 +2380,7 @@ export function FurryWhackMoleModal({
         if (ctx) {
           ctx.imageSmoothingEnabled = false;
           ctx.save();
+          try {
 
           if (eng.shakeTimer > 0) {
             const amp = eng.shakeIntensity * (eng.shakeTimer / 0.34);
@@ -2404,38 +2425,46 @@ export function FurryWhackMoleModal({
           for (const pop of eng.popups) {
             const alpha = clamp(pop.life / (pop.maxLife * 0.35), 0, 1);
             ctx.save();
-            ctx.globalAlpha = alpha;
-            ctx.font = pop.big ? 'bold 15px monospace' : 'bold 12px monospace';
-            const px0 = Math.round(pop.x);
-            const py0 = Math.round(pop.y);
-            ctx.fillStyle = '#0f172a';
-            ctx.fillText(pop.text, px0 + 2, py0 + 2);
-            ctx.fillText(pop.text, px0 - 1, py0 - 1);
-            ctx.fillStyle = pop.color;
-            ctx.fillText(pop.text, px0, py0);
-            if (pop.subtext) {
-              ctx.font = 'bold 10px monospace';
+            try {
+              ctx.globalAlpha = alpha;
+              ctx.font = pop.big ? 'bold 15px monospace' : 'bold 12px monospace';
+              const px0 = Math.round(pop.x);
+              const py0 = Math.round(pop.y);
               ctx.fillStyle = '#0f172a';
-              ctx.fillText(pop.subtext, px0 + 1, py0 + 14);
-              ctx.fillStyle = '#fef9c3';
-              ctx.fillText(pop.subtext, px0, py0 + 13);
+              ctx.fillText(pop.text, px0 + 2, py0 + 2);
+              ctx.fillText(pop.text, px0 - 1, py0 - 1);
+              ctx.fillStyle = pop.color;
+              ctx.fillText(pop.text, px0, py0);
+              if (pop.subtext) {
+                ctx.font = 'bold 10px monospace';
+                ctx.fillStyle = '#0f172a';
+                ctx.fillText(pop.subtext, px0 + 1, py0 + 14);
+                ctx.fillStyle = '#fef9c3';
+                ctx.fillText(pop.subtext, px0, py0 + 13);
+              }
+            } finally {
+              ctx.restore();
             }
-            ctx.restore();
           }
 
           // Brief screen flash tint on bomb or Fever trigger
           if (eng.flashTimer > 0) {
             ctx.save();
-            ctx.globalAlpha = clamp((eng.flashTimer / 0.24) * 0.28, 0, 0.28);
-            ctx.fillStyle = eng.flashColor;
-            ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-            ctx.restore();
+            try {
+              ctx.globalAlpha = clamp((eng.flashTimer / 0.24) * 0.28, 0, 0.28);
+              ctx.fillStyle = eng.flashColor;
+              ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+            } finally {
+              ctx.restore();
+            }
           }
 
           drawFeverFrameAndBanner(ctx, eng.elapsed, isFever, eng.feverBannerTimer);
           drawTopCanvasHudStrip(ctx, eng);
 
-          ctx.restore();
+          } finally {
+            ctx.restore();
+          }
         }
       }
       } finally {
@@ -2448,7 +2477,12 @@ export function FurryWhackMoleModal({
       }
       pausedFrameDrawnRef.current = false;
 
-      if (!disposed && !(typeof document !== 'undefined' && document.hidden) && rafId === 0) {
+      if (
+        !disposed &&
+        !(typeof document !== 'undefined' && document.hidden) &&
+        !occludedRef.current &&
+        rafId === 0
+      ) {
         rafId = window.requestAnimationFrame(tick);
       }
     };
@@ -2456,11 +2490,13 @@ export function FurryWhackMoleModal({
     const startRaf = () => {
       if (disposed || inTick || rafId !== 0) return;
       if (typeof document !== 'undefined' && document.hidden) return;
+      if (occludedRef.current) return;
       lastTs = performance.now();
       rafId = window.requestAnimationFrame(tick);
     };
 
     wakeLoopRef.current = startRaf;
+    stopLoopRef.current = stopRaf;
 
     const onVisibilityChange = () => {
       if (typeof document !== 'undefined' && document.hidden) {
@@ -2485,6 +2521,7 @@ export function FurryWhackMoleModal({
     return () => {
       disposed = true;
       wakeLoopRef.current = null;
+      stopLoopRef.current = null;
       stopRaf();
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', onVisibilityChange);

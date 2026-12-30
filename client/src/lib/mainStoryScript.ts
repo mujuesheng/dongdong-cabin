@@ -489,6 +489,8 @@ function saveMainStoryState(next: MainStorySaveState): boolean {
       suppressSelfStoryInvalidate = true;
       try {
         window.dispatchEvent(new CustomEvent(MAIN_STORY_CHANGED_EVENT, { detail: next }));
+      } catch {
+        // Ignore post-write event dispatch errors
       } finally {
         suppressSelfStoryInvalidate = false;
       }
