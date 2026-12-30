@@ -35,7 +35,11 @@ import {
 } from '../lib/koiParticleEngine';
 import { soundEngine } from '../lib/sound';
 import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
-import { isElementTopmostDialog, subscribeVisibleDialogs } from '../lib/externalDialogTracker';
+import {
+  isElementOccludedByBlockingDialog,
+  isElementTopmostDialog,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 import { useVisibilityPause } from '../lib/useVisibilityPause';
 
 // ---------------------------------------------------------------------------
@@ -1147,7 +1151,7 @@ export function FurryNeonSnakeModal({
       return;
     }
     const checkOcclusion = () => {
-      const occluded = Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
+      const occluded = isElementOccludedByBlockingDialog(modalRef.current);
       const wasOccluded = occludedRef.current;
       occludedRef.current = occluded;
       if (occluded) {
@@ -2780,7 +2784,7 @@ export function FurryNeonSnakeModal({
       if (typeof document !== 'undefined' && document.hidden) {
         stopRaf();
       } else {
-        occludedRef.current = Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
+        occludedRef.current = isElementOccludedByBlockingDialog(modalRef.current);
         if (occludedRef.current) return;
         pausedFrameDrawnRef.current = false;
         startRaf();
@@ -2796,7 +2800,7 @@ export function FurryNeonSnakeModal({
       document.addEventListener('visibilitychange', onVisibilityChange);
     }
     window.addEventListener('resize', onResize);
-    occludedRef.current = Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
+    occludedRef.current = isElementOccludedByBlockingDialog(modalRef.current);
     startRaf();
     return () => {
       disposed = true;
@@ -2911,6 +2915,7 @@ export function FurryNeonSnakeModal({
             </button>
             <button
               type="button"
+              data-bgm-mute-toggle="true"
               onClick={(e) => {
                 e.currentTarget.blur();
                 setMuted((m) => !m);

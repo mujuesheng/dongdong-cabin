@@ -14,6 +14,7 @@ import {
 import { type CharacterConfig } from '../lib/character';
 import { soundEngine } from '../lib/sound';
 import {
+  isElementOccludedByBlockingDialog,
   isElementTopmostDialog,
   subscribeVisibleDialogs,
 } from '../lib/externalDialogTracker';
@@ -1569,7 +1570,7 @@ export function FurryMahjongMatchModal({
     const isOccluded = (): boolean => {
       const ownDialog =
         modalCardRef.current?.closest<HTMLElement>('[role="dialog"]') ?? modalCardRef.current;
-      return ownDialog ? !isElementTopmostDialog(ownDialog) : false;
+      return isElementOccludedByBlockingDialog(ownDialog);
     };
     const isBlocked = (): boolean => document.hidden || windowBlurred || isOccluded();
 

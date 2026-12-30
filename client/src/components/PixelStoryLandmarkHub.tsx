@@ -2874,14 +2874,24 @@ export function PixelStoryLandmarkHub({
 
           <button
             type="button"
+            data-bgm-mute-toggle={!onOpenJukebox ? 'true' : undefined}
             onClick={(e) => {
               blurOnMouseClick(e);
-              worldBgmEngine.unlock();
               if (onOpenJukebox) {
+                worldBgmEngine.unlock();
                 soundEngine.playClick();
                 onOpenJukebox();
+              } else if (!bgmStatus.muted && bgmStatus.paused) {
+                worldBgmEngine.unlock();
+                worldBgmEngine.resume();
               } else {
-                worldBgmEngine.toggleMute();
+                const nextMuted = worldBgmEngine.toggleMute();
+                if (!nextMuted) {
+                  worldBgmEngine.unlock();
+                  if (worldBgmEngine.isPaused()) {
+                    worldBgmEngine.resume();
+                  }
+                }
               }
             }}
             data-active={musicOn ? 'true' : undefined}

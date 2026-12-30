@@ -16,7 +16,11 @@ import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay'
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { StorySpeakerPortrait, resolvePlayerPortraitSpeakerId } from './PixelPortrait';
-import { isElementTopmostDialog, subscribeVisibleDialogs } from '../lib/externalDialogTracker';
+import {
+  isElementOccludedByBlockingDialog,
+  isElementTopmostDialog,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 
 export interface FurryLiarsBarModalProps {
   open: boolean;
@@ -1064,7 +1068,7 @@ function TavernParticleLayer({
     const modalEl = canvas.closest<HTMLElement>(
       '.px-modal, [role="dialog"], [role="alertdialog"], [aria-modal="true"]'
     );
-    const isOccluded = () => Boolean(modalEl && !isElementTopmostDialog(modalEl));
+    const isOccluded = () => isElementOccludedByBlockingDialog(modalEl);
 
     let rafId = 0;
     let disposed = false;
@@ -1414,7 +1418,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
       return;
     }
     const syncOccluded = () => {
-      setIsOccluded(Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current)));
+      setIsOccluded(isElementOccludedByBlockingDialog(modalRef.current));
     };
     syncOccluded();
     const unsubscribe = subscribeVisibleDialogs(syncOccluded);

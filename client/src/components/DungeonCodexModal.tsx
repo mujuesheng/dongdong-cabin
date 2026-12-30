@@ -926,7 +926,10 @@ export function DungeonCodexModal({
 
   // Refresh live persistent stats whenever the modal opens or save slot switches
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      backdropDownRef.current = false;
+      return;
+    }
     const refreshCodexStats = () => {
       setDiscoveredRelics(loadDiscoveredRelics());
       setHallRecords(loadHallOfGodsRecords());
@@ -935,11 +938,15 @@ export function DungeonCodexModal({
       setBossRushClears(readBossRushClears());
       setEndlessBestFloor(readEndlessBestFloor());
     };
+    const onSaveSlotChanged = () => {
+      backdropDownRef.current = false;
+      refreshCodexStats();
+    };
     refreshCodexStats();
-    window.addEventListener('furrytown:save-slot-changed', refreshCodexStats);
+    window.addEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
     window.addEventListener('storage', refreshCodexStats);
     return () => {
-      window.removeEventListener('furrytown:save-slot-changed', refreshCodexStats);
+      window.removeEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
       window.removeEventListener('storage', refreshCodexStats);
     };
   }, [open]);

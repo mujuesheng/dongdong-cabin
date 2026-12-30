@@ -829,15 +829,30 @@ export function LyingFlatGame({
       window.removeEventListener('orientationchange', syncRect);
     };
   }, []);
+  const NON_BLOCKING_DIALOG_SELECTOR =
+    '[aria-modal="false"], [data-no-scrim="true"], [data-cameo-dialog="true"]';
+  const DORM_EXTERNAL_EXCLUDE_SELECTOR =
+    `[data-dorm-root="true"], [data-dorm-root="true"] *, ${NON_BLOCKING_DIALOG_SELECTOR}`;
+  const isExternalBlockingDialog = useCallback((el: HTMLElement): boolean => {
+    const root = dormRootRef.current;
+    if (root && (root.contains(el) || el.contains(root))) return false;
+    if (
+      el.matches(DORM_EXTERNAL_EXCLUDE_SELECTOR) ||
+      Boolean(el.closest(DORM_EXTERNAL_EXCLUDE_SELECTOR))
+    ) {
+      return false;
+    }
+    return true;
+  }, []);
   const hasExternalDialog = useCallback((): boolean => {
     return hasCachedVisibleDialog({
       includePxModal: true,
-      excludeSelector: '[data-dorm-root="true"] *',
+      excludeSelector: DORM_EXTERNAL_EXCLUDE_SELECTOR,
     });
   }, []);
   const hasFreshExternalDialog = useCallback((): boolean => {
-    return getFreshVisibleDialogs(true).some((el) => !el.matches('[data-dorm-root="true"] *'));
-  }, []);
+    return getFreshVisibleDialogs(true).some(isExternalBlockingDialog);
+  }, [isExternalBlockingDialog]);
   const [shop, setShop] = useState<LyingFlatShopState>(() => loadLyingFlatSave());
   const shopRef = useRef(shop);
   shopRef.current = shop;
@@ -1219,6 +1234,8 @@ export function LyingFlatGame({
   const topMenuDialogRef = useRef<HTMLDivElement | null>(null);
   const shopDialogRef = useRef<HTMLDivElement | null>(null);
   const codexDialogRef = useRef<HTMLDivElement | null>(null);
+  const shopBackdropDownRef = useRef(false);
+  const codexBackdropDownRef = useRef(false);
   const kbDirKeysRef = useRef<Set<string>>(new Set());
   const touchDirKeysRef = useRef<Set<string>>(new Set());
   const gamepadDirKeysRef = useRef<Set<string>>(new Set());
@@ -1320,8 +1337,21 @@ export function LyingFlatGame({
   }, [clearTouchMovementKeys, clearGamepadMovementKeys]);
 
   useEffect(() => {
+    if (!shopOpen) {
+      shopBackdropDownRef.current = false;
+    }
+  }, [shopOpen]);
+
+  useEffect(() => {
+    if (!codexOpen) {
+      codexBackdropDownRef.current = false;
+    }
+  }, [codexOpen]);
+
+  useEffect(() => {
     if (!topMenuOpen) return;
     const handleOutside = (e: PointerEvent) => {
+      if (e.button !== 0 || hasFreshExternalDialog()) return;
       if (topMenuRef.current && !topMenuRef.current.contains(e.target as Node)) {
         setTopMenuOpen(false);
       }
@@ -1330,7 +1360,7 @@ export function LyingFlatGame({
     return () => {
       window.removeEventListener('pointerdown', handleOutside);
     };
-  }, [topMenuOpen]);
+  }, [topMenuOpen, hasFreshExternalDialog]);
 
   useEffect(() => {
     let prevExternalDialog = hasExternalDialog();
@@ -1914,6 +1944,8 @@ export function LyingFlatGame({
       matchRecordedRef.current = false;
       matchEndedAtMsRef.current = 0;
       setHoveredBuildKind(null);
+      shopBackdropDownRef.current = false;
+      codexBackdropDownRef.current = false;
       setShopOpen(false);
       setCodexOpen(false);
       setTopMenuOpen(false);
@@ -3628,15 +3660,7 @@ export function LyingFlatGame({
     let lastTime = performance.now();
     let hudSyncAccum = 0;
     const computeOccluded = (): boolean => {
-      const root = dormRootRef.current;
-      const list = getCachedVisibleDialogs(true);
-      for (let i = 0; i < list.length; i++) {
-        const el = list[i];
-        if (root && (el.contains(root) || root.contains(el))) continue;
-        if (el.matches('[data-dorm-root="true"] *')) continue;
-        return true;
-      }
-      return false;
+      return getCachedVisibleDialogs(true).some(isExternalBlockingDialog);
     };
     let occluded = computeOccluded();
     let renderedOccludedFrame = false;
@@ -6093,12 +6117,34 @@ export function LyingFlatGame({
           setEditingTouchLayout(false);
           return;
         }
+        const exitModalCssFullscreen = (container: HTMLElement | null): boolean => {
+          const fsModal = container?.querySelector<HTMLElement>(
+            '.px-modal[data-px-fullscreen="true"]'
+          );
+          if (!fsModal) return false;
+          fsModal.removeAttribute('data-px-fullscreen');
+          const parentWrapper = fsModal.parentElement;
+          if (parentWrapper?.hasAttribute('data-px-fullscreen-backdrop')) {
+            parentWrapper.removeAttribute('data-px-fullscreen-backdrop');
+          }
+          const fsBtn = fsModal.querySelector<HTMLButtonElement>(
+            '[data-px-fullscreen-btn], .px-fullscreen-btn'
+          );
+          fsBtn?.setAttribute('aria-pressed', 'false');
+          window.requestAnimationFrame(() => {
+            window.dispatchEvent(new Event('resize'));
+          });
+          return true;
+        };
         if (codexOpenRef.current) {
           const activeDialogEl = codexDialogRef.current;
           if (hasFreshExternalDialog() && (!activeDialogEl || !isElementTopmostDialog(activeDialogEl))) {
             return;
           }
           e.preventDefault();
+          if (exitModalCssFullscreen(activeDialogEl)) {
+            return;
+          }
           setCodexOpen(false);
           return;
         }
@@ -6108,6 +6154,9 @@ export function LyingFlatGame({
             return;
           }
           e.preventDefault();
+          if (exitModalCssFullscreen(activeDialogEl)) {
+            return;
+          }
           setShopOpen(false);
           return;
         }
@@ -7403,8 +7452,9 @@ export function LyingFlatGame({
             type="button"
             data-bgm-mute-toggle="true"
             onClick={() => {
-              lyingFlatBgm.unlock();
-              lyingFlatBgm.toggleMute();
+              const nextMuted = !lyingFlatBgm.getStatus().muted;
+              lyingFlatBgm.setMuted(nextMuted);
+              if (!nextMuted) lyingFlatBgm.unlock();
             }}
             title={`当前配乐：${bgmStatus.title}（${bgmStatus.moodLabel}）`}
             className="px-btn !px-1.5 sm:!px-2"
@@ -9318,7 +9368,23 @@ export function LyingFlatGame({
             aria-modal="true"
             aria-label="蜜罐币商店"
             className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#06050c]/82"
-            onClick={() => setShopOpen(false)}
+            onMouseDown={(e) => {
+              shopBackdropDownRef.current =
+                e.button === 0 &&
+                e.target === e.currentTarget &&
+                !e.currentTarget.querySelector('.px-modal[data-px-fullscreen="true"]');
+            }}
+            onClick={(e) => {
+              const shouldClose = shopBackdropDownRef.current;
+              shopBackdropDownRef.current = false;
+              if (
+                shouldClose &&
+                e.target === e.currentTarget &&
+                !e.currentTarget.querySelector('.px-modal[data-px-fullscreen="true"]')
+              ) {
+                setShopOpen(false);
+              }
+            }}
           >
             <div
               className="px-modal my-auto max-h-[calc(100%-16px)] w-full max-w-4xl"
@@ -9615,7 +9681,23 @@ export function LyingFlatGame({
             aria-modal="true"
             aria-label="宿舍建筑与猎梦者百科"
             className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#06050c]/82"
-            onClick={() => setCodexOpen(false)}
+            onMouseDown={(e) => {
+              codexBackdropDownRef.current =
+                e.button === 0 &&
+                e.target === e.currentTarget &&
+                !e.currentTarget.querySelector('.px-modal[data-px-fullscreen="true"]');
+            }}
+            onClick={(e) => {
+              const shouldClose = codexBackdropDownRef.current;
+              codexBackdropDownRef.current = false;
+              if (
+                shouldClose &&
+                e.target === e.currentTarget &&
+                !e.currentTarget.querySelector('.px-modal[data-px-fullscreen="true"]')
+              ) {
+                setCodexOpen(false);
+              }
+            }}
           >
             <div
               className="px-modal my-auto max-h-[calc(100%-16px)] w-full max-w-5xl"

@@ -7,7 +7,11 @@ import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
 import { PixelUiIcon } from './PixelUiIcons';
 import { StorySpeakerPortrait } from './PixelPortrait';
 import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
-import { isElementTopmostDialog, subscribeVisibleDialogs } from '../lib/externalDialogTracker';
+import {
+  isElementOccludedByBlockingDialog,
+  isElementTopmostDialog,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 
 export interface FurryGomokuModalProps {
@@ -1516,7 +1520,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
     if (!open) return;
     let rafId = 0;
     let disposed = false;
-    let occluded = Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
+    let occluded = isElementOccludedByBlockingDialog(modalRef.current);
     let cssSize = 140;
 
     const measureCssSize = () => {
@@ -2045,7 +2049,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
 
     const unsubscribeDialogs = subscribeVisibleDialogs(() => {
       if (disposed) return;
-      const nextOccluded = Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
+      const nextOccluded = isElementOccludedByBlockingDialog(modalRef.current);
       if (nextOccluded === occluded) return;
       occluded = nextOccluded;
       if (occluded) {

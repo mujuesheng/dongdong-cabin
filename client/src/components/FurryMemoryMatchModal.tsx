@@ -14,6 +14,7 @@ import {
 import { type CharacterConfig } from '../lib/character';
 import { soundEngine } from '../lib/sound';
 import {
+  isElementOccludedByBlockingDialog,
   isElementTopmostDialog,
   subscribeVisibleDialogs,
 } from '../lib/externalDialogTracker';
@@ -1136,7 +1137,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
     const isOccluded = (): boolean => {
       const ownDialog =
         modalRef.current?.closest<HTMLElement>('[role="dialog"]') ?? modalRef.current;
-      return ownDialog ? !isElementTopmostDialog(ownDialog) : false;
+      return isElementOccludedByBlockingDialog(ownDialog);
     };
     const isBlocked = (): boolean => document.hidden || windowBlurred || isOccluded();
 

@@ -38,7 +38,11 @@ import {
 } from '../lib/pixelRenderer';
 import { soundEngine } from '../lib/sound';
 import { useVisibilityPause } from '../lib/useVisibilityPause';
-import { isElementTopmostDialog, subscribeVisibleDialogs } from '../lib/externalDialogTracker';
+import {
+  isElementOccludedByBlockingDialog,
+  isElementTopmostDialog,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
 
 // ---------------------------------------------------------------------------
@@ -1612,7 +1616,7 @@ export function FurryWhackMoleModal({
       return;
     }
     const checkOcclusion = () => {
-      const occluded = Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
+      const occluded = isElementOccludedByBlockingDialog(modalRef.current);
       const wasOccluded = occludedRef.current;
       occludedRef.current = occluded;
       if (occluded) {
@@ -2170,8 +2174,7 @@ export function FurryWhackMoleModal({
     let lastTs = performance.now();
     pausedFrameDrawnRef.current = false;
 
-    const isOccluded = () =>
-      Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
+    const isOccluded = () => isElementOccludedByBlockingDialog(modalRef.current);
 
     const stopRaf = () => {
       if (rafId !== 0) {
@@ -2662,7 +2665,11 @@ export function FurryWhackMoleModal({
             </button>
             <button
               type="button"
-              onClick={toggleSfx}
+              data-bgm-mute-toggle="true"
+              onClick={(e) => {
+                if (e.detail > 0) e.currentTarget.blur();
+                toggleSfx();
+              }}
               className="px-btn px-btn-icon shrink-0"
               title={sfxEnabled ? '关闭音效' : '开启音效'}
               aria-label={sfxEnabled ? '关闭音效' : '开启音效'}
@@ -2671,7 +2678,10 @@ export function FurryWhackMoleModal({
             </button>
             <button
               type="button"
-              onClick={() => startRound()}
+              onClick={(e) => {
+                if (e.detail > 0) e.currentTarget.blur();
+                startRound();
+              }}
               className="px-btn px-btn-icon hidden shrink-0 sm:inline-flex"
               title="重新开始（暂停/结算时按 R）"
               aria-label="重新开始"

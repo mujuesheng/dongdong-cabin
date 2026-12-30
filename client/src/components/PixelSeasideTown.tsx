@@ -839,6 +839,7 @@ export function PixelSeasideTown({
   });
   const k404LoungeOpenRef = useRef<boolean>(false);
   const trainCutsceneRef = useRef<TrainCutsceneMode>(playArrivalCutscene ? 'arrival' : null);
+  const trainExitCommittedRef = useRef<boolean>(false);
   const skyModeRef = useRef<SkyMode>(skyMode);
   const seasonRef = useRef<TownSeason>(season);
   const characterRef = useRef<CharacterConfig>(character);
@@ -882,6 +883,34 @@ export function PixelSeasideTown({
       toastTimerRef.current = null;
     }, 3000);
   }, []);
+
+  const finishTrainCutscene = useCallback(
+    (source: 'complete' | 'skip') => {
+      const mode = trainCutsceneRef.current;
+      if (!mode || trainExitCommittedRef.current) return;
+      trainExitCommittedRef.current = true;
+      trainCutsceneRef.current = null;
+      setTrainCutscene(null);
+      if (mode === 'arrival') {
+        if (source === 'complete') {
+          soundEngine.playDoorOpen();
+          showToast('欢迎抵达「潮汐灯塔海滨镇」！去赶海、垂钓或拜访海獭阿浪吧～');
+        } else {
+          soundEngine.playClick();
+        }
+      } else {
+        if (source === 'complete') {
+          soundEngine.playDoorOpen();
+        } else {
+          soundEngine.playClick();
+        }
+        onChangeZoneRef.current('station');
+      }
+    },
+    [showToast]
+  );
+  const finishTrainCutsceneRef = useRef(finishTrainCutscene);
+  finishTrainCutsceneRef.current = finishTrainCutscene;
 
   const exploreStateRef = useRef<SeasideOuterExploreState>(exploreState);
   exploreStateRef.current = exploreState;
@@ -1116,6 +1145,8 @@ export function PixelSeasideTown({
       setEmoteBarOpen(false);
       setK404LoungeOpen(false);
       setCameoResult(null);
+      trainExitCommittedRef.current = false;
+      trainCutsceneRef.current = null;
       setTrainCutscene(null);
       diggingPoolRef.current = null;
       setDiggingPool(null);
@@ -1414,7 +1445,11 @@ export function PixelSeasideTown({
 
   // Scenic Express Train Window Cutscene loop (2.4s arrival / 2.0s departure)
   useEffect(() => {
-    if (!trainCutscene) return;
+    if (!trainCutscene) {
+      trainExitCommittedRef.current = false;
+      return;
+    }
+    trainExitCommittedRef.current = false;
     const toSeaside = trainCutscene === 'arrival';
     const durationMs = toSeaside ? 2400 : 2000;
     const stopRailAudio = playGentleRailRhythm();
@@ -1465,15 +1500,7 @@ export function PixelSeasideTown({
           shouldContinue = true;
         } else {
           completed = true;
-          if (toSeaside) {
-            soundEngine.playDoorOpen();
-            setTrainCutscene(null);
-            showToast('欢迎抵达「潮汐灯塔海滨镇」！去赶海、垂钓或拜访海獭阿浪吧～');
-          } else {
-            soundEngine.playDoorOpen();
-            setTrainCutscene(null);
-            onChangeZoneRef.current('station');
-          }
+          finishTrainCutsceneRef.current('complete');
         }
       } finally {
         inTick = false;
@@ -2022,12 +2049,7 @@ export function PixelSeasideTown({
         e.preventDefault();
         e.stopPropagation();
         e.stopImmediatePropagation();
-        soundEngine.playClick();
-        const mode = trainCutsceneRef.current;
-        setTrainCutscene(null);
-        if (mode === 'departure') {
-          onChangeZoneRef.current('station');
-        }
+        finishTrainCutsceneRef.current('skip');
       } else if (activePanelRef.current) {
         e.preventDefault();
         e.stopPropagation();
@@ -3151,7 +3173,10 @@ export function PixelSeasideTown({
     setActivePanel(null);
     setMoreMenuOpen(false);
     if (scenic) {
+      if (trainCutsceneRef.current === 'departure') return;
       soundEngine.playClick();
+      trainExitCommittedRef.current = false;
+      trainCutsceneRef.current = 'departure';
       setTrainCutscene('departure');
     } else {
       soundEngine.playDoorOpen();
@@ -3820,15 +3845,7 @@ export function PixelSeasideTown({
                   </div>
                   <button
                     type="button"
-                    onClick={() => {
-                      soundEngine.playClick();
-                      if (trainCutscene === 'arrival') {
-                        setTrainCutscene(null);
-                      } else {
-                        setTrainCutscene(null);
-                        onChangeZone('station');
-                      }
-                    }}
+                    onClick={() => finishTrainCutscene('skip')}
                     className="px-btn px-btn-accent inline-flex shrink-0 items-center gap-1"
                   >
                     <span>{trainCutscene === 'arrival' ? '跳过' : '立即返回'}</span>
@@ -4014,14 +4031,24 @@ export function PixelSeasideTown({
 
           <button
             type="button"
+            data-bgm-mute-toggle={!onOpenJukebox ? 'true' : undefined}
             onClick={(e) => {
               blurOnMouseClick(e);
-              worldBgmEngine.unlock();
               if (onOpenJukebox) {
+                worldBgmEngine.unlock();
                 soundEngine.playClick();
                 onOpenJukebox();
+              } else if (!bgmStatus.muted && bgmStatus.paused) {
+                worldBgmEngine.unlock();
+                worldBgmEngine.resume();
               } else {
-                worldBgmEngine.toggleMute();
+                const nextMuted = worldBgmEngine.toggleMute();
+                if (!nextMuted) {
+                  worldBgmEngine.unlock();
+                  if (worldBgmEngine.isPaused()) {
+                    worldBgmEngine.resume();
+                  }
+                }
               }
             }}
             data-active={musicOn ? 'true' : undefined}

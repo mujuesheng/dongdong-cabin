@@ -200,6 +200,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
 
   const backlog = useStoryBacklog(240);
   const completedRef = useRef(false);
+  const choiceSubmittedRef = useRef(false);
   const launchedFireworksRef = useRef(false);
   const loggedBeatKeysRef = useRef<Set<string>>(new Set());
 
@@ -265,6 +266,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
     setWasNodeCompleted(loadMainStoryState().completedNodeIds.includes(nodeId));
     lastCueKeyRef.current = '';
     completedRef.current = false;
+    choiceSubmittedRef.current = false;
     finishedAtRef.current = 0;
     speakerSideMapRef.current.clear();
     loggedBeatKeysRef.current.clear();
@@ -680,8 +682,24 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
     finalizeNode();
   }, [finished, puzzleOpen, skipBlockedForFinale, node.id, finalizeNode]);
 
+  useEffect(() => {
+    if (!activeReply) {
+      choiceSubmittedRef.current = false;
+    }
+  }, [open, nodeId, beatIndex, activeReply]);
+
   const handleSelectChoice = useCallback(
     (choice: StoryChoice) => {
+      if (
+        choiceSubmittedRef.current ||
+        activeReply ||
+        finished ||
+        puzzleOpen ||
+        backlogOpen
+      ) {
+        return;
+      }
+      choiceSubmittedRef.current = true;
       if (choice.isContradictionStrike) {
         soundEngine.playStoryBeatCue('strike');
         setBeatPulse('strike');
@@ -714,7 +732,17 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
       setReplyFollowUpIdx(-1);
       setRevealSignal(0);
     },
-    [regionArc.regionName, node.id, node.title, backlog, playerName],
+    [
+      activeReply,
+      finished,
+      puzzleOpen,
+      backlogOpen,
+      regionArc.regionName,
+      node.id,
+      node.title,
+      backlog,
+      playerName,
+    ],
   );
 
   const advanceToNextBeatOrFinish = useCallback(
@@ -747,6 +775,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
       }
       const shouldRetry = Boolean(activeReply.retryOnMiss);
       soundEngine.playPageTurn();
+      choiceSubmittedRef.current = false;
       setActiveReply(null);
       setReplyFollowUpIdx(-1);
       if (shouldRetry) {

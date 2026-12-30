@@ -770,6 +770,7 @@ export function PixelRoomInterior({
   useEffect(() => {
     if (!emotePickerOpen) return;
     const onPointerDown = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
       const target = e.target as Element | null;
       if (
         target?.closest(
@@ -1221,6 +1222,10 @@ export function PixelRoomInterior({
   const [ddDialogOpen, setDdDialogOpen] = useState(false);
   const [ddLineIdx, setDdLineIdx] = useState(-1);
   const [ddCuddleNote, setDdCuddleNote] = useState<string | null>(null);
+
+  useEffect(() => {
+    backdropDownRef.current = false;
+  }, [mobileMenuOpen, chestModalOpen, journalOpen, observatoryOpen, csDialogOpen, ddDialogOpen]);
 
   useEffect(() => {
     if (character.mode !== 'imageSprite') preloadPlayerOutfit(character.species, character.outfitStyle);
@@ -2277,7 +2282,16 @@ export function PixelRoomInterior({
         document.querySelectorAll(
           '[role="dialog"], [role="alertdialog"], [aria-modal="true"], [data-gamepad-scope="modal"]'
         )
-      ).some((el) => !el.closest('[data-room-inline-dialog]') && isElementVisible(el));
+      ).some((el) => {
+        if (el.closest('[data-room-inline-dialog]')) return false;
+        if (
+          el.matches('[aria-modal="false"], [data-no-scrim="true"], [data-cameo-dialog="true"]') ||
+          Boolean(el.closest('[aria-modal="false"], [data-no-scrim="true"], [data-cameo-dialog="true"]'))
+        ) {
+          return false;
+        }
+        return isElementVisible(el);
+      });
 
     const onEscape = (e: KeyboardEvent) => {
       if (document.fullscreenElement) return;
@@ -2624,7 +2638,8 @@ export function PixelRoomInterior({
           el.getAttribute('aria-modal') === 'false' ||
           el.matches(
             '[aria-label="小屋菜单"], [data-room-inline-dialog="dialogue"], [data-room-inline-dialog="emote"], [data-no-scrim="true"], [data-cameo-dialog="true"]',
-          )
+          ) ||
+          Boolean(el.closest('[aria-modal="false"], [data-no-scrim="true"], [data-cameo-dialog="true"]'))
         ) {
           continue;
         }
@@ -4389,14 +4404,24 @@ export function PixelRoomInterior({
                 )}
                 <button
                   type="button"
+                  data-bgm-mute-toggle={!onOpenJukebox ? 'true' : undefined}
                   onClick={() => {
                     setMobileMenuOpen(false);
-                    worldBgmEngine.unlock();
                     if (onOpenJukebox) {
+                      worldBgmEngine.unlock();
                       soundEngine.playClick();
                       onOpenJukebox();
+                    } else if (!bgmStatus.muted && bgmStatus.paused) {
+                      worldBgmEngine.unlock();
+                      worldBgmEngine.resume();
                     } else {
-                      worldBgmEngine.toggleMute();
+                      const nextMuted = worldBgmEngine.toggleMute();
+                      if (!nextMuted) {
+                        worldBgmEngine.unlock();
+                        if (worldBgmEngine.isPaused()) {
+                          worldBgmEngine.resume();
+                        }
+                      }
                     }
                   }}
                   className="px-tile-btn"
@@ -4547,13 +4572,23 @@ export function PixelRoomInterior({
 
         <button
           type="button"
+          data-bgm-mute-toggle={!onOpenJukebox ? 'true' : undefined}
           onClick={() => {
-            worldBgmEngine.unlock();
             if (onOpenJukebox) {
+              worldBgmEngine.unlock();
               soundEngine.playClick();
               onOpenJukebox();
+            } else if (!bgmStatus.muted && bgmStatus.paused) {
+              worldBgmEngine.unlock();
+              worldBgmEngine.resume();
             } else {
-              worldBgmEngine.toggleMute();
+              const nextMuted = worldBgmEngine.toggleMute();
+              if (!nextMuted) {
+                worldBgmEngine.unlock();
+                if (worldBgmEngine.isPaused()) {
+                  worldBgmEngine.resume();
+                }
+              }
             }
           }}
           title={`黑胶点唱机：${bgmStatus.title}`}

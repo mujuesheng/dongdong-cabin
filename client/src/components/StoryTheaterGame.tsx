@@ -60,7 +60,7 @@ import { soundEngine } from '../lib/sound';
 import { StudioAudioPlayer, type StudioTrackSource } from '../lib/studioAudioPlayer';
 import { worldBgmEngine } from '../lib/worldBgm';
 import {
-  isElementTopmostDialog,
+  isElementOccludedByBlockingDialog,
   subscribeVisibleDialogs,
 } from '../lib/externalDialogTracker';
 import { tryAddTownHoneyCoins } from '../lib/townEconomy';
@@ -389,6 +389,9 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
     if (worldBgmEngine.getStatus().muted !== nextMuted) {
       worldBgmEngine.setMuted(nextMuted);
     }
+    if (!nextMuted && !worldBgmEngine.hasExternalMuteOtherThan('story_theater')) {
+      audioRef.current?.unlock();
+    }
   }, []);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [showHints, setShowHints] = useState<boolean>(false);
@@ -403,6 +406,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
   const autoSpeedRef = useRef<VnAutoPlaySpeed>(autoSpeed);
   autoSpeedRef.current = autoSpeed;
   const backdropDownRef = useRef<boolean>(false);
+  const mobileMenuBackdropDownRef = useRef<boolean>(false);
   const [activeMinigame, setActiveMinigame] = useState<MysteryMinigameId | null>(null);
   const [climaxSolvedThisRun, setClimaxSolvedThisRun] = useState<boolean>(false);
   const [minigameRewardToast, setMinigameRewardToast] = useState<string | null>(null);
@@ -440,8 +444,16 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
   }, [phase]);
 
   useEffect(() => {
+    backdropDownRef.current = false;
+  }, [showDeathGallery, showActDrawer]);
+
+  useEffect(() => {
+    mobileMenuBackdropDownRef.current = false;
+  }, [mobileMenuOpen]);
+
+  useEffect(() => {
     const syncTopmost = () => {
-      setIsDialogTopmost(isElementTopmostDialog(rootRef.current));
+      setIsDialogTopmost(!isElementOccludedByBlockingDialog(rootRef.current));
     };
     syncTopmost();
     return subscribeVisibleDialogs(syncTopmost);
@@ -1210,7 +1222,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
     const baseDelayMs = Math.min(4600, Math.max(1350, 1100 + fullBeatText.length * 36));
     const delayMs = Math.max(550, Math.round(baseDelayMs / autoSpeed));
     const timer = window.setTimeout(() => {
-      if (document.hidden || !isElementTopmostDialog(rootRef.current)) return;
+      if (document.hidden || isElementOccludedByBlockingDialog(rootRef.current)) return;
       advanceBeat();
     }, delayMs);
     return () => window.clearTimeout(timer);
@@ -1379,16 +1391,23 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
     });
   }, [phase, currentBeat, currentAct, actIndex, backlog.pushEntry]);
 
-  // Clear stuck movement keys and walk target whenever any overlay modal or minigame opens
+  // Clear stuck movement keys and walk target whenever any overlay modal, minigame, or external occlusion is active
   useEffect(() => {
     if (
-      !(showBacklog || showDeathGallery || showActDrawer || mobileMenuOpen || activeMinigame !== null)
+      !(
+        showBacklog ||
+        showDeathGallery ||
+        showActDrawer ||
+        mobileMenuOpen ||
+        activeMinigame !== null ||
+        !isDialogTopmost
+      )
     ) {
       return;
     }
     liveRef.current.keys = { up: false, down: false, left: false, right: false };
     liveRef.current.walkTarget = null;
-  }, [showBacklog, showDeathGallery, showActDrawer, mobileMenuOpen, activeMinigame]);
+  }, [showBacklog, showDeathGallery, showActDrawer, mobileMenuOpen, activeMinigame, isDialogTopmost]);
 
   // Reveal Death Card smoothly after 1.15s of watching the pixel gag animate
   useEffect(() => {
@@ -1500,6 +1519,12 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
       for (let i = 0; i < dialogs.length; i += 1) {
         const dialog = dialogs[i];
         if (root && (root.contains(dialog) || dialog.contains(root))) continue;
+        if (
+          dialog.matches('[aria-modal="false"], [data-no-scrim="true"], [data-cameo-dialog="true"]') ||
+          Boolean(dialog.closest('[aria-modal="false"], [data-no-scrim="true"], [data-cameo-dialog="true"]'))
+        ) {
+          continue;
+        }
         if (dialog.hidden || dialog.getAttribute('aria-hidden') === 'true') continue;
         const style = window.getComputedStyle(dialog);
         if (style.display !== 'none' && style.visibility !== 'hidden') {
@@ -2154,6 +2179,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
   // Touch D-Pad helper bindings
   const bindHoldKey = (dir: 'up' | 'down' | 'left' | 'right') => ({
     onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
       e.preventDefault();
       try {
         e.currentTarget.setPointerCapture(e.pointerId);
@@ -2476,6 +2502,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
           <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
+              data-bgm-mute-toggle="true"
               onClick={handleToggleMute}
               className="px-btn px-btn-icon"
               title={muted ? '开启配乐' : '静音'}
@@ -2665,6 +2692,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
             )}
             <button
               type="button"
+              data-bgm-mute-toggle="true"
               onClick={handleToggleMute}
               className="px-btn px-btn-icon"
               title={muted ? '开启配乐' : '静音'}
@@ -2930,6 +2958,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
 
           <button
             type="button"
+            data-bgm-mute-toggle="true"
             onClick={(e) => {
               e.currentTarget.blur();
               handleToggleMute();
@@ -3836,9 +3865,14 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
               aria-hidden="true"
               className="fixed inset-0 z-40 bg-[#06050c]/75"
               onMouseDown={(e) => {
-                if (e.target === e.currentTarget) {
-                  setMobileMenuOpen(false);
-                }
+                mobileMenuBackdropDownRef.current =
+                  e.button === 0 && e.target === e.currentTarget;
+              }}
+              onClick={(e) => {
+                const startedOnBackdrop = mobileMenuBackdropDownRef.current;
+                mobileMenuBackdropDownRef.current = false;
+                if (!startedOnBackdrop || e.target !== e.currentTarget) return;
+                setMobileMenuOpen(false);
               }}
             />
             <div
@@ -4028,6 +4062,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
 
                   <button
                     type="button"
+                    data-bgm-mute-toggle="true"
                     onClick={(e) => {
                       e.currentTarget.blur();
                       handleToggleMute();

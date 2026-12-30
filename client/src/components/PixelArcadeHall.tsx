@@ -278,7 +278,7 @@ const ARCADE_DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"], [aria-mod
 function hasVisibleDialog(excludeSelector?: string): boolean {
   if (typeof document === 'undefined' || typeof window === 'undefined') return false;
   return Array.from(document.querySelectorAll<HTMLElement>(ARCADE_DIALOG_SELECTOR)).some((el) => {
-    if (excludeSelector && el.matches(excludeSelector)) return false;
+    if (excludeSelector && (el.matches(excludeSelector) || Boolean(el.closest(excludeSelector)))) return false;
     if (!el.isConnected || el.hidden) return false;
     if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
     const style = window.getComputedStyle(el);
@@ -329,8 +329,15 @@ export function PixelArcadeHall({
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [emotePickerOpen, setEmotePickerOpen] = useState(false);
   useEffect(() => {
+    pickerBackdropDownRef.current = false;
+  }, [pickerStation]);
+  useEffect(() => {
+    moreMenuBackdropDownRef.current = false;
+  }, [moreMenuOpen]);
+  useEffect(() => {
     if (!emotePickerOpen) return;
     const onPointerDown = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
       const target = e.target as Element | null;
       if (
         target?.closest(
@@ -2025,14 +2032,24 @@ export function PixelArcadeHall({
 
           <button
             type="button"
+            data-bgm-mute-toggle={!onOpenJukebox ? 'true' : undefined}
             onClick={(e) => {
               if (e.detail > 0) e.currentTarget.blur();
-              worldBgmEngine.unlock();
               if (onOpenJukebox) {
+                worldBgmEngine.unlock();
                 soundEngine.playClick();
                 onOpenJukebox();
+              } else if (!bgmStatus.muted && bgmStatus.paused) {
+                worldBgmEngine.unlock();
+                worldBgmEngine.resume();
               } else {
-                worldBgmEngine.toggleMute();
+                const nextMuted = worldBgmEngine.toggleMute();
+                if (!nextMuted) {
+                  worldBgmEngine.unlock();
+                  if (worldBgmEngine.isPaused()) {
+                    worldBgmEngine.resume();
+                  }
+                }
               }
             }}
             data-active={musicOn ? 'true' : undefined}
@@ -2189,14 +2206,24 @@ export function PixelArcadeHall({
               )}
               <button
                 type="button"
+                data-bgm-mute-toggle={!onOpenJukebox ? 'true' : undefined}
                 onClick={() => {
                   setMoreMenuOpen(false);
-                  worldBgmEngine.unlock();
                   if (onOpenJukebox) {
+                    worldBgmEngine.unlock();
                     soundEngine.playClick();
                     onOpenJukebox();
+                  } else if (!bgmStatus.muted && bgmStatus.paused) {
+                    worldBgmEngine.unlock();
+                    worldBgmEngine.resume();
                   } else {
-                    worldBgmEngine.toggleMute();
+                    const nextMuted = worldBgmEngine.toggleMute();
+                    if (!nextMuted) {
+                      worldBgmEngine.unlock();
+                      if (worldBgmEngine.isPaused()) {
+                        worldBgmEngine.resume();
+                      }
+                    }
                   }
                 }}
                 className="px-btn flex min-h-[54px] flex-col gap-0.5 px-2 py-2"

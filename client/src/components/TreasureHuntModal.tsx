@@ -151,10 +151,14 @@ export function TreasureHuntModal({
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.isComposing || e.keyCode === 229) return;
-      if (e.defaultPrevented || e.repeat) return;
+      if (e.defaultPrevented) return;
       if (!isElementTopmostDialog(modalRef.current ?? dialogRootRef.current)) return;
       if (e.key === 'Escape' && !e.altKey && !e.ctrlKey && !e.metaKey) {
         if (typeof document !== 'undefined' && document.fullscreenElement) return;
+        if (e.repeat) {
+          e.preventDefault();
+          return;
+        }
         if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
           e.stopPropagation();

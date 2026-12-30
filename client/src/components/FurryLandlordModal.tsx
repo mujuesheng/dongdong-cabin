@@ -2712,7 +2712,7 @@ export function FurryLandlordModal({
         return;
       }
 
-      if (confirmExit) return;
+      if (confirmExit || showRules) return;
 
       if (e.repeat) return;
       const target = e.target as HTMLElement | null;

@@ -12,7 +12,11 @@ import {
   X,
 } from 'lucide-react';
 import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
-import { isElementTopmostDialog, subscribeVisibleDialogs } from '../lib/externalDialogTracker';
+import {
+  isElementOccludedByBlockingDialog,
+  isElementTopmostDialog,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 import { soundEngine } from '../lib/sound';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
 import { PixelUiIcon } from './PixelUiIcons';
@@ -1040,7 +1044,7 @@ function LaserPuzzleCanvas({
     const modalEl = canvas.closest<HTMLElement>(
       '.px-modal, [role="dialog"], [role="alertdialog"], [aria-modal="true"]'
     );
-    const isOccluded = () => Boolean(modalEl && !isElementTopmostDialog(modalEl));
+    const isOccluded = () => isElementOccludedByBlockingDialog(modalEl);
 
     let rafId = 0;
     let disposed = false;

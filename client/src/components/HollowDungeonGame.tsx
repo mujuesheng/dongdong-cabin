@@ -2880,6 +2880,7 @@ export function HollowDungeonGame({
   trainingModeRef.current = trainingMode;
   const trainingPickerOpenRef = useRef(trainingPickerOpen);
   trainingPickerOpenRef.current = trainingPickerOpen;
+  const trainingPickerDialogRef = useRef<HTMLDivElement | null>(null);
   const trainingPickerBackdropDownRef = useRef(false);
   const dpsTrackerRef = useRef<{
     events: { time: number; dmg: number }[];
@@ -2974,6 +2975,8 @@ export function HollowDungeonGame({
       setEditingTouchLayout(false);
       setMapExpanded(false);
       setInspectedWeaponIdx(null);
+      menuBackdropDownRef.current = false;
+      trainingPickerBackdropDownRef.current = false;
       if (selectedClassRef.current !== null) {
         // Abort the live run cleanly WITHOUT persisting cross-slot state
         clearAllInputsRef.current();
@@ -3193,17 +3196,25 @@ export function HollowDungeonGame({
   const menuContainerRef = useRef<HTMLDivElement | null>(null);
   const menuBackdropDownRef = useRef(false);
   const dungeonRootRef = useRef<HTMLDivElement | null>(null);
+  const NON_BLOCKING_DIALOG_SELECTOR =
+    '[aria-modal="false"], [data-no-scrim="true"], [data-cameo-dialog="true"]';
+  const DUNGEON_EXTERNAL_EXCLUDE_SELECTOR =
+    `[data-dungeon-internal-dialog="true"], [data-dungeon-root="true"] *, ${NON_BLOCKING_DIALOG_SELECTOR}`;
+  const isExternalBlockingDialog = useCallback((el: HTMLElement): boolean => {
+    return (
+      !el.matches(DUNGEON_EXTERNAL_EXCLUDE_SELECTOR) &&
+      !el.closest(DUNGEON_EXTERNAL_EXCLUDE_SELECTOR)
+    );
+  }, []);
   const hasExternalDialog = useCallback((): boolean => {
     return hasCachedVisibleDialog({
-      excludeSelector: '[data-dungeon-internal-dialog="true"], [data-dungeon-root="true"] *',
       includePxModal: true,
+      excludeSelector: DUNGEON_EXTERNAL_EXCLUDE_SELECTOR,
     });
   }, []);
   const hasFreshExternalDialog = useCallback((): boolean => {
-    return getFreshVisibleDialogs(true).some(
-      (el) => !el.matches('[data-dungeon-internal-dialog="true"], [data-dungeon-root="true"] *')
-    );
-  }, []);
+    return getFreshVisibleDialogs(true).some(isExternalBlockingDialog);
+  }, [isExternalBlockingDialog]);
   const [isNarrowPortrait, setIsNarrowPortrait] = useState<boolean>(
     () =>
       typeof window !== 'undefined' &&
@@ -3489,9 +3500,12 @@ export function HollowDungeonGame({
   }, [clearAllTouchInputs]);
 
   useEffect(() => {
-    if (!menuOpen) return;
+    if (!menuOpen) {
+      menuBackdropDownRef.current = false;
+      return;
+    }
     const handleOutside = (e: PointerEvent) => {
-      if (hasFreshExternalDialog()) return;
+      if (e.button !== 0 || hasFreshExternalDialog()) return;
       if (menuContainerRef.current && !menuContainerRef.current.contains(e.target as Node)) {
         setMenuOpen(false);
       }
@@ -3511,7 +3525,13 @@ export function HollowDungeonGame({
       window.removeEventListener('pointerdown', handleOutside);
       window.removeEventListener('keydown', handleEsc);
     };
-  }, [menuOpen]);
+  }, [menuOpen, hasFreshExternalDialog]);
+
+  useEffect(() => {
+    if (!trainingPickerOpen) {
+      trainingPickerBackdropDownRef.current = false;
+    }
+  }, [trainingPickerOpen]);
 
   const isBlockingModalOpen =
     !selectedClass ||
@@ -3534,6 +3554,12 @@ export function HollowDungeonGame({
     (touchControlsEnabled && !isBlockingModalOpen && !menuOpen) || editingTouchLayout;
 
   useEffect(() => {
+    if (isBlockingModalOpen || menuOpen || editingTouchLayout) {
+      clearAllInputsRef.current();
+    }
+  }, [isBlockingModalOpen, menuOpen, editingTouchLayout]);
+
+  useEffect(() => {
     if (!showTouchGamepad) {
       clearAllTouchInputs();
     }
@@ -3553,13 +3579,15 @@ export function HollowDungeonGame({
         const code = getPrimaryActionCode(act);
         if (code) {
           touchHeldCodesRef.current.delete(code);
-          sim.keys.delete(code);
+          if (!kbHeldCodesRef.current.has(code) && !isCodeHeldByGamepad(code)) {
+            sim.keys.delete(code);
+          }
         }
         touchActionHeldRef.current[act] = false;
       }
     }
     sim.justPressed.clear();
-  }, [roomId, getPrimaryActionCode]);
+  }, [roomId, getPrimaryActionCode, isCodeHeldByGamepad]);
 
   const handleKeybindsChange = (next: KeybindMap) => {
     keybindsRef.current = next;
@@ -8045,6 +8073,24 @@ export function HollowDungeonGame({
             return;
           }
           e.preventDefault();
+          const fsModal = trainingPickerDialogRef.current?.querySelector<HTMLElement>(
+            '.px-modal[data-px-fullscreen="true"]'
+          );
+          if (fsModal) {
+            fsModal.removeAttribute('data-px-fullscreen');
+            const parentWrapper = fsModal.parentElement;
+            if (parentWrapper?.hasAttribute('data-px-fullscreen-backdrop')) {
+              parentWrapper.removeAttribute('data-px-fullscreen-backdrop');
+            }
+            const fsBtn = fsModal.querySelector<HTMLButtonElement>(
+              '[data-px-fullscreen-btn], .px-fullscreen-btn'
+            );
+            fsBtn?.setAttribute('aria-pressed', 'false');
+            window.requestAnimationFrame(() => {
+              window.dispatchEvent(new Event('resize'));
+            });
+            return;
+          }
           setTrainingPickerOpen(false);
           trainingPickerOpenRef.current = false;
         }
@@ -22429,15 +22475,23 @@ export function HollowDungeonGame({
       {/* Training Range Searchable 504-Weapon Picker Drawer */}
       {selectedClass && trainingMode && trainingPickerOpen && (
         <div
+          ref={trainingPickerDialogRef}
           onPointerDown={(e) => {
             trainingPickerBackdropDownRef.current =
-              e.button === 0 && e.target === e.currentTarget;
+              e.button === 0 &&
+              e.target === e.currentTarget &&
+              !e.currentTarget.querySelector('.px-modal[data-px-fullscreen="true"]');
           }}
           onClick={(e) => {
-            if (trainingPickerBackdropDownRef.current && e.target === e.currentTarget) {
+            const shouldClose = trainingPickerBackdropDownRef.current;
+            trainingPickerBackdropDownRef.current = false;
+            if (
+              shouldClose &&
+              e.target === e.currentTarget &&
+              !e.currentTarget.querySelector('.px-modal[data-px-fullscreen="true"]')
+            ) {
               setTrainingPickerOpen(false);
             }
-            trainingPickerBackdropDownRef.current = false;
           }}
           className="safe-modal-pad fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-[#06050c]/82"
         >

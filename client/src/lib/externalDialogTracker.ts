@@ -456,7 +456,7 @@ export function hasCachedVisibleDialog(options?: {
   for (let i = 0; i < list.length; i++) {
     const el = list[i];
     if (excludeAttr && el.hasAttribute(excludeAttr)) continue;
-    if (excludeSelector && el.matches(excludeSelector)) continue;
+    if (excludeSelector && (el.matches(excludeSelector) || Boolean(el.closest(excludeSelector)))) continue;
     return true;
   }
   return false;
@@ -495,9 +495,12 @@ const NON_BLOCKING_DIALOG_SELECTOR =
  * Non-blocking overlays (`aria-modal="false"`, `data-no-scrim="true"`, `data-cameo-dialog="true"`)
  * are ignored so cozy HUD cameos do not freeze underlying modal rAF loops.
  */
-export function isElementOccludedByBlockingDialog(el: HTMLElement | null): boolean {
+export function isElementOccludedByBlockingDialog(
+  el: HTMLElement | null,
+  options?: { fresh?: boolean }
+): boolean {
   if (!el || typeof document === 'undefined') return false;
-  const dialogs = getCachedVisibleDialogs(true);
+  const dialogs = options?.fresh ? getFreshVisibleDialogs(true) : getCachedVisibleDialogs(true);
   for (let i = 0; i < dialogs.length; i++) {
     const dlg = dialogs[i];
     if (dlg === el || el.contains(dlg) || dlg.contains(el)) continue;

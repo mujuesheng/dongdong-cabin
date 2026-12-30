@@ -7,7 +7,11 @@ import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { StorySpeakerPortrait } from './PixelPortrait';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
-import { isElementTopmostDialog, subscribeVisibleDialogs } from '../lib/externalDialogTracker';
+import {
+  isElementOccludedByBlockingDialog,
+  isElementTopmostDialog,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 
 export interface FurryMinesweeperModalProps {
   open: boolean;
@@ -759,7 +763,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
     let timer: number | null = null;
 
     const isOccludedByExternalDialog = () =>
-      Boolean(modalCardRef.current) && !isElementTopmostDialog(modalCardRef.current);
+      isElementOccludedByBlockingDialog(modalCardRef.current);
 
     const stopClockInterval = () => {
       if (timer !== null) {

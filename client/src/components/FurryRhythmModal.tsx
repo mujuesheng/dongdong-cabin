@@ -27,7 +27,11 @@ import {
   type KoiParticle,
 } from '../lib/koiParticleEngine';
 import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
-import { isElementTopmostDialog, subscribeVisibleDialogs } from '../lib/externalDialogTracker';
+import {
+  isElementOccludedByBlockingDialog,
+  isElementTopmostDialog,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 import { soundEngine } from '../lib/sound';
 import { worldBgmEngine } from '../lib/worldBgm';
 import { useVisibilityPause } from '../lib/useVisibilityPause';
@@ -3234,7 +3238,7 @@ export function FurryRhythmModal({
       return;
     }
     const checkOcclusion = () => {
-      const occluded = Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
+      const occluded = isElementOccludedByBlockingDialog(modalRef.current);
       const wasOccluded = occludedRef.current;
       occludedRef.current = occluded;
       if (occluded) {
@@ -3936,6 +3940,7 @@ export function FurryRhythmModal({
 
             <button
               type="button"
+              data-bgm-mute-toggle="true"
               onClick={(e) => {
                 if (e.detail > 0) e.currentTarget.blur();
                 toggleMute();

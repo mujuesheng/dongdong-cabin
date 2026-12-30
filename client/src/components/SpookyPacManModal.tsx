@@ -17,7 +17,11 @@ import {
 } from 'lucide-react';
 import type { CharacterConfig } from '../lib/character';
 import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
-import { isElementTopmostDialog, subscribeVisibleDialogs } from '../lib/externalDialogTracker';
+import {
+  isElementOccludedByBlockingDialog,
+  isElementTopmostDialog,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 import { soundEngine } from '../lib/sound';
 import { useVisibilityPause } from '../lib/useVisibilityPause';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
@@ -1757,7 +1761,7 @@ export function SpookyPacManModal({
       return;
     }
     const checkOcclusion = () => {
-      const occluded = Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
+      const occluded = isElementOccludedByBlockingDialog(modalRef.current);
       const wasOccluded = occludedRef.current;
       occludedRef.current = occluded;
       if (occluded) {
@@ -3061,7 +3065,7 @@ export function SpookyPacManModal({
     let inTick = false;
 
     const isOccluded = () =>
-      Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
+      isElementOccludedByBlockingDialog(modalRef.current);
 
     const stopRaf = () => {
       if (rafId !== 0) {
@@ -3209,6 +3213,7 @@ export function SpookyPacManModal({
 
             <button
               type="button"
+              data-bgm-mute-toggle="true"
               onClick={(e) => {
                 if (e.detail > 0) e.currentTarget.blur();
                 toggleMute();

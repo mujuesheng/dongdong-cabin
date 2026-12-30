@@ -2416,6 +2416,7 @@ export function PixelOutdoorWorld({
   spawnFromZoneRef.current = spawnFromZone;
 
   const [entering, setEntering] = useState(false);
+  const enteringRef = useRef(false);
   const [bgmStatus, setBgmStatus] = useState<WorldBgmStatus>(() => worldBgmEngine.getStatus());
   const [hovered, setHovered] = useState<string | null>(null);
   const hoveredTargetRef = useRef<string | null>(null);
@@ -3205,14 +3206,7 @@ export function PixelOutdoorWorld({
       setEntranceConfirm(null);
       setEmotePickerOpen(false);
       setMobileMenuOpen(false);
-      if (yardCharmTimerRef.current !== null) {
-        window.clearTimeout(yardCharmTimerRef.current);
-        yardCharmTimerRef.current = null;
-      }
-      if (lockHintTimerRef.current !== null) {
-        window.clearTimeout(lockHintTimerRef.current);
-        lockHintTimerRef.current = null;
-      }
+      clearPendingOutdoorTimers();
       setYardCharmToast(null);
       setLockHintToast(null);
       keysRef.current.clear();
@@ -3221,6 +3215,7 @@ export function PixelOutdoorWorld({
       pendingActionRef.current = null;
       clearActiveActionRef.current(true);
       setSoaking(false);
+      enteringRef.current = false;
       setEntering(false);
       wasInOnsenWaterRef.current = false;
     };
@@ -3638,6 +3633,7 @@ export function PixelOutdoorWorld({
     clearPendingOutdoorTimers();
     setMobileMenuOpen(false);
     setYardCharmToast(null);
+    enteringRef.current = false;
     setEntering(false);
     pathQueueRef.current = [];
     pendingActionRef.current = null;
@@ -4312,6 +4308,8 @@ export function PixelOutdoorWorld({
 
       if (activeCutscene.active) {
         // Cutscene Lock: freeze player movement, face the trigger spot, and stage beside NPC if far
+        if (keys.size > 0) keys.clear();
+        clearGamepadDirs();
         pathQueueRef.current = [];
         pendingActionRef.current = null;
         av.moving = false;
@@ -5810,11 +5808,17 @@ export function PixelOutdoorWorld({
   };
 
   const handleEnterCabin = () => {
-    if (entering) return;
+    if (enteringRef.current || entering) return;
+    enteringRef.current = true;
+    keysRef.current.clear();
+    clearGamepadDirs();
+    pathQueueRef.current = [];
+    pendingActionRef.current = null;
     clearActiveAction(true);
     soundEngine.playDoorOpen();
     setEntering(true);
     scheduleOutdoorTimeout(() => {
+      enteringRef.current = false;
       setEntering(false);
       onChangeZone('living');
     }, 440);
@@ -8936,14 +8940,24 @@ export function PixelOutdoorWorld({
                 )}
                 <button
                   type="button"
+                  data-bgm-mute-toggle={!onOpenJukebox ? 'true' : undefined}
                   onClick={() => {
                     setMobileMenuOpen(false);
-                    worldBgmEngine.unlock();
                     if (onOpenJukebox) {
+                      worldBgmEngine.unlock();
                       soundEngine.playClick();
                       onOpenJukebox();
+                    } else if (!bgmStatus.muted && bgmStatus.paused) {
+                      worldBgmEngine.unlock();
+                      worldBgmEngine.resume();
                     } else {
-                      worldBgmEngine.toggleMute();
+                      const nextMuted = worldBgmEngine.toggleMute();
+                      if (!nextMuted) {
+                        worldBgmEngine.unlock();
+                        if (worldBgmEngine.isPaused()) {
+                          worldBgmEngine.resume();
+                        }
+                      }
                     }
                   }}
                   className="px-tile-btn px-tile-teal"
@@ -9159,13 +9173,23 @@ export function PixelOutdoorWorld({
 
         <button
           type="button"
+          data-bgm-mute-toggle={!onOpenJukebox ? 'true' : undefined}
           onClick={() => {
-            worldBgmEngine.unlock();
             if (onOpenJukebox) {
+              worldBgmEngine.unlock();
               soundEngine.playClick();
               onOpenJukebox();
+            } else if (!bgmStatus.muted && bgmStatus.paused) {
+              worldBgmEngine.unlock();
+              worldBgmEngine.resume();
             } else {
-              worldBgmEngine.toggleMute();
+              const nextMuted = worldBgmEngine.toggleMute();
+              if (!nextMuted) {
+                worldBgmEngine.unlock();
+                if (worldBgmEngine.isPaused()) {
+                  worldBgmEngine.resume();
+                }
+              }
             }
           }}
           title={`黑胶点唱机：${bgmStatus.title}`}

@@ -32,7 +32,11 @@ import {
   type KoiParticle,
 } from '../lib/koiParticleEngine';
 import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
-import { isElementTopmostDialog, subscribeVisibleDialogs } from '../lib/externalDialogTracker';
+import {
+  isElementOccludedByBlockingDialog,
+  isElementTopmostDialog,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 import { soundEngine } from '../lib/sound';
 import { useVisibilityPause } from '../lib/useVisibilityPause';
 
@@ -1365,7 +1369,7 @@ export function FurryNeonBreakoutModal({
       return;
     }
     const checkOcclusion = () => {
-      const occluded = Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
+      const occluded = isElementOccludedByBlockingDialog(modalRef.current);
       const wasOccluded = occludedRef.current;
       occludedRef.current = occluded;
       if (occluded) {
@@ -3454,6 +3458,7 @@ export function FurryNeonBreakoutModal({
             </button>
             <button
               type="button"
+              data-bgm-mute-toggle="true"
               onClick={(e) => {
                 e.currentTarget.blur();
                 setMuted((m) => !m);

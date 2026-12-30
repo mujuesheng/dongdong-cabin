@@ -34,7 +34,11 @@ import {
 } from '../lib/koiParticleEngine';
 import { soundEngine } from '../lib/sound';
 import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
-import { isElementTopmostDialog, subscribeVisibleDialogs } from '../lib/externalDialogTracker';
+import {
+  isElementOccludedByBlockingDialog,
+  isElementTopmostDialog,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 import { useVisibilityPause } from '../lib/useVisibilityPause';
 
 // ---------------------------------------------------------------------------
@@ -949,7 +953,7 @@ interface EngineState {
   sessionCoins: number;
   lastRewardCoins: number;
   phaseEnteredAt: number;
-  keys: { left: boolean; right: boolean };
+  keys: { left: Set<string>; right: Set<string> };
   nextSeed: number;
 }
 
@@ -1037,7 +1041,7 @@ export function FurryBubbleShooterModal({
     sessionCoins: 0,
     lastRewardCoins: 0,
     phaseEnteredAt: 0,
-    keys: { left: false, right: false },
+    keys: { left: new Set(), right: new Set() },
     nextSeed: 1,
   });
   const wakeLoopRef = useRef<(() => void) | null>(null);
@@ -1267,7 +1271,8 @@ export function FurryBubbleShooterModal({
         s.endlessMilestoneCoinsGiven = Math.floor(s.score / 2500);
         s.endlessCoinsEarned = 0;
       }
-      s.keys = { left: false, right: false };
+      s.keys.left.clear();
+      s.keys.right.clear();
 
       if (mode === 'stages') {
         const stage = STAGES[clampedIdx];
@@ -1342,8 +1347,8 @@ export function FurryBubbleShooterModal({
     const s = stateRef.current;
     if (s.phase === 'playing') {
       s.phase = 'paused';
-      s.keys.left = false;
-      s.keys.right = false;
+      s.keys.left.clear();
+      s.keys.right.clear();
       playSfx('click');
       syncHud();
     } else if (s.phase === 'paused') {
@@ -1356,8 +1361,8 @@ export function FurryBubbleShooterModal({
 
   const pauseOnVisibilityHide = useCallback(() => {
     const s = stateRef.current;
-    s.keys.left = false;
-    s.keys.right = false;
+    s.keys.left.clear();
+    s.keys.right.clear();
     if (s.phase !== 'playing') return;
     s.phase = 'paused';
     syncHud();
@@ -1371,7 +1376,7 @@ export function FurryBubbleShooterModal({
       return;
     }
     const checkOcclusion = () => {
-      const occluded = Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
+      const occluded = isElementOccludedByBlockingDialog(modalRef.current);
       const wasOccluded = occludedRef.current;
       occludedRef.current = occluded;
       if (occluded) {
@@ -1443,7 +1448,11 @@ export function FurryBubbleShooterModal({
 
   // Reset to ready preview board when opened or when save slot changes
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      stateRef.current.keys.left.clear();
+      stateRef.current.keys.right.clear();
+      return;
+    }
 
     const resetToReadyPreview = () => {
       const loadedBest = loadBestRecord();
@@ -1498,7 +1507,8 @@ export function FurryBubbleShooterModal({
       s.sessionCoins = 0;
       s.lastRewardCoins = 0;
       s.phaseEnteredAt = 0;
-      s.keys = { left: false, right: false };
+      s.keys.left.clear();
+      s.keys.right.clear();
       syncHud();
       wakeLoopRef.current?.();
     };
@@ -1583,12 +1593,13 @@ export function FurryBubbleShooterModal({
 
       if (s.phase === 'paused') return;
 
-      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+      const keyToken = e.code || e.key.toLowerCase();
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA' || e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
         e.preventDefault();
-        s.keys.left = true;
-      } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+        s.keys.left.add(keyToken);
+      } else if (e.code === 'ArrowRight' || e.code === 'KeyD' || e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
         e.preventDefault();
-        s.keys.right = true;
+        s.keys.right.add(keyToken);
       } else if (e.key === ' ') {
         if (s.phase === 'playing') {
           e.preventDefault();
@@ -1616,7 +1627,9 @@ export function FurryBubbleShooterModal({
         if (s.phase === 'playing') {
           e.preventDefault();
           (document.activeElement as HTMLElement | null)?.blur?.();
-          fireBubble();
+          if (!e.repeat) {
+            fireBubble();
+          }
           return;
         }
         if (
@@ -1642,21 +1655,24 @@ export function FurryBubbleShooterModal({
 
     const onKeyUp = (e: KeyboardEvent) => {
       const s = stateRef.current;
-      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
-        s.keys.left = false;
-      } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
-        s.keys.right = false;
+      const keyToken = e.code || e.key.toLowerCase();
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA' || e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+        s.keys.left.delete(keyToken);
+      } else if (e.code === 'ArrowRight' || e.code === 'KeyD' || e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+        s.keys.right.delete(keyToken);
       }
     };
 
     const onBlur = () => {
-      stateRef.current.keys = { left: false, right: false };
+      stateRef.current.keys.left.clear();
+      stateRef.current.keys.right.clear();
       activePointerIdRef.current = null;
     };
 
     const onVisibilityChange = () => {
       if (document.hidden) {
-        stateRef.current.keys = { left: false, right: false };
+        stateRef.current.keys.left.clear();
+        stateRef.current.keys.right.clear();
         activePointerIdRef.current = null;
       }
     };
@@ -1674,6 +1690,8 @@ export function FurryBubbleShooterModal({
     window.addEventListener('pointercancel', onWindowPointerEnd);
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
+      stateRef.current.keys.left.clear();
+      stateRef.current.keys.right.clear();
       activePointerIdRef.current = null;
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
@@ -2287,10 +2305,10 @@ export function FurryBubbleShooterModal({
       if (s.phase !== 'playing') return;
 
       // Keyboard fine aim
-      if (s.keys.left) {
+      if (s.keys.left.size > 0) {
         s.aimAngle = clamp(s.aimAngle - KEY_AIM_SPEED * dt, MIN_AIM_ANGLE, MAX_AIM_ANGLE);
       }
-      if (s.keys.right) {
+      if (s.keys.right.size > 0) {
         s.aimAngle = clamp(s.aimAngle + KEY_AIM_SPEED * dt, MIN_AIM_ANGLE, MAX_AIM_ANGLE);
       }
 
@@ -2748,7 +2766,7 @@ export function FurryBubbleShooterModal({
       if (document.hidden) {
         stopLoop();
       } else {
-        occludedRef.current = Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
+        occludedRef.current = isElementOccludedByBlockingDialog(modalRef.current);
         if (!occludedRef.current) {
           startLoop();
         }
@@ -2762,7 +2780,7 @@ export function FurryBubbleShooterModal({
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
     window.addEventListener('resize', handleResize);
-    occludedRef.current = Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
+    occludedRef.current = isElementOccludedByBlockingDialog(modalRef.current);
     if (!document.hidden && !occludedRef.current) {
       startLoop();
     }
@@ -2886,6 +2904,7 @@ export function FurryBubbleShooterModal({
             </button>
             <button
               type="button"
+              data-bgm-mute-toggle="true"
               onClick={(e) => {
                 e.currentTarget.blur();
                 setMuted((m) => !m);

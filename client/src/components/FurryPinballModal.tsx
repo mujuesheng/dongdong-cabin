@@ -12,7 +12,11 @@ import {
   Zap,
 } from 'lucide-react';
 import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
-import { isElementTopmostDialog, subscribeVisibleDialogs } from '../lib/externalDialogTracker';
+import {
+  isElementOccludedByBlockingDialog,
+  isElementTopmostDialog,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 import { soundEngine } from '../lib/sound';
 import { useVisibilityPause } from '../lib/useVisibilityPause';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
@@ -1844,7 +1848,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
       return;
     }
     const checkOcclusion = () => {
-      const occluded = Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
+      const occluded = isElementOccludedByBlockingDialog(modalRef.current);
       const wasOccluded = occludedRef.current;
       occludedRef.current = occluded;
       if (occluded) {
@@ -1993,6 +1997,10 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
             }
           }
         }
+      } else if ((e.code === 'Enter' || key === 'Enter') && stateRef.current.phase === 'playing') {
+        e.preventDefault();
+        (document.activeElement as HTMLElement | null)?.blur?.();
+        return;
       } else if (lower === 'w' || key === 'ArrowUp') {
         e.preventDefault();
         if (!e.repeat) {
@@ -2013,23 +2021,22 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
     };
 
     const handleKeyUp = (e: KeyboardEvent) => {
-      if (isTypingTarget(e.target)) return;
-      const isTopmost = isElementTopmostDialog(modalRef.current);
+      const canPreventDefault = isElementTopmostDialog(modalRef.current) && !isTypingTarget(e.target);
       const key = e.key;
       const lower = key.toLowerCase();
       const keyToken = e.code || lower;
 
       if (lower === 'a' || lower === 'z' || key === 'ArrowLeft' || e.code === 'KeyA' || e.code === 'KeyZ' || e.code === 'ArrowLeft') {
-        if (isTopmost) e.preventDefault();
+        if (canPreventDefault) e.preventDefault();
         kbLeftFlipperRef.current.delete(keyToken);
         syncLeftFlipper();
       } else if (lower === 'd' || key === '/' || key === 'ArrowRight' || e.code === 'KeyD' || e.code === 'Slash' || e.code === 'ArrowRight') {
-        if (isTopmost) e.preventDefault();
+        if (canPreventDefault) e.preventDefault();
         kbRightFlipperRef.current.delete(keyToken);
         syncRightFlipper();
       } else if (e.code === 'Space' || key === ' ') {
         if (stateRef.current.plungerHolding || kbPlungerRef.current.has(keyToken)) {
-          if (isTopmost) e.preventDefault();
+          if (canPreventDefault) e.preventDefault();
           releasePlungerSource({ kind: 'kb', code: keyToken });
           return;
         }
@@ -2042,7 +2049,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
         ) {
           return;
         }
-        if (isTopmost) e.preventDefault();
+        if (canPreventDefault) e.preventDefault();
         releasePlungerSource({ kind: 'kb', code: keyToken });
       }
     };
@@ -3660,8 +3667,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
     let disposed = false;
     let inTick = false;
 
-    const isOccluded = () =>
-      Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
+    const isOccluded = () => isElementOccludedByBlockingDialog(modalRef.current);
 
     const stopRaf = () => {
       if (rafRef.current !== null) {
@@ -3915,7 +3921,10 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
             </button>
             <button
               type="button"
-              onClick={restartGame}
+              onClick={(e) => {
+                if (e.detail > 0) e.currentTarget.blur();
+                restartGame();
+              }}
               className="px-btn px-btn-icon hidden shrink-0 sm:inline-flex"
               title="重开一局 (暂停/结算时 R 重开)"
               aria-label="重开一局"
@@ -3924,7 +3933,11 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
             </button>
             <button
               type="button"
-              onClick={() => setMuted((m) => !m)}
+              data-bgm-mute-toggle="true"
+              onClick={(e) => {
+                if (e.detail > 0) e.currentTarget.blur();
+                setMuted((m) => !m);
+              }}
               className="px-btn px-btn-icon shrink-0"
               title={muted ? '开启音效' : '静音'}
               aria-label={muted ? '开启音效' : '静音'}

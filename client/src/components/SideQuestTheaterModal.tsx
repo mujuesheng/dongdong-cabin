@@ -124,6 +124,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
   const choiceButtonsRef = useRef<Array<HTMLButtonElement | null>>([]);
   const backlog = useStoryBacklog(160);
   const completedRef = useRef(false);
+  const choiceSubmittedRef = useRef(false);
   const finishedAtRef = useRef<number>(0);
   const speakerSideMapRef = useRef<Map<string, -1 | 0 | 1>>(new Map());
   const ownsCutsceneRef = useRef(false);
@@ -149,6 +150,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
     setBeatPulse('none');
     lastCueKeyRef.current = '';
     completedRef.current = false;
+    choiceSubmittedRef.current = false;
     finishedAtRef.current = 0;
     speakerSideMapRef.current.clear();
     backlog.clearEntries();
@@ -456,8 +458,24 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
     return () => window.cancelAnimationFrame(rafId);
   }, [open, finished]);
 
+  useEffect(() => {
+    if (!activeReply) {
+      choiceSubmittedRef.current = false;
+    }
+  }, [open, questId, beatIndex, activeReply]);
+
   const handleSelectChoice = useCallback(
     (choice: StoryChoice) => {
+      if (
+        choiceSubmittedRef.current ||
+        activeReply ||
+        finished ||
+        puzzleOpen ||
+        backlogOpen
+      ) {
+        return;
+      }
+      choiceSubmittedRef.current = true;
       if (choice.isContradictionStrike) {
         soundEngine.playStoryBeatCue('strike');
         setBeatPulse('strike');
@@ -475,7 +493,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
       setReplyFollowUpIdx(-1);
       setRevealSignal(0);
     },
-    [backlog, playerName, quest.title],
+    [activeReply, finished, puzzleOpen, backlogOpen, backlog, playerName, quest.title],
   );
 
   const handleAdvance = useCallback(() => {
@@ -495,6 +513,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
         return;
       }
       soundEngine.playPageTurn();
+      choiceSubmittedRef.current = false;
       setActiveReply(null);
       setReplyFollowUpIdx(-1);
       if (quest.puzzle && !puzzleSolved && beatIndex === puzzleTriggerIndex) {

@@ -3008,10 +3008,21 @@ export function PixelMapleTown({
 
           <button
             type="button"
+            data-bgm-mute-toggle="true"
             onClick={(e) => {
               if (e.detail > 0) e.currentTarget.blur();
-              worldBgmEngine.unlock();
-              worldBgmEngine.toggleMute();
+              if (!bgmStatus.muted && bgmStatus.paused) {
+                worldBgmEngine.unlock();
+                worldBgmEngine.resume();
+              } else {
+                const nextMuted = worldBgmEngine.toggleMute();
+                if (!nextMuted) {
+                  worldBgmEngine.unlock();
+                  if (worldBgmEngine.isPaused()) {
+                    worldBgmEngine.resume();
+                  }
+                }
+              }
             }}
             data-active={musicOn ? 'true' : undefined}
             title={musicOn ? `静音音乐（${bgmStatus.title}）` : '开启背景音乐'}

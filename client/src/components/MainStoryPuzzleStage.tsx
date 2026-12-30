@@ -19,6 +19,7 @@ import type {
   StoryPuzzleSpec,
 } from '../lib/storyArcs/types';
 import {
+  isElementOccludedByBlockingDialog,
   isElementTopmostDialog,
   subscribeVisibleDialogs,
 } from '../lib/externalDialogTracker';
@@ -208,7 +209,7 @@ const OscilloscopePuzzle: React.FC<{
     let occluded = false;
     const isOccluded = (): boolean => {
       const ownerDialog = getOwnerDialog();
-      return ownerDialog ? !isElementTopmostDialog(ownerDialog) : false;
+      return ownerDialog ? isElementOccludedByBlockingDialog(ownerDialog) : false;
     };
 
     const isPaused = () => disposed || document.hidden || occluded;

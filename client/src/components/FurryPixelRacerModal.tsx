@@ -36,7 +36,11 @@ import {
 } from '../lib/koiParticleEngine';
 import { soundEngine } from '../lib/sound';
 import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
-import { isElementTopmostDialog, subscribeVisibleDialogs } from '../lib/externalDialogTracker';
+import {
+  isElementOccludedByBlockingDialog,
+  isElementTopmostDialog,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 import { useVisibilityPause } from '../lib/useVisibilityPause';
 
 // ---------------------------------------------------------------------------
@@ -1938,7 +1942,7 @@ export function FurryPixelRacerModal({
       return;
     }
     const checkOcclusion = () => {
-      const occluded = Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
+      const occluded = isElementOccludedByBlockingDialog(modalRef.current);
       const wasOccluded = occludedRef.current;
       occludedRef.current = occluded;
       if (occluded) {
@@ -2303,8 +2307,7 @@ export function FurryPixelRacerModal({
     let hudAccum = 0;
     pausedFrameDrawnRef.current = false;
 
-    const isOccluded = () =>
-      Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
+    const isOccluded = () => isElementOccludedByBlockingDialog(modalRef.current);
 
     const stopRaf = () => {
       if (rafId !== 0) {
@@ -3227,6 +3230,7 @@ export function FurryPixelRacerModal({
             </button>
             <button
               type="button"
+              data-bgm-mute-toggle="true"
               onClick={(e) => {
                 e.currentTarget.blur();
                 toggleSfx();

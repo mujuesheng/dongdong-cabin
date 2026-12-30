@@ -19,7 +19,11 @@ import {
 } from 'lucide-react';
 import type { CharacterConfig, CharacterSpecies } from '../lib/character';
 import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
-import { isElementTopmostDialog, subscribeVisibleDialogs } from '../lib/externalDialogTracker';
+import {
+  isElementOccludedByBlockingDialog,
+  isElementTopmostDialog,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 import { soundEngine } from '../lib/sound';
 import { useVisibilityPause } from '../lib/useVisibilityPause';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
@@ -1353,7 +1357,7 @@ export function FurrySkyRunner3DModal({
       return;
     }
     const checkOcclusion = () => {
-      const occluded = Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
+      const occluded = isElementOccludedByBlockingDialog(modalRef.current);
       const wasOccluded = occludedRef.current;
       occludedRef.current = occluded;
       if (occluded) {
@@ -2446,6 +2450,12 @@ export function FurrySkyRunner3DModal({
         return;
       }
 
+      if ((e.code === 'Enter' || e.key === 'Enter') && sim.phase === 'playing') {
+        e.preventDefault();
+        (document.activeElement as HTMLElement | null)?.blur?.();
+        return;
+      }
+
       const isInteractiveControl = Boolean(
         target?.closest?.('button, a[href], summary, [role="button"], [role="tab"]')
       );
@@ -3070,7 +3080,7 @@ export function FurrySkyRunner3DModal({
           renderedPausedFrame = false;
         }
       } else if (!contextLost) {
-        occludedRef.current = Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
+        occludedRef.current = isElementOccludedByBlockingDialog(modalRef.current);
         if (occludedRef.current) {
           stopAnimationLoop();
           return;
@@ -3174,7 +3184,7 @@ export function FurrySkyRunner3DModal({
     canvasEl.addEventListener('webglcontextlost', onContextLost, false);
     canvasEl.addEventListener('webglcontextrestored', onContextRestored, false);
 
-    occludedRef.current = Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
+    occludedRef.current = isElementOccludedByBlockingDialog(modalRef.current);
     if (!pausedByVisibility && !occludedRef.current) {
       startAnimationLoop();
     }
@@ -3329,7 +3339,11 @@ export function FurrySkyRunner3DModal({
             <div className="flex shrink-0 items-center gap-1">
               <button
                 type="button"
-                onClick={() => setMuted((m) => !m)}
+                data-bgm-mute-toggle="true"
+                onClick={(e) => {
+                  if (e.detail > 0) e.currentTarget.blur();
+                  setMuted((m) => !m);
+                }}
                 title={muted ? '开启音效' : '静音'}
                 aria-label={muted ? '开启音效' : '静音'}
                 className="px-btn px-btn-icon shrink-0"
@@ -3338,7 +3352,10 @@ export function FurrySkyRunner3DModal({
               </button>
               <button
                 type="button"
-                onClick={() => controlsRef.current.togglePause()}
+                onClick={(e) => {
+                  if (e.detail > 0) e.currentTarget.blur();
+                  controlsRef.current.togglePause();
+                }}
                 disabled={Boolean(webglError) || (hud.phase !== 'playing' && hud.phase !== 'paused')}
                 title={hud.phase === 'paused' ? '继续滑翔 (P)' : '暂停游戏 (P)'}
                 aria-label={hud.phase === 'paused' ? '继续滑翔 (P)' : '暂停游戏 (P)'}

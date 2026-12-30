@@ -1933,7 +1933,8 @@ export function PixelBuildingInterior({
         if (root && el.contains(root)) continue;
         if (
           el.hasAttribute('data-interior-inline-dialog') ||
-          el.matches('[aria-modal="false"], [data-no-scrim="true"], [data-cameo-dialog="true"]')
+          el.matches('[aria-modal="false"], [data-no-scrim="true"], [data-cameo-dialog="true"]') ||
+          Boolean(el.closest('[aria-modal="false"], [data-no-scrim="true"], [data-cameo-dialog="true"]'))
         ) {
           continue;
         }
@@ -2387,6 +2388,10 @@ export function PixelBuildingInterior({
       onClose();
     }
   };
+
+  useEffect(() => {
+    backdropDownRef.current = false;
+  }, [interiorOverlayOpen, logbookModalOpen, tavernBoardOpen, tavernGachaOpen, magicShopModalTab]);
 
   useEffect(() => {
     if (interiorOverlayOpen) {
@@ -2892,13 +2897,16 @@ export function PixelBuildingInterior({
                   worldBgmEngine.setMuted(nextMuted);
                 }
               } else {
-                worldBgmEngine.unlock();
                 if (!bgmStatus.muted && bgmStatus.paused) {
+                  worldBgmEngine.unlock();
                   worldBgmEngine.resume();
                 } else {
                   const nextMuted = worldBgmEngine.toggleMute();
-                  if (!nextMuted && worldBgmEngine.isPaused()) {
-                    worldBgmEngine.resume();
+                  if (!nextMuted) {
+                    worldBgmEngine.unlock();
+                    if (worldBgmEngine.isPaused()) {
+                      worldBgmEngine.resume();
+                    }
                   }
                 }
               }

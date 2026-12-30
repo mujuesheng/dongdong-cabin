@@ -39,7 +39,11 @@ import {
 } from '../lib/pixelRenderer';
 import { soundEngine } from '../lib/sound';
 import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
-import { isElementTopmostDialog, subscribeVisibleDialogs } from '../lib/externalDialogTracker';
+import {
+  isElementOccludedByBlockingDialog,
+  isElementTopmostDialog,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 import { useVisibilityPause } from '../lib/useVisibilityPause';
 
 // ---------------------------------------------------------------------------
@@ -1570,9 +1574,9 @@ export function FurryArcheryModal({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const activePointerIdRef = useRef<number | null>(null);
   const engineRef = useRef<EngineState>(createInitialEngine());
-  const keysRef = useRef<{ up: boolean; down: boolean; space: boolean }>({
-    up: false,
-    down: false,
+  const keysRef = useRef<{ up: Set<string>; down: Set<string>; space: boolean }>({
+    up: new Set(),
+    down: new Set(),
     space: false,
   });
   const sfxEnabledRef = useRef(true);
@@ -1817,7 +1821,9 @@ export function FurryArcheryModal({
     const fresh = createInitialEngine();
     fresh.previousBest = loadBestRecord().bestScore;
     fresh.phase = 'playing';
-    keysRef.current = { up: false, down: false, space: false };
+    keysRef.current.up.clear();
+    keysRef.current.down.clear();
+    keysRef.current.space = false;
     engineRef.current = fresh;
     pausedFrameDrawnRef.current = false;
     playSfx(() => soundEngine.playDoorOpen());
@@ -1833,7 +1839,9 @@ export function FurryArcheryModal({
       st.isCharging = false;
       st.drawPower = 0;
       st.chargeDir = 1;
-      keysRef.current = { up: false, down: false, space: false };
+      keysRef.current.up.clear();
+      keysRef.current.down.clear();
+      keysRef.current.space = false;
       playSfx(() => soundEngine.playClick());
       syncHudFromEngine(st);
     } else if (st.phase === 'paused') {
@@ -1845,7 +1853,9 @@ export function FurryArcheryModal({
   }, [playSfx, syncHudFromEngine]);
 
   const pauseOnVisibilityHide = useCallback(() => {
-    keysRef.current = { up: false, down: false, space: false };
+    keysRef.current.up.clear();
+    keysRef.current.down.clear();
+    keysRef.current.space = false;
     const st = engineRef.current;
     st.isCharging = false;
     st.drawPower = 0;
@@ -1864,7 +1874,7 @@ export function FurryArcheryModal({
       return;
     }
     const checkOcclusion = () => {
-      const occluded = Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
+      const occluded = isElementOccludedByBlockingDialog(modalRef.current);
       const wasOccluded = occludedRef.current;
       occludedRef.current = occluded;
       if (occluded) {
@@ -1898,11 +1908,15 @@ export function FurryArcheryModal({
   // Reset cleanly whenever modal opens or save slot changes
   useEffect(() => {
     if (!open) {
-      keysRef.current = { up: false, down: false, space: false };
+      keysRef.current.up.clear();
+      keysRef.current.down.clear();
+      keysRef.current.space = false;
       return;
     }
     const resetForActiveSlot = () => {
-      keysRef.current = { up: false, down: false, space: false };
+      keysRef.current.up.clear();
+      keysRef.current.down.clear();
+      keysRef.current.space = false;
       activePointerIdRef.current = null;
       const fresh = createInitialEngine();
       engineRef.current = fresh;
@@ -1984,12 +1998,13 @@ export function FurryArcheryModal({
 
       if (st.phase === 'paused') return;
 
-      if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
+      const keyToken = e.code || e.key.toLowerCase();
+      if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
         e.preventDefault();
-        keysRef.current.up = true;
-      } else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
+        keysRef.current.up.add(keyToken);
+      } else if (e.code === 'ArrowDown' || e.code === 'KeyS' || e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
         e.preventDefault();
-        keysRef.current.down = true;
+        keysRef.current.down.add(keyToken);
       } else if (e.code === 'Space') {
         if (st.phase === 'playing') {
           e.preventDefault();
@@ -2057,10 +2072,11 @@ export function FurryArcheryModal({
     };
 
     const handleKeyUp = (e: KeyboardEvent) => {
-      if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
-        keysRef.current.up = false;
-      } else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
-        keysRef.current.down = false;
+      const keyToken = e.code || e.key.toLowerCase();
+      if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
+        keysRef.current.up.delete(keyToken);
+      } else if (e.code === 'ArrowDown' || e.code === 'KeyS' || e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
+        keysRef.current.down.delete(keyToken);
       } else if (e.code === 'Space') {
         if (keysRef.current.space) {
           keysRef.current.space = false;
@@ -2081,7 +2097,9 @@ export function FurryArcheryModal({
     };
 
     const handleBlur = () => {
-      keysRef.current = { up: false, down: false, space: false };
+      keysRef.current.up.clear();
+      keysRef.current.down.clear();
+      keysRef.current.space = false;
       activePointerIdRef.current = null;
       const st = engineRef.current;
       if (st.isCharging) {
@@ -2117,6 +2135,9 @@ export function FurryArcheryModal({
     window.addEventListener('blur', handleBlur);
     document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => {
+      keysRef.current.up.clear();
+      keysRef.current.down.clear();
+      keysRef.current.space = false;
       activePointerIdRef.current = null;
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
@@ -2229,10 +2250,10 @@ export function FurryArcheryModal({
 
       // Keyboard fine-aim adjustment
       if (st.phase === 'playing') {
-        if (keysRef.current.up) {
+        if (keysRef.current.up.size > 0) {
           st.aimAngle = clamp(st.aimAngle - 1.05 * dt, MIN_AIM_ANGLE, MAX_AIM_ANGLE);
         }
-        if (keysRef.current.down) {
+        if (keysRef.current.down.size > 0) {
           st.aimAngle = clamp(st.aimAngle + 1.05 * dt, MIN_AIM_ANGLE, MAX_AIM_ANGLE);
         }
         if (st.isCharging) {
@@ -2945,7 +2966,7 @@ export function FurryArcheryModal({
       if (document.hidden) {
         stopLoop();
       } else {
-        occludedRef.current = Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
+        occludedRef.current = isElementOccludedByBlockingDialog(modalRef.current);
         if (!occludedRef.current) {
           startLoop();
         }
@@ -2959,7 +2980,7 @@ export function FurryArcheryModal({
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
     window.addEventListener('resize', handleResize);
-    occludedRef.current = Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
+    occludedRef.current = isElementOccludedByBlockingDialog(modalRef.current);
     if (!document.hidden && !occludedRef.current) {
       startLoop();
     }
@@ -3139,6 +3160,7 @@ export function FurryArcheryModal({
             </button>
             <button
               type="button"
+              data-bgm-mute-toggle="true"
               onClick={(e) => {
                 e.currentTarget.blur();
                 const next = !sfxEnabled;

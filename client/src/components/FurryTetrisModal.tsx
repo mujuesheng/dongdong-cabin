@@ -37,7 +37,11 @@ import {
 } from '../lib/koiParticleEngine';
 import { soundEngine } from '../lib/sound';
 import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
-import { isElementTopmostDialog, subscribeVisibleDialogs } from '../lib/externalDialogTracker';
+import {
+  isElementOccludedByBlockingDialog,
+  isElementTopmostDialog,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 import { useVisibilityPause } from '../lib/useVisibilityPause';
 
 // ---------------------------------------------------------------------------
@@ -2081,7 +2085,7 @@ export function FurryTetrisModal({
       return;
     }
     const checkOcclusion = () => {
-      const occluded = Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
+      const occluded = isElementOccludedByBlockingDialog(modalRef.current);
       const wasOccluded = occludedRef.current;
       occludedRef.current = occluded;
       if (occluded) {
@@ -2728,7 +2732,7 @@ export function FurryTetrisModal({
       if (typeof document !== 'undefined' && document.hidden) {
         stopRaf();
       } else {
-        occludedRef.current = Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
+        occludedRef.current = isElementOccludedByBlockingDialog(modalRef.current);
         if (occludedRef.current) return;
         pausedFrameDrawnRef.current = false;
         startRaf();
@@ -2744,7 +2748,7 @@ export function FurryTetrisModal({
       document.addEventListener('visibilitychange', onVisibilityChange);
     }
     window.addEventListener('resize', onResize);
-    occludedRef.current = Boolean(modalRef.current && !isElementTopmostDialog(modalRef.current));
+    occludedRef.current = isElementOccludedByBlockingDialog(modalRef.current);
     startRaf();
     return () => {
       disposed = true;
@@ -2845,6 +2849,7 @@ export function FurryTetrisModal({
             </button>
             <button
               type="button"
+              data-bgm-mute-toggle="true"
               onClick={(e) => {
                 if (e.detail > 0) e.currentTarget.blur();
                 setMuted((m) => !m);

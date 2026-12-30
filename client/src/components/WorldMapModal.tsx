@@ -993,6 +993,11 @@ export function WorldMapModal({
     };
   }, []);
 
+  // Always reset backdropDownRef when modal open state changes
+  useEffect(() => {
+    backdropDownRef.current = false;
+  }, [open]);
+
   // Always reset to smallest level (current town's interior, or towns map when inside a story landmark/aurora) whenever opened!
   useEffect(() => {
     if (!open) {
@@ -1366,6 +1371,7 @@ export function WorldMapModal({
   };
 
   const handleClose = () => {
+    backdropDownRef.current = false;
     clearHoverIntentTimer();
     soundEngine.playClick();
     onClose();

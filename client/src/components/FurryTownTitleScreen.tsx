@@ -63,10 +63,20 @@ import {
 } from '../lib/gamepadEngine';
 import {
   getFreshVisibleDialogs,
-  isElementTopmostDialog,
+  isElementOccludedByBlockingDialog,
   subscribeVisibleDialogs,
 } from '../lib/externalDialogTracker';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
+
+const NON_BLOCKING_DIALOG_SELECTOR =
+  '[aria-modal="false"], [data-no-scrim="true"], [data-cameo-dialog="true"]';
+
+function isNonBlockingDialog(el: HTMLElement): boolean {
+  return (
+    el.matches(NON_BLOCKING_DIALOG_SELECTOR) ||
+    Boolean(el.closest(NON_BLOCKING_DIALOG_SELECTOR))
+  );
+}
 
 const NON_TEXT_INPUT_TYPES = new Set([
   'range',
@@ -230,9 +240,13 @@ function SlotPortraitCanvas({
       if (typeof document === 'undefined') return false;
       const hostDialog = canvas.closest<HTMLElement>('[role="dialog"], .px-modal');
       if (hostDialog) {
-        return !isElementTopmostDialog(hostDialog);
+        return isElementOccludedByBlockingDialog(hostDialog);
       }
-      return getFreshVisibleDialogs(true).length > 0;
+      const dialogs = getFreshVisibleDialogs(true);
+      for (let i = 0; i < dialogs.length; i++) {
+        if (!isNonBlockingDialog(dialogs[i])) return true;
+      }
+      return false;
     };
     let occluded = isOccluded();
 
@@ -381,6 +395,14 @@ export function FurryTownTitleScreen({
   const [season, setSeason] = useState<TownSeason>(() => loadTownSeason());
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [saveSlotsOpen, setSaveSlotsOpen] = useState(false);
+
+  useEffect(() => {
+    saveSlotsBackdropDownRef.current = false;
+  }, [saveSlotsOpen, suspended]);
+
+  useEffect(() => {
+    settingsBackdropDownRef.current = false;
+  }, [settingsOpen, suspended]);
   const [focusedIdx, setFocusedIdx] = useState(0);
   const [saveRevision, setSaveRevision] = useState(0);
   const [keyArtReady, setKeyArtReady] = useState(false);
@@ -640,9 +662,10 @@ export function FurryTownTitleScreen({
       const dialogs = getFreshVisibleDialogs(true);
       if (dialogs.length === 0) return false;
       const root = rootRef.current;
-      if (!root) return true;
       for (let i = 0; i < dialogs.length; i++) {
-        if (!root.contains(dialogs[i])) return true;
+        const dlg = dialogs[i];
+        if (isNonBlockingDialog(dlg)) continue;
+        if (!root || !root.contains(dlg)) return true;
       }
       return false;
     };
@@ -1084,14 +1107,15 @@ export function FurryTownTitleScreen({
     if (typeof document === 'undefined') return false;
     const activeInternalModal = settingsModalRef.current ?? saveSlotsModalRef.current;
     if (activeInternalModal && activeInternalModal.isConnected) {
-      return !isElementTopmostDialog(activeInternalModal);
+      return isElementOccludedByBlockingDialog(activeInternalModal, { fresh: true });
     }
     const visibleDialogs = getFreshVisibleDialogs(true);
     if (visibleDialogs.length === 0) return false;
     const root = rootRef.current;
-    if (!root) return true;
     for (let i = 0; i < visibleDialogs.length; i++) {
-      if (!root.contains(visibleDialogs[i])) return true;
+      const dlg = visibleDialogs[i];
+      if (isNonBlockingDialog(dlg)) continue;
+      if (!root || !root.contains(dlg)) return true;
     }
     return false;
   }, []);
