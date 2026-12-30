@@ -44,7 +44,20 @@ export type MysteryCastSpriteId =
   | 'cat_heiress'
   | 'bear_dealer'
   | 'silverfox_pianist'
-  | 'shiba_lord';
+  | 'shiba_lord'
+  // Expansion 4 Mystery Instances (12 bespoke NB3 HD-256 cast)
+  | 'xiaoxia_cinema'
+  | 'mozhu_cinema'
+  | 'ali_cinema'
+  | 'mozhua_cinema'
+  | 'chenge_museum'
+  | 'linlu_museum'
+  | 'baiqi_museum'
+  | 'laoju_museum'
+  | 'yunduo_obs'
+  | 'allen_obs'
+  | 'baiyu_obs'
+  | 'linyue_honey';
 
 export interface MysteryCastDrawOpts {
   facing?: 'left' | 'right';
@@ -53,6 +66,7 @@ export interface MysteryCastDrawOpts {
   speaking?: boolean;
   highlight?: boolean;
   bobPhase?: number;
+  entityKey?: string;
 }
 
 const SPRITE_W = 72;
@@ -3282,6 +3296,30 @@ function buildCastSprite(id: MysteryCastSpriteId, frame: 0 | 1, blink: boolean):
       return buildSilverfoxPianist(frame, blink);
     case 'shiba_lord':
       return buildShibaLord(frame, blink);
+    // Expansion 4 fallback procedural silhouettes while HD-256 NB3 WebP loads on frame 1
+    case 'xiaoxia_cinema':
+    case 'linyue_honey':
+      return buildShibaLord(frame, blink);
+    case 'mozhu_cinema':
+      return buildBearDealer(frame, blink);
+    case 'ali_cinema':
+      return buildRedfoxMate(frame, blink);
+    case 'mozhua_cinema':
+      return buildBlackcatCraft(frame, blink);
+    case 'chenge_museum':
+      return buildWolfButler(frame, blink);
+    case 'linlu_museum':
+      return buildSikaDeer(frame, blink);
+    case 'baiqi_museum':
+      return buildSeagullCaptain(frame, blink);
+    case 'laoju_museum':
+      return buildCatHeiress(frame, blink);
+    case 'yunduo_obs':
+      return buildSikaDeer(frame, blink);
+    case 'allen_obs':
+      return buildSnowowlNav(frame, blink);
+    case 'baiyu_obs':
+      return buildOwlDirector(frame, blink);
   }
 }
 
@@ -3391,6 +3429,7 @@ export function drawMysteryCastSprite(
     drawShadow: false,
     speaking,
     offsetY: speakBounce,
+    entityKey: opts?.entityKey ?? `mystery_${id}`,
   });
 
   if (!drewNb3) {

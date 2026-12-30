@@ -292,6 +292,31 @@ function createRoomLiveState(
   };
 }
 
+function resolveCinemaPortraitId(speakerId: string, character: CharacterConfig): string {
+  if (speakerId === 'player') {
+    return resolvePlayerPortraitSpeakerId(character.species);
+  }
+  switch (speakerId) {
+    case 'xiao_xia':
+      return 'xiaoxia_cinema';
+    case 'bingyan_mozhu':
+      return 'mozhu_cinema';
+    case 'ali':
+      return 'ali_cinema';
+    case 'mozhua':
+      return 'mozhua_cinema';
+    default:
+      return speakerId;
+  }
+}
+
+const SUSPECT_HS_TO_ACTOR_ID: Readonly<Record<string, string>> = {
+  hs_talk_xiaoxia: 'xiao_xia',
+  hs_talk_mozhu: 'bingyan_mozhu',
+  hs_talk_ali: 'ali',
+  hs_talk_mozhua: 'mozhua',
+};
+
 function resolveDoorDirection(
   currentRoomId: CinemaRoomId,
   targetRoomId: CinemaRoomId | null
@@ -1589,11 +1614,9 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
     const isPlayer = currentBeat.speakerId === 'player';
     const isNarrator = currentBeat.speakerId === 'narrator';
     const speaker = isPlayer ? playerDisplayName : currentBeat.speakerName || '旁白';
-    const speakerId = isPlayer
-      ? resolvePlayerPortraitSpeakerId(character.species)
-      : isNarrator
-        ? undefined
-        : currentBeat.speakerId;
+    const speakerId = isNarrator
+      ? undefined
+      : resolveCinemaPortraitId(currentBeat.speakerId, character);
     pushBacklogEntry({
       speaker,
       speakerId,
@@ -2177,20 +2200,38 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
 
             const hotspots: CinemaRenderHotspot[] =
               stageModeRef.current === 'explore'
-                ? room.hotspots.map((h) => ({
-                    id: h.id,
-                    kind: h.kind,
-                    x: h.x,
-                    y: h.y,
-                    w: h.w,
-                    h: h.h,
-                    label: h.label,
-                    requiredFilter: h.requiredFilter,
-                    completed: Boolean(
-                      (h.clueId && sessionCluesRef.current.includes(h.clueId)) ||
-                        (h.testimonyId && sessionTestimoniesRef.current.includes(h.testimonyId))
-                    ),
-                  }))
+                ? room.hotspots.map((h) => {
+                    let hx = h.x;
+                    let hy = h.y;
+                    let hw = h.w;
+                    let hh = h.h;
+                    if (h.kind === 'suspect') {
+                      const actorId = SUSPECT_HS_TO_ACTOR_ID[h.id];
+                      const actor = actorId
+                        ? s.actors.find((a) => a.id === actorId && a.visible)
+                        : undefined;
+                      if (actor) {
+                        hx = actor.x;
+                        hy = actor.y - 33;
+                        hw = 38;
+                        hh = 66;
+                      }
+                    }
+                    return {
+                      id: h.id,
+                      kind: h.kind,
+                      x: hx,
+                      y: hy,
+                      w: hw,
+                      h: hh,
+                      label: h.label,
+                      requiredFilter: h.requiredFilter,
+                      completed: Boolean(
+                        (h.clueId && sessionCluesRef.current.includes(h.clueId)) ||
+                          (h.testimonyId && sessionTestimoniesRef.current.includes(h.testimonyId))
+                      ),
+                    };
+                  })
                 : [];
 
             const renderState: CinemaRenderState = {
@@ -2295,9 +2336,26 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
     let best: CinemaHotspotDef | null = null;
     let bestScore = Infinity;
     for (const hs of hotspots) {
-      const box = { x: hs.x - hs.w / 2, y: hs.y - hs.h / 2, w: hs.w, h: hs.h };
+      let box: { x: number; y: number; w: number; h: number };
+      let cx = hs.x;
+      let cy = hs.y;
+      if (hs.kind === 'suspect') {
+        const actorId = SUSPECT_HS_TO_ACTOR_ID[hs.id];
+        const actor = actorId
+          ? liveRef.current.actors.find((a) => a.id === actorId && a.visible)
+          : undefined;
+        if (actor) {
+          box = { x: actor.x - 19, y: actor.y - 66, w: 38, h: 66 };
+          cx = actor.x;
+          cy = actor.y - 33;
+        } else {
+          box = { x: hs.x - hs.w / 2, y: hs.y - hs.h / 2, w: hs.w, h: hs.h };
+        }
+      } else {
+        box = { x: hs.x - hs.w / 2, y: hs.y - hs.h / 2, w: hs.w, h: hs.h };
+      }
       if (!hitTestCinemaRect(pt, box, pad)) continue;
-      const score = Math.hypot(pt.x - hs.x, pt.y - hs.y) - (hs.kind === 'suspect' ? 12 : 0);
+      const score = Math.hypot(pt.x - cx, pt.y - cy) - (hs.kind === 'suspect' ? 12 : 0);
       if (score < bestScore) {
         bestScore = score;
         best = hs;
@@ -2311,7 +2369,7 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
     const pt = getCanvasCoords(e);
     if (!pt) return;
     const room = CINEMA_ROOMS[liveRef.current.roomId];
-    liveRef.current.hoveredHotspotId = pickHitHotspot(room.hotspots, pt, 8)?.id ?? null;
+    liveRef.current.hoveredHotspotId = pickHitHotspot(room.hotspots, pt, 3)?.id ?? null;
   };
 
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -2326,7 +2384,7 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
     const room = CINEMA_ROOMS[s.roomId];
 
     // 1. Check hotspots (preferring closest center / suspect NPC over backdrop triggers)
-    const hitHs = pickHitHotspot(room.hotspots, pt, 10);
+    const hitHs = pickHitHotspot(room.hotspots, pt, 3);
     if (hitHs) {
       if (Math.abs(s.playerX - hitHs.x) <= 78) {
         triggerHotspotInteraction(hitHs);
@@ -2340,7 +2398,7 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
 
     // 2. Check left/right exits
     for (const ex of room.exits) {
-      if (hitTestCinemaRect(pt, getCinemaDoorRect(ex.side), 8)) {
+      if (hitTestCinemaRect(pt, getCinemaDoorRect(ex.side), 3)) {
         const doorX = ex.side === 'left' ? 68 : CINEMA_W - 68;
         if (Math.abs(s.playerX - doorX) <= 84) {
           enterRoom(ex.targetRoom, { fromSide: ex.side });
@@ -2464,13 +2522,23 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
                         heard ? '!border-emerald-400/70' : 'opacity-85'
                       }`}
                     >
-                      <div className="flex flex-wrap items-center justify-between gap-1">
-                        <span className="font-black text-[var(--px-badge-fg)]">
-                          {t.name} · {t.role}
-                        </span>
-                        <span className="px-plate !py-0.5 !text-[10px]">{t.roomLabel}</span>
+                      <div className="flex items-start gap-2.5">
+                        <StorySpeakerPortrait
+                          speakerId={resolveCinemaPortraitId(t.actorId, character)}
+                          speakerName={t.name}
+                          size="xs"
+                          tone="amber"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center justify-between gap-1">
+                            <span className="font-black text-[var(--px-badge-fg)]">
+                              {t.name} · {t.role}
+                            </span>
+                            <span className="px-plate !py-0.5 !text-[10px]">{t.roomLabel}</span>
+                          </div>
+                          <p className="mt-1">{t.bio}</p>
+                        </div>
                       </div>
-                      <p className="mt-1">{t.bio}</p>
                       {heard ? (
                         <p className="mt-1.5 rounded border border-[var(--px-accent)]/50 bg-[var(--px-badge-bg)] px-2 py-1 text-[11px] text-[var(--px-badge-fg)]">
                           证词：{t.testimony}
@@ -2598,13 +2666,21 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
                   {CINEMA_TESTIMONIES.map((m) => (
                     <div
                       key={m.id}
-                      className="rounded border border-[var(--px-card-border)] px-2.5 py-2 text-xs"
+                      className="flex items-start gap-2 rounded border border-[var(--px-card-border)] px-2.5 py-2 text-xs"
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-black text-[var(--px-badge-fg)]">{m.name}</span>
-                        <span className="text-[11px] text-[var(--px-accent)]">{m.role}</span>
+                      <StorySpeakerPortrait
+                        speakerId={resolveCinemaPortraitId(m.actorId, character)}
+                        speakerName={m.name}
+                        size="xs"
+                        tone="amber"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-black text-[var(--px-badge-fg)]">{m.name}</span>
+                          <span className="text-[11px] text-[var(--px-accent)]">{m.role}</span>
+                        </div>
+                        <p className="mt-1 text-[11px] leading-snug text-[var(--px-muted)]">{m.bio}</p>
                       </div>
-                      <p className="mt-1 text-[11px] leading-snug text-[var(--px-muted)]">{m.bio}</p>
                     </div>
                   ))}
                 </div>
@@ -2952,11 +3028,7 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
                   >
                     <div className="flex items-start gap-2.5">
                       <StorySpeakerPortrait
-                        speakerId={
-                          currentBeat.speakerId === 'player'
-                            ? resolvePlayerPortraitSpeakerId(character.species)
-                            : currentBeat.speakerId
-                        }
+                        speakerId={resolveCinemaPortraitId(currentBeat.speakerId, character)}
                         speakerName={resolvedSpeakerName}
                         dialogueText={fullBeatText}
                         typedLength={typedChars}
@@ -2995,11 +3067,7 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
                 >
                   <div className="flex items-start gap-2.5">
                     <StorySpeakerPortrait
-                      speakerId={
-                        currentBeat.speakerId === 'player'
-                          ? resolvePlayerPortraitSpeakerId(character.species)
-                          : currentBeat.speakerId
-                      }
+                      speakerId={resolveCinemaPortraitId(currentBeat.speakerId, character)}
                       speakerName={resolvedSpeakerName}
                       dialogueText={fullBeatText}
                       typedLength={typedChars}
@@ -3056,11 +3124,7 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
               <div className="flex shrink-0 items-center justify-between gap-2 border-b border-amber-400/25 pb-1.5">
                 <div className="flex min-w-0 items-center gap-2">
                   <StorySpeakerPortrait
-                    speakerId={
-                      currentBeat.speakerId === 'player'
-                        ? resolvePlayerPortraitSpeakerId(character.species)
-                        : currentBeat.speakerId
-                    }
+                    speakerId={resolveCinemaPortraitId(currentBeat.speakerId, character)}
                     speakerName={resolvedSpeakerName}
                     dialogueText={fullBeatText}
                     typedLength={typedChars}

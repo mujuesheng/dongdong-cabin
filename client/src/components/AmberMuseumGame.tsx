@@ -228,6 +228,16 @@ function resolvePortraitForSpeaker(speakerId: string, character: CharacterConfig
   if (speakerId === 'player') {
     return resolvePlayerPortraitSpeakerId(character.species);
   }
+  switch (speakerId) {
+    case 'chen_ge':
+      return 'chenge_museum';
+    case 'deer':
+      return 'linlu_museum';
+    case 'cat':
+      return 'laoju_museum';
+    case 'penguin':
+      return 'baiqi_museum';
+  }
   const t = MUSEUM_TESTIMONIES.find((item) => item.actorId === speakerId);
   return t ? t.portraitId : speakerId;
 }
@@ -2086,10 +2096,12 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
           }
 
           // Compute nearest hotspot
+          const visibleActors = s.actors.filter((a) => a.visible);
           let closestId: string | null = null;
           let closestDist = 66;
           for (const hs of room.hotspots) {
-            const dist = Math.abs(hs.x - s.playerX);
+            const r = getMuseumHotspotRect(hs, visibleActors);
+            const dist = Math.abs(r.x + r.w / 2 - s.playerX);
             if (dist < closestDist) {
               closestDist = dist;
               closestId = hs.id;
@@ -2136,22 +2148,26 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
               highlight: recDir === ex.side && !(ex.requiresVaultUnlock && !vaultUnlockedRef.current),
             }));
 
+            const visibleActors = s.actors.filter((a) => a.visible);
             const renderHotspots =
               stageModeRef.current === 'explore'
-                ? room.hotspots.map((h) => ({
-                    id: h.id,
-                    kind: h.kind,
-                    x: h.x,
-                    y: h.y,
-                    w: h.w,
-                    h: h.h,
-                    label: h.label,
-                    uvEnhanced: h.uvEnhanced,
-                    completed: Boolean(
-                      (h.clueId && sessionCluesRef.current.includes(h.clueId)) ||
-                        (h.testimonyId && sessionTestimoniesRef.current.includes(h.testimonyId))
-                    ),
-                  }))
+                ? room.hotspots.map((h) => {
+                    const r = getMuseumHotspotRect(h, visibleActors);
+                    return {
+                      id: h.id,
+                      kind: h.kind,
+                      x: r.x + r.w / 2,
+                      y: r.y + r.h / 2,
+                      w: r.w,
+                      h: r.h,
+                      label: h.label,
+                      uvEnhanced: h.uvEnhanced,
+                      completed: Boolean(
+                        (h.clueId && sessionCluesRef.current.includes(h.clueId)) ||
+                          (h.testimonyId && sessionTestimoniesRef.current.includes(h.testimonyId))
+                      ),
+                    };
+                  })
                 : [];
 
             const roomTraps =
@@ -2185,7 +2201,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
               flashlightMode: flashlightRef.current,
               aimX: s.aimX,
               aimY: s.aimY,
-              storyActors: s.actors.filter((a) => a.visible),
+              storyActors: visibleActors,
               hotspots: renderHotspots,
               traps: roomTraps,
               hoveredHotspotId: s.hoveredHotspotId,
@@ -2280,11 +2296,24 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
     }
 
     const room = MUSEUM_ROOMS[s.roomId];
+    const visibleActors = s.actors.filter((a) => a.visible);
+    let bestHsId: string | null = null;
+    let bestDist = Infinity;
     for (const hs of room.hotspots) {
-      if (hitTestMuseumRect(pt, getMuseumHotspotRect(hs), 6)) {
-        s.hoveredHotspotId = hs.id;
-        return;
+      const r = getMuseumHotspotRect(hs, visibleActors);
+      if (hitTestMuseumRect(pt, r, 3)) {
+        const cx = r.x + r.w / 2;
+        const cy = r.y + r.h / 2;
+        const dist = Math.hypot(pt.x - cx, pt.y - cy) - (hs.kind === 'npc' ? 8 : 0);
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestHsId = hs.id;
+        }
       }
+    }
+    if (bestHsId) {
+      s.hoveredHotspotId = bestHsId;
+      return;
     }
     const traps = MUSEUM_TRAPS.filter(
       (t) =>
@@ -2292,7 +2321,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
         !(t.id === 'amber_mimic_glass' && auditDoneRef.current)
     );
     for (const tr of traps) {
-      if (hitTestMuseumRect(pt, getMuseumTrapRect(tr), 4)) {
+      if (hitTestMuseumRect(pt, getMuseumTrapRect(tr), 2)) {
         s.hoveredHotspotId = `__trap_${tr.id}__`;
         return;
       }
@@ -2314,21 +2343,39 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
     s.aimX = pt.x;
     s.aimY = pt.y;
     const room = MUSEUM_ROOMS[s.roomId];
+    const visibleActors = s.actors.filter((a) => a.visible);
 
-    // 1. Hotspots
+    // 1. Hotspots (pick closest center with -8 preference for NPCs)
+    let bestHs: MuseumHotspotDef | null = null;
+    let bestRect: { x: number; y: number; w: number; h: number } | null = null;
+    let bestDist = Infinity;
     for (const hs of room.hotspots) {
-      if (hitTestMuseumRect(pt, getMuseumHotspotRect(hs), 7)) {
-        const targetX = Math.max(62, Math.min(MUSEUM_W - 62, Math.round(hs.x)));
-        if (Math.abs(s.playerX - targetX) <= 78) {
-          triggerHotspot(hs);
-        } else {
-          s.walkTargetX = targetX;
-          s.pendingHotspotId = hs.id;
-          s.pendingTrapId = null;
-          s.pendingExitRoom = null;
+      const r = getMuseumHotspotRect(hs, visibleActors);
+      if (hitTestMuseumRect(pt, r, 3)) {
+        const cx = r.x + r.w / 2;
+        const cy = r.y + r.h / 2;
+        const dist = Math.hypot(pt.x - cx, pt.y - cy) - (hs.kind === 'npc' ? 8 : 0);
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestHs = hs;
+          bestRect = r;
         }
-        return;
       }
+    }
+    if (bestHs && bestRect) {
+      const targetX = Math.max(
+        62,
+        Math.min(MUSEUM_W - 62, Math.round(bestRect.x + bestRect.w / 2))
+      );
+      if (Math.abs(s.playerX - targetX) <= 78) {
+        triggerHotspot(bestHs);
+      } else {
+        s.walkTargetX = targetX;
+        s.pendingHotspotId = bestHs.id;
+        s.pendingTrapId = null;
+        s.pendingExitRoom = null;
+      }
+      return;
     }
 
     // 2. Rule-Violation Trap Hotspots
@@ -2338,7 +2385,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
         !(t.id === 'amber_mimic_glass' && auditDoneRef.current)
     );
     for (const tr of traps) {
-      if (hitTestMuseumRect(pt, getMuseumTrapRect(tr), 5)) {
+      if (hitTestMuseumRect(pt, getMuseumTrapRect(tr), 2)) {
         const targetX = Math.max(62, Math.min(MUSEUM_W - 62, Math.round(tr.x)));
         if (Math.abs(s.playerX - targetX) <= 84) {
           if (!mutedRef.current) horrorAudio.playTabooWarning();
@@ -2355,7 +2402,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
 
     // 3. Left/Right Door Exits
     for (const ex of room.exits) {
-      if (hitTestMuseumRect(pt, getMuseumDoorRect(ex.side), 6)) {
+      if (hitTestMuseumRect(pt, getMuseumDoorRect(ex.side), 3)) {
         const doorX = ex.side === 'left' ? 72 : MUSEUM_W - 72;
         if (Math.abs(s.playerX - doorX) <= 78) {
           enterRoom(ex.targetRoom, { fromSide: ex.side });

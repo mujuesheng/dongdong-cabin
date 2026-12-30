@@ -226,6 +226,24 @@ function createRoomLiveState(
   };
 }
 
+function resolveHoneyPortraitId(speakerId: string, character: CharacterConfig): string {
+  if (speakerId === 'player') {
+    return resolvePlayerPortraitSpeakerId(character.species);
+  }
+  switch (speakerId) {
+    case 'lin_yue':
+      return 'linyue_honey';
+    case 'daxiong':
+      return 'daxiong';
+    case 'aju':
+      return 'aju';
+    case 'ramian':
+      return 'ramian';
+    default:
+      return speakerId;
+  }
+}
+
 function resolveHoneyDoorSide(
   currentRoomId: HoneyMillRoomId,
   targetRoomId: HoneyMillRoomId | null
@@ -540,6 +558,7 @@ const HoneyRecipeBrewModal: React.FC<HoneyRecipeBrewModalProps> = ({
 // ============================================================================
 
 interface HoneyCourtObjectionModalProps {
+  character: CharacterConfig;
   discoveredClues: readonly string[];
   initialRound: 0 | 1 | 2;
   muted: boolean;
@@ -550,6 +569,7 @@ interface HoneyCourtObjectionModalProps {
 }
 
 const HoneyCourtObjectionModal: React.FC<HoneyCourtObjectionModalProps> = ({
+  character,
   discoveredClues,
   initialRound,
   muted,
@@ -634,7 +654,7 @@ const HoneyCourtObjectionModal: React.FC<HoneyCourtObjectionModalProps> = ({
           {/* Witness Statement Card */}
           <div className="px-card flex items-start gap-3 p-2.5 [@media(max-height:480px)]:p-2">
             <StorySpeakerPortrait
-              speakerId={round.witnessId}
+              speakerId={resolveHoneyPortraitId(round.witnessId, character)}
               speakerName={round.witnessName}
               dialogueText={solvedBanner ? round.confessionLine : round.statement}
               expression={solvedBanner ? 'surprised' : 'happy'}
@@ -1554,6 +1574,7 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
           pushToast(`已录证言：${tMeta.name}（${tMeta.role}）`, 'info', 2800);
           pushBacklogEntry({
             speaker: tMeta.name,
+            speakerId: resolveHoneyPortraitId(tMeta.actorId, character),
             text: `证言收录（${tMeta.role}）：${tMeta.testimony}`,
             chapter: tMeta.roomLabel,
             tag: 'clue',
@@ -1568,6 +1589,7 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
     activeHotspot,
     applyBeatChoreography,
     beatIndex,
+    character,
     currentBeat,
     cutsceneOrigin,
     finalizeVictoryEnding,
@@ -1584,17 +1606,15 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
     const isNarrator = currentBeat.speakerId === 'narrator';
     pushBacklogEntry({
       speaker: isPlayer ? playerDisplayName : currentBeat.speakerName || '旁白',
-      speakerId: isPlayer
-        ? resolvePlayerPortraitSpeakerId(character.species)
-        : isNarrator
-          ? undefined
-          : currentBeat.speakerId,
+      speakerId: isNarrator
+        ? undefined
+        : resolveHoneyPortraitId(currentBeat.speakerId, character),
       text: currentBeat.text,
       chapter: `${currentActMeta.badge} · ${currentRoom.name}`,
       tag: 'dialogue',
     });
   }, [
-    character.species,
+    character,
     currentActMeta.badge,
     currentBeat,
     currentRoom.name,
@@ -2307,6 +2327,29 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
     };
   };
 
+  const findBestHotspotHit = (
+    pt: { x: number; y: number },
+    hotspots: readonly HoneyMillHotspotDef[],
+    visibleActors: HoneyRenderActor[]
+  ): { hs: HoneyMillHotspotDef; rect: { x: number; y: number; w: number; h: number } } | null => {
+    let best: {
+      hs: HoneyMillHotspotDef;
+      rect: { x: number; y: number; w: number; h: number };
+      score: number;
+    } | null = null;
+    for (const hs of hotspots) {
+      const r = getHoneyHotspotRect(hs, visibleActors);
+      if (!hitTestHoneyRect(pt, r, 3)) continue;
+      const cx = r.x + r.w / 2;
+      const cy = r.y + r.h / 2;
+      const score = Math.hypot(pt.x - cx, pt.y - cy) + (hs.kind === 'suspect' ? -8 : 0);
+      if (!best || score < best.score) {
+        best = { hs, rect: r, score };
+      }
+    }
+    return best ? { hs: best.hs, rect: best.rect } : null;
+  };
+
   const handleCanvasMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const s = liveRef.current;
     if (modalOpenRef.current || stageModeRef.current !== 'explore') {
@@ -2317,15 +2360,8 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
     if (!pt) return;
     const room = HONEY_MILL_ROOMS[s.roomId];
     const visibleActors = s.actors.filter((a) => a.visible);
-    let hitId: string | null = null;
-    for (const hs of room.hotspots) {
-      const r = getHoneyHotspotRect(hs, visibleActors);
-      if (hitTestHoneyRect(pt, r, 7)) {
-        hitId = hs.id;
-        break;
-      }
-    }
-    s.hoveredHotspotId = hitId;
+    const hit = findBestHotspotHit(pt, room.hotspots, visibleActors);
+    s.hoveredHotspotId = hit ? hit.hs.id : null;
   };
 
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -2340,27 +2376,26 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
     const room = HONEY_MILL_ROOMS[s.roomId];
     const visibleActors = s.actors.filter((a) => a.visible);
 
-    // 1. Check hotspots first
-    for (const hs of room.hotspots) {
-      const r = getHoneyHotspotRect(hs, visibleActors);
-      if (hitTestHoneyRect(pt, r, 8)) {
-        const targetX = Math.max(66, Math.min(574, Math.round(r.x + r.w / 2)));
-        if (Math.abs(s.playerX - targetX) <= 84) {
-          startHotspotCutscene(hs);
-        } else {
-          s.walkTargetX = targetX;
-          s.pendingHotspotId = hs.id;
-          s.pendingExitRoom = null;
-          s.pendingExitFromSide = null;
-        }
-        return;
+    // 1. Check hotspots first (tight 3px pad, closest center with -8 NPC preference)
+    const matched = findBestHotspotHit(pt, room.hotspots, visibleActors);
+    if (matched) {
+      const { hs, rect: r } = matched;
+      const targetX = Math.max(66, Math.min(574, Math.round(r.x + r.w / 2)));
+      if (Math.abs(s.playerX - targetX) <= 84) {
+        startHotspotCutscene(hs);
+      } else {
+        s.walkTargetX = targetX;
+        s.pendingHotspotId = hs.id;
+        s.pendingExitRoom = null;
+        s.pendingExitFromSide = null;
       }
+      return;
     }
 
-    // 2. Check doorway exits
+    // 2. Check doorway exits (tight 3px pad)
     for (const ex of room.exits) {
       const dr = getHoneyDoorRect(ex.side);
-      if (hitTestHoneyRect(pt, dr, 8)) {
+      if (hitTestHoneyRect(pt, dr, 3)) {
         const doorX = ex.side === 'left' ? 68 : 572;
         if (Math.abs(s.playerX - doorX) <= 78) {
           enterRoom(ex.targetRoom, { fromSide: ex.side });
@@ -2496,7 +2531,7 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
                   return (
                     <div key={t.id} className="px-card flex items-start gap-2.5 p-2.5">
                       <StorySpeakerPortrait
-                        speakerId={t.actorId}
+                        speakerId={resolveHoneyPortraitId(t.actorId, character)}
                         speakerName={t.name}
                         size="sm"
                         tone="wood"
@@ -2689,7 +2724,7 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
                       className="flex items-start gap-2 rounded border border-[var(--px-card-border)] bg-[#fffaf0] p-2 text-xs"
                     >
                       <StorySpeakerPortrait
-                        speakerId={m.actorId}
+                        speakerId={resolveHoneyPortraitId(m.actorId, character)}
                         speakerName={m.name}
                         size="xs"
                         tone="wood"
@@ -3104,11 +3139,7 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
                   >
                     <div className="flex items-start gap-2.5">
                       <StorySpeakerPortrait
-                        speakerId={
-                          currentBeat.speakerId === 'player'
-                            ? resolvePlayerPortraitSpeakerId(character.species)
-                            : currentBeat.speakerId
-                        }
+                        speakerId={resolveHoneyPortraitId(currentBeat.speakerId, character)}
                         speakerName={resolvedSpeakerName}
                         dialogueText={fullBeatText}
                         typedLength={typedChars}
@@ -3147,11 +3178,7 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
                 >
                   <div className="flex items-start gap-2.5">
                     <StorySpeakerPortrait
-                      speakerId={
-                        currentBeat.speakerId === 'player'
-                          ? resolvePlayerPortraitSpeakerId(character.species)
-                          : currentBeat.speakerId
-                      }
+                      speakerId={resolveHoneyPortraitId(currentBeat.speakerId, character)}
                       speakerName={resolvedSpeakerName}
                       dialogueText={fullBeatText}
                       typedLength={typedChars}
@@ -3187,11 +3214,7 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
               <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#c99558] pb-1.5">
                 <div className="flex min-w-0 items-center gap-2">
                   <StorySpeakerPortrait
-                    speakerId={
-                      currentBeat.speakerId === 'player'
-                        ? resolvePlayerPortraitSpeakerId(character.species)
-                        : currentBeat.speakerId
-                    }
+                    speakerId={resolveHoneyPortraitId(currentBeat.speakerId, character)}
                     speakerName={resolvedSpeakerName}
                     dialogueText={fullBeatText}
                     typedLength={typedChars}
@@ -3702,6 +3725,7 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
 
       {activeMinigame === 'honey_court_objection' && (
         <HoneyCourtObjectionModal
+          character={character}
           discoveredClues={sessionClues}
           initialRound={courtRoundIdx}
           muted={muted}

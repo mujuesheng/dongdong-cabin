@@ -23,6 +23,11 @@ import {
   preloadHdScenes,
   type HdSceneId,
 } from './hdSceneBackdrop';
+import {
+  disposeMysteryCastSpriteCache,
+  drawMysteryCastSprite,
+} from './mysteryCastSprites';
+import { drawNb3Sprite, preloadNb3Sprites } from './nb3SpriteEngine';
 import type { StoryEmoteId, StoryRenderActor } from './storyTheaterTypes';
 import type {
   HoneyMillCastDef,
@@ -109,6 +114,7 @@ export function disposeHoneyMillRendererCaches(): void {
     canvas.height = 0;
   }
   roomBackdropCache.clear();
+  disposeMysteryCastSpriteCache();
 }
 
 function getOrBuildStaticBackdrop(
@@ -140,7 +146,7 @@ function getOrBuildStaticBackdrop(
 export function hitTestHoneyRect(
   pt: { x: number; y: number },
   r: HoneyHitRect,
-  pad = 7
+  pad = 3
 ): boolean {
   return (
     pt.x >= r.x - pad &&
@@ -152,8 +158,8 @@ export function hitTestHoneyRect(
 
 export function getHoneyDoorRect(side: 'left' | 'right'): HoneyHitRect {
   return side === 'left'
-    ? { x: 8, y: 144, w: 62, h: 148 }
-    : { x: HONEY_W - 70, y: 144, w: 62, h: 148 };
+    ? { x: 8, y: 180, w: 64, h: 36 }
+    : { x: HONEY_W - 72, y: 180, w: 64, h: 36 };
 }
 
 export function getHoneyHotspotRect(
@@ -165,10 +171,10 @@ export function getHoneyHotspotRect(
     const actor = actors.find((a) => a.id === actorId);
     if (actor) {
       return {
-        x: Math.round(actor.x - 24),
-        y: Math.round(actor.y - 68),
-        w: 48,
-        h: 72,
+        x: Math.round(actor.x - 19),
+        y: Math.round(actor.y - 66),
+        w: 38,
+        h: 66,
       };
     }
   }
@@ -1167,7 +1173,7 @@ function drawPixelEmoteBubble(
   const safeT = Number.isFinite(t) ? t : 0;
   const bob = Math.round(Math.sin(safeT * 5.5) * 2);
   const bx = Math.round(x - 10);
-  const by = Math.round(y - 62 + bob);
+  const by = Math.round(y - 78 + bob);
   drawSteppedPill(ctx, bx, by, 20, 14, '#fffbeb', '#2a170b', '#ffffff');
   ctx.font = 'bold 10px "Microsoft YaHei", monospace';
   ctx.textAlign = 'center';
@@ -1427,6 +1433,12 @@ export function renderHoneyMillRoom(
   if (!honeyPreloaded) {
     honeyPreloaded = true;
     preloadHdScenes(Object.values(HONEY_HD_SCENE_IDS));
+    preloadNb3Sprites([
+      'mystery_linyue_honey',
+      'town_bear_scrub_master',
+      'town_calico_gardener',
+      'town_ramian_bluepanda',
+    ]);
   }
   const safeTime = Number.isFinite(rawState.time) ? rawState.time : 0;
   const safePlayerX = Number.isFinite(rawState.playerX) ? rawState.playerX : HONEY_W / 2;
@@ -1489,7 +1501,7 @@ export function renderHoneyMillRoom(
       const dr = getHoneyDoorRect(door.side);
       const isHighlight = Boolean(door.highlight);
       const arrow = door.side === 'left' ? `←${door.label}` : `${door.label}→`;
-      const py = dr.y + 42;
+      const py = dr.y + 8;
       const pw = Math.max(58, arrow.length * 10 + 12);
       const ph = 20;
       const px = door.side === 'left' ? 8 : HONEY_W - pw - 8;
@@ -1543,24 +1555,73 @@ export function renderHoneyMillRoom(
       drawPixelEllipse(ctx, tx, ty, 4, 2, '#fffbeb');
     }
 
-    // 6. Cast NPCs & Player Character (depth-sorted along Y)
+    // 6. Cast NPCs & Player Character (depth-sorted along Y, unified 1.48× HD NB3 scale)
     const renderList: Array<{ y: number; draw: () => void }> = [];
 
     for (const actor of state.actors) {
       const ay = Math.round(actor.y - actor.hopOffset);
+      const talkHsId = `hs_talk_${actor.id}`;
+      const isHighlighted =
+        state.hoveredHotspotId === talkHsId || state.nearbyHotspotId === talkHsId;
       renderList.push({
         y: actor.y,
         draw: () => {
-          const cfg = buildCastCharacterConfig(actor);
-          drawWorldCharacter(
-            ctx,
-            actor.x,
-            ay,
-            cfg,
-            actor.facing,
-            actor.walking,
-            timeMs
-          );
+          const ax = Math.round(actor.x);
+          let drew = false;
+          if (actor.id === 'lin_yue') {
+            drawMysteryCastSprite(ctx, 'linyue_honey', ax, ay, {
+              facing: actor.facing,
+              scale: 1.48,
+              timeMs,
+              speaking: Boolean(actor.isSpeaking),
+              highlight: isHighlighted,
+              bobPhase: actor.x * 0.02,
+              entityKey: 'honey_lin_yue',
+            });
+            drew = true;
+          } else if (actor.id === 'daxiong') {
+            drew = drawNb3Sprite(ctx, 'town_bear_scrub_master', ax, ay, {
+              facing: actor.facing,
+              moving: actor.walking,
+              timeMs,
+              scale: 1.48,
+              drawShadow: true,
+              speaking: Boolean(actor.isSpeaking),
+              entityKey: 'honey_daxiong',
+            });
+          } else if (actor.id === 'aju') {
+            drew = drawNb3Sprite(ctx, 'town_calico_gardener', ax, ay, {
+              facing: actor.facing,
+              moving: actor.walking,
+              timeMs,
+              scale: 1.48,
+              drawShadow: true,
+              speaking: Boolean(actor.isSpeaking),
+              entityKey: 'honey_aju',
+            });
+          } else if (actor.id === 'ramian') {
+            drew = drawNb3Sprite(ctx, 'town_ramian_bluepanda', ax, ay, {
+              facing: actor.facing,
+              moving: actor.walking,
+              timeMs,
+              scale: 1.48,
+              drawShadow: true,
+              speaking: Boolean(actor.isSpeaking),
+              entityKey: 'honey_ramian',
+            });
+          }
+
+          if (!drew) {
+            const cfg = buildCastCharacterConfig(actor);
+            ctx.save();
+            try {
+              ctx.translate(ax, ay);
+              ctx.scale(1.48, 1.48);
+              drawWorldCharacter(ctx, 0, 0, cfg, actor.facing, actor.walking, timeMs, false);
+            } finally {
+              ctx.restore();
+            }
+          }
           drawPixelEmoteBubble(ctx, actor.x, ay, actor.emote, reducedMotion ? 0 : state.time);
           drawNameTag(ctx, actor.x, ay + 6, actor.name, Boolean(actor.isSpeaking));
         },
@@ -1571,15 +1632,23 @@ export function renderHoneyMillRoom(
     renderList.push({
       y: HONEY_FLOOR_Y + 1,
       draw: () => {
-        drawWorldCharacter(
-          ctx,
-          state.playerX,
-          py,
-          state.character,
-          state.facing,
-          state.walking,
-          timeMs
-        );
+        ctx.save();
+        try {
+          ctx.translate(Math.round(state.playerX), py);
+          ctx.scale(1.48, 1.48);
+          drawWorldCharacter(
+            ctx,
+            0,
+            0,
+            state.character,
+            state.facing,
+            state.walking,
+            timeMs,
+            false
+          );
+        } finally {
+          ctx.restore();
+        }
         drawNameTag(ctx, state.playerX, py + 6, state.playerName, state.playerSpeaking);
       },
     });

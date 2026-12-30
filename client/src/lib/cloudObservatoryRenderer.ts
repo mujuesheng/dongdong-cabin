@@ -16,6 +16,7 @@ import {
   disposeMysteryCastSpriteCache,
   drawMysteryCastSprite,
 } from './mysteryCastSprites';
+import { drawNb3Sprite, preloadNb3Sprites } from './nb3SpriteEngine';
 import { drawHdInstanceBackdrop, preloadHdScenes, type HdSceneId } from './hdSceneBackdrop';
 import {
   applyPixelcoreSceneLighting,
@@ -108,13 +109,13 @@ export interface ObservatoryRenderState {
 }
 
 // Taboo trap bounding rects in 640x360 logical space
-export const CLOCK_ABYSS_PIT_RECT: ObservatoryHitRect = { x: 510, y: 214, w: 54, h: 68 };
-export const DOME_ECLIPSE_EYEPIECE_RECT: ObservatoryHitRect = { x: 144, y: 186, w: 56, h: 74 };
+export const CLOCK_ABYSS_PIT_RECT: ObservatoryHitRect = { x: 468, y: 288, w: 58, h: 48 };
+export const DOME_ECLIPSE_EYEPIECE_RECT: ObservatoryHitRect = { x: 212, y: 202, w: 54, h: 54 };
 
 export function hitTestObservatoryRect(
   pt: { x: number; y: number },
   r: ObservatoryHitRect,
-  pad = 7
+  pad = 3
 ): boolean {
   return (
     pt.x >= r.x - pad &&
@@ -126,8 +127,8 @@ export function hitTestObservatoryRect(
 
 export function getObservatoryDoorRect(side: 'left' | 'right'): ObservatoryHitRect {
   return side === 'left'
-    ? { x: 8, y: 138, w: 62, h: 152 }
-    : { x: OBS_W - 70, y: 138, w: 62, h: 152 };
+    ? { x: 8, y: 180, w: 62, h: 68 }
+    : { x: OBS_W - 70, y: 180, w: 62, h: 68 };
 }
 
 export function getObservatoryHotspotRect(
@@ -140,10 +141,10 @@ export function getObservatoryHotspotRect(
     const actor = actors.find((a) => `hs_talk_${a.id}` === hsId || (a.id === 'beaver_laomu' && hsId === 'hs_talk_laomu') || (a.id === 'bunny_cloud' && hsId === 'hs_talk_cloud') || (a.id === 'allen_owl' && hsId === 'hs_talk_allen'));
     if (actor && actor.visible) {
       return {
-        x: Math.round(actor.x - 24),
-        y: Math.round(actor.y - 72),
-        w: 48,
-        h: 74,
+        x: Math.round(actor.x - 19),
+        y: Math.round(actor.y - 66),
+        w: 38,
+        h: 66,
       };
     }
   }
@@ -1065,23 +1066,23 @@ function drawDoorways(ctx: CanvasRenderingContext2D, state: ObservatoryRenderSta
     const borderCol = door.highlight ? '#34d399' : '#fbbf24';
 
     // Subtle brass portal frame on left/right edges
-    rect(ctx, r.x, r.y + 42, r.w, 66, 'rgba(12, 16, 32, 0.56)');
-    pixelFrame(ctx, r.x, r.y + 42, r.w, 66, borderCol, door.highlight ? 2 : 1);
+    rect(ctx, r.x, r.y, r.w, r.h, 'rgba(12, 16, 32, 0.56)');
+    pixelFrame(ctx, r.x, r.y, r.w, r.h, borderCol, door.highlight ? 2 : 1);
 
     // Direction chevron + crisp Chinese room label
     ctx.fillStyle = door.highlight ? '#a7f3d0' : '#fef08a';
     ctx.font = 'bold 11px sans-serif';
     ctx.textAlign = 'center';
     const arrow = door.side === 'left' ? '◀' : '▶';
-    ctx.fillText(arrow, r.x + r.w / 2, r.y + 68);
+    ctx.fillText(arrow, r.x + r.w / 2, r.y + 27);
     ctx.font = 'bold 9px sans-serif';
-    ctx.fillText(door.label.slice(0, 5), r.x + r.w / 2, r.y + 88);
+    ctx.fillText(door.label.slice(0, 5), r.x + r.w / 2, r.y + 47);
 
     if (door.highlight) {
       drawSteppedGlow(
         ctx,
         r.x + r.w / 2,
-        r.y + 75,
+        r.y + Math.round(r.h / 2),
         24,
         26,
         '52, 211, 153',
@@ -1176,6 +1177,7 @@ function drawObservatoryActor(
       speaking: actor.isSpeaking,
       highlight,
       bobPhase: drawX * 0.02,
+      entityKey: 'obs_' + actor.id,
     });
     return;
   }
@@ -1186,11 +1188,23 @@ function drawObservatoryActor(
     drawSteppedGlow(ctx, drawX, drawY + 1, 18, 6, '56, 189, 248', 0.28, 2);
   }
 
-  // Custom flat wooden-brown beaver tail detail behind的老木
-  if (actor.id === 'beaver_laomu') {
-    const tailDir = actor.facing === 'right' ? -1 : 1;
-    rect(ctx, drawX + tailDir * 14 - 7, drawY - 16, 14, 7, '#5c3a21');
-    pixelFrame(ctx, drawX + tailDir * 14 - 7, drawY - 16, 14, 7, '#24140a', 1);
+  if (actor.id === 'lingxun' || actor.id === 'beaver_laomu') {
+    const drewNb3 = drawNb3Sprite(
+      ctx,
+      actor.id === 'lingxun' ? 'town_lingxun' : 'town_beaver_angler',
+      drawX,
+      drawY,
+      {
+        facing: actor.facing,
+        moving: actor.walking,
+        timeMs: safeTimeMs,
+        scale: 1.48,
+        drawShadow: true,
+        speaking: actor.isSpeaking,
+        entityKey: 'obs_' + actor.id,
+      }
+    );
+    if (drewNb3) return;
   }
 
   ctx.save();
@@ -1539,6 +1553,13 @@ export function renderCloudObservatoryRoom(
   if (!obsPreloaded) {
     obsPreloaded = true;
     preloadHdScenes(Object.values(OBS_HD_SCENE_IDS));
+    preloadNb3Sprites([
+      'town_lingxun',
+      'town_beaver_angler',
+      'mystery_yunduo_obs',
+      'mystery_allen_obs',
+      'mystery_baiyu_obs',
+    ]);
   }
 
   const safeTime = Number.isFinite(rawState.time) ? rawState.time : 0;

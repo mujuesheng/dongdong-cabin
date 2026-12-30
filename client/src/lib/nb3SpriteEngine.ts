@@ -190,6 +190,19 @@ export const NB3_SPRITE_MANIFEST: Record<string, Nb3SpriteEntry> = {
   mystery_bear_dealer: studio64('mystery_bear_dealer'),
   mystery_silverfox_pianist: studio64('mystery_silverfox_pianist'),
   mystery_shiba_lord: studio64('mystery_shiba_lord'),
+  // Expansion 4 Mystery Instances — 12 bespoke HD-256 NB3 cast sprites (single-frame standing 3/4 East-facing)
+  mystery_xiaoxia_cinema: studio64('mystery_xiaoxia_cinema', 1, 52),
+  mystery_mozhu_cinema: studio64('mystery_mozhu_cinema', 1, 52),
+  mystery_ali_cinema: studio64('mystery_ali_cinema', 1, 52),
+  mystery_mozhua_cinema: studio64('mystery_mozhua_cinema', 1, 52),
+  mystery_chenge_museum: studio64('mystery_chenge_museum', 1, 52),
+  mystery_linlu_museum: studio64('mystery_linlu_museum', 1, 52),
+  mystery_baiqi_museum: studio64('mystery_baiqi_museum', 1, 52),
+  mystery_laoju_museum: studio64('mystery_laoju_museum', 1, 52),
+  mystery_yunduo_obs: studio64('mystery_yunduo_obs', 1, 52),
+  mystery_allen_obs: studio64('mystery_allen_obs', 1, 52),
+  mystery_baiyu_obs: studio64('mystery_baiyu_obs', 1, 52),
+  mystery_linyue_honey: studio64('mystery_linyue_honey', 1, 52),
 
   // === 6. Outer Town Exclusive NPCs (7) ===
   outer_surf_shiba: studio64('outer_surf_shiba'),

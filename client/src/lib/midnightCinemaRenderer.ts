@@ -18,6 +18,12 @@ import {
   preloadHdScenes,
   type HdSceneId,
 } from './hdSceneBackdrop';
+import {
+  disposeMysteryCastSpriteCache,
+  drawMysteryCastSprite,
+  type MysteryCastSpriteId,
+} from './mysteryCastSprites';
+import { preloadNb3Sprites } from './nb3SpriteEngine';
 import type {
   CinemaCastDef,
   CinemaFilterId,
@@ -36,7 +42,38 @@ const CINEMA_HD_SCENE_IDS: Record<CinemaRoomId, HdSceneId> = {
   silver_backstage: 'inst_cinema_silver_backstage',
 };
 
+const CINEMA_CAST_NB3_IDS = [
+  'mystery_xiaoxia_cinema',
+  'mystery_mozhu_cinema',
+  'mystery_ali_cinema',
+  'mystery_mozhua_cinema',
+] as const;
+
 let cinemaPreloaded = false;
+
+function resolveCinemaSpriteId(role: CinemaCastDef['spriteRole']): MysteryCastSpriteId {
+  switch (role) {
+    case 'xiaoxia_shiba':
+      return 'xiaoxia_cinema';
+    case 'mozhu_panda':
+      return 'mozhu_cinema';
+    case 'ali_fox':
+      return 'ali_cinema';
+    case 'mozhua_cat':
+      return 'mozhua_cinema';
+  }
+}
+
+function resolveCinemaTalkHotspotId(actorId: string): string {
+  switch (actorId) {
+    case 'xiao_xia':
+      return 'hs_talk_xiaoxia';
+    case 'bingyan_mozhu':
+      return 'hs_talk_mozhu';
+    default:
+      return `hs_talk_${actorId}`;
+  }
+}
 
 export interface CinemaHitRect {
   x: number;
@@ -106,17 +143,11 @@ export interface CinemaRenderState {
 }
 
 // ============================================================================
-// Offscreen Sprite Cache + Deterministic Disposal
+// Deterministic Renderer Cache Disposal
 // ============================================================================
 
-const castSpriteCache = new Map<string, HTMLCanvasElement>();
-
 export function disposeMidnightCinemaRendererCaches(): void {
-  castSpriteCache.forEach((canvas) => {
-    canvas.width = 0;
-    canvas.height = 0;
-  });
-  castSpriteCache.clear();
+  disposeMysteryCastSpriteCache();
 }
 
 // ============================================================================
@@ -126,7 +157,7 @@ export function disposeMidnightCinemaRendererCaches(): void {
 export function hitTestCinemaRect(
   pt: { x: number; y: number },
   r: CinemaHitRect,
-  pad = 8
+  pad = 3
 ): boolean {
   return (
     pt.x >= r.x - pad &&
@@ -138,8 +169,8 @@ export function hitTestCinemaRect(
 
 export function getCinemaDoorRect(side: 'left' | 'right'): CinemaHitRect {
   return side === 'left'
-    ? { x: 10, y: 128, w: 62, h: 162 }
-    : { x: CINEMA_W - 72, y: 128, w: 62, h: 162 };
+    ? { x: 10, y: 180, w: 58, h: 68 }
+    : { x: CINEMA_W - 68, y: 180, w: 58, h: 68 };
 }
 
 // ============================================================================
@@ -228,30 +259,6 @@ function fillPixelEllipse(
   }
 }
 
-function safeDrawImage(
-  ctx: CanvasRenderingContext2D,
-  src: HTMLCanvasElement | null | undefined,
-  dx: number,
-  dy: number,
-  dw: number,
-  dh: number
-): void {
-  if (
-    !src ||
-    src.width <= 0 ||
-    src.height <= 0 ||
-    !Number.isFinite(dx) ||
-    !Number.isFinite(dy) ||
-    !Number.isFinite(dw) ||
-    !Number.isFinite(dh) ||
-    dw <= 0 ||
-    dh <= 0
-  ) {
-    return;
-  }
-  ctx.drawImage(src, Math.round(dx), Math.round(dy), Math.round(dw), Math.round(dh));
-}
-
 // ============================================================================
 // Filter Palette Themes (Instant Visual Transformation Across All 3 Filters!)
 // ============================================================================
@@ -333,235 +340,6 @@ const FILTER_PALETTES: Readonly<Record<CinemaFilterId, FilterPalette>> = {
 };
 
 // ============================================================================
-// Bespoke Cinema Cast Pixel Sprites (36×48 Native -> Drawn Crisp at 1.5x)
-// ============================================================================
-
-function buildCastSprite(
-  role: CinemaCastDef['spriteRole'],
-  frame: 0 | 1
-): HTMLCanvasElement | null {
-  if (typeof document === 'undefined') return null;
-  const key = `${role}_${frame}`;
-  const cached = castSpriteCache.get(key);
-  if (cached && cached.width > 0 && cached.height > 0) return cached;
-
-  const canvas = document.createElement('canvas');
-  canvas.width = 36;
-  canvas.height = 48;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) {
-    canvas.width = 0;
-    canvas.height = 0;
-    return null;
-  }
-  ctx.imageSmoothingEnabled = false;
-  const bob = frame === 1 ? -1 : 0;
-
-  const p = (x: number, y: number, w: number, h: number, col: string) => {
-    ctx.fillStyle = col;
-    ctx.fillRect(x, y + bob, w, h);
-  };
-
-  if (role === 'xiaoxia_shiba') {
-    // 爆米花柴犬·小夏: warm golden shiba + red/white striped cinema concession apron + popcorn box
-    // Tail
-    p(6, 30, 5, 4, '#d97706');
-    p(5, 28, 4, 3, '#fbbf24');
-    // Ears
-    p(10, 6, 4, 6, '#b45309');
-    p(11, 8, 2, 3, '#fef3c7');
-    p(22, 6, 4, 6, '#b45309');
-    p(23, 8, 2, 3, '#fef3c7');
-    // Head
-    p(10, 10, 16, 12, '#f59e0b');
-    p(9, 13, 18, 8, '#f59e0b');
-    // Cream cheeks & muzzle
-    p(10, 16, 16, 6, '#fef3c7');
-    p(13, 15, 10, 6, '#fffbeb');
-    // Eyes & smile
-    p(13, 14, 2, 2, '#1c1917');
-    p(21, 14, 2, 2, '#1c1917');
-    p(13, 14, 1, 1, '#ffffff');
-    p(21, 14, 1, 1, '#ffffff');
-    p(17, 17, 2, 1, '#1c1917');
-    p(16, 19, 4, 1, '#9f1239');
-    // Torso & red-white striped concession apron
-    p(11, 22, 14, 15, '#ffffff');
-    p(13, 22, 2, 15, '#dc2626');
-    p(17, 22, 2, 15, '#dc2626');
-    p(21, 22, 2, 15, '#dc2626');
-    p(11, 22, 14, 2, '#991b1b'); // collar band
-    // Popcorn bucket held on right
-    p(25, 25, 6, 7, '#dc2626');
-    p(27, 25, 2, 7, '#ffffff');
-    p(25, 23, 6, 2, '#fef08a');
-    p(26, 22, 4, 2, '#fde047');
-    // Legs
-    p(12, 37, 4, 8, '#d97706');
-    p(20, 37, 4, 8, '#d97706');
-    p(11, 44, 5, 2, '#78350f');
-    p(20, 44, 5, 2, '#78350f');
-  } else if (role === 'mozhu_panda') {
-    // 领座员·墨竹 (Blue Panda Usher — velvet usher cap + gold-braided uniform + brass flashlight)
-    // Round blue-slate panda ears
-    p(9, 7, 5, 5, '#1d4ed8');
-    p(22, 7, 5, 5, '#1d4ed8');
-    // Crimson velvet usher cap with gold trim
-    p(12, 4, 12, 5, '#991b1b');
-    p(11, 8, 14, 2, '#facc15');
-    // Ivory panda head with iconic blue eye patches
-    p(10, 10, 16, 12, '#f1f5f9');
-    p(9, 12, 18, 9, '#e2e8f0');
-    p(11, 13, 5, 4, '#1e3a8a');
-    p(20, 13, 5, 4, '#1e3a8a');
-    p(13, 14, 2, 2, '#0f172a');
-    p(21, 14, 2, 2, '#0f172a');
-    p(13, 14, 1, 1, '#93c5fd');
-    p(21, 14, 1, 1, '#93c5fd');
-    p(17, 17, 2, 1, '#1e3a8a');
-    // Velvet crimson usher jacket with gold buttons
-    p(10, 22, 16, 15, '#7f1d1d');
-    p(10, 22, 3, 12, '#1d4ed8'); // blue panda shoulders
-    p(23, 22, 3, 12, '#1d4ed8');
-    p(17, 23, 2, 13, '#facc15'); // gold brass placket
-    p(13, 26, 2, 1, '#fde047');
-    p(21, 26, 2, 1, '#fde047');
-    // Brass usher flashlight in hand
-    p(26, 27, 5, 3, '#eab308');
-    p(30, 26, 2, 5, '#fef08a');
-    // Legs
-    p(12, 37, 4, 8, '#1e3a8a');
-    p(20, 37, 4, 8, '#1e3a8a');
-    p(11, 44, 5, 2, '#0f172a');
-    p(20, 44, 5, 2, '#0f172a');
-  } else if (role === 'ali_fox') {
-    // 胶片剪辑狐·阿狸: russet-snow artisan fox + jeweler loupe + 35mm film strip scarf
-    // Fluffy tail
-    p(4, 29, 7, 6, '#ea580c');
-    p(3, 28, 4, 4, '#fff7ed');
-    // Tall fox ears
-    p(10, 4, 4, 7, '#c2410c');
-    p(11, 6, 2, 4, '#fed7aa');
-    p(22, 4, 4, 7, '#c2410c');
-    p(23, 6, 2, 4, '#fed7aa');
-    // Head
-    p(10, 10, 16, 12, '#ea580c');
-    p(9, 13, 18, 8, '#f97316');
-    p(10, 16, 16, 6, '#fff7ed');
-    // Editing loupe headband on forehead
-    p(10, 11, 16, 2, '#334155');
-    p(19, 10, 4, 4, '#94a3b8');
-    p(20, 11, 2, 2, '#38bdf8');
-    // Eyes
-    p(13, 15, 2, 2, '#1c1917');
-    p(21, 15, 2, 2, '#1c1917');
-    p(13, 15, 1, 1, '#ffffff');
-    p(21, 15, 1, 1, '#ffffff');
-    p(17, 18, 2, 1, '#1c1917');
-    // Darkroom charcoal smock + draped 35mm film strip scarf
-    p(11, 22, 14, 15, '#1e293b');
-    p(12, 22, 12, 3, '#0f172a');
-    p(13, 23, 2, 1, '#fbbf24');
-    p(17, 23, 2, 1, '#38bdf8');
-    p(21, 23, 2, 1, '#f472b6');
-    p(20, 25, 4, 11, '#0f172a');
-    p(21, 26, 2, 2, '#fde047');
-    p(21, 30, 2, 2, '#38bdf8');
-    p(21, 34, 2, 2, '#fb7185');
-    // Legs
-    p(12, 37, 4, 8, '#334155');
-    p(20, 37, 4, 8, '#334155');
-    p(11, 44, 5, 2, '#0f172a');
-    p(20, 44, 5, 2, '#0f172a');
-  } else {
-    // 默片先生 (老黑猫放映员): sleek elder black cat + brass monocle + crimson bow-tie + film reel
-    // Curled black cat tail
-    p(5, 31, 6, 3, '#18181b');
-    p(4, 27, 3, 5, '#18181b');
-    // Pointed black cat ears
-    p(10, 5, 4, 6, '#18181b');
-    p(11, 7, 2, 3, '#52525b');
-    p(22, 5, 4, 6, '#18181b');
-    p(23, 7, 2, 3, '#52525b');
-    // Head
-    p(10, 10, 16, 12, '#18181b');
-    p(9, 12, 18, 9, '#27272a');
-    // Silver elder whiskers
-    p(7, 17, 3, 1, '#d4d4d8');
-    p(26, 17, 3, 1, '#d4d4d8');
-    // Golden eyes + brass monocle on right eye
-    p(13, 14, 2, 2, '#fde047');
-    p(20, 13, 5, 5, '#eab308');
-    p(21, 14, 3, 3, '#fef9c3');
-    p(22, 15, 1, 1, '#18181b');
-    // Projectionist vest, white collar & crimson bow-tie
-    p(11, 22, 14, 15, '#27272a');
-    p(14, 22, 8, 5, '#f8fafc');
-    p(15, 23, 6, 2, '#dc2626');
-    p(17, 23, 2, 2, '#fbbf24');
-    // Miniature silver film reel in paw
-    p(25, 26, 7, 7, '#94a3b8');
-    p(27, 28, 3, 3, '#18181b');
-    p(28, 29, 1, 1, '#fde047');
-    // Legs
-    p(12, 37, 4, 8, '#18181b');
-    p(20, 37, 4, 8, '#18181b');
-    p(11, 44, 5, 2, '#3f3f46');
-    p(20, 44, 5, 2, '#3f3f46');
-  }
-
-  // Crisp 1px dark outline post-pass
-  const out = document.createElement('canvas');
-  out.width = 36;
-  out.height = 48;
-  const oCtx = out.getContext('2d');
-  if (!oCtx) {
-    out.width = 0;
-    out.height = 0;
-    castSpriteCache.set(key, canvas);
-    return canvas;
-  }
-  try {
-    const srcData = ctx.getImageData(0, 0, 36, 48).data;
-    const dst = oCtx.createImageData(36, 48);
-    const d = dst.data;
-    const opaque = (x: number, y: number) =>
-      x >= 0 && y >= 0 && x < 36 && y < 48 && (srcData[(y * 36 + x) * 4 + 3] ?? 0) > 128;
-    for (let y = 0; y < 48; y++) {
-      for (let x = 0; x < 36; x++) {
-        const i = (y * 36 + x) * 4;
-        if (opaque(x, y)) {
-          d[i] = srcData[i]!;
-          d[i + 1] = srcData[i + 1]!;
-          d[i + 2] = srcData[i + 2]!;
-          d[i + 3] = srcData[i + 3]!;
-        } else if (
-          opaque(x - 1, y) ||
-          opaque(x + 1, y) ||
-          opaque(x, y - 1) ||
-          opaque(x, y + 1)
-        ) {
-          d[i] = 20;
-          d[i + 1] = 12;
-          d[i + 2] = 16;
-          d[i + 3] = 255;
-        }
-      }
-    }
-    oCtx.putImageData(dst, 0, 0);
-    canvas.width = 0;
-    canvas.height = 0;
-    castSpriteCache.set(key, out);
-    return out;
-  } catch {
-    out.width = 0;
-    out.height = 0;
-    castSpriteCache.set(key, canvas);
-    return canvas;
-  }
-}
-
-// ============================================================================
 // Shared Architectural Shell & Doors
 // ============================================================================
 
@@ -629,32 +407,80 @@ function drawCinemaDoors(
   const pulse = reducedMotion ? 0.65 : 0.45 + 0.55 * Math.sin(timeSec * 4.5);
   for (const door of doors) {
     const r = getCinemaDoorRect(door.side);
-    // Archway surround
-    fillBox(ctx, r.x - 4, r.y - 6, r.w + 8, r.h + 6, pal.ink);
-    fillBox(ctx, r.x - 2, r.y - 4, r.w + 4, r.h + 4, pal.brass);
-    fillBox(ctx, r.x + 2, r.y + 2, r.w - 4, r.h - 2, door.locked ? '#1e1b24' : pal.curtainDark);
-    // Velvet drapery folds
+    const cx = Math.round(r.x + r.w / 2);
+    const cy = Math.round(r.y + r.h / 2);
+    const isHighlighted = (door.highlight || recommendedSide === door.side) && !door.locked;
+
+    // Compact brass/velvet cinema door sign cleanly centered inside { r.x, r.y, r.w, r.h }
+    fillBox(ctx, r.x, r.y, r.w, r.h, pal.ink);
+    drawPixelBorder(
+      ctx,
+      r.x + 1,
+      r.y + 1,
+      r.w - 2,
+      r.h - 2,
+      door.locked ? '#64748b' : isHighlighted ? (pulse > 0.55 ? '#fde047' : '#f59e0b') : pal.brass,
+      2
+    );
+    fillBox(
+      ctx,
+      r.x + 4,
+      r.y + 4,
+      r.w - 8,
+      r.h - 8,
+      door.locked ? '#1e1b24' : pal.curtainDark
+    );
+
+    // Velvet side drapes framing the sign interior
     if (!door.locked) {
-      fillBox(ctx, r.x + 6, r.y + 4, 12, r.h - 6, pal.curtainMid);
-      fillBox(ctx, r.x + r.w - 18, r.y + 4, 12, r.h - 6, pal.curtainMid);
-      fillBox(ctx, r.x + 10, r.y + 4, 4, r.h - 6, pal.curtainHi);
+      fillBox(ctx, r.x + 5, r.y + 5, 8, r.h - 10, pal.curtainMid);
+      fillBox(ctx, r.x + r.w - 13, r.y + 5, 8, r.h - 10, pal.curtainMid);
+      fillBox(ctx, r.x + 7, r.y + 5, 3, r.h - 10, pal.curtainHi);
+      fillBox(ctx, r.x + r.w - 10, r.y + 5, 3, r.h - 10, pal.curtainHi);
+
+      // Centered brass directional emblem inside the velvet sign
+      fillBox(ctx, cx - 14, cy - 16, 28, 22, 'rgba(18, 8, 14, 0.85)');
+      drawPixelBorder(
+        ctx,
+        cx - 14,
+        cy - 16,
+        28,
+        22,
+        isHighlighted ? '#fde047' : pal.brassHi,
+        1
+      );
+      ctx.fillStyle = isHighlighted ? '#fef08a' : '#fde68a';
+      ctx.font = 'bold 14px monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(door.side === 'left' ? '←' : '→', cx, cy - 5);
+
+      // Bottom brass micro-tag inside sign
+      fillBox(ctx, r.x + 8, r.y + r.h - 18, r.w - 16, 12, '#140c14');
+      drawPixelBorder(ctx, r.x + 8, r.y + r.h - 18, r.w - 16, 12, pal.brass, 1);
+      ctx.fillStyle = '#fef3c7';
+      ctx.font = 'bold 9px monospace';
+      ctx.fillText('通往', cx, r.y + r.h - 12);
     } else {
-      // Brass padlock seal
-      fillBox(ctx, r.x + 22, r.y + 72, 18, 16, '#eab308');
-      drawPixelBorder(ctx, r.x + 25, r.y + 62, 12, 12, '#fde047', 2);
-      fillBox(ctx, r.x + 29, r.y + 78, 4, 6, '#18181b');
+      // Brass padlock seal cleanly centered inside { r.x, r.y, r.w, r.h }
+      drawPixelBorder(ctx, cx - 6, cy - 18, 12, 11, '#fde047', 2);
+      fillBox(ctx, cx - 9, cy - 9, 18, 15, '#eab308');
+      drawPixelBorder(ctx, cx - 9, cy - 9, 18, 15, '#fef08a', 1);
+      fillBox(ctx, cx - 2, cy - 4, 4, 6, '#18181b');
+
+      fillBox(ctx, r.x + 8, r.y + r.h - 18, r.w - 16, 12, '#140c14');
+      drawPixelBorder(ctx, r.x + 8, r.y + r.h - 18, r.w - 16, 12, '#64748b', 1);
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = 'bold 9px monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('锁定', cx, r.y + r.h - 12);
     }
 
-    // Highlight glow for recommended exit or newly unlocked backstage
-    if ((door.highlight || recommendedSide === door.side) && !door.locked) {
-      const borderCol = pulse > 0.55 ? '#fde047' : '#f59e0b';
-      drawPixelBorder(ctx, r.x - 3, r.y - 5, r.w + 6, r.h + 5, borderCol, 2);
-    }
-
-    // Overhead exit plaque
+    // Overhead exit plaque cleanly anchored directly above the door sign
     const plaqueW = Math.min(118, Math.max(76, door.label.length * 10 + 18));
     const plaqueX = door.side === 'left' ? 8 : CINEMA_W - plaqueW - 8;
-    const plaqueY = r.y - 26;
+    const plaqueY = r.y - 22;
     fillBox(ctx, plaqueX, plaqueY, plaqueW, 18, '#140c14');
     drawPixelBorder(
       ctx,
@@ -1266,47 +1092,32 @@ function drawHotspotMarkers(
 function drawCastAndPlayer(
   ctx: CanvasRenderingContext2D,
   state: CinemaRenderState,
-  reducedMotion: boolean
+  _reducedMotion: boolean
 ): void {
   const timeMs = Math.round(state.timeSec * 1000);
-  const frame: 0 | 1 = reducedMotion ? 0 : Math.floor(state.timeSec * 2.2) % 2 === 0 ? 0 : 1;
 
-  // Draw cast NPCs
+  // Draw cast NPCs with unified bespoke NB3 HD-256 sprites
   for (const actor of state.actors) {
     if (!actor.visible || !Number.isFinite(actor.x) || !Number.isFinite(actor.y)) continue;
     const drawX = Math.round(actor.x);
     const drawY = Math.round(actor.y);
     const hop = Number.isFinite(actor.hopOffset) ? Math.round(actor.hopOffset) : 0;
-    const speakBounce =
-      actor.speaking && !reducedMotion
-        ? -Math.round(Math.abs(Math.sin(state.timeSec * 7.5)) * 2.5)
-        : 0;
+    const talkHsId = resolveCinemaTalkHotspotId(actor.id);
+    const isHighlighted =
+      state.hoveredHotspotId === talkHsId ||
+      state.nearbyHotspotId === talkHsId ||
+      state.hoveredHotspotId === `hs_talk_${actor.id}` ||
+      state.nearbyHotspotId === `hs_talk_${actor.id}`;
 
-    // Ground contact shadow
-    fillPixelEllipse(ctx, drawX, drawY - 1, 18, 4, 'rgba(10, 6, 12, 0.42)');
-    if (actor.speaking) {
-      fillPixelEllipse(ctx, drawX, drawY - 1, 23, 6, 'rgba(253, 224, 71, 0.28)');
-    }
-
-    const sprite = buildCastSprite(actor.spriteRole, frame);
-    if (sprite && sprite.width > 0 && sprite.height > 0) {
-      const drawW = 54;
-      const drawH = 72;
-      const topY = drawY - drawH + 4 - hop + speakBounce;
-      ctx.save();
-      try {
-        ctx.imageSmoothingEnabled = false;
-        if (actor.facing === 'left') {
-          ctx.translate(drawX + Math.round(drawW / 2), topY);
-          ctx.scale(-1, 1);
-          safeDrawImage(ctx, sprite, 0, 0, drawW, drawH);
-        } else {
-          safeDrawImage(ctx, sprite, drawX - Math.round(drawW / 2), topY, drawW, drawH);
-        }
-      } finally {
-        ctx.restore();
-      }
-    }
+    drawMysteryCastSprite(ctx, resolveCinemaSpriteId(actor.spriteRole), drawX, drawY - hop, {
+      facing: actor.facing,
+      scale: 1.48,
+      timeMs,
+      speaking: actor.speaking,
+      highlight: isHighlighted,
+      bobPhase: drawX * 0.02,
+      entityKey: `cinema_${actor.id}`,
+    });
 
     // Celluloid light cage around 默片先生 in silver_backstage before finale completes
     if (
@@ -1626,66 +1437,66 @@ function drawCinemaHdLiveOverlays(
       ctx.restore();
     }
 
-    // 3. Seat 13-13 eerie glow pulse (aligned with taboo hotspot x=416, y=242)
+    // 3. Seat 13-13 eerie glow pulse (aligned with taboo hotspot x=378, y=238)
     const warnPulse = reducedMotion ? 0.72 : 0.42 + 0.58 * Math.abs(Math.sin(timeSec * 3.4));
     fillPixelEllipse(
       ctx,
-      416,
-      244,
+      378,
+      240,
       24,
       14,
       `rgba(251, 113, 133, ${(0.18 + warnPulse * 0.2).toFixed(2)})`
     );
     drawPixelBorder(
       ctx,
-      394,
-      220,
+      356,
+      216,
       44,
       44,
       warnPulse > 0.55 ? '#fb7185' : '#9f1239',
       2
     );
-    fillBox(ctx, 398, 206, 36, 13, 'rgba(24, 6, 14, 0.88)');
+    fillBox(ctx, 360, 202, 36, 13, 'rgba(24, 6, 14, 0.88)');
     ctx.fillStyle = '#fef08a';
     ctx.font = 'bold 9px monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('13-13', 416, 212);
+    ctx.fillText('13-13', 378, 208);
 
-    // 4. Retro-arcade neon aisle dot-matrix clue shimmer (hs_popcorn_reel at x=212, y=244)
+    // 4. Retro-arcade neon aisle dot-matrix clue shimmer (hs_popcorn_reel at x=206, y=236)
     if (filterId === 'retro_arcade') {
       const mPulse = reducedMotion ? 0.8 : 0.55 + 0.45 * Math.sin(timeSec * 5.2);
-      fillBox(ctx, 174, 222, 76, 40, 'rgba(14, 116, 144, 0.36)');
-      drawPixelBorder(ctx, 174, 222, 76, 40, '#22d3ee', 2);
+      fillBox(ctx, 172, 216, 68, 40, 'rgba(14, 116, 144, 0.36)');
+      drawPixelBorder(ctx, 172, 216, 68, 40, '#22d3ee', 2);
       for (let i = 0; i < 5; i++) {
         const col = i % 2 === 0 ? '#f472b6' : '#38bdf8';
-        fillBox(ctx, 182 + i * 13, 232, 9, 14, col);
+        fillBox(ctx, 178 + i * 12, 226, 8, 14, col);
         if (mPulse > 0.5 || i % 2 === 0) {
-          fillBox(ctx, 184 + i * 13, 248, 5, 4, '#fde047');
+          fillBox(ctx, 180 + i * 12, 242, 4, 4, '#fde047');
         }
       }
     }
 
-    // 5. Storybook golden vine & script shimmer (hs_storybook_script at x=342, y=176 + stage lip)
+    // 5. Storybook golden vine & script shimmer (hs_storybook_script at x=526, y=186 on movie screen & stage)
     if (filterId === 'storybook') {
       const glow = reducedMotion ? 0.78 : 0.55 + 0.45 * Math.sin(timeSec * 3.8);
       fillPixelEllipse(
         ctx,
-        342,
-        178,
-        46,
-        22,
+        526,
+        186,
+        32,
+        28,
         `rgba(253, 224, 71, ${(0.16 + glow * 0.14).toFixed(2)})`
       );
-      for (let vx = 296; vx < 388; vx += 14) {
+      for (let vx = 496; vx < 556; vx += 14) {
         const lift = reducedMotion ? 0 : Math.round(Math.sin(timeSec * 3 + vx) * 2);
-        fillBox(ctx, vx, 192 + lift, 10, 5, '#22c55e');
-        fillBox(ctx, vx + 3, 187 + lift, 4, 4, '#fde047');
+        fillBox(ctx, vx, 206 + lift, 10, 5, '#22c55e');
+        fillBox(ctx, vx + 3, 201 + lift, 4, 4, '#fde047');
       }
-      fillBox(ctx, 314, 166, 56, 22, 'rgba(255, 251, 235, 0.92)');
-      drawPixelBorder(ctx, 314, 166, 56, 22, '#b45309', 2);
-      fillBox(ctx, 320, 172, 42, 2, '#92400e');
-      fillBox(ctx, 320, 178, 32, 2, '#92400e');
+      fillBox(ctx, 502, 176, 48, 22, 'rgba(255, 251, 235, 0.92)');
+      drawPixelBorder(ctx, 502, 176, 48, 22, '#b45309', 2);
+      fillBox(ctx, 508, 182, 36, 2, '#92400e');
+      fillBox(ctx, 508, 188, 26, 2, '#92400e');
       // Sparkling golden vines hugging the right stage lip
       for (let sx = 474; sx < 604; sx += 18) {
         fillBox(ctx, sx, 238, 8, 4, '#22c55e');
@@ -1776,11 +1587,11 @@ function drawCinemaHdLiveOverlays(
         : `rgba(239, 68, 68, ${(lampAlpha + 0.06).toFixed(2)})`
     );
 
-    // 2. Subtle carbon-arc sparks & overheating ember pulse at taboo hotspot (x=416, y=214)
+    // 2. Subtle carbon-arc sparks & overheating ember pulse at taboo hotspot (x=396, y=214)
     const hotPulse = reducedMotion ? 0.72 : 0.45 + 0.55 * Math.abs(Math.sin(timeSec * 6.2));
     fillPixelEllipse(
       ctx,
-      416,
+      396,
       214,
       22,
       14,
@@ -1789,7 +1600,7 @@ function drawCinemaHdLiveOverlays(
     if (!reducedMotion) {
       for (let s = 0; s < 5; s++) {
         const sy = 212 - ((Math.floor(timeSec * 26 + s * 11) % 38));
-        const sx = 400 + s * 8 + Math.round(Math.sin(timeSec * 5.5 + s * 1.3) * 4);
+        const sx = 380 + s * 8 + Math.round(Math.sin(timeSec * 5.5 + s * 1.3) * 4);
         fillBox(ctx, sx, sy, 3, 3, s % 2 === 0 ? '#fef08a' : '#fb923c');
       }
     }
@@ -1873,6 +1684,7 @@ export function renderMidnightCinemaRoom(
   if (!cinemaPreloaded) {
     cinemaPreloaded = true;
     preloadHdScenes(Object.values(CINEMA_HD_SCENE_IDS));
+    preloadNb3Sprites(CINEMA_CAST_NB3_IDS);
   }
   const safeTimeSec = Number.isFinite(rawState.timeSec) ? rawState.timeSec : 0;
   const safePlayerX = Number.isFinite(rawState.playerX) ? rawState.playerX : CINEMA_W / 2;

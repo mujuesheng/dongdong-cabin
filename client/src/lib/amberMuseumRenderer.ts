@@ -17,6 +17,7 @@ import {
   drawMysteryCastSprite,
   type MysteryCastSpriteId,
 } from './mysteryCastSprites';
+import { preloadNb3Sprites } from './nb3SpriteEngine';
 import { drawHdInstanceBackdrop, preloadHdScenes, type HdSceneId } from './hdSceneBackdrop';
 import { isPixelcoreReducedMotion } from './pixelcoreLighting2D';
 import type { StoryEmoteId, StoryRenderActor } from './storyTheaterTypes';
@@ -108,7 +109,6 @@ export interface AmberMuseumRenderState {
 // ============================================================================
 
 let cachedDarknessMask: HTMLCanvasElement | null = null;
-const cachedPenguinSprites = new Map<string, HTMLCanvasElement>();
 
 function getDarknessMaskCanvas(): HTMLCanvasElement | null {
   if (typeof document === 'undefined') return null;
@@ -127,11 +127,6 @@ export function disposeAmberMuseumRendererCaches(): void {
     cachedDarknessMask.height = 0;
     cachedDarknessMask = null;
   }
-  for (const canvas of cachedPenguinSprites.values()) {
-    canvas.width = 0;
-    canvas.height = 0;
-  }
-  cachedPenguinSprites.clear();
   disposeMysteryCastSpriteCache();
 }
 
@@ -142,7 +137,7 @@ export function disposeAmberMuseumRendererCaches(): void {
 export function hitTestMuseumRect(
   pt: { x: number; y: number },
   r: MuseumHitRect,
-  pad = 7
+  pad = 3
 ): boolean {
   return (
     pt.x >= r.x - pad &&
@@ -154,16 +149,32 @@ export function hitTestMuseumRect(
 
 export function getMuseumDoorRect(side: 'left' | 'right'): MuseumHitRect {
   return side === 'left'
-    ? { x: 8, y: 128, w: 62, h: 162 }
-    : { x: MUSEUM_W - 70, y: 128, w: 62, h: 162 };
+    ? { x: 8, y: 184, w: 58, h: 68 }
+    : { x: MUSEUM_W - 66, y: 184, w: 58, h: 68 };
 }
 
-export function getMuseumHotspotRect(hs: {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}): MuseumHitRect {
+export function getMuseumHotspotRect(
+  hs: {
+    id?: string;
+    kind?: 'clue' | 'npc' | 'minigame';
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+  },
+  actors?: ReadonlyArray<{ id: string; x: number; y: number }>
+): MuseumHitRect {
+  if (hs.kind === 'npc' && hs.id && actors && actors.length > 0) {
+    const actor = actors.find((a) => hs.id === 'hs_talk_' + a.id);
+    if (actor && Number.isFinite(actor.x) && Number.isFinite(actor.y)) {
+      return {
+        x: Math.round(actor.x - 19),
+        y: Math.round(actor.y - 66),
+        w: 38,
+        h: 66,
+      };
+    }
+  }
   return {
     x: Math.round(hs.x - hs.w / 2),
     y: Math.round(hs.y - hs.h / 2),
@@ -324,232 +335,20 @@ function drawCrystalSpire(
 }
 
 // ============================================================================
-// Bespoke Cached 72×96 Pixel Penguin Paleontologist Sprite (`penguin`)
+// Bespoke NB3 Mystery Cast Sprite Resolver
 // ============================================================================
 
-function getCachedPenguinSprite(frame: 0 | 1, blink: boolean): HTMLCanvasElement | null {
-  if (typeof document === 'undefined') return null;
-  const key = `penguin_${frame}_${blink ? 1 : 0}`;
-  const existing = cachedPenguinSprites.get(key);
-  if (existing && existing.width > 0 && existing.height > 0) return existing;
-
-  const W = 72;
-  const H = 96;
-  const raw = document.createElement('canvas');
-  raw.width = W;
-  raw.height = H;
-  const c = raw.getContext('2d');
-  if (!c) {
-    raw.width = 0;
-    raw.height = 0;
-    return null;
-  }
-  c.imageSmoothingEnabled = false;
-
-  const cx = 36;
-  const bob = frame === 1 ? -1 : 0;
-
-  // Feet (orange webbed penguin feet)
-  rect(c, cx - 10, 83, 8, 5, '#ea580c');
-  rect(c, cx - 9, 83, 5, 2, '#fb923c');
-  rect(c, cx + 2, 83, 9, 5, '#ea580c');
-  rect(c, cx + 3, 83, 6, 2, '#fb923c');
-
-  // Plump navy-slate penguin body + warm lab coat
-  rect(c, cx - 14, 48 + bob, 28, 34, '#1e293b');
-  rect(c, cx - 16, 52 + bob, 32, 26, '#1e293b');
-  // Researcher coat lapel (teal-navy)
-  rect(c, cx - 15, 50 + bob, 9, 30, '#1d4ed8');
-  rect(c, cx - 14, 51 + bob, 4, 27, '#3b82f6');
-  rect(c, cx + 6, 50 + bob, 9, 30, '#1e40af');
-  // Snow-cream penguin belly
-  rect(c, cx - 8, 51 + bob, 16, 30, '#f8fafc');
-  rect(c, cx - 6, 52 + bob, 12, 26, '#ffffff');
-  // Brass scarf / lanyard badge
-  rect(c, cx - 10, 47 + bob, 20, 4, '#d97706');
-  rect(c, cx - 8, 47 + bob, 16, 2, '#fbbf24');
-  rect(c, cx - 2, 54 + bob, 5, 6, '#38bdf8');
-  rect(c, cx - 1, 55 + bob, 3, 3, '#e0f2fe');
-
-  // Flippers (left holding acoustic clipboard!)
-  rect(c, cx - 21, 53 + bob, 6, 17, '#0f172a');
-  rect(c, cx - 20, 54 + bob, 3, 14, '#334155');
-  rect(c, cx + 15, 52 + bob, 6, 16, '#0f172a');
-  rect(c, cx + 16, 53 + bob, 3, 13, '#334155');
-  // Acoustic clipboard in right flipper
-  const clipY = frame === 1 ? 57 : 59;
-  rect(c, cx + 17, clipY + bob, 9, 12, '#92400e');
-  rect(c, cx + 18, clipY + 1 + bob, 7, 10, '#fef3c7');
-  rect(c, cx + 19, clipY + 3 + bob, 5, 1, '#0284c7');
-  rect(c, cx + 19, clipY + 5 + bob, 4, 1, '#0284c7');
-  rect(c, cx + 19, clipY + 7 + bob, 5, 1, '#d97706');
-
-  // Rounded Penguin Head
-  rect(c, cx - 13, 21 + bob, 26, 27, '#0f172a');
-  rect(c, cx - 15, 25 + bob, 30, 20, '#0f172a');
-  rect(c, cx - 11, 19 + bob, 22, 4, '#1e293b');
-  // Cute white cheek patches
-  rect(c, cx - 11, 29 + bob, 22, 16, '#f8fafc');
-  rect(c, cx - 9, 27 + bob, 18, 17, '#ffffff');
-  // Forehead dark widow's peak
-  rect(c, cx - 4, 26 + bob, 8, 5, '#0f172a');
-  rect(c, cx - 2, 31 + bob, 4, 2, '#0f172a');
-
-  // Brass Paleontologist Goggles resting on forehead!
-  rect(c, cx - 13, 21 + bob, 26, 3, '#78350f');
-  rect(c, cx - 10, 18 + bob, 8, 7, '#d97706');
-  rect(c, cx - 9, 19 + bob, 6, 5, '#38bdf8');
-  rect(c, cx - 8, 20 + bob, 2, 2, '#e0f2fe');
-  rect(c, cx + 2, 18 + bob, 8, 7, '#d97706');
-  rect(c, cx + 3, 19 + bob, 6, 5, '#38bdf8');
-  rect(c, cx + 4, 20 + bob, 2, 2, '#e0f2fe');
-
-  // Eyes
-  const eyeY = 33 + bob;
-  if (blink) {
-    rect(c, cx - 8, eyeY + 2, 4, 1, '#0f172a');
-    rect(c, cx + 5, eyeY + 2, 4, 1, '#0f172a');
-  } else {
-    rect(c, cx - 8, eyeY, 4, 5, '#0f172a');
-    rect(c, cx - 7, eyeY + 2, 2, 2, '#0284c7');
-    rect(c, cx - 8, eyeY, 2, 2, '#ffffff');
-    rect(c, cx + 5, eyeY, 4, 5, '#0f172a');
-    rect(c, cx + 6, eyeY + 2, 2, 2, '#0284c7');
-    rect(c, cx + 5, eyeY, 2, 2, '#ffffff');
-  }
-  // Rosy cheeks
-  rect(c, cx - 11, eyeY + 5, 3, 2, '#fda4af');
-  rect(c, cx + 8, eyeY + 5, 3, 2, '#fda4af');
-
-  // Crisp orange beak
-  rect(c, cx - 3, eyeY + 4, 8, 4, '#f97316');
-  rect(c, cx - 2, eyeY + 4, 6, 2, '#fdba74');
-  rect(c, cx - 1, eyeY + 7, 5, 2, '#c2410c');
-
-  // 1px dark outline post-process
-  const out = document.createElement('canvas');
-  out.width = W;
-  out.height = H;
-  const oCtx = out.getContext('2d');
-  if (!oCtx) {
-    raw.width = 0;
-    raw.height = 0;
-    out.width = 0;
-    out.height = 0;
-    return null;
-  }
-  try {
-    const srcData = c.getImageData(0, 0, W, H).data;
-    const dstImg = oCtx.createImageData(W, H);
-    const dst = dstImg.data;
-    const opaque = (x: number, y: number): boolean => {
-      if (x < 0 || y < 0 || x >= W || y >= H) return false;
-      return (srcData[(y * W + x) * 4 + 3] ?? 0) > 128;
-    };
-    for (let y = 0; y < H; y++) {
-      for (let x = 0; x < W; x++) {
-        const i = (y * W + x) * 4;
-        if (opaque(x, y)) {
-          dst[i] = srcData[i]!;
-          dst[i + 1] = srcData[i + 1]!;
-          dst[i + 2] = srcData[i + 2]!;
-          dst[i + 3] = srcData[i + 3]!;
-        } else if (
-          opaque(x - 1, y) ||
-          opaque(x + 1, y) ||
-          opaque(x, y - 1) ||
-          opaque(x, y + 1)
-        ) {
-          dst[i] = 33;
-          dst[i + 1] = 19;
-          dst[i + 2] = 13;
-          dst[i + 3] = 255;
-        }
-      }
-    }
-    oCtx.putImageData(dstImg, 0, 0);
-  } catch {
-    oCtx.drawImage(raw, 0, 0);
-  }
-  raw.width = 0;
-  raw.height = 0;
-  cachedPenguinSprites.set(key, out);
-  return out;
-}
-
-function drawPenguinCastSprite(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  facing: 'left' | 'right',
-  timeMs: number,
-  speaking: boolean,
-  highlight: boolean
-): void {
-  if (!Number.isFinite(x) || !Number.isFinite(y)) return;
-  const safeTimeMs = Number.isFinite(timeMs) ? timeMs : 0;
-  const drawX = Math.round(x);
-  const drawY = Math.round(y);
-  const scale = 1.5;
-  const shadowHalfW = Math.round(11 * scale);
-
-  if (speaking) {
-    const pulse = Math.sin(safeTimeMs / 180) * 0.5 + 0.5;
-    const outerW = shadowHalfW + 6 + Math.round(pulse * 2);
-    ctx.fillStyle = `rgba(253, 224, 71, ${(0.18 + pulse * 0.1).toFixed(2)})`;
-    ctx.fillRect(drawX - outerW, drawY - 4, outerW * 2, 8);
-  }
-
-  ctx.fillStyle = 'rgba(10, 14, 24, 0.42)';
-  ctx.fillRect(drawX - shadowHalfW, drawY - 2, shadowHalfW * 2, 4);
-  ctx.fillRect(drawX - shadowHalfW + 3, drawY - 3, (shadowHalfW - 3) * 2, 6);
-
-  if (highlight) {
-    const blinkCol = Math.floor(safeTimeMs / 240) % 2 === 0 ? '#fde047' : '#38bdf8';
-    ctx.fillStyle = blinkCol;
-    const rx = shadowHalfW + 4;
-    ctx.fillRect(drawX - rx, drawY - 4, 5, 1);
-    ctx.fillRect(drawX + rx - 5, drawY - 4, 5, 1);
-    ctx.fillRect(drawX - rx, drawY + 3, 5, 1);
-    ctx.fillRect(drawX + rx - 5, drawY + 3, 5, 1);
-  }
-
-  const frame: 0 | 1 = Math.floor(safeTimeMs / (speaking ? 320 : 680)) % 2 === 0 ? 0 : 1;
-  const blink = !speaking && safeTimeMs % 3900 > 3740;
-  const sprite = getCachedPenguinSprite(frame, blink);
-  if (!sprite || sprite.width <= 0 || sprite.height <= 0) return;
-
-  const drawW = Math.round(36 * scale);
-  const drawH = Math.round(48 * scale);
-  const speakBounce = speaking ? -Math.round(Math.abs(Math.sin(safeTimeMs / 135)) * 2.2) : 0;
-  const topY = Math.round(drawY - drawH + Math.round(3 * scale) + speakBounce);
-
-  ctx.save();
-  try {
-    ctx.imageSmoothingEnabled = false;
-    if (facing === 'left') {
-      ctx.translate(Math.round(drawX + drawW / 2), topY);
-      ctx.scale(-1, 1);
-      ctx.drawImage(sprite, 0, 0, drawW, drawH);
-    } else {
-      ctx.drawImage(sprite, Math.round(drawX - drawW / 2), topY, drawW, drawH);
-    }
-  } finally {
-    ctx.restore();
-  }
-}
-
-function resolveCastSpriteId(actorId: string): MysteryCastSpriteId | 'custom_penguin' {
+function resolveCastSpriteId(actorId: string): MysteryCastSpriteId {
   switch (actorId) {
     case 'chen_ge':
-      return 'wolf_butler';
+      return 'chenge_museum';
     case 'deer':
-      return 'sika_deer';
+      return 'linlu_museum';
     case 'penguin':
-      return 'custom_penguin';
+      return 'baiqi_museum';
     case 'cat':
     default:
-      return 'blackcat_craft';
+      return 'laoju_museum';
   }
 }
 
@@ -1376,16 +1175,17 @@ function drawDoorIndicators(
         ? `rgba(250, 204, 21, ${pulse.toFixed(2)})`
         : '#38bdf8';
 
-    // Recessed architectural portal frame
-    rect(ctx, r.x + 4, r.y + 8, r.w - 8, r.h - 14, 'rgba(6, 10, 22, 0.72)');
-    drawPixelFrame(ctx, r.x + 4, r.y + 8, r.w - 8, r.h - 14, 2, frameCol);
+    // Recessed architectural portal frame centered inside door rect
+    rect(ctx, r.x + 2, r.y + 4, r.w - 4, r.h - 8, 'rgba(6, 10, 22, 0.72)');
+    drawPixelFrame(ctx, r.x + 2, r.y + 4, r.w - 4, r.h - 8, 2, frameCol);
 
-    // Direction pill tag
-    const pillY = r.y + 22;
-    const pillW = 54;
-    const pillX = d.side === 'left' ? r.x + 4 : r.x + r.w - pillW - 4;
-    rect(ctx, pillX, pillY, pillW, 18, d.locked ? '#450a0a' : '#0f172a');
-    drawPixelFrame(ctx, pillX, pillY, pillW, 18, 1, frameCol);
+    // Direction pill tag cleanly centered inside { r.x, r.y, r.w, r.h }
+    const pillW = Math.min(52, r.w - 6);
+    const pillH = 18;
+    const pillX = Math.round(r.x + (r.w - pillW) / 2);
+    const pillY = Math.round(r.y + (r.h - pillH) / 2);
+    rect(ctx, pillX, pillY, pillW, pillH, d.locked ? '#450a0a' : '#0f172a');
+    drawPixelFrame(ctx, pillX, pillY, pillW, pillH, 1, frameCol);
 
     ctx.save();
     try {
@@ -1416,7 +1216,8 @@ function drawHotspotAndTrapIndicators(
     ) {
       continue;
     }
-    const r = getMuseumHotspotRect(hs);
+    const r = getMuseumHotspotRect(hs, state.storyActors);
+    const cx = r.x + r.w / 2;
     const isFocused = state.hoveredHotspotId === hs.id || state.nearbyHotspotId === hs.id;
     const shouldShowBox = state.showHints || isFocused || (!hs.completed && hs.kind !== 'npc');
 
@@ -1432,8 +1233,8 @@ function drawHotspotAndTrapIndicators(
 
       // Crisp floating diamond indicator above uncompleted clue/minigame
       if (!hs.completed || isFocused) {
-        const bob = reducedMotion ? 0 : Math.round(Math.sin(state.time * 4 + hs.x) * 2);
-        const mx = Math.round(hs.x);
+        const bob = reducedMotion ? 0 : Math.round(Math.sin(state.time * 4 + cx) * 2);
+        const mx = Math.round(cx);
         const my = Math.max(24, r.y - 12 + bob);
         rect(ctx, mx - 4, my - 4, 8, 8, '#090d1a');
         rect(ctx, mx - 3, my - 3, 6, 6, hs.completed ? '#34d399' : hs.kind === 'minigame' ? '#38bdf8' : '#fbbf24');
@@ -1446,7 +1247,7 @@ function drawHotspotAndTrapIndicators(
       try {
         ctx.font = 'bold 10px sans-serif';
         const tw = Math.min(180, Math.max(64, Math.round(ctx.measureText(hs.label).width + 16)));
-        const lx = Math.max(8, Math.min(MUSEUM_W - tw - 8, Math.round(hs.x - tw / 2)));
+        const lx = Math.max(8, Math.min(MUSEUM_W - tw - 8, Math.round(cx - tw / 2)));
         const ly = Math.max(26, r.y - 28);
         rect(ctx, lx, ly, tw, 18, 'rgba(9, 13, 26, 0.92)');
         drawPixelFrame(ctx, lx, ly, tw, 18, 1, hs.completed ? '#34d399' : '#fbbf24');
@@ -1757,6 +1558,12 @@ export function renderAmberMuseumRoom(
   if (!amberPreloaded) {
     amberPreloaded = true;
     preloadHdScenes(Object.values(AMBER_HD_SCENE_IDS));
+    preloadNb3Sprites([
+      'mystery_chenge_museum',
+      'mystery_linlu_museum',
+      'mystery_laoju_museum',
+      'mystery_baiqi_museum',
+    ]);
   }
   const safeTime = Number.isFinite(rawState.time) ? rawState.time : 0;
   const safePlayerX = Number.isFinite(rawState.playerX) ? rawState.playerX : MUSEUM_W / 2;
@@ -1869,26 +1676,15 @@ export function renderAmberMuseumRoom(
         const hsId = `hs_talk_${actor.id}`;
         const highlight =
           state.hoveredHotspotId === hsId || state.nearbyHotspotId === hsId;
-        if (spriteKey === 'custom_penguin') {
-          drawPenguinCastSprite(
-            ctx,
-            actor.x,
-            actor.y - actor.hopOffset,
-            actor.facing,
-            timeMs,
-            Boolean(actor.isSpeaking),
-            highlight
-          );
-        } else {
-          drawMysteryCastSprite(ctx, spriteKey, actor.x, actor.y - actor.hopOffset, {
-            facing: actor.facing,
-            scale: 1.5,
-            timeMs,
-            speaking: Boolean(actor.isSpeaking),
-            highlight,
-            bobPhase: ent.order * 1.17,
-          });
-        }
+        drawMysteryCastSprite(ctx, spriteKey, actor.x, actor.y - actor.hopOffset, {
+          facing: actor.facing,
+          scale: 1.48,
+          timeMs,
+          speaking: Boolean(actor.isSpeaking),
+          highlight,
+          bobPhase: ent.order * 1.17,
+          entityKey: 'amber_' + actor.id,
+        });
       } else {
         if (state.playerSpeaking) {
           drawSteppedGlow(

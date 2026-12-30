@@ -93,6 +93,19 @@ const CAST_PORTRAIT_IDS = [
   'tuanziwan',
   'youzhijun',
   'shuangtang',
+  // Wave 15: 12 bespoke HD portraits for the 4 Expansion Mystery Instances (100 total HD portraits!)
+  'xiaoxia_cinema',
+  'mozhu_cinema',
+  'ali_cinema',
+  'mozhua_cinema',
+  'chenge_museum',
+  'linlu_museum',
+  'baiqi_museum',
+  'laoju_museum',
+  'yunduo_obs',
+  'allen_obs',
+  'baiyu_obs',
+  'linyue_honey',
 ] as const;
 
 export type CastPortraitId = (typeof CAST_PORTRAIT_IDS)[number];
@@ -145,6 +158,19 @@ export function resolveCastPortraitId(
   speakerName?: string | null
 ): CastPortraitId | null {
   const combined = `${npcId ?? ''} ${speakerName ?? ''}`.toLowerCase();
+  // Wave 15: Exact bespoke Expansion Mystery Instance portrait IDs (matched BEFORE legacy/town keywords!)
+  if (combined.includes('xiaoxia_cinema')) return 'xiaoxia_cinema';
+  if (combined.includes('mozhu_cinema') || combined.includes('bingyan_mozhu') || combined.includes('墨竹')) return 'mozhu_cinema';
+  if (combined.includes('ali_cinema')) return 'ali_cinema';
+  if (combined.includes('mozhua_cinema') || combined.includes('默片先生')) return 'mozhua_cinema';
+  if (combined.includes('chenge_museum')) return 'chenge_museum';
+  if (combined.includes('linlu_museum')) return 'linlu_museum';
+  if (combined.includes('baiqi_museum')) return 'baiqi_museum';
+  if (combined.includes('laoju_museum')) return 'laoju_museum';
+  if (combined.includes('yunduo_obs')) return 'yunduo_obs';
+  if (combined.includes('allen_obs')) return 'allen_obs';
+  if (combined.includes('baiyu_obs')) return 'baiyu_obs';
+  if (combined.includes('linyue_honey')) return 'linyue_honey';
   if (combined.includes('adong') || combined.includes('阿东')) return 'adong';
   // Wave 14: Specific Town Villagers, Interior Residents & Regional Shopkeepers (matched before broad keywords)
   if (combined.includes('corgi_farmer') || combined.includes('maidou') || combined.includes('麦兜')) return 'maidou';

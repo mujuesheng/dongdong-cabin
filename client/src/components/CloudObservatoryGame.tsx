@@ -100,9 +100,56 @@ import {
   hitTestObservatoryRect,
   renderCloudObservatoryRoom,
   type ObservatoryDoorIndicator,
+  type ObservatoryHitRect,
   type ObservatoryRenderActor,
   type ObservatoryRenderState,
 } from '../lib/cloudObservatoryRenderer';
+
+const OBSERVATORY_SPEAKER_PORTRAIT_MAP: Readonly<Record<string, string>> = {
+  lingxun: 'lingxun',
+  beaver_laomu: 'laomu',
+  bunny_cloud: 'yunduo_obs',
+  allen_owl: 'allen_obs',
+  chief_baiyu: 'baiyu_obs',
+};
+
+function resolveObservatoryBeatPortraitId(
+  beat: ObservatoryStoryBeat,
+  playerSpecies: CharacterConfig['species']
+): string {
+  if (beat.speakerId === 'player') {
+    return resolvePlayerPortraitSpeakerId(playerSpecies);
+  }
+  return beat.portraitId ?? OBSERVATORY_SPEAKER_PORTRAIT_MAP[beat.speakerId] ?? beat.speakerId;
+}
+
+function pickBestObservatoryHotspot(
+  pt: { x: number; y: number },
+  room: ObservatoryRoomDef,
+  actors: ObservatoryRenderActor[],
+  pad: number
+): { hotspot: ObservatoryHotspotDef; rect: ObservatoryHitRect } | null {
+  let best: { hotspot: ObservatoryHotspotDef; rect: ObservatoryHitRect; score: number } | null =
+    null;
+  for (const h of room.hotspots) {
+    const hr = getObservatoryHotspotRect(
+      h.id,
+      h.kind,
+      { x: h.x - h.w / 2, y: h.y - h.h / 2, w: h.w, h: h.h },
+      actors
+    );
+    if (!hitTestObservatoryRect(pt, hr, pad)) continue;
+    const area = hr.w * hr.h;
+    const cx = hr.x + hr.w / 2;
+    const cy = hr.y + hr.h / 2;
+    const dist = Math.hypot(pt.x - cx, pt.y - cy);
+    const score = dist + area * 0.002 + (h.kind === 'suspect' ? -8 : 0);
+    if (!best || score < best.score) {
+      best = { hotspot: h, rect: hr, score };
+    }
+  }
+  return best ? { hotspot: best.hotspot, rect: best.rect } : null;
+}
 
 export interface CloudObservatoryGameProps {
   character: CharacterConfig;
@@ -1281,10 +1328,7 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
 
       pushBacklogEntry({
         speaker: beat.speakerId === 'player' ? playerDisplayName : beat.speakerName,
-        speakerId:
-          beat.speakerId === 'player'
-            ? resolvePlayerPortraitSpeakerId(character.species)
-            : (beat.portraitId ?? beat.speakerId),
+        speakerId: resolveObservatoryBeatPortraitId(beat, character.species),
         text: beat.text,
         chapter: OBSERVATORY_ROOMS[s.roomId].name,
         tag: beat.speakerId === 'narrator' ? 'system' : 'dialogue',
@@ -2236,19 +2280,8 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
     const pt = getCanvasCoords(e);
     if (!pt) return;
     const room = OBSERVATORY_ROOMS[s.roomId];
-    for (const h of room.hotspots) {
-      const hr = getObservatoryHotspotRect(
-        h.id,
-        h.kind,
-        { x: h.x - h.w / 2, y: h.y - h.h / 2, w: h.w, h: h.h },
-        s.actors
-      );
-      if (hitTestObservatoryRect(pt, hr, 7)) {
-        s.hoveredHotspotId = h.id;
-        return;
-      }
-    }
-    s.hoveredHotspotId = null;
+    const hit = pickBestObservatoryHotspot(pt, room, s.actors, 3);
+    s.hoveredHotspotId = hit ? hit.hotspot.id : null;
   };
 
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -2268,7 +2301,7 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
     if (
       s.roomId === 'clock_hall' &&
       !completedMinigamesRef.current.includes('clock_gear_sync') &&
-      hitTestObservatoryRect(pt, CLOCK_ABYSS_PIT_RECT, 6)
+      hitTestObservatoryRect(pt, CLOCK_ABYSS_PIT_RECT, 2)
     ) {
       const tx = Math.round(CLOCK_ABYSS_PIT_RECT.x + CLOCK_ABYSS_PIT_RECT.w / 2);
       if (Math.abs(s.playerX - tx) <= 90) {
@@ -2285,7 +2318,7 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
     if (
       s.roomId === 'dome_chamber' &&
       !completedMinigamesRef.current.includes('star_prism_align') &&
-      hitTestObservatoryRect(pt, DOME_ECLIPSE_EYEPIECE_RECT, 6)
+      hitTestObservatoryRect(pt, DOME_ECLIPSE_EYEPIECE_RECT, 2)
     ) {
       const tx = Math.round(DOME_ECLIPSE_EYEPIECE_RECT.x + DOME_ECLIPSE_EYEPIECE_RECT.w / 2);
       if (Math.abs(s.playerX - tx) <= 90) {
@@ -2300,32 +2333,26 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
       return;
     }
 
-    // 2. Check room hotspots
-    for (const h of room.hotspots) {
-      const hr = getObservatoryHotspotRect(
-        h.id,
-        h.kind,
-        { x: h.x - h.w / 2, y: h.y - h.h / 2, w: h.w, h: h.h },
-        s.actors
-      );
-      if (hitTestObservatoryRect(pt, hr, 8)) {
-        const cx = Math.round(hr.x + hr.w / 2);
-        if (Math.abs(s.playerX - cx) <= 84) {
-          startHotspotInteraction(h);
-        } else {
-          s.walkTargetX = Math.max(58, Math.min(582, cx));
-          s.pendingHotspotId = h.id;
-          s.pendingExitRoom = null;
-          s.pendingTrap = null;
-        }
-        return;
+    // 2. Check room hotspots (pick best match: smaller box / closest center, with -8 tiebreak for NPCs)
+    const bestHit = pickBestObservatoryHotspot(pt, room, s.actors, 3);
+    if (bestHit) {
+      const { hotspot: h, rect: hr } = bestHit;
+      const cx = Math.round(hr.x + hr.w / 2);
+      if (Math.abs(s.playerX - cx) <= 84) {
+        startHotspotInteraction(h);
+      } else {
+        s.walkTargetX = Math.max(58, Math.min(582, cx));
+        s.pendingHotspotId = h.id;
+        s.pendingExitRoom = null;
+        s.pendingTrap = null;
       }
+      return;
     }
 
     // 3. Check left/right doorway exits
     for (const ex of room.exits) {
       const dr = getObservatoryDoorRect(ex.side);
-      if (hitTestObservatoryRect(pt, dr, 8)) {
+      if (hitTestObservatoryRect(pt, dr, 3)) {
         const tx = ex.side === 'left' ? 66 : 574;
         if (Math.abs(s.playerX - tx) <= 68) {
           enterRoom(ex.targetRoom, { fromSide: ex.side });
@@ -3043,11 +3070,7 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
                   >
                     <div className="flex items-start gap-2">
                       <StorySpeakerPortrait
-                        speakerId={
-                          currentBeat.speakerId === 'player'
-                            ? resolvePlayerPortraitSpeakerId(character.species)
-                            : (currentBeat.portraitId ?? currentBeat.speakerId)
-                        }
+                        speakerId={resolveObservatoryBeatPortraitId(currentBeat, character.species)}
                         speakerName={resolvedSpeakerName}
                         dialogueText={fullBeatText}
                         typedLength={typedChars}
@@ -3092,11 +3115,7 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
               <div className="flex shrink-0 items-center justify-between gap-2 border-b border-sky-400/25 pb-1.5">
                 <div className="flex min-w-0 items-center gap-2">
                   <StorySpeakerPortrait
-                    speakerId={
-                      currentBeat.speakerId === 'player'
-                        ? resolvePlayerPortraitSpeakerId(character.species)
-                        : (currentBeat.portraitId ?? currentBeat.speakerId)
-                    }
+                    speakerId={resolveObservatoryBeatPortraitId(currentBeat, character.species)}
                     speakerName={resolvedSpeakerName}
                     dialogueText={fullBeatText}
                     typedLength={typedChars}
