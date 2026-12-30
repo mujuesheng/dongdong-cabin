@@ -2883,6 +2883,7 @@ export function PixelBuildingInterior({
 
           <button
             type="button"
+            data-bgm-mute-toggle="true"
             onClick={() => {
               if (buildingId === 'magic_shop_interior') {
                 const nextMuted = !bardBgmStatus.muted;
@@ -2892,7 +2893,14 @@ export function PixelBuildingInterior({
                 }
               } else {
                 worldBgmEngine.unlock();
-                worldBgmEngine.toggleMute();
+                if (!bgmStatus.muted && bgmStatus.paused) {
+                  worldBgmEngine.resume();
+                } else {
+                  const nextMuted = worldBgmEngine.toggleMute();
+                  if (!nextMuted && worldBgmEngine.isPaused()) {
+                    worldBgmEngine.resume();
+                  }
+                }
               }
             }}
             data-active={musicOn ? 'true' : undefined}

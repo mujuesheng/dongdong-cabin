@@ -1398,6 +1398,7 @@ export function CommandPaletteModal({
     <div
       ref={dialogRef}
       data-px-theme="cabin"
+      data-back-dismiss-modal="true"
       role="dialog"
       aria-modal="true"
       aria-label="快捷传送"

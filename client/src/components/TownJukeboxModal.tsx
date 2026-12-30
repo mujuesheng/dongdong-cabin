@@ -1358,6 +1358,7 @@ export function TownJukeboxModal({
           <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
+              data-bgm-mute-toggle="true"
               aria-label={
                 isMutedOrSilent
                   ? '取消静音'
@@ -1563,6 +1564,7 @@ export function TownJukeboxModal({
               <div className="flex items-center gap-2">
                 <button
                   type="button"
+                  data-bgm-mute-toggle="true"
                   onClick={handleToggleMute}
                   className="px-btn px-btn-icon shrink-0"
                   title={isMutedOrSilent ? '开启 BGM' : '静音 BGM'}

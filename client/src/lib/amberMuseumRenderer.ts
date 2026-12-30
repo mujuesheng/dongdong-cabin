@@ -964,32 +964,35 @@ function renderUvHiddenSecrets(
       ctx.fillText('共振峰: 68Hz / 120°', 266, 144);
       drawPixelFrame(ctx, 286, 152, 52, 56, 2, '#4ade80');
     } else if (state.roomId === 'amber_gallery') {
-      // Reveal counterfeit stamps & eerie glow on A-04 and A-07!
-      // A-04: Cold green fluorescence + 7-tooth warning
-      rect(ctx, 198, 112, 48, 92, 'rgba(74, 222, 128, 0.28)');
-      drawPixelFrame(ctx, 194, 104, 56, 158, 2, '#4ade80');
+      // Reveal counterfeit stamps & eerie glow on calibrated HD A-04 (252,208) and A-07 (386,208)
+      ctx.textAlign = 'center';
+      // A-04 (`hs_counterfeit_plaque`: x=252, y=208, w=66, h=86 -> 219..285, 165..251)
+      rect(ctx, 223, 169, 58, 78, 'rgba(74, 222, 128, 0.26)');
+      drawPixelFrame(ctx, 219, 165, 66, 86, 2, '#4ade80');
       ctx.fillStyle = '#86efac';
-      ctx.fillText('伪·7齿!', 201, 134);
-      ctx.fillText('冷绿光', 203, 198);
+      ctx.fillText('伪·7齿!', 252, 186);
+      ctx.fillText('冷绿光', 252, 236);
 
-      // A-07: Crimson blood-vein cracks + asymmetric wing mark
-      rect(ctx, 448, 112, 48, 92, 'rgba(244, 63, 94, 0.3)');
-      drawPixelFrame(ctx, 444, 104, 56, 158, 2, '#fb7185');
+      // A-07 (`amber_mimic_glass`: x=386, y=208, w=66, h=86 -> 353..419, 165..251)
+      rect(ctx, 357, 169, 58, 78, 'rgba(244, 63, 94, 0.28)');
+      drawPixelFrame(ctx, 353, 165, 66, 86, 2, '#fb7185');
       ctx.fillStyle = '#fda4af';
-      ctx.fillText('伪·血丝!', 450, 134);
-      ctx.fillText('勿贴面!', 452, 198);
+      ctx.fillText('伪·血丝!', 386, 186);
+      ctx.fillText('勿贴面!', 386, 236);
 
-      // Safe marks on A-02 and A-06
+      // Safe marks on flanking HD vitrines A-02 (126) and A-06 (512)
       ctx.fillStyle = '#fde047';
-      ctx.fillText('真·暖金', 94, 134);
-      ctx.fillText('真·暖金', 314, 134);
+      ctx.fillText('真·暖金', 126, 186);
+      ctx.fillText('真·暖金', 512, 186);
     } else if (state.roomId === 'echo_archive') {
-      // Calibration chalk note above Sonar Console + danger warning over drainage grate
+      // Calibration chalk note above calibrated HD Sonar Console (`hs_sonar_console`: x=122, y=214, w=68, h=62)
+      ctx.textAlign = 'center';
       ctx.fillStyle = '#67e8f9';
-      ctx.fillText('校准目标: 68Hz · 120°', 194, 166);
-      drawPixelFrame(ctx, 456, 242, 76, 30, 2, '#f43f5e');
+      ctx.fillText('校准目标: 68Hz · 120°', 122, 176);
+      // Danger warning over calibrated HD drainage grate (`amber_echo_lure`: x=492, y=232, w=66, h=48)
+      drawPixelFrame(ctx, 459, 208, 66, 48, 2, '#f43f5e');
       ctx.fillStyle = '#fda4af';
-      ctx.fillText('守则05·勿俯听', 456, 236);
+      ctx.fillText('守则05·勿俯听', 492, 202);
     } else if (state.roomId === 'vault_zero') {
       // Ancient golden guardian runes etched into the monolith
       drawPixelFrame(ctx, 276, 114, 88, 112, 2, '#fde047');
@@ -1083,13 +1086,14 @@ function renderDarknessAndFlashlight(
         }
 
         // Subtle cutout around focal room prop so stage stays legible
-        const focalX = state.roomId === 'vault_zero' ? 320 : state.roomId === 'echo_archive' ? 248 : 312;
+        const focalX = state.roomId === 'vault_zero' ? 320 : state.roomId === 'echo_archive' ? 122 : 312;
+        const focalY = state.roomId === 'echo_archive' ? 214 : 190;
         if (Number.isFinite(focalX)) {
-          const focalGrad = mCtx.createRadialGradient(focalX, 190, 14, focalX, 190, 110);
+          const focalGrad = mCtx.createRadialGradient(focalX, focalY, 14, focalX, focalY, 110);
           focalGrad.addColorStop(0, 'rgba(0, 0, 0, 0.62)');
           focalGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
           mCtx.fillStyle = focalGrad;
-          mCtx.fillRect(focalX - 112, 78, 224, 224);
+          mCtx.fillRect(focalX - 112, focalY - 112, 224, 224);
         }
       } finally {
         mCtx.restore();
@@ -1423,11 +1427,11 @@ function drawAmberHdLiveProps(
   }
 
   if (state.roomId === 'amber_gallery') {
-    // Live '已封存' seal badge markers on counterfeit vitrines (A-04 & A-07)
+    // Live '已封存' seal badge markers on calibrated HD counterfeit vitrines (A-04: x=252 & A-07: x=386, y=208)
     if (state.auditSolved) {
-      for (const vxCenter of [222, 472]) {
+      for (const vxCenter of [252, 386]) {
         const bx = vxCenter - 23;
-        const by = 148;
+        const by = 202;
         rect(ctx, bx, by, 46, 12, 'rgba(2, 132, 199, 0.92)');
         drawPixelFrame(ctx, bx, by, 46, 12, 1, '#bae6fd');
         ctx.save();
@@ -1442,51 +1446,52 @@ function drawAmberHdLiveProps(
         drawSteppedGlow(ctx, vxCenter, by + 6, 28, 16, '56, 189, 248', 0.22, 2);
       }
     } else {
-      // Subtle crimson mimic A-07 heartbeat pulse (x=472, y=156)
+      // Subtle crimson mimic A-07 heartbeat pulse aligned to calibrated `amber_mimic_glass` (x=386, y=208)
       const beat = reducedMotion
         ? 0.22
         : 0.12 + 0.18 * Math.pow(Math.max(0, Math.sin(state.time * 3.4)), 4);
-      drawSteppedGlow(ctx, 472, 156, 34, 42, '239, 68, 68', beat, 3);
-      rect(ctx, 478, 128, 2, 18, 'rgba(252, 165, 165, 0.72)');
-      rect(ctx, 474, 146, 6, 2, 'rgba(252, 165, 165, 0.72)');
+      drawSteppedGlow(ctx, 386, 208, 34, 42, '239, 68, 68', beat, 3);
+      rect(ctx, 392, 180, 2, 18, 'rgba(252, 165, 165, 0.72)');
+      rect(ctx, 388, 198, 6, 2, 'rgba(252, 165, 165, 0.72)');
+      rect(ctx, 386, 200, 2, 14, 'rgba(252, 165, 165, 0.72)');
     }
-    // Subtle violet UV lamp shimmer on audit desk
-    drawSteppedGlow(ctx, 356, 212, 22, 14, '168, 85, 247', 0.22, 2);
+    // Subtle violet UV lamp shimmer aligned to calibrated `hs_forgery_audit` (x=320, y=222)
+    drawSteppedGlow(ctx, 320, 222, 24, 18, '168, 85, 247', 0.22, 2);
     return;
   }
 
   if (state.roomId === 'echo_archive') {
-    // Subtle live dual-sine emerald/cyan oscilloscope wave shimmer (x=206..290, y=205)
+    // Live dual-sine oscilloscope wave aligned to calibrated HD `hs_sonar_console` (x=122, y=214, w=68, h=62)
     const phase = reducedMotion ? 0 : state.time * 3.4;
-    rect(ctx, 204, 186, 88, 38, 'rgba(4, 18, 28, 0.68)');
-    drawPixelFrame(ctx, 204, 186, 88, 38, 1, state.sonarSolved ? '#34d399' : '#0ea5e9');
-    for (let i = 0; i < 82; i += 2) {
-      const wyTarget = Math.round(205 + Math.sin(i * 0.19 + phase) * 10);
-      rect(ctx, 207 + i, wyTarget, 2, 2, '#fbbf24');
+    rect(ctx, 92, 190, 60, 32, 'rgba(4, 18, 28, 0.72)');
+    drawPixelFrame(ctx, 92, 190, 60, 32, 1, state.sonarSolved ? '#34d399' : '#0ea5e9');
+    for (let i = 0; i < 54; i += 2) {
+      const wyTarget = Math.round(206 + Math.sin(i * 0.22 + phase) * 8);
+      rect(ctx, 95 + i, wyTarget, 2, 2, '#fbbf24');
       const wyProbe = state.sonarSolved
         ? wyTarget
-        : Math.round(205 + Math.sin(i * 0.11 + phase * 0.7 + 1.4) * 10);
-      rect(ctx, 207 + i, wyProbe, 2, 2, state.sonarSolved ? '#34d399' : '#38bdf8');
+        : Math.round(206 + Math.sin(i * 0.13 + phase * 0.7 + 1.4) * 8);
+      rect(ctx, 95 + i, wyProbe, 2, 2, state.sonarSolved ? '#34d399' : '#38bdf8');
     }
     drawSteppedGlow(
       ctx,
-      248,
-      205,
-      54,
-      28,
+      122,
+      206,
+      38,
+      22,
       state.sonarSolved ? '52, 211, 153' : '56, 189, 248',
       0.22,
       3
     );
 
-    // Subtle expanding acoustic ripple over drainage grate trap (x=494, y=257)
+    // Subtle expanding acoustic ripple over calibrated HD drainage grate trap (`amber_echo_lure`: x=492, y=232)
     const ripple = reducedMotion ? 0.5 : (state.time * 0.7) % 1;
     const rAlpha = (1 - ripple) * 0.36;
     drawPixelFrame(
       ctx,
-      494 - Math.round(14 + ripple * 22),
-      257 - Math.round(6 + ripple * 9),
-      Math.round(28 + ripple * 44),
+      492 - Math.round(14 + ripple * 20),
+      232 - Math.round(6 + ripple * 9),
+      Math.round(28 + ripple * 40),
       Math.round(12 + ripple * 18),
       1,
       `rgba(168, 85, 247, ${rAlpha.toFixed(2)})`

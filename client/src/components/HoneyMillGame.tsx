@@ -348,7 +348,7 @@ const HoneyRecipeBrewModal: React.FC<HoneyRecipeBrewModalProps> = ({
       aria-modal="true"
       aria-label="百年蜜酵配比还原台"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget && e.button === 0) onClose();
       }}
     >
       <div
@@ -630,7 +630,7 @@ const HoneyCourtObjectionModal: React.FC<HoneyCourtObjectionModalProps> = ({
       aria-modal="true"
       aria-label="风车法庭·异议指证"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget && e.button === 0) onClose();
       }}
     >
       <div
@@ -838,6 +838,13 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
     const nextMuted = !mutedRef.current;
     mutedRef.current = nextMuted;
     setMuted(nextMuted);
+    setInstanceAmbientMuted(nextMuted);
+    const externalSilenced = worldBgmEngine.hasExternalMuteOtherThan('honey_mill');
+    bgmPlayerRef.current?.setMuted(Boolean(nextMuted || externalSilenced), 0.12);
+    if (!nextMuted) {
+      unlockInstanceAmbient();
+      bgmPlayerRef.current?.unlock();
+    }
     if (worldBgmEngine.getStatus().muted !== nextMuted) {
       worldBgmEngine.setMuted(nextMuted);
     }
@@ -898,14 +905,15 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
   activeBeatsRef.current = activeBeats;
   const beatIndexRef = useRef(beatIndex);
   beatIndexRef.current = beatIndex;
-  const modalOpenRef = useRef(false);
-  modalOpenRef.current =
+  const modalOpen =
     showNotebook ||
     showBacklog ||
     exitConfirmOpen ||
     mobileMenuOpen ||
     activeMinigame !== null ||
     activeDetour !== null;
+  const modalOpenRef = useRef(false);
+  modalOpenRef.current = modalOpen;
 
   const currentRoom = HONEY_MILL_ROOMS[roomId];
   const currentBeat = stageMode === 'cutscene' ? (activeBeats[beatIndex] ?? null) : null;
@@ -1097,6 +1105,13 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
     onExit();
   }, [clearTimers, onExit]);
 
+  const handleRequestExitConfirm = useCallback(() => {
+    if (finaleTimerRef.current !== null || liveRef.current.finaleAnimating) return;
+    clearAllWalkInputs();
+    setMobileMenuOpen(false);
+    setExitConfirmOpen(true);
+  }, [clearAllWalkInputs]);
+
   // ---- Beat Choreography & Speech Bubble Anchor ----
   const applyBeatChoreography = useCallback(
     (beat: HoneyMillStoryBeat | null) => {
@@ -1167,6 +1182,7 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
       origin: CutsceneOrigin,
       hotspot: HoneyMillHotspotDef | null = null
     ) => {
+      clearAllWalkInputs();
       setActiveHotspot(hotspot);
       setCutsceneOrigin(origin);
       setActiveBeats(beats);
@@ -1175,7 +1191,7 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
       setStageMode('cutscene');
       applyBeatChoreography(beats[0] ?? null);
     },
-    [applyBeatChoreography]
+    [applyBeatChoreography, clearAllWalkInputs]
   );
 
   // ---- Room Transition ----
@@ -1427,6 +1443,7 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
   // ---- Trigger Hotspot ----
   const startHotspotCutscene = useCallback(
     (hs: HoneyMillHotspotDef) => {
+      if (finaleTimerRef.current !== null || liveRef.current.finaleAnimating) return;
       if (stageModeRef.current !== 'explore' || modalOpenRef.current) return;
       const s = liveRef.current;
       const fitted = getHoneyHotspotRect(hs, s.actors.filter((a) => a.visible));
@@ -1673,8 +1690,15 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
     const root = rootRef.current;
     if (!root) return false;
     for (let i = 0; i < dialogs.length; i++) {
-      const el = dialogs[i];
-      if (el === root || root.contains(el) || el.contains(root)) continue;
+      const dlg = dialogs[i];
+      if (dlg === root || root.contains(dlg) || dlg.contains(root)) continue;
+      if (
+        dlg.getAttribute('aria-modal') === 'false' ||
+        dlg.hasAttribute('data-no-scrim') ||
+        dlg.hasAttribute('data-cameo-dialog')
+      ) {
+        continue;
+      }
       return true;
     }
     return false;
@@ -1758,15 +1782,17 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
     };
   }, [phase, stageMode, currentBeat, beatIndex, fullBeatText, isTypewriterDone, hasCachedExternalDialog]);
 
-  // Pause walk keys whenever any internal overlay opens
+  // Clear walk keys & touch inputs whenever leaving explore or opening any internal overlay
   useEffect(() => {
-    if (modalOpenRef.current) {
+    if (stageMode !== 'explore' || modalOpen || exitConfirmOpen) {
       clearAllWalkInputs();
+    }
+    if (modalOpen) {
       headerRef.current?.querySelectorAll('details[open]').forEach((d) => {
         d.removeAttribute('open');
       });
     }
-  }, [clearAllWalkInputs, showNotebook, showBacklog, exitConfirmOpen, mobileMenuOpen, activeMinigame, activeDetour]);
+  }, [clearAllWalkInputs, stageMode, modalOpen, exitConfirmOpen]);
 
   useEffect(() => {
     return subscribeVisibleDialogs(() => {
@@ -1889,6 +1915,7 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
 
       if (exitConfirmOpen) {
         if (!e.repeat && e.key === 'Enter') {
+          if (target?.closest('button, a[href], summary, [role="button"]')) return;
           e.preventDefault();
           handleConfirmReturnToLobby();
         }
@@ -2432,7 +2459,7 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
         aria-modal="true"
         aria-label="风车蜜坊谷探案手账"
         onMouseDown={(e) => {
-          if (e.target === e.currentTarget) setShowNotebook(false);
+          if (e.target === e.currentTarget && e.button === 0) setShowNotebook(false);
         }}
       >
         <div
@@ -2898,7 +2925,7 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
         className="px-stage-header z-40 flex shrink-0 flex-nowrap items-center justify-between gap-1.5 px-2.5 py-1.5 text-[11px] sm:px-3 [@media(max-height:480px)]:py-1 max-md:hidden [@media(max-height:540px)]:hidden"
       >
         <div className="flex min-w-0 items-center gap-1.5">
-          <button type="button" onClick={handleExitHoneyMill} className="px-btn shrink-0">
+          <button type="button" onClick={handleRequestExitConfirm} className="px-btn shrink-0">
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>返回</span>
           </button>
@@ -3450,7 +3477,7 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
           <div className="fixed top-[max(0.375rem,var(--safe-top))] left-[max(0.375rem,var(--safe-left))] z-30 flex max-w-[calc(100%-148px)] items-center gap-1">
             <button
               type="button"
-              onClick={handleExitHoneyMill}
+              onClick={handleRequestExitConfirm}
               className="px-float-pill inline-flex shrink-0 items-center gap-0.5 px-2 py-1 text-[11px] font-black"
             >
               <ArrowLeft className="h-3 w-3" />
@@ -3752,7 +3779,7 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
           aria-modal="true"
           aria-label="确认返回大厅"
           onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setExitConfirmOpen(false);
+            if (e.target === e.currentTarget && e.button === 0) setExitConfirmOpen(false);
           }}
         >
           <div
@@ -3761,7 +3788,7 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-modal-head flex-nowrap">
-              <span className="truncate text-sm font-black">返回风车谷大厅？</span>
+              <span className="truncate text-sm font-black">暂停风车谷探案？</span>
               <button
                 type="button"
                 onClick={() => setExitConfirmOpen(false)}
@@ -3786,9 +3813,19 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
                 <button
                   type="button"
                   onClick={handleConfirmReturnToLobby}
-                  className="px-btn px-btn-accent !min-h-[34px] font-black"
+                  className="px-btn !min-h-[34px]"
                 >
                   返回大厅 [Enter]
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setExitConfirmOpen(false);
+                    handleExitHoneyMill();
+                  }}
+                  className="px-btn px-btn-accent !min-h-[34px] font-black"
+                >
+                  返回小镇
                 </button>
               </div>
             </div>

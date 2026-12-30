@@ -1041,6 +1041,13 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
     for (let i = 0; i < dialogs.length; i++) {
       const dlg = dialogs[i];
       if (dlg === root || root.contains(dlg) || dlg.contains(root)) continue;
+      if (
+        dlg.getAttribute('aria-modal') === 'false' ||
+        dlg.hasAttribute('data-no-scrim') ||
+        dlg.hasAttribute('data-cameo-dialog')
+      ) {
+        continue;
+      }
       return true;
     }
     return false;
@@ -1069,10 +1076,10 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
   }, [clearAllWalkInputs, hasCachedExternalDialog]);
 
   useEffect(() => {
-    if (exitConfirmOpen) {
+    if (stageMode !== 'explore' || modalOpen || exitConfirmOpen) {
       clearAllWalkInputs();
     }
-  }, [clearAllWalkInputs, exitConfirmOpen]);
+  }, [clearAllWalkInputs, exitConfirmOpen, modalOpen, stageMode]);
 
   // ---- Audio, Save-Slot Change & Renderer Cache Lifecycle ----
   const resetTransientOnSlotChange = useCallback(() => {
@@ -1343,6 +1350,7 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
       origin: CutsceneOrigin,
       hotspot: ObservatoryHotspotDef | null = null
     ) => {
+      clearAllWalkInputs();
       if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
         document.activeElement.blur();
       }
@@ -1354,7 +1362,7 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
       setStageMode('cutscene');
       applyBeatChoreography(beats[0] ?? null);
     },
-    [applyBeatChoreography]
+    [applyBeatChoreography, clearAllWalkInputs]
   );
 
   useEffect(() => {
@@ -2832,7 +2840,10 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
         <div className="flex min-w-0 items-center gap-1.5">
           <button
             type="button"
-            onClick={() => setExitConfirmOpen(true)}
+            onClick={() => {
+              if (finaleTimerRef.current !== null || liveRef.current.dawnAnimating) return;
+              setExitConfirmOpen(true);
+            }}
             className="px-btn shrink-0 !min-h-[28px]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
@@ -2950,7 +2961,10 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
           <div className="pointer-events-auto flex items-center gap-1">
             <button
               type="button"
-              onClick={() => setExitConfirmOpen(true)}
+              onClick={() => {
+                if (finaleTimerRef.current !== null || liveRef.current.dawnAnimating) return;
+                setExitConfirmOpen(true);
+              }}
               className="px-btn !min-h-[28px] !px-2 !py-0.5 !text-[10px]"
             >
               <ArrowLeft className="h-3 w-3" />

@@ -732,6 +732,9 @@ export function GameSettingsModal({
       if (bgmStatus.muted) {
         worldBgmEngine.setMuted(false);
       }
+      if (worldBgmEngine.isPaused()) {
+        worldBgmEngine.resume();
+      }
     },
     [bgmStatus.muted],
   );
@@ -744,6 +747,9 @@ export function GameSettingsModal({
       setBgmVolume(0.52);
     }
     worldBgmEngine.setMuted(nextMuted);
+    if (!nextMuted && worldBgmEngine.isPaused()) {
+      worldBgmEngine.resume();
+    }
     playTactileSwitch(!nextMuted);
   }, [bgmStatus.muted, playTactileSwitch]);
 
@@ -806,6 +812,9 @@ export function GameSettingsModal({
         if (ambienceVolume <= 0.01) {
           worldBgmEngine.setAmbienceVolume(0.45);
           setAmbienceVolume(0.45);
+        }
+        if (worldBgmEngine.isPaused()) {
+          worldBgmEngine.resume();
         }
       }
       worldBgmEngine.setAmbience(id);
@@ -877,6 +886,13 @@ export function GameSettingsModal({
   if (!open) return null;
 
   const bgmPercent = Math.round(bgmVolume * 100);
+  const bgmStatusLabel = bgmStatus.muted
+    ? 'BGM 已静音'
+    : bgmStatus.paused
+      ? 'BGM 已暂停'
+      : bgmStatus.externalMuted
+        ? '外音接管中'
+        : `正在播放：${bgmStatus.title}`;
   const sfxPercent = Math.round(sfxVolume * 100);
   const ambiencePercent = Math.round(ambienceVolume * 100);
   const enabledComfortCount = [
@@ -1030,7 +1046,9 @@ export function GameSettingsModal({
                           className={`inline-flex items-center gap-1 border px-2 py-0.5 font-medium ${
                             bgmStatus.muted
                               ? 'border-[#e5b8b3] bg-[#fdf1ef] text-[#9b2c2c]'
-                              : 'border-[#b7d8c9] bg-[#e6f2ec] text-[#175440]'
+                              : bgmStatus.paused || bgmStatus.externalMuted
+                                ? 'border-[#e2c99e] bg-[#fbf5e6] text-[#7c4d12]'
+                                : 'border-[#b7d8c9] bg-[#e6f2ec] text-[#175440]'
                           }`}
                         >
                           <PixelUiIcon
@@ -1038,16 +1056,10 @@ export function GameSettingsModal({
                             size={11}
                           />
                           <span
-                            title={
-                              bgmStatus.muted
-                                ? 'BGM 已静音'
-                                : `正在播放：${bgmStatus.title}`
-                            }
+                            title={bgmStatusLabel}
                             className="max-w-[min(100%,260px)] truncate sm:max-w-[420px]"
                           >
-                            {bgmStatus.muted
-                              ? 'BGM 已静音'
-                              : `正在播放：${bgmStatus.title}`}
+                            {bgmStatusLabel}
                           </span>
                         </span>
                         <span className="border border-[#dfd6c5] bg-[#f8f3e8] px-2 py-0.5 font-mono font-medium text-[#5c5346]">
@@ -1077,6 +1089,7 @@ export function GameSettingsModal({
                             </span>
                             <button
                               type="button"
+                              data-bgm-mute-toggle="true"
                               onClick={handleToggleBgmMute}
                               aria-pressed={bgmStatus.muted}
                               className={`inline-flex cursor-pointer items-center gap-1 border px-2.5 py-1 text-xs font-medium transition-colors ${

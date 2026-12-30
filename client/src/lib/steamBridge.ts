@@ -200,7 +200,7 @@ export function getSteamBridgeStatus(): SteamBridgeStatus {
             ? 'Steam 旅人'
             : '离线旅人';
         const appId =
-          typeof raw.appId === 'number' && Number.isFinite(raw.appId) && raw.appId > 0
+          typeof raw.appId === 'number' && Number.isFinite(raw.appId) && raw.appId >= 0
             ? Math.floor(raw.appId)
             : DEFAULT_DEV_APP_ID;
         const fs =
@@ -762,6 +762,14 @@ function ensureSharedPrepareQuitListener(api: FurryTownDesktopAPI): boolean {
 const initialDesktopApi = getDesktopApi();
 if (initialDesktopApi && typeof initialDesktopApi.onPrepareQuit === 'function') {
   ensureSharedPrepareQuitListener(initialDesktopApi);
+}
+
+if (import.meta.hot) {
+  import.meta.hot.dispose(() => {
+    sharedPrepareQuitUnsub?.();
+    sharedPrepareQuitUnsub = null;
+    prepareQuitCallbacks.clear();
+  });
 }
 
 export function onDesktopPrepareQuit(

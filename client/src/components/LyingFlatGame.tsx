@@ -7401,6 +7401,7 @@ export function LyingFlatGame({
         >
           <button
             type="button"
+            data-bgm-mute-toggle="true"
             onClick={() => {
               lyingFlatBgm.unlock();
               lyingFlatBgm.toggleMute();

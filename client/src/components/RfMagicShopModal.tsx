@@ -232,8 +232,39 @@ let activeBardMuted = false;
 let bardWorldBgmUnsub: (() => void) | null = null;
 let bardAutoplayRetryCleanup: (() => void) | null = null;
 let bardVisibilityCleanup: (() => void) | null = null;
+let bardAppBackgroundCleanup: (() => void) | null = null;
 let bardPausedByVisibility = false;
+let bardAppBackgrounded = false;
+let bardPausedByAppBackground = false;
 let lastObservedWorldMuted = false;
+
+function isNotAllowedPlayError(err: unknown): boolean {
+  return (err as { name?: unknown } | null)?.name === 'NotAllowedError';
+}
+
+function resolveAppBackgroundedEvent(event: Event): boolean | null {
+  const detail = (event as CustomEvent<unknown>).detail;
+  if (typeof detail === 'boolean') return detail;
+  if (detail && typeof detail === 'object') {
+    const d = detail as {
+      suspended?: unknown;
+      backgrounded?: unknown;
+      background?: unknown;
+      paused?: unknown;
+      hidden?: unknown;
+      isActive?: unknown;
+      active?: unknown;
+    };
+    if (typeof d.suspended === 'boolean') return d.suspended;
+    if (typeof d.backgrounded === 'boolean') return d.backgrounded;
+    if (typeof d.background === 'boolean') return d.background;
+    if (typeof d.paused === 'boolean') return d.paused;
+    if (typeof d.hidden === 'boolean') return d.hidden;
+    if (typeof d.isActive === 'boolean') return !d.isActive;
+    if (typeof d.active === 'boolean') return !d.active;
+  }
+  return null;
+}
 
 function clearBardAutoplayRetry(): void {
   if (bardAutoplayRetryCleanup) {
@@ -248,6 +279,90 @@ function clearBardVisibilityListener(): void {
     bardVisibilityCleanup = null;
   }
   bardPausedByVisibility = false;
+}
+
+function clearBardAppBackgroundListener(): void {
+  if (bardAppBackgroundCleanup) {
+    bardAppBackgroundCleanup();
+    bardAppBackgroundCleanup = null;
+  }
+  bardAppBackgrounded = false;
+  bardPausedByAppBackground = false;
+}
+
+function attachBardAutoplayRetry(
+  audio: HTMLAudioElement,
+  fallbackNotes?: readonly number[]
+): void {
+  if (typeof window === 'undefined' || activeBardAudio !== audio) return;
+  clearBardAutoplayRetry();
+  const cleanup = () => {
+    window.removeEventListener('pointerdown', retryOnGesture, { capture: true });
+    window.removeEventListener('keydown', retryOnGesture, { capture: true });
+    window.removeEventListener('touchstart', retryOnGesture, { capture: true });
+    bardAutoplayRetryCleanup = null;
+  };
+  const retryOnGesture = (event?: Event) => {
+    if (
+      typeof Element !== 'undefined' &&
+      event?.target instanceof Element &&
+      event.target.closest('[data-bgm-mute-toggle]')
+    ) {
+      return;
+    }
+    cleanup();
+    if (activeBardAudio !== audio) return;
+    if (bardAppBackgrounded) {
+      if (
+        !activeBardMuted &&
+        !worldBgmEngine.hasExternalMuteOtherThan('rf_bard') &&
+        audio.volume > 0.001
+      ) {
+        bardPausedByAppBackground = true;
+      }
+      return;
+    }
+    if (typeof document !== 'undefined' && document.hidden) {
+      if (
+        !activeBardMuted &&
+        !worldBgmEngine.hasExternalMuteOtherThan('rf_bard') &&
+        audio.volume > 0.001
+      ) {
+        bardPausedByVisibility = true;
+      }
+      return;
+    }
+    if (
+      !activeBardMuted &&
+      !worldBgmEngine.hasExternalMuteOtherThan('rf_bard') &&
+      audio.volume > 0.001
+    ) {
+      safePlayBardAudio(audio, (retryErr) => {
+        if (activeBardAudio !== audio) return;
+        if (bardAppBackgrounded) {
+          bardPausedByAppBackground = true;
+          return;
+        }
+        if (typeof document !== 'undefined' && document.hidden) {
+          bardPausedByVisibility = true;
+          return;
+        }
+        if (isNotAllowedPlayError(retryErr)) {
+          attachBardAutoplayRetry(audio, fallbackNotes);
+          return;
+        }
+        if (fallbackNotes && (retryErr as { name?: unknown } | null)?.name !== 'AbortError') {
+          playBardHealingMelody(fallbackNotes);
+          broadcastBardStatus();
+        }
+      });
+      broadcastBardStatus();
+    }
+  };
+  bardAutoplayRetryCleanup = cleanup;
+  window.addEventListener('pointerdown', retryOnGesture, { capture: true, passive: true });
+  window.addEventListener('keydown', retryOnGesture, { capture: true, passive: true });
+  window.addEventListener('touchstart', retryOnGesture, { capture: true, passive: true });
 }
 
 function computeBardAudioVolume(worldBgmVolume: number, ducked = false): number {
@@ -283,6 +398,7 @@ export function getMagicShopBardStatus(): { songIdx: number; title: string; play
       activeBardAudio &&
         !activeBardAudio.paused &&
         !activeBardMuted &&
+        !bardAppBackgrounded &&
         !worldBgmEngine.hasExternalMuteOtherThan('rf_bard')
     ),
     muted: activeBardMuted,
@@ -298,6 +414,7 @@ function broadcastBardStatus(): void {
 export function stopMagicShopBardBgm(): void {
   clearBardAutoplayRetry();
   clearBardVisibilityListener();
+  clearBardAppBackgroundListener();
   if (bardWorldBgmUnsub) {
     bardWorldBgmUnsub();
     bardWorldBgmUnsub = null;
@@ -319,7 +436,7 @@ export function stopMagicShopBardBgm(): void {
   broadcastBardStatus();
 }
 
-function safePlayBardAudio(audio: HTMLAudioElement, onRejected?: () => void): void {
+function safePlayBardAudio(audio: HTMLAudioElement, onRejected?: (err?: unknown) => void): void {
   const playPromise = audio.play();
   if (playPromise && typeof playPromise.then === 'function') {
     playPromise
@@ -346,6 +463,16 @@ function safePlayBardAudio(audio: HTMLAudioElement, onRejected?: () => void): vo
           broadcastBardStatus();
           return;
         }
+        if (bardAppBackgrounded) {
+          try {
+            audio.pause();
+          } catch {
+            // ignore
+          }
+          bardPausedByAppBackground = true;
+          broadcastBardStatus();
+          return;
+        }
         if (typeof document !== 'undefined' && document.hidden) {
           try {
             audio.pause();
@@ -356,10 +483,11 @@ function safePlayBardAudio(audio: HTMLAudioElement, onRejected?: () => void): vo
           broadcastBardStatus();
           return;
         }
+        clearBardAutoplayRetry();
         broadcastBardStatus();
       })
-      .catch(() => {
-        if (onRejected) onRejected();
+      .catch((err: unknown) => {
+        if (onRejected) onRejected(err);
       });
   }
 }
@@ -367,28 +495,40 @@ function safePlayBardAudio(audio: HTMLAudioElement, onRejected?: () => void): vo
 export function setMagicShopBardMuted(muted: boolean): void {
   activeBardMuted = muted;
   if (activeBardAudio) {
+    const audio = activeBardAudio;
     const bgmStat = worldBgmEngine.getStatus();
     const vol = computeBardAudioVolume(bgmStat.volume, Boolean(bgmStat.ducked));
     const duckedByOther = worldBgmEngine.hasExternalMuteOtherThan('rf_bard');
     const shouldSilence = muted || duckedByOther || vol <= 0.001;
     const isHidden = typeof document !== 'undefined' && document.hidden;
-    activeBardAudio.volume = vol;
-    activeBardAudio.muted = shouldSilence;
+    audio.volume = vol;
+    audio.muted = shouldSilence || bardAppBackgrounded;
     if (shouldSilence) {
+      clearBardAutoplayRetry();
       bardPausedByVisibility = false;
-      if (!activeBardAudio.paused) {
-        activeBardAudio.pause();
+      bardPausedByAppBackground = false;
+      if (!audio.paused) {
+        audio.pause();
       }
-    } else if (activeBardAudio.paused) {
-      if (isHidden) {
+    } else if (audio.paused) {
+      if (bardAppBackgrounded) {
+        bardPausedByAppBackground = true;
+      } else if (isHidden) {
         bardPausedByVisibility = true;
       } else {
         bardPausedByVisibility = false;
-        safePlayBardAudio(activeBardAudio);
+        bardPausedByAppBackground = false;
+        safePlayBardAudio(audio, (err) => {
+          if (isNotAllowedPlayError(err)) {
+            attachBardAutoplayRetry(audio);
+          }
+        });
       }
     }
   } else if (muted) {
+    clearBardAutoplayRetry();
     bardPausedByVisibility = false;
+    bardPausedByAppBackground = false;
   }
   broadcastBardStatus();
 }
@@ -427,6 +567,7 @@ export function startMagicShopBardBgm(songIdx?: number): void {
   // Stop previous track cleanly without restoring worldBgm yet
   clearBardAutoplayRetry();
   clearBardVisibilityListener();
+  clearBardAppBackgroundListener();
   if (bardWorldBgmUnsub) {
     bardWorldBgmUnsub();
     bardWorldBgmUnsub = null;
@@ -472,7 +613,7 @@ export function startMagicShopBardBgm(songIdx?: number): void {
           }
           return;
         }
-        if (!bardPausedByVisibility) return;
+        if (!bardPausedByVisibility || bardAppBackgrounded) return;
         bardPausedByVisibility = false;
         const curStat = worldBgmEngine.getStatus();
         const curVol = computeBardAudioVolume(curStat.volume, Boolean(curStat.ducked));
@@ -483,13 +624,68 @@ export function startMagicShopBardBgm(songIdx?: number): void {
           audio.paused
         ) {
           audio.volume = curVol;
-          safePlayBardAudio(audio);
+          audio.muted = false;
+          safePlayBardAudio(audio, (err) => {
+            if (isNotAllowedPlayError(err)) {
+              attachBardAutoplayRetry(audio, song.notes);
+            }
+          });
           broadcastBardStatus();
         }
       };
       document.addEventListener('visibilitychange', onVisibilityChange);
       bardVisibilityCleanup = () => {
         document.removeEventListener('visibilitychange', onVisibilityChange);
+      };
+    }
+
+    if (typeof window !== 'undefined') {
+      const onAppBackground = (event: Event) => {
+        if (activeBardAudio !== audio) return;
+        const backgrounded = resolveAppBackgroundedEvent(event);
+        if (backgrounded === null) return;
+        if (backgrounded) {
+          bardAppBackgrounded = true;
+          clearBardAutoplayRetry();
+          if (!audio.paused || bardPausedByVisibility) {
+            bardPausedByAppBackground = true;
+            try {
+              if (!audio.paused) audio.pause();
+            } catch {
+              // ignore
+            }
+            broadcastBardStatus();
+          }
+          return;
+        }
+        bardAppBackgrounded = false;
+        if (!bardPausedByAppBackground) return;
+        bardPausedByAppBackground = false;
+        if (typeof document !== 'undefined' && document.hidden) {
+          bardPausedByVisibility = true;
+          return;
+        }
+        const curStat = worldBgmEngine.getStatus();
+        const curVol = computeBardAudioVolume(curStat.volume, Boolean(curStat.ducked));
+        if (
+          !activeBardMuted &&
+          !worldBgmEngine.hasExternalMuteOtherThan('rf_bard') &&
+          curVol > 0.001 &&
+          audio.paused
+        ) {
+          audio.volume = curVol;
+          audio.muted = false;
+          safePlayBardAudio(audio, (err) => {
+            if (isNotAllowedPlayError(err)) {
+              attachBardAutoplayRetry(audio, song.notes);
+            }
+          });
+          broadcastBardStatus();
+        }
+      };
+      window.addEventListener('furrytown:app-background', onAppBackground);
+      bardAppBackgroundCleanup = () => {
+        window.removeEventListener('furrytown:app-background', onAppBackground);
       };
     }
 
@@ -504,34 +700,52 @@ export function startMagicShopBardBgm(songIdx?: number): void {
         lastObservedWorldMuted = nextStat.muted;
         activeBardMuted = nextStat.muted;
         const shouldSilence = activeBardMuted || duckedByOther || nextVol <= 0.001;
-        audio.muted = shouldSilence;
+        audio.muted = shouldSilence || bardAppBackgrounded;
         if (shouldSilence) {
+          clearBardAutoplayRetry();
           bardPausedByVisibility = false;
+          bardPausedByAppBackground = false;
           if (!audio.paused) audio.pause();
         } else if (subscriptionReady && audio.paused) {
-          if (isHidden) {
+          if (bardAppBackgrounded) {
+            bardPausedByAppBackground = true;
+          } else if (isHidden) {
             bardPausedByVisibility = true;
           } else {
             bardPausedByVisibility = false;
-            safePlayBardAudio(audio);
+            bardPausedByAppBackground = false;
+            safePlayBardAudio(audio, (err) => {
+              if (isNotAllowedPlayError(err)) {
+                attachBardAutoplayRetry(audio, song.notes);
+              }
+            });
           }
         }
         broadcastBardStatus();
       } else {
         const shouldSilence = activeBardMuted || duckedByOther || nextVol <= 0.001;
-        audio.muted = shouldSilence;
+        audio.muted = shouldSilence || bardAppBackgrounded;
         if (shouldSilence) {
+          clearBardAutoplayRetry();
           bardPausedByVisibility = false;
+          bardPausedByAppBackground = false;
           if (!audio.paused) {
             audio.pause();
             broadcastBardStatus();
           }
         } else if (subscriptionReady && nextVol > 0.001 && audio.paused) {
-          if (isHidden) {
+          if (bardAppBackgrounded) {
+            bardPausedByAppBackground = true;
+          } else if (isHidden) {
             bardPausedByVisibility = true;
           } else {
             bardPausedByVisibility = false;
-            safePlayBardAudio(audio);
+            bardPausedByAppBackground = false;
+            safePlayBardAudio(audio, (err) => {
+              if (isNotAllowedPlayError(err)) {
+                attachBardAutoplayRetry(audio, song.notes);
+              }
+            });
             broadcastBardStatus();
           }
         }
@@ -551,50 +765,25 @@ export function startMagicShopBardBgm(songIdx?: number): void {
       !activeBardMuted &&
       !initialDucked &&
       initialVol > 0.001 &&
+      !bardAppBackgrounded &&
       !(typeof document !== 'undefined' && document.hidden)
     ) {
-      safePlayBardAudio(audio, () => {
+      safePlayBardAudio(audio, (err) => {
         if (activeBardAudio !== audio) return;
-        clearBardAutoplayRetry();
-        // Browser autoplay policy until user gesture: unlock gently on first pointer/key
-        const retryOnGesture = () => {
-          if (typeof document !== 'undefined' && document.hidden) {
-            if (
-              activeBardAudio === audio &&
-              !activeBardMuted &&
-              !worldBgmEngine.hasExternalMuteOtherThan('rf_bard') &&
-              audio.volume > 0.001
-            ) {
-              bardPausedByVisibility = true;
-            }
-            clearBardAutoplayRetry();
-            return;
-          }
-          clearBardAutoplayRetry();
-          if (
-            activeBardAudio === audio &&
-            !activeBardMuted &&
-            !worldBgmEngine.hasExternalMuteOtherThan('rf_bard') &&
-            audio.volume > 0.001
-          ) {
-            safePlayBardAudio(audio, () => {
-              if (activeBardAudio !== audio) return;
-              if (typeof document !== 'undefined' && document.hidden) {
-                bardPausedByVisibility = true;
-                return;
-              }
-              playBardHealingMelody(song.notes);
-              broadcastBardStatus();
-            });
-            broadcastBardStatus();
-          }
-        };
-        bardAutoplayRetryCleanup = () => {
-          window.removeEventListener('pointerdown', retryOnGesture);
-          window.removeEventListener('keydown', retryOnGesture);
-        };
-        window.addEventListener('pointerdown', retryOnGesture, { once: true });
-        window.addEventListener('keydown', retryOnGesture, { once: true });
+        if (bardAppBackgrounded) {
+          bardPausedByAppBackground = true;
+          return;
+        }
+        if (typeof document !== 'undefined' && document.hidden) {
+          bardPausedByVisibility = true;
+          return;
+        }
+        if (isNotAllowedPlayError(err)) {
+          attachBardAutoplayRetry(audio, song.notes);
+        } else if ((err as { name?: unknown } | null)?.name !== 'AbortError') {
+          playBardHealingMelody(song.notes);
+          broadcastBardStatus();
+        }
       });
     }
   } catch {

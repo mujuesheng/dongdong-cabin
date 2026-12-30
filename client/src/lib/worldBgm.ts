@@ -2011,7 +2011,11 @@ class WorldBgmEngine {
     if (this.externalMuteSources.size === prevSize) return;
     const isNowMuted = this.externalMuteSources.size > 0;
     const isNowAmbientExternalMuted = this.shouldExternallyMuteInstanceAmbient();
-    if (wasMuted !== isNowMuted || wasAmbientExternalMuted !== isNowAmbientExternalMuted) {
+    if (
+      key === 'android_background' ||
+      wasMuted !== isNowMuted ||
+      wasAmbientExternalMuted !== isNowAmbientExternalMuted
+    ) {
       this.applyEffectiveMuteState(0.14, false);
     } else {
       this.emit();

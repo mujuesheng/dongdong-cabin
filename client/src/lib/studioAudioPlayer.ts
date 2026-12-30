@@ -119,7 +119,6 @@ export class StudioAudioPlayer {
       if (document.hidden) {
         if (this.decks) {
           const active = this.decks[this.activeIdx];
-          let pausedActive = false;
           for (const deck of this.decks) {
             this.clearFade(deck);
             const isActive = this.isPlaying && deck === active && deck.trackId !== null;
@@ -128,18 +127,21 @@ export class StudioAudioPlayer {
                 this.resetDeck(deck);
               }
             } else {
-              const wasPlaying = !deck.audio.paused;
               if (deck.remoteTimer !== null) {
                 window.clearTimeout(deck.remoteTimer);
                 deck.remoteTimer = null;
               }
               this.pauseDeckPreserveTime(deck);
-              if (wasPlaying) {
-                pausedActive = true;
-              }
             }
           }
-          if (pausedActive && !this.muted && !this.paused && this.volume > 0.001) {
+          if (
+            this.isPlaying &&
+            active.trackId !== null &&
+            !this.muted &&
+            !this.paused &&
+            this.volume > 0.001 &&
+            !this.pendingUnlock
+          ) {
             this.pausedByVisibility = true;
           }
         }
@@ -731,7 +733,6 @@ export class StudioAudioPlayer {
 
     try {
       deck.audio.src = url;
-      deck.audio.currentTime = 0;
       deck.audio.load();
     } catch {
       triggerFallback();
@@ -893,10 +894,14 @@ export class StudioAudioPlayer {
     this.muted = Boolean(muted);
     const safeRamp = Number.isFinite(rampSec) ? Math.max(0, Math.min(30, rampSec)) : 0.16;
     const isHidden = typeof document !== 'undefined' && document.hidden;
+    if (this.muted) {
+      this.pausedByVisibility = false;
+      this.pendingUnlock = false;
+      this.clearGestureHook();
+    }
     const decks = this.decks;
     if (decks) {
       if (this.muted) {
-        this.pausedByVisibility = false;
         for (const deck of decks) {
           const isInactive = !this.isPlaying || decks[this.activeIdx] !== deck;
           if (

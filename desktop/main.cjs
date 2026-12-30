@@ -1,5 +1,6 @@
 'use strict';
 
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { Readable } = require('node:stream');
@@ -394,6 +395,11 @@ function getFallbackSavePath(filename) {
   return path.join(savesDir, sanitizeSaveFilename(filename));
 }
 
+function makeUniqueTempPath(basePath) {
+  const nonce = crypto.randomBytes(6).toString('hex');
+  return `${basePath}.${process.pid}.${nonce}.tmp`;
+}
+
 function writeCloudSave(filename, content) {
   const safeName = sanitizeSaveFilename(filename);
   if (typeof content !== 'string') {
@@ -446,32 +452,28 @@ function writeCloudSave(filename, content) {
     }
   }
 
-  // Always keep an atomic local backup under userData/saves/ (.bak rotation + .tmp rename)
+  // Always keep an atomic local backup under userData/saves/ (.bak rotation + unique .tmp rename)
   let tmpPath = '';
   try {
     const fallbackPath = getFallbackSavePath(safeName);
     const bakPath = `${fallbackPath}.bak`;
-    tmpPath = `${fallbackPath}.tmp`;
-    if (fs.existsSync(fallbackPath)) {
-      const existingContent = readLocalFileNonEmpty(fallbackPath);
-      if (existingContent !== null && isValidSyncCodeFormat(existingContent)) {
-        const bakTmpPath = `${bakPath}.tmp`;
+    const existingContent = readLocalFileNonEmpty(fallbackPath);
+    if (existingContent !== null && isValidSyncCodeFormat(existingContent)) {
+      const bakTmpPath = makeUniqueTempPath(bakPath);
+      try {
+        fs.writeFileSync(bakTmpPath, existingContent, { encoding: 'utf8', flag: 'wx' });
+        renameSyncWithRetry(bakTmpPath, bakPath);
+      } catch (bakErr) {
         try {
-          fs.copyFileSync(fallbackPath, bakTmpPath);
-          renameSyncWithRetry(bakTmpPath, bakPath);
-        } catch (bakErr) {
-          try {
-            if (fs.existsSync(bakTmpPath)) {
-              fs.unlinkSync(bakTmpPath);
-            }
-          } catch {
-            // Ignore orphan .bak.tmp cleanup errors
-          }
-          console.warn('[FurryTown] Failed to rotate .bak cloud save:', bakErr);
+          fs.unlinkSync(bakTmpPath);
+        } catch {
+          // Ignore orphan .bak.tmp cleanup errors
         }
+        console.warn('[FurryTown] Failed to rotate .bak cloud save:', bakErr);
       }
     }
-    fs.writeFileSync(tmpPath, text, 'utf8');
+    tmpPath = makeUniqueTempPath(fallbackPath);
+    fs.writeFileSync(tmpPath, text, { encoding: 'utf8', flag: 'wx' });
     renameSyncWithRetry(tmpPath, fallbackPath);
     return {
       ok: true,
@@ -483,9 +485,7 @@ function writeCloudSave(filename, content) {
   } catch (err) {
     if (tmpPath) {
       try {
-        if (fs.existsSync(tmpPath)) {
-          fs.unlinkSync(tmpPath);
-        }
+        fs.unlinkSync(tmpPath);
       } catch {
         // Ignore orphan .tmp cleanup errors
       }
@@ -510,10 +510,9 @@ function writeCloudSave(filename, content) {
 }
 
 function readLocalFileNonEmpty(filePath) {
-  if (!fs.existsSync(filePath)) return null;
   try {
-    const stat = fs.statSync(filePath);
-    if (!stat.isFile() || stat.size <= 0 || stat.size > MAX_CLOUD_SAVE_BYTES) {
+    const stat = fs.lstatSync(filePath);
+    if (stat.isSymbolicLink() || !stat.isFile() || stat.size <= 0 || stat.size > MAX_CLOUD_SAVE_BYTES) {
       return null;
     }
     const content = fs.readFileSync(filePath, 'utf8');
@@ -538,10 +537,15 @@ function readCloudSave(filename) {
             : true;
         if (exists) {
           const content = steamClient.cloud.readFile(safeName);
-          if (typeof content === 'string' && isValidSyncCodeFormat(content)) {
+          if (
+            typeof content === 'string' &&
+            content.length <= MAX_CLOUD_SAVE_BYTES &&
+            Buffer.byteLength(content, 'utf8') <= MAX_CLOUD_SAVE_BYTES &&
+            isValidSyncCodeFormat(content)
+          ) {
             steamContent = content;
           } else if (typeof content === 'string' && content.length > 0) {
-            console.warn('[FurryTown] Steam Cloud save failed format/CRC32 validation, trying local fallback');
+            console.warn('[FurryTown] Steam Cloud save failed size/format/CRC32 validation, trying local fallback');
           }
         }
       }
@@ -694,7 +698,10 @@ function loadWindowState() {
   const fallback = { bounds: null, isMaximized: false, isFullScreen: false };
   try {
     const statePath = getWindowStatePath();
-    if (!fs.existsSync(statePath)) return fallback;
+    const stat = fs.lstatSync(statePath);
+    if (stat.isSymbolicLink() || !stat.isFile() || stat.size > 64 * 1024) {
+      return fallback;
+    }
     const raw = fs.readFileSync(statePath, 'utf8');
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object') return fallback;
@@ -764,15 +771,13 @@ function saveWindowState(win) {
     };
     const statePath = getWindowStatePath();
     fs.mkdirSync(path.dirname(statePath), { recursive: true });
-    tmpPath = `${statePath}.tmp`;
-    fs.writeFileSync(tmpPath, JSON.stringify(payload, null, 2), 'utf8');
+    tmpPath = makeUniqueTempPath(statePath);
+    fs.writeFileSync(tmpPath, JSON.stringify(payload, null, 2), { encoding: 'utf8', flag: 'wx' });
     renameSyncWithRetry(tmpPath, statePath);
   } catch {
     if (tmpPath) {
       try {
-        if (fs.existsSync(tmpPath)) {
-          fs.unlinkSync(tmpPath);
-        }
+        fs.unlinkSync(tmpPath);
       } catch {
         // Ignore orphan .tmp cleanup errors
       }
@@ -1231,7 +1236,8 @@ function createMainWindow() {
       input.key === 'F11' &&
       !input.control &&
       !input.alt &&
-      !input.meta
+      !input.meta &&
+      !input.shift
     ) {
       event.preventDefault();
       toggleWindowFullscreen();

@@ -3,9 +3,9 @@ import { spawn, spawnSync } from 'node:child_process';
 import {
   closeSync,
   existsSync,
+  lstatSync,
   openSync,
   readFileSync,
-  statSync,
   unlinkSync,
   writeFileSync,
 } from 'node:fs';
@@ -186,7 +186,10 @@ const isProcessAlive = (pid) => {
 
 const readLockInfo = (lockPath) => {
   try {
-    const stat = statSync(lockPath);
+    const stat = lstatSync(lockPath);
+    if (stat.isSymbolicLink() || !stat.isFile()) {
+      return { pid: null, createdAt: 0, mtimeMs: 0, parsed: null, isInvalid: true };
+    }
     const raw = readFileSync(lockPath, 'utf8').trim();
     let parsed = null;
     if (raw) {
@@ -202,7 +205,7 @@ const readLockInfo = (lockPath) => {
       parsed && typeof parsed.createdAt === 'number' && Number.isFinite(parsed.createdAt)
         ? parsed.createdAt
         : stat.mtimeMs;
-    return { pid, createdAt, mtimeMs: stat.mtimeMs, parsed };
+    return { pid, createdAt, mtimeMs: stat.mtimeMs, parsed, isInvalid: false };
   } catch {
     return null;
   }
@@ -234,16 +237,19 @@ const acquireStaticBuildLock = () => {
 
       const now = Date.now();
       const ageMs = Math.max(0, now - Math.min(info.createdAt, info.mtimeMs));
+      const isInvalid = Boolean(info.isInvalid);
       const isStaleByAge = ageMs > STATIC_BUILD_LOCK_STALE_MS;
       const isStaleByPid = info.pid !== null && !isProcessAlive(info.pid);
       const isEmptyStale = info.pid === null && now - info.mtimeMs > 5000;
 
-      if (isStaleByAge || isStaleByPid || isEmptyStale) {
-        const reason = isStaleByPid
-          ? `dead PID ${info.pid}`
-          : isStaleByAge
-            ? `stale lock age (${Math.round(ageMs / 1000)}s > ${STATIC_BUILD_LOCK_STALE_MS / 1000}s)`
-            : 'empty stale lockfile';
+      if (isInvalid || isStaleByAge || isStaleByPid || isEmptyStale) {
+        const reason = isInvalid
+          ? 'symlinked/invalid lockfile'
+          : isStaleByPid
+            ? `dead PID ${info.pid}`
+            : isStaleByAge
+              ? `stale lock age (${Math.round(ageMs / 1000)}s > ${STATIC_BUILD_LOCK_STALE_MS / 1000}s)`
+              : 'empty stale lockfile';
         console.warn(
           `[build-target] Removing stale static build lock (${reason}): ${STATIC_BUILD_LOCK_PATH}`
         );
@@ -303,7 +309,7 @@ const releaseStaticBuildLock = () => {
   lockAcquired = false;
   try {
     const info = readLockInfo(STATIC_BUILD_LOCK_PATH);
-    if (!info || !info.parsed || !lockToken || info.parsed.token === lockToken) {
+    if (Boolean(info && info.parsed && lockToken && info.parsed.token === lockToken)) {
       unlinkSync(STATIC_BUILD_LOCK_PATH);
     }
   } catch (err) {

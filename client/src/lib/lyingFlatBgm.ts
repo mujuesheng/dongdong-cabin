@@ -821,6 +821,7 @@ class LyingFlatBgmEngine {
 
   public reloadPersistence(): void {
     this.loadPersistence();
+    this.ensureActiveResources();
     const effectiveMuted = this.isEffectivelyMuted();
     try {
       this.studioPlayer.setVolume(this.volume);
@@ -1055,8 +1056,13 @@ class LyingFlatBgmEngine {
   }
 
   public subscribe(cb: (status: LyingFlatBgmStatus) => void): () => void {
+    this.ensureActiveResources();
     this.listeners.add(cb);
-    cb(this.getStatus());
+    try {
+      cb(this.getStatus());
+    } catch {
+      // Guard subscriber callback errors
+    }
     return () => {
       this.listeners.delete(cb);
     };
@@ -1064,8 +1070,12 @@ class LyingFlatBgmEngine {
 
   private emit(): void {
     const snapshot = this.getStatus();
-    for (const cb of this.listeners) {
-      cb(snapshot);
+    for (const cb of Array.from(this.listeners)) {
+      try {
+        cb(snapshot);
+      } catch {
+        // Guard subscriber callback errors
+      }
     }
   }
 
@@ -2704,6 +2714,7 @@ class LyingFlatBgmEngine {
   // ==========================================================================
 
   private getSfxDest(): { ctx: AudioContext; dest: AudioNode; now: number } | null {
+    if (typeof document !== 'undefined' && document.hidden) return null;
     const sfxVol = soundEngine.getEffectiveSfxVolume();
     if (!Number.isFinite(sfxVol) || sfxVol <= 0.001) return null;
     this.cancelSuspendTimer();

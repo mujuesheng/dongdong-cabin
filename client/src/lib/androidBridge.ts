@@ -1,13 +1,15 @@
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, type PluginListenerHandle } from '@capacitor/core';
 import { App as CapApp } from '@capacitor/app';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { EDITION } from './editionConfig';
+import { isDialogElementVisible } from './externalDialogTracker';
 import { saveActiveSlotSnapshot } from './saveSlotManager';
 import { worldBgmEngine } from './worldBgm';
 
 const EXIT_DOUBLE_PRESS_WINDOW_MS = 2000;
 const TOAST_ELEMENT_ID = 'dd-android-back-toast';
 const ANDROID_SYNTHETIC_BACK_PROP = '__furryAndroidBack' as const;
+const APP_BACKGROUND_EVENT = 'furrytown:app-background';
 
 type AndroidBackKeyboardEvent = KeyboardEvent & {
   [ANDROID_SYNTHETIC_BACK_PROP]?: boolean;
@@ -30,11 +32,19 @@ const NON_TEXT_INPUT_TYPES = new Set([
 ]);
 
 let bridgeInitialized = false;
+let bridgeGeneration = 0;
+let appSuspended = false;
 let lastBackPressAt = 0;
 let toastTimerId: number | null = null;
+let toastFadeTimerId: number | null = null;
 let pendingBackRafId: number | null = null;
+let orientationCleanup: (() => void) | null = null;
+const listenerHandlePromises: Array<Promise<PluginListenerHandle | null>> = [];
 
 async function applyImmersiveStatusBar(): Promise<void> {
+  if (!Capacitor.isPluginAvailable('StatusBar')) {
+    return;
+  }
   try {
     await StatusBar.setOverlaysWebView({ overlay: true });
   } catch {
@@ -53,16 +63,17 @@ async function applyImmersiveStatusBar(): Promise<void> {
 }
 
 function isElementVisible(el: HTMLElement): boolean {
-  const style = window.getComputedStyle(el);
-  if (
-    style.display === 'none' ||
-    style.visibility === 'hidden' ||
-    Number.parseFloat(style.opacity || '1') === 0
-  ) {
-    return false;
+  return isDialogElementVisible(el);
+}
+
+function isOnTitleScreen(): boolean {
+  const candidates = document.querySelectorAll<HTMLElement>('[data-title-screen]');
+  for (const el of candidates) {
+    if (isElementVisible(el)) {
+      return true;
+    }
   }
-  const rect = el.getBoundingClientRect();
-  return rect.width > 0 && rect.height > 0;
+  return false;
 }
 
 function countVisibleModalsOrOverlays(): number {
@@ -136,6 +147,10 @@ function hideExitToast(): void {
     window.clearTimeout(toastTimerId);
     toastTimerId = null;
   }
+  if (toastFadeTimerId !== null) {
+    window.clearTimeout(toastFadeTimerId);
+    toastFadeTimerId = null;
+  }
   const existing = document.getElementById(TOAST_ELEMENT_ID);
   if (existing) {
     existing.remove();
@@ -180,7 +195,8 @@ function showExitToast(message: string): void {
 
   toastTimerId = window.setTimeout(() => {
     toast.style.opacity = '0';
-    window.setTimeout(() => {
+    toastFadeTimerId = window.setTimeout(() => {
+      toastFadeTimerId = null;
       if (toast.parentNode) toast.remove();
     }, 180);
     toastTimerId = null;
@@ -221,10 +237,87 @@ function resetBackExitConfirmation(): void {
 function flushSaveBeforeSuspend(): void {
   try {
     saveActiveSlotSnapshot({
-      allowCreateIfEmpty: !document.querySelector('[data-title-screen]'),
+      allowCreateIfEmpty: !isOnTitleScreen(),
     });
   } catch {
     // Never block lifecycle transitions on storage errors
+  }
+}
+
+function dispatchAppBackgroundEvent(suspended: boolean): void {
+  try {
+    window.dispatchEvent(
+      new CustomEvent<{ suspended: boolean }>(APP_BACKGROUND_EVENT, {
+        detail: { suspended },
+      }),
+    );
+  } catch {
+    // Ignore in environments without CustomEvent/dispatchEvent
+  }
+}
+
+function suspendAppForBackground(): void {
+  if (appSuspended) return;
+  appSuspended = true;
+  resetBackExitConfirmation();
+  flushSaveBeforeSuspend();
+  worldBgmEngine.setExternalMute(true, 'android_background');
+  dispatchAppBackgroundEvent(true);
+}
+
+function resumeAppFromBackground(): void {
+  if (!appSuspended) return;
+  appSuspended = false;
+  worldBgmEngine.setExternalMute(false, 'android_background');
+  dispatchAppBackgroundEvent(false);
+}
+
+function registerAppListener(
+  register: () => Promise<PluginListenerHandle>,
+  generation: number,
+): void {
+  try {
+    const handlePromise = Promise.resolve(register())
+      .then((handle) => {
+        if (generation !== bridgeGeneration) {
+          void handle.remove().catch(() => {});
+          return null;
+        }
+        return handle;
+      })
+      .catch(() => null);
+    listenerHandlePromises.push(handlePromise);
+  } catch {
+    // Ignore synchronous plugin listener registration errors
+  }
+}
+
+/**
+ * Clean up all Android bridge listeners, pending rAF/toast timers, and background audio state.
+ */
+export function disposeAndroidBridge(): void {
+  bridgeInitialized = false;
+  bridgeGeneration += 1;
+  resetBackExitConfirmation();
+
+  if (orientationCleanup) {
+    try {
+      orientationCleanup();
+    } catch {
+      // Ignore cleanup errors
+    }
+    orientationCleanup = null;
+  }
+
+  const pendingHandles = listenerHandlePromises.splice(0);
+  for (const handlePromise of pendingHandles) {
+    void handlePromise
+      .then((handle) => handle?.remove())
+      .catch(() => {});
+  }
+
+  if (appSuspended) {
+    resumeAppFromBackground();
   }
 }
 
@@ -237,6 +330,7 @@ export function initAndroidBridge(): void {
     return;
   }
   bridgeInitialized = true;
+  const generation = ++bridgeGeneration;
 
   void applyImmersiveStatusBar();
 
@@ -244,22 +338,59 @@ export function initAndroidBridge(): void {
     void applyImmersiveStatusBar();
   };
   window.addEventListener('orientationchange', onOrientationChange);
+  let hasScreenOrientationListener = false;
   try {
-    window.screen?.orientation?.addEventListener?.('change', onOrientationChange);
+    if (typeof window.screen?.orientation?.addEventListener === 'function') {
+      window.screen.orientation.addEventListener('change', onOrientationChange);
+      hasScreenOrientationListener = true;
+    }
   } catch {
     // Ignore on WebViews without ScreenOrientation EventTarget support
   }
-
-  void CapApp.addListener('appStateChange', ({ isActive }) => {
-    if (isActive) {
-      worldBgmEngine.setExternalMute(false, 'android_background');
-      void applyImmersiveStatusBar();
-    } else {
-      resetBackExitConfirmation();
-      flushSaveBeforeSuspend();
-      worldBgmEngine.setExternalMute(true, 'android_background');
+  orientationCleanup = () => {
+    window.removeEventListener('orientationchange', onOrientationChange);
+    if (hasScreenOrientationListener) {
+      try {
+        window.screen?.orientation?.removeEventListener?.('change', onOrientationChange);
+      } catch {
+        // Ignore on WebViews without ScreenOrientation EventTarget support
+      }
     }
-  }).catch(() => {});
+  };
+
+  if (!Capacitor.isPluginAvailable('App')) {
+    return;
+  }
+
+  registerAppListener(
+    () =>
+      CapApp.addListener('pause', () => {
+        suspendAppForBackground();
+      }),
+    generation,
+  );
+
+  registerAppListener(
+    () =>
+      CapApp.addListener('resume', () => {
+        resumeAppFromBackground();
+        void applyImmersiveStatusBar();
+      }),
+    generation,
+  );
+
+  registerAppListener(
+    () =>
+      CapApp.addListener('appStateChange', ({ isActive }) => {
+        if (isActive) {
+          resumeAppFromBackground();
+          void applyImmersiveStatusBar();
+        } else {
+          suspendAppForBackground();
+        }
+      }),
+    generation,
+  );
 
   const proceedBackOrExit = (canGoBack: boolean): void => {
     // 2. Navigate back if not on home route (#/)
@@ -279,9 +410,17 @@ export function initAndroidBridge(): void {
       resetBackExitConfirmation();
       flushSaveBeforeSuspend();
       worldBgmEngine.setExternalMute(true, 'android_background');
-      void CapApp.exitApp().catch(() => {
-        worldBgmEngine.setExternalMute(false, 'android_background');
-      });
+      try {
+        void CapApp.exitApp().catch(() => {
+          if (!appSuspended) {
+            worldBgmEngine.setExternalMute(false, 'android_background');
+          }
+        });
+      } catch {
+        if (!appSuspended) {
+          worldBgmEngine.setExternalMute(false, 'android_background');
+        }
+      }
       return;
     }
 
@@ -289,65 +428,79 @@ export function initAndroidBridge(): void {
     showExitToast(`再按一次返回键退出《${EDITION.appTitle}》`);
   };
 
-  void CapApp.addListener('backButton', ({ canGoBack }) => {
-    if (pendingBackRafId !== null) {
-      return;
-    }
+  registerAppListener(
+    () =>
+      CapApp.addListener('backButton', ({ canGoBack }) => {
+        if (pendingBackRafId !== null) {
+          return;
+        }
 
-    // a) Dismiss active text input / soft keyboard first
-    if (isEditableElement(document.activeElement)) {
-      document.activeElement.blur();
-      resetBackExitConfirmation();
-      return;
-    }
-
-    // b) Exit native DOM fullscreen element before closing modals or exiting app
-    if (document.fullscreenElement && typeof document.exitFullscreen === 'function') {
-      void document.exitFullscreen().catch(() => {});
-      resetBackExitConfirmation();
-      return;
-    }
-
-    // c) Active fullscreen minigame always consumes Back via synthetic Escape (never exits app)
-    if (hasActiveFullscreenMinigame()) {
-      dispatchEscapeToCloseModal();
-      resetBackExitConfirmation();
-      return;
-    }
-
-    const onTitleScreen = Boolean(document.querySelector('[data-title-screen]'));
-    const beforeCount = countVisibleModalsOrOverlays();
-
-    // 1. Whenever NOT on title screen (or when an overlay/modal is open above the title screen),
-    //    always dispatch synthetic Escape first so interiors, inline dialogs, and modals can consume it cleanly.
-    if (!onTitleScreen || beforeCount > 0) {
-      const routeBefore = `${window.location.pathname}${window.location.hash}`;
-      const prevented = dispatchEscapeToCloseModal();
-      const afterCountSync = countVisibleModalsOrOverlays();
-      const consumedSync =
-        prevented ||
-        (onTitleScreen ? afterCountSync < beforeCount : afterCountSync !== beforeCount);
-      if (consumedSync) {
-        resetBackExitConfirmation();
-        return;
-      }
-      // Wait one animation frame for React 19 to commit Escape-driven state updates before falling back
-      pendingBackRafId = window.requestAnimationFrame(() => {
-        pendingBackRafId = null;
-        const routeAfter = `${window.location.pathname}${window.location.hash}`;
-        const afterCount = countVisibleModalsOrOverlays();
-        const consumedAfterCommit =
-          routeAfter !== routeBefore ||
-          (onTitleScreen ? afterCount < beforeCount : afterCount !== beforeCount);
-        if (consumedAfterCommit) {
+        // a) Dismiss active text input / soft keyboard first, unless inside a 1-press-dismiss modal
+        if (
+          isEditableElement(document.activeElement) &&
+          !document.activeElement.closest('[data-back-dismiss-modal="true"]')
+        ) {
+          document.activeElement.blur();
           resetBackExitConfirmation();
           return;
         }
-        proceedBackOrExit(canGoBack);
-      });
-      return;
-    }
 
-    proceedBackOrExit(canGoBack);
-  }).catch(() => {});
+        // b) Exit native DOM fullscreen element before closing modals or exiting app
+        if (document.fullscreenElement && typeof document.exitFullscreen === 'function') {
+          void document.exitFullscreen().catch(() => {});
+          resetBackExitConfirmation();
+          return;
+        }
+
+        const onTitleScreen = isOnTitleScreen();
+
+        // c) Active fullscreen minigame (when not on title screen) always consumes Back via synthetic Escape
+        if (!onTitleScreen && hasActiveFullscreenMinigame()) {
+          dispatchEscapeToCloseModal();
+          resetBackExitConfirmation();
+          return;
+        }
+
+        const beforeCount = countVisibleModalsOrOverlays();
+
+        // 1. Whenever NOT on title screen (or when an overlay/modal is open above the title screen),
+        //    always dispatch synthetic Escape first so interiors, inline dialogs, and modals can consume it cleanly.
+        if (!onTitleScreen || beforeCount > 0) {
+          const routeBefore = `${window.location.pathname}${window.location.hash}`;
+          const prevented = dispatchEscapeToCloseModal();
+          const afterCountSync = countVisibleModalsOrOverlays();
+          const consumedSync =
+            prevented ||
+            (onTitleScreen ? afterCountSync < beforeCount : afterCountSync !== beforeCount);
+          if (consumedSync) {
+            resetBackExitConfirmation();
+            return;
+          }
+          // Wait one animation frame for React 19 to commit Escape-driven state updates before falling back
+          pendingBackRafId = window.requestAnimationFrame(() => {
+            pendingBackRafId = null;
+            const routeAfter = `${window.location.pathname}${window.location.hash}`;
+            const afterCount = countVisibleModalsOrOverlays();
+            const consumedAfterCommit =
+              routeAfter !== routeBefore ||
+              (onTitleScreen ? afterCount < beforeCount : afterCount !== beforeCount);
+            if (consumedAfterCommit) {
+              resetBackExitConfirmation();
+              return;
+            }
+            proceedBackOrExit(canGoBack);
+          });
+          return;
+        }
+
+        proceedBackOrExit(canGoBack);
+      }),
+    generation,
+  );
+}
+
+if (import.meta.hot) {
+  import.meta.hot.dispose(() => {
+    disposeAndroidBridge();
+  });
 }

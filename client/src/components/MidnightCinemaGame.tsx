@@ -894,6 +894,7 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
   const kbRightKeysRef = useRef<Set<string>>(new Set());
   const touchLeftPointersRef = useRef<Set<number>>(new Set());
   const touchRightPointersRef = useRef<Set<number>>(new Set());
+  const backdropDownRef = useRef(false);
   const onSaveSlotChangedRef = useRef<() => void>(() => {});
 
   const syncWalkInputs = useCallback(() => {
@@ -931,8 +932,7 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
   const showHintsRef = useRef(showHints);
   showHintsRef.current = showHints;
 
-  const modalOpenRef = useRef(false);
-  modalOpenRef.current =
+  const modalOpen =
     showNotebook ||
     showBacklog ||
     exitConfirmOpen ||
@@ -940,6 +940,8 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
     activeMinigame !== null ||
     pendingTabooPrompt !== null ||
     activeDeadEnd !== null;
+  const modalOpenRef = useRef(false);
+  modalOpenRef.current = modalOpen;
 
   const currentRoom = CINEMA_ROOMS[roomId];
   const currentBeat = stageMode === 'cutscene' ? (activeBeats[beatIndex] ?? null) : null;
@@ -1032,6 +1034,10 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
     const nextMuted = !mutedRef.current;
     mutedRef.current = nextMuted;
     setMuted(nextMuted);
+    setInstanceAmbientMuted(nextMuted);
+    if (!nextMuted) {
+      unlockInstanceAmbient();
+    }
     if (worldBgmEngine.getStatus().muted !== nextMuted) {
       worldBgmEngine.setMuted(nextMuted);
     }
@@ -1122,6 +1128,13 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
     onExit();
   }, [clearTimers, onExit]);
 
+  const handleRequestExitConfirm = useCallback(() => {
+    if (finaleTimerRef.current !== null || liveRef.current.finaleAnimating) return;
+    clearAllWalkInputs();
+    setMobileMenuOpen(false);
+    setExitConfirmOpen(true);
+  }, [clearAllWalkInputs]);
+
   // ---- Beat Choreography & Speech Bubble Anchor ----
   const applyBeatChoreography = useCallback(
     (beat: CinemaStoryBeat | null) => {
@@ -1184,6 +1197,7 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
       origin: CutsceneOrigin,
       hotspot: CinemaHotspotDef | null = null
     ) => {
+      clearAllWalkInputs();
       setActiveHotspot(hotspot);
       setCutsceneOrigin(origin);
       setActiveBeats(beats);
@@ -1192,7 +1206,7 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
       setStageMode('cutscene');
       applyBeatChoreography(beats[0] ?? null);
     },
-    [applyBeatChoreography]
+    [applyBeatChoreography, clearAllWalkInputs]
   );
 
   // ---- Room Transition ----
@@ -1640,8 +1654,15 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
     const root = rootRef.current;
     if (!root) return false;
     for (let i = 0; i < dialogs.length; i++) {
-      const el = dialogs[i];
-      if (el === root || root.contains(el) || el.contains(root)) continue;
+      const dlg = dialogs[i];
+      if (dlg === root || root.contains(dlg) || dlg.contains(root)) continue;
+      if (
+        dlg.getAttribute('aria-modal') === 'false' ||
+        dlg.hasAttribute('data-no-scrim') ||
+        dlg.hasAttribute('data-cameo-dialog')
+      ) {
+        continue;
+      }
       return true;
     }
     return false;
@@ -1779,21 +1800,12 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
     });
   }, [clearAllWalkInputs, hasCachedExternalDialog]);
 
-  // Clear walk keys when any modal opens
+  // Clear walk keys & touch inputs whenever leaving explore or opening any modal
   useEffect(() => {
-    if (modalOpenRef.current) {
+    if (stageMode !== 'explore' || modalOpen || exitConfirmOpen) {
       clearAllWalkInputs();
     }
-  }, [
-    clearAllWalkInputs,
-    showNotebook,
-    showBacklog,
-    exitConfirmOpen,
-    mobileMenuOpen,
-    activeMinigame,
-    pendingTabooPrompt,
-    activeDeadEnd,
-  ]);
+  }, [clearAllWalkInputs, stageMode, modalOpen, exitConfirmOpen]);
 
   // ---- Keyboard Controls (1/2/3 Filter Switcher, WASD/Arrows, Space/Enter/E, Tab, L, Fullscreen-First Esc) ----
   useEffect(() => {
@@ -2430,7 +2442,15 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
         aria-modal="true"
         aria-label="午夜影院胶片卷宗"
         className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#06040a]/82"
-        onClick={() => setShowNotebook(false)}
+        onMouseDown={(e) => {
+          backdropDownRef.current = e.target === e.currentTarget && e.button === 0;
+        }}
+        onClick={(e) => {
+          if (e.target === e.currentTarget && backdropDownRef.current) {
+            setShowNotebook(false);
+          }
+          backdropDownRef.current = false;
+        }}
       >
         <div
           className="px-modal flex max-h-full w-full max-w-xl flex-col overflow-hidden"
@@ -2840,7 +2860,7 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
         className="px-stage-header z-40 flex shrink-0 flex-nowrap items-center justify-between gap-1.5 px-2.5 py-1.5 text-[11px] sm:px-3 [@media(max-height:480px)]:py-1 max-md:hidden [@media(max-height:540px)]:hidden"
       >
         <div className="flex min-w-0 items-center gap-1.5">
-          <button type="button" onClick={handleExitCinema} className="px-btn shrink-0">
+          <button type="button" onClick={handleRequestExitConfirm} className="px-btn shrink-0">
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>返回</span>
           </button>
@@ -3326,7 +3346,7 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
           <div className="fixed top-[max(0.35rem,var(--safe-top))] left-[max(0.35rem,var(--safe-left))] z-30 flex max-w-[calc(100%-82px)] items-center gap-1">
             <button
               type="button"
-              onClick={handleExitCinema}
+              onClick={handleRequestExitConfirm}
               className="px-float-pill inline-flex shrink-0 items-center gap-0.5 px-2 py-1 text-[11px] font-black"
             >
               <ArrowLeft className="h-3 w-3" />
@@ -3443,6 +3463,16 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
                   </button>
                   <button
                     type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      setShowBacklog(true);
+                    }}
+                    className="px-btn !text-[11px]"
+                  >
+                    剧情回放 ({backlog.count})
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => setShowHints((v) => !v)}
                     className={`px-btn !text-[11px] ${showHints ? 'px-btn-accent' : ''}`}
                   >
@@ -3454,7 +3484,7 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
                   <button
                     type="button"
                     onClick={handleConfirmReturnToLobby}
-                    className="px-btn !text-[11px]"
+                    className="px-btn col-span-2 !text-[11px]"
                   >
                     返回大厅
                   </button>
@@ -3680,7 +3710,15 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
           aria-modal="true"
           aria-label="离开午夜影院"
           className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#06040a]/82"
-          onClick={() => setExitConfirmOpen(false)}
+          onMouseDown={(e) => {
+            backdropDownRef.current = e.target === e.currentTarget && e.button === 0;
+          }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget && backdropDownRef.current) {
+              setExitConfirmOpen(false);
+            }
+            backdropDownRef.current = false;
+          }}
         >
           <div
             className="px-modal flex max-h-full w-full max-w-sm flex-col overflow-hidden"
@@ -3693,20 +3731,30 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
               <p className="leading-relaxed">
                 已搜集的线索与机关进度已自动保存，可以随时继续放映。
               </p>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="flex flex-wrap justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setExitConfirmOpen(false)}
-                  className="px-btn px-btn-accent !min-h-[36px]"
+                  className="px-btn !min-h-[34px]"
                 >
                   继续调查
                 </button>
                 <button
                   type="button"
                   onClick={handleConfirmReturnToLobby}
-                  className="px-btn !min-h-[36px]"
+                  className="px-btn !min-h-[34px]"
                 >
-                  返回影院大厅
+                  返回大厅
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setExitConfirmOpen(false);
+                    handleExitCinema();
+                  }}
+                  className="px-btn px-btn-accent !min-h-[34px] font-black"
+                >
+                  返回小镇
                 </button>
               </div>
             </div>

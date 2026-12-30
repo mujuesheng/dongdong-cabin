@@ -501,16 +501,53 @@ class StudyAmbientSynth {
           ? 0
           : this.volume * 0.36 * sfxScale;
       this.masterGain.gain.setTargetAtTime(target, this.ctx.currentTime, timeConstant);
-      if (
-        this.mode !== 'off' &&
-        !muted &&
-        !(typeof document !== 'undefined' && document.hidden)
-      ) {
+      if (this.mode === 'off' || muted) {
+        if (this.ambientTimerId !== null) {
+          window.clearTimeout(this.ambientTimerId);
+          this.ambientTimerId = null;
+        }
+        if (this.ctx.state === 'running') {
+          const targetCtx = this.ctx;
+          targetCtx
+            .suspend()
+            .then(() => {
+              if (
+                this.ctx === targetCtx &&
+                this.mode !== 'off' &&
+                !this.isGloballyMuted() &&
+                !(typeof document !== 'undefined' && document.hidden) &&
+                targetCtx.state !== 'closed'
+              ) {
+                const st = targetCtx.state as string;
+                if (st === 'suspended' || st === 'interrupted') {
+                  targetCtx.resume().catch(() => {});
+                }
+                if (this.ambientTimerId === null) {
+                  this.restartAmbientTimer?.();
+                }
+              }
+            })
+            .catch(() => {});
+        }
+      } else if (!(typeof document !== 'undefined' && document.hidden)) {
         const state = this.ctx.state as string;
         if (state === 'suspended' || state === 'interrupted') {
-          this.ctx.resume().catch(() => {});
-        }
-        if (this.ambientTimerId === null) {
+          const targetCtx = this.ctx;
+          targetCtx
+            .resume()
+            .then(() => {
+              if (
+                this.ctx === targetCtx &&
+                this.mode !== 'off' &&
+                !this.isGloballyMuted() &&
+                !(typeof document !== 'undefined' && document.hidden) &&
+                this.ambientTimerId === null
+              ) {
+                this.restartAmbientTimer?.();
+              }
+            })
+            .catch(() => {});
+        } else if (this.ambientTimerId === null) {
           this.restartAmbientTimer?.();
         }
       }
@@ -853,21 +890,25 @@ class StudyAmbientSynth {
               ctx.state !== 'closed'
             ) {
               this.pausedByVisibility = false;
-              const st = ctx.state as string;
-              if (st === 'suspended' || st === 'interrupted') {
-                ctx.resume().catch(() => {});
+              if (!this.isGloballyMuted()) {
+                const st = ctx.state as string;
+                if (st === 'suspended' || st === 'interrupted') {
+                  ctx.resume().catch(() => {});
+                }
+                this.restartAmbientTimer?.();
               }
               this.syncMasterGain(0.08);
-              this.restartAmbientTimer?.();
             }
           })
           .catch(() => {});
       }
     } else {
       this.pausedByVisibility = false;
-      const state = ctx.state as string;
-      if (state === 'suspended' || state === 'interrupted') {
-        ctx.resume().catch(() => {});
+      if (!this.isGloballyMuted()) {
+        const state = ctx.state as string;
+        if (state === 'suspended' || state === 'interrupted') {
+          ctx.resume().catch(() => {});
+        }
       }
     }
 
@@ -1000,7 +1041,7 @@ class StudyAmbientSynth {
       if (this.ambientTimerId !== null || this.mode !== 'rain' || this.pausedByVisibility) return;
       this.ambientTimerId = window.setTimeout(scheduleDroplet, 350);
     };
-    if (!this.pausedByVisibility) {
+    if (!this.pausedByVisibility && !this.isGloballyMuted()) {
       this.restartAmbientTimer();
     }
   }
@@ -1110,7 +1151,7 @@ class StudyAmbientSynth {
       }
       this.ambientTimerId = window.setTimeout(scheduleCrackle, 180);
     };
-    if (!this.pausedByVisibility) {
+    if (!this.pausedByVisibility && !this.isGloballyMuted()) {
       this.restartAmbientTimer();
     }
   }
@@ -2688,6 +2729,7 @@ export function PomodoroStudyModal({
                 </div>
                 <button
                   type="button"
+                  data-bgm-mute-toggle="true"
                   aria-pressed={!bgmStatus.muted}
                   onClick={() => {
                     soundEngine.playClick();

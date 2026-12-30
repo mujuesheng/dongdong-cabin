@@ -235,6 +235,7 @@ export function resolveCastPortraitId(
   if (combined.includes('sleeper_cat') || combined.includes('苏菲')) return 'linxi';
   if (combined.includes('fake_conductor') || combined.includes('孔雀先生')) return 'caiyu';
   if (combined.includes('real_conductor') || combined.includes('周爷爷')) return 'laoshu';
+  if (combined.includes('knock_shadow') || combined.includes('帘外黑影')) return 'mozhua';
   if (combined.includes('otter_postman') || combined.includes('ayou') || combined.includes('阿邮')) return 'ayou';
   if (combined.includes('beluga_officer') || combined.includes('bingchuan') || combined.includes('冰川')) return 'bingchuan';
   if (combined.includes('orca_captain') || combined.includes('mochao') || combined.includes('墨潮')) return 'mochao';

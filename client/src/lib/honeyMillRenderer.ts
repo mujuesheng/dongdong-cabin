@@ -1092,11 +1092,13 @@ function renderAromaTrailOverlay(
       drawAromaRibbon(ctx, 234, 178, 596, 218, t, reducedMotion);
       drawAromaRibbon(ctx, 364, 186, 364, 126, t + 1.2, reducedMotion);
     } else if (state.roomId === 'oak_cellar') {
-      drawStickyPawprint(ctx, 248, 268, pulse);
-      drawClogFootprint(ctx, 298, 274, pulse);
-      drawClogFootprint(ctx, 362, 270, pulse * 0.92);
-      drawClogFootprint(ctx, 534, 272, pulse);
-      drawAromaRibbon(ctx, 274, 216, 592, 210, t, reducedMotion);
+      // Calibrated to HD `hs_cellar_cold_jar` stone trough (x: 502, y: 230)
+      drawStickyPawprint(ctx, 356, 268, pulse);
+      drawClogFootprint(ctx, 412, 274, pulse);
+      drawClogFootprint(ctx, 458, 270, pulse * 0.92);
+      drawClogFootprint(ctx, 548, 272, pulse);
+      drawAromaRibbon(ctx, 502, 230, 502, 146, t, reducedMotion);
+      drawAromaRibbon(ctx, 502, 230, 594, 208, t + 0.6, reducedMotion);
     } else if (state.roomId === 'ledger_loft') {
       // Flour pawprints toward desk & golden ribbon off the open Century Ledger
       drawStickyPawprint(ctx, 212, 278, pulse * 0.9);
@@ -1105,12 +1107,13 @@ function renderAromaTrailOverlay(
       drawAromaRibbon(ctx, 326, 182, 326, 114, t, reducedMotion);
       drawAromaRibbon(ctx, 362, 196, 596, 214, t + 0.7, reducedMotion);
     } else if (state.roomId === 'creek_pavilion') {
-      // Strongest golden aroma plume rising straight from the submerged bamboo cooling jar!
-      drawClogFootprint(ctx, 134, 274, pulse);
-      drawClogFootprint(ctx, 184, 270, pulse);
-      drawClogFootprint(ctx, 224, 276, pulse);
-      drawAromaRibbon(ctx, 276, 214, 276, 118, t, reducedMotion);
-      drawAromaRibbon(ctx, 286, 216, 376, 154, t + 1.1, reducedMotion);
+      // Strongest golden aroma plume rising straight from the calibrated HD submerged cooling jar (`hs_creek_cooling_pot` @ 460, 248)!
+      drawClogFootprint(ctx, 276, 276, pulse * 0.85);
+      drawClogFootprint(ctx, 326, 272, pulse * 0.92);
+      drawClogFootprint(ctx, 384, 276, pulse);
+      drawClogFootprint(ctx, 430, 270, pulse);
+      drawAromaRibbon(ctx, 460, 248, 460, 136, t, reducedMotion);
+      drawAromaRibbon(ctx, 460, 248, 372, 168, t + 1.1, reducedMotion);
     }
 
     // 3. Highlight unexamined aroma hotspots with clean stepped golden L-brackets
@@ -1343,7 +1346,7 @@ function getRoomLightingPreset(roomId: HoneyMillRoomId): PixelcoreLightingPreset
           },
         ],
         speculars: [
-          { x: 274, y: 218, width: 76, height: 14, rgb: '186, 230, 253', alpha: 0.22, seed: 5 },
+          { x: 502, y: 230, width: 78, height: 14, rgb: '186, 230, 253', alpha: 0.22, seed: 5 },
         ],
         framing: 'timber_eaves',
         framingColor: '#24120a',

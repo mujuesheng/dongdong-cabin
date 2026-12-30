@@ -1372,19 +1372,19 @@ function drawObservatoryHdLiveProps(
       }
     }
 
-    // Glowing 3-0-3 starlight buoy aura in starlight mode (x=454, y=218)
+    // Glowing 3-0-3 starlight buoy aura aligned to calibrated HD `hs_cloud_whale_log` (x=472, y=204)
     if (isStar) {
       const pulse = reduced ? 0.34 : 0.26 + 0.12 * Math.sin(state.time * 3.4);
-      drawSteppedGlow(ctx, 454, 188, 22, 18, '56, 189, 248', pulse, 3);
-      drawSteppedGlow(ctx, 454, 218, 34, 18, '56, 189, 248', pulse, 3);
-      rect(ctx, 432, 208, 44, 18, 'rgba(9, 22, 46, 0.82)');
-      pixelFrame(ctx, 432, 208, 44, 18, '#38bdf8', 1);
+      drawSteppedGlow(ctx, 472, 184, 22, 18, '56, 189, 248', pulse, 3);
+      drawSteppedGlow(ctx, 472, 204, 34, 18, '56, 189, 248', pulse, 3);
+      rect(ctx, 450, 195, 44, 18, 'rgba(9, 22, 46, 0.82)');
+      pixelFrame(ctx, 450, 195, 44, 18, '#38bdf8', 1);
       ctx.fillStyle = '#67e8f9';
       ctx.font = 'bold 9px monospace';
       ctx.textAlign = 'center';
-      ctx.fillText('3-0-3 ✦', 454, 220);
+      ctx.fillText('3-0-3 ✦', 472, 207);
     } else {
-      drawSteppedGlow(ctx, 454, 188, 16, 14, '253, 224, 71', 0.2, 2);
+      drawSteppedGlow(ctx, 472, 184, 16, 14, '253, 224, 71', 0.2, 2);
     }
     return;
   }
@@ -1411,14 +1411,14 @@ function drawObservatoryHdLiveProps(
     );
     drawPixelRing(ctx, bobX, bobY, 12, 1, 'rgba(254, 249, 195, 0.72)');
 
-    // Gear-sync resonance halo on 3-ring console (x=422, y=228)
+    // Gear-sync resonance halo aligned to calibrated HD `hs_clock_gear_sync` (x=388, y=240)
     const consoleRgb = state.gearSynced ? '52, 211, 153' : '251, 191, 36';
     const syncPulse = reduced ? 0.3 : 0.22 + 0.12 * Math.sin(state.time * 3.8);
-    drawSteppedGlow(ctx, 422, 228, 30, 26, consoleRgb, syncPulse, 3);
+    drawSteppedGlow(ctx, 388, 240, 30, 26, consoleRgb, syncPulse, 3);
     drawPixelRing(
       ctx,
-      422,
-      228,
+      388,
+      240,
       state.gearSynced ? 20 : 16,
       2,
       state.gearSynced ? 'rgba(52, 211, 153, 0.78)' : 'rgba(251, 191, 36, 0.65)'
@@ -1444,23 +1444,23 @@ function drawObservatoryHdLiveProps(
   }
 
   if (state.roomId === 'weather_archive') {
-    // Glowing starlight phosphor shimmer over star-chart area & barometer in starlight mode
+    // Glowing starlight phosphor shimmer aligned to calibrated HD `hs_star_key_note` (458,210) & `hs_barometer_spike` (316,214)
     if (isStar) {
       const pulse = reduced ? 0.36 : 0.26 + 0.14 * Math.sin(state.time * 3.4);
-      drawSteppedGlow(ctx, 472, 227, 44, 24, '56, 189, 248', pulse, 4);
-      drawPixelLine(ctx, 446, 220, 464, 234, 'rgba(103, 232, 249, 0.85)', 1);
-      drawPixelLine(ctx, 464, 234, 486, 218, 'rgba(103, 232, 249, 0.85)', 1);
-      drawPixelLine(ctx, 486, 218, 498, 232, 'rgba(253, 224, 71, 0.88)', 1);
+      drawSteppedGlow(ctx, 458, 210, 44, 24, '56, 189, 248', pulse, 4);
+      drawPixelLine(ctx, 432, 203, 450, 217, 'rgba(103, 232, 249, 0.85)', 1);
+      drawPixelLine(ctx, 450, 217, 472, 201, 'rgba(103, 232, 249, 0.85)', 1);
+      drawPixelLine(ctx, 472, 201, 484, 215, 'rgba(253, 224, 71, 0.88)', 1);
       for (const [sx, sy] of [
-        [446, 220],
-        [464, 234],
-        [486, 218],
-        [498, 232],
+        [432, 203],
+        [450, 217],
+        [472, 201],
+        [484, 215],
       ]) {
         rect(ctx, sx - 1, sy - 1, 3, 3, '#e0f2fe');
       }
       // Barometer phosphor marginalia shimmer
-      drawSteppedGlow(ctx, 334, 222, 30, 16, '56, 189, 248', pulse * 0.8, 3);
+      drawSteppedGlow(ctx, 316, 214, 30, 16, '56, 189, 248', pulse * 0.8, 3);
     }
     return;
   }

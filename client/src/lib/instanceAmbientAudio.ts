@@ -735,6 +735,12 @@ class InstanceAmbientAudioEngine {
           })
           .catch(() => {});
       }
+    } else if (
+      this.ctx.state === 'running' &&
+      this.activeGraph !== null &&
+      !(typeof document !== 'undefined' && document.hidden)
+    ) {
+      this.resumeActiveGraphTimers();
     }
   }
 
@@ -755,7 +761,30 @@ class InstanceAmbientAudioEngine {
       if (typeof document !== 'undefined' && document.hidden) {
         this.suspendedByVisibility = true;
       } else {
-        ctx.resume().catch(() => {});
+        const resumeRes = ctx.resume();
+        if (resumeRes && typeof resumeRes.then === 'function') {
+          resumeRes
+            .then(() => {
+              if (
+                !this.isEffectivelyMuted() &&
+                this.volumeScale > 0.001 &&
+                this.ctx === ctx &&
+                ctx.state === 'running' &&
+                !(typeof document !== 'undefined' && document.hidden)
+              ) {
+                this.resumeActiveGraphTimers();
+              }
+            })
+            .catch(() => {});
+        } else if (
+          !this.isEffectivelyMuted() &&
+          this.volumeScale > 0.001 &&
+          this.ctx === ctx &&
+          ctx.state === 'running' &&
+          !(typeof document !== 'undefined' && document.hidden)
+        ) {
+          this.resumeActiveGraphTimers();
+        }
       }
     }
 

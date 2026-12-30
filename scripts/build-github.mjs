@@ -138,12 +138,24 @@ function terminateActiveChild(signal) {
 }
 
 function pruneDevOnlyDistFiles(outDir) {
-  const sunoPromptNotesPath = path.join(outDir, 'bgm', 'SUNO_PROMPTS_24_BIOMES.md');
-  if (fs.existsSync(sunoPromptNotesPath)) {
-    fs.unlinkSync(sunoPromptNotesPath);
-    console.log(
-      `[build-github] Removed dev prompt notes from dist: ${path.relative(CLIENT_DIR, sunoPromptNotesPath)}`
-    );
+  const devOnlyRelPaths = [
+    path.join('bgm', 'SUNO_PROMPTS_24_BIOMES.md'),
+    path.join('audio', 'bard', 'CREDITS.md'),
+    path.join('audio', 'sfx', 'weapons', 'CREDITS.md'),
+  ];
+  for (const relPath of devOnlyRelPaths) {
+    const filePath = path.join(outDir, relPath);
+    if (!fs.existsSync(filePath)) continue;
+    try {
+      fs.unlinkSync(filePath);
+      console.log(
+        `[build-github] Removed dev-only doc from dist: ${path.relative(CLIENT_DIR, filePath)}`
+      );
+    } catch (err) {
+      if (!err || err.code !== 'ENOENT') {
+        throw err;
+      }
+    }
   }
 }
 
@@ -247,7 +259,10 @@ function isProcessAlive(pid) {
 
 function readLockInfo(lockPath) {
   try {
-    const stat = fs.statSync(lockPath);
+    const stat = fs.lstatSync(lockPath);
+    if (stat.isSymbolicLink() || !stat.isFile()) {
+      return { pid: null, createdAt: 0, mtimeMs: 0, parsed: null, isInvalid: true };
+    }
     const raw = fs.readFileSync(lockPath, 'utf8').trim();
     let parsed = null;
     if (raw) {
@@ -263,7 +278,7 @@ function readLockInfo(lockPath) {
       parsed && typeof parsed.createdAt === 'number' && Number.isFinite(parsed.createdAt)
         ? parsed.createdAt
         : stat.mtimeMs;
-    return { pid, createdAt, mtimeMs: stat.mtimeMs, parsed };
+    return { pid, createdAt, mtimeMs: stat.mtimeMs, parsed, isInvalid: false };
   } catch {
     return null;
   }
@@ -295,16 +310,19 @@ function acquireStaticBuildLock() {
 
       const now = Date.now();
       const ageMs = Math.max(0, now - Math.min(info.createdAt, info.mtimeMs));
+      const isInvalid = Boolean(info.isInvalid);
       const isStaleByAge = ageMs > STATIC_BUILD_LOCK_STALE_MS;
       const isStaleByPid = info.pid !== null && !isProcessAlive(info.pid);
       const isEmptyStale = info.pid === null && now - info.mtimeMs > 5000;
 
-      if (isStaleByAge || isStaleByPid || isEmptyStale) {
-        const reason = isStaleByPid
-          ? `dead PID ${info.pid}`
-          : isStaleByAge
-            ? `stale lock age (${Math.round(ageMs / 1000)}s > ${STATIC_BUILD_LOCK_STALE_MS / 1000}s)`
-            : 'empty stale lockfile';
+      if (isInvalid || isStaleByAge || isStaleByPid || isEmptyStale) {
+        const reason = isInvalid
+          ? 'symlinked/invalid lockfile'
+          : isStaleByPid
+            ? `dead PID ${info.pid}`
+            : isStaleByAge
+              ? `stale lock age (${Math.round(ageMs / 1000)}s > ${STATIC_BUILD_LOCK_STALE_MS / 1000}s)`
+              : 'empty stale lockfile';
         console.warn(
           `[build-github] Removing stale static build lock (${reason}): ${STATIC_BUILD_LOCK_PATH}`
         );
@@ -364,7 +382,7 @@ function releaseStaticBuildLock() {
   lockAcquired = false;
   try {
     const info = readLockInfo(STATIC_BUILD_LOCK_PATH);
-    if (!info || !info.parsed || !lockToken || info.parsed.token === lockToken) {
+    if (Boolean(info && info.parsed && lockToken && info.parsed.token === lockToken)) {
       fs.unlinkSync(STATIC_BUILD_LOCK_PATH);
     }
   } catch (err) {

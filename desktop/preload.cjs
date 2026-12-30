@@ -35,7 +35,7 @@ contextBridge.exposeInMainWorld('furryTownDesktop', {
         isElectron: true,
         steamConnected: false,
         playerName: '离线旅人',
-        appId: 480,
+        appId: 0,
         fullscreen: false,
       };
     }

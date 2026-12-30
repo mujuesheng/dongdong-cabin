@@ -1088,6 +1088,39 @@ class WeaponSfxEngine {
       }
     }
     if (
+      typeof document !== 'undefined' &&
+      document.hidden &&
+      this.ctx.state === 'running'
+    ) {
+      const ctx = this.ctx;
+      this.hiddenSuspended = true;
+      try {
+        const res = ctx.suspend();
+        if (res && typeof res.then === 'function') {
+          res
+            .then(() => {
+              if (
+                typeof document !== 'undefined' &&
+                !document.hidden &&
+                this.ctx === ctx &&
+                (ctx.state === 'suspended' || (ctx.state as string) === 'interrupted')
+              ) {
+                this.hiddenSuspended = false;
+                if (!this.isEffectiveMuted()) {
+                  try {
+                    ctx.resume().catch(() => {});
+                  } catch {
+                    // Ignore resume errors
+                  }
+                }
+              }
+            })
+            .catch(() => {});
+        }
+      } catch {
+        // Ignore suspend errors
+      }
+    } else if (
       !this.isEffectiveMuted() &&
       !(typeof document !== 'undefined' && document.hidden) &&
       (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted')
@@ -1361,6 +1394,7 @@ class WeaponSfxEngine {
       minIntervalMs?: number;
     }
   ): void {
+    if (typeof document !== 'undefined' && document.hidden) return;
     const volScale = this.getVolumeScale();
     if (volScale <= 0) return;
 
@@ -2123,6 +2157,7 @@ class WeaponSfxEngine {
    * Phase 3 is voiced slightly higher and tenser than Phase 2.
    */
   public playBossPhaseShiftSfx(phase: 2 | 3): void {
+    if (typeof document !== 'undefined' && document.hidden) return;
     const volScale = this.getVolumeScale();
     if (volScale <= 0) return;
 
@@ -2285,6 +2320,7 @@ class WeaponSfxEngine {
    * Calibrated at subtle gain with clickless attack/release so it cuts cleanly without ear fatigue.
    */
   public playBossTelegraphWarnSfx(): void {
+    if (typeof document !== 'undefined' && document.hidden) return;
     const volScale = this.getVolumeScale();
     if (volScale <= 0) return;
 
@@ -2379,6 +2415,7 @@ class WeaponSfxEngine {
    * Uses smooth linear/exponential envelopes and respects mute/volume guards.
    */
   public playRelicSynergyProcSfx(element: RelicSynergyElement): void {
+    if (typeof document !== 'undefined' && document.hidden) return;
     const volScale = this.getVolumeScale();
     if (volScale <= 0) return;
 

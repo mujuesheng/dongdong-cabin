@@ -280,6 +280,14 @@ const AmberSonarTuneModal: React.FC<{
     freqDiff <= SONAR_TARGET_SPEC.freqToleranceHz &&
     phaseDiff <= SONAR_TARGET_SPEC.phaseToleranceDeg;
 
+  const freqHzRef = useRef(freqHz);
+  freqHzRef.current = freqHz;
+  const phaseDegRef = useRef(phaseDeg);
+  phaseDegRef.current = phaseDeg;
+  const isLockedRef = useRef(isLocked);
+  isLockedRef.current = isLocked;
+  const redrawStaticRef = useRef<(() => void) | null>(null);
+
   useEffect(() => {
     const canvas = oscCanvasRef.current;
     if (!canvas) return;
@@ -337,9 +345,9 @@ const AmberSonarTuneModal: React.FC<{
         }
 
         // Player Probe Wave (Cyan -> Emerald when locked!)
-        const pK = (freqHz / 68) * 0.072;
-        const pRad = (phaseDeg * Math.PI) / 180;
-        ctx.fillStyle = isLocked ? '#34d399' : '#38bdf8';
+        const pK = (freqHzRef.current / 68) * 0.072;
+        const pRad = (phaseDegRef.current * Math.PI) / 180;
+        ctx.fillStyle = isLockedRef.current ? '#34d399' : '#38bdf8';
         for (let x = 0; x < w; x += 2) {
           const yVal =
             Math.sin(x * pK + pRad + t) * 26 +
@@ -365,6 +373,12 @@ const AmberSonarTuneModal: React.FC<{
       if (disposed || document.hidden || isOccluded || rafId) return;
       lastMs = performance.now();
       rafId = window.requestAnimationFrame(draw);
+    };
+
+    redrawStaticRef.current = () => {
+      if (!disposed && !document.hidden && !isOccluded && !rafId) {
+        draw(performance.now());
+      }
     };
 
     const onVisibility = () => {
@@ -410,6 +424,7 @@ const AmberSonarTuneModal: React.FC<{
     schedule();
     return () => {
       disposed = true;
+      redrawStaticRef.current = null;
       document.removeEventListener('visibilitychange', onVisibility);
       if (mq) {
         if (typeof mq.removeEventListener === 'function') {
@@ -421,6 +436,12 @@ const AmberSonarTuneModal: React.FC<{
       unsubDialogs();
       pauseLoop();
     };
+  }, []);
+
+  useEffect(() => {
+    if (isPixelcoreReducedMotion()) {
+      redrawStaticRef.current?.();
+    }
   }, [freqHz, phaseDeg, isLocked]);
 
   const handleConfirm = () => {
@@ -454,7 +475,7 @@ const AmberSonarTuneModal: React.FC<{
       aria-modal="true"
       aria-label="琥珀声纹共振调谐仪"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.button === 0 && e.target === e.currentTarget) onClose();
       }}
     >
       <div
@@ -664,7 +685,7 @@ const AmberForgeryAuditModal: React.FC<{
       aria-modal="true"
       aria-label="夜班守则伪展品验真台"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.button === 0 && e.target === e.currentTarget) onClose();
       }}
     >
       <div
@@ -980,8 +1001,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
   sessionTestimoniesRef.current = sessionTestimonies;
   const completedMinigamesRef = useRef(completedMinigames);
   completedMinigamesRef.current = completedMinigames;
-  const modalOpenRef = useRef(false);
-  modalOpenRef.current =
+  const modalOpen =
     showNotebook ||
     showBacklog ||
     exitConfirmOpen ||
@@ -989,6 +1009,8 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
     activeMinigame !== null ||
     activeDeathId !== null ||
     activeTrap !== null;
+  const modalOpenRef = useRef(modalOpen);
+  modalOpenRef.current = modalOpen;
 
   const currentRoom = MUSEUM_ROOMS[roomId];
   const activeBeatsRef = useRef(activeBeats);
@@ -1288,6 +1310,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
       origin: CutsceneOrigin,
       hotspot: MuseumHotspotDef | null = null
     ) => {
+      clearAllWalkInputs();
       setActiveHotspot(hotspot);
       setCutsceneOrigin(origin);
       setActiveBeats(beats);
@@ -1296,7 +1319,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
       setStageMode('cutscene');
       applyBeatChoreography(beats[0] ?? null);
     },
-    [applyBeatChoreography]
+    [applyBeatChoreography, clearAllWalkInputs]
   );
 
   // ---- Room Transitions ----
@@ -1450,6 +1473,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
   // ---- Trigger Hotspot ----
   const triggerHotspot = useCallback(
     (hs: MuseumHotspotDef) => {
+      if (finaleTimerRef.current !== null || liveRef.current.purifyAnimating) return;
       if (stageModeRef.current !== 'explore' || modalOpenRef.current) return;
       const s = liveRef.current;
       s.walkTargetX = null;
@@ -1669,18 +1693,26 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
     setActiveDeathId(null);
     if (!mutedRef.current) soundEngine.playClick();
     liveRef.current = createRoomLiveState(MUSEUM_ROOMS[def.safeRoom], def.safeX, 'right');
+    clearAllWalkInputs();
     setRoomId(def.safeRoom);
     setStageMode('explore');
     pushToast('已回到安全点！牢记《夜班策展守则》，切勿再触犯禁忌。', 'info', 3400);
-  }, [activeDeathId, pushToast]);
+  }, [activeDeathId, clearAllWalkInputs, pushToast]);
 
   // ---- External Dialog Occlusion & Visibility Auto-Pause ----
   const isOccludedByExternalDialog = useCallback((dialogs: readonly HTMLElement[]): boolean => {
     const root = rootRef.current;
     if (!root) return false;
     for (let i = 0; i < dialogs.length; i++) {
-      const el = dialogs[i];
-      if (el === root || root.contains(el) || el.contains(root)) continue;
+      const dlg = dialogs[i];
+      if (dlg === root || root.contains(dlg) || dlg.contains(root)) continue;
+      if (
+        dlg.getAttribute('aria-modal') === 'false' ||
+        dlg.hasAttribute('data-no-scrim') ||
+        dlg.hasAttribute('data-cameo-dialog')
+      ) {
+        continue;
+      }
       return true;
     }
     return false;
@@ -1773,10 +1805,10 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
   }, [clearAllWalkInputs, hasCachedExternalDialog]);
 
   useEffect(() => {
-    if (exitConfirmOpen) {
+    if (stageMode !== 'explore' || modalOpen || exitConfirmOpen) {
       clearAllWalkInputs();
     }
-  }, [clearAllWalkInputs, exitConfirmOpen]);
+  }, [clearAllWalkInputs, exitConfirmOpen, modalOpen, stageMode]);
 
   // ---- Keyboard Controls (Fullscreen-First Escape + WASD/Arrows + F Flashlight + E/Space + Tab) ----
   useEffect(() => {
@@ -1863,6 +1895,28 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
       if (showBacklog) return;
       if (finaleTimerRef.current !== null) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const inBtn = Boolean(target?.closest('button, a[href], summary, [role="button"]'));
+      if (
+        activeTrap !== null &&
+        activeDeathId === null &&
+        activeMinigame === null &&
+        !exitConfirmOpen &&
+        !showNotebook &&
+        !mobileMenuOpen
+      ) {
+        if (e.repeat) return;
+        if (e.key === '1') {
+          e.preventDefault();
+          handleTriggerTrapDeath(activeTrap.id);
+        } else if (e.key === '2') {
+          e.preventDefault();
+          const msg = activeTrap.safeFeedback;
+          setActiveTrap(null);
+          if (!mutedRef.current) soundEngine.playClick();
+          pushToast(msg, 'info', 3400);
+        }
+        return;
+      }
       if (
         !liveRef.current.purifyAnimating &&
         !e.repeat &&
@@ -1879,7 +1933,6 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
         return;
       }
       if (modalOpenRef.current) return;
-      const inBtn = Boolean(target?.closest('button, a[href], summary, [role="button"]'));
 
       if (!liveRef.current.purifyAnimating && !e.repeat && (e.key === 'f' || e.key === 'F')) {
         e.preventDefault();
@@ -1982,9 +2035,11 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
     exitConfirmOpen,
     handleRetryFromDeath,
     handleToggleFlashlight,
+    handleTriggerTrapDeath,
     hasFreshExternalDialog,
     mobileMenuOpen,
     handleExitMuseum,
+    pushToast,
     showBacklog,
     showNotebook,
     syncWalkInputs,
@@ -2437,7 +2492,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
         aria-modal="true"
         aria-label="第 0 号展厅卷宗与夜班守则"
         onMouseDown={(e) => {
-          if (e.target === e.currentTarget) setShowNotebook(false);
+          if (e.button === 0 && e.target === e.currentTarget) setShowNotebook(false);
         }}
       >
         <div
@@ -2795,7 +2850,10 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
         <div className="flex min-w-0 items-center gap-1.5">
           <button
             type="button"
-            onClick={() => setExitConfirmOpen(true)}
+            onClick={() => {
+              if (finaleTimerRef.current !== null || liveRef.current.purifyAnimating) return;
+              setExitConfirmOpen(true);
+            }}
             className="px-btn shrink-0"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
@@ -3190,7 +3248,10 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
           <div className="fixed top-[max(0.375rem,var(--safe-top))] left-[max(0.375rem,var(--safe-left))] z-30 flex max-w-[calc(100%-150px)] items-center gap-1">
             <button
               type="button"
-              onClick={() => setExitConfirmOpen(true)}
+              onClick={() => {
+                if (finaleTimerRef.current !== null || liveRef.current.purifyAnimating) return;
+                setExitConfirmOpen(true);
+              }}
               className="px-float-pill inline-flex shrink-0 items-center gap-0.5 px-2 py-1 text-[11px] font-black"
             >
               <ArrowLeft className="h-3 w-3" />
@@ -3422,7 +3483,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
           aria-modal="true"
           aria-label={activeTrap.promptTitle}
           onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setActiveTrap(null);
+            if (e.button === 0 && e.target === e.currentTarget) setActiveTrap(null);
           }}
         >
           <div
@@ -3483,7 +3544,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
           aria-modal="true"
           aria-label="退出第 0 号展厅"
           onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setExitConfirmOpen(false);
+            if (e.button === 0 && e.target === e.currentTarget) setExitConfirmOpen(false);
           }}
         >
           <div

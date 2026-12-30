@@ -1836,6 +1836,10 @@ export function CabinPage() {
   // Complete 8/8 matching furniture set in the living cabin unlocks its theme soundtrack; mix-and-match plays initial cabin BGM.
   const completeDecorSet = getCompleteFurnitureSet(decor);
   useEffect(() => {
+    if (showTitleScreen) {
+      worldBgmEngine.playZone('yard', skyMode);
+      return;
+    }
     if (
       zone === 'dungeon' ||
       zone === 'dorm' ||
@@ -1892,7 +1896,7 @@ export function CabinPage() {
     } else {
       worldBgmEngine.playZone(zone as WorldBgmZone, skyMode, completeDecorSet);
     }
-  }, [zone, skyMode, arcadeOpen, completeDecorSet]);
+  }, [showTitleScreen, zone, skyMode, arcadeOpen, completeDecorSet]);
 
   // Acquire ref-counted external mute lock while Arcade Hub is open so RF Bard MP3 also ducks cleanly
   useEffect(() => {
@@ -1956,7 +1960,7 @@ export function CabinPage() {
   return (
     <div
       className="pixel-ui-scope relative flex h-full w-full items-center justify-center overflow-hidden bg-[#120d0a]"
-      data-fullscreen-minigame={FULLSCREEN_MINIGAME_ZONES.has(zone) ? 'true' : undefined}
+      data-fullscreen-minigame={!showTitleScreen && FULLSCREEN_MINIGAME_ZONES.has(zone) ? 'true' : undefined}
     >
       <div className="game-stage-viewport h-full w-full">
       {zone === 'dungeon' ? (

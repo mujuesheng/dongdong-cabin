@@ -719,7 +719,10 @@ export function GamePauseModal({
 
   const handleToggleMute = () => {
     worldBgmEngine.unlock();
-    worldBgmEngine.toggleMute();
+    const nextMuted = worldBgmEngine.toggleMute();
+    if (!nextMuted && worldBgmEngine.isPaused()) {
+      worldBgmEngine.resume();
+    }
     setMuted(worldBgmEngine.getStatus().muted);
   };
 
@@ -736,6 +739,9 @@ export function GamePauseModal({
     if (muted) {
       worldBgmEngine.setMuted(false);
       setMuted(false);
+    }
+    if (worldBgmEngine.isPaused()) {
+      worldBgmEngine.resume();
     }
   };
 
@@ -1294,6 +1300,7 @@ export function GamePauseModal({
                     </span>
                     <button
                       type="button"
+                      data-bgm-mute-toggle="true"
                       aria-pressed={muted}
                       onClick={handleToggleMute}
                       className="px-btn !min-h-[24px] !px-2 text-[10px]"

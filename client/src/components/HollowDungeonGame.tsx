@@ -21423,6 +21423,7 @@ export function HollowDungeonGame({
 
                   <button
                     type="button"
+                    data-bgm-mute-toggle="true"
                     title={`当前 BGM：${bgmStatus.title}（${bgmStatus.moodLabel}）· 点击静音/恢复`}
                     onClick={() => {
                       const nextMuted = !dungeonBgmEngine.getStatus().muted;
@@ -22213,6 +22214,7 @@ export function HollowDungeonGame({
                 {/* Dynamic 24-Biome × 5-Mood Full-Length (~2 Min) 25-Instrument / Suno Hybrid BGM Pill */}
             <button
               type="button"
+              data-bgm-mute-toggle="true"
               onMouseDown={(e) => e.preventDefault()}
               title={`当前 BGM：${bgmStatus.title}（${bgmStatus.usingCustomAudio ? '自定义 Suno/ACE-Step 音频' : bgmStatus.instrumentLabel} · ${bgmStatus.moodLabel} · 完整版 ${bgmStatus.durationText} · ${bgmStatus.sectionLabel} · ${bgmStatus.bpm} BPM）· 左键切换静音，右键循环音量（${Math.round(bgmStatus.volume * 100)}%）`}
               onClick={() => {
