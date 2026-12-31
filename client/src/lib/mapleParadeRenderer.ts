@@ -232,12 +232,12 @@ export interface MapleRenderState {
 let cachedMapleMask: HTMLCanvasElement | null = null;
 function getMapleMaskCanvas(): HTMLCanvasElement | null {
   if (typeof document === 'undefined') return null;
-  if (!cachedMapleMask) {
+  if (!cachedMapleMask || cachedMapleMask.width <= 0 || cachedMapleMask.height <= 0) {
     cachedMapleMask = document.createElement('canvas');
     cachedMapleMask.width = MAPLE_W;
     cachedMapleMask.height = MAPLE_H;
   }
-  return cachedMapleMask;
+  return cachedMapleMask.width > 0 && cachedMapleMask.height > 0 ? cachedMapleMask : null;
 }
 
 const cachedSkyMap = new Map<string, HTMLCanvasElement>();
@@ -278,8 +278,9 @@ function getCachedBayerSky(
   stops: readonly string[]
 ): HTMLCanvasElement | null {
   if (typeof document === 'undefined') return null;
+  if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) return null;
   const hit = cachedSkyMap.get(key);
-  if (hit) return hit;
+  if (hit && hit.width > 0 && hit.height > 0) return hit;
 
   const canvas = document.createElement('canvas');
   canvas.width = w;
@@ -339,7 +340,7 @@ function getCachedBayerSky(
     }
   }
   cachedSkyMap.set(key, canvas);
-  return canvas;
+  return canvas.width > 0 && canvas.height > 0 ? canvas : null;
 }
 
 // ============================================================================
@@ -347,6 +348,7 @@ function getCachedBayerSky(
 // ============================================================================
 
 function clamp01(v: number): number {
+  if (!Number.isFinite(v)) return 0;
   return Math.max(0, Math.min(1, v));
 }
 
@@ -534,12 +536,15 @@ function drawPixelGlow(
   rings = 4
 ): void {
   ctx.save();
-  for (let i = rings; i >= 1; i--) {
-    const frac = i / rings;
-    ctx.globalAlpha = clamp01(maxAlpha * (1 - frac * 0.62) * (1.85 / rings));
-    fillPixelEllipse(ctx, cx, cy, Math.max(2, Math.round(rx * frac)), Math.max(2, Math.round(ry * frac)), hexColor);
+  try {
+    for (let i = rings; i >= 1; i--) {
+      const frac = i / rings;
+      ctx.globalAlpha = clamp01(maxAlpha * (1 - frac * 0.62) * (1.85 / rings));
+      fillPixelEllipse(ctx, cx, cy, Math.max(2, Math.round(rx * frac)), Math.max(2, Math.round(ry * frac)), hexColor);
+    }
+  } finally {
+    ctx.restore();
   }
-  ctx.restore();
 }
 
 function drawLayeredMaskHole(
@@ -991,9 +996,12 @@ function drawHiResStoneToro(
 
   // Ground contact shadow + warm amber stone light pool
   ctx.save();
-  ctx.globalAlpha = 0.34;
-  fillPixelEllipse(ctx, x + 2, y + 3, Math.round(24 * s), Math.round(6 * s), '#0e0812');
-  ctx.restore();
+  try {
+    ctx.globalAlpha = 0.34;
+    fillPixelEllipse(ctx, x + 2, y + 3, Math.round(24 * s), Math.round(6 * s), '#0e0812');
+  } finally {
+    ctx.restore();
+  }
   drawPixelGlow(ctx, x, y + 4, Math.round(52 * s), Math.round(14 * s), '#f59e0b', 0.2 * flicker, 3);
 
   // Stepped carved granite plinth (kiso)
@@ -1553,7 +1561,7 @@ function drawHiResSkyAndMoon(
   moon: { x: number; y: number; r: number; golden: boolean }
 ): void {
   const sky = getCachedBayerSky(key, HIRES_W, topH, stops);
-  if (sky) {
+  if (sky && sky.width > 0 && sky.height > 0) {
     ctx.drawImage(sky, 0, 0);
   } else {
     rect(ctx, 0, 0, HIRES_W, topH, stops[0] ?? '#120b24');
@@ -1610,12 +1618,15 @@ function drawHiResSkyAndMoon(
   );
   // Subtle harvest-moon maria / crater silhouettes (crisp pixel blobs)
   ctx.save();
-  ctx.globalAlpha = golden ? 0.2 : 0.14;
-  const mariaCol = golden ? '#b45309' : '#64748b';
-  fillPixelEllipse(ctx, x + Math.round(r * 0.22), y + Math.round(r * 0.16), Math.round(r * 0.26), Math.round(r * 0.2), mariaCol);
-  fillPixelEllipse(ctx, x - Math.round(r * 0.24), y + Math.round(r * 0.28), Math.round(r * 0.18), Math.round(r * 0.14), mariaCol);
-  fillPixelEllipse(ctx, x + Math.round(r * 0.34), y - Math.round(r * 0.24), Math.round(r * 0.15), Math.round(r * 0.13), mariaCol);
-  ctx.restore();
+  try {
+    ctx.globalAlpha = golden ? 0.2 : 0.14;
+    const mariaCol = golden ? '#b45309' : '#64748b';
+    fillPixelEllipse(ctx, x + Math.round(r * 0.22), y + Math.round(r * 0.16), Math.round(r * 0.26), Math.round(r * 0.2), mariaCol);
+    fillPixelEllipse(ctx, x - Math.round(r * 0.24), y + Math.round(r * 0.28), Math.round(r * 0.18), Math.round(r * 0.14), mariaCol);
+    fillPixelEllipse(ctx, x + Math.round(r * 0.34), y - Math.round(r * 0.24), Math.round(r * 0.15), Math.round(r * 0.13), mariaCol);
+  } finally {
+    ctx.restore();
+  }
 }
 
 // ============================================================================
@@ -2138,25 +2149,28 @@ function drawMapleTeahouseSceneHiRes(ctx: CanvasRenderingContext2D, state: Maple
     // Swaying exterior maple branch & crisp layered 5-lobe leaf silhouette behind paper!
     const sway = Math.round(Math.sin(t * 1.85 + seed) * 6);
     ctx.save();
-    ctx.globalAlpha = 0.36;
-    drawPixelLine(ctx, sx + 8, sy + 52, sx + sw - 26, sy + 24 + Math.round(sway * 0.4), '#4c1816', 6);
-    drawPixelLine(ctx, sx + 74, sy + 42, sx + 146 + sway, sy + 92, '#4c1816', 4);
-    const leafSpots: readonly [number, number, number][] = [
-      [42, 34, 18],
-      [96, 26, 22],
-      [158, 42, 20],
-      [212, 28, 18],
-      [118, 78, 22],
-      [172, 92, 18],
-      [68, 86, 16],
-    ];
-    for (let li = 0; li < leafSpots.length; li++) {
-      const [ox, oy, rad] = leafSpots[li]!;
-      if (ox + rad < sw - 8) {
-        drawShojiMapleLeafSilhouette(ctx, sx + ox + sway, sy + oy, rad, '#6b1c18', '#99281d', seed * 17 + li * 7);
+    try {
+      ctx.globalAlpha = 0.36;
+      drawPixelLine(ctx, sx + 8, sy + 52, sx + sw - 26, sy + 24 + Math.round(sway * 0.4), '#4c1816', 6);
+      drawPixelLine(ctx, sx + 74, sy + 42, sx + 146 + sway, sy + 92, '#4c1816', 4);
+      const leafSpots: readonly [number, number, number][] = [
+        [42, 34, 18],
+        [96, 26, 22],
+        [158, 42, 20],
+        [212, 28, 18],
+        [118, 78, 22],
+        [172, 92, 18],
+        [68, 86, 16],
+      ];
+      for (let li = 0; li < leafSpots.length; li++) {
+        const [ox, oy, rad] = leafSpots[li]!;
+        if (ox + rad < sw - 8) {
+          drawShojiMapleLeafSilhouette(ctx, sx + ox + sway, sy + oy, rad, '#6b1c18', '#99281d', seed * 17 + li * 7);
+        }
       }
+    } finally {
+      ctx.restore();
     }
-    ctx.restore();
 
     // Crisp kumiko shoji wooden grid mullions
     for (let gx = sx + 38; gx < sx + sw - 4; gx += 38) {
@@ -2240,9 +2254,12 @@ function drawMapleTeahouseSceneHiRes(ctx: CanvasRenderingContext2D, state: Maple
   rect(ctx, 526, 450, 20, 4, '#eab308');
   // Ground table shadow
   ctx.save();
-  ctx.globalAlpha = 0.34;
-  fillPixelEllipse(ctx, 454, 516, 108, 10, '#12080a');
-  ctx.restore();
+  try {
+    ctx.globalAlpha = 0.34;
+    fillPixelEllipse(ctx, 454, 516, 108, 10, '#12080a');
+  } finally {
+    ctx.restore();
+  }
 
   // Cast-iron Tetsubin Teapot with dimpled arare texture & arched handle
   fillPixelEllipse(ctx, 404, 428, 26, 5, 'rgba(18, 8, 10, 0.55)');
@@ -2365,15 +2382,18 @@ function drawMapleTeahouseSceneHiRes(ctx: CanvasRenderingContext2D, state: Maple
     if (unfurl > 0.35) {
       const revealAlpha = clamp01((unfurl - 0.35) / 0.65);
       ctx.save();
-      ctx.globalAlpha = revealAlpha;
-      rect(ctx, scX + 10, scY + 25, scW - 34, 3, '#991b1b');
-      rect(ctx, scX + 10, scY + 32, scW - 44, 3, '#b91c1c');
-      rect(ctx, scX + 10, scY + 39, scW - 28, 3, '#7f1d1d');
-      // Glowing crimson-gold shrine hankou seal stamp
-      rect(ctx, scX + scW - 20, scY + scH - 18, 12, 12, '#dc2626');
-      rect(ctx, scX + scW - 18, scY + scH - 16, 8, 8, '#fef08a');
-      rect(ctx, scX + scW - 16, scY + scH - 14, 4, 4, '#dc2626');
-      ctx.restore();
+      try {
+        ctx.globalAlpha = revealAlpha;
+        rect(ctx, scX + 10, scY + 25, scW - 34, 3, '#991b1b');
+        rect(ctx, scX + 10, scY + 32, scW - 44, 3, '#b91c1c');
+        rect(ctx, scX + 10, scY + 39, scW - 28, 3, '#7f1d1d');
+        // Glowing crimson-gold shrine hankou seal stamp
+        rect(ctx, scX + scW - 20, scY + scH - 18, 12, 12, '#dc2626');
+        rect(ctx, scX + scW - 18, scY + scH - 16, 8, 8, '#fef08a');
+        rect(ctx, scX + scW - 16, scY + scH - 14, 4, 4, '#dc2626');
+      } finally {
+        ctx.restore();
+      }
     }
   }
   // Hardwood storyteller clapper (惊堂木)
@@ -2854,122 +2874,125 @@ function drawBambooFoxShrineSceneHiRes(ctx: CanvasRenderingContext2D, state: Map
     const pulse = 0.78 + 0.22 * Math.sin(t * 4.2);
 
     ctx.save();
-    // Clip cleanly along mossy flagstone horizon so steps & portal physically emerge out of the mist!
-    ctx.beginPath();
-    ctx.rect(956, 232, 316, 288);
-    ctx.clip();
+    try {
+      // Clip cleanly along mossy flagstone horizon so steps & portal physically emerge out of the mist!
+      ctx.beginPath();
+      ctx.rect(956, 232, 316, 288);
+      ctx.clip();
 
-    // Moon-Cloud Archway & Golden Portal rising from bamboo mist (delayed behind lower steps)
-    const archP = clamp01((stepsProg - 0.3) / 0.7);
-    if (archP > 0.01) {
-      const archEase = 1 - Math.pow(1 - archP, 3);
-      const archOffY = Math.round((1 - archEase) * 188);
-      const portalY = 344 + archOffY;
-      drawBevelPanel(ctx, 1052, portalY, 120, 174, '#7f1d1d', '#24070a', 3);
-      // Curved shrine archway lintel cap + golden moon crest
-      drawBevelPanel(ctx, 1038, portalY - 14, 148, 16, '#991b1b', '#24070a', 2);
-      rect(ctx, 1044, portalY - 10, 136, 3, '#fbbf24');
-      fillPixelEllipse(ctx, 1112, portalY - 18, 12, 10, '#24070a');
-      fillPixelEllipse(ctx, 1112, portalY - 18, 9, 8, '#fde047');
-      fillPixelEllipse(ctx, 1110, portalY - 20, 5, 4, '#fffbeb');
-      // Luminous golden moon-cloud gateway interior
-      rect(ctx, 1066, portalY + 14, 92, 156, '#fde047');
-      rect(ctx, 1078, portalY + 26, 68, 136, '#fffbeb');
-      drawPixelGlow(
-        ctx,
-        1112,
-        portalY + 90,
-        96 * pulse * archEase,
-        108 * pulse * archEase,
-        '#fbbf24',
-        0.4 * pulse * archEase,
-        4
-      );
-    }
-
-    // 6 Tiered Moon-Cloud Stone Steps physically rising one-by-one from the bamboo mist!
-    const stepCount = 6;
-    for (let i = 0; i < stepCount; i++) {
-      const localP = clamp01((stepsProg - i * 0.1) / 0.36);
-      if (localP <= 0.01) continue;
-      const eased = 1 - Math.pow(1 - localP, 3);
-      const sx = 988 + i * 14;
-      const targetY = 502 - i * 19;
-      const sw = 122 - i * 6;
-      const sh = 14;
-      const curY = Math.round(targetY + (1 - eased) * 70);
-
-      // Golden spirit lift aura beneath each rising stone step
-      drawPixelGlow(
-        ctx,
-        sx + sw * 0.5,
-        curY + sh,
-        sw * 0.56,
-        14,
-        '#fbbf24',
-        (0.24 + (1 - eased) * 0.28) * pulse,
-        2
-      );
-      // Carved mossy-granite stone step with golden inlaid moon-cloud front edge
-      drawBevelPanel(ctx, sx, curY, sw, sh, '#4d5d63', '#141c24', 2);
-      rect(ctx, sx + 3, curY + 2, sw - 6, 3, '#fde047');
-      rect(ctx, sx + 5, curY + 2, sw - 10, 1, '#fffbeb');
-      rect(ctx, sx + 6, curY + 7, Math.max(8, sw - 12), 2, '#f59e0b');
-
-      // Clinging silver-gold mist puffs drifting beneath ascending steps
-      if (localP < 0.96) {
-        const mistAlpha = (1 - localP) * 0.55;
-        fillPixelEllipse(
+      // Moon-Cloud Archway & Golden Portal rising from bamboo mist (delayed behind lower steps)
+      const archP = clamp01((stepsProg - 0.3) / 0.7);
+      if (archP > 0.01) {
+        const archEase = 1 - Math.pow(1 - archP, 3);
+        const archOffY = Math.round((1 - archEase) * 188);
+        const portalY = 344 + archOffY;
+        drawBevelPanel(ctx, 1052, portalY, 120, 174, '#7f1d1d', '#24070a', 3);
+        // Curved shrine archway lintel cap + golden moon crest
+        drawBevelPanel(ctx, 1038, portalY - 14, 148, 16, '#991b1b', '#24070a', 2);
+        rect(ctx, 1044, portalY - 10, 136, 3, '#fbbf24');
+        fillPixelEllipse(ctx, 1112, portalY - 18, 12, 10, '#24070a');
+        fillPixelEllipse(ctx, 1112, portalY - 18, 9, 8, '#fde047');
+        fillPixelEllipse(ctx, 1110, portalY - 20, 5, 4, '#fffbeb');
+        // Luminous golden moon-cloud gateway interior
+        rect(ctx, 1066, portalY + 14, 92, 156, '#fde047');
+        rect(ctx, 1078, portalY + 26, 68, 136, '#fffbeb');
+        drawPixelGlow(
           ctx,
-          sx + Math.round(sw * 0.35),
-          curY + sh + 2,
-          26,
-          7,
-          `rgba(254, 243, 199, ${mistAlpha.toFixed(2)})`
-        );
-        fillPixelEllipse(
-          ctx,
-          sx + Math.round(sw * 0.72),
-          curY + sh + 3,
-          22,
-          6,
-          `rgba(186, 230, 253, ${(mistAlpha * 0.85).toFixed(2)})`
+          1112,
+          portalY + 90,
+          96 * pulse * archEase,
+          108 * pulse * archEase,
+          '#fbbf24',
+          0.4 * pulse * archEase,
+          4
         );
       }
-    }
 
-    // Churning golden-silver mist cushion at base of rising stairway
-    const mistBoost = stepsProg < 0.98 ? 0.36 : 0.16;
-    for (let m = 0; m < 5; m++) {
-      const mx = 984 + m * 42 + Math.round(Math.sin(t * 2.4 + m) * 8);
-      fillPixelEllipse(ctx, mx, 514, 38, 10, `rgba(254, 243, 199, ${mistBoost.toFixed(2)})`);
-      fillPixelEllipse(ctx, mx + 10, 506, 24, 7, `rgba(253, 224, 71, ${(mistBoost * 0.7).toFixed(2)})`);
-    }
+      // 6 Tiered Moon-Cloud Stone Steps physically rising one-by-one from the bamboo mist!
+      const stepCount = 6;
+      for (let i = 0; i < stepCount; i++) {
+        const localP = clamp01((stepsProg - i * 0.1) / 0.36);
+        if (localP <= 0.01) continue;
+        const eased = 1 - Math.pow(1 - localP, 3);
+        const sx = 988 + i * 14;
+        const targetY = 502 - i * 19;
+        const sw = 122 - i * 6;
+        const sh = 14;
+        const curY = Math.round(targetY + (1 - eased) * 70);
 
-    // Cascading golden spirit petals & sparkles fluttering off the rising stone steps!
-    const petalCount = stepsProg < 0.98 ? 20 : 12;
-    for (let p = 0; p < petalCount; p++) {
-      const phase = (t * (0.55 + (p % 4) * 0.12) + p * 0.19) % 1;
-      const px0 = 986 + ((p * 37) % 192) + Math.round(Math.sin(t * 3.1 + p) * 14);
-      const py0 = 336 + Math.round(phase * 182);
-      const tilt = Math.sin(t * 4.2 + p);
-      if (p % 3 === 0) {
-        rect(ctx, px0, py0, 3, 3, '#fef08a');
-        px(ctx, px0 + 1, py0 + 1, '#ffffff');
-      } else {
-        drawHiResMapleLeaf(
+        // Golden spirit lift aura beneath each rising stone step
+        drawPixelGlow(
           ctx,
-          px0,
-          py0,
-          p % 2 === 0 ? '#fbbf24' : '#f59e0b',
-          '#fef9c3',
-          1,
-          tilt
+          sx + sw * 0.5,
+          curY + sh,
+          sw * 0.56,
+          14,
+          '#fbbf24',
+          (0.24 + (1 - eased) * 0.28) * pulse,
+          2
         );
-      }
-    }
+        // Carved mossy-granite stone step with golden inlaid moon-cloud front edge
+        drawBevelPanel(ctx, sx, curY, sw, sh, '#4d5d63', '#141c24', 2);
+        rect(ctx, sx + 3, curY + 2, sw - 6, 3, '#fde047');
+        rect(ctx, sx + 5, curY + 2, sw - 10, 1, '#fffbeb');
+        rect(ctx, sx + 6, curY + 7, Math.max(8, sw - 12), 2, '#f59e0b');
 
-    ctx.restore();
+        // Clinging silver-gold mist puffs drifting beneath ascending steps
+        if (localP < 0.96) {
+          const mistAlpha = (1 - localP) * 0.55;
+          fillPixelEllipse(
+            ctx,
+            sx + Math.round(sw * 0.35),
+            curY + sh + 2,
+            26,
+            7,
+            `rgba(254, 243, 199, ${mistAlpha.toFixed(2)})`
+          );
+          fillPixelEllipse(
+            ctx,
+            sx + Math.round(sw * 0.72),
+            curY + sh + 3,
+            22,
+            6,
+            `rgba(186, 230, 253, ${(mistAlpha * 0.85).toFixed(2)})`
+          );
+        }
+      }
+
+      // Churning golden-silver mist cushion at base of rising stairway
+      const mistBoost = stepsProg < 0.98 ? 0.36 : 0.16;
+      for (let m = 0; m < 5; m++) {
+        const mx = 984 + m * 42 + Math.round(Math.sin(t * 2.4 + m) * 8);
+        fillPixelEllipse(ctx, mx, 514, 38, 10, `rgba(254, 243, 199, ${mistBoost.toFixed(2)})`);
+        fillPixelEllipse(ctx, mx + 10, 506, 24, 7, `rgba(253, 224, 71, ${(mistBoost * 0.7).toFixed(2)})`);
+      }
+
+      // Cascading golden spirit petals & sparkles fluttering off the rising stone steps!
+      const petalCount = stepsProg < 0.98 ? 20 : 12;
+      for (let p = 0; p < petalCount; p++) {
+        const phase = (t * (0.55 + (p % 4) * 0.12) + p * 0.19) % 1;
+        const px0 = 986 + ((p * 37) % 192) + Math.round(Math.sin(t * 3.1 + p) * 14);
+        const py0 = 336 + Math.round(phase * 182);
+        const tilt = Math.sin(t * 4.2 + p);
+        if (p % 3 === 0) {
+          rect(ctx, px0, py0, 3, 3, '#fef08a');
+          px(ctx, px0 + 1, py0 + 1, '#ffffff');
+        } else {
+          drawHiResMapleLeaf(
+            ctx,
+            px0,
+            py0,
+            p % 2 === 0 ? '#fbbf24' : '#f59e0b',
+            '#fef9c3',
+            1,
+            tilt
+          );
+        }
+      }
+
+    } finally {
+      ctx.restore();
+    }
   }
 
   // 5. Drifting Silver-Jade Mist Bands & Swirling Luminescent Spirit Fireflies
@@ -3152,15 +3175,18 @@ function drawMoonlitAltarSceneHiRes(ctx: CanvasRenderingContext2D, state: MapleR
       if (fadeAlpha <= 0.04) continue;
 
       ctx.save();
-      ctx.globalAlpha = fadeAlpha;
-      drawPixelGlow(ctx, sx + lw / 2, sy + lh / 2, 28 * sz, 28 * sz, '#f97316', 0.36, 3);
-      fillRoundedPixelRect(ctx, sx - 1, sy - 1, lw + 2, lh + 2, 3, '#450a0a');
-      fillRoundedPixelRect(ctx, sx, sy, lw, lh, 2, i % 3 === 0 ? '#ea580c' : '#dc2626');
-      fillRoundedPixelRect(ctx, sx + 2, sy + 3, Math.max(4, lw - 4), Math.max(5, lh - 7), 2, '#fde047');
-      rect(ctx, sx + Math.floor(lw / 2) - 1, sy + lh - 4, 2, 3, '#ffffff');
-      // Trailing golden flame spark below rising sky-lantern
-      rect(ctx, sx + Math.floor(lw / 2), sy + lh + 3 + (i % 4), 2, 2, '#fef08a');
-      ctx.restore();
+      try {
+        ctx.globalAlpha = fadeAlpha;
+        drawPixelGlow(ctx, sx + lw / 2, sy + lh / 2, 28 * sz, 28 * sz, '#f97316', 0.36, 3);
+        fillRoundedPixelRect(ctx, sx - 1, sy - 1, lw + 2, lh + 2, 3, '#450a0a');
+        fillRoundedPixelRect(ctx, sx, sy, lw, lh, 2, i % 3 === 0 ? '#ea580c' : '#dc2626');
+        fillRoundedPixelRect(ctx, sx + 2, sy + 3, Math.max(4, lw - 4), Math.max(5, lh - 7), 2, '#fde047');
+        rect(ctx, sx + Math.floor(lw / 2) - 1, sy + lh - 4, 2, 3, '#ffffff');
+        // Trailing golden flame spark below rising sky-lantern
+        rect(ctx, sx + Math.floor(lw / 2), sy + lh + 3 + (i % 4), 2, 2, '#fef08a');
+      } finally {
+        ctx.restore();
+      }
     }
   }
 
@@ -3343,31 +3369,34 @@ function drawScenePortalLabels(ctx: CanvasRenderingContext2D, state: MapleRender
         ? `← ${door.label}`
         : `${door.label} →`;
     ctx.save();
-    ctx.font = '700 9px "Microsoft YaHei", "PingFang SC", monospace';
-    const tw = Math.ceil(ctx.measureText(arrow).width);
-    const pw = Math.max(58, Math.min(126, tw + 12));
-    const ph = 15;
-    const px0 = isLeft ? 8 : MAPLE_W - pw - 8;
-    const py0 = dy - 28;
-    drawSteppedPill(
-      ctx,
-      px0,
-      py0,
-      pw,
-      ph,
-      'rgba(22, 12, 24, 0.90)',
-      door.locked ? '#64748b' : door.highlight ? '#fde047' : '#ef4444',
-      door.locked
-        ? 'rgba(148, 163, 184, 0.35)'
-        : door.highlight
-          ? 'rgba(254, 240, 138, 0.75)'
-          : 'rgba(252, 165, 165, 0.55)'
-    );
-    ctx.fillStyle = door.locked ? '#94a3b8' : door.highlight ? '#fef08a' : '#ffe4e6';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(arrow, px0 + Math.floor(pw / 2), py0 + 8);
-    ctx.restore();
+    try {
+      ctx.font = '700 9px "Microsoft YaHei", "PingFang SC", monospace';
+      const tw = Math.ceil(ctx.measureText(arrow).width);
+      const pw = Math.max(58, Math.min(126, tw + 12));
+      const ph = 15;
+      const px0 = isLeft ? 8 : MAPLE_W - pw - 8;
+      const py0 = dy - 28;
+      drawSteppedPill(
+        ctx,
+        px0,
+        py0,
+        pw,
+        ph,
+        'rgba(22, 12, 24, 0.90)',
+        door.locked ? '#64748b' : door.highlight ? '#fde047' : '#ef4444',
+        door.locked
+          ? 'rgba(148, 163, 184, 0.35)'
+          : door.highlight
+            ? 'rgba(254, 240, 138, 0.75)'
+            : 'rgba(252, 165, 165, 0.55)'
+      );
+      ctx.fillStyle = door.locked ? '#94a3b8' : door.highlight ? '#fef08a' : '#ffe4e6';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(arrow, px0 + Math.floor(pw / 2), py0 + 8);
+    } finally {
+      ctx.restore();
+    }
   }
 }
 
@@ -3428,88 +3457,91 @@ function drawCastAndPlayerNameplates(
   state: MapleRenderState
 ): void {
   ctx.save();
-  ctx.font = 'bold 9px "Microsoft YaHei", "PingFang SC", monospace';
+  try {
+    ctx.font = 'bold 9px "Microsoft YaHei", "PingFang SC", monospace';
 
-  const entries: NameplateEntry[] = [];
-  const mpFloorY = getMapleFloorY(state.sceneId);
-  const mpDelta = mpFloorY - MAPLE_FLOOR_Y;
-  for (const actor of state.actors) {
-    const tw = Math.ceil(ctx.measureText(actor.name).width);
-    const pillW = Math.max(36, Math.min(82, tw + (actor.isSpeaking ? 16 : 12)));
-    entries.push({
-      x: Math.round(actor.x - pillW / 2),
-      y: Math.round(actor.y + mpDelta + 7),
-      w: pillW,
-      h: 13,
-      label: actor.name,
-      speaking: Boolean(actor.isSpeaking),
-      isPlayer: false,
-    });
-  }
+    const entries: NameplateEntry[] = [];
+    const mpFloorY = getMapleFloorY(state.sceneId);
+    const mpDelta = mpFloorY - MAPLE_FLOOR_Y;
+    for (const actor of state.actors) {
+      const tw = Math.ceil(ctx.measureText(actor.name).width);
+      const pillW = Math.max(36, Math.min(82, tw + (actor.isSpeaking ? 16 : 12)));
+      entries.push({
+        x: Math.round(actor.x - pillW / 2),
+        y: Math.round(actor.y + mpDelta + 7),
+        w: pillW,
+        h: 13,
+        label: actor.name,
+        speaking: Boolean(actor.isSpeaking),
+        isPlayer: false,
+      });
+    }
 
-  const safeBottomY = 316;
-  if (state.playerName) {
-    const tw = Math.ceil(ctx.measureText(state.playerName).width);
-    const pillW = Math.max(36, Math.min(86, tw + (state.playerSpeaking ? 16 : 12)));
-    const pillH = 13;
-    const pBelowY = mpFloorY + 7;
-    const pY =
-      mpFloorY >= 304 || pBelowY + pillH > safeBottomY
-        ? Math.max(16, Math.round(mpFloorY - state.playerHopY - 80 - pillH))
-        : pBelowY;
-    entries.push({
-      x: Math.round(state.playerX - pillW / 2),
-      y: pY,
-      w: pillW,
-      h: pillH,
-      label: state.playerName,
-      speaking: state.playerSpeaking,
-      isPlayer: true,
-    });
-  }
+    const safeBottomY = 316;
+    if (state.playerName) {
+      const tw = Math.ceil(ctx.measureText(state.playerName).width);
+      const pillW = Math.max(36, Math.min(86, tw + (state.playerSpeaking ? 16 : 12)));
+      const pillH = 13;
+      const pBelowY = mpFloorY + 7;
+      const pY =
+        mpFloorY >= 304 || pBelowY + pillH > safeBottomY
+          ? Math.max(16, Math.round(mpFloorY - state.playerHopY - 80 - pillH))
+          : pBelowY;
+      entries.push({
+        x: Math.round(state.playerX - pillW / 2),
+        y: pY,
+        w: pillW,
+        h: pillH,
+        label: state.playerName,
+        speaking: state.playerSpeaking,
+        isPlayer: true,
+      });
+    }
 
-  // Sort left-to-right and gently separate any overlapping compact nameplates per vertical band
-  const gap = 4;
-  for (const band of [entries.filter((e) => e.y < 260), entries.filter((e) => e.y >= 260)]) {
-    band.sort((a, b) => a.x - b.x);
-    for (let pass = 0; pass < 2; pass++) {
-      for (let i = 0; i < band.length; i++) {
-        const e = band[i]!;
-        e.x = Math.max(6, Math.min(MAPLE_W - e.w - 6, e.x));
-        if (i > 0) {
-          const prev = band[i - 1]!;
-          const minX = prev.x + prev.w + gap;
-          if (e.x < minX) {
-            const overlap = minX - e.x;
-            const shiftLeft = Math.floor(overlap / 2);
-            prev.x = Math.max(6, prev.x - shiftLeft);
-            e.x = Math.min(MAPLE_W - e.w - 6, prev.x + prev.w + gap);
+    // Sort left-to-right and gently separate any overlapping compact nameplates per vertical band
+    const gap = 4;
+    for (const band of [entries.filter((e) => e.y < 260), entries.filter((e) => e.y >= 260)]) {
+      band.sort((a, b) => a.x - b.x);
+      for (let pass = 0; pass < 2; pass++) {
+        for (let i = 0; i < band.length; i++) {
+          const e = band[i]!;
+          e.x = Math.max(6, Math.min(MAPLE_W - e.w - 6, e.x));
+          if (i > 0) {
+            const prev = band[i - 1]!;
+            const minX = prev.x + prev.w + gap;
+            if (e.x < minX) {
+              const overlap = minX - e.x;
+              const shiftLeft = Math.floor(overlap / 2);
+              prev.x = Math.max(6, prev.x - shiftLeft);
+              e.x = Math.min(MAPLE_W - e.w - 6, prev.x + prev.w + gap);
+            }
           }
         }
       }
     }
-  }
 
-  for (const e of entries) {
-    const bg = e.speaking ? 'rgba(42, 14, 24, 0.94)' : 'rgba(18, 10, 22, 0.88)';
-    const border = e.speaking ? '#fde047' : e.isPlayer ? '#f97316' : '#b91c1c';
-    const topHi = e.speaking
-      ? 'rgba(254, 240, 138, 0.78)'
-      : e.isPlayer
-        ? 'rgba(253, 186, 116, 0.5)'
-        : 'rgba(252, 165, 165, 0.42)';
-    drawSteppedPill(ctx, e.x, e.y, e.w, e.h, bg, border, topHi);
-    if (e.speaking) {
-      const pip = Math.sin(state.time * 7.5) > -0.2 ? '#fef08a' : '#f59e0b';
-      rect(ctx, e.x + 3, e.y + 6, 2, 2, pip);
-      rect(ctx, e.x + e.w - 5, e.y + 6, 2, 2, pip);
+    for (const e of entries) {
+      const bg = e.speaking ? 'rgba(42, 14, 24, 0.94)' : 'rgba(18, 10, 22, 0.88)';
+      const border = e.speaking ? '#fde047' : e.isPlayer ? '#f97316' : '#b91c1c';
+      const topHi = e.speaking
+        ? 'rgba(254, 240, 138, 0.78)'
+        : e.isPlayer
+          ? 'rgba(253, 186, 116, 0.5)'
+          : 'rgba(252, 165, 165, 0.42)';
+      drawSteppedPill(ctx, e.x, e.y, e.w, e.h, bg, border, topHi);
+      if (e.speaking) {
+        const pip = Math.sin(state.time * 7.5) > -0.2 ? '#fef08a' : '#f59e0b';
+        rect(ctx, e.x + 3, e.y + 6, 2, 2, pip);
+        rect(ctx, e.x + e.w - 5, e.y + 6, 2, 2, pip);
+      }
+      ctx.fillStyle = e.speaking ? '#fef08a' : e.isPlayer ? '#ffedd5' : '#ffe4e6';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(e.label, e.x + Math.floor(e.w / 2), e.y + 7);
     }
-    ctx.fillStyle = e.speaking ? '#fef08a' : e.isPlayer ? '#ffedd5' : '#ffe4e6';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(e.label, e.x + Math.floor(e.w / 2), e.y + 7);
+  } finally {
+    ctx.restore();
   }
-  ctx.restore();
 }
 
 // ============================================================================
@@ -3544,131 +3576,134 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: MapleRende
   const t = state.time;
 
   ctx.save();
-  for (const hs of state.hotspots) {
-    const isNearby = state.nearbyHotspotId === hs.id;
-    const isHovered = state.hoveredHotspotId === hs.id;
-    const active = isNearby || isHovered;
-    const rx = Math.round(hs.x);
-    const ry = Math.round(hs.y);
-    const rw = Math.round(hs.w);
-    const rh = Math.round(hs.h);
-    const cx = Math.round(rx + rw / 2);
-    const pulse = 0.72 + 0.28 * Math.sin(t * 4.4 + rx * 0.05);
-    const isFolk = hs.kind === 'folk';
-    const isMech = hs.kind === 'mech';
-    const isTaboo = hs.kind === 'taboo';
+  try {
+    for (const hs of state.hotspots) {
+      const isNearby = state.nearbyHotspotId === hs.id;
+      const isHovered = state.hoveredHotspotId === hs.id;
+      const active = isNearby || isHovered;
+      const rx = Math.round(hs.x);
+      const ry = Math.round(hs.y);
+      const rw = Math.round(hs.w);
+      const rh = Math.round(hs.h);
+      const cx = Math.round(rx + rw / 2);
+      const pulse = 0.72 + 0.28 * Math.sin(t * 4.4 + rx * 0.05);
+      const isFolk = hs.kind === 'folk';
+      const isMech = hs.kind === 'mech';
+      const isTaboo = hs.kind === 'taboo';
 
-    // Crisp fitted stepped-pixel corner brackets tightly hugging the prop's exact rendered sprite box (pure fillRect)
-    const pad = active ? 3 : 1;
-    const x1 = rx - pad;
-    const y1 = ry - pad;
-    const x2 = rx + rw + pad;
-    const y2 = ry + rh + pad;
-    const arm = Math.max(5, Math.min(9, Math.floor(Math.min(rw, rh) * 0.35)));
+      // Crisp fitted stepped-pixel corner brackets tightly hugging the prop's exact rendered sprite box (pure fillRect)
+      const pad = active ? 3 : 1;
+      const x1 = rx - pad;
+      const y1 = ry - pad;
+      const x2 = rx + rw + pad;
+      const y2 = ry + rh + pad;
+      const arm = Math.max(5, Math.min(9, Math.floor(Math.min(rw, rh) * 0.35)));
 
-    const fillAlpha = hs.completed ? (active ? 0.14 : 0.05) : active ? 0.16 : 0.07;
-    ctx.fillStyle = isTaboo
-      ? `rgba(225, 29, 72, ${(active ? 0.24 : 0.12).toFixed(2)})`
-      : hs.completed
-        ? `rgba(16, 185, 129, ${fillAlpha.toFixed(2)})`
-        : isMech
-          ? `rgba(251, 191, 36, ${fillAlpha.toFixed(2)})`
-          : isFolk
-            ? `rgba(251, 146, 60, ${fillAlpha.toFixed(2)})`
-            : `rgba(239, 68, 68, ${fillAlpha.toFixed(2)})`;
-    ctx.fillRect(rx, ry, rw, rh);
+      const fillAlpha = hs.completed ? (active ? 0.14 : 0.05) : active ? 0.16 : 0.07;
+      ctx.fillStyle = isTaboo
+        ? `rgba(225, 29, 72, ${(active ? 0.24 : 0.12).toFixed(2)})`
+        : hs.completed
+          ? `rgba(16, 185, 129, ${fillAlpha.toFixed(2)})`
+          : isMech
+            ? `rgba(251, 191, 36, ${fillAlpha.toFixed(2)})`
+            : isFolk
+              ? `rgba(251, 146, 60, ${fillAlpha.toFixed(2)})`
+              : `rgba(239, 68, 68, ${fillAlpha.toFixed(2)})`;
+      ctx.fillRect(rx, ry, rw, rh);
 
-    const bracketCol = isTaboo
-      ? active
-        ? '#fda4af'
-        : `rgba(244, 63, 94, ${(0.92 * pulse).toFixed(2)})`
-      : hs.completed
+      const bracketCol = isTaboo
         ? active
-          ? '#6ee7b7'
-          : 'rgba(52, 211, 153, 0.78)'
-        : isMech
+          ? '#fda4af'
+          : `rgba(244, 63, 94, ${(0.92 * pulse).toFixed(2)})`
+        : hs.completed
           ? active
-            ? '#fef08a'
-            : `rgba(251, 191, 36, ${(0.88 * pulse).toFixed(2)})`
-          : isFolk
+            ? '#6ee7b7'
+            : 'rgba(52, 211, 153, 0.78)'
+          : isMech
             ? active
-              ? '#fed7aa'
-              : `rgba(251, 146, 60, ${(0.82 * pulse).toFixed(2)})`
-            : active
               ? '#fef08a'
-              : `rgba(248, 113, 113, ${(0.88 * pulse).toFixed(2)})`;
+              : `rgba(251, 191, 36, ${(0.88 * pulse).toFixed(2)})`
+            : isFolk
+              ? active
+                ? '#fed7aa'
+                : `rgba(251, 146, 60, ${(0.82 * pulse).toFixed(2)})`
+              : active
+                ? '#fef08a'
+                : `rgba(248, 113, 113, ${(0.88 * pulse).toFixed(2)})`;
 
-    // Dark 1px crisp outer shadow behind stepped corners for legibility against bright flames/snow/lanterns
-    const drawCorner = (cx0: number, cy0: number, dx: 1 | -1, dy: 1 | -1) => {
-      const hx = dx > 0 ? cx0 : cx0 - arm;
-      const vy = dy > 0 ? cy0 : cy0 - arm;
-      const vx = dx > 0 ? cx0 : cx0 - 2;
-      const hy = dy > 0 ? cy0 : cy0 - 2;
-      ctx.fillStyle = 'rgba(12, 7, 18, 0.85)';
-      ctx.fillRect(hx - 1, hy - 1, arm + 2, 4);
-      ctx.fillRect(vx - 1, vy - 1, 4, arm + 2);
-      ctx.fillStyle = bracketCol;
-      ctx.fillRect(hx, hy, arm, 2);
-      ctx.fillRect(vx, vy, 2, arm);
-    };
-    drawCorner(x1, y1, 1, 1);
-    drawCorner(x2, y1, -1, 1);
-    drawCorner(x1, y2, 1, -1);
-    drawCorner(x2, y2, -1, -1);
+      // Dark 1px crisp outer shadow behind stepped corners for legibility against bright flames/snow/lanterns
+      const drawCorner = (cx0: number, cy0: number, dx: 1 | -1, dy: 1 | -1) => {
+        const hx = dx > 0 ? cx0 : cx0 - arm;
+        const vy = dy > 0 ? cy0 : cy0 - arm;
+        const vx = dx > 0 ? cx0 : cx0 - 2;
+        const hy = dy > 0 ? cy0 : cy0 - 2;
+        ctx.fillStyle = 'rgba(12, 7, 18, 0.85)';
+        ctx.fillRect(hx - 1, hy - 1, arm + 2, 4);
+        ctx.fillRect(vx - 1, vy - 1, 4, arm + 2);
+        ctx.fillStyle = bracketCol;
+        ctx.fillRect(hx, hy, arm, 2);
+        ctx.fillRect(vx, vy, 2, arm);
+      };
+      drawCorner(x1, y1, 1, 1);
+      drawCorner(x2, y1, -1, 1);
+      drawCorner(x1, y2, 1, -1);
+      drawCorner(x2, y2, -1, -1);
 
-    // Compact fitted label pill tightly positioned directly above the sprite's top edge
-    const labelText = hs.completed ? `[完] ${hs.label}` : `${hs.emoji} ${hs.label}`;
-    ctx.font = '700 9.5px "Microsoft YaHei", "PingFang SC", monospace';
-    const tw = Math.ceil(ctx.measureText(labelText).width);
-    const pw = Math.max(48, Math.min(168, tw + 12));
-    const ph = 15;
-    const pillX = Math.max(8, Math.min(MAPLE_W - pw - 8, Math.round(cx - pw / 2)));
-    const pillY = Math.max(28, y1 - ph - 4);
-    const pillBg = isTaboo
-      ? 'rgba(46, 8, 18, 0.96)'
-      : hs.completed
-        ? 'rgba(8, 32, 26, 0.92)'
-        : active
-          ? 'rgba(42, 14, 24, 0.95)'
-          : 'rgba(18, 10, 22, 0.90)';
-    const pillBorder = isTaboo
-      ? '#f43f5e'
-      : hs.completed
-        ? '#34d399'
-        : isMech
-          ? '#fbbf24'
-          : isFolk
-            ? active
-              ? '#fdba74'
-              : '#ea580c'
-            : active
-              ? '#fde047'
-              : '#ef4444';
-    const pillTopHi = isTaboo
-      ? 'rgba(253, 164, 175, 0.78)'
-      : hs.completed
-        ? 'rgba(167, 243, 208, 0.55)'
-        : isMech
-          ? 'rgba(254, 240, 138, 0.78)'
-          : isFolk
-            ? 'rgba(254, 215, 170, 0.65)'
-            : 'rgba(254, 240, 138, 0.7)';
+      // Compact fitted label pill tightly positioned directly above the sprite's top edge
+      const labelText = hs.completed ? `[完] ${hs.label}` : `${hs.emoji} ${hs.label}`;
+      ctx.font = '700 9.5px "Microsoft YaHei", "PingFang SC", monospace';
+      const tw = Math.ceil(ctx.measureText(labelText).width);
+      const pw = Math.max(48, Math.min(168, tw + 12));
+      const ph = 15;
+      const pillX = Math.max(8, Math.min(MAPLE_W - pw - 8, Math.round(cx - pw / 2)));
+      const pillY = Math.max(28, y1 - ph - 4);
+      const pillBg = isTaboo
+        ? 'rgba(46, 8, 18, 0.96)'
+        : hs.completed
+          ? 'rgba(8, 32, 26, 0.92)'
+          : active
+            ? 'rgba(42, 14, 24, 0.95)'
+            : 'rgba(18, 10, 22, 0.90)';
+      const pillBorder = isTaboo
+        ? '#f43f5e'
+        : hs.completed
+          ? '#34d399'
+          : isMech
+            ? '#fbbf24'
+            : isFolk
+              ? active
+                ? '#fdba74'
+                : '#ea580c'
+              : active
+                ? '#fde047'
+                : '#ef4444';
+      const pillTopHi = isTaboo
+        ? 'rgba(253, 164, 175, 0.78)'
+        : hs.completed
+          ? 'rgba(167, 243, 208, 0.55)'
+          : isMech
+            ? 'rgba(254, 240, 138, 0.78)'
+            : isFolk
+              ? 'rgba(254, 215, 170, 0.65)'
+              : 'rgba(254, 240, 138, 0.7)';
 
-    drawSteppedPill(ctx, pillX, pillY, pw, ph, pillBg, pillBorder, pillTopHi);
-    ctx.fillStyle = isTaboo
-      ? '#fecdd3'
-      : hs.completed
-        ? '#a7f3d0'
-        : isMech
-          ? '#fef08a'
-          : isFolk
-            ? '#ffedd5'
-            : '#fef9c3';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(labelText, pillX + Math.floor(pw / 2), pillY + 8);
+      drawSteppedPill(ctx, pillX, pillY, pw, ph, pillBg, pillBorder, pillTopHi);
+      ctx.fillStyle = isTaboo
+        ? '#fecdd3'
+        : hs.completed
+          ? '#a7f3d0'
+          : isMech
+            ? '#fef08a'
+            : isFolk
+              ? '#ffedd5'
+              : '#fef9c3';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(labelText, pillX + Math.floor(pw / 2), pillY + 8);
+    }
+  } finally {
+    ctx.restore();
   }
-  ctx.restore();
 }
 
 function drawMapleAtmosphere(ctx: CanvasRenderingContext2D, state: MapleRenderState): void {
@@ -3723,7 +3758,9 @@ function drawMapleAtmosphere(ctx: CanvasRenderingContext2D, state: MapleRenderSt
       }
 
       mCtx.globalCompositeOperation = 'source-over';
-      ctx.drawImage(maskCanvas, 0, 0);
+      if (maskCanvas.width > 0 && maskCanvas.height > 0) {
+        ctx.drawImage(maskCanvas, 0, 0);
+      }
     }
   }
 
@@ -4372,29 +4409,32 @@ function drawMapleHdLiveMechanismsHiRes(
       if (stepsProg > 0.005) {
         const pulse = 0.78 + 0.22 * Math.sin(t * 4.2);
         ctx.save();
-        ctx.beginPath();
-        ctx.rect(1036, 232, 240, 340);
-        ctx.clip();
-        const archP = clamp01((stepsProg - 0.3) / 0.7);
-        if (archP > 0.01) {
-          const archEase = 1 - Math.pow(1 - archP, 3);
-          const portalY = 344 + Math.round((1 - archEase) * 200);
-          drawBevelPanel(ctx, 1110, portalY, 120, 174, '#7f1d1d', '#24070a', 3);
-          rect(ctx, 1124, portalY + 14, 92, 156, '#fde047');
-          rect(ctx, 1136, portalY + 26, 68, 136, '#fffbeb');
-          drawPixelGlow(ctx, 1170, portalY + 90, 92 * pulse * archEase, 104 * pulse * archEase, '#fbbf24', 0.4 * pulse * archEase, 4);
+        try {
+          ctx.beginPath();
+          ctx.rect(1036, 232, 240, 340);
+          ctx.clip();
+          const archP = clamp01((stepsProg - 0.3) / 0.7);
+          if (archP > 0.01) {
+            const archEase = 1 - Math.pow(1 - archP, 3);
+            const portalY = 344 + Math.round((1 - archEase) * 200);
+            drawBevelPanel(ctx, 1110, portalY, 120, 174, '#7f1d1d', '#24070a', 3);
+            rect(ctx, 1124, portalY + 14, 92, 156, '#fde047');
+            rect(ctx, 1136, portalY + 26, 68, 136, '#fffbeb');
+            drawPixelGlow(ctx, 1170, portalY + 90, 92 * pulse * archEase, 104 * pulse * archEase, '#fbbf24', 0.4 * pulse * archEase, 4);
+          }
+          for (let i = 0; i < 6; i++) {
+            const localP = clamp01((stepsProg - i * 0.1) / 0.36);
+            if (localP <= 0.01) continue;
+            const eased = 1 - Math.pow(1 - localP, 3);
+            const sx = 1046 + i * 14;
+            const sw = 122 - i * 6;
+            const curY = Math.round(542 - i * 19 + (1 - eased) * 70);
+            drawBevelPanel(ctx, sx, curY, sw, 14, '#4d5d63', '#141c24', 2);
+            rect(ctx, sx + 3, curY + 2, sw - 6, 3, '#fde047');
+          }
+        } finally {
+          ctx.restore();
         }
-        for (let i = 0; i < 6; i++) {
-          const localP = clamp01((stepsProg - i * 0.1) / 0.36);
-          if (localP <= 0.01) continue;
-          const eased = 1 - Math.pow(1 - localP, 3);
-          const sx = 1046 + i * 14;
-          const sw = 122 - i * 6;
-          const curY = Math.round(542 - i * 19 + (1 - eased) * 70);
-          drawBevelPanel(ctx, sx, curY, sw, 14, '#4d5d63', '#141c24', 2);
-          rect(ctx, sx + 3, curY + 2, sw - 6, 3, '#fde047');
-        }
-        ctx.restore();
       }
       break;
     }
@@ -4422,255 +4462,320 @@ function drawMapleHdLiveMechanismsHiRes(
 
 export function renderMapleParadeScene(
   ctx: CanvasRenderingContext2D,
-  state: MapleRenderState
+  rawState: MapleRenderState
 ): void {
-  if (ctx.canvas.width <= 0 || ctx.canvas.height <= 0) return;
-  ctx.save();
-  ctx.imageSmoothingEnabled = false;
-
-  const lanternSeaProgress = clamp01(
-    Math.max(
-      state.paradeProgress,
-      state.lanternBloom ?? (state.mainLanternLit ? 1 : 0)
-    )
-  );
-  const horrorFade = 1 - lanternSeaProgress;
-  const cluesFound = state.cluesFound ?? 0;
-  const owLevel = clamp01(state.otherworldLevel ?? 0);
-  // Peaceful Autumn Festival Start -> Sudden Oumagatoki Shift:
-  // In Act 1 (cluesFound === 0 and before Otherworld triggers), ZERO bloodstains, grime, or dread vignette!
-  // Only when Otherworld (逢魔时刻) erupts do crimson bloodstains & eerie decay overtake the lantern street!
-  const grimeIntensity = owLevel > 0.01 ? horrorFade * owLevel * 0.92 : 0;
-  const dreadIntensity =
-    cluesFound === 0 && owLevel <= 0.01
-      ? 0
-      : horrorFade * (owLevel > 0.01 ? owLevel * 0.58 : Math.min(0.14, cluesFound * 0.04));
-
-  const camApplied = beginCinematicCameraTransform(
-    ctx,
-    state.cinematicCam,
-    MAPLE_W,
-    MAPLE_H
-  );
-
-  // 1. HD Instance Room Backdrop (+ Independent Live Mechanisms) OR Native 1280×720 Procedural Fallback
-  const hdSceneId = MAPLE_HD_SCENE_IDS[state.sceneId];
-  const drewHd = drawHdInstanceBackdrop(ctx, hdSceneId, MAPLE_W, MAPLE_H, {
-    otherworldAlpha: owLevel * horrorFade,
-    dawnProgress: lanternSeaProgress * 0.5,
-  });
-
-  ctx.save();
-  ctx.scale(0.5, 0.5);
-  ctx.imageSmoothingEnabled = false;
-  if (drewHd) {
-    releaseCachedSkyMap();
-    drawMapleHdLiveMechanismsHiRes(ctx, state);
-  } else {
-    switch (state.sceneId) {
-      case 'torii_steps':
-        drawToriiStepsSceneHiRes(ctx, state);
-        break;
-      case 'maple_teahouse':
-        drawMapleTeahouseSceneHiRes(ctx, state);
-        break;
-      case 'umbrella_workshop':
-        drawUmbrellaWorkshopSceneHiRes(ctx, state);
-        break;
-      case 'bamboo_fox_shrine':
-        drawBambooFoxShrineSceneHiRes(ctx, state);
-        break;
-      case 'moonlit_altar':
-        drawMoonlitAltarSceneHiRes(ctx, state);
-        break;
-    }
+  if (
+    ctx.canvas &&
+    (!Number.isFinite(ctx.canvas.width) ||
+      !Number.isFinite(ctx.canvas.height) ||
+      ctx.canvas.width <= 0 ||
+      ctx.canvas.height <= 0)
+  ) {
+    return;
   }
-  if (!drewHd) {
-    drawScenePortalsHiRes(ctx, state);
-  }
-  ctx.restore();
 
-  // 1b. Oumagatoki Spirit-Realm Environmental Grime (ZERO in peaceful Act 1 / Normal World; erupts on Otherworld shift!)
-  if (grimeIntensity > 0.004) {
-    renderHorrorSceneDetails(
-      ctx,
-      state.time,
-      getMapleHorrorSceneGrime(state.sceneId, grimeIntensity)
+  const safeTime = Number.isFinite(rawState.time) ? Math.max(0, rawState.time) : 0;
+  const safePlayerX = Number.isFinite(rawState.playerX) ? rawState.playerX : MAPLE_W / 2;
+  const safePlayerHopY = Number.isFinite(rawState.playerHopY) ? rawState.playerHopY : 0;
+  const safeWalkTargetX =
+    rawState.walkTargetX !== null && Number.isFinite(rawState.walkTargetX)
+      ? rawState.walkTargetX
+      : null;
+  const safeActors = rawState.actors
+    .filter((a) => Number.isFinite(a.x) && Number.isFinite(a.y))
+    .map((a) => (Number.isFinite(a.hopOffset) ? a : { ...a, hopOffset: 0 }));
+  const state: MapleRenderState = {
+    ...rawState,
+    time: safeTime,
+    playerX: safePlayerX,
+    playerHopY: safePlayerHopY,
+    walkTargetX: safeWalkTargetX,
+    actors: safeActors,
+    paradeProgress: clamp01(rawState.paradeProgress),
+    foxStatueTurned:
+      rawState.foxStatueTurned !== undefined ? clamp01(rawState.foxStatueTurned) : undefined,
+    moonStepsRise:
+      rawState.moonStepsRise !== undefined ? clamp01(rawState.moonStepsRise) : undefined,
+    lanternBloom:
+      rawState.lanternBloom !== undefined ? clamp01(rawState.lanternBloom) : undefined,
+    scrollUnfurled:
+      rawState.scrollUnfurled !== undefined ? clamp01(rawState.scrollUnfurled) : undefined,
+    wagasaInspected:
+      rawState.wagasaInspected !== undefined ? clamp01(rawState.wagasaInspected) : undefined,
+    otherworldLevel:
+      rawState.otherworldLevel !== undefined ? clamp01(rawState.otherworldLevel) : undefined,
+  };
+
+  ctx.save();
+  try {
+    ctx.imageSmoothingEnabled = false;
+
+    const lanternSeaProgress = clamp01(
+      Math.max(
+        state.paradeProgress,
+        state.lanternBloom ?? (state.mainLanternLit ? 1 : 0)
+      )
     );
-  }
+    const horrorFade = 1 - lanternSeaProgress;
+    const cluesFound = state.cluesFound ?? 0;
+    const owLevel = clamp01(state.otherworldLevel ?? 0);
+    // Peaceful Autumn Festival Start -> Sudden Oumagatoki Shift:
+    // In Act 1 (cluesFound === 0 and before Otherworld triggers), ZERO bloodstains, grime, or dread vignette!
+    // Only when Otherworld (逢魔时刻) erupts do crimson bloodstains & eerie decay overtake the lantern street!
+    const grimeIntensity = owLevel > 0.01 ? horrorFade * owLevel * 0.92 : 0;
+    const dreadIntensity =
+      cluesFound === 0 && owLevel <= 0.01
+        ? 0
+        : horrorFade * (owLevel > 0.01 ? owLevel * 0.58 : Math.min(0.14, cluesFound * 0.04));
 
-  // 2. Crisp Logical-Space Portal Pill Labels
-  drawScenePortalLabels(ctx, state);
-
-  // 3. Click-to-Walk Target Floor Ripple (aligned per-scene to HD unobstructed floorY)
-  const floorY = getMapleFloorY(state.sceneId);
-  const floorDelta = floorY - MAPLE_FLOOR_Y;
-  if (state.walkTargetX !== null) {
-    drawWalkTargetBeacon(ctx, state.walkTargetX, state.time, floorY);
-  }
-
-  // 4. Folklore Rule & Cast Beacons (empty during cutscenes)
-  drawHotspotsAndBeacons(ctx, state);
-
-  // 5. Y-Sorted Unified Town-Grade 72×96 NPCs + Player Layer
-  const timeMs = Math.max(0, state.time * 1000);
-  type DepthEnt =
-    | { kind: 'actor'; y: number; order: number; actor: MapleRenderActor }
-    | { kind: 'player'; y: number; order: number };
-
-  const entities: DepthEnt[] = state.actors.map((actor, idx) => ({
-    kind: 'actor',
-    y: actor.y + floorDelta,
-    order: idx,
-    actor: { ...actor, y: actor.y + floorDelta },
-  }));
-  entities.push({ kind: 'player', y: floorY, order: 10000 });
-  entities.sort((a, b) => (a.y !== b.y ? a.y - b.y : a.order - b.order));
-
-  for (const ent of entities) {
-    if (ent.kind === 'actor') {
-      const actor = ent.actor;
-      const spriteId = SPECIES_TO_SPRITE[actor.species];
-      const folkHsId = `hs_talk_${actor.id}`;
-      const highlight =
-        state.hoveredHotspotId === folkHsId ||
-        Boolean(state.showHints && state.nearbyHotspotId === folkHsId);
-
-      drawMysteryCastSprite(
+    let camApplied = false;
+    let renderCompleted = false;
+    try {
+      camApplied = beginCinematicCameraTransform(
         ctx,
-        spriteId,
-        Math.round(actor.x),
-        Math.round(actor.y - actor.hopOffset),
-        {
-          timeMs,
-          facing: actor.facing,
-          speaking: Boolean(actor.isSpeaking),
-          highlight,
-          scale: 1.5,
-          bobPhase: hashSeed(actor.id),
-        }
+        state.cinematicCam,
+        MAPLE_W,
+        MAPLE_H
       );
-    } else {
-      if (state.playerSpeaking) {
-        const pulse = 0.88 + 0.12 * Math.sin(state.time * 5.2);
-        drawPixelGlow(
-          ctx,
-          state.playerX,
-          floorY + 1,
-          23 * pulse,
-          7.5 * pulse,
-          '#fbbf24',
-          0.38,
-          3
-        );
-        drawPixelEllipseRing(
-          ctx,
-          Math.round(state.playerX),
-          floorY + 1,
-          Math.round(17 * pulse),
-          Math.round(5.4 * pulse),
-          'rgba(254, 240, 138, 0.8)',
-          1
-        );
-      }
 
-      const playerScale = 1.52;
-      ctx.save();
-      ctx.translate(Math.round(state.playerX), Math.round(floorY - state.playerHopY));
-      ctx.scale(playerScale, playerScale);
-      drawWorldCharacter(
-        ctx,
-        0,
-        0,
-        state.character,
-        state.facing,
-        state.walking,
-        timeMs,
-        false
-      );
-      ctx.restore();
-
-      // Player's crisp native 1280×720 hand-held Red Festival Paper Lantern & Crimson Wagasa!
-      const dir = state.facing === 'right' ? 1 : -1;
-      const lx = Math.round((state.playerX + dir * Math.round(10 * playerScale)) * 2);
-      const ly = Math.round((floorY - state.playerHopY - Math.round(23 * playerScale)) * 2);
-
-      ctx.save();
-      ctx.scale(0.5, 0.5);
-      ctx.imageSmoothingEnabled = false;
-      drawHiResChochinLantern(ctx, lx, ly, 16, 22, state.time, {
-        cordLen: 10,
-        swayAmp: state.walking ? 4.8 : 1.8,
-        glow: true,
-        tassel: true,
+      // 1. HD Instance Room Backdrop (+ Independent Live Mechanisms) OR Native 1280×720 Procedural Fallback
+      const hdSceneId = MAPLE_HD_SCENE_IDS[state.sceneId];
+      const drewHd = drawHdInstanceBackdrop(ctx, hdSceneId, MAPLE_W, MAPLE_H, {
+        otherworldAlpha: owLevel * horrorFade,
+        dawnProgress: lanternSeaProgress * 0.5,
       });
 
-      if (
-        state.hasRedUmbrella &&
-        (state.sceneId === 'umbrella_workshop' ||
-          state.sceneId === 'bamboo_fox_shrine' ||
-          state.stageCue === 'mist_umbrella')
-      ) {
-        drawHiResWagasaSide(
+      ctx.save();
+      try {
+        ctx.scale(0.5, 0.5);
+        ctx.imageSmoothingEnabled = false;
+        if (drewHd) {
+          releaseCachedSkyMap();
+          drawMapleHdLiveMechanismsHiRes(ctx, state);
+        } else {
+          switch (state.sceneId) {
+            case 'torii_steps':
+              drawToriiStepsSceneHiRes(ctx, state);
+              break;
+            case 'maple_teahouse':
+              drawMapleTeahouseSceneHiRes(ctx, state);
+              break;
+            case 'umbrella_workshop':
+              drawUmbrellaWorkshopSceneHiRes(ctx, state);
+              break;
+            case 'bamboo_fox_shrine':
+              drawBambooFoxShrineSceneHiRes(ctx, state);
+              break;
+            case 'moonlit_altar':
+              drawMoonlitAltarSceneHiRes(ctx, state);
+              break;
+          }
+        }
+        if (!drewHd) {
+          drawScenePortalsHiRes(ctx, state);
+        }
+      } finally {
+        ctx.restore();
+      }
+
+      // 1b. Oumagatoki Spirit-Realm Environmental Grime (ZERO in peaceful Act 1 / Normal World; erupts on Otherworld shift!)
+      if (grimeIntensity > 0.004) {
+        renderHorrorSceneDetails(
           ctx,
-          (state.playerX - dir * 5) * 2,
-          (floorY - state.playerHopY - 62) * 2,
-          44,
-          '#dc2626',
-          '#991b1b',
-          '#fde047',
-          state.walking ? Math.sin(state.time * 9) * 3.0 : 0
+          state.time,
+          getMapleHorrorSceneGrime(state.sceneId, grimeIntensity)
         );
       }
-      ctx.restore();
+
+      // 2. Crisp Logical-Space Portal Pill Labels
+      drawScenePortalLabels(ctx, state);
+
+      // 3. Click-to-Walk Target Floor Ripple (aligned per-scene to HD unobstructed floorY)
+      const floorY = getMapleFloorY(state.sceneId);
+      const floorDelta = floorY - MAPLE_FLOOR_Y;
+      if (state.walkTargetX !== null) {
+        drawWalkTargetBeacon(ctx, state.walkTargetX, state.time, floorY);
+      }
+
+      // 4. Folklore Rule & Cast Beacons (empty during cutscenes)
+      drawHotspotsAndBeacons(ctx, state);
+
+      // 5. Y-Sorted Unified Town-Grade 72×96 NPCs + Player Layer
+      const timeMs = Math.max(0, state.time * 1000);
+      type DepthEnt =
+        | { kind: 'actor'; y: number; order: number; actor: MapleRenderActor }
+        | { kind: 'player'; y: number; order: number };
+
+      const entities: DepthEnt[] = state.actors.map((actor, idx) => ({
+        kind: 'actor',
+        y: actor.y + floorDelta,
+        order: idx,
+        actor: { ...actor, y: actor.y + floorDelta },
+      }));
+      entities.push({ kind: 'player', y: floorY, order: 10000 });
+      entities.sort((a, b) => (a.y !== b.y ? a.y - b.y : a.order - b.order));
+
+      for (const ent of entities) {
+        if (ent.kind === 'actor') {
+          const actor = ent.actor;
+          const spriteId = SPECIES_TO_SPRITE[actor.species];
+          const folkHsId = `hs_talk_${actor.id}`;
+          const highlight =
+            state.hoveredHotspotId === folkHsId ||
+            Boolean(state.showHints && state.nearbyHotspotId === folkHsId);
+
+          drawMysteryCastSprite(
+            ctx,
+            spriteId,
+            Math.round(actor.x),
+            Math.round(actor.y - actor.hopOffset),
+            {
+              timeMs,
+              facing: actor.facing,
+              speaking: Boolean(actor.isSpeaking),
+              highlight,
+              scale: 1.5,
+              bobPhase: hashSeed(actor.id),
+            }
+          );
+        } else {
+          if (state.playerSpeaking) {
+            const pulse = 0.88 + 0.12 * Math.sin(state.time * 5.2);
+            drawPixelGlow(
+              ctx,
+              state.playerX,
+              floorY + 1,
+              23 * pulse,
+              7.5 * pulse,
+              '#fbbf24',
+              0.38,
+              3
+            );
+            drawPixelEllipseRing(
+              ctx,
+              Math.round(state.playerX),
+              floorY + 1,
+              Math.round(17 * pulse),
+              Math.round(5.4 * pulse),
+              'rgba(254, 240, 138, 0.8)',
+              1
+            );
+          }
+
+          const playerScale = 1.52;
+          ctx.save();
+          try {
+            ctx.translate(Math.round(state.playerX), Math.round(floorY - state.playerHopY));
+            ctx.scale(playerScale, playerScale);
+            drawWorldCharacter(
+              ctx,
+              0,
+              0,
+              state.character,
+              state.facing,
+              state.walking,
+              timeMs,
+              false
+            );
+          } finally {
+            ctx.restore();
+          }
+
+          // Player's crisp native 1280×720 hand-held Red Festival Paper Lantern & Crimson Wagasa!
+          const dir = state.facing === 'right' ? 1 : -1;
+          const lx = Math.round((state.playerX + dir * Math.round(10 * playerScale)) * 2);
+          const ly = Math.round((floorY - state.playerHopY - Math.round(23 * playerScale)) * 2);
+
+          ctx.save();
+          try {
+            ctx.scale(0.5, 0.5);
+            ctx.imageSmoothingEnabled = false;
+            drawHiResChochinLantern(ctx, lx, ly, 16, 22, state.time, {
+              cordLen: 10,
+              swayAmp: state.walking ? 4.8 : 1.8,
+              glow: true,
+              tassel: true,
+            });
+
+            if (
+              state.hasRedUmbrella &&
+              (state.sceneId === 'umbrella_workshop' ||
+                state.sceneId === 'bamboo_fox_shrine' ||
+                state.stageCue === 'mist_umbrella')
+            ) {
+              drawHiResWagasaSide(
+                ctx,
+                (state.playerX - dir * 5) * 2,
+                (floorY - state.playerHopY - 62) * 2,
+                44,
+                '#dc2626',
+                '#991b1b',
+                '#fde047',
+                state.walking ? Math.sin(state.time * 9) * 3.0 : 0
+              );
+            }
+          } finally {
+            ctx.restore();
+          }
+        }
+      }
+
+      // 6. Autumn Lantern Atmospheric Lighting & Stage Cues
+      drawMapleAtmosphere(ctx, state);
+
+      // 6b. Pixelcore 2D Scene Lighting (plum-indigo twilight / crimson-violet eclipse, lantern pools, moonlight shafts & wet cobble sheen)
+      applyPixelcoreSceneLighting(
+        ctx,
+        MAPLE_W,
+        MAPLE_H,
+        state.time,
+        buildMaplePixelcorePreset(state, owLevel)
+      );
+
+      // 7. Native 1280×720 Foreground Architectural Sill
+      ctx.save();
+      try {
+        ctx.scale(0.5, 0.5);
+        ctx.imageSmoothingEnabled = false;
+        drawForegroundSillHiRes(ctx, drewHd);
+      } finally {
+        ctx.restore();
+      }
+
+      // 7b. Oumagatoki Crimson Vignette & Floor Mist (ZERO in peaceful Act 1 start; full dread once Otherworld shifts!)
+      if (dreadIntensity > 0.004) {
+        renderHorrorAtmosphereOverlay(ctx, state.time, {
+          dreadLevel: dreadIntensity,
+          tint: 'crimson',
+          enableFlicker: owLevel > 0.15,
+        });
+      }
+
+      // 8. Top Unobstructed Emote Bubbles & Compact Non-Overlapping Nameplates
+      for (const actor of state.actors) {
+        if (actor.emote && actor.emote !== 'none') {
+          const headTopY = Math.max(16, Math.round(actor.y + floorDelta - actor.hopOffset) - 94);
+          const ex = Math.round(actor.x + (actor.isSpeaking ? 18 : 0));
+          drawFolkloreEmoteBubble(ctx, ex, headTopY, actor.emote, state.time);
+        }
+      }
+      drawCastAndPlayerNameplates(ctx, state);
+
+      renderCompleted = true;
+    } finally {
+      if (renderCompleted) {
+        endCinematicCameraTransform(
+          ctx,
+          state.cinematicCam,
+          camApplied,
+          MAPLE_W,
+          MAPLE_H
+        );
+      } else if (camApplied) {
+        ctx.restore();
+      }
     }
+  } finally {
+    ctx.restore();
   }
-
-  // 6. Autumn Lantern Atmospheric Lighting & Stage Cues
-  drawMapleAtmosphere(ctx, state);
-
-  // 6b. Pixelcore 2D Scene Lighting (plum-indigo twilight / crimson-violet eclipse, lantern pools, moonlight shafts & wet cobble sheen)
-  applyPixelcoreSceneLighting(
-    ctx,
-    MAPLE_W,
-    MAPLE_H,
-    state.time,
-    buildMaplePixelcorePreset(state, owLevel)
-  );
-
-  // 7. Native 1280×720 Foreground Architectural Sill
-  ctx.save();
-  ctx.scale(0.5, 0.5);
-  ctx.imageSmoothingEnabled = false;
-  drawForegroundSillHiRes(ctx, drewHd);
-  ctx.restore();
-
-  // 7b. Oumagatoki Crimson Vignette & Floor Mist (ZERO in peaceful Act 1 start; full dread once Otherworld shifts!)
-  if (dreadIntensity > 0.004) {
-    renderHorrorAtmosphereOverlay(ctx, state.time, {
-      dreadLevel: dreadIntensity,
-      tint: 'crimson',
-      enableFlicker: owLevel > 0.15,
-    });
-  }
-
-  // 8. Top Unobstructed Emote Bubbles & Compact Non-Overlapping Nameplates
-  for (const actor of state.actors) {
-    if (actor.emote && actor.emote !== 'none') {
-      const headTopY = Math.max(16, Math.round(actor.y + floorDelta - actor.hopOffset) - 94);
-      const ex = Math.round(actor.x + (actor.isSpeaking ? 18 : 0));
-      drawFolkloreEmoteBubble(ctx, ex, headTopY, actor.emote, state.time);
-    }
-  }
-  drawCastAndPlayerNameplates(ctx, state);
-
-  endCinematicCameraTransform(
-    ctx,
-    state.cinematicCam,
-    camApplied,
-    MAPLE_W,
-    MAPLE_H
-  );
-
-  ctx.restore();
 }

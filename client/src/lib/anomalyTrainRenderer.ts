@@ -34,6 +34,7 @@ import {
 } from './horrorTheaterEngine';
 import {
   applyPixelcoreSceneLighting,
+  isPixelcoreReducedMotion,
   type PixelcoreLightingPreset,
 } from './pixelcoreLighting2D';
 import { drawHdInstanceBackdrop, isHdSceneReady, type HdSceneId } from './hdSceneBackdrop';
@@ -178,12 +179,12 @@ export interface TrainRenderState {
 let cachedLightMask: HTMLCanvasElement | null = null;
 function getLightMaskCanvas(): HTMLCanvasElement | null {
   if (typeof document === 'undefined') return null;
-  if (!cachedLightMask) {
+  if (!cachedLightMask || cachedLightMask.width <= 0 || cachedLightMask.height <= 0) {
     cachedLightMask = document.createElement('canvas');
     cachedLightMask.width = TRAIN_W;
     cachedLightMask.height = TRAIN_H;
   }
-  return cachedLightMask;
+  return cachedLightMask.width > 0 && cachedLightMask.height > 0 ? cachedLightMask : null;
 }
 
 /** Release cached offscreen light mask canvas to reclaim VRAM on unmount. */
@@ -201,6 +202,7 @@ export function disposeAnomalyTrainRendererCaches(): void {
 // ============================================================================
 
 function clamp01(v: number): number {
+  if (!Number.isFinite(v)) return 0;
   return Math.max(0, Math.min(1, v));
 }
 
@@ -373,174 +375,177 @@ function drawExteriorWindow(
   drawRivetStrip(ctx, x + 6, y + 1, Math.max(2, Math.floor((w - 12) / 18)), 18, 0, '#94a3b8', '#0f172a');
 
   ctx.save();
-  ctx.beginPath();
-  if (opts.angledRight) {
-    ctx.moveTo(gx, gy);
-    ctx.lineTo(gx + gw - 14, gy);
-    ctx.lineTo(gx + gw, gy + gh);
-    ctx.lineTo(gx, gy + gh);
-  } else {
-    ctx.rect(gx, gy, gw, gh);
-  }
-  ctx.closePath();
-  ctx.clip();
-
-  // Banded pixel sky gradient (Midnight -> Rose-Gold Dawn)
-  const bands = 8;
-  const bandH = Math.ceil(gh / bands);
-  for (let i = 0; i < bands; i++) {
-    const f = i / (bands - 1);
-    const nightCol: [number, number, number] = opts.crimsonFog
-      ? [lerpNum(22, 54, f), lerpNum(8, 16, f), lerpNum(24, 34, f)]
-      : [lerpNum(6, 22, f), lerpNum(11, 34, f), lerpNum(26, 56, f)];
-    const dawnCol: [number, number, number] = [
-      lerpNum(52, 248, f),
-      lerpNum(44, 184, f),
-      lerpNum(96, 118, f),
-    ];
-    ctx.fillStyle = lerpRgb(nightCol, dawnCol, dawn);
-    ctx.fillRect(gx, gy + i * bandH, gw, bandH + 1);
-  }
-
-  // Twinkling stars (fade during dawn)
-  if (dawn < 0.7) {
-    const starAlpha = (1 - dawn / 0.7) * 0.75;
-    for (let s = 0; s < 14; s++) {
-      const sx = gx + Math.floor(hash2d(s * 13, x) * gw);
-      const sy = gy + Math.floor(hash2d(s * 29, y) * (gh * 0.52));
-      const twinkle = 0.5 + 0.5 * Math.sin(time * 2.4 + s * 1.9);
-      ctx.fillStyle = `rgba(226, 232, 255, ${(starAlpha * twinkle).toFixed(2)})`;
-      ctx.fillRect(sx, sy, 1, 1);
-    }
-  }
-
-  // Pale Moon (night) or Rising Sun (dawn)
-  const celestialX = gx + gw * 0.72;
-  const celestialY = gy + lerpNum(22, gh * 0.58, dawn);
-  if (dawn < 0.55) {
-    const moonA = 1 - dawn / 0.55;
-    drawLayeredGlow(ctx, celestialX, celestialY, 16, 16, 186, 214, 245, 0.24 * moonA, 3);
-    ctx.fillStyle = `rgba(235, 244, 255, ${(0.85 * moonA).toFixed(2)})`;
+  try {
     ctx.beginPath();
-    ctx.arc(Math.round(celestialX), Math.round(celestialY), 6, 0, Math.PI * 2);
-    ctx.fill();
-    // Crescent nibble
-    ctx.fillStyle = lerpRgb([11, 18, 36], [90, 72, 108], dawn);
-    ctx.beginPath();
-    ctx.arc(Math.round(celestialX + 3), Math.round(celestialY - 1), 5, 0, Math.PI * 2);
-    ctx.fill();
-  } else {
-    const sunA = (dawn - 0.55) / 0.45;
-    drawLayeredGlow(ctx, celestialX, celestialY, 34, 24, 255, 206, 122, 0.55 * sunA, 4);
-    ctx.fillStyle = `rgba(255, 244, 198, ${(0.95 * sunA).toFixed(2)})`;
-    ctx.beginPath();
-    ctx.arc(Math.round(celestialX), Math.round(celestialY), 9, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // Parallax Layer 1: Distant rolling ridge (slow)
-  const farScroll = (time * 16) % 96;
-  const farColor = lerpRgb(opts.crimsonFog ? [28, 12, 26] : [13, 24, 38], [86, 56, 82], dawn);
-  ctx.fillStyle = farColor;
-  for (let rx = gx - 96; rx < gx + gw + 96; rx += 4) {
-    const sample = Math.floor((rx + farScroll) / 4);
-    const ridgeH = 18 + Math.round(Math.sin(sample * 0.28) * 7 + Math.cos(sample * 0.13) * 5);
-    ctx.fillRect(Math.round(rx), gy + gh - ridgeH, 5, ridgeH);
-  }
-
-  // Parallax Layer 2: Pine forest silhouettes (medium)
-  const midScroll = (time * 54) % 36;
-  const pineColor = lerpRgb(opts.crimsonFog ? [18, 8, 18] : [8, 16, 24], [38, 42, 54], dawn);
-  for (let tx = gx - 36; tx < gx + gw + 36; tx += 18) {
-    const pxTree = Math.round(tx - midScroll);
-    const treeH = 22 + Math.floor(hash2d(Math.round(tx / 18), 7) * 18);
-    const baseY = gy + gh;
-    ctx.fillStyle = pineColor;
-    // Tiered pixel pine silhouette
-    ctx.fillRect(pxTree + 6, baseY - treeH, 2, treeH);
-    for (let tier = 0; tier < 4; tier++) {
-      const tw = 4 + tier * 3;
-      const ty = baseY - treeH + 2 + tier * 5;
-      ctx.fillRect(pxTree + 7 - Math.floor(tw / 2), ty, tw, 4);
+    if (opts.angledRight) {
+      ctx.moveTo(gx, gy);
+      ctx.lineTo(gx + gw - 14, gy);
+      ctx.lineTo(gx + gw, gy + gh);
+      ctx.lineTo(gx, gy + gh);
+    } else {
+      ctx.rect(gx, gy, gw, gh);
     }
-  }
+    ctx.closePath();
+    ctx.clip();
 
-  // Misty low horizon haze band
-  const mistRgba = opts.crimsonFog
-    ? `rgba(180, 48, 72, ${(0.22 * (1 - dawn)).toFixed(2)})`
-    : dawn > 0.4
-    ? `rgba(255, 224, 178, ${(0.22 * dawn).toFixed(2)})`
-    : 'rgba(148, 178, 204, 0.14)';
-  ctx.fillStyle = mistRgba;
-  ctx.fillRect(gx, gy + gh - 20, gw, 14);
-  ctx.fillRect(gx, gy + gh - 10, gw, 10);
-
-  // Occasional ghostly passing station sign "404站"
-  if (opts.showGhostSign && dawn < 0.45) {
-    const cycle = (time * 95) % 620;
-    const signX = gx + gw + 40 - cycle;
-    if (signX > gx - 36 && signX < gx + gw + 24) {
-      const sx = Math.round(signX);
-      const sy = gy + gh - 34;
-      // Rusty lamp post & pale sign
-      rect(ctx, sx + 10, sy + 12, 2, 22, '#1e293b');
-      bevelRect(ctx, sx, sy, 26, 13, '#cbd5e1', '#1e293b');
-      rect(ctx, sx + 2, sy + 2, 22, 3, '#1e3a5f');
-      // Tiny crisp "404" pixel text
-      ctx.fillStyle = '#991b1b';
-      ctx.font = 'bold 7px monospace';
-      ctx.fillText('404', sx + 5, sy + 11);
-      drawLayeredGlow(ctx, sx + 12, sy - 3, 12, 8, 251, 191, 36, 0.24, 3);
+    // Banded pixel sky gradient (Midnight -> Rose-Gold Dawn)
+    const bands = 8;
+    const bandH = Math.ceil(gh / bands);
+    for (let i = 0; i < bands; i++) {
+      const f = i / (bands - 1);
+      const nightCol: [number, number, number] = opts.crimsonFog
+        ? [lerpNum(22, 54, f), lerpNum(8, 16, f), lerpNum(24, 34, f)]
+        : [lerpNum(6, 22, f), lerpNum(11, 34, f), lerpNum(26, 56, f)];
+      const dawnCol: [number, number, number] = [
+        lerpNum(52, 248, f),
+        lerpNum(44, 184, f),
+        lerpNum(96, 118, f),
+      ];
+      ctx.fillStyle = lerpRgb(nightCol, dawnCol, dawn);
+      ctx.fillRect(gx, gy + i * bandH, gw, bandH + 1);
     }
-  }
 
-  // Parallax Layer 3: Telegraph poles & swaying wire (fast)
-  const poleCycle = (time * 165) % 190;
-  const poleX = Math.round(gx + gw + 20 - poleCycle);
-  if (poleX > gx - 12 && poleX < gx + gw + 12) {
-    rect(ctx, poleX, gy + 8, 3, gh - 8, '#0b1017');
-    rect(ctx, poleX - 5, gy + 14, 13, 2, '#0b1017');
-  }
-  // Wire line gently undulating across window
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.45)';
-  for (let wx = gx; wx < gx + gw; wx += 2) {
-    const wy = gy + 16 + Math.round(Math.sin((wx + poleCycle) * 0.032) * 3);
-    ctx.fillRect(wx, wy, 2, 1);
-  }
+    // Twinkling stars (fade during dawn)
+    if (dawn < 0.7) {
+      const starAlpha = (1 - dawn / 0.7) * 0.75;
+      for (let s = 0; s < 14; s++) {
+        const sx = gx + Math.floor(hash2d(s * 13, x) * gw);
+        const sy = gy + Math.floor(hash2d(s * 29, y) * (gh * 0.52));
+        const twinkle = 0.5 + 0.5 * Math.sin(time * 2.4 + s * 1.9);
+        ctx.fillStyle = `rgba(226, 232, 255, ${(starAlpha * twinkle).toFixed(2)})`;
+        ctx.fillRect(sx, sy, 1, 1);
+      }
+    }
 
-  // Subtle diagonal night mist / rain streaks
-  ctx.fillStyle = dawn > 0.5 ? 'rgba(255, 240, 200, 0.12)' : 'rgba(203, 213, 225, 0.10)';
-  for (let r = 0; r < 6; r++) {
-    const rx = gx + (((r * 37 + Math.floor(time * 90)) % (gw + 20)) - 10);
-    const ry = gy + ((r * 19 + Math.floor(time * 45)) % gh);
-    ctx.fillRect(rx, ry, 2, 1);
-    ctx.fillRect(rx - 2, ry + 1, 2, 1);
+    // Pale Moon (night) or Rising Sun (dawn)
+    const celestialX = gx + gw * 0.72;
+    const celestialY = gy + lerpNum(22, gh * 0.58, dawn);
+    if (dawn < 0.55) {
+      const moonA = 1 - dawn / 0.55;
+      drawLayeredGlow(ctx, celestialX, celestialY, 16, 16, 186, 214, 245, 0.24 * moonA, 3);
+      ctx.fillStyle = `rgba(235, 244, 255, ${(0.85 * moonA).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(Math.round(celestialX), Math.round(celestialY), 6, 0, Math.PI * 2);
+      ctx.fill();
+      // Crescent nibble
+      ctx.fillStyle = lerpRgb([11, 18, 36], [90, 72, 108], dawn);
+      ctx.beginPath();
+      ctx.arc(Math.round(celestialX + 3), Math.round(celestialY - 1), 5, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      const sunA = (dawn - 0.55) / 0.45;
+      drawLayeredGlow(ctx, celestialX, celestialY, 34, 24, 255, 206, 122, 0.55 * sunA, 4);
+      ctx.fillStyle = `rgba(255, 244, 198, ${(0.95 * sunA).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(Math.round(celestialX), Math.round(celestialY), 9, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Parallax Layer 1: Distant rolling ridge (slow)
+    const farScroll = (time * 16) % 96;
+    const farColor = lerpRgb(opts.crimsonFog ? [28, 12, 26] : [13, 24, 38], [86, 56, 82], dawn);
+    ctx.fillStyle = farColor;
+    for (let rx = gx - 96; rx < gx + gw + 96; rx += 4) {
+      const sample = Math.floor((rx + farScroll) / 4);
+      const ridgeH = 18 + Math.round(Math.sin(sample * 0.28) * 7 + Math.cos(sample * 0.13) * 5);
+      ctx.fillRect(Math.round(rx), gy + gh - ridgeH, 5, ridgeH);
+    }
+
+    // Parallax Layer 2: Pine forest silhouettes (medium)
+    const midScroll = (time * 54) % 36;
+    const pineColor = lerpRgb(opts.crimsonFog ? [18, 8, 18] : [8, 16, 24], [38, 42, 54], dawn);
+    for (let tx = gx - 36; tx < gx + gw + 36; tx += 18) {
+      const pxTree = Math.round(tx - midScroll);
+      const treeH = 22 + Math.floor(hash2d(Math.round(tx / 18), 7) * 18);
+      const baseY = gy + gh;
+      ctx.fillStyle = pineColor;
+      // Tiered pixel pine silhouette
+      ctx.fillRect(pxTree + 6, baseY - treeH, 2, treeH);
+      for (let tier = 0; tier < 4; tier++) {
+        const tw = 4 + tier * 3;
+        const ty = baseY - treeH + 2 + tier * 5;
+        ctx.fillRect(pxTree + 7 - Math.floor(tw / 2), ty, tw, 4);
+      }
+    }
+
+    // Misty low horizon haze band
+    const mistRgba = opts.crimsonFog
+      ? `rgba(180, 48, 72, ${(0.22 * (1 - dawn)).toFixed(2)})`
+      : dawn > 0.4
+      ? `rgba(255, 224, 178, ${(0.22 * dawn).toFixed(2)})`
+      : 'rgba(148, 178, 204, 0.14)';
+    ctx.fillStyle = mistRgba;
+    ctx.fillRect(gx, gy + gh - 20, gw, 14);
+    ctx.fillRect(gx, gy + gh - 10, gw, 10);
+
+    // Occasional ghostly passing station sign "404站"
+    if (opts.showGhostSign && dawn < 0.45) {
+      const cycle = (time * 95) % 620;
+      const signX = gx + gw + 40 - cycle;
+      if (signX > gx - 36 && signX < gx + gw + 24) {
+        const sx = Math.round(signX);
+        const sy = gy + gh - 34;
+        // Rusty lamp post & pale sign
+        rect(ctx, sx + 10, sy + 12, 2, 22, '#1e293b');
+        bevelRect(ctx, sx, sy, 26, 13, '#cbd5e1', '#1e293b');
+        rect(ctx, sx + 2, sy + 2, 22, 3, '#1e3a5f');
+        // Tiny crisp "404" pixel text
+        ctx.fillStyle = '#991b1b';
+        ctx.font = 'bold 7px monospace';
+        ctx.fillText('404', sx + 5, sy + 11);
+        drawLayeredGlow(ctx, sx + 12, sy - 3, 12, 8, 251, 191, 36, 0.24, 3);
+      }
+    }
+
+    // Parallax Layer 3: Telegraph poles & swaying wire (fast)
+    const poleCycle = (time * 165) % 190;
+    const poleX = Math.round(gx + gw + 20 - poleCycle);
+    if (poleX > gx - 12 && poleX < gx + gw + 12) {
+      rect(ctx, poleX, gy + 8, 3, gh - 8, '#0b1017');
+      rect(ctx, poleX - 5, gy + 14, 13, 2, '#0b1017');
+    }
+    // Wire line gently undulating across window
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.45)';
+    for (let wx = gx; wx < gx + gw; wx += 2) {
+      const wy = gy + 16 + Math.round(Math.sin((wx + poleCycle) * 0.032) * 3);
+      ctx.fillRect(wx, wy, 2, 1);
+    }
+
+    // Subtle diagonal night mist / rain streaks
+    ctx.fillStyle = dawn > 0.5 ? 'rgba(255, 240, 200, 0.12)' : 'rgba(203, 213, 225, 0.10)';
+    for (let r = 0; r < 6; r++) {
+      const rx = gx + (((r * 37 + Math.floor(time * 90)) % (gw + 20)) - 10);
+      const ry = gy + ((r * 19 + Math.floor(time * 45)) % gh);
+      ctx.fillRect(rx, ry, 2, 1);
+      ctx.fillRect(rx - 2, ry + 1, 2, 1);
+    }
+
+    // Frost condensation & scratched warning (Washroom Carriage 3)
+    if (opts.frostAmount && opts.frostAmount > 0) {
+      ctx.fillStyle = `rgba(205, 226, 238, ${(opts.frostAmount * 0.46).toFixed(2)})`;
+      ctx.fillRect(gx, gy, gw, gh);
+      // Frosted edge vignettes
+      ctx.fillStyle = `rgba(226, 240, 248, ${(opts.frostAmount * 0.35).toFixed(2)})`;
+      ctx.fillRect(gx, gy, gw, 7);
+      ctx.fillRect(gx, gy + gh - 9, gw, 9);
+      ctx.fillRect(gx, gy, 7, gh);
+      ctx.fillRect(gx + gw - 7, gy, 7, gh);
+      // Delicate reversed warning scratches "5× 别看镜"
+      ctx.fillStyle = 'rgba(136, 24, 36, 0.72)';
+      ctx.font = 'bold 9px monospace';
+      ctx.fillText('5× 勿视镜', gx + 10, gy + 36);
+      ctx.fillStyle = 'rgba(60, 74, 88, 0.55)';
+      ctx.fillText('背身倒退→', gx + 11, gy + 52);
+    }
+
+    // Specular glass streak
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+    ctx.fillRect(gx + 5, gy + 3, 2, gh - 8);
+    ctx.fillRect(gx + 9, gy + 6, 1, gh - 16);
+
+  } finally {
+    ctx.restore();
   }
-
-  // Frost condensation & scratched warning (Washroom Carriage 3)
-  if (opts.frostAmount && opts.frostAmount > 0) {
-    ctx.fillStyle = `rgba(205, 226, 238, ${(opts.frostAmount * 0.46).toFixed(2)})`;
-    ctx.fillRect(gx, gy, gw, gh);
-    // Frosted edge vignettes
-    ctx.fillStyle = `rgba(226, 240, 248, ${(opts.frostAmount * 0.35).toFixed(2)})`;
-    ctx.fillRect(gx, gy, gw, 7);
-    ctx.fillRect(gx, gy + gh - 9, gw, 9);
-    ctx.fillRect(gx, gy, 7, gh);
-    ctx.fillRect(gx + gw - 7, gy, 7, gh);
-    // Delicate reversed warning scratches "5× 别看镜"
-    ctx.fillStyle = 'rgba(136, 24, 36, 0.72)';
-    ctx.font = 'bold 9px monospace';
-    ctx.fillText('5× 勿视镜', gx + 10, gy + 36);
-    ctx.fillStyle = 'rgba(60, 74, 88, 0.55)';
-    ctx.fillText('背身倒退→', gx + 11, gy + 52);
-  }
-
-  // Specular glass streak
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
-  ctx.fillRect(gx + 5, gy + 3, 2, gh - 8);
-  ctx.fillRect(gx + 9, gy + 6, 1, gh - 16);
-
-  ctx.restore();
 
   // Window sill ledge
   bevelRect(ctx, x - 2, y + h - 2, w + 4, 5, opts.brassTrim ? '#8c6632' : '#475569', '#111827');
@@ -737,20 +742,23 @@ function drawCarriageShell(ctx: CanvasRenderingContext2D, state: TrainRenderStat
     // Heavy riveted steel sliding door (shifts sideways cleanly inside frame clip!)
     const slidePx = Math.round(slide * 30);
     ctx.save();
-    ctx.beginPath();
-    ctx.rect(596, 138, 38, 134);
-    ctx.clip();
-    const dx = 596 + slidePx;
-    bevelRect(ctx, dx, 138, 38, 134, '#334150', '#0c1118');
-    rect(ctx, dx + 4, 142, 30, 126, '#27323f');
-    // Rivets along door edge
-    drawRivetStrip(ctx, dx + 3, 146, 8, 0, 15, '#94a3b8', '#0f172a');
-    // Circular porthole window
-    bevelRect(ctx, dx + 10, 158, 18, 26, '#0b1220', '#64748b');
-    px(ctx, dx + 13, 162, '#64748b');
-    // Brass push handle
-    bevelRect(ctx, dx + 4, 204, 7, 22, '#caa04f', '#2e200b');
-    ctx.restore();
+    try {
+      ctx.beginPath();
+      ctx.rect(596, 138, 38, 134);
+      ctx.clip();
+      const dx = 596 + slidePx;
+      bevelRect(ctx, dx, 138, 38, 134, '#334150', '#0c1118');
+      rect(ctx, dx + 4, 142, 30, 126, '#27323f');
+      // Rivets along door edge
+      drawRivetStrip(ctx, dx + 3, 146, 8, 0, 15, '#94a3b8', '#0f172a');
+      // Circular porthole window
+      bevelRect(ctx, dx + 10, 158, 18, 26, '#0b1220', '#64748b');
+      px(ctx, dx + 13, 162, '#64748b');
+      // Brass push handle
+      bevelRect(ctx, dx + 4, 204, 7, 22, '#caa04f', '#2e200b');
+    } finally {
+      ctx.restore();
+    }
 
     // Status lamp above door (GREEN = unlocked or bulkhead open, RED = locked)
     bevelRect(ctx, 605, 120, 20, 12, '#1e293b', '#090d14');
@@ -786,15 +794,18 @@ function drawCarriageShell(ctx: CanvasRenderingContext2D, state: TrainRenderStat
       const pivotY = ly + 26;
       const leverAngleDeg = lerpNum(-54, 58, slide);
       ctx.save();
-      ctx.translate(pivotX, pivotY);
-      ctx.rotate((leverAngleDeg * Math.PI) / 180);
-      // Forged iron shaft extending left/outward from housing
-      rect(ctx, -20, -2, 22, 4, '#94a3b8');
-      rect(ctx, -19, -2, 20, 1, '#e2e8f0');
-      // Weighted brass & iron grip knob at tip
-      bevelRect(ctx, -25, -5, 8, 10, slide > 0.5 ? '#10b981' : '#d97706', '#1e1307');
-      rect(ctx, -23, -3, 3, 6, slide > 0.5 ? '#a7f3d0' : '#fef08a');
-      ctx.restore();
+      try {
+        ctx.translate(pivotX, pivotY);
+        ctx.rotate((leverAngleDeg * Math.PI) / 180);
+        // Forged iron shaft extending left/outward from housing
+        rect(ctx, -20, -2, 22, 4, '#94a3b8');
+        rect(ctx, -19, -2, 20, 1, '#e2e8f0');
+        // Weighted brass & iron grip knob at tip
+        bevelRect(ctx, -25, -5, 8, 10, slide > 0.5 ? '#10b981' : '#d97706', '#1e1307');
+        rect(ctx, -23, -3, 3, 6, slide > 0.5 ? '#a7f3d0' : '#fef08a');
+      } finally {
+        ctx.restore();
+      }
       // Center iron pivot bolt
       bevelRect(ctx, pivotX - 4, pivotY - 4, 8, 8, '#64748b', '#0f172a');
       px(ctx, pivotX - 1, pivotY - 1, '#e2e8f0');
@@ -817,17 +828,20 @@ function drawCarriageShell(ctx: CanvasRenderingContext2D, state: TrainRenderStat
         if (isHov || state.showHints) {
           const tag = slide > 0.5 ? '✓ 钢门拉闸已开' : '◈ 扳下铁闸开门';
           ctx.save();
-          ctx.font = '700 9px "Microsoft YaHei", "PingFang SC", monospace';
-          const tw = Math.ceil(ctx.measureText(tag).width);
-          const pw = tw + 12;
-          const px0 = Math.min(TRAIN_W - pw - 4, Math.max(8, Math.round(r.x + r.w / 2 - pw / 2)));
-          const py0 = r.y - 20;
-          drawSteppedPill(ctx, px0, py0, pw, 15, 'rgba(10, 28, 26, 0.92)', '#34d399', 'rgba(167, 243, 208, 0.6)');
-          ctx.fillStyle = '#a7f3d0';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(tag, px0 + Math.floor(pw / 2), py0 + 8);
-          ctx.restore();
+          try {
+            ctx.font = '700 9px "Microsoft YaHei", "PingFang SC", monospace';
+            const tw = Math.ceil(ctx.measureText(tag).width);
+            const pw = tw + 12;
+            const px0 = Math.min(TRAIN_W - pw - 4, Math.max(8, Math.round(r.x + r.w / 2 - pw / 2)));
+            const py0 = r.y - 20;
+            drawSteppedPill(ctx, px0, py0, pw, 15, 'rgba(10, 28, 26, 0.92)', '#34d399', 'rgba(167, 243, 208, 0.6)');
+            ctx.fillStyle = '#a7f3d0';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(tag, px0 + Math.floor(pw / 2), py0 + 8);
+          } finally {
+            ctx.restore();
+          }
         }
       }
     }
@@ -1022,17 +1036,20 @@ function drawHardSeatCarriage(ctx: CanvasRenderingContext2D, state: TrainRenderS
     if (isHov || state.showHints) {
       const tag = '[!] 44号禁忌空座';
       ctx.save();
-      ctx.font = '700 9px "Microsoft YaHei", "PingFang SC", monospace';
-      const tw = Math.ceil(ctx.measureText(tag).width);
-      const pw = tw + 12;
-      const px0 = Math.min(TRAIN_W - pw - 6, Math.max(8, Math.round(r.x + r.w / 2 - pw / 2)));
-      const py0 = r.y - 20;
-      drawSteppedPill(ctx, px0, py0, pw, 15, 'rgba(38, 6, 16, 0.92)', '#e11d48', 'rgba(253, 164, 175, 0.6)');
-      ctx.fillStyle = '#fecdd3';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(tag, px0 + Math.floor(pw / 2), py0 + 8);
-      ctx.restore();
+      try {
+        ctx.font = '700 9px "Microsoft YaHei", "PingFang SC", monospace';
+        const tw = Math.ceil(ctx.measureText(tag).width);
+        const pw = tw + 12;
+        const px0 = Math.min(TRAIN_W - pw - 6, Math.max(8, Math.round(r.x + r.w / 2 - pw / 2)));
+        const py0 = r.y - 20;
+        drawSteppedPill(ctx, px0, py0, pw, 15, 'rgba(38, 6, 16, 0.92)', '#e11d48', 'rgba(253, 164, 175, 0.6)');
+        ctx.fillStyle = '#fecdd3';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(tag, px0 + Math.floor(pw / 2), py0 + 8);
+      } finally {
+        ctx.restore();
+      }
     }
   }
 }
@@ -1322,8 +1339,8 @@ function drawSleeperCarriage(ctx: CanvasRenderingContext2D, state: TrainRenderSt
 
   // Knocking ripple rings when knocking/flicker active!
   if (state.flickerIntensity > 0.18) {
-    const pulse = (t * 2.6) % 1;
-    const rad = Math.round(8 + pulse * 26);
+    const pulse = (((t * 2.6) % 1) + 1) % 1;
+    const rad = Math.max(1, Math.round(8 + pulse * 26));
     const alpha = (1 - pulse) * 0.55;
     ctx.strokeStyle = `rgba(226, 232, 240, ${alpha.toFixed(2)})`;
     ctx.lineWidth = 2;
@@ -1377,17 +1394,20 @@ function drawFakeEmergencyBrakeWallUnit(ctx: CanvasRenderingContext2D, state: Tr
     if (isHov || state.showHints) {
       const tag = '[!] 猩红紧急拉闸';
       ctx.save();
-      ctx.font = '700 9px "Microsoft YaHei", "PingFang SC", monospace';
-      const tw = Math.ceil(ctx.measureText(tag).width);
-      const pw = tw + 12;
-      const px0 = Math.min(TRAIN_W - pw - 6, Math.max(8, Math.round(r.x + r.w / 2 - pw / 2)));
-      const py0 = r.y - 20;
-      drawSteppedPill(ctx, px0, py0, pw, 15, 'rgba(38, 6, 16, 0.92)', '#ef4444', 'rgba(254, 202, 202, 0.65)');
-      ctx.fillStyle = '#fecaca';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(tag, px0 + Math.floor(pw / 2), py0 + 8);
-      ctx.restore();
+      try {
+        ctx.font = '700 9px "Microsoft YaHei", "PingFang SC", monospace';
+        const tw = Math.ceil(ctx.measureText(tag).width);
+        const pw = tw + 12;
+        const px0 = Math.min(TRAIN_W - pw - 6, Math.max(8, Math.round(r.x + r.w / 2 - pw / 2)));
+        const py0 = r.y - 20;
+        drawSteppedPill(ctx, px0, py0, pw, 15, 'rgba(38, 6, 16, 0.92)', '#ef4444', 'rgba(254, 202, 202, 0.65)');
+        ctx.fillStyle = '#fecaca';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(tag, px0 + Math.floor(pw / 2), py0 + 8);
+      } finally {
+        ctx.restore();
+      }
     }
   }
 }
@@ -1830,30 +1850,33 @@ function drawLocomotiveCarriage(ctx: CanvasRenderingContext2D, state: TrainRende
     const iy = TRAIN_FLOOR_Y;
     const floatY = Math.round(Math.sin(t * 1.8) * 1.5);
     ctx.save();
-    ctx.globalAlpha = impA;
-    // Tall dark-navy greatcoat silhouette
-    ctx.fillStyle = 'rgba(8, 10, 18, 0.45)';
-    ctx.fillRect(ix - 14, iy - 3, 28, 6);
-    bevelRect(ctx, ix - 12, iy - 52 + floatY, 24, 50, '#141e33', '#070a12');
-    // Double-breasted tarnished brass buttons
-    for (let by = iy - 44; by < iy - 16; by += 8) {
-      px(ctx, ix - 4, by + floatY, '#a18040');
-      px(ctx, ix + 4, by + floatY, '#a18040');
+    try {
+      ctx.globalAlpha = impA;
+      // Tall dark-navy greatcoat silhouette
+      ctx.fillStyle = 'rgba(8, 10, 18, 0.45)';
+      ctx.fillRect(ix - 14, iy - 3, 28, 6);
+      bevelRect(ctx, ix - 12, iy - 52 + floatY, 24, 50, '#141e33', '#070a12');
+      // Double-breasted tarnished brass buttons
+      for (let by = iy - 44; by < iy - 16; by += 8) {
+        px(ctx, ix - 4, by + floatY, '#a18040');
+        px(ctx, ix + 4, by + floatY, '#a18040');
+      }
+      // Shadowy face under low peaked cap
+      rect(ctx, ix - 8, iy - 68 + floatY, 16, 16, '#0d111a');
+      // Faint eerie narrow eye glint
+      rect(ctx, ix - 5, iy - 60 + floatY, 3, 1, '#f87171');
+      rect(ctx, ix + 2, iy - 60 + floatY, 3, 1, '#f87171');
+      // Peaked conductor cap
+      bevelRect(ctx, ix - 11, iy - 76 + floatY, 22, 9, '#192642', '#070a12');
+      rect(ctx, ix - 12, iy - 68 + floatY, 24, 3, '#0b101c');
+      rect(ctx, ix - 3, iy - 74 + floatY, 6, 3, '#b91c1c'); // crimson cap emblem
+      // Dim crimson railway lantern in left hand
+      bevelRect(ctx, ix - 22, iy - 32 + floatY, 9, 14, '#334155', '#0f172a');
+      rect(ctx, ix - 20, iy - 28 + floatY, 5, 7, '#ef4444');
+      drawLayeredGlow(ctx, ix - 17, iy - 24 + floatY, 22, 22, 239, 68, 68, 0.24 * impA, 3);
+    } finally {
+      ctx.restore();
     }
-    // Shadowy face under low peaked cap
-    rect(ctx, ix - 8, iy - 68 + floatY, 16, 16, '#0d111a');
-    // Faint eerie narrow eye glint
-    rect(ctx, ix - 5, iy - 60 + floatY, 3, 1, '#f87171');
-    rect(ctx, ix + 2, iy - 60 + floatY, 3, 1, '#f87171');
-    // Peaked conductor cap
-    bevelRect(ctx, ix - 11, iy - 76 + floatY, 22, 9, '#192642', '#070a12');
-    rect(ctx, ix - 12, iy - 68 + floatY, 24, 3, '#0b101c');
-    rect(ctx, ix - 3, iy - 74 + floatY, 6, 3, '#b91c1c'); // crimson cap emblem
-    // Dim crimson railway lantern in left hand
-    bevelRect(ctx, ix - 22, iy - 32 + floatY, 9, 14, '#334155', '#0f172a');
-    rect(ctx, ix - 20, iy - 28 + floatY, 5, 7, '#ef4444');
-    drawLayeredGlow(ctx, ix - 17, iy - 24 + floatY, 22, 22, 239, 68, 68, 0.24 * impA, 3);
-    ctx.restore();
   }
 
   // --- Main Brass Throttle & Emergency Brake Console (x = 374..600) ---
@@ -1905,18 +1928,21 @@ function drawLocomotiveCarriage(ctx: CanvasRenderingContext2D, state: TrainRende
   const pivotY = 232;
   const throttleAngleDeg = lerpNum(-35, 40, throttle);
   ctx.save();
-  ctx.translate(pivotX, pivotY);
-  ctx.rotate((throttleAngleDeg * Math.PI) / 180);
-  // Heavy riveted golden brass shaft
-  rect(ctx, -3, -46, 6, 46, '#b45309');
-  rect(ctx, -2, -45, 3, 44, '#fbbf24');
-  px(ctx, 0, -14, '#fef3c7');
-  px(ctx, 0, -26, '#fef3c7');
-  // Wide gleaming brass & sapphire T-handle grip
-  bevelRect(ctx, -14, -56, 28, 12, emeraldLit ? '#f59e0b' : '#2563eb', '#1e1307');
-  rect(ctx, -11, -54, 22, 3, emeraldLit ? '#fef08a' : '#93c5fd');
-  rect(ctx, -3, -53, 6, 6, emeraldLit ? '#34d399' : '#60a5fa');
-  ctx.restore();
+  try {
+    ctx.translate(pivotX, pivotY);
+    ctx.rotate((throttleAngleDeg * Math.PI) / 180);
+    // Heavy riveted golden brass shaft
+    rect(ctx, -3, -46, 6, 46, '#b45309');
+    rect(ctx, -2, -45, 3, 44, '#fbbf24');
+    px(ctx, 0, -14, '#fef3c7');
+    px(ctx, 0, -26, '#fef3c7');
+    // Wide gleaming brass & sapphire T-handle grip
+    bevelRect(ctx, -14, -56, 28, 12, emeraldLit ? '#f59e0b' : '#2563eb', '#1e1307');
+    rect(ctx, -11, -54, 22, 3, emeraldLit ? '#fef08a' : '#93c5fd');
+    rect(ctx, -3, -53, 6, 6, emeraldLit ? '#34d399' : '#60a5fa');
+  } finally {
+    ctx.restore();
+  }
   // Heavy brass pivot hub
   bevelRect(ctx, pivotX - 6, pivotY - 5, 12, 10, '#d97706', '#2e1a05');
   rect(ctx, pivotX - 2, pivotY - 2, 4, 4, '#fef08a');
@@ -1973,38 +1999,41 @@ function drawWalkTargetBeacon(
   const wy = floorY;
 
   ctx.save();
-  // Warm golden floor halo
-  drawLayeredGlow(ctx, wx, wy, 20, 7, 251, 191, 36, 0.24, 3);
+  try {
+    // Warm golden floor halo
+    drawLayeredGlow(ctx, wx, wy, 20, 7, 251, 191, 36, 0.24, 3);
 
-  // Two staggered concentric expanding pixel-crisp golden rings
-  for (let i = 0; i < 2; i++) {
-    const phase = (time * 1.55 + i * 0.5) % 1;
-    const rx = Math.max(3, Math.round(5 + phase * 16));
-    const ry = Math.max(2, Math.round(2 + phase * 5.2));
-    const alpha = (1 - phase) * 0.85;
-    ctx.strokeStyle = `rgba(254, 240, 138, ${alpha.toFixed(2)})`;
+    // Two staggered concentric expanding pixel-crisp golden rings
+    for (let i = 0; i < 2; i++) {
+      const phase = (((time * 1.55 + i * 0.5) % 1) + 1) % 1;
+      const rx = Math.max(3, Math.round(5 + phase * 16));
+      const ry = Math.max(2, Math.round(2 + phase * 5.2));
+      const alpha = (1 - phase) * 0.85;
+      ctx.strokeStyle = `rgba(254, 240, 138, ${alpha.toFixed(2)})`;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.ellipse(wx, wy, rx, ry, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Crisp inner golden anchor ring + center pip
+    ctx.strokeStyle = 'rgba(245, 158, 11, 0.9)';
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.ellipse(wx, wy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.ellipse(wx, wy, 6, 2, 0, 0, Math.PI * 2);
     ctx.stroke();
+    rect(ctx, wx - 1, wy - 1, 2, 2, '#fef08a');
+
+    // Subtle bobbing downward golden pixel chevron above target
+    const bob = Math.round(Math.sin(time * 5.5) * 2);
+    const cy = wy - 9 + bob;
+    rect(ctx, wx - 3, cy - 2, 7, 1, '#120b1e');
+    rect(ctx, wx - 2, cy - 1, 5, 1, '#f59e0b');
+    rect(ctx, wx - 1, cy, 3, 1, '#fef08a');
+    px(ctx, wx, cy + 1, '#ffffff');
+  } finally {
+    ctx.restore();
   }
-
-  // Crisp inner golden anchor ring + center pip
-  ctx.strokeStyle = 'rgba(245, 158, 11, 0.9)';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.ellipse(wx, wy, 6, 2, 0, 0, Math.PI * 2);
-  ctx.stroke();
-  rect(ctx, wx - 1, wy - 1, 2, 2, '#fef08a');
-
-  // Subtle bobbing downward golden pixel chevron above target
-  const bob = Math.round(Math.sin(time * 5.5) * 2);
-  const cy = wy - 9 + bob;
-  rect(ctx, wx - 3, cy - 2, 7, 1, '#120b1e');
-  rect(ctx, wx - 2, cy - 1, 5, 1, '#f59e0b');
-  rect(ctx, wx - 1, cy, 3, 1, '#fef08a');
-  px(ctx, wx, cy + 1, '#ffffff');
-  ctx.restore();
 }
 
 function drawSteppedPill(
@@ -2039,148 +2068,20 @@ function drawStoryCluesAndDoorBeacon(ctx: CanvasRenderingContext2D, state: Train
 
   if (state.storyClues && state.storyClues.length > 0) {
     ctx.save();
-    for (const clue of state.storyClues) {
-      const isHovered = state.hoveredHotspotId === clue.id;
-      const isNearby = state.nearbyHotspotId === clue.id;
-      // Default-hidden hint boxes: hide floating beacons/labels unless showHints is ON!
-      // When showHints is OFF, only show a minimal crisp 4-corner hover micro-bracket on direct mouseover.
-      if (!showHints) {
-        if (!isHovered) continue;
-        const x1 = clue.x - 1;
-        const y1 = clue.y - 1;
-        const x2 = clue.x + clue.w + 1;
-        const y2 = clue.y + clue.h + 1;
-        const arm = 5;
-        ctx.fillStyle = clue.inspected ? 'rgba(52, 211, 153, 0.85)' : 'rgba(253, 224, 71, 0.88)';
-        ctx.fillRect(x1, y1, arm, 1);
-        ctx.fillRect(x1, y1, 1, arm);
-        ctx.fillRect(x2 - arm, y1, arm, 1);
-        ctx.fillRect(x2 - 1, y1, 1, arm);
-        ctx.fillRect(x1, y2 - 1, arm, 1);
-        ctx.fillRect(x1, y2 - arm, 1, arm);
-        ctx.fillRect(x2 - arm, y2 - 1, arm, 1);
-        ctx.fillRect(x2 - 1, y2 - arm, 1, arm);
-        continue;
-      }
-
-      const active = isHovered || isNearby;
-      const cx = Math.round(clue.x + clue.w / 2);
-
-      if (!clue.inspected) {
-        const pulse = 0.72 + 0.28 * Math.sin(t * 4.4 + clue.x * 0.03);
-        const bob = Math.round(Math.sin(t * 4.0 + clue.x * 0.05) * 2.5);
-
-        // Subtle translucent highlight frame inside clue rect (stronger when hovered or nearby)
-        ctx.fillStyle = active
-          ? `rgba(251, 191, 36, ${(0.18 * pulse).toFixed(3)})`
-          : `rgba(251, 191, 36, ${(0.06 * pulse).toFixed(3)})`;
-        ctx.fillRect(clue.x, clue.y, clue.w, clue.h);
-
-        // Crisp corner highlight frame brackets (pure integer fillRect edges)
-        const x1 = clue.x - 2;
-        const y1 = clue.y - 2;
-        const x2 = clue.x + clue.w + 2;
-        const y2 = clue.y + clue.h + 2;
-        const arm = active ? 8 : 6;
-        const bracketCol = active
-          ? '#fef08a'
-          : clue.required
-          ? `rgba(251, 191, 36, ${(0.75 * pulse).toFixed(2)})`
-          : `rgba(245, 158, 11, ${(0.58 * pulse).toFixed(2)})`;
-
-        if (active) {
-          ctx.fillStyle = 'rgba(253, 224, 71, 0.45)';
-          ctx.fillRect(x1, y1, x2 - x1, 1);
-          ctx.fillRect(x1, y2 - 1, x2 - x1, 1);
-          ctx.fillRect(x1, y1 + 1, 1, y2 - y1 - 2);
-          ctx.fillRect(x2 - 1, y1 + 1, 1, y2 - y1 - 2);
-        }
-
-        ctx.fillStyle = bracketCol;
-        ctx.fillRect(x1, y1, arm, 2);
-        ctx.fillRect(x1, y1, 2, arm);
-        ctx.fillRect(x2 - arm, y1, arm, 2);
-        ctx.fillRect(x2 - 2, y1, 2, arm);
-        ctx.fillRect(x1, y2 - 2, arm, 2);
-        ctx.fillRect(x1, y2 - arm, 2, arm);
-        ctx.fillRect(x2 - arm, y2 - 2, arm, 2);
-        ctx.fillRect(x2 - 2, y2 - arm, 2, arm);
-
-        // Floating bobbing golden/amber diamond + sparkle beacon
-        const beaconY = Math.max(66, Math.round(clue.y - 8)) + bob;
-        drawLayeredGlow(
-          ctx,
-          cx,
-          beaconY,
-          active ? 19 : 13,
-          active ? 15 : 10,
-          251,
-          191,
-          36,
-          active ? 0.42 : 0.24 * pulse,
-          3
-        );
-        // Dark outline diamond
-        rect(ctx, cx - 1, beaconY - 5, 3, 11, '#120b1e');
-        rect(ctx, cx - 3, beaconY - 3, 7, 7, '#120b1e');
-        rect(ctx, cx - 5, beaconY - 1, 11, 3, '#120b1e');
-        // Golden amber body
-        rect(ctx, cx, beaconY - 4, 1, 9, '#f59e0b');
-        rect(ctx, cx - 2, beaconY - 2, 5, 5, '#fbbf24');
-        rect(ctx, cx - 4, beaconY, 9, 1, '#f59e0b');
-        // Bright specular center
-        rect(ctx, cx - 1, beaconY - 2, 2, 2, '#fef08a');
-        px(ctx, cx - 1, beaconY - 2, '#ffffff');
-        // Twinkling sparkle rays flanking the diamond
-        if (Math.sin(t * 6.4 + clue.x) > -0.25) {
-          const spX = cx + 7;
-          const spY = beaconY - 4;
-          rect(ctx, spX - 2, spY, 5, 1, '#fef08a');
-          rect(ctx, spX, spY - 2, 1, 5, '#fef08a');
-          px(ctx, spX, spY, '#ffffff');
-        }
-        if (active && Math.sin(t * 6.4 + clue.x + 2.1) > -0.35) {
-          const spX = cx - 8;
-          const spY = beaconY + 2;
-          rect(ctx, spX - 1, spY, 3, 1, '#fde68a');
-          rect(ctx, spX, spY - 1, 1, 3, '#fde68a');
-        }
-
-        // Compact pill label (font: 700 10px) cleanly above the clue
-        const labelText = clue.emoji ? `${clue.emoji} ${clue.label}` : clue.label;
-        ctx.font = '700 10px "Microsoft YaHei", "PingFang SC", monospace';
-        const textW = Math.ceil(ctx.measureText(labelText).width);
-        const pillW = Math.max(46, Math.min(168, textW + 14));
-        const pillH = 16;
-        const pillX = Math.max(8, Math.min(TRAIN_W - pillW - 8, Math.round(cx - pillW / 2)));
-        const pillY = Math.max(44, beaconY - 23);
-
-        drawSteppedPill(
-          ctx,
-          pillX,
-          pillY,
-          pillW,
-          pillH,
-          active ? 'rgba(34, 22, 50, 0.94)' : 'rgba(18, 14, 32, 0.86)',
-          active ? '#fde047' : clue.required ? '#d97706' : '#b45309',
-          active ? 'rgba(254, 249, 195, 0.75)' : 'rgba(251, 191, 36, 0.42)'
-        );
-        ctx.fillStyle = active ? '#fef9c3' : '#fde68a';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(labelText, pillX + Math.floor(pillW / 2), pillY + 8);
-      } else {
-        // Inspected clue: soft calm emerald tint + crisp emerald ✓ badge
-        ctx.fillStyle = active ? 'rgba(16, 185, 129, 0.14)' : 'rgba(16, 185, 129, 0.05)';
-        ctx.fillRect(clue.x, clue.y, clue.w, clue.h);
-
-        if (active) {
+    try {
+      for (const clue of state.storyClues) {
+        const isHovered = state.hoveredHotspotId === clue.id;
+        const isNearby = state.nearbyHotspotId === clue.id;
+        // Default-hidden hint boxes: hide floating beacons/labels unless showHints is ON!
+        // When showHints is OFF, only show a minimal crisp 4-corner hover micro-bracket on direct mouseover.
+        if (!showHints) {
+          if (!isHovered) continue;
           const x1 = clue.x - 1;
           const y1 = clue.y - 1;
           const x2 = clue.x + clue.w + 1;
           const y2 = clue.y + clue.h + 1;
           const arm = 5;
-          ctx.fillStyle = 'rgba(52, 211, 153, 0.85)';
+          ctx.fillStyle = clue.inspected ? 'rgba(52, 211, 153, 0.85)' : 'rgba(253, 224, 71, 0.88)';
           ctx.fillRect(x1, y1, arm, 1);
           ctx.fillRect(x1, y1, 1, arm);
           ctx.fillRect(x2 - arm, y1, arm, 1);
@@ -2189,57 +2090,188 @@ function drawStoryCluesAndDoorBeacon(ctx: CanvasRenderingContext2D, state: Train
           ctx.fillRect(x1, y2 - arm, 1, arm);
           ctx.fillRect(x2 - arm, y2 - 1, arm, 1);
           ctx.fillRect(x2 - 1, y2 - arm, 1, arm);
+          continue;
         }
 
-        const badgeY = Math.max(54, Math.round(clue.y - 4));
-        drawLayeredGlow(ctx, cx, badgeY, 10, 10, 16, 185, 129, active ? 0.28 : 0.14, 2);
-        // Stepped rounded emerald ✓ badge (13x13)
-        const bx = cx - 6;
-        const by = badgeY - 6;
-        drawSteppedPill(
-          ctx,
-          bx,
-          by,
-          13,
-          13,
-          '#065f46',
-          active ? '#6ee7b7' : '#34d399',
-          'rgba(167, 243, 208, 0.55)'
-        );
-        // Crisp pixel checkmark inside badge
-        rect(ctx, bx + 3, by + 6, 2, 2, '#ecfdf5');
-        rect(ctx, bx + 4, by + 7, 2, 2, '#ecfdf5');
-        rect(ctx, bx + 6, by + 6, 2, 2, '#ecfdf5');
-        rect(ctx, bx + 7, by + 5, 2, 2, '#ecfdf5');
-        rect(ctx, bx + 8, by + 4, 2, 2, '#a7f3d0');
+        const active = isHovered || isNearby;
+        const cx = Math.round(clue.x + clue.w / 2);
 
-        // On hover/nearby, also display compact emerald pill label so player can re-read clue
-        if (active) {
-          const labelText = `✓ ${clue.label}`;
+        if (!clue.inspected) {
+          const pulse = 0.72 + 0.28 * Math.sin(t * 4.4 + clue.x * 0.03);
+          const bob = Math.round(Math.sin(t * 4.0 + clue.x * 0.05) * 2.5);
+
+          // Subtle translucent highlight frame inside clue rect (stronger when hovered or nearby)
+          ctx.fillStyle = active
+            ? `rgba(251, 191, 36, ${(0.18 * pulse).toFixed(3)})`
+            : `rgba(251, 191, 36, ${(0.06 * pulse).toFixed(3)})`;
+          ctx.fillRect(clue.x, clue.y, clue.w, clue.h);
+
+          // Crisp corner highlight frame brackets (pure integer fillRect edges)
+          const x1 = clue.x - 2;
+          const y1 = clue.y - 2;
+          const x2 = clue.x + clue.w + 2;
+          const y2 = clue.y + clue.h + 2;
+          const arm = active ? 8 : 6;
+          const bracketCol = active
+            ? '#fef08a'
+            : clue.required
+            ? `rgba(251, 191, 36, ${(0.75 * pulse).toFixed(2)})`
+            : `rgba(245, 158, 11, ${(0.58 * pulse).toFixed(2)})`;
+
+          if (active) {
+            ctx.fillStyle = 'rgba(253, 224, 71, 0.45)';
+            ctx.fillRect(x1, y1, x2 - x1, 1);
+            ctx.fillRect(x1, y2 - 1, x2 - x1, 1);
+            ctx.fillRect(x1, y1 + 1, 1, y2 - y1 - 2);
+            ctx.fillRect(x2 - 1, y1 + 1, 1, y2 - y1 - 2);
+          }
+
+          ctx.fillStyle = bracketCol;
+          ctx.fillRect(x1, y1, arm, 2);
+          ctx.fillRect(x1, y1, 2, arm);
+          ctx.fillRect(x2 - arm, y1, arm, 2);
+          ctx.fillRect(x2 - 2, y1, 2, arm);
+          ctx.fillRect(x1, y2 - 2, arm, 2);
+          ctx.fillRect(x1, y2 - arm, 2, arm);
+          ctx.fillRect(x2 - arm, y2 - 2, arm, 2);
+          ctx.fillRect(x2 - 2, y2 - arm, 2, arm);
+
+          // Floating bobbing golden/amber diamond + sparkle beacon
+          const beaconY = Math.max(66, Math.round(clue.y - 8)) + bob;
+          drawLayeredGlow(
+            ctx,
+            cx,
+            beaconY,
+            active ? 19 : 13,
+            active ? 15 : 10,
+            251,
+            191,
+            36,
+            active ? 0.42 : 0.24 * pulse,
+            3
+          );
+          // Dark outline diamond
+          rect(ctx, cx - 1, beaconY - 5, 3, 11, '#120b1e');
+          rect(ctx, cx - 3, beaconY - 3, 7, 7, '#120b1e');
+          rect(ctx, cx - 5, beaconY - 1, 11, 3, '#120b1e');
+          // Golden amber body
+          rect(ctx, cx, beaconY - 4, 1, 9, '#f59e0b');
+          rect(ctx, cx - 2, beaconY - 2, 5, 5, '#fbbf24');
+          rect(ctx, cx - 4, beaconY, 9, 1, '#f59e0b');
+          // Bright specular center
+          rect(ctx, cx - 1, beaconY - 2, 2, 2, '#fef08a');
+          px(ctx, cx - 1, beaconY - 2, '#ffffff');
+          // Twinkling sparkle rays flanking the diamond
+          if (Math.sin(t * 6.4 + clue.x) > -0.25) {
+            const spX = cx + 7;
+            const spY = beaconY - 4;
+            rect(ctx, spX - 2, spY, 5, 1, '#fef08a');
+            rect(ctx, spX, spY - 2, 1, 5, '#fef08a');
+            px(ctx, spX, spY, '#ffffff');
+          }
+          if (active && Math.sin(t * 6.4 + clue.x + 2.1) > -0.35) {
+            const spX = cx - 8;
+            const spY = beaconY + 2;
+            rect(ctx, spX - 1, spY, 3, 1, '#fde68a');
+            rect(ctx, spX, spY - 1, 1, 3, '#fde68a');
+          }
+
+          // Compact pill label (font: 700 10px) cleanly above the clue
+          const labelText = clue.emoji ? `${clue.emoji} ${clue.label}` : clue.label;
           ctx.font = '700 10px "Microsoft YaHei", "PingFang SC", monospace';
           const textW = Math.ceil(ctx.measureText(labelText).width);
           const pillW = Math.max(46, Math.min(168, textW + 14));
           const pillH = 16;
           const pillX = Math.max(8, Math.min(TRAIN_W - pillW - 8, Math.round(cx - pillW / 2)));
-          const pillY = Math.max(44, by - 20);
+          const pillY = Math.max(44, beaconY - 23);
+
           drawSteppedPill(
             ctx,
             pillX,
             pillY,
             pillW,
             pillH,
-            'rgba(8, 32, 26, 0.90)',
-            '#34d399',
-            'rgba(167, 243, 208, 0.55)'
+            active ? 'rgba(34, 22, 50, 0.94)' : 'rgba(18, 14, 32, 0.86)',
+            active ? '#fde047' : clue.required ? '#d97706' : '#b45309',
+            active ? 'rgba(254, 249, 195, 0.75)' : 'rgba(251, 191, 36, 0.42)'
           );
-          ctx.fillStyle = '#a7f3d0';
+          ctx.fillStyle = active ? '#fef9c3' : '#fde68a';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText(labelText, pillX + Math.floor(pillW / 2), pillY + 8);
+        } else {
+          // Inspected clue: soft calm emerald tint + crisp emerald ✓ badge
+          ctx.fillStyle = active ? 'rgba(16, 185, 129, 0.14)' : 'rgba(16, 185, 129, 0.05)';
+          ctx.fillRect(clue.x, clue.y, clue.w, clue.h);
+
+          if (active) {
+            const x1 = clue.x - 1;
+            const y1 = clue.y - 1;
+            const x2 = clue.x + clue.w + 1;
+            const y2 = clue.y + clue.h + 1;
+            const arm = 5;
+            ctx.fillStyle = 'rgba(52, 211, 153, 0.85)';
+            ctx.fillRect(x1, y1, arm, 1);
+            ctx.fillRect(x1, y1, 1, arm);
+            ctx.fillRect(x2 - arm, y1, arm, 1);
+            ctx.fillRect(x2 - 1, y1, 1, arm);
+            ctx.fillRect(x1, y2 - 1, arm, 1);
+            ctx.fillRect(x1, y2 - arm, 1, arm);
+            ctx.fillRect(x2 - arm, y2 - 1, arm, 1);
+            ctx.fillRect(x2 - 1, y2 - arm, 1, arm);
+          }
+
+          const badgeY = Math.max(54, Math.round(clue.y - 4));
+          drawLayeredGlow(ctx, cx, badgeY, 10, 10, 16, 185, 129, active ? 0.28 : 0.14, 2);
+          // Stepped rounded emerald ✓ badge (13x13)
+          const bx = cx - 6;
+          const by = badgeY - 6;
+          drawSteppedPill(
+            ctx,
+            bx,
+            by,
+            13,
+            13,
+            '#065f46',
+            active ? '#6ee7b7' : '#34d399',
+            'rgba(167, 243, 208, 0.55)'
+          );
+          // Crisp pixel checkmark inside badge
+          rect(ctx, bx + 3, by + 6, 2, 2, '#ecfdf5');
+          rect(ctx, bx + 4, by + 7, 2, 2, '#ecfdf5');
+          rect(ctx, bx + 6, by + 6, 2, 2, '#ecfdf5');
+          rect(ctx, bx + 7, by + 5, 2, 2, '#ecfdf5');
+          rect(ctx, bx + 8, by + 4, 2, 2, '#a7f3d0');
+
+          // On hover/nearby, also display compact emerald pill label so player can re-read clue
+          if (active) {
+            const labelText = `✓ ${clue.label}`;
+            ctx.font = '700 10px "Microsoft YaHei", "PingFang SC", monospace';
+            const textW = Math.ceil(ctx.measureText(labelText).width);
+            const pillW = Math.max(46, Math.min(168, textW + 14));
+            const pillH = 16;
+            const pillX = Math.max(8, Math.min(TRAIN_W - pillW - 8, Math.round(cx - pillW / 2)));
+            const pillY = Math.max(44, by - 20);
+            drawSteppedPill(
+              ctx,
+              pillX,
+              pillY,
+              pillW,
+              pillH,
+              'rgba(8, 32, 26, 0.90)',
+              '#34d399',
+              'rgba(167, 243, 208, 0.55)'
+            );
+            ctx.fillStyle = '#a7f3d0';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(labelText, pillX + Math.floor(pillW / 2), pillY + 8);
+          }
         }
       }
+    } finally {
+      ctx.restore();
     }
-    ctx.restore();
   }
 
   // Unlocked Right-Side Exit Door Beacon when carriage chapter is complete (clean pulsing arrow; hover-only compact tag, zero overlap with seat 44!)
@@ -2251,55 +2283,58 @@ function drawStoryCluesAndDoorBeacon(ctx: CanvasRenderingContext2D, state: Train
     const ay = Math.round(b.y);
 
     ctx.save();
-    // Warm golden glow enveloping right bulkhead exit door
-    drawLayeredGlow(ctx, Math.max(598, ax), Math.max(168, ay), 32, 52, 251, 191, 36, 0.28 * pulse, 4);
+    try {
+      // Warm golden glow enveloping right bulkhead exit door
+      drawLayeredGlow(ctx, Math.max(598, ax), Math.max(168, ay), 32, 52, 251, 191, 36, 0.28 * pulse, 4);
 
-    // Pulsing warm golden pixel right-arrow pointing into the exit door
-    const arrowX = Math.min(604, ax - 4) + slide;
-    const arrowY = ay + 18;
-    // Outline
-    rect(ctx, arrowX - 11, arrowY - 3, 12, 7, '#120b1e');
-    rect(ctx, arrowX, arrowY - 7, 3, 15, '#120b1e');
-    rect(ctx, arrowX + 3, arrowY - 5, 3, 11, '#120b1e');
-    rect(ctx, arrowX + 6, arrowY - 3, 3, 7, '#120b1e');
-    rect(ctx, arrowX + 9, arrowY - 1, 2, 3, '#120b1e');
-    // Golden shaft & head
-    rect(ctx, arrowX - 10, arrowY - 2, 11, 5, '#f59e0b');
-    rect(ctx, arrowX - 9, arrowY - 1, 10, 2, '#fef08a');
-    rect(ctx, arrowX + 1, arrowY - 6, 2, 13, '#fbbf24');
-    rect(ctx, arrowX + 3, arrowY - 4, 2, 9, '#fef08a');
-    rect(ctx, arrowX + 5, arrowY - 2, 2, 5, '#fef08a');
-    rect(ctx, arrowX + 7, arrowY - 1, 2, 3, '#ffffff');
+      // Pulsing warm golden pixel right-arrow pointing into the exit door
+      const arrowX = Math.min(604, ax - 4) + slide;
+      const arrowY = ay + 18;
+      // Outline
+      rect(ctx, arrowX - 11, arrowY - 3, 12, 7, '#120b1e');
+      rect(ctx, arrowX, arrowY - 7, 3, 15, '#120b1e');
+      rect(ctx, arrowX + 3, arrowY - 5, 3, 11, '#120b1e');
+      rect(ctx, arrowX + 6, arrowY - 3, 3, 7, '#120b1e');
+      rect(ctx, arrowX + 9, arrowY - 1, 2, 3, '#120b1e');
+      // Golden shaft & head
+      rect(ctx, arrowX - 10, arrowY - 2, 11, 5, '#f59e0b');
+      rect(ctx, arrowX - 9, arrowY - 1, 10, 2, '#fef08a');
+      rect(ctx, arrowX + 1, arrowY - 6, 2, 13, '#fbbf24');
+      rect(ctx, arrowX + 3, arrowY - 4, 2, 9, '#fef08a');
+      rect(ctx, arrowX + 5, arrowY - 2, 2, 5, '#fef08a');
+      rect(ctx, arrowX + 7, arrowY - 1, 2, 3, '#ffffff');
 
-    // Only show compact hover plaque high on the door panel when cursor actually hovers the exit door (never blocks seat 44!)
-    if (state.hoveredSpecialId === 'exit_door') {
-      const cleanLabel = (b.label || '前往下一节')
-        .replace(/^[^\u4e00-\u9fffA-Za-z0-9]+/, '')
-        .trim();
-      const plaqueText = `${cleanLabel} ►`;
-      ctx.font = '700 10px "Microsoft YaHei", "PingFang SC", monospace';
-      const textW = Math.ceil(ctx.measureText(plaqueText).width);
-      const pillW = Math.max(72, Math.min(152, textW + 14));
-      const pillH = 18;
-      const pillX = Math.max(8, TRAIN_W - pillW - 30);
-      const pillY = Math.max(54, ay - 62);
+      // Only show compact hover plaque high on the door panel when cursor actually hovers the exit door (never blocks seat 44!)
+      if (state.hoveredSpecialId === 'exit_door') {
+        const cleanLabel = (b.label || '前往下一节')
+          .replace(/^[^\u4e00-\u9fffA-Za-z0-9]+/, '')
+          .trim();
+        const plaqueText = `${cleanLabel} ►`;
+        ctx.font = '700 10px "Microsoft YaHei", "PingFang SC", monospace';
+        const textW = Math.ceil(ctx.measureText(plaqueText).width);
+        const pillW = Math.max(72, Math.min(152, textW + 14));
+        const pillH = 18;
+        const pillX = Math.max(8, TRAIN_W - pillW - 30);
+        const pillY = Math.max(54, ay - 62);
 
-      drawSteppedPill(
-        ctx,
-        pillX,
-        pillY,
-        pillW,
-        pillH,
-        'rgba(32, 20, 44, 0.94)',
-        pulse > 0.84 ? '#fef08a' : '#fbbf24',
-        'rgba(254, 249, 195, 0.85)'
-      );
-      ctx.fillStyle = '#fef3c7';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(plaqueText, pillX + Math.floor(pillW / 2), pillY + 9);
+        drawSteppedPill(
+          ctx,
+          pillX,
+          pillY,
+          pillW,
+          pillH,
+          'rgba(32, 20, 44, 0.94)',
+          pulse > 0.84 ? '#fef08a' : '#fbbf24',
+          'rgba(254, 249, 195, 0.85)'
+        );
+        ctx.fillStyle = '#fef3c7';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(plaqueText, pillX + Math.floor(pillW / 2), pillY + 9);
+      }
+    } finally {
+      ctx.restore();
     }
-    ctx.restore();
   }
 }
 
@@ -2383,167 +2418,170 @@ function drawStageCueOverlay(ctx: CanvasRenderingContext2D, state: TrainRenderSt
   const t = state.time;
 
   ctx.save();
-  switch (cue) {
-    case 'flicker': {
-      const wave = 0.5 + 0.5 * Math.sin(t * 9.5) * Math.cos(t * 4.3);
-      const warmPhase = Math.sin(t * 6.2) >= 0;
-      const r = warmPhase ? 253 : 186;
-      const g = warmPhase ? 224 : 230;
-      const b = warmPhase ? 130 : 253;
-      const alpha = (warmPhase ? 0.08 : 0.07) + wave * 0.09;
-      for (const lx of [150, 320, 490]) {
-        drawLightCone(ctx, lx, 38, 34, 154, 190, r, g, b, alpha);
-      }
-      ctx.fillStyle = `rgba(${r},${g},${b},${(0.05 + wave * 0.05).toFixed(3)})`;
-      ctx.fillRect(36, 40, 558, 14);
-      break;
-    }
-
-    case 'blackout_brief': {
-      // Glowing carriage emergency guide strips along roof trim & floor skirting
-      const stripPulse = 0.65 + 0.35 * Math.sin(t * 4.0);
-      for (const sx of [78, 174, 270, 366, 462, 554]) {
-        // Floor emergency emerald-amber guide bar
-        rect(ctx, sx, 255, 16, 2, '#34d399');
-        px(ctx, sx + 7, 255, '#ecfdf5');
-        drawLayeredGlow(ctx, sx + 8, 256, 18, 8, 52, 211, 153, 0.22 * stripPulse, 3);
-        // Subtle ceiling emergency marker
-        rect(ctx, sx + 4, 41, 8, 2, '#f59e0b');
-        drawLayeredGlow(ctx, sx + 8, 42, 14, 7, 251, 191, 36, 0.16 * stripPulse, 2);
-      }
-      // Warm cozy player lantern aura (aligned to true dynamic floorY hand/torso height)
-      const flOrigin = getTrainFlashlightOrigin(state);
-      drawLayeredGlow(ctx, state.playerX, flOrigin.playerCenterY, 82, 70, 253, 212, 118, 0.24, 5);
-      drawLayeredGlow(ctx, state.playerX, flOrigin.playerCenterY, 34, 30, 254, 240, 138, 0.18, 3);
-      break;
-    }
-
-    case 'red_glow': {
-      const pulse = 0.55 + 0.45 * Math.sin(t * 3.2);
-      // Right corridor bulkhead crimson lantern spill
-      drawLayeredGlow(ctx, 610, 152, 76, 98, 220, 38, 38, 0.26 * pulse, 5);
-      // Angled crimson light wash along right corridor floor
-      ctx.fillStyle = `rgba(220, 38, 38, ${(0.12 * pulse).toFixed(3)})`;
-      ctx.beginPath();
-      ctx.moveTo(596, 120);
-      ctx.lineTo(TRAIN_W, 120);
-      ctx.lineTo(TRAIN_W, 316);
-      ctx.lineTo(486, 316);
-      ctx.closePath();
-      ctx.fill();
-      // Subtle mirrored crimson edge hint on left bulkhead
-      drawLayeredGlow(ctx, 26, 164, 38, 66, 220, 38, 38, 0.14 * pulse, 4);
-      break;
-    }
-
-    case 'mist_drift': {
-      // Drifting layered translucent teal-blue floor fog wisps
-      for (let i = 0; i < 8; i++) {
-        const speed = 18 + (i % 3) * 10;
-        const fx = ((i * 96 - t * speed) % (TRAIN_W + 140) + (TRAIN_W + 140)) % (TRAIN_W + 140) - 70;
-        const fy = 264 + (i % 4) * 12 + Math.round(Math.sin(t * 1.4 + i) * 3);
-        const rx = 56 + (i % 3) * 20;
-        const ry = 13 + (i % 2) * 6;
-        drawLayeredGlow(ctx, fx, fy, rx, ry, 94, 212, 222, 0.16, 3);
-      }
-      // Crisp horizontal pixel mist ribbons drifting near floor
-      for (let s = 0; s < 14; s++) {
-        const sx =
-          ((s * 54 - t * (26 + (s % 4) * 7)) % (TRAIN_W + 60) + (TRAIN_W + 60)) % (TRAIN_W + 60) - 30;
-        const sy = 256 + ((s * 17) % 52);
-        const sw = 18 + (s % 4) * 10;
-        ctx.fillStyle =
-          s % 2 === 0 ? 'rgba(165, 243, 252, 0.14)' : 'rgba(103, 232, 249, 0.11)';
-        ctx.fillRect(Math.round(sx), sy, sw, 2);
-        ctx.fillRect(Math.round(sx) + 4, sy - 2, Math.max(6, sw - 10), 1);
-      }
-      break;
-    }
-
-    case 'steam_hiss': {
-      // Rising white pixel steam puffs from brass pipes
-      const vents =
-        state.carriageIndex === 5
-          ? [
-              { x: 180, y: 138 },
-              { x: 234, y: 138 },
-              { x: 390, y: 256 },
-            ]
-          : [
-              { x: 108, y: 256 },
-              { x: 314, y: 256 },
-              { x: 510, y: 256 },
-            ];
-      for (let vIdx = 0; vIdx < vents.length; vIdx++) {
-        const v = vents[vIdx];
-        for (let p = 0; p < 7; p++) {
-          const life = (t * 0.72 + p * 0.143 + vIdx * 0.27) % 1;
-          const drift = Math.sin(life * 5.2 + p * 1.7 + vIdx) * (6 + life * 10);
-          const px0 = Math.round(v.x + drift);
-          const py0 = Math.round(v.y - life * 112);
-          const alpha = Math.sin(life * Math.PI) * 0.42;
-          if (alpha <= 0.02) continue;
-          const r = Math.round(6 + life * 14);
-          drawLayeredGlow(ctx, px0, py0, r, Math.round(r * 0.72), 241, 245, 249, alpha, 3);
-          // Crisp micro-pixel steam flecks
-          ctx.fillStyle = `rgba(248, 250, 252, ${(alpha * 1.25).toFixed(2)})`;
-          const sz = life < 0.45 ? 3 : 2;
-          ctx.fillRect(px0 - 1, py0 - 1, sz, sz);
-          ctx.fillRect(px0 + 4, py0 + 2, 2, 2);
+  try {
+    switch (cue) {
+      case 'flicker': {
+        const wave = 0.5 + 0.5 * Math.sin(t * 9.5) * Math.cos(t * 4.3);
+        const warmPhase = Math.sin(t * 6.2) >= 0;
+        const r = warmPhase ? 253 : 186;
+        const g = warmPhase ? 224 : 230;
+        const b = warmPhase ? 130 : 253;
+        const alpha = (warmPhase ? 0.08 : 0.07) + wave * 0.09;
+        for (const lx of [150, 320, 490]) {
+          drawLightCone(ctx, lx, 38, 34, 154, 190, r, g, b, alpha);
         }
+        ctx.fillStyle = `rgba(${r},${g},${b},${(0.05 + wave * 0.05).toFixed(3)})`;
+        ctx.fillRect(36, 40, 558, 14);
+        break;
       }
-      break;
-    }
 
-    case 'dawn_burst': {
-      // Radiant golden sunrise diagonal light shafts + floating golden dust motes
-      for (let ray = 0; ray < 5; ray++) {
-        const shimmer = 0.8 + 0.2 * Math.sin(t * 1.9 + ray * 1.3);
-        const rx = 84 + ray * 118;
-        ctx.fillStyle = `rgba(255, 228, 148, ${(0.17 * shimmer).toFixed(3)})`;
+      case 'blackout_brief': {
+        // Glowing carriage emergency guide strips along roof trim & floor skirting
+        const stripPulse = 0.65 + 0.35 * Math.sin(t * 4.0);
+        for (const sx of [78, 174, 270, 366, 462, 554]) {
+          // Floor emergency emerald-amber guide bar
+          rect(ctx, sx, 255, 16, 2, '#34d399');
+          px(ctx, sx + 7, 255, '#ecfdf5');
+          drawLayeredGlow(ctx, sx + 8, 256, 18, 8, 52, 211, 153, 0.22 * stripPulse, 3);
+          // Subtle ceiling emergency marker
+          rect(ctx, sx + 4, 41, 8, 2, '#f59e0b');
+          drawLayeredGlow(ctx, sx + 8, 42, 14, 7, 251, 191, 36, 0.16 * stripPulse, 2);
+        }
+        // Warm cozy player lantern aura (aligned to true dynamic floorY hand/torso height)
+        const flOrigin = getTrainFlashlightOrigin(state);
+        drawLayeredGlow(ctx, state.playerX, flOrigin.playerCenterY, 82, 70, 253, 212, 118, 0.24, 5);
+        drawLayeredGlow(ctx, state.playerX, flOrigin.playerCenterY, 34, 30, 254, 240, 138, 0.18, 3);
+        break;
+      }
+
+      case 'red_glow': {
+        const pulse = 0.55 + 0.45 * Math.sin(t * 3.2);
+        // Right corridor bulkhead crimson lantern spill
+        drawLayeredGlow(ctx, 610, 152, 76, 98, 220, 38, 38, 0.26 * pulse, 5);
+        // Angled crimson light wash along right corridor floor
+        ctx.fillStyle = `rgba(220, 38, 38, ${(0.12 * pulse).toFixed(3)})`;
         ctx.beginPath();
-        ctx.moveTo(rx, 46);
-        ctx.lineTo(rx + 66, 46);
-        ctx.lineTo(rx - 28, 316);
-        ctx.lineTo(rx - 102, 316);
+        ctx.moveTo(596, 120);
+        ctx.lineTo(TRAIN_W, 120);
+        ctx.lineTo(TRAIN_W, 316);
+        ctx.lineTo(486, 316);
         ctx.closePath();
         ctx.fill();
-
-        // Brighter inner golden core beam
-        ctx.fillStyle = `rgba(255, 247, 205, ${(0.12 * shimmer).toFixed(3)})`;
-        ctx.beginPath();
-        ctx.moveTo(rx + 18, 46);
-        ctx.lineTo(rx + 46, 46);
-        ctx.lineTo(rx - 44, 316);
-        ctx.lineTo(rx - 76, 316);
-        ctx.closePath();
-        ctx.fill();
+        // Subtle mirrored crimson edge hint on left bulkhead
+        drawLayeredGlow(ctx, 26, 164, 38, 66, 220, 38, 38, 0.14 * pulse, 4);
+        break;
       }
-      // Warm sunrise ambient bloom
-      ctx.fillStyle = 'rgba(255, 214, 130, 0.14)';
-      ctx.fillRect(0, 0, TRAIN_W, TRAIN_H);
 
-      // Floating golden dust motes drifting across the shafts
-      for (let m = 0; m < 26; m++) {
-        const mx =
-          ((m * 43 + t * (9 + (m % 4) * 3) + Math.sin(t * 1.3 + m) * 14) % (TRAIN_W - 40)) + 20;
-        const my =
-          ((m * 31 - t * (6 + (m % 3) * 2)) % 240 + 240) % 240 + 54;
-        const twinkle = 0.45 + 0.55 * Math.sin(t * 3.8 + m * 2.1);
-        const sz = m % 4 === 0 ? 2 : 1;
-        ctx.fillStyle =
-          m % 3 === 0
-            ? `rgba(255, 255, 255, ${(0.75 * twinkle).toFixed(2)})`
-            : `rgba(254, 240, 138, ${(0.82 * twinkle).toFixed(2)})`;
-        ctx.fillRect(Math.round(mx), Math.round(my), sz, sz);
+      case 'mist_drift': {
+        // Drifting layered translucent teal-blue floor fog wisps
+        for (let i = 0; i < 8; i++) {
+          const speed = 18 + (i % 3) * 10;
+          const fx = ((i * 96 - t * speed) % (TRAIN_W + 140) + (TRAIN_W + 140)) % (TRAIN_W + 140) - 70;
+          const fy = 264 + (i % 4) * 12 + Math.round(Math.sin(t * 1.4 + i) * 3);
+          const rx = 56 + (i % 3) * 20;
+          const ry = 13 + (i % 2) * 6;
+          drawLayeredGlow(ctx, fx, fy, rx, ry, 94, 212, 222, 0.16, 3);
+        }
+        // Crisp horizontal pixel mist ribbons drifting near floor
+        for (let s = 0; s < 14; s++) {
+          const sx =
+            ((s * 54 - t * (26 + (s % 4) * 7)) % (TRAIN_W + 60) + (TRAIN_W + 60)) % (TRAIN_W + 60) - 30;
+          const sy = 256 + ((s * 17) % 52);
+          const sw = 18 + (s % 4) * 10;
+          ctx.fillStyle =
+            s % 2 === 0 ? 'rgba(165, 243, 252, 0.14)' : 'rgba(103, 232, 249, 0.11)';
+          ctx.fillRect(Math.round(sx), sy, sw, 2);
+          ctx.fillRect(Math.round(sx) + 4, sy - 2, Math.max(6, sw - 10), 1);
+        }
+        break;
       }
-      break;
+
+      case 'steam_hiss': {
+        // Rising white pixel steam puffs from brass pipes
+        const vents =
+          state.carriageIndex === 5
+            ? [
+                { x: 180, y: 138 },
+                { x: 234, y: 138 },
+                { x: 390, y: 256 },
+              ]
+            : [
+                { x: 108, y: 256 },
+                { x: 314, y: 256 },
+                { x: 510, y: 256 },
+              ];
+        for (let vIdx = 0; vIdx < vents.length; vIdx++) {
+          const v = vents[vIdx];
+          for (let p = 0; p < 7; p++) {
+            const life = (t * 0.72 + p * 0.143 + vIdx * 0.27) % 1;
+            const drift = Math.sin(life * 5.2 + p * 1.7 + vIdx) * (6 + life * 10);
+            const px0 = Math.round(v.x + drift);
+            const py0 = Math.round(v.y - life * 112);
+            const alpha = Math.sin(life * Math.PI) * 0.42;
+            if (alpha <= 0.02) continue;
+            const r = Math.round(6 + life * 14);
+            drawLayeredGlow(ctx, px0, py0, r, Math.round(r * 0.72), 241, 245, 249, alpha, 3);
+            // Crisp micro-pixel steam flecks
+            ctx.fillStyle = `rgba(248, 250, 252, ${(alpha * 1.25).toFixed(2)})`;
+            const sz = life < 0.45 ? 3 : 2;
+            ctx.fillRect(px0 - 1, py0 - 1, sz, sz);
+            ctx.fillRect(px0 + 4, py0 + 2, 2, 2);
+          }
+        }
+        break;
+      }
+
+      case 'dawn_burst': {
+        // Radiant golden sunrise diagonal light shafts + floating golden dust motes
+        for (let ray = 0; ray < 5; ray++) {
+          const shimmer = 0.8 + 0.2 * Math.sin(t * 1.9 + ray * 1.3);
+          const rx = 84 + ray * 118;
+          ctx.fillStyle = `rgba(255, 228, 148, ${(0.17 * shimmer).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.moveTo(rx, 46);
+          ctx.lineTo(rx + 66, 46);
+          ctx.lineTo(rx - 28, 316);
+          ctx.lineTo(rx - 102, 316);
+          ctx.closePath();
+          ctx.fill();
+
+          // Brighter inner golden core beam
+          ctx.fillStyle = `rgba(255, 247, 205, ${(0.12 * shimmer).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.moveTo(rx + 18, 46);
+          ctx.lineTo(rx + 46, 46);
+          ctx.lineTo(rx - 44, 316);
+          ctx.lineTo(rx - 76, 316);
+          ctx.closePath();
+          ctx.fill();
+        }
+        // Warm sunrise ambient bloom
+        ctx.fillStyle = 'rgba(255, 214, 130, 0.14)';
+        ctx.fillRect(0, 0, TRAIN_W, TRAIN_H);
+
+        // Floating golden dust motes drifting across the shafts
+        for (let m = 0; m < 26; m++) {
+          const mx =
+            ((m * 43 + t * (9 + (m % 4) * 3) + Math.sin(t * 1.3 + m) * 14) % (TRAIN_W - 40)) + 20;
+          const my =
+            ((m * 31 - t * (6 + (m % 3) * 2)) % 240 + 240) % 240 + 54;
+          const twinkle = 0.45 + 0.55 * Math.sin(t * 3.8 + m * 2.1);
+          const sz = m % 4 === 0 ? 2 : 1;
+          ctx.fillStyle =
+            m % 3 === 0
+              ? `rgba(255, 255, 255, ${(0.75 * twinkle).toFixed(2)})`
+              : `rgba(254, 240, 138, ${(0.82 * twinkle).toFixed(2)})`;
+          ctx.fillRect(Math.round(mx), Math.round(my), sz, sz);
+        }
+        break;
+      }
+
+      default:
+        break;
     }
-
-    default:
-      break;
+  } finally {
+    ctx.restore();
   }
-  ctx.restore();
 }
 
 function drawPlayerNameplate(ctx: CanvasRenderingContext2D, state: TrainRenderState) {
@@ -2553,55 +2591,58 @@ function drawPlayerNameplate(ctx: CanvasRenderingContext2D, state: TrainRenderSt
   const cx = Math.round(state.playerX);
 
   ctx.save();
-  ctx.font = 'bold 9px "Microsoft YaHei", "PingFang SC", monospace';
-  const tw = Math.ceil(ctx.measureText(label).width);
-  const pillW = Math.max(36, tw + (speaking ? 16 : 12));
-  const pillH = 13;
-  const floorY = getTrainFloorY(state.carriageIndex);
-  const pillX = Math.max(6, Math.min(TRAIN_W - pillW - 6, Math.round(cx - pillW / 2)));
-  let pillY = floorY + 6;
+  try {
+    ctx.font = 'bold 9px "Microsoft YaHei", "PingFang SC", monospace';
+    const tw = Math.ceil(ctx.measureText(label).width);
+    const pillW = Math.max(36, tw + (speaking ? 16 : 12));
+    const pillH = 13;
+    const floorY = getTrainFloorY(state.carriageIndex);
+    const pillX = Math.max(6, Math.min(TRAIN_W - pillW - 6, Math.round(cx - pillW / 2)));
+    let pillY = floorY + 6;
 
-  // Prevent nameplate overlap if player stands beside any visible cast NPC
-  const actors = state.storyActors ?? [];
-  for (const actor of actors) {
-    const atw = Math.ceil(ctx.measureText(actor.name).width);
-    const aW = Math.max(36, atw + (actor.isSpeaking ? 16 : 12));
-    const aX = Math.round(actor.x - aW / 2);
-    const aY = Math.round(floorY + (actor.y - TRAIN_FLOOR_Y) + 6);
-    if (
-      Math.abs(pillY - aY) < pillH + 2 &&
-      pillX - 2 < aX + aW &&
-      pillX + pillW + 2 > aX
-    ) {
-      pillY = floorY + 21;
-      break;
+    // Prevent nameplate overlap if player stands beside any visible cast NPC
+    const actors = state.storyActors ?? [];
+    for (const actor of actors) {
+      const atw = Math.ceil(ctx.measureText(actor.name).width);
+      const aW = Math.max(36, atw + (actor.isSpeaking ? 16 : 12));
+      const aX = Math.round(actor.x - aW / 2);
+      const aY = Math.round(floorY + (actor.y - TRAIN_FLOOR_Y) + 6);
+      if (
+        Math.abs(pillY - aY) < pillH + 2 &&
+        pillX - 2 < aX + aW &&
+        pillX + pillW + 2 > aX
+      ) {
+        pillY = floorY + 21;
+        break;
+      }
     }
+
+    const borderCol = speaking ? '#fbbf24' : '#38bdf8';
+    const topHighlight = speaking ? 'rgba(254, 240, 138, 0.75)' : 'rgba(125, 211, 252, 0.45)';
+    const bgFill = speaking ? 'rgba(28, 18, 44, 0.92)' : 'rgba(15, 10, 28, 0.84)';
+
+    // Crisp stepped rounded nameplate pill (matches drawKoiActorOverlay)
+    ctx.fillStyle = borderCol;
+    ctx.fillRect(pillX, pillY - 1, pillW, pillH + 2);
+    ctx.fillRect(pillX - 1, pillY, pillW + 2, pillH);
+    ctx.fillStyle = bgFill;
+    ctx.fillRect(pillX, pillY, pillW, pillH);
+    ctx.fillStyle = topHighlight;
+    ctx.fillRect(pillX + 1, pillY, pillW - 2, 1);
+
+    if (speaking) {
+      const blinkPip = Math.sin(state.time * 7.5) > -0.2 ? '#fef08a' : '#f59e0b';
+      rect(ctx, pillX + 3, pillY + 6, 2, 2, blinkPip);
+      rect(ctx, pillX + pillW - 5, pillY + 6, 2, 2, blinkPip);
+    }
+
+    ctx.fillStyle = speaking ? '#fef08a' : '#e0f2fe';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, pillX + Math.floor(pillW / 2), pillY + 7);
+  } finally {
+    ctx.restore();
   }
-
-  const borderCol = speaking ? '#fbbf24' : '#38bdf8';
-  const topHighlight = speaking ? 'rgba(254, 240, 138, 0.75)' : 'rgba(125, 211, 252, 0.45)';
-  const bgFill = speaking ? 'rgba(28, 18, 44, 0.92)' : 'rgba(15, 10, 28, 0.84)';
-
-  // Crisp stepped rounded nameplate pill (matches drawKoiActorOverlay)
-  ctx.fillStyle = borderCol;
-  ctx.fillRect(pillX, pillY - 1, pillW, pillH + 2);
-  ctx.fillRect(pillX - 1, pillY, pillW + 2, pillH);
-  ctx.fillStyle = bgFill;
-  ctx.fillRect(pillX, pillY, pillW, pillH);
-  ctx.fillStyle = topHighlight;
-  ctx.fillRect(pillX + 1, pillY, pillW - 2, 1);
-
-  if (speaking) {
-    const blinkPip = Math.sin(state.time * 7.5) > -0.2 ? '#fef08a' : '#f59e0b';
-    rect(ctx, pillX + 3, pillY + 6, 2, 2, blinkPip);
-    rect(ctx, pillX + pillW - 5, pillY + 6, 2, 2, blinkPip);
-  }
-
-  ctx.fillStyle = speaking ? '#fef08a' : '#e0f2fe';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(label, pillX + Math.floor(pillW / 2), pillY + 7);
-  ctx.restore();
 }
 
 function drawLightingAndAtmosphere(ctx: CanvasRenderingContext2D, state: TrainRenderState) {
@@ -2619,7 +2660,9 @@ function drawLightingAndAtmosphere(ctx: CanvasRenderingContext2D, state: TrainRe
     if (briefBlackout || state.blackoutActive) {
       darkAlpha = 0.54;
     } else if (state.stageCue === 'flicker') {
-      darkAlpha = Math.min(0.36, darkAlpha + 0.08 + 0.08 * Math.abs(Math.sin(t * 11.5) * Math.sin(t * 3.7)));
+      darkAlpha = isPixelcoreReducedMotion()
+        ? Math.min(0.36, darkAlpha + 0.12)
+        : Math.min(0.36, darkAlpha + 0.08 + 0.08 * Math.abs(Math.sin(t * 11.5) * Math.sin(t * 3.7)));
     } else if (state.flickerIntensity > 0) {
       darkAlpha = Math.min(0.42, darkAlpha + state.flickerIntensity * 0.18);
     }
@@ -2725,7 +2768,9 @@ function drawLightingAndAtmosphere(ctx: CanvasRenderingContext2D, state: TrainRe
       }
 
       mCtx.globalCompositeOperation = 'source-over';
-      ctx.drawImage(maskCanvas, 0, 0);
+      if (maskCanvas.width > 0 && maskCanvas.height > 0) {
+        ctx.drawImage(maskCanvas, 0, 0);
+      }
     }
   }
 
@@ -3211,13 +3256,16 @@ function drawTrainHdBulkheadLatchLever(
   const pivotY = ly + 26;
   const leverAngleDeg = lerpNum(-54, 58, slide);
   ctx.save();
-  ctx.translate(pivotX, pivotY);
-  ctx.rotate((leverAngleDeg * Math.PI) / 180);
-  rect(ctx, -20, -2, 22, 4, '#94a3b8');
-  rect(ctx, -19, -2, 20, 1, '#e2e8f0');
-  bevelRect(ctx, -25, -5, 8, 10, slide > 0.5 ? '#10b981' : '#d97706', '#1e1307');
-  rect(ctx, -23, -3, 3, 6, slide > 0.5 ? '#a7f3d0' : '#fef08a');
-  ctx.restore();
+  try {
+    ctx.translate(pivotX, pivotY);
+    ctx.rotate((leverAngleDeg * Math.PI) / 180);
+    rect(ctx, -20, -2, 22, 4, '#94a3b8');
+    rect(ctx, -19, -2, 20, 1, '#e2e8f0');
+    bevelRect(ctx, -25, -5, 8, 10, slide > 0.5 ? '#10b981' : '#d97706', '#1e1307');
+    rect(ctx, -23, -3, 3, 6, slide > 0.5 ? '#a7f3d0' : '#fef08a');
+  } finally {
+    ctx.restore();
+  }
   bevelRect(ctx, pivotX - 4, pivotY - 4, 8, 8, '#64748b', '#0f172a');
   px(ctx, pivotX - 1, pivotY - 1, '#e2e8f0');
 
@@ -3237,17 +3285,20 @@ function drawTrainHdBulkheadLatchLever(
     ctx.fillRect(r.x + r.w - 1, r.y + r.h + 1 - arm, 2, arm);
     const tag = slide > 0.5 ? '✓ 钢门拉闸已开' : '◈ 扳下铁闸开门';
     ctx.save();
-    ctx.font = '700 9px "Microsoft YaHei", "PingFang SC", monospace';
-    const tw = Math.ceil(ctx.measureText(tag).width);
-    const pw = tw + 12;
-    const px0 = Math.min(TRAIN_W - pw - 4, Math.max(8, Math.round(r.x + r.w / 2 - pw / 2)));
-    const py0 = r.y - 20;
-    drawSteppedPill(ctx, px0, py0, pw, 15, 'rgba(10, 28, 26, 0.92)', '#34d399', 'rgba(167, 243, 208, 0.6)');
-    ctx.fillStyle = '#a7f3d0';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(tag, px0 + Math.floor(pw / 2), py0 + 8);
-    ctx.restore();
+    try {
+      ctx.font = '700 9px "Microsoft YaHei", "PingFang SC", monospace';
+      const tw = Math.ceil(ctx.measureText(tag).width);
+      const pw = tw + 12;
+      const px0 = Math.min(TRAIN_W - pw - 4, Math.max(8, Math.round(r.x + r.w / 2 - pw / 2)));
+      const py0 = r.y - 20;
+      drawSteppedPill(ctx, px0, py0, pw, 15, 'rgba(10, 28, 26, 0.92)', '#34d399', 'rgba(167, 243, 208, 0.6)');
+      ctx.fillStyle = '#a7f3d0';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(tag, px0 + Math.floor(pw / 2), py0 + 8);
+    } finally {
+      ctx.restore();
+    }
   }
 }
 
@@ -3353,17 +3404,20 @@ function drawTrainHdInteractiveMechanisms(
         ctx.fillRect(r.x + r.w - 1, r.y + r.h + 1 - arm, 2, arm);
         const tag = '[!] 44号禁忌空座';
         ctx.save();
-        ctx.font = '700 9px "Microsoft YaHei", "PingFang SC", monospace';
-        const tw = Math.ceil(ctx.measureText(tag).width);
-        const pw = tw + 12;
-        const px0 = Math.min(TRAIN_W - pw - 6, Math.max(8, Math.round(r.x + r.w / 2 - pw / 2)));
-        const py0 = r.y - 20;
-        drawSteppedPill(ctx, px0, py0, pw, 15, 'rgba(38, 6, 16, 0.92)', '#e11d48', 'rgba(253, 164, 175, 0.6)');
-        ctx.fillStyle = '#fecdd3';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(tag, px0 + Math.floor(pw / 2), py0 + 8);
-        ctx.restore();
+        try {
+          ctx.font = '700 9px "Microsoft YaHei", "PingFang SC", monospace';
+          const tw = Math.ceil(ctx.measureText(tag).width);
+          const pw = tw + 12;
+          const px0 = Math.min(TRAIN_W - pw - 6, Math.max(8, Math.round(r.x + r.w / 2 - pw / 2)));
+          const py0 = r.y - 20;
+          drawSteppedPill(ctx, px0, py0, pw, 15, 'rgba(38, 6, 16, 0.92)', '#e11d48', 'rgba(253, 164, 175, 0.6)');
+          ctx.fillStyle = '#fecdd3';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(tag, px0 + Math.floor(pw / 2), py0 + 8);
+        } finally {
+          ctx.restore();
+        }
       }
       break;
     }
@@ -3432,8 +3486,8 @@ function drawTrainHdInteractiveMechanisms(
 
       // Knocking frosted door / curtain ripple at (x:424, y:128 -> center 465, 172)
       const knockStrength = state.flickerIntensity > 0.14 ? 0.62 : 0.24;
-      const kPulse = (t * 2.4) % 1;
-      const rad = Math.round(7 + kPulse * 24);
+      const kPulse = (((t * 2.4) % 1) + 1) % 1;
+      const rad = Math.max(1, Math.round(7 + kPulse * 24));
       ctx.strokeStyle = `rgba(226, 232, 240, ${((1 - kPulse) * knockStrength).toFixed(2)})`;
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -3639,14 +3693,17 @@ function drawTrainHdInteractiveMechanisms(
       bevelRect(ctx, 464, 214 + bob, 44, 26, '#78561e', '#1c1205');
       rect(ctx, 468, 218 + bob, 36, 18, '#0b0f17');
       ctx.save();
-      ctx.translate(pivotX, pivotY);
-      ctx.rotate((throttleAngleDeg * Math.PI) / 180);
-      rect(ctx, -3, -46, 6, 46, '#b45309');
-      rect(ctx, -2, -45, 3, 44, '#fbbf24');
-      bevelRect(ctx, -14, -56, 28, 12, emeraldLit ? '#f59e0b' : '#2563eb', '#1e1307');
-      rect(ctx, -11, -54, 22, 3, emeraldLit ? '#fef08a' : '#93c5fd');
-      rect(ctx, -3, -53, 6, 6, emeraldLit ? '#34d399' : '#60a5fa');
-      ctx.restore();
+      try {
+        ctx.translate(pivotX, pivotY);
+        ctx.rotate((throttleAngleDeg * Math.PI) / 180);
+        rect(ctx, -3, -46, 6, 46, '#b45309');
+        rect(ctx, -2, -45, 3, 44, '#fbbf24');
+        bevelRect(ctx, -14, -56, 28, 12, emeraldLit ? '#f59e0b' : '#2563eb', '#1e1307');
+        rect(ctx, -11, -54, 22, 3, emeraldLit ? '#fef08a' : '#93c5fd');
+        rect(ctx, -3, -53, 6, 6, emeraldLit ? '#34d399' : '#60a5fa');
+      } finally {
+        ctx.restore();
+      }
       bevelRect(ctx, pivotX - 6, pivotY - 5, 12, 10, '#d97706', '#2e1a05');
 
       const handleRad = ((throttleAngleDeg - 90) * Math.PI) / 180;
@@ -3687,250 +3744,315 @@ function drawTrainHdInteractiveMechanisms(
 
 export function renderAnomalyTrainCarriage(
   ctx: CanvasRenderingContext2D,
-  state: TrainRenderState
+  rawState: TrainRenderState
 ): void {
-  if (ctx.canvas.width <= 0 || ctx.canvas.height <= 0) return;
-  ctx.save();
-  ctx.imageSmoothingEnabled = false;
-
-  const camApplied = beginCinematicCameraTransform(ctx, state.cinematicCam, TRAIN_W, TRAIN_H);
-
-  // Subtle periodic clickety-clack train wheel micro-bob (1px rhythmic pulse)
-  const dawn = clamp01(state.endingDawnProgress);
-  const bob = dawn > 0.85 ? 0 : Math.sin(state.time * 7.2) > 0.78 ? 1 : 0;
-
-  // 1. HD Instance Room Backdrop (+ Independent Stateful Interactive Mechanisms) OR Procedural Fallback
-  const hdSceneId = TRAIN_HD_SCENE_IDS[state.carriageIndex] ?? TRAIN_HD_SCENE_IDS[0];
-  const baseEsc = clamp01(
-    state.horrorEscalation ?? (state.carriageIndex === 0 ? 0 : Math.min(1, state.carriageIndex * 0.25))
-  );
-  const hdOtherworldAlpha =
-    Boolean(state.otherworldActive) ||
-    (baseEsc >= 0.55 && dawn < 0.45) ||
-    state.stageCue === 'red_glow'
-      ? clamp01(baseEsc * (1 - dawn))
-      : 0;
-
   if (
-    drawHdInstanceBackdrop(ctx, hdSceneId, TRAIN_W, TRAIN_H, {
-      offsetY: bob,
-      dawnProgress: dawn,
-      otherworldAlpha: hdOtherworldAlpha,
-    })
+    ctx.canvas &&
+    (!Number.isFinite(ctx.canvas.width) ||
+      !Number.isFinite(ctx.canvas.height) ||
+      ctx.canvas.width <= 0 ||
+      ctx.canvas.height <= 0)
   ) {
-    drawTrainHdInteractiveMechanisms(ctx, state, bob);
-  } else {
-    drawCarriageShell(ctx, state, bob);
-    switch (state.carriageIndex) {
-      case 0:
-        drawHardSeatCarriage(ctx, state, bob);
-        break;
-      case 1:
-        drawDiningCarriage(ctx, state);
-        break;
-      case 2:
-        drawSleeperCarriage(ctx, state);
-        break;
-      case 3:
-        drawWashroomCarriage(ctx, state);
-        break;
-      case 4:
-        drawLuggageCarriage(ctx, state);
-        break;
-      case 5:
-      default:
-        drawLocomotiveCarriage(ctx, state);
-        break;
-    }
+    return;
   }
 
-  // 1b. 16+ Horror environmental grime (dried crimson stains, bulkhead scratches, cobwebs, night-window eyes)
-  drawTrainHorrorGrime(ctx, state);
+  const safeTime = Number.isFinite(rawState.time) ? Math.max(0, rawState.time) : 0;
+  const safePlayerX = Number.isFinite(rawState.playerX) ? rawState.playerX : TRAIN_W / 2;
+  const safePlayerHopY =
+    rawState.playerHopY !== undefined && Number.isFinite(rawState.playerHopY)
+      ? rawState.playerHopY
+      : 0;
+  const safeWalkTargetX =
+    rawState.walkTargetX != null && Number.isFinite(rawState.walkTargetX)
+      ? rawState.walkTargetX
+      : null;
+  const safeStoryActors = rawState.storyActors
+    ?.filter((a) => Number.isFinite(a.x) && Number.isFinite(a.y))
+    .map((a) => (Number.isFinite(a.hopOffset) ? a : { ...a, hopOffset: 0 }));
+  const state: TrainRenderState = {
+    ...rawState,
+    time: safeTime,
+    playerX: safePlayerX,
+    playerHopY: safePlayerHopY,
+    walkTargetX: safeWalkTargetX,
+    san: Number.isFinite(rawState.san) ? rawState.san : 100,
+    flickerIntensity: clamp01(rawState.flickerIntensity),
+    endingDawnProgress: clamp01(rawState.endingDawnProgress),
+    mistX: rawState.mistX !== null && Number.isFinite(rawState.mistX) ? rawState.mistX : null,
+    stewardX:
+      rawState.stewardX !== null && Number.isFinite(rawState.stewardX) ? rawState.stewardX : null,
+    bulkheadDoorSlide:
+      rawState.bulkheadDoorSlide !== undefined ? clamp01(rawState.bulkheadDoorSlide) : undefined,
+    throttlePush:
+      rawState.throttlePush !== undefined ? clamp01(rawState.throttlePush) : undefined,
+    horrorEscalation:
+      rawState.horrorEscalation !== undefined ? clamp01(rawState.horrorEscalation) : undefined,
+    storyActors: safeStoryActors,
+  };
 
-  // 2. Floor walk-target beacon ripple (click-to-walk destination)
-  const floorY = getTrainFloorY(state.carriageIndex);
-  const drewHdCarriage = isHdSceneReady(
-    TRAIN_HD_SCENE_IDS[Math.max(0, Math.min(TRAIN_HD_SCENE_IDS.length - 1, state.carriageIndex))]
-  );
-  if (state.walkTargetX != null && !state.eyesClosed) {
-    drawWalkTargetBeacon(ctx, state.walkTargetX, state.time, floorY);
-  }
+  ctx.save();
+  try {
+    ctx.imageSmoothingEnabled = false;
 
-  // 3. Story Clue Hotspots & Unlocked Exit Door Beacon (or legacy hotspot highlights)
-  if (!state.eyesClosed) {
-    if (state.storyClues !== undefined) {
-      drawStoryCluesAndDoorBeacon(ctx, state);
-    } else {
-      drawHotspotHighlights(ctx, state);
-      if (state.nextDoorBeacon) {
-        drawStoryCluesAndDoorBeacon(ctx, state);
-      }
-    }
-  }
+    let camApplied = false;
+    let renderCompleted = false;
+    try {
+      camApplied = beginCinematicCameraTransform(ctx, state.cinematicCam, TRAIN_W, TRAIN_H);
 
-  // 4. Y-Sorted Cast + Player Layer (aligned per-carriage to HD unobstructed floorY)
-  const timeMs = Math.max(0, state.time * 1000);
-  const hopY = state.playerHopY ?? 0;
-  const floorDelta = floorY - TRAIN_FLOOR_Y;
-  const actors = (state.storyActors ?? []).map((a) => ({
-    ...a,
-    y: a.y + floorDelta,
-  }));
+      // Subtle periodic clickety-clack train wheel micro-bob (1px rhythmic pulse, gated under reducedMotion)
+      const reducedMotion = isPixelcoreReducedMotion();
+      const dawn = clamp01(state.endingDawnProgress);
+      const bob = reducedMotion || dawn > 0.85 ? 0 : Math.sin(state.time * 7.2) > 0.78 ? 1 : 0;
 
-  type DepthEntity =
-    | { kind: 'actor'; y: number; order: number; actor: StoryRenderActor }
-    | { kind: 'player'; y: number; order: number };
-
-  const entities: DepthEntity[] = actors.map((actor, idx) => ({
-    kind: 'actor',
-    y: actor.y,
-    order: idx,
-    actor,
-  }));
-  entities.push({ kind: 'player', y: floorY, order: 10000 });
-  entities.sort((a, b) => (a.y !== b.y ? a.y - b.y : a.order - b.order));
-
-  for (const ent of entities) {
-    if (ent.kind === 'actor') {
-      drawKoiActorBody(ctx, ent.actor, state.time);
-    } else if (state.hiding) {
-      // Draw player softly crouched/tucked behind shelter (subtle presence indicator)
-      ctx.save();
-      ctx.globalAlpha = 0.28;
-      drawWorldCharacter(
-        ctx,
-        state.playerX,
-        floorY + 4,
-        state.character,
-        state.facing,
-        false,
-        timeMs,
-        false
+      // 1. HD Instance Room Backdrop (+ Independent Stateful Interactive Mechanisms) OR Procedural Fallback
+      const hdSceneId = TRAIN_HD_SCENE_IDS[state.carriageIndex] ?? TRAIN_HD_SCENE_IDS[0];
+      const baseEsc = clamp01(
+        state.horrorEscalation ?? (state.carriageIndex === 0 ? 0 : Math.min(1, state.carriageIndex * 0.25))
       );
-      ctx.restore();
-    } else {
-      // Subtle golden ring underfoot when player is speaking
-      if (state.playerSpeaking) {
-        const pulse = 0.88 + 0.12 * Math.sin(state.time * 5.2);
-        drawLayeredGlow(
+      const hdOtherworldAlpha =
+        Boolean(state.otherworldActive) ||
+        (baseEsc >= 0.55 && dawn < 0.45) ||
+        state.stageCue === 'red_glow'
+          ? clamp01(baseEsc * (1 - dawn))
+          : 0;
+
+      if (
+        drawHdInstanceBackdrop(ctx, hdSceneId, TRAIN_W, TRAIN_H, {
+          offsetY: bob,
+          dawnProgress: dawn,
+          otherworldAlpha: hdOtherworldAlpha,
+        })
+      ) {
+        drawTrainHdInteractiveMechanisms(ctx, state, bob);
+      } else {
+        drawCarriageShell(ctx, state, bob);
+        switch (state.carriageIndex) {
+          case 0:
+            drawHardSeatCarriage(ctx, state, bob);
+            break;
+          case 1:
+            drawDiningCarriage(ctx, state);
+            break;
+          case 2:
+            drawSleeperCarriage(ctx, state);
+            break;
+          case 3:
+            drawWashroomCarriage(ctx, state);
+            break;
+          case 4:
+            drawLuggageCarriage(ctx, state);
+            break;
+          case 5:
+          default:
+            drawLocomotiveCarriage(ctx, state);
+            break;
+        }
+      }
+
+      // 1b. 16+ Horror environmental grime (dried crimson stains, bulkhead scratches, cobwebs, night-window eyes)
+      drawTrainHorrorGrime(ctx, state);
+
+      // 2. Floor walk-target beacon ripple (click-to-walk destination)
+      const floorY = getTrainFloorY(state.carriageIndex);
+      const drewHdCarriage = isHdSceneReady(
+        TRAIN_HD_SCENE_IDS[Math.max(0, Math.min(TRAIN_HD_SCENE_IDS.length - 1, state.carriageIndex))]
+      );
+      if (state.walkTargetX != null && !state.eyesClosed) {
+        drawWalkTargetBeacon(ctx, state.walkTargetX, state.time, floorY);
+      }
+
+      // 3. Story Clue Hotspots & Unlocked Exit Door Beacon (or legacy hotspot highlights)
+      if (!state.eyesClosed) {
+        if (state.storyClues !== undefined) {
+          drawStoryCluesAndDoorBeacon(ctx, state);
+        } else {
+          drawHotspotHighlights(ctx, state);
+          if (state.nextDoorBeacon) {
+            drawStoryCluesAndDoorBeacon(ctx, state);
+          }
+        }
+      }
+
+      // 4. Y-Sorted Cast + Player Layer (aligned per-carriage to HD unobstructed floorY)
+      const timeMs = Math.max(0, state.time * 1000);
+      const hopY = state.playerHopY ?? 0;
+      const floorDelta = floorY - TRAIN_FLOOR_Y;
+      const actors = (state.storyActors ?? []).map((a) => ({
+        ...a,
+        y: a.y + floorDelta,
+      }));
+
+      type DepthEntity =
+        | { kind: 'actor'; y: number; order: number; actor: StoryRenderActor }
+        | { kind: 'player'; y: number; order: number };
+
+      const entities: DepthEntity[] = actors.map((actor, idx) => ({
+        kind: 'actor',
+        y: actor.y,
+        order: idx,
+        actor,
+      }));
+      entities.push({ kind: 'player', y: floorY, order: 10000 });
+      entities.sort((a, b) => (a.y !== b.y ? a.y - b.y : a.order - b.order));
+
+      for (const ent of entities) {
+        if (ent.kind === 'actor') {
+          drawKoiActorBody(ctx, ent.actor, state.time);
+        } else if (state.hiding) {
+          // Draw player softly crouched/tucked behind shelter (subtle presence indicator)
+          ctx.save();
+          try {
+            ctx.globalAlpha = 0.28;
+            drawWorldCharacter(
+              ctx,
+              state.playerX,
+              floorY + 4,
+              state.character,
+              state.facing,
+              false,
+              timeMs,
+              false
+            );
+          } finally {
+            ctx.restore();
+          }
+        } else {
+          // Subtle golden ring underfoot when player is speaking
+          if (state.playerSpeaking) {
+            const pulse = 0.88 + 0.12 * Math.sin(state.time * 5.2);
+            drawLayeredGlow(
+              ctx,
+              state.playerX,
+              floorY + 1,
+              22 * pulse,
+              7.5 * pulse,
+              251,
+              191,
+              36,
+              0.36,
+              3
+            );
+            ctx.save();
+            try {
+              ctx.strokeStyle = 'rgba(254, 240, 138, 0.78)';
+              ctx.lineWidth = 1;
+              ctx.beginPath();
+              ctx.ellipse(
+                Math.round(state.playerX),
+                floorY + 1,
+                Math.max(1, Math.round(17 * pulse)),
+                Math.max(1, Math.round(5.4 * pulse)),
+                0,
+                0,
+                Math.PI * 2
+              );
+              ctx.stroke();
+            } finally {
+              ctx.restore();
+            }
+          }
+
+          // Match Koi-Density cast height (~56px) in story theater mode so player never looks tiny beside NPCs!
+          const playerScale =
+            state.storyActors !== undefined || state.storyClues !== undefined ? 1.52 : 1.0;
+          ctx.save();
+          try {
+            ctx.translate(Math.round(state.playerX), Math.round(floorY - hopY));
+            if (playerScale !== 1.0) {
+              ctx.scale(playerScale, playerScale);
+            }
+            drawWorldCharacter(
+              ctx,
+              0,
+              0,
+              state.character,
+              state.facing,
+              state.walking,
+              timeMs,
+              false
+            );
+          } finally {
+            ctx.restore();
+          }
+
+          // Tiny brass handheld flashlight sprite in hand when flashlightOn (exact shared origin with beam!)
+          if (state.flashlightOn && !state.eyesClosed) {
+            const { dir, handX: fx, handY: fy } = getTrainFlashlightOrigin(state);
+            bevelRect(ctx, fx - 3, fy - 2, 7, 4, '#64748b', '#0f172a');
+            px(ctx, fx + dir * 3, fy - 1, '#fef08a');
+            px(ctx, fx + dir * 3, fy, '#fde047');
+          }
+        }
+      }
+
+      // Carriage 4 Patrolling Black Mist (legacy aisle foreground layer)
+      if (state.carriageIndex === 4 && state.mistX !== null) {
+        drawPatrollingBlackMist(ctx, state.mistX, state.time);
+      }
+
+      // 5. Pixelcore 2D Scene Lighting (fluorescent strips, brass sconces, moonlit window shafts, baseboard crevice & aisle speculars)
+      if (!state.eyesClosed) {
+        applyPixelcoreSceneLighting(
           ctx,
-          state.playerX,
-          floorY + 1,
-          22 * pulse,
-          7.5 * pulse,
-          251,
-          191,
-          36,
-          0.36,
-          3
+          TRAIN_W,
+          TRAIN_H,
+          state.time,
+          buildTrainPixelcorePreset(state)
         );
-        ctx.save();
-        ctx.strokeStyle = 'rgba(254, 240, 138, 0.78)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.ellipse(
-          Math.round(state.playerX),
-          floorY + 1,
-          Math.round(17 * pulse),
-          Math.round(5.4 * pulse),
-          0,
-          0,
-          Math.PI * 2
-        );
-        ctx.stroke();
+      }
+
+      // 5a. Atmospheric Lighting & Cinematic Stage Cues (zero canvas blur)
+      drawLightingAndAtmosphere(ctx, state);
+
+      // 5b. Progressive Horror vignette + eerie green-black fluorescent voltage flicker
+      // Strictly 0 at nostalgic Carriage 01 start; escalates on later carriages, anomalies & Otherworld shift, and fades cleanly with dawn!
+      const escalation = clamp01(
+        state.horrorEscalation ?? (state.carriageIndex === 0 ? 0 : Math.min(1, state.carriageIndex * 0.25))
+      );
+      const horrorFade = (1 - dawn) * escalation;
+      if (horrorFade > 0.02) {
+        renderHorrorAtmosphereOverlay(ctx, state.time, {
+          stageW: TRAIN_W,
+          stageH: TRAIN_H,
+          dreadLevel: horrorFade * (state.carriageIndex === 0 || state.carriageIndex === 4 ? 0.6 : 0.48),
+          tint:
+            state.carriageIndex === 3
+              ? 'abyss'
+              : state.carriageIndex === 4
+                ? 'spectral'
+                : 'crimson',
+          enableFlicker: dawn < 0.35 && horrorFade > 0.25,
+        });
+        // Brief eerie green-black vintage fluorescent tube voltage dip (gated under reducedMotion)
+        const fCycle = state.time % 6.8;
+        if (!reducedMotion && ((fCycle > 2.1 && fCycle < 2.2) || (fCycle > 5.75 && fCycle < 5.83))) {
+          ctx.fillStyle = `rgba(6, 22, 16, ${(0.32 * horrorFade).toFixed(3)})`;
+          ctx.fillRect(0, 0, TRAIN_W, TRAIN_H);
+        }
+      }
+
+      // Foreground diorama undercarriage framing
+      drawForegroundFrame(ctx, drewHdCarriage);
+
+      // 6. Top Unobstructed Actor Overlays (emotes & crisp nameplates cleanly above lighting!)
+      if (!state.eyesClosed) {
+        for (const actor of actors) {
+          drawKoiActorOverlay(ctx, actor, state.time);
+        }
+        if (state.playerName && !state.hiding) {
+          drawPlayerNameplate(ctx, state);
+        }
+      }
+
+      renderCompleted = true;
+    } finally {
+      if (renderCompleted) {
+        endCinematicCameraTransform(ctx, state.cinematicCam, camApplied, TRAIN_W, TRAIN_H);
+      } else if (camApplied) {
         ctx.restore();
       }
-
-      // Match Koi-Density cast height (~56px) in story theater mode so player never looks tiny beside NPCs!
-      const playerScale =
-        state.storyActors !== undefined || state.storyClues !== undefined ? 1.52 : 1.0;
-      ctx.save();
-      ctx.translate(Math.round(state.playerX), Math.round(floorY - hopY));
-      if (playerScale !== 1.0) {
-        ctx.scale(playerScale, playerScale);
-      }
-      drawWorldCharacter(
-        ctx,
-        0,
-        0,
-        state.character,
-        state.facing,
-        state.walking,
-        timeMs,
-        false
-      );
-      ctx.restore();
-
-      // Tiny brass handheld flashlight sprite in hand when flashlightOn (exact shared origin with beam!)
-      if (state.flashlightOn && !state.eyesClosed) {
-        const { dir, handX: fx, handY: fy } = getTrainFlashlightOrigin(state);
-        bevelRect(ctx, fx - 3, fy - 2, 7, 4, '#64748b', '#0f172a');
-        px(ctx, fx + dir * 3, fy - 1, '#fef08a');
-        px(ctx, fx + dir * 3, fy, '#fde047');
-      }
     }
+  } finally {
+    ctx.restore();
   }
-
-  // Carriage 4 Patrolling Black Mist (legacy aisle foreground layer)
-  if (state.carriageIndex === 4 && state.mistX !== null) {
-    drawPatrollingBlackMist(ctx, state.mistX, state.time);
-  }
-
-  // 5. Pixelcore 2D Scene Lighting (fluorescent strips, brass sconces, moonlit window shafts, baseboard crevice & aisle speculars)
-  if (!state.eyesClosed) {
-    applyPixelcoreSceneLighting(
-      ctx,
-      TRAIN_W,
-      TRAIN_H,
-      state.time,
-      buildTrainPixelcorePreset(state)
-    );
-  }
-
-  // 5a. Atmospheric Lighting & Cinematic Stage Cues (zero canvas blur)
-  drawLightingAndAtmosphere(ctx, state);
-
-  // 5b. Progressive Horror vignette + eerie green-black fluorescent voltage flicker
-  // Strictly 0 at nostalgic Carriage 01 start; escalates on later carriages, anomalies & Otherworld shift, and fades cleanly with dawn!
-  const escalation = clamp01(
-    state.horrorEscalation ?? (state.carriageIndex === 0 ? 0 : Math.min(1, state.carriageIndex * 0.25))
-  );
-  const horrorFade = (1 - dawn) * escalation;
-  if (horrorFade > 0.02) {
-    renderHorrorAtmosphereOverlay(ctx, state.time, {
-      stageW: TRAIN_W,
-      stageH: TRAIN_H,
-      dreadLevel: horrorFade * (state.carriageIndex === 0 || state.carriageIndex === 4 ? 0.6 : 0.48),
-      tint:
-        state.carriageIndex === 3
-          ? 'abyss'
-          : state.carriageIndex === 4
-            ? 'spectral'
-            : 'crimson',
-      enableFlicker: dawn < 0.35 && horrorFade > 0.25,
-    });
-    // Brief eerie green-black vintage fluorescent tube voltage dip
-    const fCycle = state.time % 6.8;
-    if ((fCycle > 2.1 && fCycle < 2.2) || (fCycle > 5.75 && fCycle < 5.83)) {
-      ctx.fillStyle = `rgba(6, 22, 16, ${(0.32 * horrorFade).toFixed(3)})`;
-      ctx.fillRect(0, 0, TRAIN_W, TRAIN_H);
-    }
-  }
-
-  // Foreground diorama undercarriage framing
-  drawForegroundFrame(ctx, drewHdCarriage);
-
-  // 6. Top Unobstructed Actor Overlays (emotes & crisp nameplates cleanly above lighting!)
-  if (!state.eyesClosed) {
-    for (const actor of actors) {
-      drawKoiActorOverlay(ctx, actor, state.time);
-    }
-    if (state.playerName && !state.hiding) {
-      drawPlayerNameplate(ctx, state);
-    }
-  }
-
-  endCinematicCameraTransform(ctx, state.cinematicCam, camApplied, TRAIN_W, TRAIN_H);
-
-  ctx.restore();
 }

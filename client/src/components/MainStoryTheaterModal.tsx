@@ -203,6 +203,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
   const choiceSubmittedRef = useRef(false);
   const launchedFireworksRef = useRef(false);
   const loggedBeatKeysRef = useRef<Set<string>>(new Set());
+  const ownsCutsceneRef = useRef(false);
 
   // Track a stable speaker-slot side so multi-character exchanges bounce naturally left/right in-world
   const speakerSideMapRef = useRef<Map<string, -1 | 0 | 1>>(new Map());
@@ -298,7 +299,10 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
     if (!open) return;
     const onSaveSlotChanged = () => {
       completedRef.current = false;
-      setActiveStoryCutscene(null);
+      if (ownsCutsceneRef.current) {
+        ownsCutsceneRef.current = false;
+        setActiveStoryCutscene(null);
+      }
       onClose();
     };
     window.addEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
@@ -534,12 +538,16 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
   // Broadcast live Cutscene Actor Staging & AI Freeze state while main story dialogue is open
   useEffect(() => {
     if (!open) {
-      setActiveStoryCutscene(null);
+      if (ownsCutsceneRef.current) {
+        ownsCutsceneRef.current = false;
+        setActiveStoryCutscene(null);
+      }
       return;
     }
     const worldSpot = STORY_NODE_WORLD_SPOTS[node.id];
     const triggerX = anchor ? (anchor.xPct / 100) * 640 : (worldSpot?.x ?? 320);
     const triggerY = anchor ? (anchor.yPct / 100) * 360 : (worldSpot?.y ?? 274);
+    ownsCutsceneRef.current = true;
     setActiveStoryCutscene({
       active: true,
       kind: 'main',
@@ -553,7 +561,10 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
   }, [open, node.id, node.targetZone, node.targetNpcIds, anchor, activeSpeakerId, castSpeakers]);
 
   useEffect(() => () => {
-    setActiveStoryCutscene(null);
+    if (ownsCutsceneRef.current) {
+      ownsCutsceneRef.current = false;
+      setActiveStoryCutscene(null);
+    }
   }, []);
 
   // Log spoken lines into Story Backlog (deduplicated per beat key so Cross-Exam retryOnMiss never duplicates witness testimony)
@@ -878,9 +889,26 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
   ]);
 
   const handleEquipFinaleTitle = useCallback(() => {
-    soundEngine.playSecretUnlock();
-    saveEquippedTitleId('starlight_watcher');
-    setTitleEquipped(true);
+    const savedId = saveEquippedTitleId('starlight_watcher');
+    if (savedId === 'starlight_watcher') {
+      soundEngine.playSecretUnlock();
+      setTitleEquipped(true);
+      if (saveErrorToastTimerRef.current !== null) {
+        window.clearTimeout(saveErrorToastTimerRef.current);
+        saveErrorToastTimerRef.current = null;
+      }
+      setSaveErrorToast(null);
+      return;
+    }
+    soundEngine.playHurt();
+    setSaveErrorToast('存储空间不足，称号佩戴保存失败，请清理空间后重试');
+    if (saveErrorToastTimerRef.current !== null) {
+      window.clearTimeout(saveErrorToastTimerRef.current);
+    }
+    saveErrorToastTimerRef.current = window.setTimeout(() => {
+      setSaveErrorToast(null);
+      saveErrorToastTimerRef.current = null;
+    }, 4500);
   }, []);
 
   // Keyboard ergonomics: Space/Enter instant reveal or next line (guarded for button/input/IME),

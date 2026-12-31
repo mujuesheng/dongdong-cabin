@@ -1171,6 +1171,7 @@ export function TownPassportModal({
                 : undefined
             }
             onKeyDown={(e) => {
+              if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.nativeEvent.isComposing || e.keyCode === 229) return;
               if (
                 e.key !== 'ArrowLeft' &&
                 e.key !== 'ArrowRight' &&

@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import { PixelUiIcon } from './PixelUiIcons';
 import {
   FISH_SPECIES,
+  TOWN_META_STORAGE_KEY,
   TOWN_RARITY_META,
   claimFishingMilestoneReward,
   getFishingMilestoneStatus,
@@ -44,6 +45,10 @@ const CODEX_PAGE_SIZE = 8;
 
 const AQUARIUM_THEME_STORAGE_KEY = 'dongdong_aquarium_theme_v1';
 const AQUARIUM_DAILY_FEED_STORAGE_KEY = 'dongdong_aquarium_daily_feed_v1';
+
+function getCaughtFishSignature(caughtFish: Readonly<Record<string, number>>): string {
+  return FISH_SPECIES.map((f) => `${f.id}:${caughtFish[f.id] ?? 0}`).join('|');
+}
 
 const aquariumWaterGradCache = new WeakMap<
   CanvasRenderingContext2D,
@@ -1174,6 +1179,8 @@ export function AquariumModal({
   const pelletsTowardsNextRef = useRef<number>(loadDailyFeedRecord().pelletsTowardsNext);
   const bubbleCurtainTimerRef = useRef<number>(0);
   const bubbleCurtainEmitAccRef = useRef<number>(0);
+  const caughtFishSigRef = useRef<string>('');
+  const claimedMilestonesSigRef = useRef<string>('');
 
   themeRef.current = themeId;
   selectedIdRef.current = selectedSpeciesId;
@@ -1239,6 +1246,8 @@ export function AquariumModal({
   const handleClaimFishingMilestone = useCallback(
     (tierId: string) => {
       const res = claimFishingMilestoneReward(tierId);
+      caughtFishSigRef.current = getCaughtFishSignature(res.meta.caughtFish);
+      claimedMilestonesSigRef.current = (res.meta.claimedFishingMilestones ?? []).join(',');
       setMeta(res.meta);
       setHoneyCoins(res.coinsTotal);
       if (res.ok) {
@@ -1378,6 +1387,8 @@ export function AquariumModal({
       bubbleCurtainEmitAccRef.current = 0;
 
       const spawned = buildTankFishList(freshMeta.caughtFish);
+      caughtFishSigRef.current = getCaughtFishSignature(freshMeta.caughtFish);
+      claimedMilestonesSigRef.current = (freshMeta.claimedFishingMilestones ?? []).join(',');
       fishRef.current = spawned;
 
       // Default selection: rarest caught species or first visitor guppy
@@ -1400,17 +1411,45 @@ export function AquariumModal({
 
     resetAndReloadFromSave();
 
-    const onStorage = () => {
-      const updated = loadTownMeta();
-      const updatedDaily = loadDailyFeedRecord();
-      setMeta(updated);
-      setHoneyCoins(getTownHoneyCoins());
-      setDailyRewardsClaimed(updatedDaily.rewardsClaimed);
-      setPelletsTowardsNext(updatedDaily.pelletsTowardsNext);
-      dailyFeedDateRef.current = updatedDaily.date;
-      dailyRewardsRef.current = updatedDaily.rewardsClaimed;
-      pelletsTowardsNextRef.current = updatedDaily.pelletsTowardsNext;
-      fishRef.current = buildTankFishList(updated.caughtFish);
+    const onStorage = (ev: StorageEvent) => {
+      try {
+        if (ev.storageArea !== window.localStorage) return;
+      } catch {
+        return;
+      }
+      if (ev.key === null || ev.key === AQUARIUM_THEME_STORAGE_KEY) {
+        setThemeId(loadSavedTankTheme());
+      }
+      if (ev.key === null || ev.key === AQUARIUM_DAILY_FEED_STORAGE_KEY) {
+        const updatedDaily = loadDailyFeedRecord();
+        setDailyRewardsClaimed(updatedDaily.rewardsClaimed);
+        setPelletsTowardsNext(updatedDaily.pelletsTowardsNext);
+        dailyFeedDateRef.current = updatedDaily.date;
+        dailyRewardsRef.current = updatedDaily.rewardsClaimed;
+        pelletsTowardsNextRef.current = updatedDaily.pelletsTowardsNext;
+      }
+      if (ev.key === null || ev.key === TOWN_META_STORAGE_KEY) {
+        const updated = loadTownMeta();
+        const nextFishSig = getCaughtFishSignature(updated.caughtFish);
+        const nextMilestoneSig = (updated.claimedFishingMilestones ?? []).join(',');
+        if (nextFishSig !== caughtFishSigRef.current) {
+          caughtFishSigRef.current = nextFishSig;
+          claimedMilestonesSigRef.current = nextMilestoneSig;
+          setMeta(updated);
+          fishRef.current = buildTankFishList(updated.caughtFish);
+        } else if (nextMilestoneSig !== claimedMilestonesSigRef.current) {
+          claimedMilestonesSigRef.current = nextMilestoneSig;
+          setMeta(updated);
+        }
+      }
+      if (
+        ev.key === null ||
+        ev.key === TOWN_META_STORAGE_KEY ||
+        ev.key === 'dongdong_lying_flat_v1' ||
+        ev.key === 'dongdong_town_honey_coins_v1'
+      ) {
+        setHoneyCoins(getTownHoneyCoins());
+      }
     };
     const onCoinsChanged = () => {
       setHoneyCoins(getTownHoneyCoins());
@@ -1428,11 +1467,26 @@ export function AquariumModal({
   // Keep honey coin balance synchronized even across mount/unmount or external wallet payouts
   useEffect(() => {
     const syncCoins = () => setHoneyCoins(getTownHoneyCoins());
+    const syncCoinsOnStorage = (ev: StorageEvent) => {
+      try {
+        if (ev.storageArea !== window.localStorage) return;
+      } catch {
+        return;
+      }
+      if (
+        ev.key === null ||
+        ev.key === TOWN_META_STORAGE_KEY ||
+        ev.key === 'dongdong_lying_flat_v1' ||
+        ev.key === 'dongdong_town_honey_coins_v1'
+      ) {
+        setHoneyCoins(getTownHoneyCoins());
+      }
+    };
     window.addEventListener('dongdong:coins-changed', syncCoins);
-    window.addEventListener('storage', syncCoins);
+    window.addEventListener('storage', syncCoinsOnStorage);
     return () => {
       window.removeEventListener('dongdong:coins-changed', syncCoins);
-      window.removeEventListener('storage', syncCoins);
+      window.removeEventListener('storage', syncCoinsOnStorage);
     };
   }, []);
 

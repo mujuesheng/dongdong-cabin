@@ -288,19 +288,22 @@ function drawPixelTextOutlined(
   outlineColor = OUTLINE
 ): void {
   ctx.save();
-  ctx.font = `bold ${size}px "Microsoft YaHei", "PingFang SC", monospace`;
-  ctx.textAlign = align;
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = outlineColor;
-  const rx = Math.round(x);
-  const ry = Math.round(y);
-  ctx.fillText(text, rx - 1, ry);
-  ctx.fillText(text, rx + 1, ry);
-  ctx.fillText(text, rx, ry - 1);
-  ctx.fillText(text, rx, ry + 1);
-  ctx.fillStyle = color;
-  ctx.fillText(text, rx, ry);
-  ctx.restore();
+  try {
+    ctx.font = `bold ${size}px "Microsoft YaHei", "PingFang SC", monospace`;
+    ctx.textAlign = align;
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = outlineColor;
+    const rx = Math.round(x);
+    const ry = Math.round(y);
+    ctx.fillText(text, rx - 1, ry);
+    ctx.fillText(text, rx + 1, ry);
+    ctx.fillText(text, rx, ry - 1);
+    ctx.fillText(text, rx, ry + 1);
+    ctx.fillStyle = color;
+    ctx.fillText(text, rx, ry);
+  } finally {
+    ctx.restore();
+  }
 }
 
 function drawWoodFloor(
@@ -1106,12 +1109,15 @@ function drawAirportDawnStage(ctx: CanvasRenderingContext2D, time: number): void
   ctx.stroke();
   // Fuselage & wings
   ctx.save();
-  ctx.translate(Math.round(px), Math.round(py));
-  ctx.rotate(-0.2);
-  outlinedRect(ctx, -16, -3, 34, 6, '#f8fafc', '#1e293b', '#ffffff');
-  rect(ctx, -4, -13, 8, 26, '#e2e8f0'); // main wings
-  rect(ctx, -16, -9, 6, 8, '#ef4444'); // tail fin
-  ctx.restore();
+  try {
+    ctx.translate(Math.round(px), Math.round(py));
+    ctx.rotate(-0.2);
+    outlinedRect(ctx, -16, -3, 34, 6, '#f8fafc', '#1e293b', '#ffffff');
+    rect(ctx, -4, -13, 8, 26, '#e2e8f0'); // main wings
+    rect(ctx, -16, -9, 6, 8, '#ef4444'); // tail fin
+  } finally {
+    ctx.restore();
+  }
 
   // Terminal Panoramic Steel Window Mullions
   for (let mx = 0; mx <= STAGE_W; mx += 80) {
@@ -2832,6 +2838,7 @@ function drawActorChibi(
   }
 
   ctx.save();
+  try {
   ctx.translate(x, Math.round(y - totalLift));
 
   // ---- Tail (drawn behind torso — every tail root firmly anchored at x = -dir*8, y = -14!) ----
@@ -3349,24 +3356,28 @@ function drawActorChibi(
   if (actor.emote && actor.emote !== 'none') {
     drawEmoteBubble(ctx, actor.isSpeaking ? 18 : 0, headY - 40, actor.emote, time);
   }
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 
   // ---- Compact Crisp Nameplate below feet ----
   const label = actor.name;
   ctx.save();
-  ctx.font = 'bold 9px "Microsoft YaHei", "PingFang SC", monospace';
-  const tw = Math.ceil(ctx.measureText(label).width);
-  const pillW = Math.max(34, tw + 12);
-  const pillX = Math.round(x - pillW / 2);
-  const pillY = Math.round(y + 6);
-  const borderColor = actor.isSpeaking ? '#fbbf24' : actor.isPlayer ? '#38bdf8' : '#475569';
-  outlinedRect(ctx, pillX, pillY, pillW, 13, 'rgba(15,10,28,0.82)', borderColor);
-  ctx.fillStyle = actor.isSpeaking ? '#fef08a' : actor.isPlayer ? '#e0f2fe' : '#f1f5f9';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(label, x, pillY + 7);
-  ctx.restore();
+  try {
+    ctx.font = 'bold 9px "Microsoft YaHei", "PingFang SC", monospace';
+    const tw = Math.ceil(ctx.measureText(label).width);
+    const pillW = Math.max(34, tw + 12);
+    const pillX = Math.round(x - pillW / 2);
+    const pillY = Math.round(y + 6);
+    const borderColor = actor.isSpeaking ? '#fbbf24' : actor.isPlayer ? '#38bdf8' : '#475569';
+    outlinedRect(ctx, pillX, pillY, pillW, 13, 'rgba(15,10,28,0.82)', borderColor);
+    ctx.fillStyle = actor.isSpeaking ? '#fef08a' : actor.isPlayer ? '#e0f2fe' : '#f1f5f9';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, x, pillY + 7);
+  } finally {
+    ctx.restore();
+  }
 }
 
 // ============================================================================
@@ -3807,14 +3818,17 @@ function drawDeathGag(
 
     // Diagonal Red-Gold Caution Tape
     ctx.save();
-    ctx.translate(STAGE_W / 2, STAGE_H / 2);
-    ctx.rotate(-0.14);
-    const tapeW = progress * STAGE_W * 1.4;
-    outlinedRect(ctx, -tapeW / 2, -16, tapeW, 30, '#dc2626', '#fef08a');
-    if (progress > 0.28) {
-      drawPixelTextOutlined(ctx, '[!] 现场封锁 · 保安大哥已就位 [!]', 0, 0, '#fef08a', 13, 'center', '#450a0a');
+    try {
+      ctx.translate(STAGE_W / 2, STAGE_H / 2);
+      ctx.rotate(-0.14);
+      const tapeW = progress * STAGE_W * 1.4;
+      outlinedRect(ctx, -tapeW / 2, -16, tapeW, 30, '#dc2626', '#fef08a');
+      if (progress > 0.28) {
+        drawPixelTextOutlined(ctx, '[!] 现场封锁 · 保安大哥已就位 [!]', 0, 0, '#fef08a', 13, 'center', '#450a0a');
+      }
+    } finally {
+      ctx.restore();
     }
-    ctx.restore();
 
     // Heavy Crimson Velvet Curtain Drop from top
     outlinedRect(ctx, 0, 0, STAGE_W, curtainH, '#7f1d1d', OUTLINE);
@@ -4135,6 +4149,7 @@ function drawClimaxMechanismEffect(
 
   const { bookId, time } = state;
   ctx.save();
+  try {
   ctx.imageSmoothingEnabled = false;
 
   if (bookId === 'gaokao') {
@@ -4205,8 +4220,9 @@ function drawClimaxMechanismEffect(
       drawPixelTextOutlined(ctx, '✦ 三栓焊封 · 太阳能稳态 75%', bx, by - 47, '#d1fae5', 8, 'center', OUTLINE);
     }
   }
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 /**
@@ -5279,12 +5295,15 @@ function drawCachedStoryStageBackdrop(
   if (entry.contentKey !== contentKey || entry.bakedTick !== targetTick) {
     const bctx = entry.ctx;
     bctx.save();
-    bctx.setTransform(2, 0, 0, 2, 0, 0);
-    bctx.imageSmoothingEnabled = false;
-    bctx.clearRect(0, 0, STAGE_W, STAGE_H);
-    const bakeTime = hz > 0 ? targetTick / hz : 0;
-    drawStoryStageBase(bctx, state, bakeTime);
-    bctx.restore();
+    try {
+      bctx.setTransform(2, 0, 0, 2, 0, 0);
+      bctx.imageSmoothingEnabled = false;
+      bctx.clearRect(0, 0, STAGE_W, STAGE_H);
+      const bakeTime = hz > 0 ? targetTick / hz : 0;
+      drawStoryStageBase(bctx, state, bakeTime);
+    } finally {
+      bctx.restore();
+    }
     entry.contentKey = contentKey;
     entry.bakedTick = targetTick;
   }
@@ -5303,12 +5322,16 @@ export function renderStoryStage(
 ): void {
   if (!ctx.canvas || ctx.canvas.width <= 0 || ctx.canvas.height <= 0) return;
   ctx.save();
+  try {
   // Crisp 2× pixel transform onto 1280×720 canvas (640×360 logical coords)
   ctx.setTransform(2, 0, 0, 2, 0, 0);
   ctx.imageSmoothingEnabled = false;
 
   // Cinematic close-up camera zoom & mechanical rumble shake transform
-  const camApplied = beginCinematicCameraTransform(ctx, state.cinematicCam, STAGE_W, STAGE_H);
+  let camApplied = false;
+  let renderCompleted = false;
+  try {
+  camApplied = beginCinematicCameraTransform(ctx, state.cinematicCam, STAGE_W, STAGE_H);
 
   // Fallback camera shake offset when cinematic camera is not actively zooming
   let shakeX = 0;
@@ -5446,10 +5469,18 @@ export function renderStoryStage(
     drawDeathGag(ctx, state.deathGag, state.time);
   }
 
-  // Restore close-up camera transform & draw cinema letterbox bars + dust motes + caption
-  endCinematicCameraTransform(ctx, state.cinematicCam, camApplied, STAGE_W, STAGE_H);
-
-  ctx.restore();
+  renderCompleted = true;
+  } finally {
+    if (renderCompleted) {
+      // Restore close-up camera transform & draw cinema letterbox bars + dust motes + caption
+      endCinematicCameraTransform(ctx, state.cinematicCam, camApplied, STAGE_W, STAGE_H);
+    } else if (camApplied) {
+      ctx.restore();
+    }
+  }
+  } finally {
+    ctx.restore();
+  }
 }
 
 /**
@@ -5464,46 +5495,48 @@ export function renderStoryActorPreview(
 ): void {
   if (!ctx.canvas || ctx.canvas.width <= 0 || ctx.canvas.height <= 0) return;
   ctx.save();
-  ctx.setTransform(2, 0, 0, 2, 0, 0);
-  ctx.imageSmoothingEnabled = false;
+  try {
+    ctx.setTransform(2, 0, 0, 2, 0, 0);
+    ctx.imageSmoothingEnabled = false;
 
-  // Starry velvet backdrop
-  rect(ctx, 0, 0, 120, 120, '#18102b');
-  drawLayeredHalo(ctx, 60, 74, 44, 34, 168, 85, 247, 0.25, 3);
-  drawLayeredHalo(ctx, 60, 62, 26, 26, 251, 191, 36, 0.16, 3);
-  drawStarField(ctx, 4, 4, 112, 84, 14, time, 91);
+    // Starry velvet backdrop
+    rect(ctx, 0, 0, 120, 120, '#18102b');
+    drawLayeredHalo(ctx, 60, 74, 44, 34, 168, 85, 247, 0.25, 3);
+    drawLayeredHalo(ctx, 60, 62, 26, 26, 251, 191, 36, 0.16, 3);
+    drawStarField(ctx, 4, 4, 112, 84, 14, time, 91);
 
-  // Stage pedestal
-  ctx.fillStyle = '#311a47';
-  ctx.beginPath();
-  ctx.ellipse(60, 92, 34, 10, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = '#fbbf24';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.ellipse(60, 92, 34, 10, 0, 0, Math.PI * 2);
-  ctx.stroke();
+    // Stage pedestal
+    ctx.fillStyle = '#311a47';
+    ctx.beginPath();
+    ctx.ellipse(60, 92, 34, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(60, 92, 34, 10, 0, 0, Math.PI * 2);
+    ctx.stroke();
 
-  const previewActor: StoryRenderActor = {
-    id: 'preview',
-    name,
-    title: '',
-    species,
-    x: 60,
-    y: 90,
-    facing: 'right',
-    pose: 'wave',
-    emote: 'sparkle',
-    isPlayer: true,
-    outfitColor,
-    walking: false,
-    hopOffset: 0,
-    isSpeaking: false,
-    squashY: 1,
-  };
-  drawKoiActorBody(ctx, previewActor, time);
-  drawKoiActorOverlay(ctx, previewActor, time);
-
-  ctx.restore();
+    const previewActor: StoryRenderActor = {
+      id: 'preview',
+      name,
+      title: '',
+      species,
+      x: 60,
+      y: 90,
+      facing: 'right',
+      pose: 'wave',
+      emote: 'sparkle',
+      isPlayer: true,
+      outfitColor,
+      walking: false,
+      hopOffset: 0,
+      isSpeaking: false,
+      squashY: 1,
+    };
+    drawKoiActorBody(ctx, previewActor, time);
+    drawKoiActorOverlay(ctx, previewActor, time);
+  } finally {
+    ctx.restore();
+  }
 }
 

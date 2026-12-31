@@ -20,6 +20,7 @@ import {
 import { disposeFoliageCache, drawCachedFoliageCanopy, type FoliagePalette } from '../lib/pixelFoliageEngine';
 import {
   applyPixelcoreSceneLighting,
+  disposePixelcoreLightingResources,
   isPixelcoreReducedMotion,
   type PixelcoreLightingPreset,
 } from '../lib/pixelcoreLighting2D';
@@ -2327,6 +2328,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
         rafId = 0;
       }
       disposeFoliageCache();
+      disposePixelcoreLightingResources();
     };
   }, []);
 

@@ -978,6 +978,9 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
   const [revealSignal, setRevealSignal] = useState<number>(0);
   const [awardedCoins, setAwardedCoins] = useState<number>(0);
   const [alreadyUnlockedBefore, setAlreadyUnlockedBefore] = useState<boolean>(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [finalePersisted, setFinalePersisted] = useState<boolean>(false);
+  const [persistRetryTick, setPersistRetryTick] = useState<number>(0);
   const [bondInfo, setBondInfo] = useState<FriendBondInfo | null>(() =>
     friendId ? getFriendBondInfo(friendId) : null
   );
@@ -989,6 +992,8 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
   const dialogRootRef = useRef<HTMLDivElement | null>(null);
   const modalRef = useRef<HTMLDivElement | null>(null);
   const advanceBtnRef = useRef<HTMLButtonElement | null>(null);
+  const firstChoiceBtnRef = useRef<HTMLButtonElement | null>(null);
+  const finaleConfirmBtnRef = useRef<HTMLButtonElement | null>(null);
   const backdropDownRef = useRef<boolean>(false);
 
   const script = friendId ? FRIEND_MEMORY_SCRIPTS[friendId] : null;
@@ -1008,6 +1013,8 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
       setRevealSignal(0);
       setAwardedCoins(0);
       setAlreadyUnlockedBefore(false);
+      setSaveError(null);
+      setFinalePersisted(false);
       completionSavedRef.current = false;
       return;
     }
@@ -1018,6 +1025,8 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
     setRevealSignal(0);
     setAwardedCoins(0);
     setAlreadyUnlockedBefore(isFriendMemoryUnlocked(friendId));
+    setSaveError(null);
+    setFinalePersisted(false);
     setBondInfo(getFriendBondInfo(friendId));
     setUnlockedKeepsakeCount(getUnlockedFriendKeepsakeIds().length);
     completionSavedRef.current = false;
@@ -1037,8 +1046,27 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
       setBondInfo(getFriendBondInfo(friendId));
       setUnlockedKeepsakeCount(getUnlockedFriendKeepsakeIds().length);
     };
+    const onStorage = (ev: StorageEvent) => {
+      try {
+        if (ev.storageArea !== window.localStorage) return;
+      } catch {
+        return;
+      }
+      if (
+        ev.key === null ||
+        ev.key === 'dongdong_friend_bonding_v1' ||
+        ev.key === FRIEND_MEMORY_STORAGE_KEY
+      ) {
+        syncBond();
+        setAlreadyUnlockedBefore(isFriendMemoryUnlocked(friendId));
+      }
+    };
     window.addEventListener(FRIEND_BOND_CHANGED_EVENT, syncBond);
-    return () => window.removeEventListener(FRIEND_BOND_CHANGED_EVENT, syncBond);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener(FRIEND_BOND_CHANGED_EVENT, syncBond);
+      window.removeEventListener('storage', onStorage);
+    };
   }, [open, friendId]);
 
   useEffect(() => {
@@ -1052,6 +1080,8 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
       setRevealSignal(0);
       setAwardedCoins(0);
       setAlreadyUnlockedBefore(false);
+      setSaveError(null);
+      setFinalePersisted(false);
       onClose();
     };
     window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
@@ -1101,6 +1131,8 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
     }
     if (!getFriendBondInfo(friendId).isMax) {
       setAwardedCoins(0);
+      setSaveError(null);
+      setFinalePersisted(false);
       return;
     }
     completionSavedRef.current = true;
@@ -1114,7 +1146,15 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
     }
     const branch: 0 | 1 = chosenBranch ?? 0;
     const { firstTime, persisted } = saveUnlockedFriendMemory(friendId, branch);
-    if (firstTime && persisted) {
+    if (!persisted) {
+      completionSavedRef.current = false;
+      setAwardedCoins(0);
+      setFinalePersisted(false);
+      setSaveError('本地存储空间不足，羁绊纪念品与回忆进度保存失败，请清理浏览器空间后点击「重试保存」。');
+      soundEngine.playHurt();
+      return;
+    }
+    if (firstTime) {
       const credit = tryAddTownHoneyCoins(MEMORY_FIRST_UNLOCK_REWARD_COINS, {
         skipArcadeMultiplier: true,
       });
@@ -1137,15 +1177,30 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
         }
         completionSavedRef.current = false;
         setAwardedCoins(0);
+        setFinalePersisted(false);
+        setSaveError('本地存储空间不足，首次回忆蜜罐币赏金与纪念品保存失败（已安全回滚），请清理浏览器空间后点击「重试保存」。');
+        soundEngine.playHurt();
         return;
       }
+      setSaveError(null);
+      setFinalePersisted(true);
       setAwardedCoins(credit.appliedDelta);
       soundEngine.playLevelUp();
     } else {
+      setSaveError(null);
+      setFinalePersisted(true);
       setAwardedCoins(0);
       soundEngine.playSecretUnlock();
     }
-  }, [open, friendId, stepIndex, isFinaleCard, chosenBranch]);
+  }, [open, friendId, stepIndex, isFinaleCard, chosenBranch, persistRetryTick]);
+
+  const handleRetryFinalePersist = useCallback(() => {
+    if (!open || !friendId || !isFinaleCard) return;
+    soundEngine.playClick();
+    completionSavedRef.current = false;
+    setSaveError(null);
+    setPersistRetryTick((tick) => tick + 1);
+  }, [open, friendId, isFinaleCard]);
 
   const handleAdvance = useCallback(() => {
     if (!open || !script) return;
@@ -1178,19 +1233,27 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
   const handleReplay = useCallback(() => {
     if (!friendId) return;
     soundEngine.playDoorOpen();
-    setAlreadyUnlockedBefore(true);
+    setAlreadyUnlockedBefore(isFriendMemoryUnlocked(friendId));
     setAwardedCoins(0);
+    setSaveError(null);
+    setFinalePersisted(false);
     setChosenBranch(null);
     setRevealSignal(0);
     completionSavedRef.current = false;
     setStepIndex(0);
   }, [friendId]);
 
-  // Autofocus the dialogue advance button on open and beat changes
+  // Autofocus active primary control on open and beat transitions (advance / first choice / Finale confirm)
   useEffect(() => {
-    if (!open || !friendId || isFinaleCard || isChoiceStep) return;
+    if (!open || !friendId) return;
     const rafId = window.requestAnimationFrame(() => {
-      advanceBtnRef.current?.focus({ preventScroll: true });
+      if (isFinaleCard) {
+        finaleConfirmBtnRef.current?.focus({ preventScroll: true });
+      } else if (isChoiceStep) {
+        firstChoiceBtnRef.current?.focus({ preventScroll: true });
+      } else {
+        advanceBtnRef.current?.focus({ preventScroll: true });
+      }
     });
     return () => window.cancelAnimationFrame(rafId);
   }, [open, friendId, stepIndex, isFinaleCard, isChoiceStep]);
@@ -1306,6 +1369,7 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
         );
   const xpRemaining = nextLevelXp !== null ? Math.max(0, nextLevelXp - bondXp) : 0;
   const activeBranchChoice = script.choices[chosenBranch ?? 0];
+  const showFinalePersisted = isFinaleCard && !saveError && finalePersisted;
 
   return (
     <div
@@ -1357,7 +1421,13 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
 
           <div className="flex shrink-0 items-center gap-1.5">
             <span className="border-2 border-[var(--px-ink)] bg-[#451a03] px-2 py-0.5 font-mono text-[11px] font-black tabular-nums text-[#fde047]">
-              {isFinaleCard ? '★ 纪念已解锁' : `${displayStep} / ${totalBeats}`}
+              {isFinaleCard
+                ? saveError
+                  ? '保存失败'
+                  : showFinalePersisted
+                    ? '★ 纪念已解锁'
+                    : `${totalBeats} / ${totalBeats}`
+                : `${displayStep} / ${totalBeats}`}
             </span>
             <button
               type="button"
@@ -1608,12 +1678,13 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
                     {script.choices.map((opt, idx) => (
                       <button
                         key={idx}
+                        ref={idx === 0 ? firstChoiceBtnRef : undefined}
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
                           handlePickChoice(idx as 0 | 1);
                         }}
-                        className="flex min-h-[38px] cursor-pointer items-center justify-start gap-2 border border-[#1e6b52] bg-[#fffdf8] px-3 py-2 text-left text-xs leading-snug text-[#1f1b16] transition-colors hover:bg-[#f2f8f5] group-data-[px-fullscreen=true]/modal:min-h-[46px] group-data-[px-fullscreen=true]/modal:px-3.5"
+                        className="flex min-h-[38px] cursor-pointer items-center justify-start gap-2 border border-[#1e6b52] bg-[#fffdf8] px-3 py-2 text-left text-xs leading-snug text-[#1f1b16] transition-colors hover:bg-[#f2f8f5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1e6b52] group-data-[px-fullscreen=true]/modal:min-h-[46px] group-data-[px-fullscreen=true]/modal:px-3.5"
                       >
                         <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center bg-[#1e6b52] font-mono text-[11px] font-bold text-[#faf6ee]">
                           {idx + 1}
@@ -1635,6 +1706,27 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
             ) : (
               /* ==================== Finale Keepsake Award Card ==================== */
               <div className="flex flex-col gap-2.5 group-data-[px-fullscreen=true]/modal:gap-3.5">
+                {saveError && (
+                  <div
+                    role="alert"
+                    aria-live="assertive"
+                    className="flex flex-wrap items-center justify-between gap-2 border border-[#d9776c] bg-[#fdf1ef] px-3 py-2 text-xs font-semibold text-[#8f2626]"
+                  >
+                    <div className="flex min-w-0 flex-1 items-start gap-1.5">
+                      <PixelUiIcon name="warning" size={14} className="mt-0.5 shrink-0" />
+                      <span className="leading-snug">{saveError}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleRetryFinalePersist}
+                      className="inline-flex shrink-0 cursor-pointer items-center gap-1 border border-[#8f2626] bg-[#fffdf8] px-2.5 py-1 text-[11px] font-bold text-[#8f2626] transition-colors hover:bg-[#fbe3df] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8f2626]"
+                    >
+                      <PixelUiIcon name="sparkle" size={11} />
+                      <span>重试保存</span>
+                    </button>
+                  </div>
+                )}
+
                 <div className="relative overflow-hidden border border-[#c9a259] bg-[#fffdf8] p-3.5 sm:p-4 group-data-[px-fullscreen=true]/modal:p-5">
                   <div className="flex flex-col items-center gap-3 text-center sm:flex-row sm:items-center sm:text-left">
                     <PixelPortrait
@@ -1647,19 +1739,33 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
 
                     <div className="min-w-0 flex-1 space-y-1.5">
                       <div className="flex flex-wrap items-center justify-center gap-1.5 sm:justify-start">
-                        <span className="inline-flex items-center gap-1 border border-[#c9a259] bg-[#fdf7ea] px-2 py-0.5 text-[11px] font-bold text-[#8c5a14]">
-                          <PixelUiIcon name="crown" size={11} />
-                          <span>金色羁绊纪念品解锁</span>
-                        </span>
-                        {awardedCoins > 0 ? (
-                          <span className="inline-flex items-center gap-1 border border-[#b7d6c8] bg-[#e6f2ec] px-2 py-0.5 text-[11px] font-bold text-[#175440]">
-                            <PixelUiIcon name="honey" size={11} />
-                            <span>首次回忆赏金 +{awardedCoins}</span>
+                        {showFinalePersisted ? (
+                          <>
+                            <span className="inline-flex items-center gap-1 border border-[#c9a259] bg-[#fdf7ea] px-2 py-0.5 text-[11px] font-bold text-[#8c5a14]">
+                              <PixelUiIcon name="crown" size={11} />
+                              <span>金色羁绊纪念品解锁</span>
+                            </span>
+                            {awardedCoins > 0 ? (
+                              <span className="inline-flex items-center gap-1 border border-[#b7d6c8] bg-[#e6f2ec] px-2 py-0.5 text-[11px] font-bold text-[#175440]">
+                                <PixelUiIcon name="honey" size={11} />
+                                <span>首次回忆赏金 +{awardedCoins}</span>
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 border border-[#dfd6c5] bg-[#f8f3e8] px-2 py-0.5 text-[11px] font-semibold text-[#5c5346]">
+                                <PixelUiIcon name="check" size={11} />
+                                <span>{alreadyUnlockedBefore ? '回忆重温 · 已永久珍藏' : '已永久珍藏'}</span>
+                              </span>
+                            )}
+                          </>
+                        ) : saveError ? (
+                          <span className="inline-flex items-center gap-1 border border-[#d9776c] bg-[#fdf1ef] px-2 py-0.5 text-[11px] font-bold text-[#8f2626]">
+                            <PixelUiIcon name="warning" size={11} />
+                            <span>纪念品保存未完成 · 请重试</span>
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 border border-[#dfd6c5] bg-[#f8f3e8] px-2 py-0.5 text-[11px] font-semibold text-[#5c5346]">
-                            <PixelUiIcon name="check" size={11} />
-                            <span>{alreadyUnlockedBefore ? '回忆重温 · 已永久珍藏' : '已永久珍藏'}</span>
+                            <PixelUiIcon name="sparkle" size={11} />
+                            <span>{bondIsMax ? '正在保存纪念品…' : 'Lv.5 满绊后可解锁纪念品'}</span>
                           </span>
                         )}
                       </div>
@@ -1718,15 +1824,16 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
                     <span>再看一遍</span>
                   </button>
                   <button
+                    ref={finaleConfirmBtnRef}
                     type="button"
                     onClick={() => {
                       soundEngine.playClick();
                       onClose();
                     }}
-                    className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 bg-[#1e6b52] px-4 text-xs font-semibold text-[#faf6ee] transition-colors hover:bg-[#175440]"
+                    className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 bg-[#1e6b52] px-4 text-xs font-semibold text-[#faf6ee] transition-colors hover:bg-[#175440] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1e6b52]"
                   >
                     <PixelUiIcon name="check" size={13} />
-                    <span>收好纪念品</span>
+                    <span>{showFinalePersisted ? '收好纪念品' : '返回小镇'}</span>
                   </button>
                 </div>
               </div>
@@ -1740,7 +1847,13 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
             <PixelUiIcon name="sparkle" size={12} />
             <span>
               {isFinaleCard ? (
-                '纪念品已自动存入冒险者护照 · 随时可重复温习'
+                saveError ? (
+                  '保存失败：请点击上方「重试保存」以同步写入冒险者护照'
+                ) : showFinalePersisted ? (
+                  '纪念品已自动存入冒险者护照 · 随时可重复温习'
+                ) : (
+                  '达成 Lv.5 满绊并成功保存后，纪念品将同步收录至冒险者护照'
+                )
               ) : (
                 <>
                   <span className="hidden md:inline [@media(pointer:coarse)]:hidden">

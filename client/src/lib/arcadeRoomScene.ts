@@ -1191,6 +1191,7 @@ function drawArcadeMarqueeBanner(ctx: CanvasRenderingContext2D, timeSec: number)
 
   // Crisp glowing marquee lettering (English top + Chinese main title)
   ctx.save();
+  try {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   const shimmer = 0.85 + 0.15 * Math.sin(timeSec * 5);
@@ -1215,7 +1216,9 @@ function drawArcadeMarqueeBanner(ctx: CanvasRenderingContext2D, timeSec: number)
   ctx.fillText(marqueeZhTitle, mcx + 2, my + 48);
   ctx.fillStyle = '#fde047';
   ctx.fillText(marqueeZhTitle, mcx, my + 46);
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 function drawHangingStarlightLanterns(ctx: CanvasRenderingContext2D, timeSec: number): void {
@@ -1279,11 +1282,14 @@ function drawExitLoftStation(ctx: CanvasRenderingContext2D, st: ArcadeStationDef
   bevelRect(ctx, x + 10, y, w - 20, 18, '#451a03', '#facc15');
   pRect(ctx, x + 13, y + 3, w - 26, 12, '#1c0f06');
   ctx.save();
+  try {
   ctx.font = '900 9px monospace';
   ctx.textAlign = 'center';
   ctx.fillStyle = '#fef08a';
   ctx.fillText('↑ LOFT', Math.round(x + w / 2), Math.round(y + 12));
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 function drawDungeonPortalStation(ctx: CanvasRenderingContext2D, st: ArcadeStationDef, timeSec: number): void {
@@ -1354,11 +1360,14 @@ function drawPacmanStation(ctx: CanvasRenderingContext2D, st: ArcadeStationDef, 
   bevelRect(ctx, x + 10, y + 5, w - 20, 18, '#facc15', '#1e1b4b');
   pRect(ctx, x + 13, y + 8, w - 26, 12, '#0f172a');
   ctx.save();
+  try {
   ctx.font = '900 9px monospace';
   ctx.textAlign = 'center';
   ctx.fillStyle = '#fde047';
   ctx.fillText('PAC-GHOST', Math.round(x + w / 2), Math.round(y + 17));
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 
   // CRT Screen bezel & live animated maze attract-mode
   const sx = x + 12;
@@ -1546,11 +1555,14 @@ function drawHubKioskStation(ctx: CanvasRenderingContext2D, st: ArcadeStationDef
     }
   }
   ctx.save();
+  try {
   ctx.font = '900 10px monospace';
   ctx.textAlign = 'center';
   ctx.fillStyle = '#fde047';
   ctx.fillText(`${EDITION.hasStudyFeatures ? 29 : 25} GAMES HUB`, Math.round(cx), Math.round(sy + 13));
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 
   // Sloped twin-joystick console & honey-coin dispenser
   bevelRect(ctx, x + 6, y + 86, w - 12, 18, '#1e293b', '#020617');
@@ -1621,13 +1633,16 @@ function drawTwinTetrisSnakeStation(
   bevelRect(ctx, nx - 2, ny - 2, bw + 4, bh + 4, '#0f172a', '#020617');
   pRect(ctx, nx, ny, bw, bh, '#031510');
   // Slithering neon green snake path
-  const phase = Math.floor(timeSec * 6);
+  const safeTimeSec = Number.isFinite(timeSec) ? Math.max(0, timeSec) : 0;
+  const phase = Math.floor(safeTimeSec * 6);
   for (let s = 0; s < 6; s++) {
-    const pt = SNAKE_PATH_PTS[(phase + s) % SNAKE_PATH_PTS.length]!;
+    const idx = (((phase + s) % SNAKE_PATH_PTS.length) + SNAKE_PATH_PTS.length) % SNAKE_PATH_PTS.length;
+    const pt = SNAKE_PATH_PTS[idx];
+    if (!pt) continue;
     pRect(ctx, nx + pt[0], ny + pt[1], 5, 5, s === 5 ? '#a7f3d0' : '#22c55e');
   }
   // Twinkling ruby apple
-  const appleBlink = Math.floor(timeSec * 5) % 2 === 0;
+  const appleBlink = Math.floor(safeTimeSec * 5) % 2 === 0;
   pRect(ctx, nx + 24, ny + 38, 6, 6, appleBlink ? '#f43f5e' : '#fb7185');
   pRect(ctx, nx + 26, ny + 36, 2, 2, '#4ade80');
   bevelRect(ctx, rx + 4, y + 80, cw - 8, 15, '#1e293b', '#020617');
@@ -1657,11 +1672,14 @@ function drawTwinWhackBubbleStation(
   bevelRect(ctx, x + 6, y + 18, cw - 12, 24, '#451a03', '#1c0c04');
   pRect(ctx, x + 10, y + 22, cw - 20, 16, '#140804');
   ctx.save();
+  try {
   ctx.font = '900 9px monospace';
   ctx.textAlign = 'center';
   ctx.fillStyle = '#fbbf24';
   ctx.fillText('WHACK!', Math.round(x + cw / 2), Math.round(y + 33));
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 
   // Sloped emerald meadow whack deck with 3 holes + popping pixel fox-mole!
   bevelRect(ctx, x + 4, y + 48, cw - 8, 42, '#15803d', '#14532d');
@@ -1751,11 +1769,14 @@ function drawRhythmStation(ctx: CanvasRenderingContext2D, st: ArcadeStationDef, 
   // Top marquee header
   bevelRect(ctx, x + 16, y + 4, w - 32, 16, '#db2777', '#3b0724');
   ctx.save();
+  try {
   ctx.font = '900 9px monospace';
   ctx.textAlign = 'center';
   ctx.fillStyle = '#fef08a';
   ctx.fillText('BEAT FURRY', Math.round(x + w / 2), Math.round(y + 15));
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 
   // 4-lane vertical falling rhythm note screen
   const sx = x + 22;
@@ -1873,12 +1894,15 @@ function drawDorm404Station(ctx: CanvasRenderingContext2D, st: ArcadeStationDef,
   bevelRect(ctx, x + 22, y + 2, w - 44, 18, '#451a03', '#facc15');
   pRect(ctx, x + 25, y + 5, w - 50, 12, '#1c1008');
   ctx.save();
+  try {
   ctx.font = '900 11px monospace';
   ctx.textAlign = 'center';
   ctx.globalAlpha = flicker;
   ctx.fillStyle = '#fef08a';
   ctx.fillText('404', Math.round(x + w / 2), Math.round(y + 15));
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 
   // Heavy padlock & handle
   pRect(ctx, x + 20, y + 96, 8, 12, '#f59e0b');
@@ -1940,11 +1964,14 @@ function drawRacerCockpitStation(ctx: CanvasRenderingContext2D, st: ArcadeStatio
   bevelRect(ctx, x + 102, y + 8, 82, 74, '#991b1b', '#2b0606');
   bevelRect(ctx, x + 106, y + 12, 74, 14, '#f59e0b', '#451a03');
   ctx.save();
+  try {
   ctx.font = '900 9px monospace';
   ctx.textAlign = 'center';
   ctx.fillStyle = '#1e1b4b';
   ctx.fillText('OUTRUN GT', Math.round(x + 143), Math.round(y + 22));
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 
   const sx = x + 108;
   const sy = y + 30;
@@ -2057,13 +2084,16 @@ function drawPinballStation(ctx: CanvasRenderingContext2D, st: ArcadeStationDef,
   // Neon stars & score inside backbox
   pRect(ctx, x + 26, y + 9, w - 52, 10, '#020617');
   ctx.save();
+  try {
   ctx.font = '900 9px monospace';
   ctx.textAlign = 'center';
   ctx.fillStyle = '#67e8f9';
   ctx.fillText('STAR PINBALL', Math.round(x + w / 2), Math.round(y + 17));
   ctx.fillStyle = '#fde047';
   ctx.fillText('884,200', Math.round(x + w / 2), Math.round(y + 30));
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 
   // Slanted Pinball Cabinet Body & Playfield Glass
   bevelRect(ctx, x + 8, y + 40, w - 16, 56, '#0c4a6e', '#082f49');
@@ -2357,11 +2387,14 @@ function drawLeetCodeDeskStation(ctx: CanvasRenderingContext2D, st: ArcadeStatio
   pRect(ctx, m2x + 4, m1y + 4, mw - 8, mh - 8, '#0b1020');
   pRect(ctx, m2x + 4, m1y + 4, mw - 8, 8, '#1e293b');
   ctx.save();
+  try {
   ctx.font = '900 9px monospace';
   ctx.textAlign = 'center';
   ctx.fillStyle = '#4ade80';
   ctx.fillText('HOT 100 · AC ✓', Math.round(m2x + mw / 2), Math.round(m1y + 24));
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
   // Animated runtime benchmark bars
   const barPulse = 0.7 + 0.3 * Math.sin(timeSec * 4);
   pRect(ctx, m2x + 14, m1y + 32, 92, 6, '#1e293b');
@@ -2418,13 +2451,16 @@ function drawCSQuizPodiumStation(ctx: CanvasRenderingContext2D, st: ArcadeStatio
   // Front LED Quiz Scoreboard Display
   bevelRect(ctx, x + 46, y + 66, w - 92, 36, '#020617', '#6366f1');
   ctx.save();
+  try {
   ctx.font = '900 10px monospace';
   ctx.textAlign = 'center';
   ctx.fillStyle = '#67e8f9';
   ctx.fillText('CS QUIZ ARENA', Math.round(cx), Math.round(y + 81));
   ctx.fillStyle = '#fde047';
   ctx.fillText('100 QUESTIONS ★', Math.round(cx), Math.round(y + 95));
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 
   // Slanted Walnut Podium Countertop
   bevelRect(ctx, x + 8, y + 36, w - 16, 18, '#7c4a26', '#291002');
@@ -2684,6 +2720,7 @@ export function renderArcadeHallScene(
   showTrophyKiosk = false,
   reducedMotion = false
 ): void {
+  const safeTimeSec = Number.isFinite(timeSec) ? Math.max(0, timeSec) : 0;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.imageSmoothingEnabled = false;
 
@@ -2699,7 +2736,7 @@ export function renderArcadeHallScene(
     }
 
     // Animated neon wall molding, marquee banner & hanging starlight lanterns (already painted in HD outer_arcade!)
-    const fxTimeSec = reducedMotion ? 0 : timeSec;
+    const fxTimeSec = reducedMotion ? 0 : safeTimeSec;
     drawNeonWallMolding(ctx, fxTimeSec);
     drawArcadeMarqueeBanner(ctx, fxTimeSec);
     drawHangingStarlightLanterns(ctx, fxTimeSec);
@@ -2707,28 +2744,28 @@ export function renderArcadeHallScene(
     // Tier A: Back wall grand arcade gallery (already painted in HD outer_arcade!)
     for (let i = 0; i < BACK_STATIONS.length; i++) {
       const st = BACK_STATIONS[i]!;
-      drawStationById(ctx, st, timeSec, hoveredId === st.id, featuredId === st.id, reducedMotion);
+      drawStationById(ctx, st, safeTimeSec, hoveredId === st.id, featuredId === st.id, reducedMotion);
     }
   } else {
     disposeArcadeRoomSceneCache();
 
     // Live CRT floor reflection bands cast beneath back-wall cabinets on the HD backdrop
-    drawBackWallFloorReflections(ctx, timeSec, reducedMotion);
+    drawBackWallFloorReflections(ctx, safeTimeSec, reducedMotion);
 
     // Golden featured-cabinet crown + crisp integer-pixel hover highlight on HD back-wall cabinets
     for (let i = 0; i < BACK_STATIONS.length; i++) {
       const st = BACK_STATIONS[i]!;
       if (featuredId === st.id) {
-        drawFeaturedCabinetCrown(ctx, st, timeSec, reducedMotion);
+        drawFeaturedCabinetCrown(ctx, st, safeTimeSec, reducedMotion);
       }
       if (hoveredId === st.id) {
-        drawStationHighlight(ctx, st, timeSec, reducedMotion);
+        drawStationHighlight(ctx, st, safeTimeSec, reducedMotion);
       }
     }
   }
 
   // Animated stepped-pixel neon marquee chase lights + fascia pulse bar (active on BOTH HD & procedural backdrops!)
-  drawArcadeMarqueeChaseOverlay(ctx, timeSec, reducedMotion);
+  drawArcadeMarqueeChaseOverlay(ctx, safeTimeSec, reducedMotion);
 
   // Entities standing in upper aisle (y < 448)
   if (renderDepthEntities) {
@@ -2738,7 +2775,7 @@ export function renderArcadeHallScene(
   // Tier B: Central floor showpiece islands
   for (let i = 0; i < MID_STATIONS.length; i++) {
     const st = MID_STATIONS[i]!;
-    drawStationById(ctx, st, timeSec, hoveredId === st.id, featuredId === st.id, reducedMotion);
+    drawStationById(ctx, st, safeTimeSec, hoveredId === st.id, featuredId === st.id, reducedMotion);
   }
 
   // Entities standing in middle aisle (448 <= y < 632)
@@ -2749,10 +2786,10 @@ export function renderArcadeHallScene(
   // Tier C: Lower scholar & geek study lounge + Built Arcade Champion Trophy Kiosk in honor corner
   for (let i = 0; i < FRONT_STATIONS.length; i++) {
     const st = FRONT_STATIONS[i]!;
-    drawStationById(ctx, st, timeSec, hoveredId === st.id, featuredId === st.id, reducedMotion);
+    drawStationById(ctx, st, safeTimeSec, hoveredId === st.id, featuredId === st.id, reducedMotion);
   }
   if (showTrophyKiosk) {
-    drawChampionTrophyKioskLandmark(ctx, timeSec, hoveredId === ARCADE_TROPHY_KIOSK_STATION.id, reducedMotion);
+    drawChampionTrophyKioskLandmark(ctx, safeTimeSec, hoveredId === ARCADE_TROPHY_KIOSK_STATION.id, reducedMotion);
   }
 
   // Entities standing in bottom edge (y >= 632)
@@ -2761,5 +2798,5 @@ export function renderArcadeHallScene(
   }
 
   // Upper marquee pixel dust motes & ceiling prism sparkle atmosphere overlay
-  drawAmbientMarqueeAtmosphere(ctx, timeSec, reducedMotion);
+  drawAmbientMarqueeAtmosphere(ctx, safeTimeSec, reducedMotion);
 }

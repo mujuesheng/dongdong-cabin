@@ -2794,6 +2794,7 @@ function drawInteriorNpc(
   // Compact floating pixel nameplate right below feet
   const label = npc.shortName;
   ctx.save();
+  try {
   ctx.globalAlpha = hovered ? 0.96 : 0.78;
   ctx.font = hovered
     ? 'bold 6.2px "Microsoft YaHei", "PingFang SC", sans-serif'
@@ -2814,7 +2815,9 @@ function drawInteriorNpc(
   ctx.fillStyle = '#fef9c3';
   ctx.textBaseline = 'middle';
   ctx.fillText(label, px0 + 3, py0 + ph / 2 + 0.4);
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 // ============================================================================
@@ -3670,6 +3673,7 @@ function drawSchoolInteriorScene(
   rect(ctx, 210, 44, 72, 26, '#fffbeb');
   rect(ctx, 212, 46, 68, 22, '#fef9c3');
   ctx.save();
+  try {
   ctx.fillStyle = '#7c2d12';
   ctx.font = 'bold 7px "Microsoft YaHei", "PingFang SC", sans-serif';
   ctx.textAlign = 'center';
@@ -3677,7 +3681,9 @@ function drawSchoolInteriorScene(
   ctx.fillStyle = '#1e293b';
   ctx.font = 'bold 7.5px "Microsoft YaHei", "PingFang SC", sans-serif';
   ctx.fillText('勤思 · 致远', 246, 64);
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
   rect(ctx, 272, 58, 5, 6, '#dc2626'); // tiny vermilion seal stamp!
 
   // Right of wall clock: Framed Honors Star Pennant Banner
@@ -3704,11 +3710,14 @@ function drawSchoolInteriorScene(
   rect(ctx, 480, 40, 62, 80, '#ffffff');
   rect(ctx, 482, 42, 58, 10, '#0ea5e9');
   ctx.save();
+  try {
   ctx.fillStyle = '#ffffff';
   ctx.font = 'bold 6.5px "Microsoft YaHei", "PingFang SC", sans-serif';
   ctx.textAlign = 'center';
   ctx.fillText('课程表', 511, 49.5);
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
   const subjectColors = ['#fde047', '#f9a8d4', '#86efac', '#93c5fd', '#fdba74', '#d8b4fe'];
   for (let row = 0; row < 5; row++) {
     for (let col = 0; col < 5; col++) {
@@ -3737,6 +3746,7 @@ function drawSchoolInteriorScene(
 
   // Crisp chalk art (ZERO spoilers!)
   ctx.save();
+  try {
   ctx.fillStyle = '#fef9c3';
   ctx.font = 'bold 10px "Microsoft YaHei", "PingFang SC", sans-serif';
   ctx.textAlign = 'center';
@@ -3755,7 +3765,9 @@ function drawSchoolInteriorScene(
   ctx.stroke();
   // Cute little chalk fox sketch on right side (brightens up when drawn!)
   drawSchoolChalkFox(ctx, 368, 144, chalkFoxDrawn);
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
   if (hoveredId === 'chalkboard') {
     drawSoftGlow(ctx, 312, 132, 102, 46, '74,222,128', 0.2, 2);
   }
@@ -3950,11 +3962,14 @@ function drawZhaoshengInteriorScene(
   const goingUp = floorIdx < 4;
   framedRect(ctx, 74, 104, 40, 12, '#020617', '#facc15');
   ctx.save();
+  try {
   ctx.fillStyle = '#38bdf8';
   ctx.font = 'bold 8px monospace';
   ctx.textAlign = 'center';
   ctx.fillText(`${goingUp ? '▲' : '▼'}${floors[floorIdx]}`, 94, 113);
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 
   // 3. Sleek Reception Marble Counter (back-right) & Indoor Bamboo Planter!
   framedRect(ctx, 376, 186, 86, 36, '#f8fafc', '#1e293b');
@@ -4082,6 +4097,7 @@ function drawZhaoshengInteriorScene(
   const holoBob = Math.sin(tSec * 2.6) * 3;
   const spinW = Math.max(4, Math.abs(Math.cos(tSec * 1.9)) * 18);
   ctx.save();
+  try {
   ctx.strokeStyle = '#38bdf8';
   ctx.lineWidth = 1.6;
   ctx.beginPath();
@@ -4101,7 +4117,9 @@ function drawZhaoshengInteriorScene(
   ctx.beginPath();
   ctx.ellipse(hx, hy - 36 + holoBob, 24, 7, Math.sin(tSec) * 0.25, 0, Math.PI * 2);
   ctx.stroke();
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
   if (hoveredId === 'holoCrest') {
     drawSoftGlow(ctx, hx, hy - 32, 42, 42, '253,224,71', 0.24, 2);
   }
@@ -5155,6 +5173,7 @@ function drawFortressInteriorScene(
   fillPixelEllipse(ctx, radCx, radCy, radR, radR, '#022c22');
   // Concentric phosphor-green range rings & crosshair
   ctx.save();
+  try {
   ctx.strokeStyle = 'rgba(52,211,153,0.45)';
   ctx.lineWidth = 1;
   for (const rr of [13, 25, 36]) {
@@ -5200,7 +5219,9 @@ function drawFortressInteriorScene(
       ctx.fillRect(bx, by, 1, 1);
     }
   }
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
   fillPixelEllipse(ctx, radCx, radCy, 2, 2, '#a7f3d0');
 
   // --- Right Sub-Panel: SOLAR BATTERY MONITOR & BLINKING STATUS LEDs ---
@@ -5473,6 +5494,7 @@ function drawRamenInteriorScene(
     // Tiny hanging brass nail at top center
     rect(ctx, pl.x + Math.floor(pl.w / 2) - 1, 93, 2, 4, '#78350f');
     ctx.save();
+    try {
     ctx.fillStyle = '#291509';
     ctx.font = 'bold 9.5px "Microsoft YaHei", "PingFang SC", sans-serif';
     ctx.textAlign = 'center';
@@ -5483,7 +5505,9 @@ function drawRamenInteriorScene(
     ctx.fillStyle = '#fef9c3';
     ctx.font = 'bold 6.5px "Microsoft YaHei", "PingFang SC", sans-serif';
     ctx.fillText(pl.stamp, pl.x + pl.w - 8.5, 108.5);
-    ctx.restore();
+    } finally {
+      ctx.restore();
+    }
   }
 
   // 4. Framed Lucky Beckoning-Cat Poster (Maneki-Neko) on Back-Right Wall (x=484..552, y=46..118)!
@@ -5868,12 +5892,15 @@ function drawMagicShopInteriorScene(
   rect(ctx, 240, 154, 160, 18, '#312e81');
   rect(ctx, 240, 154, 160, 2, '#fef08a');
   ctx.save();
+  try {
   ctx.fillStyle = '#fef08a';
   ctx.font = 'bold 10.5px "Microsoft YaHei", sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText('星弦魔法杂货铺 · 吟游舞台', 320, 163);
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 
   // =========================================================================
   // 2. POLISHED DARK-OAK FLOORBOARDS + CELESTIAL MOSAIC BORDER + VELVET RUNNER
@@ -6227,6 +6254,7 @@ function drawMagicShopInteriorScene(
 
     // THREE CRISSCROSSING VOLUMETRIC THEATER SPOTLIGHT CONES BEAMING ONTO CENTER STAGE!
     ctx.save();
+    try {
     // Main central warm-gold & sapphire spotlight cone straight down from the chandelier!
     const mainSway = Math.sin(tSec * 0.9) * 8;
     ctx.fillStyle = 'rgba(254, 240, 138, 0.11)';
@@ -6255,7 +6283,9 @@ function drawMagicShopInteriorScene(
     ctx.lineTo(276, 256);
     ctx.closePath();
     ctx.fill();
-    ctx.restore();
+    } finally {
+      ctx.restore();
+    }
 
     // Animated Golden & Emerald Healing Musical Notes rising gracefully from RF's center stage!
     for (let ni = 0; ni < 6; ni++) {
@@ -6263,11 +6293,14 @@ function drawMagicShopInteriorScene(
       const nx = Math.round(274 + ni * 18 + Math.sin(tSec * 2.2 + ni * 1.1) * 7);
       const ny = Math.round(234 - phase * 96);
       ctx.save();
+      try {
       ctx.globalAlpha = Math.sin(phase * Math.PI) * 0.92;
       ctx.fillStyle = ni % 3 === 0 ? '#fde047' : ni % 3 === 1 ? '#34d399' : '#93c5fd';
       ctx.font = 'bold 12px monospace';
       ctx.fillText(ni % 2 === 0 ? '♪' : '♫', nx, ny);
-      ctx.restore();
+      } finally {
+        ctx.restore();
+      }
     }
   }
 
@@ -6447,6 +6480,7 @@ function drawTavernPatron(
   if (!suppressNameplate) {
     const label = patron.shortName;
     ctx.save();
+    try {
     ctx.globalAlpha = hovered ? 0.96 : 0.78;
     ctx.font = hovered
       ? 'bold 6.2px "Microsoft YaHei", "PingFang SC", sans-serif'
@@ -6467,7 +6501,9 @@ function drawTavernPatron(
     ctx.fillStyle = '#fef9c3';
     ctx.textBaseline = 'middle';
     ctx.fillText(label, px0 + 3, py0 + ph / 2 + 0.4);
-    ctx.restore();
+    } finally {
+      ctx.restore();
+    }
   }
 }
 
@@ -6839,6 +6875,7 @@ function drawSchoolChalkFox(
   drawn: boolean
 ): void {
   ctx.save();
+  try {
   ctx.strokeStyle = drawn ? '#fef08a' : 'rgba(255,255,255,0.45)';
   ctx.lineWidth = drawn ? 1.4 : 1;
   ctx.beginPath();
@@ -6856,7 +6893,9 @@ function drawSchoolChalkFox(
     rect(ctx, fx + 3, fy - 3, 2, 2, '#fef08a');
     px(ctx, fx, fy + 2, '#fda4af');
   }
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 const tavernGachaGlowCache = new WeakMap<CanvasRenderingContext2D, CanvasGradient>();
@@ -6879,7 +6918,7 @@ export function renderBuildingInteriorScene(
 ): void {
   const {
     buildingId,
-    timeMs,
+    timeMs: rawTimeMs,
     skyMode,
     playerX,
     playerY,
@@ -6900,6 +6939,7 @@ export function renderBuildingInteriorScene(
     absentInteriorNpcs,
     suppressNpcNameplateId = null,
   } = params;
+  const timeMs = Number.isFinite(rawTimeMs) ? Math.max(0, rawTimeMs) : 0;
 
   ctx.save();
   try {

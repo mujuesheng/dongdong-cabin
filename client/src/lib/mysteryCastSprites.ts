@@ -3320,6 +3320,8 @@ function buildCastSprite(id: MysteryCastSpriteId, frame: 0 | 1, blink: boolean):
       return buildSnowowlNav(frame, blink);
     case 'baiyu_obs':
       return buildOwlDirector(frame, blink);
+    default:
+      return null;
   }
 }
 
@@ -3328,6 +3330,7 @@ function getCachedMysteryCastSprite(
   frame: 0 | 1,
   blink: boolean
 ): HTMLCanvasElement | null {
+  if (typeof id !== 'string' || !id) return null;
   const key = `${id}_${frame}_${blink ? 'b' : 'o'}`;
   const cached = castSpriteCache.get(key);
   if (cached) {
@@ -3353,6 +3356,7 @@ function getCachedMysteryCastSprite(
 }
 
 function hashIdOffset(id: MysteryCastSpriteId): number {
+  if (typeof id !== 'string') return 0;
   let h = 0;
   for (let i = 0; i < id.length; i++) {
     h = (h * 31 + id.charCodeAt(i)) % 4096;
@@ -3372,6 +3376,7 @@ export function drawMysteryCastSprite(
   y: number,
   opts?: MysteryCastDrawOpts
 ): void {
+  if (!ctx || typeof id !== 'string' || !id) return;
   const facing = opts?.facing ?? 'right';
   const scale = opts?.scale ?? 1.52;
   if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(scale) || scale <= 0) return;

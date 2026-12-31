@@ -1,4 +1,5 @@
 import { drawNb3Sprite } from './nb3SpriteEngine';
+import { isPixelcoreReducedMotion } from './pixelcoreLighting2D';
 
 // ============================================================================
 // Koi-Fish-Density Bespoke Death Gag Artist (Gaokao + Zhenjia — 27 Pixel Gags)
@@ -23,10 +24,12 @@ export interface DeathGagContext {
 // ============================================================================
 
 function clamp(v: number, min: number, max: number): number {
+  if (!Number.isFinite(v)) return min;
   return Math.max(min, Math.min(max, v));
 }
 
 function clamp01(v: number): number {
+  if (!Number.isFinite(v)) return 0;
   return Math.max(0, Math.min(1, v));
 }
 
@@ -204,21 +207,24 @@ function drawPixelTextOutlined(
   outlineColor = OUTLINE
 ): void {
   ctx.save();
-  ctx.font = `bold ${size}px "Microsoft YaHei", "PingFang SC", monospace`;
-  ctx.textAlign = align;
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = outlineColor;
-  const rx = Math.round(x);
-  const ry = Math.round(y);
-  ctx.fillText(text, rx - 1, ry);
-  ctx.fillText(text, rx + 1, ry);
-  ctx.fillText(text, rx, ry - 1);
-  ctx.fillText(text, rx, ry + 1);
-  ctx.fillText(text, rx - 1, ry - 1);
-  ctx.fillText(text, rx + 1, ry + 1);
-  ctx.fillStyle = color;
-  ctx.fillText(text, rx, ry);
-  ctx.restore();
+  try {
+    ctx.font = `bold ${size}px "Microsoft YaHei", "PingFang SC", monospace`;
+    ctx.textAlign = align;
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = outlineColor;
+    const rx = Math.round(x);
+    const ry = Math.round(y);
+    ctx.fillText(text, rx - 1, ry);
+    ctx.fillText(text, rx + 1, ry);
+    ctx.fillText(text, rx, ry - 1);
+    ctx.fillText(text, rx, ry + 1);
+    ctx.fillText(text, rx - 1, ry - 1);
+    ctx.fillText(text, rx + 1, ry + 1);
+    ctx.fillStyle = color;
+    ctx.fillText(text, rx, ry);
+  } finally {
+    ctx.restore();
+  }
 }
 
 function drawComicStarburst(
@@ -234,23 +240,26 @@ function drawComicStarburst(
 ): void {
   if (outerR <= 1) return;
   ctx.save();
-  ctx.beginPath();
-  const total = spikes * 2;
-  for (let i = 0; i < total; i++) {
-    const r = i % 2 === 0 ? outerR : innerR;
-    const ang = rot + (i / total) * Math.PI * 2;
-    const px = Math.round(cx + Math.cos(ang) * r);
-    const py = Math.round(cy + Math.sin(ang) * r);
-    if (i === 0) ctx.moveTo(px, py);
-    else ctx.lineTo(px, py);
+  try {
+    ctx.beginPath();
+    const total = spikes * 2;
+    for (let i = 0; i < total; i++) {
+      const r = i % 2 === 0 ? outerR : innerR;
+      const ang = rot + (i / total) * Math.PI * 2;
+      const px = Math.round(cx + Math.cos(ang) * r);
+      const py = Math.round(cy + Math.sin(ang) * r);
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = outline;
+    ctx.stroke();
+  } finally {
+    ctx.restore();
   }
-  ctx.closePath();
-  ctx.fillStyle = fill;
-  ctx.fill();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = outline;
-  ctx.stroke();
-  ctx.restore();
 }
 
 function drawJaggedBolt(
@@ -321,15 +330,18 @@ function drawRubberStampSeal(
 ): void {
   if (scale <= 0.05) return;
   ctx.save();
-  ctx.translate(Math.round(cx), Math.round(cy));
-  ctx.rotate(angle);
-  ctx.scale(scale, scale);
-  const w = Math.max(92, text.length * (fontSize * 0.92) + 22);
-  const h = fontSize + 18;
-  outlinedRect(ctx, -w / 2, -h / 2, w, h, bgColor, OUTLINE);
-  fillPixelBorder(ctx, -w / 2 + 3, -h / 2 + 3, w - 6, h - 6, borderColor, 2);
-  drawPixelTextOutlined(ctx, text, 0, 1, textColor, fontSize, 'center', OUTLINE);
-  ctx.restore();
+  try {
+    ctx.translate(Math.round(cx), Math.round(cy));
+    ctx.rotate(angle);
+    ctx.scale(scale, scale);
+    const w = Math.max(92, text.length * (fontSize * 0.92) + 22);
+    const h = fontSize + 18;
+    outlinedRect(ctx, -w / 2, -h / 2, w, h, bgColor, OUTLINE);
+    fillPixelBorder(ctx, -w / 2 + 3, -h / 2 + 3, w - 6, h - 6, borderColor, 2);
+    drawPixelTextOutlined(ctx, text, 0, 1, textColor, fontSize, 'center', OUTLINE);
+  } finally {
+    ctx.restore();
+  }
 }
 
 function drawPixelSmokePuff(
@@ -408,8 +420,12 @@ function drawGaokaoEavesdropZap(
   time: number
 ): void {
   const { progress, targetX, targetY } = gag;
-  const flash = Math.sin(progress * Math.PI * 10) > 0;
-  ctx.fillStyle = flash ? 'rgba(139,92,246,0.28)' : 'rgba(18,8,34,0.52)';
+  if (isPixelcoreReducedMotion()) {
+    ctx.fillStyle = 'rgba(46,24,78,0.40)';
+  } else {
+    const flash = Math.sin(progress * Math.PI * 10) > 0;
+    ctx.fillStyle = flash ? 'rgba(139,92,246,0.28)' : 'rgba(18,8,34,0.52)';
+  }
   ctx.fillRect(0, 0, STAGE_W, STAGE_H);
 
   // Ajar bedroom door frame on the left edge (or opposite side of protagonist)
@@ -482,33 +498,36 @@ function drawGaokaoTellMom(
   const slipTilt = -0.06 + (1 - slipT) * 0.22;
 
   ctx.save();
-  ctx.translate(Math.round(slipX), Math.round(slipY));
-  ctx.rotate(slipTilt);
-  // Shadow plate
-  rect(ctx, -104, -64, 212, 134, 'rgba(18,11,30,0.32)');
-  // Pale-pink slip body
-  outlinedRect(ctx, -108, -68, 216, 136, '#ffe4e6', OUTLINE, '#fff1f2');
-  rect(ctx, -102, -62, 204, 22, '#fda4af');
-  // Red medical cross emblem
-  outlinedRect(ctx, -96, -58, 14, 14, '#ffffff', '#be123c');
-  rect(ctx, -91, -56, 4, 10, '#e11d48');
-  rect(ctx, -94, -53, 10, 4, '#e11d48');
-  drawPixelTextOutlined(ctx, '高三病休诊断证明', 6, -51, '#881337', 11, 'center', '#ffe4e6');
+  try {
+    ctx.translate(Math.round(slipX), Math.round(slipY));
+    ctx.rotate(slipTilt);
+    // Shadow plate
+    rect(ctx, -104, -64, 212, 134, 'rgba(18,11,30,0.32)');
+    // Pale-pink slip body
+    outlinedRect(ctx, -108, -68, 216, 136, '#ffe4e6', OUTLINE, '#fff1f2');
+    rect(ctx, -102, -62, 204, 22, '#fda4af');
+    // Red medical cross emblem
+    outlinedRect(ctx, -96, -58, 14, 14, '#ffffff', '#be123c');
+    rect(ctx, -91, -56, 4, 10, '#e11d48');
+    rect(ctx, -94, -53, 10, 4, '#e11d48');
+    drawPixelTextOutlined(ctx, '高三病休诊断证明', 6, -51, '#881337', 11, 'center', '#ffe4e6');
 
-  // Form lines & checked boxes
-  for (let i = 0; i < 4; i++) {
-    const ly = -24 + i * 18;
-    rect(ctx, -92, ly, 184, 2, '#f43f5e');
-    rect(ctx, -88, ly - 8, 56 + (i % 2) * 32, 4, '#fb7185');
-  }
-  drawPixelTextOutlined(ctx, '医嘱：远离考场 · 卧床静养', 0, 42, '#9f1239', 10, 'center', '#fff1f2');
+    // Form lines & checked boxes
+    for (let i = 0; i < 4; i++) {
+      const ly = -24 + i * 18;
+      rect(ctx, -92, ly, 184, 2, '#f43f5e');
+      rect(ctx, -88, ly - 8, 56 + (i % 2) * 32, 4, '#fb7185');
+    }
+    drawPixelTextOutlined(ctx, '医嘱：远离考场 · 卧床静养', 0, 42, '#9f1239', 10, 'center', '#fff1f2');
 
-  // Red stamped ink mark appears right after rubber stamp slams down!
-  if (progress > 0.42) {
-    const inkScale = easeOutBack((progress - 0.42) * 4.5);
-    drawRubberStampSeal(ctx, 8, 6, '休学静养 · 批准!', -0.14, inkScale, 'rgba(220,38,38,0.92)', '#fecaca', '#fef08a', 15);
+    // Red stamped ink mark appears right after rubber stamp slams down!
+    if (progress > 0.42) {
+      const inkScale = easeOutBack((progress - 0.42) * 4.5);
+      drawRubberStampSeal(ctx, 8, 6, '休学静养 · 批准!', -0.14, inkScale, 'rgba(220,38,38,0.92)', '#fecaca', '#fef08a', 15);
+    }
+  } finally {
+    ctx.restore();
   }
-  ctx.restore();
 
   // Giant animated wooden-handle red rubber stamp slamming down & lifting back up!
   const slamDown = clamp01((progress - 0.16) / 0.26);
@@ -518,17 +537,20 @@ function drawGaokaoTellMom(
 
   if (progress > 0.12) {
     ctx.save();
-    ctx.translate(330, Math.round(stampY));
-    ctx.scale(1 / squash, squash);
-    // Wooden handle knob
-    outlinedRect(ctx, -18, -82, 36, 26, '#92400e', OUTLINE, '#d97706');
-    outlinedRect(ctx, -11, -56, 22, 26, '#b45309', OUTLINE, '#f59e0b');
-    // Brass collar
-    outlinedRect(ctx, -20, -32, 40, 8, '#fbbf24', OUTLINE, '#fef08a');
-    // Heavy wooden mount & red rubber block
-    outlinedRect(ctx, -64, -24, 128, 16, '#78350f', OUTLINE, '#b45309');
-    outlinedRect(ctx, -60, -8, 120, 12, '#dc2626', OUTLINE, '#f87171');
-    ctx.restore();
+    try {
+      ctx.translate(330, Math.round(stampY));
+      ctx.scale(1 / squash, squash);
+      // Wooden handle knob
+      outlinedRect(ctx, -18, -82, 36, 26, '#92400e', OUTLINE, '#d97706');
+      outlinedRect(ctx, -11, -56, 22, 26, '#b45309', OUTLINE, '#f59e0b');
+      // Brass collar
+      outlinedRect(ctx, -20, -32, 40, 8, '#fbbf24', OUTLINE, '#fef08a');
+      // Heavy wooden mount & red rubber block
+      outlinedRect(ctx, -64, -24, 128, 16, '#78350f', OUTLINE, '#b45309');
+      outlinedRect(ctx, -60, -8, 120, 12, '#dc2626', OUTLINE, '#f87171');
+    } finally {
+      ctx.restore();
+    }
   }
 
   // Impact shock ring on stamp hit
@@ -556,11 +578,14 @@ function drawGaokaoTellMom(
     const py = (i < 5 ? 178 : targetY - 20) + Math.sin(ang) * radY;
     const [c1, c2] = pillCols[i % pillCols.length];
     ctx.save();
-    ctx.translate(Math.round(px), Math.round(py));
-    ctx.rotate(ang * 1.4);
-    outlinedRect(ctx, -9, -4, 9, 8, c1, OUTLINE, '#ffffff');
-    outlinedRect(ctx, 0, -4, 9, 8, c2, OUTLINE);
-    ctx.restore();
+    try {
+      ctx.translate(Math.round(px), Math.round(py));
+      ctx.rotate(ang * 1.4);
+      outlinedRect(ctx, -9, -4, 9, 8, c1, OUTLINE, '#ffffff');
+      outlinedRect(ctx, 0, -4, 9, 8, c2, OUTLINE);
+    } finally {
+      ctx.restore();
+    }
   }
 }
 
@@ -599,16 +624,19 @@ function drawGaokaoTooHonest(
     const by = -48 + (groundY + b.dy + 48) * Math.min(1.04, drop);
 
     ctx.save();
-    ctx.translate(Math.round(bx), Math.round(by));
-    ctx.rotate(b.rot);
-    // Thick pages block
-    outlinedRect(ctx, -38, -14, 76, 28, '#f8fafc', OUTLINE);
-    rect(ctx, -36, 9, 72, 2, '#cbd5e1');
-    // Colorful textbook cover
-    outlinedRect(ctx, -40, -18, 76, 24, b.fill, OUTLINE, b.accent);
-    rect(ctx, -40, -18, 10, 24, b.spine);
-    drawPixelTextOutlined(ctx, b.title, 4, -6, b.accent, 10, 'center', OUTLINE);
-    ctx.restore();
+    try {
+      ctx.translate(Math.round(bx), Math.round(by));
+      ctx.rotate(b.rot);
+      // Thick pages block
+      outlinedRect(ctx, -38, -14, 76, 28, '#f8fafc', OUTLINE);
+      rect(ctx, -36, 9, 72, 2, '#cbd5e1');
+      // Colorful textbook cover
+      outlinedRect(ctx, -40, -18, 76, 24, b.fill, OUTLINE, b.accent);
+      rect(ctx, -40, -18, 10, 24, b.spine);
+      drawPixelTextOutlined(ctx, b.title, 4, -6, b.accent, 10, 'center', OUTLINE);
+    } finally {
+      ctx.restore();
+    }
   }
 
   // Impact dust clouds at base of book mountain
@@ -627,10 +655,13 @@ function drawGaokaoTooHonest(
     const sx = cx + Math.cos(ang) * spread;
     const sy = groundY - 64 + Math.sin(ang) * spread * 0.65 - progress * 24;
     ctx.save();
-    ctx.translate(Math.round(sx), Math.round(sy));
-    ctx.rotate(Math.sin(time * 5 + i) * 0.45);
-    drawPixelTextOutlined(ctx, symbols[i % symbols.length], 0, 0, symColors[i % symColors.length], 15, 'center', OUTLINE);
-    ctx.restore();
+    try {
+      ctx.translate(Math.round(sx), Math.round(sy));
+      ctx.rotate(Math.sin(time * 5 + i) * 0.45);
+      drawPixelTextOutlined(ctx, symbols[i % symbols.length], 0, 0, symColors[i % symColors.length], 15, 'center', OUTLINE);
+    } finally {
+      ctx.restore();
+    }
   }
 
   if (progress > 0.35) {
@@ -692,51 +723,54 @@ function drawGaokaoGateExplode(
   const clkY = -40 + clkDrop * 138;
   const ringVib = Math.sin(time * 60) * 4;
   ctx.save();
-  ctx.translate(Math.round(clkX + ringVib), Math.round(clkY));
-  ctx.rotate(Math.sin(time * 48) * 0.08);
-  // Twin brass alarm bells
-  ctx.fillStyle = OUTLINE;
-  ctx.beginPath();
-  ctx.arc(-28, -28, 16, 0, Math.PI * 2);
-  ctx.arc(28, -28, 16, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#f59e0b';
-  ctx.beginPath();
-  ctx.arc(-28, -28, 13, 0, Math.PI * 2);
-  ctx.arc(28, -28, 13, 0, Math.PI * 2);
-  ctx.fill();
-  // Clock housing
-  ctx.fillStyle = OUTLINE;
-  ctx.beginPath();
-  ctx.arc(0, 0, 38, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#dc2626';
-  ctx.beginPath();
-  ctx.arc(0, 0, 34, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#fffbeb';
-  ctx.beginPath();
-  ctx.arc(0, 0, 27, 0, Math.PI * 2);
-  ctx.fill();
-  // Clock hands snapping to 09:00!
-  ctx.strokeStyle = OUTLINE;
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.lineTo(0, -19); // 12 o'clock minute hand
-  ctx.moveTo(0, 0);
-  ctx.lineTo(-15, 0); // 9 o'clock hour hand
-  ctx.stroke();
-  rect(ctx, -2, -2, 4, 4, '#dc2626');
-  // Ringing sound arcs
-  for (let side of [-1, 1]) {
-    ctx.strokeStyle = '#fef08a';
-    ctx.lineWidth = 2;
+  try {
+    ctx.translate(Math.round(clkX + ringVib), Math.round(clkY));
+    ctx.rotate(Math.sin(time * 48) * 0.08);
+    // Twin brass alarm bells
+    ctx.fillStyle = OUTLINE;
     ctx.beginPath();
-    ctx.arc(side * 34, -30, 14 + (Math.floor(time * 16) % 2) * 5, side < 0 ? 2.4 : -0.7, side < 0 ? 3.8 : 0.7);
+    ctx.arc(-28, -28, 16, 0, Math.PI * 2);
+    ctx.arc(28, -28, 16, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#f59e0b';
+    ctx.beginPath();
+    ctx.arc(-28, -28, 13, 0, Math.PI * 2);
+    ctx.arc(28, -28, 13, 0, Math.PI * 2);
+    ctx.fill();
+    // Clock housing
+    ctx.fillStyle = OUTLINE;
+    ctx.beginPath();
+    ctx.arc(0, 0, 38, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#dc2626';
+    ctx.beginPath();
+    ctx.arc(0, 0, 34, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fffbeb';
+    ctx.beginPath();
+    ctx.arc(0, 0, 27, 0, Math.PI * 2);
+    ctx.fill();
+    // Clock hands snapping to 09:00!
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, -19); // 12 o'clock minute hand
+    ctx.moveTo(0, 0);
+    ctx.lineTo(-15, 0); // 9 o'clock hour hand
     ctx.stroke();
+    rect(ctx, -2, -2, 4, 4, '#dc2626');
+    // Ringing sound arcs
+    for (let side of [-1, 1]) {
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(side * 34, -30, 14 + (Math.floor(time * 16) % 2) * 5, side < 0 ? 2.4 : -0.7, side < 0 ? 3.8 : 0.7);
+      ctx.stroke();
+    }
+  } finally {
+    ctx.restore();
   }
-  ctx.restore();
 
   // Digital red flashing banner `09:00 迟到!`
   if (progress > 0.25) {
@@ -785,92 +819,101 @@ function drawGaokaoMuscleMemory(
   const paperT = easeOutCubic(progress * 2.4);
   const px = 320;
   const py = 186 + (1 - paperT) * 120;
-  ctx.save();
-  ctx.translate(px, Math.round(py));
-  ctx.rotate(-0.04);
-  outlinedRect(ctx, -210, -108, 420, 216, '#fffbeb', OUTLINE, '#ffffff');
-  rect(ctx, -196, -94, 392, 22, '#dbeafe');
-  drawPixelTextOutlined(ctx, '全国普通高校招生统一考试 · 数学答卷', 0, -83, '#1e3a8a', 11, 'center', '#eff6ff');
-  // Ruled lines & bubble sheet boxes
-  for (let row = 0; row < 6; row++) {
-    const ry = -56 + row * 24;
-    rect(ctx, -186, ry, 372, 1, '#cbd5e1');
-    for (let col = 0; col < 5; col++) {
-      outlinedRect(ctx, -184 + col * 24, ry - 12, 12, 8, (row + col) % 2 === 0 ? '#1e293b' : '#f8fafc', '#64748b');
-    }
-  }
-
-  // Fiery golden `710 分!!` revealed progressively behind the rocket-pencil
   const penProgress = clamp01((progress - 0.08) / 0.56);
-  const revealW = Math.round(penProgress * 260);
-  if (revealW > 8) {
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(-125, -52, revealW, 96);
-    ctx.clip();
-    drawLayeredHalo(ctx, 4, 2, 118, 36, 251, 146, 60, 0.42, 3);
-    drawPixelTextOutlined(ctx, '710 分!!', 0, 2, '#fef08a', 34, 'center', '#b91c1c');
+  ctx.save();
+  try {
+    ctx.translate(px, Math.round(py));
+    ctx.rotate(-0.04);
+    outlinedRect(ctx, -210, -108, 420, 216, '#fffbeb', OUTLINE, '#ffffff');
+    rect(ctx, -196, -94, 392, 22, '#dbeafe');
+    drawPixelTextOutlined(ctx, '全国普通高校招生统一考试 · 数学答卷', 0, -83, '#1e3a8a', 11, 'center', '#eff6ff');
+    // Ruled lines & bubble sheet boxes
+    for (let row = 0; row < 6; row++) {
+      const ry = -56 + row * 24;
+      rect(ctx, -186, ry, 372, 1, '#cbd5e1');
+      for (let col = 0; col < 5; col++) {
+        outlinedRect(ctx, -184 + col * 24, ry - 12, 12, 8, (row + col) % 2 === 0 ? '#1e293b' : '#f8fafc', '#64748b');
+      }
+    }
+
+    // Fiery golden `710 分!!` revealed progressively behind the rocket-pencil
+    const revealW = Math.round(penProgress * 260);
+    if (revealW > 8) {
+      ctx.save();
+      try {
+        ctx.beginPath();
+        ctx.rect(-125, -52, revealW, 96);
+        ctx.clip();
+        drawLayeredHalo(ctx, 4, 2, 118, 36, 251, 146, 60, 0.42, 3);
+        drawPixelTextOutlined(ctx, '710 分!!', 0, 2, '#fef08a', 34, 'center', '#b91c1c');
+      } finally {
+        ctx.restore();
+      }
+    }
+  } finally {
     ctx.restore();
   }
-  ctx.restore();
 
   // Blazing golden rocket-pencil zooming across the exam paper!
   const pencilX = 110 + penProgress * 440;
   const pencilY = 182 + Math.sin(time * 42) * 5;
   if (progress > 0.05 && progress < 0.88) {
     ctx.save();
-    ctx.translate(Math.round(pencilX), Math.round(pencilY));
-    ctx.rotate(-0.42);
-    // Blazing rocket flames shooting from eraser tail
-    const fl = 28 + Math.sin(time * 55) * 12;
-    drawLayeredHalo(ctx, -46, 0, 28, 16, 249, 115, 22, 0.6, 3);
-    ctx.fillStyle = '#ef4444';
-    ctx.beginPath();
-    ctx.moveTo(-36, -11);
-    ctx.lineTo(-36 - fl, 0);
-    ctx.lineTo(-36, 11);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = '#fef08a';
-    ctx.beginPath();
-    ctx.moveTo(-36, -6);
-    ctx.lineTo(-36 - fl * 0.65, 0);
-    ctx.lineTo(-36, 6);
-    ctx.closePath();
-    ctx.fill();
+    try {
+      ctx.translate(Math.round(pencilX), Math.round(pencilY));
+      ctx.rotate(-0.42);
+      // Blazing rocket flames shooting from eraser tail
+      const fl = 28 + Math.sin(time * 55) * 12;
+      drawLayeredHalo(ctx, -46, 0, 28, 16, 249, 115, 22, 0.6, 3);
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.moveTo(-36, -11);
+      ctx.lineTo(-36 - fl, 0);
+      ctx.lineTo(-36, 11);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.moveTo(-36, -6);
+      ctx.lineTo(-36 - fl * 0.65, 0);
+      ctx.lineTo(-36, 6);
+      ctx.closePath();
+      ctx.fill();
 
-    // Rocket fins
-    outlinedRect(ctx, -34, -18, 12, 8, '#dc2626', OUTLINE);
-    outlinedRect(ctx, -34, 10, 12, 8, '#dc2626', OUTLINE);
-    // Pink eraser + silver ferrule
-    outlinedRect(ctx, -38, -10, 10, 20, '#f472b6', OUTLINE, '#fbcfe8');
-    outlinedRect(ctx, -28, -10, 8, 20, '#cbd5e1', OUTLINE, '#ffffff');
-    // Golden hexagonal pencil barrel
-    outlinedRect(ctx, -20, -10, 56, 20, '#f59e0b', OUTLINE, '#fef08a');
-    rect(ctx, -20, -2, 56, 5, '#fbbf24');
-    // Sharpened wood tip + glowing graphite point
-    ctx.fillStyle = OUTLINE;
-    ctx.beginPath();
-    ctx.moveTo(36, -11);
-    ctx.lineTo(58, 0);
-    ctx.lineTo(36, 11);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = '#fde68a';
-    ctx.beginPath();
-    ctx.moveTo(37, -9);
-    ctx.lineTo(54, 0);
-    ctx.lineTo(37, 9);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = '#fef08a';
-    ctx.beginPath();
-    ctx.moveTo(48, -4);
-    ctx.lineTo(56, 0);
-    ctx.lineTo(48, 4);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
+      // Rocket fins
+      outlinedRect(ctx, -34, -18, 12, 8, '#dc2626', OUTLINE);
+      outlinedRect(ctx, -34, 10, 12, 8, '#dc2626', OUTLINE);
+      // Pink eraser + silver ferrule
+      outlinedRect(ctx, -38, -10, 10, 20, '#f472b6', OUTLINE, '#fbcfe8');
+      outlinedRect(ctx, -28, -10, 8, 20, '#cbd5e1', OUTLINE, '#ffffff');
+      // Golden hexagonal pencil barrel
+      outlinedRect(ctx, -20, -10, 56, 20, '#f59e0b', OUTLINE, '#fef08a');
+      rect(ctx, -20, -2, 56, 5, '#fbbf24');
+      // Sharpened wood tip + glowing graphite point
+      ctx.fillStyle = OUTLINE;
+      ctx.beginPath();
+      ctx.moveTo(36, -11);
+      ctx.lineTo(58, 0);
+      ctx.lineTo(36, 11);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#fde68a';
+      ctx.beginPath();
+      ctx.moveTo(37, -9);
+      ctx.lineTo(54, 0);
+      ctx.lineTo(37, 9);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.moveTo(48, -4);
+      ctx.lineTo(56, 0);
+      ctx.lineTo(48, 4);
+      ctx.closePath();
+      ctx.fill();
+    } finally {
+      ctx.restore();
+    }
 
     // Sparks spraying from pencil tip
     for (let i = 0; i < 6; i++) {
@@ -1072,9 +1115,9 @@ function drawGaokaoRainSearch(
   // Rain puddle splash rings at feet
   ctx.strokeStyle = '#7dd3fc';
   ctx.lineWidth = 2;
-  const splashR = 14 + ((time * 48) % 24);
+  const splashR = Math.max(1, 14 + ((((time * 48) % 24) + 24) % 24));
   ctx.beginPath();
-  ctx.ellipse(cx, targetY + 10, splashR, splashR * 0.28, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx, targetY + 10, splashR, Math.max(1, splashR * 0.28), 0, 0, Math.PI * 2);
   ctx.stroke();
 
   // Grumpy dark thundercloud hovering right over targetX
@@ -1092,33 +1135,36 @@ function drawGaokaoRainSearch(
   const umbX = cx - 48;
   const umbY = targetY - 24 + Math.sin(time * 8) * 3;
   ctx.save();
-  ctx.translate(Math.round(umbX), Math.round(umbY));
-  ctx.rotate(-0.48 + Math.sin(time * 12) * 0.08);
-  // Bent pole & J-handle
-  rect(ctx, -2, -2, 4, 34, '#94a3b8');
-  outlinedRect(ctx, -8, 28, 10, 6, '#78350f', OUTLINE);
-  // Inverted broken V-canopy
-  ctx.fillStyle = '#1d4ed8';
-  ctx.strokeStyle = OUTLINE;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(0, 6);
-  ctx.lineTo(-26, -16);
-  ctx.lineTo(-10, -8);
-  ctx.lineTo(0, -18);
-  ctx.lineTo(12, -8);
-  ctx.lineTo(28, -18);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-  // Snapped metal rib sticking out
-  ctx.strokeStyle = '#cbd5e1';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(10, -8);
-  ctx.lineTo(24, -26);
-  ctx.stroke();
-  ctx.restore();
+  try {
+    ctx.translate(Math.round(umbX), Math.round(umbY));
+    ctx.rotate(-0.48 + Math.sin(time * 12) * 0.08);
+    // Bent pole & J-handle
+    rect(ctx, -2, -2, 4, 34, '#94a3b8');
+    outlinedRect(ctx, -8, 28, 10, 6, '#78350f', OUTLINE);
+    // Inverted broken V-canopy
+    ctx.fillStyle = '#1d4ed8';
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, 6);
+    ctx.lineTo(-26, -16);
+    ctx.lineTo(-10, -8);
+    ctx.lineTo(0, -18);
+    ctx.lineTo(12, -8);
+    ctx.lineTo(28, -18);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Snapped metal rib sticking out
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(10, -8);
+    ctx.lineTo(24, -26);
+    ctx.stroke();
+  } finally {
+    ctx.restore();
+  }
 
   // Giant rising red mercury thermometer (`40.5°C`) on right of protagonist
   const thX = clamp(cx + 88, 200, STAGE_W - 76);
@@ -1174,22 +1220,25 @@ function drawGaokaoLeakPact(
   // Flying glowing pixel email envelope before/during vaporization
   if (!zapped || progress < 0.46) {
     ctx.save();
-    ctx.translate(Math.round(cx), Math.round(envY));
-    ctx.rotate(Math.sin(time * 12) * 0.08);
-    drawLayeredHalo(ctx, 0, 0, 48, 28, 56, 189, 248, 0.48, 3);
-    outlinedRect(ctx, -34, -20, 68, 40, '#f0f9ff', OUTLINE, '#ffffff');
-    // Envelope flap lines
-    ctx.strokeStyle = '#0284c7';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(-33, -19);
-    ctx.lineTo(0, 4);
-    ctx.lineTo(33, -19);
-    ctx.stroke();
-    // Red wax/secret seal
-    outlinedRect(ctx, -6, -2, 12, 12, '#e11d48', OUTLINE, '#fda4af');
-    drawPixelTextOutlined(ctx, '匿名爆料.eml', 0, -30, '#bae6fd', 11, 'center', OUTLINE);
-    ctx.restore();
+    try {
+      ctx.translate(Math.round(cx), Math.round(envY));
+      ctx.rotate(Math.sin(time * 12) * 0.08);
+      drawLayeredHalo(ctx, 0, 0, 48, 28, 56, 189, 248, 0.48, 3);
+      outlinedRect(ctx, -34, -20, 68, 40, '#f0f9ff', OUTLINE, '#ffffff');
+      // Envelope flap lines
+      ctx.strokeStyle = '#0284c7';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-33, -19);
+      ctx.lineTo(0, 4);
+      ctx.lineTo(33, -19);
+      ctx.stroke();
+      // Red wax/secret seal
+      outlinedRect(ctx, -6, -2, 12, 12, '#e11d48', OUTLINE, '#fda4af');
+      drawPixelTextOutlined(ctx, '匿名爆料.eml', 0, -30, '#bae6fd', 11, 'center', OUTLINE);
+    } finally {
+      ctx.restore();
+    }
   }
 
   // Blinding crimson-violet sky laser zapping envelope out of the sky!
@@ -1275,44 +1324,53 @@ function drawGaokaoSmashVanity(
     const sx = cx + Math.cos(ang) * dist;
     const sy = cy + Math.sin(ang) * dist * 0.72 + progress * progress * 38;
     ctx.save();
-    ctx.translate(Math.round(sx), Math.round(sy));
-    ctx.rotate(time * 9 + i);
-    ctx.fillStyle = shardCols[i % shardCols.length];
-    ctx.strokeStyle = OUTLINE;
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(0, -7);
-    ctx.lineTo(6, 2);
-    ctx.lineTo(-4, 6);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
+    try {
+      ctx.translate(Math.round(sx), Math.round(sy));
+      ctx.rotate(time * 9 + i);
+      ctx.fillStyle = shardCols[i % shardCols.length];
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(0, -7);
+      ctx.lineTo(6, 2);
+      ctx.lineTo(-4, 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } finally {
+      ctx.restore();
+    }
   }
 
   // Spinning flying pixel lipstick tube
   const lipX = cx + easeOutCubic(progress) * 116;
   const lipY = cy - 42 - Math.sin(progress * Math.PI) * 54;
   ctx.save();
-  ctx.translate(Math.round(lipX), Math.round(lipY));
-  ctx.rotate(time * 14);
-  outlinedRect(ctx, -6, 0, 12, 18, '#1e293b', OUTLINE, '#475569');
-  outlinedRect(ctx, -5, -10, 10, 10, '#fbbf24', OUTLINE, '#fef08a');
-  outlinedRect(ctx, -4, -18, 8, 8, '#e11d48', OUTLINE, '#fda4af');
-  ctx.restore();
+  try {
+    ctx.translate(Math.round(lipX), Math.round(lipY));
+    ctx.rotate(time * 14);
+    outlinedRect(ctx, -6, 0, 12, 18, '#1e293b', OUTLINE, '#475569');
+    outlinedRect(ctx, -5, -10, 10, 10, '#fbbf24', OUTLINE, '#fef08a');
+    outlinedRect(ctx, -4, -18, 8, 8, '#e11d48', OUTLINE, '#fda4af');
+  } finally {
+    ctx.restore();
+  }
 
   // Diagonal red caution tape snapping across stage
   ctx.save();
-  ctx.translate(STAGE_W / 2, 184);
-  ctx.rotate(-0.12);
-  const tapeW = easeOutCubic(clamp01((progress - 0.12) * 2.2)) * STAGE_W * 1.3;
-  if (tapeW > 8) {
-    outlinedRect(ctx, -tapeW / 2, -16, tapeW, 32, '#dc2626', '#fef08a');
-    if (progress > 0.28) {
-      drawPixelTextOutlined(ctx, '[!] 酒店安保封锁 · 毁坏贵重妆台 [!]', 0, 1, '#fef08a', 13, 'center', '#450a0a');
+  try {
+    ctx.translate(STAGE_W / 2, 184);
+    ctx.rotate(-0.12);
+    const tapeW = easeOutCubic(clamp01((progress - 0.12) * 2.2)) * STAGE_W * 1.3;
+    if (tapeW > 8) {
+      outlinedRect(ctx, -tapeW / 2, -16, tapeW, 32, '#dc2626', '#fef08a');
+      if (progress > 0.28) {
+        drawPixelTextOutlined(ctx, '[!] 酒店安保封锁 · 毁坏贵重妆台 [!]', 0, 1, '#fef08a', 13, 'center', '#450a0a');
+      }
     }
+  } finally {
+    ctx.restore();
   }
-  ctx.restore();
 }
 
 // 11. gaokao_hesitate_stage: Giant plug yanked out of wall socket with blue sparks + blackout scanline wipe (`投影已断电!`) + fake crocodile teardrops
@@ -1424,50 +1482,56 @@ function drawGaokaoTearLetter(
     const px = (hash1(i * 19) * STAGE_W + Math.sin(time * 4.5 + i) * 38 + STAGE_W) % STAGE_W;
     const py = ((hash1(i * 41) * STAGE_H + progress * (160 + (i % 5) * 42)) % (STAGE_H + 30)) - 15;
     ctx.save();
-    ctx.translate(Math.round(px), Math.round(py));
-    ctx.rotate(time * 5 + i);
-    outlinedRect(ctx, -6, -4, 12, 8, i % 4 === 0 ? '#f1f5f9' : '#ffffff', '#475569');
-    if (i % 3 === 0) rect(ctx, -4, -1, 8, 2, '#94a3b8');
-    ctx.restore();
+    try {
+      ctx.translate(Math.round(px), Math.round(py));
+      ctx.rotate(time * 5 + i);
+      outlinedRect(ctx, -6, -4, 12, 8, i % 4 === 0 ? '#f1f5f9' : '#ffffff', '#475569');
+      if (i % 3 === 0) rect(ctx, -4, -1, 8, 2, '#94a3b8');
+    } finally {
+      ctx.restore();
+    }
   }
 
   // Gleaming silver pixel handcuffs snapping into center foreground!
   const cuffS = easeOutBack(clamp01((progress - 0.14) * 2.6));
   if (cuffS > 0.05) {
     ctx.save();
-    ctx.translate(320, 182);
-    ctx.scale(cuffS, cuffS);
-    // Connecting chain links
-    for (let cx = -22; cx <= 22; cx += 11) {
-      outlinedRect(ctx, cx - 5, -5, 10, 10, '#94a3b8', OUTLINE, '#f8fafc');
-      rect(ctx, cx - 2, -2, 4, 4, '#334155');
+    try {
+      ctx.translate(320, 182);
+      ctx.scale(cuffS, cuffS);
+      // Connecting chain links
+      for (let cx = -22; cx <= 22; cx += 11) {
+        outlinedRect(ctx, cx - 5, -5, 10, 10, '#94a3b8', OUTLINE, '#f8fafc');
+        rect(ctx, cx - 2, -2, 4, 4, '#334155');
+      }
+      // Left & right steel cuff rings
+      for (const side of [-1, 1]) {
+        const rx = side * 56;
+        ctx.fillStyle = OUTLINE;
+        ctx.beginPath();
+        ctx.arc(rx, 8, 34, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#cbd5e1';
+        ctx.beginPath();
+        ctx.arc(rx, 8, 30, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = OUTLINE;
+        ctx.beginPath();
+        ctx.arc(rx, 8, 20, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(15,23,42,0.55)';
+        ctx.beginPath();
+        ctx.arc(rx, 8, 17, 0, Math.PI * 2);
+        ctx.fill();
+        // Keyhole lock housing
+        outlinedRect(ctx, rx - 10, -28, 20, 14, '#94a3b8', OUTLINE, '#ffffff');
+        rect(ctx, rx - 2, -23, 4, 5, OUTLINE);
+        // Specular gleam
+        drawPixelSpark(ctx, rx - 18, -10, 4, '#ffffff', '#e0f2fe');
+      }
+    } finally {
+      ctx.restore();
     }
-    // Left & right steel cuff rings
-    for (const side of [-1, 1]) {
-      const rx = side * 56;
-      ctx.fillStyle = OUTLINE;
-      ctx.beginPath();
-      ctx.arc(rx, 8, 34, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#cbd5e1';
-      ctx.beginPath();
-      ctx.arc(rx, 8, 30, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = OUTLINE;
-      ctx.beginPath();
-      ctx.arc(rx, 8, 20, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = 'rgba(15,23,42,0.55)';
-      ctx.beginPath();
-      ctx.arc(rx, 8, 17, 0, Math.PI * 2);
-      ctx.fill();
-      // Keyhole lock housing
-      outlinedRect(ctx, rx - 10, -28, 20, 14, '#94a3b8', OUTLINE, '#ffffff');
-      rect(ctx, rx - 2, -23, 4, 5, OUTLINE);
-      // Specular gleam
-      drawPixelSpark(ctx, rx - 18, -10, 4, '#ffffff', '#e0f2fe');
-    }
-    ctx.restore();
   }
 
   if (progress > 0.34) {
@@ -1497,23 +1561,26 @@ function drawGaokaoNoReconcile(
   const winY = 128 - planeT * 36;
   const winScale = 1 - planeT * 0.24;
   ctx.save();
-  ctx.translate(Math.round(winX), Math.round(winY));
-  ctx.scale(winScale, winScale);
-  outlinedRect(ctx, -38, -50, 76, 100, '#f1f5f9', OUTLINE, '#ffffff');
-  outlinedRect(ctx, -28, -40, 56, 80, '#0284c7', OUTLINE, '#7dd3fc');
-  // Clouds & airplane wingtip silhouette inside window
-  rect(ctx, -26, 12, 52, 26, '#bae6fd');
-  drawPixelSmokePuff(ctx, -10, 8, 12, '#e0f2fe', '#ffffff');
-  drawPixelSmokePuff(ctx, 14, 14, 10, '#e0f2fe', '#ffffff');
-  ctx.fillStyle = '#334155';
-  ctx.beginPath();
-  ctx.moveTo(-26, 26);
-  ctx.lineTo(18, 8);
-  ctx.lineTo(26, 12);
-  ctx.lineTo(-10, 34);
-  ctx.closePath();
-  ctx.fill();
-  ctx.restore();
+  try {
+    ctx.translate(Math.round(winX), Math.round(winY));
+    ctx.scale(winScale, winScale);
+    outlinedRect(ctx, -38, -50, 76, 100, '#f1f5f9', OUTLINE, '#ffffff');
+    outlinedRect(ctx, -28, -40, 56, 80, '#0284c7', OUTLINE, '#7dd3fc');
+    // Clouds & airplane wingtip silhouette inside window
+    rect(ctx, -26, 12, 52, 26, '#bae6fd');
+    drawPixelSmokePuff(ctx, -10, 8, 12, '#e0f2fe', '#ffffff');
+    drawPixelSmokePuff(ctx, 14, 14, 10, '#e0f2fe', '#ffffff');
+    ctx.fillStyle = '#334155';
+    ctx.beginPath();
+    ctx.moveTo(-26, 26);
+    ctx.lineTo(18, 8);
+    ctx.lineTo(26, 12);
+    ctx.lineTo(-10, 34);
+    ctx.closePath();
+    ctx.fill();
+  } finally {
+    ctx.restore();
+  }
 
   // Iced pixel heart at center-left
   const heartX = 248;
@@ -1607,47 +1674,54 @@ function drawZhenjiaPushBunny(
   const rot = (1 - clamp01(progress * 1.8)) * Math.PI * 4 - 0.06;
 
   ctx.save();
-  ctx.translate(320, 174);
-  ctx.rotate(rot);
-  ctx.scale(scale, scale);
+  try {
+    ctx.translate(320, 174);
+    ctx.rotate(rot);
+    ctx.scale(scale, scale);
 
-  // Newsprint page shadow & body
-  rect(ctx, -142, -102, 290, 210, 'rgba(12,6,20,0.45)');
-  outlinedRect(ctx, -146, -106, 292, 212, '#f5f0e1', OUTLINE, '#fffbeb');
-  // Red tabloid masthead
-  rect(ctx, -140, -100, 280, 28, '#dc2626');
-  drawPixelTextOutlined(ctx, '★ 豪门八卦特刊 · BREAKING ★', 0, -86, '#fef08a', 12, 'center', '#450a0a');
-  // Giant headline
-  drawPixelTextOutlined(ctx, '《头条：真千金推人!》', 0, -54, '#b91c1c', 18, 'center', '#fef2f2');
-  // Halftone pixel photo box of dramatic NB3 bunny (沈蔓) tumble
-  outlinedRect(ctx, -132, -34, 142, 118, '#cbd5e1', OUTLINE, '#e2e8f0');
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(-131, -33, 140, 116);
-  ctx.clip();
-  ctx.translate(-68, 34);
-  ctx.rotate(-0.48);
-  const drewNb3Bunny = drawNb3Sprite(ctx, 'story_angora_bunny', 0, 30, {
-    facing: 'left',
-    moving: false,
-    timeMs: time * 1000,
-    scale: 1.55,
-    drawShadow: false,
-    entityKey: 'tabloid_shenman_fall',
-  });
-  ctx.restore();
-  if (!drewNb3Bunny) {
-    outlinedRect(ctx, -78, 12, 26, 28, '#ffffff', OUTLINE);
-    outlinedRect(ctx, -84, -12, 8, 22, '#ffffff', OUTLINE);
-    outlinedRect(ctx, -64, -12, 8, 22, '#ffffff', OUTLINE);
-    rect(ctx, -72, 20, 4, 4, '#f43f5e');
+    // Newsprint page shadow & body
+    rect(ctx, -142, -102, 290, 210, 'rgba(12,6,20,0.45)');
+    outlinedRect(ctx, -146, -106, 292, 212, '#f5f0e1', OUTLINE, '#fffbeb');
+    // Red tabloid masthead
+    rect(ctx, -140, -100, 280, 28, '#dc2626');
+    drawPixelTextOutlined(ctx, '★ 豪门八卦特刊 · BREAKING ★', 0, -86, '#fef08a', 12, 'center', '#450a0a');
+    // Giant headline
+    drawPixelTextOutlined(ctx, '《头条：真千金推人!》', 0, -54, '#b91c1c', 18, 'center', '#fef2f2');
+    // Halftone pixel photo box of dramatic NB3 bunny (沈蔓) tumble
+    outlinedRect(ctx, -132, -34, 142, 118, '#cbd5e1', OUTLINE, '#e2e8f0');
+    let drewNb3Bunny = false;
+    ctx.save();
+    try {
+      ctx.beginPath();
+      ctx.rect(-131, -33, 140, 116);
+      ctx.clip();
+      ctx.translate(-68, 34);
+      ctx.rotate(-0.48);
+      drewNb3Bunny = drawNb3Sprite(ctx, 'story_angora_bunny', 0, 30, {
+        facing: 'left',
+        moving: false,
+        timeMs: time * 1000,
+        scale: 1.55,
+        drawShadow: false,
+        entityKey: 'tabloid_shenman_fall',
+      });
+    } finally {
+      ctx.restore();
+    }
+    if (!drewNb3Bunny) {
+      outlinedRect(ctx, -78, 12, 26, 28, '#ffffff', OUTLINE);
+      outlinedRect(ctx, -84, -12, 8, 22, '#ffffff', OUTLINE);
+      outlinedRect(ctx, -64, -12, 8, 22, '#ffffff', OUTLINE);
+      rect(ctx, -72, 20, 4, 4, '#f43f5e');
+    }
+    drawPixelTextOutlined(ctx, '摔!!', -22, -8, '#dc2626', 14, 'center', '#ffffff');
+    // Fake newspaper column lines on right
+    for (let row = 0; row < 8; row++) {
+      rect(ctx, 20, -28 + row * 14, 110 - (row % 3) * 14, 5, row === 0 ? '#1e293b' : '#64748b');
+    }
+  } finally {
+    ctx.restore();
   }
-  drawPixelTextOutlined(ctx, '摔!!', -22, -8, '#dc2626', 14, 'center', '#ffffff');
-  // Fake newspaper column lines on right
-  for (let row = 0; row < 8; row++) {
-    rect(ctx, 20, -28 + row * 14, 110 - (row % 3) * 14, 5, row === 0 ? '#1e293b' : '#64748b');
-  }
-  ctx.restore();
 }
 
 // 15. zhenjia_flood_tears: Rising sparkling cyan cartoon tear-flood wave filling lower half + bobbing rubber duck & tissue boxes (`泪海淹没!`)
@@ -1676,24 +1750,27 @@ function drawZhenjiaFloodTears(
   const drawTissueBox = (bx: number, phase: number) => {
     const by = waterY + Math.sin(bx * 0.03 + time * 5.2 + phase) * 8 - 8;
     ctx.save();
-    ctx.translate(Math.round(bx), Math.round(by));
-    ctx.rotate(Math.sin(time * 4 + phase) * 0.16);
-    // Fluttering white tissue sticking out top
-    ctx.fillStyle = '#ffffff';
-    ctx.strokeStyle = OUTLINE;
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(-8, -10);
-    ctx.lineTo(-14, -26);
-    ctx.lineTo(2, -22);
-    ctx.lineTo(12, -28);
-    ctx.lineTo(8, -10);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    outlinedRect(ctx, -20, -10, 40, 22, '#f472b6', OUTLINE, '#fbcfe8');
-    rect(ctx, -10, -10, 20, 4, '#be185d');
-    ctx.restore();
+    try {
+      ctx.translate(Math.round(bx), Math.round(by));
+      ctx.rotate(Math.sin(time * 4 + phase) * 0.16);
+      // Fluttering white tissue sticking out top
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-8, -10);
+      ctx.lineTo(-14, -26);
+      ctx.lineTo(2, -22);
+      ctx.lineTo(12, -28);
+      ctx.lineTo(8, -10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      outlinedRect(ctx, -20, -10, 40, 22, '#f472b6', OUTLINE, '#fbcfe8');
+      rect(ctx, -10, -10, 20, 4, '#be185d');
+    } finally {
+      ctx.restore();
+    }
   };
   drawTissueBox(152, 0.4);
   drawTissueBox(492, 2.2);
@@ -1702,14 +1779,17 @@ function drawZhenjiaFloodTears(
   const duckX = 320 + Math.sin(time * 2.2) * 32;
   const duckY = waterY + Math.sin(time * 5.5) * 7 - 12;
   ctx.save();
-  ctx.translate(Math.round(duckX), Math.round(duckY));
-  ctx.rotate(Math.sin(time * 4.6) * 0.14);
-  outlinedRect(ctx, -18, -2, 36, 18, '#facc15', OUTLINE, '#fef08a'); // body
-  outlinedRect(ctx, -14, -18, 18, 18, '#facc15', OUTLINE, '#fef08a'); // head
-  outlinedRect(ctx, -24, -10, 10, 6, '#f97316', OUTLINE, '#fdba74'); // orange beak
-  rect(ctx, -10, -13, 3, 3, OUTLINE); // eye
-  outlinedRect(ctx, -2, 2, 14, 8, '#eab308', OUTLINE); // wing
-  ctx.restore();
+  try {
+    ctx.translate(Math.round(duckX), Math.round(duckY));
+    ctx.rotate(Math.sin(time * 4.6) * 0.14);
+    outlinedRect(ctx, -18, -2, 36, 18, '#facc15', OUTLINE, '#fef08a'); // body
+    outlinedRect(ctx, -14, -18, 18, 18, '#facc15', OUTLINE, '#fef08a'); // head
+    outlinedRect(ctx, -24, -10, 10, 6, '#f97316', OUTLINE, '#fdba74'); // orange beak
+    rect(ctx, -10, -13, 3, 3, OUTLINE); // eye
+    outlinedRect(ctx, -2, 2, 14, 8, '#eab308', OUTLINE); // wing
+  } finally {
+    ctx.restore();
+  }
 
   // Front sparkling bright cyan wave layer with white pixel foam crests
   ctx.fillStyle = 'rgba(56,189,248,0.82)';
@@ -1760,27 +1840,30 @@ function drawZhenjiaPoisonCoffee(
   // Oversized porcelain coffee cup & saucer sliding up
   const cupScale = easeOutBack(clamp01(progress * 2.2));
   ctx.save();
-  ctx.translate(Math.round(cx), Math.round(cupY));
-  ctx.scale(cupScale, cupScale);
-  // Gold-rimmed porcelain saucer
-  outlinedRect(ctx, -56, 12, 112, 10, '#f8fafc', OUTLINE, '#ffffff');
-  rect(ctx, -48, 15, 96, 3, '#fbbf24');
-  // Ornate curved handle
-  ctx.strokeStyle = OUTLINE;
-  ctx.lineWidth = 10;
-  ctx.beginPath();
-  ctx.arc(38, -14, 16, -Math.PI * 0.45, Math.PI * 0.45);
-  ctx.stroke();
-  ctx.strokeStyle = '#fbbf24';
-  ctx.lineWidth = 5;
-  ctx.stroke();
-  // Cup body
-  outlinedRect(ctx, -40, -40, 80, 52, '#f8fafc', OUTLINE, '#ffffff');
-  rect(ctx, -38, -32, 76, 4, '#fbbf24');
-  rect(ctx, -38, 2, 76, 3, '#fbbf24');
-  // Toxic neon-green bubbling coffee surface
-  outlinedRect(ctx, -36, -44, 72, 10, '#84cc16', OUTLINE, '#d9f99d');
-  ctx.restore();
+  try {
+    ctx.translate(Math.round(cx), Math.round(cupY));
+    ctx.scale(cupScale, cupScale);
+    // Gold-rimmed porcelain saucer
+    outlinedRect(ctx, -56, 12, 112, 10, '#f8fafc', OUTLINE, '#ffffff');
+    rect(ctx, -48, 15, 96, 3, '#fbbf24');
+    // Ornate curved handle
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.arc(38, -14, 16, -Math.PI * 0.45, Math.PI * 0.45);
+    ctx.stroke();
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 5;
+    ctx.stroke();
+    // Cup body
+    outlinedRect(ctx, -40, -40, 80, 52, '#f8fafc', OUTLINE, '#ffffff');
+    rect(ctx, -38, -32, 76, 4, '#fbbf24');
+    rect(ctx, -38, 2, 76, 3, '#fbbf24');
+    // Toxic neon-green bubbling coffee surface
+    outlinedRect(ctx, -36, -44, 72, 10, '#84cc16', OUTLINE, '#d9f99d');
+  } finally {
+    ctx.restore();
+  }
 
   // Rising toxic neon-green skull bubbles!
   for (let i = 0; i < 6; i++) {
@@ -1808,10 +1891,13 @@ function drawZhenjiaPoisonCoffee(
     const px = ((hash1(i * 23) * STAGE_W + time * 42 + Math.sin(time * 3 + i) * 28) % (STAGE_W + 24)) - 12;
     const py = ((hash1(i * 47) * STAGE_H + time * 32) % (STAGE_H + 24)) - 12;
     ctx.save();
-    ctx.translate(Math.round(px), Math.round(py));
-    ctx.rotate(time * 2.6 + i);
-    outlinedRect(ctx, -6, -3, 12, 7, i % 2 === 0 ? '#9333ea' : '#c084fc', '#3b0764', '#f3e8ff');
-    ctx.restore();
+    try {
+      ctx.translate(Math.round(px), Math.round(py));
+      ctx.rotate(time * 2.6 + i);
+      outlinedRect(ctx, -6, -3, 12, 7, i % 2 === 0 ? '#9333ea' : '#c084fc', '#3b0764', '#f3e8ff');
+    } finally {
+      ctx.restore();
+    }
   }
 
   if (progress > 0.28) {
@@ -1843,19 +1929,22 @@ function drawZhenjiaShowPhoto(
   // Ornate golden framed portrait
   if (frameX < STAGE_W + 90) {
     ctx.save();
-    ctx.translate(Math.round(frameX), Math.round(frameY));
-    ctx.rotate(snatchT * 0.25);
-    outlinedRect(ctx, -54, -64, 108, 128, '#d97706', OUTLINE, '#fef08a');
-    outlinedRect(ctx, -44, -54, 88, 108, '#fef3c7', OUTLINE);
-    // Sepia family portrait silhouette inside
-    rect(ctx, -36, -46, 72, 92, '#fde68a');
-    outlinedRect(ctx, -16, -26, 32, 34, '#92400e', OUTLINE);
-    outlinedRect(ctx, -26, 10, 52, 34, '#78350f', OUTLINE);
-    // Gold corner studs
-    for (const [gx, gy] of [[-52, -62], [44, -62], [-52, 54], [44, 54]]) {
-      outlinedRect(ctx, gx, gy, 8, 8, '#fde047', OUTLINE);
+    try {
+      ctx.translate(Math.round(frameX), Math.round(frameY));
+      ctx.rotate(snatchT * 0.25);
+      outlinedRect(ctx, -54, -64, 108, 128, '#d97706', OUTLINE, '#fef08a');
+      outlinedRect(ctx, -44, -54, 88, 108, '#fef3c7', OUTLINE);
+      // Sepia family portrait silhouette inside
+      rect(ctx, -36, -46, 72, 92, '#fde68a');
+      outlinedRect(ctx, -16, -26, 32, 34, '#92400e', OUTLINE);
+      outlinedRect(ctx, -26, 10, 52, 34, '#78350f', OUTLINE);
+      // Gold corner studs
+      for (const [gx, gy] of [[-52, -62], [44, -62], [-52, 54], [44, 54]]) {
+        outlinedRect(ctx, gx, gy, 8, 8, '#fde047', OUTLINE);
+      }
+    } finally {
+      ctx.restore();
     }
-    ctx.restore();
   }
 
   // Sleek gloved thief silhouette darting across to steal the frame
@@ -1898,11 +1987,12 @@ function drawZhenjiaPptBlind(
   time: number
 ): void {
   const { progress } = gag;
+  const reducedMotion = isPixelcoreReducedMotion();
   const rainbow = ['#ff007f', '#ff8c00', '#ffee00', '#00ff66', '#00e5ff', '#9900ff'];
-  const shift = Math.floor(time * 18);
+  const shift = reducedMotion ? 0 : Math.floor(time * 18);
 
   // Blinding flashing rainbow background strobe!
-  const strobe = Math.sin(time * 28) > 0 ? 0.36 : 0.18;
+  const strobe = reducedMotion ? 0.24 : Math.sin(time * 28) > 0 ? 0.36 : 0.18;
   ctx.fillStyle = `rgba(255,255,255,${strobe.toFixed(3)})`;
   ctx.fillRect(0, 0, STAGE_W, STAGE_H);
 
@@ -1919,7 +2009,7 @@ function drawZhenjiaPptBlind(
     rect(ctx, slideX + 8, slideY + 10 + i * 34, slideW - 16, 26, rainbow[(i + shift) % rainbow.length]);
   }
   // Wavy flashing WordArt title
-  const wobbleY = Math.sin(time * 22) * 5;
+  const wobbleY = reducedMotion ? 0 : Math.sin(time * 22) * 5;
   drawLayeredHalo(ctx, 320, 146, 176, 46, 255, 255, 255, 0.55, 3);
   drawPixelTextOutlined(ctx, '✦ 超级炫彩总结 ✦', 320, 138 + wobbleY, '#fef08a', 26, 'center', '#be185d');
   drawPixelTextOutlined(ctx, '2003 酷炫艺术字模板.ppt', 320, 176 - wobbleY * 0.5, '#ffffff', 13, 'center', '#1e1b4b');
@@ -2125,24 +2215,27 @@ function drawZhenjiaBribeWitness(
       rect(ctx, wx - 68 - i * 10, wy - 44 + i * 10, 46, 2, 'rgba(255,255,255,0.68)');
     }
     ctx.save();
-    ctx.translate(Math.round(wx), Math.round(wy));
-    ctx.rotate(0.18); // leaning forward in sprint
-    // Running silhouette legs
-    ctx.strokeStyle = OUTLINE;
-    ctx.lineWidth = 6;
-    ctx.beginPath();
-    ctx.moveTo(0, -14);
-    ctx.lineTo(legStride, 8);
-    ctx.moveTo(0, -14);
-    ctx.lineTo(-legStride, 8);
-    ctx.stroke();
-    // Trenchcoat body & fedora hat
-    outlinedRect(ctx, -14, -44, 28, 34, '#1e293b', OUTLINE, '#475569');
-    outlinedRect(ctx, -10, -60, 20, 16, '#0f172a', OUTLINE);
-    outlinedRect(ctx, -18, -58, 36, 5, '#334155', OUTLINE);
-    // Cash briefcase in hand
-    outlinedRect(ctx, 12, -26, 18, 14, '#854d0e', OUTLINE, '#fbbf24');
-    ctx.restore();
+    try {
+      ctx.translate(Math.round(wx), Math.round(wy));
+      ctx.rotate(0.18); // leaning forward in sprint
+      // Running silhouette legs
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(0, -14);
+      ctx.lineTo(legStride, 8);
+      ctx.moveTo(0, -14);
+      ctx.lineTo(-legStride, 8);
+      ctx.stroke();
+      // Trenchcoat body & fedora hat
+      outlinedRect(ctx, -14, -44, 28, 34, '#1e293b', OUTLINE, '#475569');
+      outlinedRect(ctx, -10, -60, 20, 16, '#0f172a', OUTLINE);
+      outlinedRect(ctx, -18, -58, 36, 5, '#334155', OUTLINE);
+      // Cash briefcase in hand
+      outlinedRect(ctx, 12, -26, 18, 14, '#854d0e', OUTLINE, '#fbbf24');
+    } finally {
+      ctx.restore();
+    }
   }
 
   // Billowing cartoon swirling dust clouds & trailing cash bills left behind
@@ -2163,13 +2256,16 @@ function drawZhenjiaBribeWitness(
   const signDrop = easeOutBack(clamp01((progress - 0.24) * 2.8));
   if (signDrop > 0.05) {
     ctx.save();
-    ctx.translate(290, Math.round(-40 + signDrop * 124));
-    ctx.rotate(Math.sin(time * 7) * 0.08);
-    rect(ctx, -56, -54, 3, 42, '#94a3b8');
-    rect(ctx, 53, -54, 3, 42, '#94a3b8');
-    outlinedRect(ctx, -78, -18, 156, 40, '#b91c1c', '#fef08a', '#ef4444');
-    drawPixelTextOutlined(ctx, '人去楼空!', 0, 3, '#fef08a', 19, 'center', '#450a0a');
-    ctx.restore();
+    try {
+      ctx.translate(290, Math.round(-40 + signDrop * 124));
+      ctx.rotate(Math.sin(time * 7) * 0.08);
+      rect(ctx, -56, -54, 3, 42, '#94a3b8');
+      rect(ctx, 53, -54, 3, 42, '#94a3b8');
+      outlinedRect(ctx, -78, -18, 156, 40, '#b91c1c', '#fef08a', '#ef4444');
+      drawPixelTextOutlined(ctx, '人去楼空!', 0, 3, '#fef08a', 19, 'center', '#450a0a');
+    } finally {
+      ctx.restore();
+    }
   }
 }
 
@@ -2254,30 +2350,33 @@ function drawZhenjiaPeacockInfarct(
     const fx = 52 + ((i * 74 + Math.sin(time * 2.2 + i) * 26) % (STAGE_W - 104));
     const fy = ((i * 58 + time * 36) % (STAGE_H + 40)) - 20;
     ctx.save();
-    ctx.translate(Math.round(fx), Math.round(fy));
-    ctx.rotate(Math.sin(time * 3 + i) * 0.45 + 0.35);
-    // Quill stem
-    rect(ctx, -1, -24, 2, 48, '#fef08a');
-    // Emerald plume oval
-    ctx.fillStyle = OUTLINE;
-    ctx.beginPath();
-    ctx.ellipse(0, -10, 12, 17, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#059669';
-    ctx.beginPath();
-    ctx.ellipse(0, -10, 10, 15, 0, 0, Math.PI * 2);
-    ctx.fill();
-    // Iridescent gold & sapphire peacock eye-spot!
-    ctx.fillStyle = '#fbbf24';
-    ctx.beginPath();
-    ctx.ellipse(0, -12, 7, 10, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#0284c7';
-    ctx.beginPath();
-    ctx.ellipse(0, -13, 4, 6, 0, 0, Math.PI * 2);
-    ctx.fill();
-    rect(ctx, -2, -15, 4, 4, '#1e1b4b');
-    ctx.restore();
+    try {
+      ctx.translate(Math.round(fx), Math.round(fy));
+      ctx.rotate(Math.sin(time * 3 + i) * 0.45 + 0.35);
+      // Quill stem
+      rect(ctx, -1, -24, 2, 48, '#fef08a');
+      // Emerald plume oval
+      ctx.fillStyle = OUTLINE;
+      ctx.beginPath();
+      ctx.ellipse(0, -10, 12, 17, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#059669';
+      ctx.beginPath();
+      ctx.ellipse(0, -10, 10, 15, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Iridescent gold & sapphire peacock eye-spot!
+      ctx.fillStyle = '#fbbf24';
+      ctx.beginPath();
+      ctx.ellipse(0, -12, 7, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#0284c7';
+      ctx.beginPath();
+      ctx.ellipse(0, -13, 4, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      rect(ctx, -2, -15, 4, 4, '#1e1b4b');
+    } finally {
+      ctx.restore();
+    }
   }
 }
 
@@ -2322,22 +2421,25 @@ function drawZhenjiaSpoilerRemote(
 
   // Sleek black projector remote frozen inside the ice block!
   ctx.save();
-  ctx.translate(Math.round(cx), Math.round(cubeY));
-  ctx.rotate(-0.18);
-  outlinedRect(ctx, -16, -38, 32, 76, '#1e293b', OUTLINE, '#475569');
-  // Red power button & IR emitter
-  rect(ctx, -3, -40, 6, 3, '#38bdf8');
-  outlinedRect(ctx, -10, -30, 8, 8, '#ef4444', OUTLINE, '#fca5a5');
-  // Directional D-pad & crisp grid buttons
-  outlinedRect(ctx, -8, -14, 16, 16, '#334155', OUTLINE, '#94a3b8');
-  rect(ctx, -2, -10, 4, 8, '#e2e8f0');
-  rect(ctx, -6, -8, 12, 4, '#e2e8f0');
-  for (let row = 0; row < 3; row++) {
-    for (let col = 0; col < 3; col++) {
-      rect(ctx, -10 + col * 8, 8 + row * 8, 5, 5, '#64748b');
+  try {
+    ctx.translate(Math.round(cx), Math.round(cubeY));
+    ctx.rotate(-0.18);
+    outlinedRect(ctx, -16, -38, 32, 76, '#1e293b', OUTLINE, '#475569');
+    // Red power button & IR emitter
+    rect(ctx, -3, -40, 6, 3, '#38bdf8');
+    outlinedRect(ctx, -10, -30, 8, 8, '#ef4444', OUTLINE, '#fca5a5');
+    // Directional D-pad & crisp grid buttons
+    outlinedRect(ctx, -8, -14, 16, 16, '#334155', OUTLINE, '#94a3b8');
+    rect(ctx, -2, -10, 4, 8, '#e2e8f0');
+    rect(ctx, -6, -8, 12, 4, '#e2e8f0');
+    for (let row = 0; row < 3; row++) {
+      for (let col = 0; col < 3; col++) {
+        rect(ctx, -10 + col * 8, 8 + row * 8, 5, 5, '#64748b');
+      }
     }
+  } finally {
+    ctx.restore();
   }
-  ctx.restore();
 
   // Translucent crystalline front facets & frost cracks on the ice cube
   rect(ctx, cx - 46, cubeY - 50, 92, 96, 'rgba(186,230,253,0.34)');
@@ -2387,11 +2489,14 @@ function drawZhenjiaKneelDefeat(
       const lx = x1 + (curX - x1) * f;
       const ly = y1 + (curY - y1) * f;
       ctx.save();
-      ctx.translate(Math.round(lx), Math.round(ly));
-      ctx.rotate(Math.atan2(y2 - y1, x2 - x1));
-      outlinedRect(ctx, -9, -5, 18, 10, i % 2 === 0 ? '#7dd3fc' : '#38bdf8', '#0c4a6e', '#ffffff');
-      rect(ctx, -4, -2, 8, 4, '#0f172a');
-      ctx.restore();
+      try {
+        ctx.translate(Math.round(lx), Math.round(ly));
+        ctx.rotate(Math.atan2(y2 - y1, x2 - x1));
+        outlinedRect(ctx, -9, -5, 18, 10, i % 2 === 0 ? '#7dd3fc' : '#38bdf8', '#0c4a6e', '#ffffff');
+        rect(ctx, -4, -2, 8, 4, '#0f172a');
+      } finally {
+        ctx.restore();
+      }
     }
   };
   drawFrostChain(0, 12, 320, 210);
@@ -2403,40 +2508,43 @@ function drawZhenjiaKneelDefeat(
   const crownX = 320;
   const crownY = 144;
   if (progress < 0.38) {
-    const shake = Math.sin(time * 55) * 4;
+    const shake = isPixelcoreReducedMotion() ? 0 : Math.sin(time * 55) * 4;
     ctx.save();
-    ctx.translate(Math.round(crownX + shake), crownY);
-    // Crown base & 5 jeweled points
-    ctx.fillStyle = '#fbbf24';
-    ctx.strokeStyle = OUTLINE;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(-48, 22);
-    ctx.lineTo(-56, -24);
-    ctx.lineTo(-24, -4);
-    ctx.lineTo(0, -34);
-    ctx.lineTo(24, -4);
-    ctx.lineTo(56, -24);
-    ctx.lineTo(48, 22);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    // Ruby & sapphire crown gems
-    outlinedRect(ctx, -6, 2, 12, 12, '#e11d48', OUTLINE, '#fda4af');
-    outlinedRect(ctx, -32, 4, 10, 10, '#0284c7', OUTLINE, '#7dd3fc');
-    outlinedRect(ctx, 22, 4, 10, 10, '#0284c7', OUTLINE, '#7dd3fc');
-    // Spreading jagged dark fracture cracks
-    if (progress > 0.12) {
+    try {
+      ctx.translate(Math.round(crownX + shake), crownY);
+      // Crown base & 5 jeweled points
+      ctx.fillStyle = '#fbbf24';
       ctx.strokeStyle = OUTLINE;
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(0, -32);
-      ctx.lineTo(-8, -8);
-      ctx.lineTo(6, 6);
-      ctx.lineTo(-4, 22);
+      ctx.moveTo(-48, 22);
+      ctx.lineTo(-56, -24);
+      ctx.lineTo(-24, -4);
+      ctx.lineTo(0, -34);
+      ctx.lineTo(24, -4);
+      ctx.lineTo(56, -24);
+      ctx.lineTo(48, 22);
+      ctx.closePath();
+      ctx.fill();
       ctx.stroke();
+      // Ruby & sapphire crown gems
+      outlinedRect(ctx, -6, 2, 12, 12, '#e11d48', OUTLINE, '#fda4af');
+      outlinedRect(ctx, -32, 4, 10, 10, '#0284c7', OUTLINE, '#7dd3fc');
+      outlinedRect(ctx, 22, 4, 10, 10, '#0284c7', OUTLINE, '#7dd3fc');
+      // Spreading jagged dark fracture cracks
+      if (progress > 0.12) {
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(0, -32);
+        ctx.lineTo(-8, -8);
+        ctx.lineTo(6, 6);
+        ctx.lineTo(-4, 22);
+        ctx.stroke();
+      }
+    } finally {
+      ctx.restore();
     }
-    ctx.restore();
   } else {
     // Shattered tumbling golden crown shards & gems!
     const shT = clamp01((progress - 0.38) / 0.62);
@@ -2447,11 +2555,14 @@ function drawZhenjiaKneelDefeat(
       const sx = crownX + Math.cos(ang) * dist;
       const sy = crownY + Math.sin(ang) * dist * 0.65 + shT * shT * 74;
       ctx.save();
-      ctx.translate(Math.round(sx), Math.round(sy));
-      ctx.rotate(time * 8 + i * 1.1);
-      const col = i % 5 === 0 ? '#e11d48' : i % 4 === 0 ? '#38bdf8' : '#fbbf24';
-      outlinedRect(ctx, -8, -5, 16, 10, col, OUTLINE, '#fef08a');
-      ctx.restore();
+      try {
+        ctx.translate(Math.round(sx), Math.round(sy));
+        ctx.rotate(time * 8 + i * 1.1);
+        const col = i % 5 === 0 ? '#e11d48' : i % 4 === 0 ? '#38bdf8' : '#fbbf24';
+        outlinedRect(ctx, -8, -5, 16, 10, col, OUTLINE, '#fef08a');
+      } finally {
+        ctx.restore();
+      }
     }
   }
 
@@ -2581,11 +2692,14 @@ function drawZhenjia48hMeeting(
   ];
   for (const b of banners) {
     ctx.save();
-    ctx.translate(Math.round(b.x), Math.round(b.y));
-    ctx.rotate(b.rot);
-    outlinedRect(ctx, -64, -18, 128, 36, '#dc2626', '#fef08a', '#f87171');
-    drawPixelTextOutlined(ctx, b.text, 0, 1, '#fef08a', 15, 'center', '#450a0a');
-    ctx.restore();
+    try {
+      ctx.translate(Math.round(b.x), Math.round(b.y));
+      ctx.rotate(b.rot);
+      outlinedRect(ctx, -64, -18, 128, 36, '#dc2626', '#fef08a', '#f87171');
+      drawPixelTextOutlined(ctx, b.text, 0, 1, '#fef08a', 15, 'center', '#450a0a');
+    } finally {
+      ctx.restore();
+    }
   }
 
   // Stacked towering meeting agendas beside target + floating `Zzz`
@@ -2620,18 +2734,21 @@ function drawZhenjiaMercyBook(
 
   // Rotating golden sunburst rays behind book
   ctx.save();
-  ctx.translate(320, 174);
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2 + time * 0.7;
-    ctx.fillStyle = 'rgba(254,240,138,0.16)';
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(Math.cos(a - 0.1) * 210, Math.sin(a - 0.1) * 160);
-    ctx.lineTo(Math.cos(a + 0.1) * 210, Math.sin(a + 0.1) * 160);
-    ctx.closePath();
-    ctx.fill();
+  try {
+    ctx.translate(320, 174);
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2 + time * 0.7;
+      ctx.fillStyle = 'rgba(254,240,138,0.16)';
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(a - 0.1) * 210, Math.sin(a - 0.1) * 160);
+      ctx.lineTo(Math.cos(a + 0.1) * 210, Math.sin(a + 0.1) * 160);
+      ctx.closePath();
+      ctx.fill();
+    }
+  } finally {
+    ctx.restore();
   }
-  ctx.restore();
 
   // Golden pedestal + Giant bestseller hardcover sliding up!
   const riseT = easeOutBack(clamp01(progress * 1.8));
@@ -2671,16 +2788,19 @@ function drawZhenjiaMercyBook(
   if (progress > 0.42) {
     const stS = easeOutBack((progress - 0.42) * 3.6);
     ctx.save();
-    ctx.translate(bookX + 132, bookY + 26);
-    ctx.rotate(0.22);
-    ctx.scale(stS, stS);
-    drawComicStarburst(ctx, 0, 0, 34, 24, 10, '#fef08a', '#dc2626', 0);
-    // Pixel cartoon dagger icon
-    outlinedRect(ctx, -14, -4, 18, 6, '#cbd5e1', OUTLINE, '#ffffff'); // blade
-    outlinedRect(ctx, 4, -8, 4, 14, '#fbbf24', OUTLINE); // crossguard
-    outlinedRect(ctx, 8, -3, 10, 5, '#78350f', OUTLINE); // hilt
-    drawPixelTextOutlined(ctx, '背刺附赠!', 0, 15, '#dc2626', 9, 'center', '#ffffff');
-    ctx.restore();
+    try {
+      ctx.translate(bookX + 132, bookY + 26);
+      ctx.rotate(0.22);
+      ctx.scale(stS, stS);
+      drawComicStarburst(ctx, 0, 0, 34, 24, 10, '#fef08a', '#dc2626', 0);
+      // Pixel cartoon dagger icon
+      outlinedRect(ctx, -14, -4, 18, 6, '#cbd5e1', OUTLINE, '#ffffff'); // blade
+      outlinedRect(ctx, 4, -8, 4, 14, '#fbbf24', OUTLINE); // crossguard
+      outlinedRect(ctx, 8, -3, 10, 5, '#78350f', OUTLINE); // hilt
+      drawPixelTextOutlined(ctx, '背刺附赠!', 0, 15, '#dc2626', 9, 'center', '#ffffff');
+    } finally {
+      ctx.restore();
+    }
   }
 
   // Flying green dollar/cash bills & spinning gold coins raining around pedestal!
@@ -2689,11 +2809,14 @@ function drawZhenjiaMercyBook(
     const cy = ((i * 52 + time * 72) % (STAGE_H + 30)) - 15;
     if (i % 2 === 0) {
       ctx.save();
-      ctx.translate(Math.round(cx), Math.round(cy));
-      ctx.rotate(Math.sin(time * 5 + i) * 0.5);
-      outlinedRect(ctx, -11, -6, 22, 12, '#22c55e', '#14532d', '#86efac');
-      drawPixelTextOutlined(ctx, '$', 0, 1, '#fef08a', 10, 'center', '#14532d');
-      ctx.restore();
+      try {
+        ctx.translate(Math.round(cx), Math.round(cy));
+        ctx.rotate(Math.sin(time * 5 + i) * 0.5);
+        outlinedRect(ctx, -11, -6, 22, 12, '#22c55e', '#14532d', '#86efac');
+        drawPixelTextOutlined(ctx, '$', 0, 1, '#fef08a', 10, 'center', '#14532d');
+      } finally {
+        ctx.restore();
+      }
     } else {
       const spinW = Math.max(3, Math.round(Math.abs(Math.cos(time * 7 + i)) * 9));
       outlinedRect(ctx, cx - spinW, cy - 8, spinW * 2, 16, '#fbbf24', '#92400e', '#fef08a');
@@ -2710,99 +2833,102 @@ export function drawGaokaoOrZhenjiaDeathGag(
   gag: DeathGagContext,
   time: number
 ): boolean {
-  if (!gag.deathId) return false;
-  const clampedGag: DeathGagContext = {
-    ...gag,
-    progress: Math.max(0, Math.min(1, gag.progress)),
-  };
-
+  if (!gag?.deathId) return false;
   ctx.save();
   let matched = true;
   try {
+    const safeTime = Number.isFinite(time) ? Math.max(0, time) : 0;
+    const clampedGag: DeathGagContext = {
+      ...gag,
+      progress: clamp01(gag.progress),
+      targetX: Number.isFinite(gag.targetX) ? gag.targetX : STAGE_W * 0.5,
+      targetY: Number.isFinite(gag.targetY) ? gag.targetY : STAGE_H * 0.72,
+    };
+
     switch (clampedGag.deathId) {
       // 13 Gaokao bespoke death gags
       case 'gaokao_eavesdrop_zap':
-        drawGaokaoEavesdropZap(ctx, clampedGag, time);
+        drawGaokaoEavesdropZap(ctx, clampedGag, safeTime);
         break;
       case 'gaokao_tell_mom':
-        drawGaokaoTellMom(ctx, clampedGag, time);
+        drawGaokaoTellMom(ctx, clampedGag, safeTime);
         break;
       case 'gaokao_too_honest':
-        drawGaokaoTooHonest(ctx, clampedGag, time);
+        drawGaokaoTooHonest(ctx, clampedGag, safeTime);
         break;
       case 'gaokao_gate_explode':
-        drawGaokaoGateExplode(ctx, clampedGag, time);
+        drawGaokaoGateExplode(ctx, clampedGag, safeTime);
         break;
       case 'gaokao_muscle_memory':
-        drawGaokaoMuscleMemory(ctx, clampedGag, time);
+        drawGaokaoMuscleMemory(ctx, clampedGag, safeTime);
         break;
       case 'gaokao_zero_showoff':
-        drawGaokaoZeroShowoff(ctx, clampedGag, time);
+        drawGaokaoZeroShowoff(ctx, clampedGag, safeTime);
         break;
       case 'gaokao_too_close':
-        drawGaokaoTooClose(ctx, clampedGag, time);
+        drawGaokaoTooClose(ctx, clampedGag, safeTime);
         break;
       case 'gaokao_rain_search':
-        drawGaokaoRainSearch(ctx, clampedGag, time);
+        drawGaokaoRainSearch(ctx, clampedGag, safeTime);
         break;
       case 'gaokao_leak_pact':
-        drawGaokaoLeakPact(ctx, clampedGag, time);
+        drawGaokaoLeakPact(ctx, clampedGag, safeTime);
         break;
       case 'gaokao_smash_vanity':
-        drawGaokaoSmashVanity(ctx, clampedGag, time);
+        drawGaokaoSmashVanity(ctx, clampedGag, safeTime);
         break;
       case 'gaokao_hesitate_stage':
-        drawGaokaoHesitateStage(ctx, clampedGag, time);
+        drawGaokaoHesitateStage(ctx, clampedGag, safeTime);
         break;
       case 'gaokao_tear_letter':
-        drawGaokaoTearLetter(ctx, clampedGag, time);
+        drawGaokaoTearLetter(ctx, clampedGag, safeTime);
         break;
       case 'gaokao_no_reconcile':
-        drawGaokaoNoReconcile(ctx, clampedGag, time);
+        drawGaokaoNoReconcile(ctx, clampedGag, safeTime);
         break;
 
       // 14 Zhenjia bespoke death gags
       case 'zhenjia_push_bunny':
-        drawZhenjiaPushBunny(ctx, clampedGag, time);
+        drawZhenjiaPushBunny(ctx, clampedGag, safeTime);
         break;
       case 'zhenjia_flood_tears':
-        drawZhenjiaFloodTears(ctx, clampedGag, time);
+        drawZhenjiaFloodTears(ctx, clampedGag, safeTime);
         break;
       case 'zhenjia_poison_coffee':
-        drawZhenjiaPoisonCoffee(ctx, clampedGag, time);
+        drawZhenjiaPoisonCoffee(ctx, clampedGag, safeTime);
         break;
       case 'zhenjia_show_photo':
-        drawZhenjiaShowPhoto(ctx, clampedGag, time);
+        drawZhenjiaShowPhoto(ctx, clampedGag, safeTime);
         break;
       case 'zhenjia_ppt_blind':
-        drawZhenjiaPptBlind(ctx, clampedGag, time);
+        drawZhenjiaPptBlind(ctx, clampedGag, safeTime);
         break;
       case 'zhenjia_blame_no_proof':
-        drawZhenjiaBlameNoProof(ctx, clampedGag, time);
+        drawZhenjiaBlameNoProof(ctx, clampedGag, safeTime);
         break;
       case 'zhenjia_strike_early':
-        drawZhenjiaStrikeEarly(ctx, clampedGag, time);
+        drawZhenjiaStrikeEarly(ctx, clampedGag, safeTime);
         break;
       case 'zhenjia_bribe_witness':
-        drawZhenjiaBribeWitness(ctx, clampedGag, time);
+        drawZhenjiaBribeWitness(ctx, clampedGag, safeTime);
         break;
       case 'zhenjia_peacock_infarct':
-        drawZhenjiaPeacockInfarct(ctx, clampedGag, time);
+        drawZhenjiaPeacockInfarct(ctx, clampedGag, safeTime);
         break;
       case 'zhenjia_spoiler_remote':
-        drawZhenjiaSpoilerRemote(ctx, clampedGag, time);
+        drawZhenjiaSpoilerRemote(ctx, clampedGag, safeTime);
         break;
       case 'zhenjia_kneel_defeat':
-        drawZhenjiaKneelDefeat(ctx, clampedGag, time);
+        drawZhenjiaKneelDefeat(ctx, clampedGag, safeTime);
         break;
       case 'zhenjia_give_mic_bunny':
-        drawZhenjiaGiveMicBunny(ctx, clampedGag, time);
+        drawZhenjiaGiveMicBunny(ctx, clampedGag, safeTime);
         break;
       case 'zhenjia_48h_meeting':
-        drawZhenjia48hMeeting(ctx, clampedGag, time);
+        drawZhenjia48hMeeting(ctx, clampedGag, safeTime);
         break;
       case 'zhenjia_mercy_book':
-        drawZhenjiaMercyBook(ctx, clampedGag, time);
+        drawZhenjiaMercyBook(ctx, clampedGag, safeTime);
         break;
 
       default:

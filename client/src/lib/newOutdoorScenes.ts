@@ -208,13 +208,16 @@ function drawPixelGlow(
 ): void {
   if (alpha <= 0.005) return;
   ctx.save();
+  try {
   ctx.globalAlpha = alpha * 0.28;
   fillPixelEllipse(ctx, cx, cy, rx, ry, color);
   ctx.globalAlpha = alpha * 0.45;
   fillPixelEllipse(ctx, cx, cy, rx * 0.68, ry * 0.68, color);
   ctx.globalAlpha = alpha * 0.65;
   fillPixelEllipse(ctx, cx, cy, rx * 0.38, ry * 0.38, color);
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 function drawPixelSparkle(
@@ -230,6 +233,7 @@ function drawPixelSparkle(
   const y = Math.round(cy);
   const a = Math.max(1, Math.round(arm));
   ctx.save();
+  try {
   ctx.globalAlpha = alpha;
   ctx.fillStyle = outerCol;
   ctx.fillRect(x - a, y, a * 2 + 1, 1);
@@ -239,7 +243,9 @@ function drawPixelSparkle(
   }
   ctx.fillStyle = coreCol;
   ctx.fillRect(x, y, 1, 1);
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 /**
@@ -448,6 +454,7 @@ function drawHotSpringGoldenHourAndEveningLighting(
 ): void {
   const t = timeMs * 0.001;
   ctx.save();
+  try {
 
   // 1. Subtle Golden-Hour Rim Accents (sunset only)
   if (skyMode === 'sunset') {
@@ -488,7 +495,9 @@ function drawHotSpringGoldenHourAndEveningLighting(
     }
   }
 
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 /**
@@ -502,6 +511,7 @@ function drawHotSpringAmbientMotes(
 ): void {
   const t = timeMs * 0.001;
   ctx.save();
+  try {
 
   if (skyMode !== 'day' && season !== 'summer') {
     // Evening lantern-attracted warm golden motes / moonlit frost glints around pool & observatory deck
@@ -532,7 +542,9 @@ function drawHotSpringAmbientMotes(
     }
   }
 
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 /**
@@ -547,6 +559,7 @@ function drawNightMarketGoldenHourAndEveningLighting(
 ): void {
   const t = timeMs * 0.001;
   ctx.save();
+  try {
 
   if (layer === 'ground') {
     // 1. Golden-hour curbstone rim & warm sunlit cobble bounce streaks (sunset)
@@ -596,7 +609,9 @@ function drawNightMarketGoldenHourAndEveningLighting(
     }
   }
 
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 /**
@@ -610,6 +625,7 @@ function drawNightMarketAmbientMotes(
 ): void {
   const t = timeMs * 0.001;
   ctx.save();
+  try {
 
   if (skyMode === 'day' && season !== 'winter') {
     // Gentle sunlit breeze motes floating lazily past market eaves & cobblestone street
@@ -631,7 +647,9 @@ function drawNightMarketAmbientMotes(
     }
   }
 
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 function drawHiResCloud(
@@ -645,6 +663,7 @@ function drawHiResCloud(
   shadowCol: string
 ): void {
   ctx.save();
+  try {
   ctx.globalAlpha = alpha;
   const puffs: ReadonlyArray<readonly [number, number, number, number]> = [
     [-40, 10, 28, 12],
@@ -669,7 +688,9 @@ function drawHiResCloud(
       topCol
     );
   }
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 function getSnowPalette(skyMode: SceneSkyMode) {
@@ -847,9 +868,12 @@ function drawSummerHydrangeaBush(
 
   // Ground shadow beneath shrub
   ctx.save();
+  try {
   ctx.globalAlpha = 0.24;
   fillPixelEllipse(ctx, cx + 1, cy + Math.round(9 * scale), Math.round(25 * scale), Math.round(6 * scale), '#051a10');
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 
   // Crisp serrated botanical pixel leaf foliage framing the hydrangea pom-poms (ZERO smooth ovals!)
   const lobes: CanopyLobeSpec[] = [
@@ -964,11 +988,14 @@ function drawChochinLantern(
 
   // Subtle kanji-like ink brush stroke in center
   ctx.save();
+  try {
   ctx.globalAlpha = 0.55;
   rect(ctx, lx - 2, cy - 4, 4, 1, '#3b150e');
   rect(ctx, lx, cy - 5, 1, 9, '#3b150e');
   rect(ctx, lx - 3, cy, 6, 1, '#3b150e');
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 
   // Bottom lacquered cap & gently trailing gold tassel
   const botY = cy + ry;
@@ -997,10 +1024,20 @@ export function drawGraniteBoulder(
   season: TownSeason = 'spring',
   skyMode: SceneSkyMode = 'day'
 ): void {
+  if (
+    !Number.isFinite(x) ||
+    !Number.isFinite(y) ||
+    !Number.isFinite(w) ||
+    !Number.isFinite(h) ||
+    w <= 0 ||
+    h <= 0
+  ) {
+    return;
+  }
   const ix = Math.round(x);
   const iy = Math.round(y);
-  const iw = Math.max(12, Math.round(w));
-  const ih = Math.max(10, Math.round(h));
+  const iw = Math.min(1024, Math.max(10, Math.round(w)));
+  const ih = Math.min(1024, Math.max(10, Math.round(h)));
 
   const out = '#181412';
   const darkSh = shadeHex(base, -0.4);
@@ -1066,13 +1103,16 @@ export function drawGraniteBoulder(
 
   // Ground / waterline subtle drop shadow beneath rock base
   ctx.save();
+  try {
   ctx.globalAlpha = wetBottom ? 0.34 : 0.26;
   ctx.fillStyle = wetBottom ? '#083344' : '#1c1917';
   const baseL = minX[lastRow];
   const baseR = maxX[lastRow];
   ctx.fillRect(ix + baseL - 1, iy + lastRow + 1, baseR - baseL + 3, 2);
   ctx.fillRect(ix + baseL + 2, iy + lastRow + 3, Math.max(2, baseR - baseL - 3), 1);
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 
   // Pass 1: Crisp 1px dark crevice pixel outline following exact faceted contour
   ctx.fillStyle = out;
@@ -1364,9 +1404,12 @@ function drawHiResSakuraTree(
 
   // Soft ground shadow beneath tree
   ctx.save();
+  try {
   ctx.globalAlpha = skyMode === 'night' ? 0.32 : season === 'winter' ? 0.18 : 0.22;
   fillPixelEllipse(ctx, x, groundY + 4, 62 * scale, 13 * scale, season === 'winter' ? '#334155' : '#1e1b2e');
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 
   if (season === 'spring') {
     const hdH = Math.round(height * 1.62);
@@ -1697,12 +1740,15 @@ function drawOnsenRubberDuck(
 
   // Delicate floating water ripple ring & soft underwater shadow
   ctx.save();
+  try {
   ctx.globalAlpha = 0.34;
   fillPixelEllipse(ctx, dx + 1, dy + 8, 17, 6, '#0d5c63');
   ctx.globalAlpha = 0.55;
   rect(ctx, dx - 16, dy + 7, 34, 1, '#99f6e4');
   rect(ctx, dx - 12, dy + 10, 26, 1, '#ccfbf1');
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 
   // Plump sculpted body + upturned tail feather
   drawOutlinedEllipse(ctx, dx - 1, dy + 2, 12, 8, '#eab308', '#5c2d0c');
@@ -1748,12 +1794,15 @@ function drawFloatingSakeTray(
 
   // Water ripples & dark reflection under floating cedar tray
   ctx.save();
+  try {
   ctx.globalAlpha = 0.35;
   rect(ctx, tx - 2, ty + 18, 60, 6, '#0d5c63');
   ctx.globalAlpha = 0.58;
   rect(ctx, tx - 5, ty + 19, 66, 1, '#99f6e4');
   rect(ctx, tx + 2, ty + 23, 52, 1, '#ccfbf1');
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 
   // Beveled Hinoki cedar floating tray with raised rim lip & woodgrain
   bevelRect(ctx, tx, ty + 6, 56, 14, '#a16234', '#3b1d0c');
@@ -2096,9 +2145,12 @@ function drawHotSpringTerrainStatic(
 
   // 2. Soft Dithered Alpine Valley Mist Band
   ctx.save();
+  try {
   ctx.globalAlpha = skyMode === 'night' ? 0.3 : 0.42;
   drawDitherBand(ctx, 326, 48, 'rgba(0,0,0,0)', pal.mist);
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 
   // 3. Mid-Distance Forested Foothills & Seasonal Treeline
   for (let x = 0; x < W; x += 2) {
@@ -2150,9 +2202,12 @@ function drawHotSpringTerrainStatic(
   rect(ctx, 804, 436, 476, 22, '#1c1816');
   // Ground cast shadow along base of retaining wall
   ctx.save();
+  try {
   ctx.globalAlpha = 0.28;
   rect(ctx, 804, 456, 476, 5, '#14110f');
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 
   // 2-course staggered hand-fitted dry-stone retaining wall (top course y=437..446, bottom course y=447..456)
   const wallTones =
@@ -2415,10 +2470,11 @@ export function drawHotSpringScene(
   ctx.scale(0.5, 0.5);
   ctx.imageSmoothingEnabled = false;
 
-  const { skyMode, soaking, timeMs } = opts;
+  const { skyMode, soaking } = opts;
+  const safeTimeMs = Number.isFinite(opts.timeMs) ? Math.max(0, opts.timeMs) : 0;
   const season: TownSeason = opts.season ?? 'spring';
   const reducedMotion = opts.reducedMotion ?? isPixelcoreReducedMotion();
-  const animTimeMs = reducedMotion ? 0 : timeMs;
+  const animTimeMs = reducedMotion ? 0 : safeTimeMs;
   const weatherParticlesEnabled =
     opts.weatherParticlesEnabled ?? loadGameSettings().weatherParticlesEnabled;
   const sp = getSnowPalette(skyMode);
@@ -2583,13 +2639,16 @@ export function drawHotSpringScene(
 
   // Soft submerged stone ledge shadow & northern boulder reflection bands
   ctx.save();
+  try {
   ctx.globalAlpha = 0.28;
   rect(ctx, 202, 392, 476, 16, '#083344');
   rect(ctx, 202, 392, 20, 176, '#083344');
   rect(ctx, 660, 394, 18, 174, '#083344');
   ctx.globalAlpha = 0.16;
   rect(ctx, 212, 408, 456, 8, '#0f4c5c');
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 
   // Soft warm reflected lantern glow shimmering on water surface
   const waterGlowA = skyMode === 'night' ? 0.22 : skyMode === 'sunset' ? 0.16 : 0.08;
@@ -2660,6 +2719,7 @@ export function drawHotSpringScene(
       const hx = 434 + h * 18 + Math.round(Math.sin(hp * 6 + h) * 8);
       const hy = Math.round(438 - hp * 46);
       ctx.save();
+      try {
       ctx.globalAlpha = Math.sin(hp * Math.PI) * 0.95;
       rect(ctx, hx + 2, hy, 4, 4, '#fda4af');
       rect(ctx, hx + 8, hy, 4, 4, '#fda4af');
@@ -2668,7 +2728,9 @@ export function drawHotSpringScene(
       rect(ctx, hx + 4, hy + 9, 6, 2, '#f43f5e');
       rect(ctx, hx + 6, hy + 11, 2, 2, '#e11d48');
       px(ctx, hx + 3, hy + 1, '#fff1f2');
-      ctx.restore();
+      } finally {
+        ctx.restore();
+      }
     }
   }
 
@@ -2676,9 +2738,11 @@ export function drawHotSpringScene(
   const rimOffX = 164;
   const rimOffY = 316;
   ctx.save();
+  try {
   ctx.translate(rimOffX, rimOffY);
   drawCachedStaticLayer(ctx, `hs-onsen-rim-v2-${skyMode}-${season}`, 560, 290, (c) => {
     c.save();
+    try {
     c.translate(-rimOffX, -rimOffY);
 
     // Subtle organic gravel & dark stone-bed mortar tucked directly behind the boulder ring
@@ -2779,9 +2843,13 @@ export function drawHotSpringScene(
       }
     }
 
-    c.restore();
+    } finally {
+      c.restore();
+    }
   });
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 
   // 5d. Single Handcrafted Animated Bamboo Shishi-Odoshi Water Spout & Sparkling Cascade
   // (Unified single renderer — zero duplicate bamboo tubes!)
@@ -2861,13 +2929,16 @@ export function drawHotSpringScene(
   const streamW = pouring > 0.05 ? Math.round(6 + pouring * 6) : 4;
   const streamX = tipX - Math.floor(streamW * 0.5) + 2;
   ctx.save();
+  try {
   ctx.globalAlpha = pouring > 0.05 ? 0.92 : 0.65;
   rect(ctx, streamX, tipY + 1, streamW, streamH, '#2dd4bf');
   rect(ctx, streamX + 1, tipY + 2, Math.max(2, streamW - 2), Math.max(4, streamH - 2), '#99f6e4');
   for (let sy = tipY + 3 + streamOff; sy < basinY - 2; sy += 11) {
     rect(ctx, streamX + 1, sy, Math.max(2, streamW - 3), 5, '#ffffff');
   }
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 
   // Dynamic splash foam rings & airborne pixel droplets right at water impact point
   const impactX = streamX + Math.floor(streamW * 0.5);
@@ -2899,9 +2970,12 @@ export function drawHotSpringScene(
       const dx = Math.round(impactX + dir * spread * dp);
       const dy = Math.round(basinY - arc * (15 + (d % 3) * 9));
       ctx.save();
+      try {
       ctx.globalAlpha = arc * pouring * 0.94;
       rect(ctx, dx, dy, d % 3 === 0 ? 3 : 2, 2, d % 2 === 0 ? '#ffffff' : '#99f6e4');
-      ctx.restore();
+      } finally {
+        ctx.restore();
+      }
     }
   } else {
     // Subtle mist droplets during gentle trickle
@@ -2911,9 +2985,12 @@ export function drawHotSpringScene(
       const dx = Math.round(impactX + (s - 1.5) * (4 + p * 6));
       const dy = Math.round(basinY - arc * (9 + (s % 2) * 4));
       ctx.save();
+      try {
       ctx.globalAlpha = arc * 0.7;
       rect(ctx, dx, dy, 2, 2, '#ccfbf1');
-      ctx.restore();
+      } finally {
+        ctx.restore();
+      }
     }
   }
 
@@ -2945,9 +3022,12 @@ export function drawHotSpringScene(
     // Handcrafted Hinoki front steps leading down to footpath (y: 564..590)
     // Ground cast shadow onto footpath
     ctx.save();
+    try {
     ctx.globalAlpha = 0.28;
     rect(ctx, dx + 2, 588, dw - 4, 5, '#1c120b');
-    ctx.restore();
+    } finally {
+      ctx.restore();
+    }
     // Side cheek stringers flanking both sides of the bathhouse steps
     bevelRect(ctx, dx + 4, 564, 7, 25, '#593318', '#23140e');
     rect(ctx, dx + 6, 566, 2, 21, '#854e27');
@@ -3072,9 +3152,12 @@ export function drawHotSpringScene(
 
     // Soft under-deck cast shadow on hillside terrace
     ctx.save();
+    try {
     ctx.globalAlpha = 0.28;
     rect(ctx, 844, 448, 194, 10, '#18100c');
-    ctx.restore();
+    } finally {
+      ctx.restore();
+    }
 
     // Diagonal timber X-bracing between left-mid and mid-right stilts
     drawTimberDiagBeam(864, 402, 931, 446, 5);
@@ -3117,9 +3200,12 @@ export function drawHotSpringScene(
     // Handcrafted Timber Observatory Staircase descending cleanly on left of deck (x: 780..842, y: 344..458)
     // Ground cast shadow + flat chiseled stone landing slab at foot of stairs
     ctx.save();
+    try {
     ctx.globalAlpha = 0.28;
     rect(ctx, 774, 452, 74, 8, '#18100c');
-    ctx.restore();
+    } finally {
+      ctx.restore();
+    }
     bevelRect(ctx, 778, 448, 58, 10, '#9a938b', '#292524');
     rect(ctx, 781, 449, 52, 3, '#c7c1b9');
     rect(ctx, 796, 451, 1, 5, '#6c655f'); // subtle flagstone seam
@@ -3428,9 +3514,12 @@ export function drawHotSpringScene(
   // 9. Subtle Sky Ambient Wash (Interactive edge signposts are rendered cleanly by PixelOutdoorWorld)
   if (waterPal.ambA > 0) {
     ctx.save();
+    try {
     ctx.globalAlpha = waterPal.ambA;
     rect(ctx, 0, 0, W, H, waterPal.amb);
-    ctx.restore();
+    } finally {
+      ctx.restore();
+    }
   }
   } finally {
     ctx.restore();
@@ -4075,10 +4164,11 @@ export function drawNightMarketScene(
   ctx.scale(0.5, 0.5);
   ctx.imageSmoothingEnabled = false;
 
-  const { skyMode, timeMs } = opts;
+  const { skyMode } = opts;
+  const safeTimeMs = Number.isFinite(opts.timeMs) ? Math.max(0, opts.timeMs) : 0;
   const season: TownSeason = opts.season ?? 'spring';
   const reducedMotion = opts.reducedMotion ?? isPixelcoreReducedMotion();
-  const animTimeMs = reducedMotion ? 0 : timeMs;
+  const animTimeMs = reducedMotion ? 0 : safeTimeMs;
   const weatherParticlesEnabled =
     opts.weatherParticlesEnabled ?? loadGameSettings().weatherParticlesEnabled;
 
@@ -4330,11 +4420,14 @@ export function drawNightMarketScene(
 
     // Crisp dark eaves cast shadow band under crimson roof overhang for 3D stall depth
     ctx.save();
+    try {
     ctx.globalAlpha = 0.42;
     rect(ctx, sx + 12, 302, sw - 24, 13, '#1a0a06');
     ctx.globalAlpha = 0.22;
     rect(ctx, sx + 24, 315, sw - 48, 6, '#1a0a06');
-    ctx.restore();
+    } finally {
+      ctx.restore();
+    }
 
     // Gently Fluttering Patterned Japanese Noren Curtains for 蓝熊猫拉面馆 (拉面 / Emblem / 奶茶)
     const norenPanels = [
@@ -4443,9 +4536,12 @@ export function drawNightMarketScene(
       const sy = Math.round(188 - sp * 28);
       const sr = Math.round(4 + sp * 5);
       ctx.save();
+      try {
       ctx.globalAlpha = (1 - sp) * 0.36;
       fillPixelEllipse(ctx, sx, sy, sr, Math.round(sr * 0.72), '#e2e8f0');
-      ctx.restore();
+      } finally {
+        ctx.restore();
+      }
     }
 
     // 2. Half-Timbered Warm Sandstone & Aged-Oak Masonry Facade (y: 292..476)
@@ -4642,9 +4738,12 @@ export function drawNightMarketScene(
     // 2. Stepped Pointed Wizard-Turret Shingled Roof + Golden Astrological Spire!
     // Lower eaves fascia & deep under-eave cast shadow
     ctx.save();
+    try {
     ctx.globalAlpha = 0.42;
     rect(ctx, ax + 12, 294, aw - 24, 13, '#020617');
-    ctx.restore();
+    } finally {
+      ctx.restore();
+    }
     // Tiered indigo-sapphire roof slopes (y: 226..294)
     const roofTiers: ReadonlyArray<{ inset: number; y: number; h: number; fill: string; hi: string }> = [
       { inset: -12, y: 274, h: 22, fill: '#1e1b4b', hi: '#3730a3' },
@@ -4755,10 +4854,13 @@ export function drawNightMarketScene(
     rect(ctx, lwX, lwY + 36, lwW, 3, '#451a03');
     rect(ctx, lwX, lwY + 70, lwW, 3, '#451a03');
     ctx.save();
+    try {
     ctx.globalAlpha = 0.22;
     rect(ctx, lwX + 6, lwY + 6, 14, 4, '#ffffff');
     rect(ctx, lwX + 6, lwY + 12, 8, 3, '#e0f2fe');
-    ctx.restore();
+    } finally {
+      ctx.restore();
+    }
     // Carved wooden window sill + moonflower planter box underneath!
     bevelRect(ctx, lwX - 8, lwY + lwH + 2, lwW + 16, 14, '#78350f', '#1c0f08');
     for (let fl = 0; fl < 4; fl++) {
@@ -4834,9 +4936,12 @@ export function drawNightMarketScene(
     rect(ctx, rwX + 40, rwY, 3, lwH, '#451a03');
     rect(ctx, rwX, rwY + 52, lwW, 3, '#451a03');
     ctx.save();
+    try {
     ctx.globalAlpha = 0.22;
     rect(ctx, rwX + 6, rwY + 6, 14, 4, '#ffffff');
-    ctx.restore();
+    } finally {
+      ctx.restore();
+    }
     // Window sill + glowing emerald-gold music notes drifting out of the Bard Window!
     bevelRect(ctx, rwX - 8, rwY + lwH + 2, lwW + 16, 14, '#78350f', '#1c0f08');
     for (let ni = 0; ni < 3; ni++) {
@@ -4844,9 +4949,12 @@ export function drawNightMarketScene(
       const nx = Math.round(rwX + 20 + ni * 22 + Math.sin(animTimeMs / 420 + ni) * 5);
       const ny = Math.round(rwY + 34 - np * 52);
       ctx.save();
+      try {
       ctx.globalAlpha = Math.sin(np * Math.PI) * 0.92;
       drawPixelMusicNote(ctx, nx, ny, ni % 2 !== 0, ni % 2 === 0 ? '#fde047' : '#34d399');
-      ctx.restore();
+      } finally {
+        ctx.restore();
+      }
     }
 
     // 6. Subtle glowing warm welcome lantern on the porch (RF崔铭哲 is strictly inside his stage OR visiting Windwhisper Tavern — zero duplicate street clone!)
@@ -4854,11 +4962,14 @@ export function drawNightMarketScene(
 
     // Subtle Wet Sapphire & Golden Lantern Reflection Sheen along curb plinth
     ctx.save();
+    try {
     ctx.globalAlpha = 0.34 * glowMult;
     rect(ctx, ax + 18, 474, Math.round(aw * 0.36), 3, '#60a5fa');
     rect(ctx, ax + 140, 474, 60, 3, '#facc15');
     rect(ctx, ax + aw - 122, 474, 96, 3, '#34d399');
-    ctx.restore();
+    } finally {
+      ctx.restore();
+    }
 
     // Seasonal Stall 3 Roof Dressing: Winter Snow Blanket + Icicles / Summer Star Wind-Chimes!
     if (season === 'winter') {
@@ -4947,9 +5058,12 @@ export function drawNightMarketScene(
   // 7. Subtle Sky Ambient Wash (Interactive edge signposts rendered cleanly by PixelOutdoorWorld)
   if (ambA > 0) {
     ctx.save();
+    try {
     ctx.globalAlpha = ambA;
     rect(ctx, 0, 0, W, H, amb);
-    ctx.restore();
+    } finally {
+      ctx.restore();
+    }
   }
   } finally {
     ctx.restore();

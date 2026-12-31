@@ -158,8 +158,8 @@ export function hitTestHoneyRect(
 
 export function getHoneyDoorRect(side: 'left' | 'right'): HoneyHitRect {
   return side === 'left'
-    ? { x: 8, y: 180, w: 64, h: 36 }
-    : { x: HONEY_W - 72, y: 180, w: 64, h: 36 };
+    ? { x: 8, y: 180, w: 76, h: 36 }
+    : { x: HONEY_W - 84, y: 180, w: 76, h: 36 };
 }
 
 export function getHoneyHotspotRect(

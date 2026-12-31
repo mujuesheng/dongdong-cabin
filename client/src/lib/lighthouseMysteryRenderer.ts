@@ -240,6 +240,7 @@ const BAYER4: readonly (readonly number[])[] = [
 const floorBackdropCache = new Map<LighthouseFloorId, HTMLCanvasElement>();
 
 function clamp01(v: number): number {
+  if (!Number.isFinite(v)) return 0;
   return Math.max(0, Math.min(1, v));
 }
 
@@ -821,76 +822,79 @@ function drawBrassPortholeHiRes(
 
   // Clipped stormy oceanic vista inside glass
   ctx.save();
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.clip();
+  try {
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.clip();
 
-  // Layered night sky with Bayer dithering
-  drawBayerSkyGradient(
-    ctx,
-    cx - r,
-    cy - r,
-    r * 2,
-    r + 10,
-    ['#071120', '#0e223d', '#163554'],
-    2
-  );
+    // Layered night sky with Bayer dithering
+    drawBayerSkyGradient(
+      ctx,
+      cx - r,
+      cy - r,
+      r * 2,
+      r + 10,
+      ['#071120', '#0e223d', '#163554'],
+      2
+    );
 
-  // Twinkling maritime stars
-  for (let i = 0; i < 12; i++) {
-    const sx = cx - r + 10 + Math.floor(hash2d(i * 19, cx) * (r * 2 - 20));
-    const sy = cy - r + 8 + Math.floor(hash2d(i * 27, cy) * (r - 12));
-    const tw = 0.4 + 0.6 * Math.sin(time * 2.4 + i * 1.9);
-    ctx.fillStyle =
-      i % 4 === 0
-        ? `rgba(254, 240, 138, ${tw.toFixed(2)})`
-        : `rgba(224, 242, 254, ${tw.toFixed(2)})`;
-    ctx.fillRect(sx, sy, 2, 2);
-  }
+    // Twinkling maritime stars
+    for (let i = 0; i < 12; i++) {
+      const sx = cx - r + 10 + Math.floor(hash2d(i * 19, cx) * (r * 2 - 20));
+      const sy = cy - r + 8 + Math.floor(hash2d(i * 27, cy) * (r - 12));
+      const tw = 0.4 + 0.6 * Math.sin(time * 2.4 + i * 1.9);
+      ctx.fillStyle =
+        i % 4 === 0
+          ? `rgba(254, 240, 138, ${tw.toFixed(2)})`
+          : `rgba(224, 242, 254, ${tw.toFixed(2)})`;
+      ctx.fillRect(sx, sy, 2, 2);
+    }
 
-  // Soft distant moonlit cloud bank
-  const cloudX = cx - r + (((time * 7 + cx) % (r * 2 + 40)) - 20);
-  fillPixelEllipse(ctx, cloudX, cy - 18, 28, 8, 'rgba(148, 197, 233, 0.16)');
-  fillPixelEllipse(ctx, cloudX + 18, cy - 22, 20, 6, 'rgba(186, 230, 253, 0.14)');
+    // Soft distant moonlit cloud bank
+    const cloudX = cx - r + (((time * 7 + cx) % (r * 2 + 40)) - 20);
+    fillPixelEllipse(ctx, cloudX, cy - 18, 28, 8, 'rgba(148, 197, 233, 0.16)');
+    fillPixelEllipse(ctx, cloudX + 18, cy - 22, 20, 6, 'rgba(186, 230, 253, 0.14)');
 
-  // Rolling multi-layer stormy ocean waves
-  pFill(ctx, cx - r, cy + 4, r * 2, r, '#0b2238');
-  for (let layer = 0; layer < 4; layer++) {
-    const baseY = cy + 8 + layer * 10;
-    const speed = stormy ? 26 + layer * 10 : 12 + layer * 5;
-    const amp = stormy ? 3.5 + layer * 0.8 : 1.8;
-    const col = layer % 2 === 0 ? '#0e324d' : '#134263';
-    for (let wx = cx - r; wx < cx + r; wx += 4) {
-      const wy = Math.round(
-        baseY + Math.sin(wx * 0.08 + time * (speed * 0.1) + layer * 2.1) * amp
-      );
-      pFill(ctx, wx, wy, 4, r, col);
-      // Crisp foamy whitecap crest pixels
-      if (Math.sin(wx * 0.11 + time * (speed * 0.12) + layer) > 0.62) {
-        pFill(ctx, wx, wy, 4, 2, layer < 2 ? '#7dd3fc' : '#bae6fd');
+    // Rolling multi-layer stormy ocean waves
+    pFill(ctx, cx - r, cy + 4, r * 2, r, '#0b2238');
+    for (let layer = 0; layer < 4; layer++) {
+      const baseY = cy + 8 + layer * 10;
+      const speed = stormy ? 26 + layer * 10 : 12 + layer * 5;
+      const amp = stormy ? 3.5 + layer * 0.8 : 1.8;
+      const col = layer % 2 === 0 ? '#0e324d' : '#134263';
+      for (let wx = cx - r; wx < cx + r; wx += 4) {
+        const wy = Math.round(
+          baseY + Math.sin(wx * 0.08 + time * (speed * 0.1) + layer * 2.1) * amp
+        );
+        pFill(ctx, wx, wy, 4, r, col);
+        // Crisp foamy whitecap crest pixels
+        if (Math.sin(wx * 0.11 + time * (speed * 0.12) + layer) > 0.62) {
+          pFill(ctx, wx, wy, 4, 2, layer < 2 ? '#7dd3fc' : '#bae6fd');
+        }
       }
     }
+
+    // Drifting translucent sea mist ribbon across glass
+    const fogShift = Math.sin(time * 0.85 + cx * 0.02) * 14;
+    ctx.fillStyle = 'rgba(186, 230, 253, 0.22)';
+    ctx.fillRect(Math.round(cx - r + fogShift), cy - 4, r * 2, 12);
+    ctx.fillStyle = 'rgba(224, 242, 254, 0.14)';
+    ctx.fillRect(Math.round(cx - r - fogShift * 0.6), cy + 2, r * 2, 8);
+
+    // Diagonal beveled glass specular glare + condensation droplets
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.beginPath();
+    ctx.moveTo(cx - r + 14, cy - r);
+    ctx.lineTo(cx - r + 30, cy - r);
+    ctx.lineTo(cx - r + 8, cy + r);
+    ctx.lineTo(cx - r - 6, cy + r);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
+    ctx.fillRect(cx - r + 34, cy - r + 8, 5, r - 6);
+  } finally {
+    ctx.restore();
   }
-
-  // Drifting translucent sea mist ribbon across glass
-  const fogShift = Math.sin(time * 0.85 + cx * 0.02) * 14;
-  ctx.fillStyle = 'rgba(186, 230, 253, 0.22)';
-  ctx.fillRect(Math.round(cx - r + fogShift), cy - 4, r * 2, 12);
-  ctx.fillStyle = 'rgba(224, 242, 254, 0.14)';
-  ctx.fillRect(Math.round(cx - r - fogShift * 0.6), cy + 2, r * 2, 8);
-
-  // Diagonal beveled glass specular glare + condensation droplets
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
-  ctx.beginPath();
-  ctx.moveTo(cx - r + 14, cy - r);
-  ctx.lineTo(cx - r + 30, cy - r);
-  ctx.lineTo(cx - r + 8, cy + r);
-  ctx.lineTo(cx - r - 6, cy + r);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
-  ctx.fillRect(cx - r + 34, cy - r + 8, 5, r - 6);
-  ctx.restore();
 
   // 8 cast-brass porthole bolts & two heavy dog-latches
   for (let i = 0; i < 8; i++) {
@@ -927,51 +931,54 @@ function drawArchedSeaWindowHiRes(
 
   // Clipped moonlit ocean horizon inside arched window
   ctx.save();
-  ctx.beginPath();
-  ctx.arc(cx, archCy, r, Math.PI, 0, false);
-  ctx.lineTo(cx + r, botY);
-  ctx.lineTo(cx - r, botY);
-  ctx.closePath();
-  ctx.clip();
+  try {
+    ctx.beginPath();
+    ctx.arc(cx, archCy, r, Math.PI, 0, false);
+    ctx.lineTo(cx + r, botY);
+    ctx.lineTo(cx - r, botY);
+    ctx.closePath();
+    ctx.clip();
 
-  drawBayerSkyGradient(
-    ctx,
-    cx - r,
-    topY,
-    w,
-    Math.floor(h * 0.62),
-    ['#091428', '#122a4a', '#1b4166'],
-    2
-  );
-  // Soft pale moon & stars
-  fillPixelEllipse(ctx, cx + 16, topY + 26, 10, 10, '#f0f9ff');
-  fillPixelEllipse(ctx, cx + 20, topY + 23, 8, 8, '#122a4a');
-  for (let i = 0; i < 9; i++) {
-    const sx = cx - r + 8 + Math.floor(hash2d(i * 17, cx) * (w - 16));
-    const sy = topY + 8 + Math.floor(hash2d(i * 23, topY) * (h * 0.45));
-    const tw = 0.4 + 0.6 * Math.sin(time * 2.1 + i * 1.6);
-    ctx.fillStyle = `rgba(224, 242, 254, ${tw.toFixed(2)})`;
-    ctx.fillRect(sx, sy, 2, 2);
+    drawBayerSkyGradient(
+      ctx,
+      cx - r,
+      topY,
+      w,
+      Math.floor(h * 0.62),
+      ['#091428', '#122a4a', '#1b4166'],
+      2
+    );
+    // Soft pale moon & stars
+    fillPixelEllipse(ctx, cx + 16, topY + 26, 10, 10, '#f0f9ff');
+    fillPixelEllipse(ctx, cx + 20, topY + 23, 8, 8, '#122a4a');
+    for (let i = 0; i < 9; i++) {
+      const sx = cx - r + 8 + Math.floor(hash2d(i * 17, cx) * (w - 16));
+      const sy = topY + 8 + Math.floor(hash2d(i * 23, topY) * (h * 0.45));
+      const tw = 0.4 + 0.6 * Math.sin(time * 2.1 + i * 1.6);
+      ctx.fillStyle = `rgba(224, 242, 254, ${tw.toFixed(2)})`;
+      ctx.fillRect(sx, sy, 2, 2);
+    }
+    // Moonlit sea horizon
+    const horizonY = topY + Math.floor(h * 0.58);
+    pFill(ctx, cx - r, horizonY, w, botY - horizonY, '#0b253c');
+    pFill(ctx, cx - r, horizonY, w, 6, '#143c5e');
+    // Shimmering moon ripples
+    for (let rw = 0; rw < 6; rw++) {
+      const rx =
+        cx - r + (((rw * 23 + Math.floor(time * 14)) % (w + 18)) - 9);
+      const ry = horizonY + 8 + rw * 8;
+      pFill(ctx, rx, ry, 18, 2, rw % 2 === 0 ? '#7dd3fc' : '#fef08a');
+    }
+    // Drifting mist veil
+    const mistDx = Math.sin(time * 0.75 + cx) * 10;
+    ctx.fillStyle = 'rgba(186, 230, 253, 0.2)';
+    ctx.fillRect(Math.round(cx - r + mistDx), horizonY - 8, w, 14);
+    // Specular pane streak
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+    ctx.fillRect(cx - r + 10, topY + 6, 8, h - 12);
+  } finally {
+    ctx.restore();
   }
-  // Moonlit sea horizon
-  const horizonY = topY + Math.floor(h * 0.58);
-  pFill(ctx, cx - r, horizonY, w, botY - horizonY, '#0b253c');
-  pFill(ctx, cx - r, horizonY, w, 6, '#143c5e');
-  // Shimmering moon ripples
-  for (let rw = 0; rw < 6; rw++) {
-    const rx =
-      cx - r + (((rw * 23 + Math.floor(time * 14)) % (w + 18)) - 9);
-    const ry = horizonY + 8 + rw * 8;
-    pFill(ctx, rx, ry, 18, 2, rw % 2 === 0 ? '#7dd3fc' : '#fef08a');
-  }
-  // Drifting mist veil
-  const mistDx = Math.sin(time * 0.75 + cx) * 10;
-  ctx.fillStyle = 'rgba(186, 230, 253, 0.2)';
-  ctx.fillRect(Math.round(cx - r + mistDx), horizonY - 8, w, 14);
-  // Specular pane streak
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
-  ctx.fillRect(cx - r + 10, topY + 6, 8, h - 12);
-  ctx.restore();
 
   // Mullion brass crossbars & deep beveled sill
   pFill(ctx, cx - 2, topY + 2, 4, h, '#5c3a1c');
@@ -1798,76 +1805,85 @@ function drawHandPixeledGearHiRes(
   spokeCount = 5
 ): void {
   ctx.save();
-  ctx.translate(Math.round(cx), Math.round(cy));
-  ctx.rotate(angle);
+  try {
+    ctx.translate(Math.round(cx), Math.round(cy));
+    ctx.rotate(angle);
 
-  const shCol = shadeHex(brassCol, -0.32);
+    const shCol = shadeHex(brassCol, -0.32);
 
-  // Sculpted trapezoidal gear teeth
-  const toothW = Math.max(10, Math.round((outerR * 2 * Math.PI) / (teeth * 2.4)));
-  const toothH = Math.max(10, Math.round(outerR * 0.18));
-  for (let i = 0; i < teeth; i++) {
-    const a = (i / teeth) * Math.PI * 2;
-    ctx.save();
-    ctx.rotate(a);
-    drawBevelPanel(
-      ctx,
-      -Math.floor(toothW / 2),
-      -outerR - toothH + 4,
-      toothW,
-      toothH + 4,
-      brassCol,
-      OUTLINE,
-      2
-    );
-    pFill(
-      ctx,
-      -Math.floor(toothW / 2) + 3,
-      -outerR - toothH + 7,
-      Math.max(2, toothW - 6),
-      2,
-      hiCol
-    );
+    // Sculpted trapezoidal gear teeth
+    const toothW = Math.max(10, Math.round((outerR * 2 * Math.PI) / (teeth * 2.4)));
+    const toothH = Math.max(10, Math.round(outerR * 0.18));
+    for (let i = 0; i < teeth; i++) {
+      const a = (i / teeth) * Math.PI * 2;
+      ctx.save();
+      try {
+        ctx.rotate(a);
+        drawBevelPanel(
+          ctx,
+          -Math.floor(toothW / 2),
+          -outerR - toothH + 4,
+          toothW,
+          toothH + 4,
+          brassCol,
+          OUTLINE,
+          2
+        );
+        pFill(
+          ctx,
+          -Math.floor(toothW / 2) + 3,
+          -outerR - toothH + 7,
+          Math.max(2, toothW - 6),
+          2,
+          hiCol
+        );
+      } finally {
+        ctx.restore();
+      }
+    }
+
+    // Outer rim ring with beveled inner lip
+    fillPixelEllipse(ctx, 0, 0, outerR + 3, outerR + 3, OUTLINE);
+    fillPixelEllipse(ctx, 0, 0, outerR, outerR, brassCol);
+    drawPixelEllipseRing(ctx, 0, 0, outerR - 3, outerR - 3, 4, hiCol);
+    drawPixelEllipseRing(ctx, 0, 0, outerR - 9, outerR - 9, 3, shCol);
+
+    // Dark cutout interior
+    const innerR = Math.max(16, Math.round(outerR * 0.68));
+    fillPixelEllipse(ctx, 0, 0, innerR + 2, innerR + 2, OUTLINE);
+    fillPixelEllipse(ctx, 0, 0, innerR, innerR, '#141c28');
+
+    // Structural spokes with metallic ribs
+    for (let s = 0; s < spokeCount; s++) {
+      ctx.save();
+      try {
+        ctx.rotate((s / spokeCount) * Math.PI * 2);
+        drawBevelPanel(ctx, -6, -innerR - 1, 12, innerR + 4, brassCol, OUTLINE, 2);
+        pFill(ctx, -2, -innerR + 4, 3, innerR - 8, hiCol);
+      } finally {
+        ctx.restore();
+      }
+    }
+
+    // Rivets around outer brass rim
+    for (let r = 0; r < spokeCount * 2; r++) {
+      const a = (r / (spokeCount * 2)) * Math.PI * 2;
+      const rx = Math.round(Math.cos(a) * (outerR - 7));
+      const ry = Math.round(Math.sin(a) * (outerR - 7));
+      pFill(ctx, rx - 2, ry - 2, 4, 4, '#3b240c');
+      pFill(ctx, rx - 1, ry - 1, 2, 2, '#fef08a');
+    }
+
+    // Heavy central axle hub with keyway bolt
+    const hubR = Math.max(12, Math.round(outerR * 0.24));
+    fillPixelEllipse(ctx, 0, 0, hubR + 3, hubR + 3, OUTLINE);
+    fillPixelEllipse(ctx, 0, 0, hubR, hubR, hiCol);
+    fillPixelEllipse(ctx, 0, 0, Math.max(6, hubR - 5), Math.max(6, hubR - 5), '#334155');
+    pFill(ctx, -3, -3, 6, 6, '#94a3b8');
+
+  } finally {
     ctx.restore();
   }
-
-  // Outer rim ring with beveled inner lip
-  fillPixelEllipse(ctx, 0, 0, outerR + 3, outerR + 3, OUTLINE);
-  fillPixelEllipse(ctx, 0, 0, outerR, outerR, brassCol);
-  drawPixelEllipseRing(ctx, 0, 0, outerR - 3, outerR - 3, 4, hiCol);
-  drawPixelEllipseRing(ctx, 0, 0, outerR - 9, outerR - 9, 3, shCol);
-
-  // Dark cutout interior
-  const innerR = Math.max(16, Math.round(outerR * 0.68));
-  fillPixelEllipse(ctx, 0, 0, innerR + 2, innerR + 2, OUTLINE);
-  fillPixelEllipse(ctx, 0, 0, innerR, innerR, '#141c28');
-
-  // Structural spokes with metallic ribs
-  for (let s = 0; s < spokeCount; s++) {
-    ctx.save();
-    ctx.rotate((s / spokeCount) * Math.PI * 2);
-    drawBevelPanel(ctx, -6, -innerR - 1, 12, innerR + 4, brassCol, OUTLINE, 2);
-    pFill(ctx, -2, -innerR + 4, 3, innerR - 8, hiCol);
-    ctx.restore();
-  }
-
-  // Rivets around outer brass rim
-  for (let r = 0; r < spokeCount * 2; r++) {
-    const a = (r / (spokeCount * 2)) * Math.PI * 2;
-    const rx = Math.round(Math.cos(a) * (outerR - 7));
-    const ry = Math.round(Math.sin(a) * (outerR - 7));
-    pFill(ctx, rx - 2, ry - 2, 4, 4, '#3b240c');
-    pFill(ctx, rx - 1, ry - 1, 2, 2, '#fef08a');
-  }
-
-  // Heavy central axle hub with keyway bolt
-  const hubR = Math.max(12, Math.round(outerR * 0.24));
-  fillPixelEllipse(ctx, 0, 0, hubR + 3, hubR + 3, OUTLINE);
-  fillPixelEllipse(ctx, 0, 0, hubR, hubR, hiCol);
-  fillPixelEllipse(ctx, 0, 0, Math.max(6, hubR - 5), Math.max(6, hubR - 5), '#334155');
-  pFill(ctx, -3, -3, 6, 6, '#94a3b8');
-
-  ctx.restore();
 }
 
 function paintClockworkStatic(ctx: CanvasRenderingContext2D): void {
@@ -2619,29 +2635,35 @@ function drawLanternDeckFloorHiRes(
     const beamAlpha = (state.allCluesCollected ? 0.2 : 0.12) + brightBoost * 0.36 + igniteSurge * 0.14;
     const beamSpreadScale = 0.72 + shutterOpen * 0.46;
     ctx.save();
-    ctx.translate(lensCx, lensCy);
-    for (const side of [-1, 1]) {
-      ctx.save();
-      ctx.rotate(side * (0.04 + beamAngle * 0.46));
-      ctx.fillStyle = `rgba(56, 189, 248, ${(beamAlpha * 0.46).toFixed(3)})`;
-      ctx.beginPath();
-      ctx.moveTo(0, -Math.round(28 * beamSpreadScale));
-      ctx.lineTo(side * 760, -Math.round(200 * beamSpreadScale));
-      ctx.lineTo(side * 760, Math.round(126 * beamSpreadScale));
-      ctx.lineTo(0, Math.round(28 * beamSpreadScale));
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = `rgba(253, 224, 71, ${(beamAlpha * 0.68).toFixed(3)})`;
-      ctx.beginPath();
-      ctx.moveTo(0, -Math.round(12 * beamSpreadScale));
-      ctx.lineTo(side * 760, -Math.round(68 * beamSpreadScale));
-      ctx.lineTo(side * 760, Math.round(42 * beamSpreadScale));
-      ctx.lineTo(0, Math.round(12 * beamSpreadScale));
-      ctx.closePath();
-      ctx.fill();
+    try {
+      ctx.translate(lensCx, lensCy);
+      for (const side of [-1, 1]) {
+        ctx.save();
+        try {
+          ctx.rotate(side * (0.04 + beamAngle * 0.46));
+          ctx.fillStyle = `rgba(56, 189, 248, ${(beamAlpha * 0.46).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.moveTo(0, -Math.round(28 * beamSpreadScale));
+          ctx.lineTo(side * 760, -Math.round(200 * beamSpreadScale));
+          ctx.lineTo(side * 760, Math.round(126 * beamSpreadScale));
+          ctx.lineTo(0, Math.round(28 * beamSpreadScale));
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = `rgba(253, 224, 71, ${(beamAlpha * 0.68).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.moveTo(0, -Math.round(12 * beamSpreadScale));
+          ctx.lineTo(side * 760, -Math.round(68 * beamSpreadScale));
+          ctx.lineTo(side * 760, Math.round(42 * beamSpreadScale));
+          ctx.lineTo(0, Math.round(12 * beamSpreadScale));
+          ctx.closePath();
+          ctx.fill();
+        } finally {
+          ctx.restore();
+        }
+      }
+    } finally {
       ctx.restore();
     }
-    ctx.restore();
 
     // Radiant Core Glow on real HD Fresnel lens (cx=640, cy=278)
     const prismGlow = state.allCluesCollected || brightBoost > 0.2;
@@ -2746,31 +2768,34 @@ function drawLanternDeckFloorHiRes(
   const shipY = Math.round(332 + Math.sin(t * 2.1) * 3);
   const shipAlpha = 0.3 + brightBoost * 0.7;
   ctx.save();
-  ctx.globalAlpha = shipAlpha;
-  // Wake ripples behind stern
-  pFill(ctx, shipX + 46, shipY + 18, 38, 3, 'rgba(186, 230, 253, 0.55)');
-  pFill(ctx, shipX + 62, shipY + 23, 24, 2, 'rgba(186, 230, 253, 0.35)');
-  // Hull & dark keel
-  drawBevelPanel(ctx, shipX - 48, shipY, 96, 18, '#1e293b', OUTLINE, 2);
-  pFill(ctx, shipX - 42, shipY + 16, 84, 6, '#0f172a');
-  pFill(ctx, shipX - 46, shipY + 4, 92, 2, '#f59e0b'); // gold sheer stripe
-  // Cabin deckhouse & crimson-banded steam funnel
-  drawBevelPanel(ctx, shipX - 24, shipY - 16, 46, 16, '#334155', OUTLINE, 2);
-  drawBevelPanel(ctx, shipX + 4, shipY - 30, 12, 16, '#9f1239', OUTLINE, 2);
-  pFill(ctx, shipX + 4, shipY - 30, 12, 5, '#0f172a');
-  // Mast, crow's nest & rigging
-  pFill(ctx, shipX - 14, shipY - 46, 4, 32, '#cbd5e1');
-  drawPixelLine(ctx, shipX - 12, shipY - 42, shipX - 42, shipY, '#64748b', 1);
-  drawPixelLine(ctx, shipX - 12, shipY - 42, shipX + 26, shipY - 8, '#64748b', 1);
-  // Warm golden cabin portholes & masthead star lantern
-  for (const px0 of [-18, -4, 10]) {
-    pFill(ctx, shipX + px0, shipY - 10, 6, 6, '#fef08a');
+  try {
+    ctx.globalAlpha = shipAlpha;
+    // Wake ripples behind stern
+    pFill(ctx, shipX + 46, shipY + 18, 38, 3, 'rgba(186, 230, 253, 0.55)');
+    pFill(ctx, shipX + 62, shipY + 23, 24, 2, 'rgba(186, 230, 253, 0.35)');
+    // Hull & dark keel
+    drawBevelPanel(ctx, shipX - 48, shipY, 96, 18, '#1e293b', OUTLINE, 2);
+    pFill(ctx, shipX - 42, shipY + 16, 84, 6, '#0f172a');
+    pFill(ctx, shipX - 46, shipY + 4, 92, 2, '#f59e0b'); // gold sheer stripe
+    // Cabin deckhouse & crimson-banded steam funnel
+    drawBevelPanel(ctx, shipX - 24, shipY - 16, 46, 16, '#334155', OUTLINE, 2);
+    drawBevelPanel(ctx, shipX + 4, shipY - 30, 12, 16, '#9f1239', OUTLINE, 2);
+    pFill(ctx, shipX + 4, shipY - 30, 12, 5, '#0f172a');
+    // Mast, crow's nest & rigging
+    pFill(ctx, shipX - 14, shipY - 46, 4, 32, '#cbd5e1');
+    drawPixelLine(ctx, shipX - 12, shipY - 42, shipX - 42, shipY, '#64748b', 1);
+    drawPixelLine(ctx, shipX - 12, shipY - 42, shipX + 26, shipY - 8, '#64748b', 1);
+    // Warm golden cabin portholes & masthead star lantern
+    for (const px0 of [-18, -4, 10]) {
+      pFill(ctx, shipX + px0, shipY - 10, 6, 6, '#fef08a');
+    }
+    pFill(ctx, shipX - 15, shipY - 48, 6, 6, '#fef9c3');
+    if (brightBoost > 0.2) {
+      drawLayeredGlow(ctx, shipX, shipY - 12, 72, 38, 253, 224, 71, 0.36 * brightBoost, 3);
+    }
+  } finally {
+    ctx.restore();
   }
-  pFill(ctx, shipX - 15, shipY - 48, 6, 6, '#fef9c3');
-  if (brightBoost > 0.2) {
-    drawLayeredGlow(ctx, shipX, shipY - 12, 72, 38, 253, 224, 71, 0.36 * brightBoost, 3);
-  }
-  ctx.restore();
 
   // 6. Drifting Silver Sea Fog Banks (physically part outward away from the blazing Fresnel beam!)
   const fogDensity = Math.max(0.14, 1 - brightBoost * 0.8);
@@ -2793,72 +2818,78 @@ function drawLanternDeckFloorHiRes(
   const lensCx = 640;
   const lensCy = 304;
   ctx.save();
-  ctx.translate(lensCx, lensCy);
-  for (const side of [-1, 1]) {
-    ctx.save();
-    ctx.rotate(side * (0.04 + beamAngle * 0.46));
-    // Layer 1: Wide outer cyan starlight atmosphere wing
-    ctx.fillStyle = `rgba(56, 189, 248, ${(beamAlpha * 0.56).toFixed(3)})`;
-    ctx.beginPath();
-    ctx.moveTo(0, -Math.round(30 * beamSpreadScale));
-    ctx.lineTo(side * 760, -Math.round(216 * beamSpreadScale));
-    ctx.lineTo(side * 760, Math.round(134 * beamSpreadScale));
-    ctx.lineTo(0, Math.round(30 * beamSpreadScale));
-    ctx.closePath();
-    ctx.fill();
-    // Layer 2: Mid warm amber-gold volumetric beam
-    ctx.fillStyle = `rgba(251, 191, 36, ${(beamAlpha * 0.72).toFixed(3)})`;
-    ctx.beginPath();
-    ctx.moveTo(0, -Math.round(18 * beamSpreadScale));
-    ctx.lineTo(side * 760, -Math.round(126 * beamSpreadScale));
-    ctx.lineTo(side * 760, Math.round(74 * beamSpreadScale));
-    ctx.lineTo(0, Math.round(18 * beamSpreadScale));
-    ctx.closePath();
-    ctx.fill();
-    // Layer 3: Bright golden core ray
-    ctx.fillStyle = `rgba(253, 224, 71, ${(beamAlpha * 0.86).toFixed(3)})`;
-    ctx.beginPath();
-    ctx.moveTo(0, -Math.round(10 * beamSpreadScale));
-    ctx.lineTo(side * 760, -Math.round(64 * beamSpreadScale));
-    ctx.lineTo(side * 760, Math.round(36 * beamSpreadScale));
-    ctx.lineTo(0, Math.round(10 * beamSpreadScale));
-    ctx.closePath();
-    ctx.fill();
-    // Layer 4: Crisp white-gold inner focal filament
-    ctx.fillStyle = `rgba(254, 249, 195, ${(beamAlpha * 0.85).toFixed(3)})`;
-    ctx.beginPath();
-    ctx.moveTo(0, -4);
-    ctx.lineTo(side * 760, -Math.round(24 * beamSpreadScale));
-    ctx.lineTo(side * 760, Math.round(14 * beamSpreadScale));
-    ctx.lineTo(0, 4);
-    ctx.closePath();
-    ctx.fill();
-    // Extra cyan prism focus spear when Fresnel shutters open wide
-    if (shutterOpen > 0.15) {
-      ctx.fillStyle = `rgba(103, 232, 249, ${(0.34 * shutterOpen).toFixed(3)})`;
-      ctx.beginPath();
-      ctx.moveTo(0, -6);
-      ctx.lineTo(side * 760, -38);
-      ctx.lineTo(side * 760, 22);
-      ctx.lineTo(0, 6);
-      ctx.closePath();
-      ctx.fill();
+  try {
+    ctx.translate(lensCx, lensCy);
+    for (const side of [-1, 1]) {
+      ctx.save();
+      try {
+        ctx.rotate(side * (0.04 + beamAngle * 0.46));
+        // Layer 1: Wide outer cyan starlight atmosphere wing
+        ctx.fillStyle = `rgba(56, 189, 248, ${(beamAlpha * 0.56).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.moveTo(0, -Math.round(30 * beamSpreadScale));
+        ctx.lineTo(side * 760, -Math.round(216 * beamSpreadScale));
+        ctx.lineTo(side * 760, Math.round(134 * beamSpreadScale));
+        ctx.lineTo(0, Math.round(30 * beamSpreadScale));
+        ctx.closePath();
+        ctx.fill();
+        // Layer 2: Mid warm amber-gold volumetric beam
+        ctx.fillStyle = `rgba(251, 191, 36, ${(beamAlpha * 0.72).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.moveTo(0, -Math.round(18 * beamSpreadScale));
+        ctx.lineTo(side * 760, -Math.round(126 * beamSpreadScale));
+        ctx.lineTo(side * 760, Math.round(74 * beamSpreadScale));
+        ctx.lineTo(0, Math.round(18 * beamSpreadScale));
+        ctx.closePath();
+        ctx.fill();
+        // Layer 3: Bright golden core ray
+        ctx.fillStyle = `rgba(253, 224, 71, ${(beamAlpha * 0.86).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.moveTo(0, -Math.round(10 * beamSpreadScale));
+        ctx.lineTo(side * 760, -Math.round(64 * beamSpreadScale));
+        ctx.lineTo(side * 760, Math.round(36 * beamSpreadScale));
+        ctx.lineTo(0, Math.round(10 * beamSpreadScale));
+        ctx.closePath();
+        ctx.fill();
+        // Layer 4: Crisp white-gold inner focal filament
+        ctx.fillStyle = `rgba(254, 249, 195, ${(beamAlpha * 0.85).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.moveTo(0, -4);
+        ctx.lineTo(side * 760, -Math.round(24 * beamSpreadScale));
+        ctx.lineTo(side * 760, Math.round(14 * beamSpreadScale));
+        ctx.lineTo(0, 4);
+        ctx.closePath();
+        ctx.fill();
+        // Extra cyan prism focus spear when Fresnel shutters open wide
+        if (shutterOpen > 0.15) {
+          ctx.fillStyle = `rgba(103, 232, 249, ${(0.34 * shutterOpen).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.moveTo(0, -6);
+          ctx.lineTo(side * 760, -38);
+          ctx.lineTo(side * 760, 22);
+          ctx.lineTo(0, 6);
+          ctx.closePath();
+          ctx.fill();
+        }
+        // Pixel sparkles dancing inside beam rays
+        const raySparkCount = shutterOpen > 0.25 ? 12 : 7;
+        for (let sp = 0; sp < raySparkCount; sp++) {
+          const dist = 80 + ((sp * 72 + t * (55 + shutterOpen * 45)) % 560);
+          const spread = Math.sin(t * 2.8 + sp * 2.3) * (dist * 0.08);
+          const a = 0.4 + 0.6 * Math.sin(t * 5 + sp);
+          ctx.fillStyle =
+            sp % 2 === 0
+              ? `rgba(254, 249, 195, ${(a * (0.5 + brightBoost * 0.5)).toFixed(2)})`
+              : `rgba(165, 243, 252, ${(a * (0.5 + brightBoost * 0.5)).toFixed(2)})`;
+          ctx.fillRect(Math.round(side * dist), Math.round(spread), sp % 3 === 0 ? 4 : 3, 3);
+        }
+      } finally {
+        ctx.restore();
+      }
     }
-    // Pixel sparkles dancing inside beam rays
-    const raySparkCount = shutterOpen > 0.25 ? 12 : 7;
-    for (let sp = 0; sp < raySparkCount; sp++) {
-      const dist = 80 + ((sp * 72 + t * (55 + shutterOpen * 45)) % 560);
-      const spread = Math.sin(t * 2.8 + sp * 2.3) * (dist * 0.08);
-      const a = 0.4 + 0.6 * Math.sin(t * 5 + sp);
-      ctx.fillStyle =
-        sp % 2 === 0
-          ? `rgba(254, 249, 195, ${(a * (0.5 + brightBoost * 0.5)).toFixed(2)})`
-          : `rgba(165, 243, 252, ${(a * (0.5 + brightBoost * 0.5)).toFixed(2)})`;
-      ctx.fillRect(Math.round(side * dist), Math.round(spread), sp % 3 === 0 ? 4 : 3, 3);
-    }
+  } finally {
     ctx.restore();
   }
-  ctx.restore();
 
   // 8. Panoramic Wrought-Iron & Curved Glass Cupola Dome Mullions
   // Curved cupola cornice header
@@ -3101,7 +3132,7 @@ export function disposeLighthouseMysteryRendererCaches(): void {
 function getCachedFloorBackdrop(floorId: LighthouseFloorId): HTMLCanvasElement | null {
   if (typeof document === 'undefined') return null;
   const cached = floorBackdropCache.get(floorId);
-  if (cached) return cached;
+  if (cached && cached.width > 0 && cached.height > 0) return cached;
 
   const canvas = document.createElement('canvas');
   canvas.width = HIRES_W;
@@ -3131,7 +3162,7 @@ function getCachedFloorBackdrop(floorId: LighthouseFloorId): HTMLCanvasElement |
       break;
   }
   floorBackdropCache.set(floorId, canvas);
-  return canvas;
+  return canvas.width > 0 && canvas.height > 0 ? canvas : null;
 }
 
 function drawFloorSceneHiRes(
@@ -3158,47 +3189,50 @@ function drawFloorSceneHiRes(
   }
 
   beginHiRes(ctx);
-  if (!drewHd) {
-    const cached = getCachedFloorBackdrop(state.floorId);
-    if (cached) {
-      ctx.drawImage(cached, 0, 0);
-    } else {
-      // Non-DOM fallback
-      pFill(ctx, 0, 0, HIRES_W, HIRES_H, '#090e17');
-      switch (state.floorId) {
-        case 'watchroom':
-          paintWatchroomStatic(ctx);
-          break;
-        case 'logroom':
-          paintLogroomStatic(ctx);
-          break;
-        case 'clockwork':
-          paintClockworkStatic(ctx);
-          break;
-        case 'lantern_deck':
-        default:
-          paintLanternDeckStatic(ctx);
-          break;
+  try {
+    if (!drewHd) {
+      const cached = getCachedFloorBackdrop(state.floorId);
+      if (cached && cached.width > 0 && cached.height > 0) {
+        ctx.drawImage(cached, 0, 0);
+      } else {
+        // Non-DOM fallback
+        pFill(ctx, 0, 0, HIRES_W, HIRES_H, '#090e17');
+        switch (state.floorId) {
+          case 'watchroom':
+            paintWatchroomStatic(ctx);
+            break;
+          case 'logroom':
+            paintLogroomStatic(ctx);
+            break;
+          case 'clockwork':
+            paintClockworkStatic(ctx);
+            break;
+          case 'lantern_deck':
+          default:
+            paintLanternDeckStatic(ctx);
+            break;
+        }
       }
     }
-  }
 
-  switch (state.floorId) {
-    case 'watchroom':
-      drawWatchroomFloorHiRes(ctx, state, drewHd);
-      break;
-    case 'logroom':
-      drawLogroomFloorHiRes(ctx, state, drewHd);
-      break;
-    case 'clockwork':
-      drawClockworkFloorHiRes(ctx, state, drewHd);
-      break;
-    case 'lantern_deck':
-    default:
-      drawLanternDeckFloorHiRes(ctx, state, drewHd);
-      break;
+    switch (state.floorId) {
+      case 'watchroom':
+        drawWatchroomFloorHiRes(ctx, state, drewHd);
+        break;
+      case 'logroom':
+        drawLogroomFloorHiRes(ctx, state, drewHd);
+        break;
+      case 'clockwork':
+        drawClockworkFloorHiRes(ctx, state, drewHd);
+        break;
+      case 'lantern_deck':
+      default:
+        drawLanternDeckFloorHiRes(ctx, state, drewHd);
+        break;
+    }
+  } finally {
+    endHiRes(ctx);
   }
-  endHiRes(ctx);
 }
 
 // ============================================================================
@@ -3230,18 +3264,21 @@ function drawUnifiedMarineActor(
     state.hoveredHotspotId === actor.id || state.nearbyHotspotId === actor.id;
 
   ctx.save();
-  if (lift > 0) {
-    ctx.translate(0, -lift);
+  try {
+    if (lift > 0) {
+      ctx.translate(0, -lift);
+    }
+    drawMysteryCastSprite(ctx, spriteId, actor.x, actor.y, {
+      timeMs,
+      facing: actor.facing,
+      speaking: Boolean(actor.isSpeaking),
+      highlight,
+      scale: 1.5,
+      bobPhase: actor.x * 0.03,
+    });
+  } finally {
+    ctx.restore();
   }
-  drawMysteryCastSprite(ctx, spriteId, actor.x, actor.y, {
-    timeMs,
-    facing: actor.facing,
-    speaking: Boolean(actor.isSpeaking),
-    highlight,
-    scale: 1.5,
-    bobPhase: actor.x * 0.03,
-  });
-  ctx.restore();
 }
 
 function drawMarineActorEmote(
@@ -3275,66 +3312,69 @@ function drawMarineActorEmote(
   );
   // Crisp integer-pixel emote icons (zero blurry OS emoji on canvas)
   ctx.save();
-  switch (actor.emote) {
-    case 'idea':
-      ctx.fillStyle = '#fde047';
-      ctx.fillRect(cx - 3, ey - 5, 6, 5);
-      ctx.fillRect(cx - 2, ey - 6, 4, 1);
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(cx - 2, ey - 4, 2, 2);
-      ctx.fillStyle = '#94a3b8';
-      ctx.fillRect(cx - 2, ey, 4, 3);
-      ctx.fillStyle = '#f59e0b';
-      ctx.fillRect(cx - 6, ey - 3, 2, 1);
-      ctx.fillRect(cx + 4, ey - 3, 2, 1);
-      break;
-    case 'sparkle':
-      ctx.fillStyle = '#fef08a';
-      ctx.fillRect(cx - 4, ey - 1, 9, 1);
-      ctx.fillRect(cx, ey - 5, 1, 9);
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(cx - 1, ey - 2, 3, 3);
-      ctx.fillStyle = '#38bdf8';
-      ctx.fillRect(cx + 4, ey - 4, 2, 2);
-      ctx.fillRect(cx - 5, ey + 2, 2, 2);
-      break;
-    case 'music':
-      ctx.fillStyle = '#67e8f9';
-      ctx.fillRect(cx - 3, ey - 5, 2, 7);
-      ctx.fillRect(cx - 5, ey + 1, 4, 3);
-      ctx.fillRect(cx + 3, ey - 4, 2, 7);
-      ctx.fillRect(cx + 1, ey + 2, 4, 3);
-      ctx.fillRect(cx - 2, ey - 5, 7, 2);
-      break;
-    case 'sweat':
-      ctx.fillStyle = '#38bdf8';
-      ctx.fillRect(cx - 1, ey - 5, 2, 2);
-      ctx.fillRect(cx - 2, ey - 3, 4, 4);
-      ctx.fillRect(cx - 3, ey - 1, 6, 4);
-      ctx.fillRect(cx - 2, ey + 3, 4, 1);
-      ctx.fillStyle = '#e0f2fe';
-      ctx.fillRect(cx - 2, ey - 1, 1, 3);
-      break;
-    case 'shock':
-      ctx.fillStyle = '#f87171';
-      ctx.fillRect(cx - 1, ey - 5, 3, 6);
-      ctx.fillRect(cx - 1, ey + 3, 3, 2);
-      ctx.fillStyle = '#fecaca';
-      ctx.fillRect(cx - 1, ey - 5, 1, 3);
-      break;
-    case 'heart':
-      ctx.fillStyle = '#fde047';
-      ctx.fillRect(cx - 4, ey - 4, 3, 3);
-      ctx.fillRect(cx + 1, ey - 4, 3, 3);
-      ctx.fillRect(cx - 5, ey - 3, 10, 3);
-      ctx.fillRect(cx - 4, ey, 8, 2);
-      ctx.fillRect(cx - 2, ey + 2, 4, 2);
-      ctx.fillRect(cx - 1, ey + 4, 2, 1);
-      ctx.fillStyle = '#fef9c3';
-      ctx.fillRect(cx - 4, ey - 3, 2, 1);
-      break;
+  try {
+    switch (actor.emote) {
+      case 'idea':
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(cx - 3, ey - 5, 6, 5);
+        ctx.fillRect(cx - 2, ey - 6, 4, 1);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(cx - 2, ey - 4, 2, 2);
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillRect(cx - 2, ey, 4, 3);
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillRect(cx - 6, ey - 3, 2, 1);
+        ctx.fillRect(cx + 4, ey - 3, 2, 1);
+        break;
+      case 'sparkle':
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(cx - 4, ey - 1, 9, 1);
+        ctx.fillRect(cx, ey - 5, 1, 9);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(cx - 1, ey - 2, 3, 3);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(cx + 4, ey - 4, 2, 2);
+        ctx.fillRect(cx - 5, ey + 2, 2, 2);
+        break;
+      case 'music':
+        ctx.fillStyle = '#67e8f9';
+        ctx.fillRect(cx - 3, ey - 5, 2, 7);
+        ctx.fillRect(cx - 5, ey + 1, 4, 3);
+        ctx.fillRect(cx + 3, ey - 4, 2, 7);
+        ctx.fillRect(cx + 1, ey + 2, 4, 3);
+        ctx.fillRect(cx - 2, ey - 5, 7, 2);
+        break;
+      case 'sweat':
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(cx - 1, ey - 5, 2, 2);
+        ctx.fillRect(cx - 2, ey - 3, 4, 4);
+        ctx.fillRect(cx - 3, ey - 1, 6, 4);
+        ctx.fillRect(cx - 2, ey + 3, 4, 1);
+        ctx.fillStyle = '#e0f2fe';
+        ctx.fillRect(cx - 2, ey - 1, 1, 3);
+        break;
+      case 'shock':
+        ctx.fillStyle = '#f87171';
+        ctx.fillRect(cx - 1, ey - 5, 3, 6);
+        ctx.fillRect(cx - 1, ey + 3, 3, 2);
+        ctx.fillStyle = '#fecaca';
+        ctx.fillRect(cx - 1, ey - 5, 1, 3);
+        break;
+      case 'heart':
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(cx - 4, ey - 4, 3, 3);
+        ctx.fillRect(cx + 1, ey - 4, 3, 3);
+        ctx.fillRect(cx - 5, ey - 3, 10, 3);
+        ctx.fillRect(cx - 4, ey, 8, 2);
+        ctx.fillRect(cx - 2, ey + 2, 4, 2);
+        ctx.fillRect(cx - 1, ey + 4, 2, 1);
+        ctx.fillStyle = '#fef9c3';
+        ctx.fillRect(cx - 4, ey - 3, 2, 1);
+        break;
+    }
+  } finally {
+    ctx.restore();
   }
-  ctx.restore();
 }
 
 interface NameTagBox {
@@ -3352,108 +3392,111 @@ function drawAllNameplatesNonOverlapping(
   state: LighthouseRenderState
 ): void {
   ctx.save();
-  ctx.font = 'bold 9px "Microsoft YaHei", "PingFang SC", monospace';
+  try {
+    ctx.font = 'bold 9px "Microsoft YaHei", "PingFang SC", monospace';
 
-  const lhFloorY = getLighthouseFloorY(state.floorId);
-  const lhDelta = lhFloorY - LIGHTHOUSE_FLOOR_Y;
-  const tags: NameTagBox[] = state.actors.map((actor) => {
-    const label = actor.name;
-    const tw = Math.ceil(ctx.measureText(label).width);
-    const pillW = Math.max(34, tw + (actor.isSpeaking ? 16 : 12));
-    const pillX = Math.max(
-      6,
-      Math.min(LIGHTHOUSE_W - pillW - 6, Math.round(actor.x - pillW / 2))
-    );
-    return {
-      label,
-      cx: Math.round(actor.x),
-      y: Math.round(actor.y + lhDelta) + 6,
-      speaking: Boolean(actor.isSpeaking),
-      isPlayer: false,
-      pillW,
-      pillX,
-    };
-  });
+    const lhFloorY = getLighthouseFloorY(state.floorId);
+    const lhDelta = lhFloorY - LIGHTHOUSE_FLOOR_Y;
+    const tags: NameTagBox[] = state.actors.map((actor) => {
+      const label = actor.name;
+      const tw = Math.ceil(ctx.measureText(label).width);
+      const pillW = Math.max(34, tw + (actor.isSpeaking ? 16 : 12));
+      const pillX = Math.max(
+        6,
+        Math.min(LIGHTHOUSE_W - pillW - 6, Math.round(actor.x - pillW / 2))
+      );
+      return {
+        label,
+        cx: Math.round(actor.x),
+        y: Math.round(actor.y + lhDelta) + 6,
+        speaking: Boolean(actor.isSpeaking),
+        isPlayer: false,
+        pillW,
+        pillX,
+      };
+    });
 
-  const pillH = 13;
-  const safeBottomY = 316;
-  const pLabel = state.playerName || '旅人';
-  const pTw = Math.ceil(ctx.measureText(pLabel).width);
-  const pPillW = Math.max(34, pTw + (state.playerSpeaking ? 16 : 12));
-  const pBelowY = lhFloorY + 6;
-  const pTagY =
-    lhFloorY >= 304 || pBelowY + pillH > safeBottomY
-      ? Math.max(16, Math.round(lhFloorY - state.playerHopY - 80 - pillH))
-      : pBelowY;
-  tags.push({
-    label: pLabel,
-    cx: Math.round(state.playerX),
-    y: pTagY,
-    speaking: state.playerSpeaking,
-    isPlayer: true,
-    pillW: pPillW,
-    pillX: Math.max(
-      6,
-      Math.min(LIGHTHOUSE_W - pPillW - 6, Math.round(state.playerX - pPillW / 2))
-    ),
-  });
+    const pillH = 13;
+    const safeBottomY = 316;
+    const pLabel = state.playerName || '旅人';
+    const pTw = Math.ceil(ctx.measureText(pLabel).width);
+    const pPillW = Math.max(34, pTw + (state.playerSpeaking ? 16 : 12));
+    const pBelowY = lhFloorY + 6;
+    const pTagY =
+      lhFloorY >= 304 || pBelowY + pillH > safeBottomY
+        ? Math.max(16, Math.round(lhFloorY - state.playerHopY - 80 - pillH))
+        : pBelowY;
+    tags.push({
+      label: pLabel,
+      cx: Math.round(state.playerX),
+      y: pTagY,
+      speaking: state.playerSpeaking,
+      isPlayer: true,
+      pillW: pPillW,
+      pillX: Math.max(
+        6,
+        Math.min(LIGHTHOUSE_W - pPillW - 6, Math.round(state.playerX - pPillW / 2))
+      ),
+    });
 
-  // Gently resolve horizontal collisions per vertical band so compact name tags never overlap
-  const gap = 4;
-  for (const band of [tags.filter((t) => t.y < 260), tags.filter((t) => t.y >= 260)]) {
-    band.sort((a, b) => a.pillX - b.pillX);
-    for (let i = 1; i < band.length; i++) {
-      const prev = band[i - 1];
-      const cur = band[i];
-      if (cur.pillX < prev.pillX + prev.pillW + gap) {
-        cur.pillX = Math.min(LIGHTHOUSE_W - cur.pillW - 6, prev.pillX + prev.pillW + gap);
+    // Gently resolve horizontal collisions per vertical band so compact name tags never overlap
+    const gap = 4;
+    for (const band of [tags.filter((t) => t.y < 260), tags.filter((t) => t.y >= 260)]) {
+      band.sort((a, b) => a.pillX - b.pillX);
+      for (let i = 1; i < band.length; i++) {
+        const prev = band[i - 1];
+        const cur = band[i];
+        if (cur.pillX < prev.pillX + prev.pillW + gap) {
+          cur.pillX = Math.min(LIGHTHOUSE_W - cur.pillW - 6, prev.pillX + prev.pillW + gap);
+        }
+      }
+      for (let i = band.length - 2; i >= 0; i--) {
+        const next = band[i + 1];
+        const cur = band[i];
+        if (cur.pillX + cur.pillW + gap > next.pillX) {
+          cur.pillX = Math.max(6, next.pillX - cur.pillW - gap);
+        }
       }
     }
-    for (let i = band.length - 2; i >= 0; i--) {
-      const next = band[i + 1];
-      const cur = band[i];
-      if (cur.pillX + cur.pillW + gap > next.pillX) {
-        cur.pillX = Math.max(6, next.pillX - cur.pillW - gap);
-      }
-    }
-  }
 
-  for (const tag of tags) {
-    const borderCol = tag.speaking
-      ? '#fbbf24'
-      : tag.isPlayer
-        ? '#38bdf8'
-        : '#64748b';
-    const topHi = tag.speaking
-      ? 'rgba(254, 240, 138, 0.78)'
-      : tag.isPlayer
-        ? 'rgba(125, 211, 252, 0.5)'
-        : 'rgba(148, 163, 184, 0.45)';
-    drawSteppedPill(
-      ctx,
-      tag.pillX,
-      tag.y,
-      tag.pillW,
-      pillH,
-      tag.speaking ? 'rgba(28, 22, 46, 0.94)' : 'rgba(15, 23, 42, 0.88)',
-      borderCol,
-      topHi
-    );
-    if (tag.speaking) {
-      const pip = Math.sin(state.time * 7.5) > -0.2 ? '#fef08a' : '#f59e0b';
-      rect(ctx, tag.pillX + 3, tag.y + 6, 2, 2, pip);
-      rect(ctx, tag.pillX + tag.pillW - 5, tag.y + 6, 2, 2, pip);
+    for (const tag of tags) {
+      const borderCol = tag.speaking
+        ? '#fbbf24'
+        : tag.isPlayer
+          ? '#38bdf8'
+          : '#64748b';
+      const topHi = tag.speaking
+        ? 'rgba(254, 240, 138, 0.78)'
+        : tag.isPlayer
+          ? 'rgba(125, 211, 252, 0.5)'
+          : 'rgba(148, 163, 184, 0.45)';
+      drawSteppedPill(
+        ctx,
+        tag.pillX,
+        tag.y,
+        tag.pillW,
+        pillH,
+        tag.speaking ? 'rgba(28, 22, 46, 0.94)' : 'rgba(15, 23, 42, 0.88)',
+        borderCol,
+        topHi
+      );
+      if (tag.speaking) {
+        const pip = Math.sin(state.time * 7.5) > -0.2 ? '#fef08a' : '#f59e0b';
+        rect(ctx, tag.pillX + 3, tag.y + 6, 2, 2, pip);
+        rect(ctx, tag.pillX + tag.pillW - 5, tag.y + 6, 2, 2, pip);
+      }
+      ctx.fillStyle = tag.speaking
+        ? '#fef08a'
+        : tag.isPlayer
+          ? '#e0f2fe'
+          : '#f1f5f9';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(tag.label, tag.pillX + Math.floor(tag.pillW / 2), tag.y + 7);
     }
-    ctx.fillStyle = tag.speaking
-      ? '#fef08a'
-      : tag.isPlayer
-        ? '#e0f2fe'
-        : '#f1f5f9';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(tag.label, tag.pillX + Math.floor(tag.pillW / 2), tag.y + 7);
+  } finally {
+    ctx.restore();
   }
-  ctx.restore();
 }
 
 // ============================================================================
@@ -3567,53 +3610,56 @@ function drawCluesAndStairBeacons(
         ? `✓ ${clue.label}`
         : `${clue.emoji} ${clue.label}`;
       ctx.save();
-      ctx.font = '700 10px "Microsoft YaHei", "PingFang SC", monospace';
-      const textW = Math.ceil(ctx.measureText(labelText).width);
-      const pillW = Math.max(52, Math.min(186, textW + 14));
-      const pillH = 16;
-      const pillX = Math.max(
-        8,
-        Math.min(LIGHTHOUSE_W - pillW - 8, Math.round(cx - pillW / 2))
-      );
-      const pillY = Math.max(36, y1 - 20);
+      try {
+        ctx.font = '700 10px "Microsoft YaHei", "PingFang SC", monospace';
+        const textW = Math.ceil(ctx.measureText(labelText).width);
+        const pillW = Math.max(52, Math.min(186, textW + 14));
+        const pillH = 16;
+        const pillX = Math.max(
+          8,
+          Math.min(LIGHTHOUSE_W - pillW - 8, Math.round(cx - pillW / 2))
+        );
+        const pillY = Math.max(36, y1 - 20);
 
-      drawSteppedPill(
-        ctx,
-        pillX,
-        pillY,
-        pillW,
-        pillH,
-        isTabooTrap
-          ? 'rgba(42, 8, 16, 0.94)'
+        drawSteppedPill(
+          ctx,
+          pillX,
+          pillY,
+          pillW,
+          pillH,
+          isTabooTrap
+            ? 'rgba(42, 8, 16, 0.94)'
+            : isDoneClue
+              ? 'rgba(8, 32, 26, 0.92)'
+              : isCyanHighlight
+                ? 'rgba(8, 34, 52, 0.94)'
+                : active
+                  ? 'rgba(34, 24, 50, 0.94)'
+                  : 'rgba(15, 23, 42, 0.9)',
+          borderCol,
+          isTabooTrap
+            ? 'rgba(254, 202, 202, 0.72)'
+            : isDoneClue
+              ? 'rgba(167, 243, 208, 0.65)'
+              : isCyanHighlight
+                ? 'rgba(165, 243, 252, 0.8)'
+                : 'rgba(254, 249, 195, 0.7)'
+        );
+        ctx.fillStyle = isTabooTrap
+          ? '#fecaca'
           : isDoneClue
-            ? 'rgba(8, 32, 26, 0.92)'
+            ? '#a7f3d0'
             : isCyanHighlight
-              ? 'rgba(8, 34, 52, 0.94)'
+              ? '#ecfeff'
               : active
-                ? 'rgba(34, 24, 50, 0.94)'
-                : 'rgba(15, 23, 42, 0.9)',
-        borderCol,
-        isTabooTrap
-          ? 'rgba(254, 202, 202, 0.72)'
-          : isDoneClue
-            ? 'rgba(167, 243, 208, 0.65)'
-            : isCyanHighlight
-              ? 'rgba(165, 243, 252, 0.8)'
-              : 'rgba(254, 249, 195, 0.7)'
-      );
-      ctx.fillStyle = isTabooTrap
-        ? '#fecaca'
-        : isDoneClue
-          ? '#a7f3d0'
-          : isCyanHighlight
-            ? '#ecfeff'
-            : active
-              ? '#fef9c3'
-              : '#fde68a';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(labelText, pillX + Math.floor(pillW / 2), pillY + 8);
-      ctx.restore();
+                ? '#fef9c3'
+                : '#fde68a';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(labelText, pillX + Math.floor(pillW / 2), pillY + 8);
+      } finally {
+        ctx.restore();
+      }
   }
 
   // 2. Stairway Down / Up Floating Signposts
@@ -3649,34 +3695,37 @@ function drawCluesAndStairBeacons(
     }
 
     ctx.save();
-    ctx.font = '700 10px "Microsoft YaHei", "PingFang SC", monospace';
-    const tw = Math.ceil(ctx.measureText(text).width);
-    const pw = Math.max(58, tw + 14);
-    const ph = 17;
-    const px0 = Math.max(
-      6,
-      Math.min(LIGHTHOUSE_W - pw - 6, Math.round(x - pw / 2))
-    );
-    const py0 = 104 + bob;
-    drawSteppedPill(
-      ctx,
-      px0,
-      py0,
-      pw,
-      ph,
-      recommended
-        ? 'rgba(42, 24, 6, 0.96)'
-        : hovered
-          ? 'rgba(14, 34, 54, 0.96)'
-          : 'rgba(15, 23, 42, 0.88)',
-      recommended || hovered ? '#fde047' : accentHex,
-      recommended ? 'rgba(254, 240, 138, 0.9)' : 'rgba(224, 242, 254, 0.6)'
-    );
-    ctx.fillStyle = recommended || hovered ? '#fef08a' : '#e0f2fe';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(text, px0 + Math.floor(pw / 2), py0 + 8.5);
-    ctx.restore();
+    try {
+      ctx.font = '700 10px "Microsoft YaHei", "PingFang SC", monospace';
+      const tw = Math.ceil(ctx.measureText(text).width);
+      const pw = Math.max(58, tw + 14);
+      const ph = 17;
+      const px0 = Math.max(
+        6,
+        Math.min(LIGHTHOUSE_W - pw - 6, Math.round(x - pw / 2))
+      );
+      const py0 = 104 + bob;
+      drawSteppedPill(
+        ctx,
+        px0,
+        py0,
+        pw,
+        ph,
+        recommended
+          ? 'rgba(42, 24, 6, 0.96)'
+          : hovered
+            ? 'rgba(14, 34, 54, 0.96)'
+            : 'rgba(15, 23, 42, 0.88)',
+        recommended || hovered ? '#fde047' : accentHex,
+        recommended ? 'rgba(254, 240, 138, 0.9)' : 'rgba(224, 242, 254, 0.6)'
+      );
+      ctx.fillStyle = recommended || hovered ? '#fef08a' : '#e0f2fe';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, px0 + Math.floor(pw / 2), py0 + 8.5);
+    } finally {
+      ctx.restore();
+    }
   };
 
   if (state.hasStairsDown && state.stairsDownLabel) {
@@ -3713,90 +3762,95 @@ function drawStageCueOverlayHiRes(
   const t = state.time;
 
   beginHiRes(ctx);
-  if (cue === 'warm_hearth') {
-    const p = 0.85 + 0.15 * Math.sin(t * 5.2);
-    drawLayeredGlow(ctx, 260, 448, 224, 152, 251, 146, 60, 0.16 * p, 4);
-  } else if (cue === 'mist_swirl') {
-    for (let i = 0; i < 6; i++) {
-      const fx =
-        (((i * 236 - t * (32 + (i % 3) * 12)) % (HIRES_W + 240)) +
-          (HIRES_W + 240)) %
-          (HIRES_W + 240) -
-        120;
-      const fy = 532 + (i % 3) * 24;
-      drawLayeredGlow(ctx, fx, fy, 128, 28, 148, 220, 242, 0.15, 3);
-    }
-  } else if (cue === 'clockwork_chime') {
-    const cx = 428;
-    const cy = 264;
-    for (let k = 0; k < 2; k++) {
-      const r = 40 + ((t * 96 + k * 72) % 180);
-      const a = Math.max(0, 0.36 - r / 520);
-      drawPixelEllipseRing(
-        ctx,
-        cx,
-        cy,
-        r,
-        r,
-        3,
-        `rgba(253, 224, 71, ${a.toFixed(2)})`
+  try {
+    if (cue === 'warm_hearth') {
+      const p = 0.85 + 0.15 * Math.sin(t * 5.2);
+      drawLayeredGlow(ctx, 260, 448, 224, 152, 251, 146, 60, 0.16 * p, 4);
+    } else if (cue === 'mist_swirl') {
+      for (let i = 0; i < 6; i++) {
+        const fx =
+          (((i * 236 - t * (32 + (i % 3) * 12)) % (HIRES_W + 240)) +
+            (HIRES_W + 240)) %
+            (HIRES_W + 240) -
+          120;
+        const fy = 532 + (i % 3) * 24;
+        drawLayeredGlow(ctx, fx, fy, 128, 28, 148, 220, 242, 0.15, 3);
+      }
+    } else if (cue === 'clockwork_chime') {
+      const cx = 428;
+      const cy = 264;
+      for (let k = 0; k < 2; k++) {
+        const r = 40 + ((t * 96 + k * 72) % 180);
+        const a = Math.max(0, 0.36 - r / 520);
+        drawPixelEllipseRing(
+          ctx,
+          cx,
+          cy,
+          r,
+          r,
+          3,
+          `rgba(253, 224, 71, ${a.toFixed(2)})`
+        );
+      }
+    } else if (cue === 'harmonic_wave') {
+      const cx = state.floorId === 'lantern_deck' ? 640 : 910;
+      const cy = state.floorId === 'lantern_deck' ? 308 : 374;
+      for (let k = 0; k < 3; k++) {
+        const r = 48 + ((t * 108 + k * 84) % 260);
+        const a = Math.max(0, 0.42 - r / 640);
+        drawPixelEllipseRing(
+          ctx,
+          cx,
+          cy,
+          r,
+          r,
+          3,
+          `rgba(103, 232, 249, ${a.toFixed(2)})`
+        );
+      }
+    } else if (cue === 'starlight_symphony' || state.symphonyProgress > 0.05) {
+      const strength = Math.max(
+        state.symphonyProgress,
+        cue === 'starlight_symphony' ? 0.85 : 0
       );
+      // Shimmering golden-cyan stardust motes floating upward across the glass dome
+      for (let m = 0; m < 44; m++) {
+        const mx =
+          ((m * 61 + t * (20 + (m % 4) * 6)) % (HIRES_W - 48)) + 24;
+        const my =
+          (((m * 53 - t * (28 + (m % 3) * 10)) % 520) + 520) % 520 + 56;
+        const tw = 0.45 + 0.55 * Math.sin(t * 4.2 + m * 1.9);
+        ctx.fillStyle =
+          m % 2 === 0
+            ? `rgba(254, 240, 138, ${(0.85 * tw * strength).toFixed(2)})`
+            : `rgba(103, 232, 249, ${(0.85 * tw * strength).toFixed(2)})`;
+        const sz = m % 4 === 0 ? 4 : 2;
+        ctx.fillRect(Math.round(mx), Math.round(my), sz, sz);
+      }
     }
-  } else if (cue === 'harmonic_wave') {
-    const cx = state.floorId === 'lantern_deck' ? 640 : 910;
-    const cy = state.floorId === 'lantern_deck' ? 308 : 374;
-    for (let k = 0; k < 3; k++) {
-      const r = 48 + ((t * 108 + k * 84) % 260);
-      const a = Math.max(0, 0.42 - r / 640);
-      drawPixelEllipseRing(
-        ctx,
-        cx,
-        cy,
-        r,
-        r,
-        3,
-        `rgba(103, 232, 249, ${a.toFixed(2)})`
-      );
-    }
-  } else if (cue === 'starlight_symphony' || state.symphonyProgress > 0.05) {
-    const strength = Math.max(
-      state.symphonyProgress,
-      cue === 'starlight_symphony' ? 0.85 : 0
-    );
-    // Shimmering golden-cyan stardust motes floating upward across the glass dome
-    for (let m = 0; m < 44; m++) {
-      const mx =
-        ((m * 61 + t * (20 + (m % 4) * 6)) % (HIRES_W - 48)) + 24;
-      const my =
-        (((m * 53 - t * (28 + (m % 3) * 10)) % 520) + 520) % 520 + 56;
-      const tw = 0.45 + 0.55 * Math.sin(t * 4.2 + m * 1.9);
-      ctx.fillStyle =
-        m % 2 === 0
-          ? `rgba(254, 240, 138, ${(0.85 * tw * strength).toFixed(2)})`
-          : `rgba(103, 232, 249, ${(0.85 * tw * strength).toFixed(2)})`;
-      const sz = m % 4 === 0 ? 4 : 2;
-      ctx.fillRect(Math.round(mx), Math.round(my), sz, sz);
-    }
+  } finally {
+    endHiRes(ctx);
   }
-  endHiRes(ctx);
 }
 
 function drawForegroundSillHiRes(ctx: CanvasRenderingContext2D, isHd = false): void {
   beginHiRes(ctx);
-  if (isHd) {
-    // Sleek 8px maritime trim so full 1280×720 HD lighthouse floor stays 100% unobstructed!
-    pFill(ctx, 0, HIRES_H - 8, HIRES_W, 8, '#090e17');
-    pFill(ctx, 0, HIRES_H - 10, HIRES_W, 2, '#c89b4b');
+  try {
+    if (isHd) {
+      // Sleek 8px maritime trim so full 1280×720 HD lighthouse floor stays 100% unobstructed!
+      pFill(ctx, 0, HIRES_H - 8, HIRES_W, 8, '#090e17');
+      pFill(ctx, 0, HIRES_H - 10, HIRES_W, 2, '#c89b4b');
+      return;
+    }
+    pFill(ctx, 0, 640, HIRES_W, 80, '#090e17');
+    pFill(ctx, 0, 640, HIRES_W, 6, '#1e293b');
+    pFill(ctx, 0, 646, HIRES_W, 3, '#c89b4b');
+    pFill(ctx, 0, 649, HIRES_W, 2, '#5c3a14');
+    // Riveted cast-iron diorama trim band
+    drawRivetStripHiRes(ctx, 28, 658, 22, 58, 0, '#94a3b8', '#475569', '#05080f');
+  } finally {
     endHiRes(ctx);
-    return;
   }
-  pFill(ctx, 0, 640, HIRES_W, 80, '#090e17');
-  pFill(ctx, 0, 640, HIRES_W, 6, '#1e293b');
-  pFill(ctx, 0, 646, HIRES_W, 3, '#c89b4b');
-  pFill(ctx, 0, 649, HIRES_W, 2, '#5c3a14');
-  // Riveted cast-iron diorama trim band
-  drawRivetStripHiRes(ctx, 28, 658, 22, 58, 0, '#94a3b8', '#475569', '#05080f');
-  endHiRes(ctx);
 }
 
 function drawFloorHorrorDetails(
@@ -4176,179 +4230,231 @@ function buildLighthousePixelcorePreset(
 
 export function renderLighthouseFloor(
   ctx: CanvasRenderingContext2D,
-  state: LighthouseRenderState
+  rawState: LighthouseRenderState
 ): void {
-  if (ctx.canvas.width <= 0 || ctx.canvas.height <= 0) return;
+  if (
+    ctx.canvas &&
+    (!Number.isFinite(ctx.canvas.width) ||
+      !Number.isFinite(ctx.canvas.height) ||
+      ctx.canvas.width <= 0 ||
+      ctx.canvas.height <= 0)
+  ) {
+    return;
+  }
+
+  const safeTime = Number.isFinite(rawState.time) ? Math.max(0, rawState.time) : 0;
+  const safePlayerX = Number.isFinite(rawState.playerX) ? rawState.playerX : LIGHTHOUSE_W / 2;
+  const safePlayerHopY = Number.isFinite(rawState.playerHopY) ? rawState.playerHopY : 0;
+  const safeWalkTargetX =
+    rawState.walkTargetX !== null && Number.isFinite(rawState.walkTargetX)
+      ? rawState.walkTargetX
+      : null;
+  const safeActors = rawState.actors
+    .filter((a) => Number.isFinite(a.x) && Number.isFinite(a.y))
+    .map((a) => (Number.isFinite(a.hopOffset) ? a : { ...a, hopOffset: 0 }));
+  const state: LighthouseRenderState = {
+    ...rawState,
+    time: safeTime,
+    playerX: safePlayerX,
+    playerHopY: safePlayerHopY,
+    walkTargetX: safeWalkTargetX,
+    actors: safeActors,
+    symphonyProgress: clamp01(rawState.symphonyProgress),
+    gearClutchProgress:
+      rawState.gearClutchProgress !== undefined ? clamp01(rawState.gearClutchProgress) : undefined,
+    beaconIgniteProgress:
+      rawState.beaconIgniteProgress !== undefined
+        ? clamp01(rawState.beaconIgniteProgress)
+        : undefined,
+    horrorIntensity:
+      rawState.horrorIntensity !== undefined ? clamp01(rawState.horrorIntensity) : undefined,
+  };
+
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
+  try {
+    ctx.imageSmoothingEnabled = false;
 
-  const camApplied = beginCinematicCameraTransform(
-    ctx,
-    state.cinematicCam,
-    LIGHTHOUSE_W,
-    LIGHTHOUSE_H
-  );
-
-  // 1. Native 1280×720 Koi-Density architectural backdrop & animated maritime details
-  drawFloorSceneHiRes(ctx, state);
-
-  // 1b. Gritty 16+ horror environmental grime (dried stains, scratch marks, cobwebs & porthole eyes)
-  drawFloorHorrorDetails(ctx, state);
-
-  // 2. Click-to-walk destination ripple (aligned per-floor to HD floorY)
-  const floorY = getLighthouseFloorY(state.floorId);
-  const floorDelta = floorY - LIGHTHOUSE_FLOOR_Y;
-  const drewHdFloor = isHdSceneReady(LIGHTHOUSE_HD_SCENE_IDS[state.floorId]);
-  if (state.walkTargetX !== null && state.showInteractiveMarkers) {
-    drawWalkTargetBeacon(ctx, state.walkTargetX, state.time, floorY);
-  }
-
-  // 3. Clue & Stairway Beacons (cleanly hidden during cutscenes!)
-  drawCluesAndStairBeacons(ctx, state);
-
-  // 4. Y-Sorted Unified 72×96 Marine Cast + Player (1.5x / 1.52x Scale matching town stature!)
-  const timeMs = Math.max(0, state.time * 1000);
-  type DepthItem =
-    | { kind: 'actor'; y: number; order: number; actor: LighthouseRenderActor }
-    | { kind: 'player'; y: number; order: number };
-
-  const items: DepthItem[] = state.actors.map((actor, idx) => ({
-    kind: 'actor',
-    y: actor.y + floorDelta,
-    order: idx,
-    actor: { ...actor, y: actor.y + floorDelta },
-  }));
-  items.push({ kind: 'player', y: floorY, order: 1000 });
-  items.sort((a, b) => (a.y !== b.y ? a.y - b.y : a.order - b.order));
-
-  for (const item of items) {
-    if (item.kind === 'actor') {
-      drawUnifiedMarineActor(ctx, item.actor, state, timeMs);
-    } else {
-      // Subtle golden ring underfoot when player speaks
-      if (state.playerSpeaking) {
-        const pulse = 0.88 + 0.12 * Math.sin(state.time * 5.2);
-        drawLayeredGlow(
-          ctx,
-          state.playerX,
-          floorY + 1,
-          22 * pulse,
-          7.5 * pulse,
-          251,
-          191,
-          36,
-          0.36,
-          3
-        );
-        drawPixelEllipseRing(
-          ctx,
-          Math.round(state.playerX),
-          floorY + 1,
-          Math.round(17 * pulse),
-          Math.round(5.4 * pulse),
-          1,
-          'rgba(254, 240, 138, 0.82)'
-        );
-      }
-
-      // Player rendered at 1.52x scale matching Koi-Density NPC stature
-      const playerScale = 1.52;
-      ctx.save();
-      ctx.translate(
-        Math.round(state.playerX),
-        Math.round(floorY - state.playerHopY)
-      );
-      ctx.scale(playerScale, playerScale);
-      drawWorldCharacter(
+    let camApplied = false;
+    let renderCompleted = false;
+    try {
+      camApplied = beginCinematicCameraTransform(
         ctx,
-        0,
-        0,
-        state.character,
-        state.facing,
-        state.walking,
-        timeMs,
-        false
+        state.cinematicCam,
+        LIGHTHOUSE_W,
+        LIGHTHOUSE_H
       );
-      ctx.restore();
-    }
-  }
 
-  // 5. Atmospheric stage cue overlays + Pixelcore 2D Scene Lighting + foreground diorama sill
-  drawStageCueOverlayHiRes(ctx, state);
+      // 1. Native 1280×720 Koi-Density architectural backdrop & animated maritime details
+      drawFloorSceneHiRes(ctx, state);
 
-  // Compute progressive storm-horror intensity before lighting & storm overlays
-  const baseHorror =
-    state.horrorIntensity !== undefined
-      ? clamp01(state.horrorIntensity)
-      : clamp01(1 - clamp01(state.symphonyProgress));
-  const activeHorror = clamp01(baseHorror * (1 - clamp01(state.symphonyProgress) * 0.92));
+      // 1b. Gritty 16+ horror environmental grime (dried stains, scratch marks, cobwebs & porthole eyes)
+      drawFloorHorrorDetails(ctx, state);
 
-  applyPixelcoreSceneLighting(
-    ctx,
-    LIGHTHOUSE_W,
-    LIGHTHOUSE_H,
-    state.time,
-    buildLighthousePixelcorePreset(state, activeHorror)
-  );
+      // 2. Click-to-walk destination ripple (aligned per-floor to HD floorY)
+      const floorY = getLighthouseFloorY(state.floorId);
+      const floorDelta = floorY - LIGHTHOUSE_FLOOR_Y;
+      const drewHdFloor = isHdSceneReady(LIGHTHOUSE_HD_SCENE_IDS[state.floorId]);
+      if (state.walkTargetX !== null && state.showInteractiveMarkers) {
+        drawWalkTargetBeacon(ctx, state.walkTargetX, state.time, floorY);
+      }
 
-  drawForegroundSillHiRes(ctx, drewHdFloor);
+      // 3. Clue & Stairway Beacons (cleanly hidden during cutscenes!)
+      drawCluesAndStairBeacons(ctx, state);
 
-  // 5b. Progressive Storm Sky Darkening & Supernatural Beacon Escalation (0 = peaceful misty start -> 0.88 peak 404° phantom storm, fades to 0 on dawn!)
+      // 4. Y-Sorted Unified 72×96 Marine Cast + Player (1.5x / 1.52x Scale matching town stature!)
+      const timeMs = Math.max(0, state.time * 1000);
+      type DepthItem =
+        | { kind: 'actor'; y: number; order: number; actor: LighthouseRenderActor }
+        | { kind: 'player'; y: number; order: number };
 
-  if (activeHorror > 0.02) {
-    // Darkened storm-sky pressure creeping across upper vault (cached unit-alpha gradient — zero shadowBlur!)
-    const stormH = Math.round(LIGHTHOUSE_H * 0.58);
-    const stormSky = getCachedLighthouseGradient(ctx, `stormSky:${stormH}`, (c) => {
-      const g = c.createLinearGradient(0, 0, 0, stormH);
-      g.addColorStop(0, 'rgba(6, 10, 26, 0.56)');
-      g.addColorStop(0.55, 'rgba(14, 24, 48, 0.28)');
-      g.addColorStop(1, 'rgba(6, 10, 26, 0)');
-      return g;
-    });
-    const prevStormAlpha = ctx.globalAlpha;
-    ctx.globalAlpha = prevStormAlpha * activeHorror;
-    ctx.fillStyle = stormSky;
-    ctx.fillRect(0, 0, LIGHTHOUSE_W, stormH);
-    ctx.globalAlpha = prevStormAlpha;
+      const items: DepthItem[] = state.actors.map((actor, idx) => ({
+        kind: 'actor',
+        y: actor.y + floorDelta,
+        order: idx,
+        actor: { ...actor, y: actor.y + floorDelta },
+      }));
+      items.push({ kind: 'player', y: floorY, order: 1000 });
+      items.sort((a, b) => (a.y !== b.y ? a.y - b.y : a.order - b.order));
 
-    // At 404° reversed-beacon escalation (>= 0.5), drifting ghostly sea-lantern motes rise through the mist
-    if (activeHorror >= 0.5) {
-      const moteStrength = clamp01((activeHorror - 0.5) / 0.38);
-      for (let i = 0; i < 14; i++) {
-        const mx = Math.round(
-          ((i * 49 + 23 + Math.sin(state.time * 1.1 + i * 1.7) * 18) % (LIGHTHOUSE_W - 24)) + 12
+      for (const item of items) {
+        if (item.kind === 'actor') {
+          drawUnifiedMarineActor(ctx, item.actor, state, timeMs);
+        } else {
+          // Subtle golden ring underfoot when player speaks
+          if (state.playerSpeaking) {
+            const pulse = 0.88 + 0.12 * Math.sin(state.time * 5.2);
+            drawLayeredGlow(
+              ctx,
+              state.playerX,
+              floorY + 1,
+              22 * pulse,
+              7.5 * pulse,
+              251,
+              191,
+              36,
+              0.36,
+              3
+            );
+            drawPixelEllipseRing(
+              ctx,
+              Math.round(state.playerX),
+              floorY + 1,
+              Math.round(17 * pulse),
+              Math.round(5.4 * pulse),
+              1,
+              'rgba(254, 240, 138, 0.82)'
+            );
+          }
+
+          // Player rendered at 1.52x scale matching Koi-Density NPC stature
+          const playerScale = 1.52;
+          ctx.save();
+          try {
+            ctx.translate(
+              Math.round(state.playerX),
+              Math.round(floorY - state.playerHopY)
+            );
+            ctx.scale(playerScale, playerScale);
+            drawWorldCharacter(
+              ctx,
+              0,
+              0,
+              state.character,
+              state.facing,
+              state.walking,
+              timeMs,
+              false
+            );
+          } finally {
+            ctx.restore();
+          }
+        }
+      }
+
+      // 5. Atmospheric stage cue overlays + Pixelcore 2D Scene Lighting + foreground diorama sill
+      drawStageCueOverlayHiRes(ctx, state);
+
+      // Compute progressive storm-horror intensity before lighting & storm overlays
+      const baseHorror =
+        state.horrorIntensity !== undefined
+          ? clamp01(state.horrorIntensity)
+          : clamp01(1 - clamp01(state.symphonyProgress));
+      const activeHorror = clamp01(baseHorror * (1 - clamp01(state.symphonyProgress) * 0.92));
+
+      applyPixelcoreSceneLighting(
+        ctx,
+        LIGHTHOUSE_W,
+        LIGHTHOUSE_H,
+        state.time,
+        buildLighthousePixelcorePreset(state, activeHorror)
+      );
+
+      drawForegroundSillHiRes(ctx, drewHdFloor);
+
+      // 5b. Progressive Storm Sky Darkening & Supernatural Beacon Escalation (0 = peaceful misty start -> 0.88 peak 404° phantom storm, fades to 0 on dawn!)
+
+      if (activeHorror > 0.02) {
+        // Darkened storm-sky pressure creeping across upper vault (cached unit-alpha gradient — zero shadowBlur!)
+        const stormH = Math.round(LIGHTHOUSE_H * 0.58);
+        const stormSky = getCachedLighthouseGradient(ctx, `stormSky:${stormH}`, (c) => {
+          const g = c.createLinearGradient(0, 0, 0, stormH);
+          g.addColorStop(0, 'rgba(6, 10, 26, 0.56)');
+          g.addColorStop(0.55, 'rgba(14, 24, 48, 0.28)');
+          g.addColorStop(1, 'rgba(6, 10, 26, 0)');
+          return g;
+        });
+        const prevStormAlpha = ctx.globalAlpha;
+        ctx.globalAlpha = prevStormAlpha * activeHorror;
+        ctx.fillStyle = stormSky;
+        ctx.fillRect(0, 0, LIGHTHOUSE_W, stormH);
+        ctx.globalAlpha = prevStormAlpha;
+
+        // At 404° reversed-beacon escalation (>= 0.5), drifting ghostly sea-lantern motes rise through the mist
+        if (activeHorror >= 0.5) {
+          const moteStrength = clamp01((activeHorror - 0.5) / 0.38);
+          for (let i = 0; i < 14; i++) {
+            const mx = Math.round(
+              ((i * 49 + 23 + Math.sin(state.time * 1.1 + i * 1.7) * 18) % (LIGHTHOUSE_W - 24)) + 12
+            );
+            const my = Math.round(
+              LIGHTHOUSE_H - (((state.time * (14 + (i % 4) * 5) + i * 37) % (LIGHTHOUSE_H - 32)) + 16)
+            );
+            ctx.fillStyle =
+              i % 3 === 0
+                ? `rgba(103, 232, 249, ${(0.55 * moteStrength).toFixed(3)})`
+                : `rgba(167, 243, 208, ${(0.38 * moteStrength).toFixed(3)})`;
+            ctx.fillRect(mx, my, i % 4 === 0 ? 3 : 2, i % 4 === 0 ? 3 : 2);
+          }
+        }
+
+        renderHorrorAtmosphereOverlay(ctx, state.time, {
+          dreadLevel: activeHorror * 0.62,
+          tint: 'abyss',
+          enableFlicker: activeHorror >= 0.45,
+        });
+      }
+
+      // 6. Crisp unobstructed Actor emotes & non-overlapping Actor + Player nameplates on top
+      for (const actor of state.actors) {
+        drawMarineActorEmote(ctx, { ...actor, y: actor.y + floorDelta }, state.time);
+      }
+      drawAllNameplatesNonOverlapping(ctx, state);
+
+      renderCompleted = true;
+    } finally {
+      if (renderCompleted) {
+        endCinematicCameraTransform(
+          ctx,
+          state.cinematicCam,
+          camApplied,
+          LIGHTHOUSE_W,
+          LIGHTHOUSE_H
         );
-        const my = Math.round(
-          LIGHTHOUSE_H - (((state.time * (14 + (i % 4) * 5) + i * 37) % (LIGHTHOUSE_H - 32)) + 16)
-        );
-        ctx.fillStyle =
-          i % 3 === 0
-            ? `rgba(103, 232, 249, ${(0.55 * moteStrength).toFixed(3)})`
-            : `rgba(167, 243, 208, ${(0.38 * moteStrength).toFixed(3)})`;
-        ctx.fillRect(mx, my, i % 4 === 0 ? 3 : 2, i % 4 === 0 ? 3 : 2);
+      } else if (camApplied) {
+        ctx.restore();
       }
     }
-
-    renderHorrorAtmosphereOverlay(ctx, state.time, {
-      dreadLevel: activeHorror * 0.62,
-      tint: 'abyss',
-      enableFlicker: activeHorror >= 0.45,
-    });
+  } finally {
+    ctx.restore();
   }
-
-  // 6. Crisp unobstructed Actor emotes & non-overlapping Actor + Player nameplates on top
-  for (const actor of state.actors) {
-    drawMarineActorEmote(ctx, { ...actor, y: actor.y + floorDelta }, state.time);
-  }
-  drawAllNameplatesNonOverlapping(ctx, state);
-
-  endCinematicCameraTransform(
-    ctx,
-    state.cinematicCam,
-    camApplied,
-    LIGHTHOUSE_W,
-    LIGHTHOUSE_H
-  );
-
-  ctx.restore();
 }

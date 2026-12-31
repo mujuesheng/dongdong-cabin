@@ -98,7 +98,7 @@ export function drawSwayingIndependentTree(
     return false;
   }
   const img = getModularImage(cat, spriteName);
-  if (!img || img.naturalWidth <= 0 || img.naturalHeight <= 0) return false;
+  if (!img || img.complete === false || img.naturalWidth <= 0 || img.naturalHeight <= 0) return false;
   const bbox = SINGLE_HD_BBOXES[`${cat}/${spriteName}`] ?? ([0, 0, img.naturalWidth, img.naturalHeight] as const);
   const [x0, y0, x1, y1] = bbox;
   const sw = Math.max(1, x1 - x0);

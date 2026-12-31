@@ -459,8 +459,40 @@ export function TownJukeboxModal({
           : soundEngine.getEffectiveSfxVolume()
       );
     };
+    const handleSaveSlotChanged = () => {
+      setActiveCategory('all');
+      setSearchQuery('');
+      restoreSkyPreviewIfNeeded();
+      syncFromEngines();
+    };
+    const onStorage = (ev: StorageEvent) => {
+      try {
+        if (ev.storageArea !== window.localStorage) return;
+      } catch {
+        return;
+      }
+      if (
+        ev.key === null ||
+        ev.key === 'dongdong_world_bgm_v1' ||
+        ev.key === 'dongdong_audio_prefs_v1' ||
+        ev.key === 'dongdong_jukebox_mode_v1'
+      ) {
+        try {
+          soundEngine.reloadPersistence();
+        } catch {
+          // Guard audio reload errors
+        }
+        try {
+          worldBgmEngine.reloadPersistence();
+        } catch {
+          // Guard audio reload errors
+        }
+        syncFromEngines();
+      }
+    };
     window.addEventListener('dongdong:sfx-volume-changed', onSfxChange);
-    window.addEventListener('furrytown:save-slot-changed', syncFromEngines);
+    window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+    window.addEventListener('storage', onStorage);
     const progressTimer = window.setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
       const latest = bgmStatusRef.current;
@@ -470,7 +502,8 @@ export function TownJukeboxModal({
     return () => {
       unsub();
       window.removeEventListener('dongdong:sfx-volume-changed', onSfxChange);
-      window.removeEventListener('furrytown:save-slot-changed', syncFromEngines);
+      window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+      window.removeEventListener('storage', onStorage);
       window.clearInterval(progressTimer);
     };
   }, [open, restoreSkyPreviewIfNeeded]);

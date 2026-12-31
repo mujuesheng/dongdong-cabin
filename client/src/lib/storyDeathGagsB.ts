@@ -1,3 +1,5 @@
+import { isPixelcoreReducedMotion } from './pixelcoreLighting2D';
+
 // ============================================================================
 // Koi-Fish-Density Bespoke Death Gags — Book 3: 《末世重生》 (14 Unique Pixel Gags)
 // Logical canvas: 640×360 (rendered at 2× native 1280×720)
@@ -22,7 +24,13 @@ const DASH_EMPTY: number[] = [];
 // ============================================================================
 
 function clamp(v: number, min: number, max: number): number {
+  if (!Number.isFinite(v)) return min;
   return Math.max(min, Math.min(max, v));
+}
+
+function clamp01(v: number): number {
+  if (!Number.isFinite(v)) return 0;
+  return Math.max(0, Math.min(1, v));
 }
 
 function lerp(a: number, b: number, t: number): number {
@@ -244,21 +252,24 @@ function drawPixelTextOutlined(
   outlineColor = OUTLINE
 ): void {
   ctx.save();
-  ctx.font = `bold ${size}px "Microsoft YaHei", "PingFang SC", monospace`;
-  ctx.textAlign = align;
-  ctx.textBaseline = 'middle';
-  const rx = Math.round(x);
-  const ry = Math.round(y);
-  ctx.fillStyle = outlineColor;
-  ctx.fillText(text, rx - 1, ry);
-  ctx.fillText(text, rx + 1, ry);
-  ctx.fillText(text, rx, ry - 1);
-  ctx.fillText(text, rx, ry + 1);
-  ctx.fillText(text, rx - 1, ry - 1);
-  ctx.fillText(text, rx + 1, ry + 1);
-  ctx.fillStyle = color;
-  ctx.fillText(text, rx, ry);
-  ctx.restore();
+  try {
+    ctx.font = `bold ${size}px "Microsoft YaHei", "PingFang SC", monospace`;
+    ctx.textAlign = align;
+    ctx.textBaseline = 'middle';
+    const rx = Math.round(x);
+    const ry = Math.round(y);
+    ctx.fillStyle = outlineColor;
+    ctx.fillText(text, rx - 1, ry);
+    ctx.fillText(text, rx + 1, ry);
+    ctx.fillText(text, rx, ry - 1);
+    ctx.fillText(text, rx, ry + 1);
+    ctx.fillText(text, rx - 1, ry - 1);
+    ctx.fillText(text, rx + 1, ry + 1);
+    ctx.fillStyle = color;
+    ctx.fillText(text, rx, ry);
+  } finally {
+    ctx.restore();
+  }
 }
 
 function drawStarburst(
@@ -296,18 +307,21 @@ function drawComicTag(
 ): void {
   if (scale <= 0.05) return;
   ctx.save();
-  ctx.translate(Math.round(cx), Math.round(cy));
-  if (rot !== 0) ctx.rotate(rot);
-  ctx.scale(scale, scale);
-  ctx.font = `bold ${fontSize}px "Microsoft YaHei", "PingFang SC", monospace`;
-  const w = Math.max(76, Math.round(ctx.measureText(text).width) + 22);
-  const h = fontSize + 12;
-  // Drop block shadow (pure pixel offset, crisp)
-  rect(ctx, -w / 2 + 3, -h / 2 + 3, w, h, 'rgba(18,11,30,0.65)');
-  outlinedRect(ctx, -w / 2, -h / 2, w, h, bg, OUTLINE);
-  fillPixelBorder(ctx, -w / 2 + 2, -h / 2 + 2, w - 4, h - 4, border, 2);
-  drawPixelTextOutlined(ctx, text, 0, 0.5, textColor, fontSize, 'center', OUTLINE);
-  ctx.restore();
+  try {
+    ctx.translate(Math.round(cx), Math.round(cy));
+    if (rot !== 0) ctx.rotate(rot);
+    ctx.scale(scale, scale);
+    ctx.font = `bold ${fontSize}px "Microsoft YaHei", "PingFang SC", monospace`;
+    const w = Math.max(76, Math.round(ctx.measureText(text).width) + 22);
+    const h = fontSize + 12;
+    // Drop block shadow (pure pixel offset, crisp)
+    rect(ctx, -w / 2 + 3, -h / 2 + 3, w, h, 'rgba(18,11,30,0.65)');
+    outlinedRect(ctx, -w / 2, -h / 2, w, h, bg, OUTLINE);
+    fillPixelBorder(ctx, -w / 2 + 2, -h / 2 + 2, w - 4, h - 4, border, 2);
+    drawPixelTextOutlined(ctx, text, 0, 0.5, textColor, fontSize, 'center', OUTLINE);
+  } finally {
+    ctx.restore();
+  }
 }
 
 // ============================================================================
@@ -369,11 +383,12 @@ function drawOversleepDoom(
   }
 
   // Floating Zzz bubbles turning into panicked outbreak Z! alerts
+  const reducedMotion = isPixelcoreReducedMotion();
   for (let i = 0; i < 4; i++) {
     const phase = (p * 1.4 + i * 0.24) % 1;
     const zx = cx - 42 + i * 16 + Math.sin(time * 5 + i * 2) * 8;
     const zy = cy - 42 - phase * 76;
-    const shake = stormT > 0.3 ? Math.sin(time * 48 + i) * 3 * stormT : 0;
+    const shake = !reducedMotion && stormT > 0.3 ? Math.sin(time * 48 + i) * 3 * stormT : 0;
     const sz = 11 + (i % 3) * 3;
     const label = stormT > 0.45 ? 'Z!' : 'Z';
     const col = stormT > 0.45 ? '#fca5a5' : '#fef08a';
@@ -385,12 +400,12 @@ function drawOversleepDoom(
   const explodeP = clamp((p - 0.44) / 0.56, 0, 1);
   const clockBaseX = lerp(STAGE_W - 110, cx + 24, easeOutCubic(Math.min(1, p * 2.5)));
   const bouncePhase = Math.abs(Math.sin(p * Math.PI * 7));
-  const clockX = clockBaseX + (explodeP <= 0 ? Math.sin(time * 65) * 4 : 0);
+  const clockX = clockBaseX + (!reducedMotion && explodeP <= 0 ? Math.sin(time * 65) * 4 : 0);
   const clockY = cy - 96 - bouncePhase * 28 * (1 - explodeP);
 
   if (explodeP < 0.14) {
     // Ringing sonic arcs
-    const ringPulse = Math.sin(time * 55) > 0;
+    const ringPulse = reducedMotion ? true : Math.sin(time * 55) > 0;
     ctx.strokeStyle = ringPulse ? '#fef08a' : '#f87171';
     ctx.lineWidth = 2.5;
     for (let side = -1; side <= 1; side += 2) {
@@ -453,20 +468,23 @@ function drawOversleepDoom(
       const sx = clockX + Math.cos(ang) * dist;
       const sy = clockY + Math.sin(ang) * dist + explodeP * explodeP * 58;
       ctx.save();
-      ctx.translate(Math.round(sx), Math.round(sy));
-      ctx.rotate(ang + explodeP * 6 * (s % 2 === 0 ? 1 : -1));
-      ctx.strokeStyle = OUTLINE;
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(-16, 0);
-      for (let k = -12; k <= 16; k += 6) {
-        ctx.lineTo(k, (k / 6) % 2 === 0 ? -6 : 6);
+      try {
+        ctx.translate(Math.round(sx), Math.round(sy));
+        ctx.rotate(ang + explodeP * 6 * (s % 2 === 0 ? 1 : -1));
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(-16, 0);
+        for (let k = -12; k <= 16; k += 6) {
+          ctx.lineTo(k, (k / 6) % 2 === 0 ? -6 : 6);
+        }
+        ctx.stroke();
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      } finally {
+        ctx.restore();
       }
-      ctx.stroke();
-      ctx.strokeStyle = '#cbd5e1';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      ctx.restore();
     }
 
     // Flying Brass Bells & Red Casing Shards & Gears
@@ -573,52 +591,58 @@ function drawAsylumProphet(
   const megaY = clamp(ty - 75, 110, 230) - Math.sin(clamp(p * 1.15, 0, 1) * Math.PI) * 78;
   const megaRot = p * Math.PI * 5.5;
   ctx.save();
-  ctx.translate(Math.round(megaX), Math.round(megaY));
-  ctx.rotate(megaRot);
-  // Handle
-  outlinedRect(ctx, -10, 8, 8, 18, '#334155', OUTLINE, '#64748b');
-  // Cone body
-  drawOutlinedPoly(
-    ctx,
-    [
-      [-22, -6],
-      [18, -18],
-      [18, 18],
-      [-22, 6],
-    ],
-    '#f8fafc',
-    OUTLINE,
-    2
-  );
-  // Red cone rim & back cap
-  outlinedRect(ctx, 15, -19, 7, 38, '#dc2626', OUTLINE, '#f87171');
-  outlinedRect(ctx, -26, -7, 8, 14, '#dc2626', OUTLINE, '#fca5a5');
-  // Sonic squawk bursts while flying
-  if (p < 0.72) {
-    ctx.strokeStyle = '#fef08a';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(26, -12);
-    ctx.lineTo(36, -18);
-    ctx.moveTo(28, 0);
-    ctx.lineTo(40, 0);
-    ctx.moveTo(26, 12);
-    ctx.lineTo(36, 18);
-    ctx.stroke();
+  try {
+    ctx.translate(Math.round(megaX), Math.round(megaY));
+    ctx.rotate(megaRot);
+    // Handle
+    outlinedRect(ctx, -10, 8, 8, 18, '#334155', OUTLINE, '#64748b');
+    // Cone body
+    drawOutlinedPoly(
+      ctx,
+      [
+        [-22, -6],
+        [18, -18],
+        [18, 18],
+        [-22, 6],
+      ],
+      '#f8fafc',
+      OUTLINE,
+      2
+    );
+    // Red cone rim & back cap
+    outlinedRect(ctx, 15, -19, 7, 38, '#dc2626', OUTLINE, '#f87171');
+    outlinedRect(ctx, -26, -7, 8, 14, '#dc2626', OUTLINE, '#fca5a5');
+    // Sonic squawk bursts while flying
+    if (p < 0.72) {
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(26, -12);
+      ctx.lineTo(36, -18);
+      ctx.moveTo(28, 0);
+      ctx.lineTo(40, 0);
+      ctx.moveTo(26, 12);
+      ctx.lineTo(36, 18);
+      ctx.stroke();
+    }
+  } finally {
+    ctx.restore();
   }
-  ctx.restore();
 
   // Fluttering "末日要来啦!" leaflet
   const flyerX = clamp(tx - 90, 120, 440) + Math.sin(time * 7) * 18;
   const flyerY = lerp(80, 265, clamp(p * 1.05, 0, 1));
   ctx.save();
-  ctx.translate(Math.round(flyerX), Math.round(flyerY));
-  ctx.rotate(Math.sin(time * 9) * 0.4);
-  outlinedRect(ctx, -22, -14, 44, 28, '#fef9c3', OUTLINE);
-  drawPixelTextOutlined(ctx, '末日预言', 0, -4, '#dc2626', 8, 'center', '#fef9c3');
-  rect(ctx, -14, 4, 28, 2, '#64748b');
-  rect(ctx, -14, 8, 20, 2, '#94a3b8');
-  ctx.restore();
+  try {
+    ctx.translate(Math.round(flyerX), Math.round(flyerY));
+    ctx.rotate(Math.sin(time * 9) * 0.4);
+    outlinedRect(ctx, -22, -14, 44, 28, '#fef9c3', OUTLINE);
+    drawPixelTextOutlined(ctx, '末日预言', 0, -4, '#dc2626', 8, 'center', '#fef9c3');
+    rect(ctx, -14, 4, 28, 2, '#64748b');
+    rect(ctx, -14, 8, 20, 2, '#94a3b8');
+  } finally {
+    ctx.restore();
+  }
 
   // Vertical Iron Steel Bars Clanging Down Across Viewport!
   const barCount = 10;
@@ -663,22 +687,25 @@ function drawAsylumProphet(
     const st = clamp((p - 0.42) / 0.24, 0, 1);
     const slamScale = st < 1 ? lerp(2.3, 1.0, easeOutCubic(st)) : 1.0;
     ctx.save();
-    ctx.translate(STAGE_W / 2, STAGE_H / 2 - 14);
-    ctx.rotate(-0.14);
-    ctx.scale(slamScale, slamScale);
-    // Red translucent stamp backing
-    outlinedRect(ctx, -118, -42, 236, 84, 'rgba(220,38,38,0.22)', '#dc2626');
-    fillPixelBorder(ctx, -118, -42, 236, 84, '#dc2626', 4);
-    fillPixelBorder(ctx, -110, -34, 220, 68, '#dc2626', 2);
-    // Distress ink dots
-    for (let d = 0; d < 16; d++) {
-      const dx = (hash1(d * 13) - 0.5) * 230;
-      const dy = (hash1(d * 29) - 0.5) * 76;
-      rect(ctx, dx, dy, 3, 2, 'rgba(220,38,38,0.55)');
+    try {
+      ctx.translate(STAGE_W / 2, STAGE_H / 2 - 14);
+      ctx.rotate(-0.14);
+      ctx.scale(slamScale, slamScale);
+      // Red translucent stamp backing
+      outlinedRect(ctx, -118, -42, 236, 84, 'rgba(220,38,38,0.22)', '#dc2626');
+      fillPixelBorder(ctx, -118, -42, 236, 84, '#dc2626', 4);
+      fillPixelBorder(ctx, -110, -34, 220, 68, '#dc2626', 2);
+      // Distress ink dots
+      for (let d = 0; d < 16; d++) {
+        const dx = (hash1(d * 13) - 0.5) * 230;
+        const dy = (hash1(d * 29) - 0.5) * 76;
+        rect(ctx, dx, dy, 3, 2, 'rgba(220,38,38,0.55)');
+      }
+      drawPixelTextOutlined(ctx, '强制静养', 0, -6, '#ef4444', 34, 'center', '#450a0a');
+      drawPixelTextOutlined(ctx, '★ 精神科VIP特护 · 禁止预言 ★', 0, 22, '#fca5a5', 10, 'center', '#450a0a');
+    } finally {
+      ctx.restore();
     }
-    drawPixelTextOutlined(ctx, '强制静养', 0, -6, '#ef4444', 34, 'center', '#450a0a');
-    drawPixelTextOutlined(ctx, '★ 精神科VIP特护 · 禁止预言 ★', 0, 22, '#fca5a5', 10, 'center', '#450a0a');
-    ctx.restore();
   }
 }
 
@@ -699,41 +726,44 @@ function drawChipBag(
   popped: boolean
 ): void {
   ctx.save();
-  ctx.translate(Math.round(x), Math.round(y));
-  ctx.rotate(rot);
-  if (!popped) {
-    // Plump puffed-up pillow chip bag
-    outlinedRect(ctx, -20, -26, 40, 52, mainCol, OUTLINE, '#ffffff');
-    // Foil top & bottom crimped edges
-    outlinedRect(ctx, -22, -30, 44, 6, '#e2e8f0', OUTLINE, '#ffffff');
-    outlinedRect(ctx, -22, 24, 44, 6, '#e2e8f0', OUTLINE, '#ffffff');
-    // Diagonal flavor band
-    rect(ctx, -19, -8, 38, 18, accentCol);
-    // Glossy puffed highlight bar
-    rect(ctx, -15, -22, 6, 42, 'rgba(255,255,255,0.28)');
-    // Tiny chip oval + label
-    drawPixelTextOutlined(ctx, label, 0, -14, '#ffffff', 8, 'center', OUTLINE);
-    drawPixelTextOutlined(ctx, '99%氮气', 0, 2, '#fef08a', 8, 'center', OUTLINE);
-  } else {
-    // Deflated crumpled flat wrapper
-    drawOutlinedPoly(
-      ctx,
-      [
-        [-22, -8],
-        [-6, -12],
-        [8, -5],
-        [22, -10],
-        [18, 9],
-        [2, 5],
-        [-14, 11],
-      ],
-      mainCol,
-      OUTLINE,
-      1.8
-    );
-    rect(ctx, -10, -3, 20, 4, accentCol);
+  try {
+    ctx.translate(Math.round(x), Math.round(y));
+    ctx.rotate(rot);
+    if (!popped) {
+      // Plump puffed-up pillow chip bag
+      outlinedRect(ctx, -20, -26, 40, 52, mainCol, OUTLINE, '#ffffff');
+      // Foil top & bottom crimped edges
+      outlinedRect(ctx, -22, -30, 44, 6, '#e2e8f0', OUTLINE, '#ffffff');
+      outlinedRect(ctx, -22, 24, 44, 6, '#e2e8f0', OUTLINE, '#ffffff');
+      // Diagonal flavor band
+      rect(ctx, -19, -8, 38, 18, accentCol);
+      // Glossy puffed highlight bar
+      rect(ctx, -15, -22, 6, 42, 'rgba(255,255,255,0.28)');
+      // Tiny chip oval + label
+      drawPixelTextOutlined(ctx, label, 0, -14, '#ffffff', 8, 'center', OUTLINE);
+      drawPixelTextOutlined(ctx, '99%氮气', 0, 2, '#fef08a', 8, 'center', OUTLINE);
+    } else {
+      // Deflated crumpled flat wrapper
+      drawOutlinedPoly(
+        ctx,
+        [
+          [-22, -8],
+          [-6, -12],
+          [8, -5],
+          [22, -10],
+          [18, 9],
+          [2, 5],
+          [-14, 11],
+        ],
+        mainCol,
+        OUTLINE,
+        1.8
+      );
+      rect(ctx, -10, -3, 20, 4, accentCol);
+    }
+  } finally {
+    ctx.restore();
   }
-  ctx.restore();
 }
 
 function drawHoardSnacksOnly(
@@ -754,54 +784,60 @@ function drawHoardSnacksOnly(
   const bendAngle = snapP > 0 ? easeOutCubic(snapP) * 0.42 : Math.sin(p * 32) * 0.04;
   // Left plank half
   ctx.save();
-  ctx.translate(cx - 120, plankY);
-  ctx.rotate(bendAngle);
-  outlinedRect(ctx, 0, -10, 120, 20, '#b45309', OUTLINE, '#f59e0b', '#78350f');
-  rect(ctx, 6, -4, 102, 2, '#92400e');
-  rect(ctx, 18, 3, 86, 2, '#78350f');
-  drawOutlinedCircle(ctx, 10, 0, 3, '#cbd5e1', OUTLINE);
-  // Jagged snap teeth at tip
-  if (snapP > 0) {
-    drawOutlinedPoly(
-      ctx,
-      [
-        [118, -10],
-        [128, -4],
-        [120, 2],
-        [127, 9],
-        [118, 10],
-      ],
-      '#fde68a',
-      OUTLINE,
-      1.5
-    );
+  try {
+    ctx.translate(cx - 120, plankY);
+    ctx.rotate(bendAngle);
+    outlinedRect(ctx, 0, -10, 120, 20, '#b45309', OUTLINE, '#f59e0b', '#78350f');
+    rect(ctx, 6, -4, 102, 2, '#92400e');
+    rect(ctx, 18, 3, 86, 2, '#78350f');
+    drawOutlinedCircle(ctx, 10, 0, 3, '#cbd5e1', OUTLINE);
+    // Jagged snap teeth at tip
+    if (snapP > 0) {
+      drawOutlinedPoly(
+        ctx,
+        [
+          [118, -10],
+          [128, -4],
+          [120, 2],
+          [127, 9],
+          [118, 10],
+        ],
+        '#fde68a',
+        OUTLINE,
+        1.5
+      );
+    }
+  } finally {
+    ctx.restore();
   }
-  ctx.restore();
 
   // Right plank half
   ctx.save();
-  ctx.translate(cx + 120, plankY);
-  ctx.rotate(-bendAngle);
-  outlinedRect(ctx, -120, -10, 120, 20, '#b45309', OUTLINE, '#f59e0b', '#78350f');
-  rect(ctx, -108, -4, 98, 2, '#92400e');
-  rect(ctx, -96, 3, 80, 2, '#78350f');
-  drawOutlinedCircle(ctx, -10, 0, 3, '#cbd5e1', OUTLINE);
-  if (snapP > 0) {
-    drawOutlinedPoly(
-      ctx,
-      [
-        [-118, -10],
-        [-128, -3],
-        [-119, 3],
-        [-126, 10],
-        [-118, 10],
-      ],
-      '#fde68a',
-      OUTLINE,
-      1.5
-    );
+  try {
+    ctx.translate(cx + 120, plankY);
+    ctx.rotate(-bendAngle);
+    outlinedRect(ctx, -120, -10, 120, 20, '#b45309', OUTLINE, '#f59e0b', '#78350f');
+    rect(ctx, -108, -4, 98, 2, '#92400e');
+    rect(ctx, -96, 3, 80, 2, '#78350f');
+    drawOutlinedCircle(ctx, -10, 0, 3, '#cbd5e1', OUTLINE);
+    if (snapP > 0) {
+      drawOutlinedPoly(
+        ctx,
+        [
+          [-118, -10],
+          [-128, -3],
+          [-119, 3],
+          [-126, 10],
+          [-118, 10],
+        ],
+        '#fde68a',
+        OUTLINE,
+        1.5
+      );
+    }
+  } finally {
+    ctx.restore();
   }
-  ctx.restore();
 
   // Flying wood splinters & snap burst at center
   if (snapP > 0.02) {
@@ -815,10 +851,13 @@ function drawHoardSnacksOnly(
       const sx = cx + Math.cos(ang) * dist;
       const sy = plankY + Math.sin(ang) * dist + snapP * snapP * 54;
       ctx.save();
-      ctx.translate(Math.round(sx), Math.round(sy));
-      ctx.rotate(ang + snapP * 8);
-      outlinedRect(ctx, -7, -2, 14, 4, s % 2 === 0 ? '#fde68a' : '#b45309', OUTLINE);
-      ctx.restore();
+      try {
+        ctx.translate(Math.round(sx), Math.round(sy));
+        ctx.rotate(ang + snapP * 8);
+        outlinedRect(ctx, -7, -2, 14, 4, s % 2 === 0 ? '#fde68a' : '#b45309', OUTLINE);
+      } finally {
+        ctx.restore();
+      }
     }
   }
 
@@ -1086,41 +1125,44 @@ function drawHideFromGrandpa(
   const basketX = cx - 44 - tipT * 18;
   const basketY = floorY - 22 + tipT * 10;
   ctx.save();
-  ctx.translate(Math.round(basketX), Math.round(basketY));
-  ctx.rotate(-0.15 - tipT * 1.18);
-  // Arched bamboo handle
-  ctx.strokeStyle = OUTLINE;
-  ctx.lineWidth = 6;
-  ctx.beginPath();
-  ctx.arc(0, -14, 24, Math.PI, 0);
-  ctx.stroke();
-  ctx.strokeStyle = '#d97706';
-  ctx.lineWidth = 3;
-  ctx.stroke();
-  // Trapezoid woven basket body
-  drawOutlinedPoly(
-    ctx,
-    [
-      [-28, -14],
-      [28, -14],
-      [21, 18],
-      [-21, 18],
-    ],
-    '#d97706',
-    OUTLINE,
-    2
-  );
-  // Crosshatched woven bamboo strips
-  for (let row = -10; row <= 12; row += 7) {
-    rect(ctx, -22, row, 44, 3, row % 2 === 0 ? '#f59e0b' : '#b45309');
+  try {
+    ctx.translate(Math.round(basketX), Math.round(basketY));
+    ctx.rotate(-0.15 - tipT * 1.18);
+    // Arched bamboo handle
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(0, -14, 24, Math.PI, 0);
+    ctx.stroke();
+    ctx.strokeStyle = '#d97706';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    // Trapezoid woven basket body
+    drawOutlinedPoly(
+      ctx,
+      [
+        [-28, -14],
+        [28, -14],
+        [21, 18],
+        [-21, 18],
+      ],
+      '#d97706',
+      OUTLINE,
+      2
+    );
+    // Crosshatched woven bamboo strips
+    for (let row = -10; row <= 12; row += 7) {
+      rect(ctx, -22, row, 44, 3, row % 2 === 0 ? '#f59e0b' : '#b45309');
+    }
+    for (let col = -18; col <= 18; col += 9) {
+      rect(ctx, col, -13, 3, 30, '#92400e');
+      rect(ctx, col + 1, -13, 1, 30, '#fde68a');
+    }
+    // Thick woven rim
+    outlinedRect(ctx, -31, -18, 62, 6, '#fbbf24', OUTLINE, '#fef3c7');
+  } finally {
+    ctx.restore();
   }
-  for (let col = -18; col <= 18; col += 9) {
-    rect(ctx, col, -13, 3, 30, '#92400e');
-    rect(ctx, col + 1, -13, 1, 30, '#fde68a');
-  }
-  // Thick woven rim
-  outlinedRect(ctx, -31, -18, 62, 6, '#fbbf24', OUTLINE, '#fef3c7');
-  ctx.restore();
 
   // Scattered Rolling White Tofu Cubes spilling out & frosting over
   const tofuDefs = [
@@ -1149,13 +1191,16 @@ function drawHideFromGrandpa(
     rect(ctx, ux - sz * 0.5, floorY + td.dy + sz * 0.4, sz, 3, 'rgba(15,23,42,0.45)');
 
     ctx.save();
-    ctx.translate(Math.round(ux), Math.round(uy));
-    ctx.rotate(rt * Math.PI * (i % 2 === 0 ? 2 : -1.5));
-    // Soft white isometric pixel tofu cube
-    outlinedRect(ctx, -sz / 2, -sz / 2, sz, sz, '#fefce8', OUTLINE, '#ffffff', '#e2e8f0');
-    // Subtle tofu bevel
-    rect(ctx, -sz / 2 + 2, -sz / 2 + 2, sz - 4, 2, '#ffffff');
-    ctx.restore();
+    try {
+      ctx.translate(Math.round(ux), Math.round(uy));
+      ctx.rotate(rt * Math.PI * (i % 2 === 0 ? 2 : -1.5));
+      // Soft white isometric pixel tofu cube
+      outlinedRect(ctx, -sz / 2, -sz / 2, sz, sz, '#fefce8', OUTLINE, '#ffffff', '#e2e8f0');
+      // Subtle tofu bevel
+      rect(ctx, -sz / 2 + 2, -sz / 2 + 2, sz - 4, 2, '#ffffff');
+    } finally {
+      ctx.restore();
+    }
   }
 
   // Somber diagonal storm rain streaks & drifting ash dust
@@ -1203,7 +1248,8 @@ function drawAlmostDone(
   const by = clamp(ty - 46, 130, 210);
 
   // Flickering short-circuit dimness
-  const flicker = Math.sin(time * 48) > 0.25 ? 0.22 : 0.44;
+  const reducedMotion = isPixelcoreReducedMotion();
+  const flicker = reducedMotion ? 0.33 : Math.sin(time * 48) > 0.25 ? 0.22 : 0.44;
   rect(ctx, 0, 0, STAGE_W, STAGE_H, `rgba(10,14,28,${flicker.toFixed(2)})`);
 
   // Perimeter Steel Fence Wall with a Glaring Unfinished 2m Gap!
@@ -1308,8 +1354,8 @@ function drawAlmostDone(
   }
 
   // Giant Flashing Yellow `缺口 2m!` Warning Arrow pointing straight at the breaker & gap!
-  const flashOn = Math.sin(time * 22) > -0.2;
-  const arrowBob = Math.sin(time * 16) * 8;
+  const flashOn = reducedMotion ? true : Math.sin(time * 22) > -0.2;
+  const arrowBob = reducedMotion ? 0 : Math.sin(time * 16) * 8;
   const ax = bx - 122 + arrowBob;
   const ay = by - 22;
   if (flashOn) {
@@ -1447,33 +1493,36 @@ function drawOpenDoorNeighbor(
     const ix = vortexX + Math.cos(ang) * orbitR;
     const iy = lerp(vortexBotY - 12, vortexTopY + 18, frac) + Math.sin(ang) * 14;
     ctx.save();
-    ctx.translate(Math.round(ix), Math.round(iy));
-    ctx.rotate(ang * 1.3);
+    try {
+      ctx.translate(Math.round(ix), Math.round(iy));
+      ctx.rotate(ang * 1.3);
 
-    if (k % 3 === 0) {
-      // Canned-meat tin (红罐午餐肉)
-      outlinedRect(ctx, -11, -8, 22, 16, '#dc2626', OUTLINE, '#fca5a5');
-      rect(ctx, -11, -8, 22, 3, '#cbd5e1');
-      rect(ctx, -11, 5, 22, 3, '#94a3b8');
-      drawPixelTextOutlined(ctx, '肉', 0, 0, '#fef08a', 8, 'center', '#7f1d1d');
-    } else if (k % 3 === 1) {
-      // Unspooling Toilet Paper Roll with trailing ribbon!
-      outlinedRect(ctx, -9, -9, 18, 18, '#ffffff', OUTLINE, '#f8fafc', '#cbd5e1');
-      drawOutlinedCircle(ctx, 0, -5, 3, '#94a3b8', OUTLINE);
-      // Trailing paper streamer
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(8, 2);
-      ctx.quadraticCurveTo(22, -6, 30, 8);
-      ctx.stroke();
-    } else {
-      // Glinting Red-Tipped Bandit Crowbar!
-      outlinedRect(ctx, -18, -3, 34, 6, '#64748b', OUTLINE, '#e2e8f0');
-      outlinedRect(ctx, 12, -8, 8, 10, '#ef4444', OUTLINE, '#fca5a5');
-      outlinedRect(ctx, -22, -4, 6, 8, '#dc2626', OUTLINE);
+      if (k % 3 === 0) {
+        // Canned-meat tin (红罐午餐肉)
+        outlinedRect(ctx, -11, -8, 22, 16, '#dc2626', OUTLINE, '#fca5a5');
+        rect(ctx, -11, -8, 22, 3, '#cbd5e1');
+        rect(ctx, -11, 5, 22, 3, '#94a3b8');
+        drawPixelTextOutlined(ctx, '肉', 0, 0, '#fef08a', 8, 'center', '#7f1d1d');
+      } else if (k % 3 === 1) {
+        // Unspooling Toilet Paper Roll with trailing ribbon!
+        outlinedRect(ctx, -9, -9, 18, 18, '#ffffff', OUTLINE, '#f8fafc', '#cbd5e1');
+        drawOutlinedCircle(ctx, 0, -5, 3, '#94a3b8', OUTLINE);
+        // Trailing paper streamer
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(8, 2);
+        ctx.quadraticCurveTo(22, -6, 30, 8);
+        ctx.stroke();
+      } else {
+        // Glinting Red-Tipped Bandit Crowbar!
+        outlinedRect(ctx, -18, -3, 34, 6, '#64748b', OUTLINE, '#e2e8f0');
+        outlinedRect(ctx, 12, -8, 8, 10, '#ef4444', OUTLINE, '#fca5a5');
+        outlinedRect(ctx, -22, -4, 6, 8, '#dc2626', OUTLINE);
+      }
+    } finally {
+      ctx.restore();
     }
-    ctx.restore();
   }
 
   // Big Cheeky `搬空!` Stamp Slam
@@ -1630,17 +1679,20 @@ function drawColdIsland(
     const padScale = easeOutBack(clamp((p - 0.56) * 3.0, 0, 1));
     if (padScale > 0.05) {
       ctx.save();
-      ctx.translate(fx, cy - 16);
-      ctx.scale(padScale, padScale);
-      ctx.strokeStyle = '#94a3b8';
-      ctx.lineWidth = 5;
-      ctx.beginPath();
-      ctx.arc(0, -14, 12, Math.PI, 0);
-      ctx.stroke();
-      outlinedRect(ctx, -18, -14, 36, 30, '#334155', OUTLINE, '#64748b');
-      drawOutlinedCircle(ctx, 0, -2, 4, '#0f172a', OUTLINE);
-      rect(ctx, -2, 0, 4, 8, '#0f172a');
-      ctx.restore();
+      try {
+        ctx.translate(fx, cy - 16);
+        ctx.scale(padScale, padScale);
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.arc(0, -14, 12, Math.PI, 0);
+        ctx.stroke();
+        outlinedRect(ctx, -18, -14, 36, 30, '#334155', OUTLINE, '#64748b');
+        drawOutlinedCircle(ctx, 0, -2, 4, '#0f172a', OUTLINE);
+        rect(ctx, -2, 0, 4, 8, '#0f172a');
+      } finally {
+        ctx.restore();
+      }
     }
   }
 
@@ -1675,35 +1727,38 @@ function drawGpsPin(
 ): void {
   if (scale <= 0.05) return;
   ctx.save();
-  ctx.translate(Math.round(x), Math.round(y));
-  ctx.scale(scale, scale);
-  // Ground shadow oval
-  ctx.fillStyle = 'rgba(18,11,30,0.45)';
-  ctx.beginPath();
-  ctx.ellipse(0, 2, 10, 4, 0, 0, Math.PI * 2);
-  ctx.fill();
-  // Pin teardrop body
-  drawOutlinedPoly(
-    ctx,
-    [
-      [0, 0],
-      [-12, -18],
-      [-13, -28],
-      [0, -36],
-      [13, -28],
-      [12, -18],
-    ],
-    '#ef4444',
-    OUTLINE,
-    2
-  );
-  drawOutlinedCircle(ctx, 0, -24, 13, '#ef4444', OUTLINE, '#fca5a5');
-  drawOutlinedCircle(ctx, 0, -24, 5.5, '#ffffff', OUTLINE);
-  if (label) {
-    outlinedRect(ctx, -44, -56, 88, 17, '#991b1b', '#fef08a');
-    drawPixelTextOutlined(ctx, label, 0, -47, '#fef08a', 9, 'center', OUTLINE);
+  try {
+    ctx.translate(Math.round(x), Math.round(y));
+    ctx.scale(scale, scale);
+    // Ground shadow oval
+    ctx.fillStyle = 'rgba(18,11,30,0.45)';
+    ctx.beginPath();
+    ctx.ellipse(0, 2, 10, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Pin teardrop body
+    drawOutlinedPoly(
+      ctx,
+      [
+        [0, 0],
+        [-12, -18],
+        [-13, -28],
+        [0, -36],
+        [13, -28],
+        [12, -18],
+      ],
+      '#ef4444',
+      OUTLINE,
+      2
+    );
+    drawOutlinedCircle(ctx, 0, -24, 13, '#ef4444', OUTLINE, '#fca5a5');
+    drawOutlinedCircle(ctx, 0, -24, 5.5, '#ffffff', OUTLINE);
+    if (label) {
+      outlinedRect(ctx, -44, -56, 88, 17, '#991b1b', '#fef08a');
+      drawPixelTextOutlined(ctx, label, 0, -47, '#fef08a', 9, 'center', OUTLINE);
+    }
+  } finally {
+    ctx.restore();
   }
-  ctx.restore();
 }
 
 function drawIgnoreSolar(
@@ -1774,12 +1829,15 @@ function drawIgnoreSolar(
         // Pair of red firecrackers angled outward
         for (const side of [-1, 1]) {
           ctx.save();
-          ctx.translate(sx + side * 10, fy);
-          ctx.rotate(side * 0.45);
-          outlinedRect(ctx, -10, -4, 20, 8, '#dc2626', OUTLINE, '#f87171');
-          rect(ctx, -10, -4, 3, 8, '#fbbf24');
-          rect(ctx, 7, -4, 3, 8, '#fbbf24');
-          ctx.restore();
+          try {
+            ctx.translate(sx + side * 10, fy);
+            ctx.rotate(side * 0.45);
+            outlinedRect(ctx, -10, -4, 20, 8, '#dc2626', OUTLINE, '#f87171');
+            rect(ctx, -10, -4, 3, 8, '#fbbf24');
+            rect(ctx, 7, -4, 3, 8, '#fbbf24');
+          } finally {
+            ctx.restore();
+          }
         }
       }
       if (poppingNow) {
@@ -1885,14 +1943,17 @@ function drawFootBait(
   }
   // Cartoon bone tumbling in air
   ctx.save();
-  ctx.translate(Math.round(bx - 22 - bucketT * 26), Math.round(targetFloorY - 46 - Math.sin(bucketT * Math.PI) * 32));
-  ctx.rotate(-bucketT * 6);
-  outlinedRect(ctx, -12, -3, 24, 6, '#fefce8', OUTLINE);
-  drawOutlinedCircle(ctx, -12, -3, 3.5, '#fefce8', OUTLINE);
-  drawOutlinedCircle(ctx, -12, 3, 3.5, '#fefce8', OUTLINE);
-  drawOutlinedCircle(ctx, 12, -3, 3.5, '#fefce8', OUTLINE);
-  drawOutlinedCircle(ctx, 12, 3, 3.5, '#fefce8', OUTLINE);
-  ctx.restore();
+  try {
+    ctx.translate(Math.round(bx - 22 - bucketT * 26), Math.round(targetFloorY - 46 - Math.sin(bucketT * Math.PI) * 32));
+    ctx.rotate(-bucketT * 6);
+    outlinedRect(ctx, -12, -3, 24, 6, '#fefce8', OUTLINE);
+    drawOutlinedCircle(ctx, -12, -3, 3.5, '#fefce8', OUTLINE);
+    drawOutlinedCircle(ctx, -12, 3, 3.5, '#fefce8', OUTLINE);
+    drawOutlinedCircle(ctx, 12, -3, 3.5, '#fefce8', OUTLINE);
+    drawOutlinedCircle(ctx, 12, 3, 3.5, '#fefce8', OUTLINE);
+  } finally {
+    ctx.restore();
+  }
 
   // Rising savory steam wisps
   for (let st = 0; st < 5; st++) {
@@ -1903,23 +1964,26 @@ function drawFootBait(
 
   // Tumbling Steel Bucket
   ctx.save();
-  ctx.translate(Math.round(bx), Math.round(by));
-  ctx.rotate(brot);
-  drawOutlinedPoly(
-    ctx,
-    [
-      [-18, -16],
-      [18, -16],
-      [13, 16],
-      [-13, 16],
-    ],
-    '#94a3b8',
-    OUTLINE,
-    2
-  );
-  rect(ctx, -14, -12, 6, 24, '#e2e8f0');
-  outlinedRect(ctx, -20, -18, 40, 5, '#cbd5e1', OUTLINE);
-  ctx.restore();
+  try {
+    ctx.translate(Math.round(bx), Math.round(by));
+    ctx.rotate(brot);
+    drawOutlinedPoly(
+      ctx,
+      [
+        [-18, -16],
+        [18, -16],
+        [13, 16],
+        [-13, 16],
+      ],
+      '#94a3b8',
+      OUTLINE,
+      2
+    );
+    rect(ctx, -14, -12, 6, 24, '#e2e8f0');
+    outlinedRect(ctx, -20, -18, 40, 5, '#cbd5e1', OUTLINE);
+  } finally {
+    ctx.restore();
+  }
 
   // Giant Comical Turbo-Running Paw-Print Dust Cloud Overtaking targetX!
   const cloudX = lerp(-120, Math.min(STAGE_W - 70, tx + 165), easeInQuad(clamp(p * 1.12, 0, 1)));
@@ -2135,19 +2199,22 @@ function drawLiquorBottle(
   rot: number
 ): void {
   ctx.save();
-  ctx.translate(Math.round(x), Math.round(y));
-  ctx.rotate(rot);
-  // Bottle body (emerald glass)
-  outlinedRect(ctx, -11, -12, 22, 34, '#15803d', OUTLINE, '#4ade80', '#14532d');
-  // Bottle neck & red cap
-  outlinedRect(ctx, -5, -28, 10, 16, '#16a34a', OUTLINE, '#86efac');
-  outlinedRect(ctx, -6, -33, 12, 6, '#dc2626', OUTLINE, '#fca5a5');
-  // Glossy specular glass stripe
-  rect(ctx, -8, -10, 3, 28, 'rgba(255,255,255,0.45)');
-  // Red-cream label
-  outlinedRect(ctx, -9, -2, 18, 14, '#fef3c7', '#991b1b');
-  drawPixelTextOutlined(ctx, '酒', 0, 5, '#dc2626', 9, 'center', '#fef3c7');
-  ctx.restore();
+  try {
+    ctx.translate(Math.round(x), Math.round(y));
+    ctx.rotate(rot);
+    // Bottle body (emerald glass)
+    outlinedRect(ctx, -11, -12, 22, 34, '#15803d', OUTLINE, '#4ade80', '#14532d');
+    // Bottle neck & red cap
+    outlinedRect(ctx, -5, -28, 10, 16, '#16a34a', OUTLINE, '#86efac');
+    outlinedRect(ctx, -6, -33, 12, 6, '#dc2626', OUTLINE, '#fca5a5');
+    // Glossy specular glass stripe
+    rect(ctx, -8, -10, 3, 28, 'rgba(255,255,255,0.45)');
+    // Red-cream label
+    outlinedRect(ctx, -9, -2, 18, 14, '#fef3c7', '#991b1b');
+    drawPixelTextOutlined(ctx, '酒', 0, 5, '#dc2626', 9, 'center', '#fef3c7');
+  } finally {
+    ctx.restore();
+  }
 }
 
 function drawCopperHotpot(
@@ -2246,21 +2313,27 @@ function drawDrunkBlizzard(
     const sy = ventY - 30 + slat * 14;
     const bentAngle = slat >= 2 ? pryT * (0.28 + (slat - 2) * 0.16) : 0;
     ctx.save();
-    ctx.translate(ventX - 48, sy);
-    ctx.rotate(-bentAngle);
-    outlinedRect(ctx, 0, -4, 96, 8, '#64748b', OUTLINE, '#cbd5e1', '#334155');
-    ctx.restore();
+    try {
+      ctx.translate(ventX - 48, sy);
+      ctx.rotate(-bentAngle);
+      outlinedRect(ctx, 0, -4, 96, 8, '#64748b', OUTLINE, '#cbd5e1', '#334155');
+    } finally {
+      ctx.restore();
+    }
   }
   // Red-tipped Steel Crowbar wedged into the vent prying upward!
   if (p > 0.16 && p < 0.72) {
     const leverWiggle = Math.sin(time * 26) * 0.14;
     ctx.save();
-    ctx.translate(ventX + 18, ventY + 18);
-    ctx.rotate(-0.65 - pryT * 0.45 + leverWiggle);
-    outlinedRect(ctx, -46, -4, 72, 8, '#94a3b8', OUTLINE, '#f8fafc');
-    outlinedRect(ctx, -54, -9, 12, 12, '#ef4444', OUTLINE, '#fca5a5');
-    outlinedRect(ctx, 22, -5, 10, 10, '#dc2626', OUTLINE);
-    ctx.restore();
+    try {
+      ctx.translate(ventX + 18, ventY + 18);
+      ctx.rotate(-0.65 - pryT * 0.45 + leverWiggle);
+      outlinedRect(ctx, -46, -4, 72, 8, '#94a3b8', OUTLINE, '#f8fafc');
+      outlinedRect(ctx, -54, -9, 12, 12, '#ef4444', OUTLINE, '#fca5a5');
+      outlinedRect(ctx, 22, -5, 10, 10, '#dc2626', OUTLINE);
+    } finally {
+      ctx.restore();
+    }
     if (pryT > 0.2 && pryT < 0.85) {
       drawPixelTextOutlined(ctx, '嘎吱!!', ventX + 4, ventY - 46, '#fbbf24', 11, 'center', OUTLINE);
     }
@@ -2663,63 +2736,65 @@ export function drawMoshiDeathGag(
   gag: MoshiDeathGagContext,
   time: number
 ): boolean {
-  const id = gag.deathId;
+  const id = gag?.deathId;
   if (!id) return false;
-  const p = clamp(gag.progress, 0, 1);
-  const tx = gag.targetX;
-  const ty = gag.targetY;
+  const p = clamp01(gag.progress);
+  const tx = Number.isFinite(gag.targetX) ? gag.targetX : STAGE_W * 0.5;
+  const ty = Number.isFinite(gag.targetY) ? gag.targetY : STAGE_H * 0.72;
+  const safeTime = Number.isFinite(time) ? Math.max(0, time) : 0;
 
   ctx.save();
   let matched = true;
-
-  switch (id) {
-    case 'moshi_oversleep_doom':
-      drawOversleepDoom(ctx, p, tx, ty, time);
-      break;
-    case 'moshi_asylum_prophet':
-      drawAsylumProphet(ctx, p, tx, ty, time);
-      break;
-    case 'moshi_hoard_snacks_only':
-      drawHoardSnacksOnly(ctx, p, tx, ty, time);
-      break;
-    case 'moshi_flash_wealth':
-      drawFlashWealth(ctx, p, tx, ty, time);
-      break;
-    case 'moshi_hide_from_grandpa':
-      drawHideFromGrandpa(ctx, p, tx, ty, time);
-      break;
-    case 'moshi_almost_done':
-      drawAlmostDone(ctx, p, tx, ty, time);
-      break;
-    case 'moshi_open_door_neighbor':
-      drawOpenDoorNeighbor(ctx, p, tx, ty, time);
-      break;
-    case 'moshi_cold_island':
-      drawColdIsland(ctx, p, tx, ty, time);
-      break;
-    case 'moshi_ignore_solar':
-      drawIgnoreSolar(ctx, p, tx, ty, time);
-      break;
-    case 'moshi_foot_bait':
-      drawFootBait(ctx, p, tx, ty, time);
-      break;
-    case 'moshi_fire_self':
-      drawFireSelf(ctx, p, tx, ty, time);
-      break;
-    case 'moshi_drunk_blizzard':
-      drawDrunkBlizzard(ctx, p, tx, ty, time);
-      break;
-    case 'moshi_dawn_careless':
-      drawDawnCareless(ctx, p, tx, ty, time);
-      break;
-    case 'moshi_greedy_merchant':
-      drawGreedyMerchant(ctx, p, tx, ty, time);
-      break;
-    default:
-      matched = false;
-      break;
+  try {
+    switch (id) {
+      case 'moshi_oversleep_doom':
+        drawOversleepDoom(ctx, p, tx, ty, safeTime);
+        break;
+      case 'moshi_asylum_prophet':
+        drawAsylumProphet(ctx, p, tx, ty, safeTime);
+        break;
+      case 'moshi_hoard_snacks_only':
+        drawHoardSnacksOnly(ctx, p, tx, ty, safeTime);
+        break;
+      case 'moshi_flash_wealth':
+        drawFlashWealth(ctx, p, tx, ty, safeTime);
+        break;
+      case 'moshi_hide_from_grandpa':
+        drawHideFromGrandpa(ctx, p, tx, ty, safeTime);
+        break;
+      case 'moshi_almost_done':
+        drawAlmostDone(ctx, p, tx, ty, safeTime);
+        break;
+      case 'moshi_open_door_neighbor':
+        drawOpenDoorNeighbor(ctx, p, tx, ty, safeTime);
+        break;
+      case 'moshi_cold_island':
+        drawColdIsland(ctx, p, tx, ty, safeTime);
+        break;
+      case 'moshi_ignore_solar':
+        drawIgnoreSolar(ctx, p, tx, ty, safeTime);
+        break;
+      case 'moshi_foot_bait':
+        drawFootBait(ctx, p, tx, ty, safeTime);
+        break;
+      case 'moshi_fire_self':
+        drawFireSelf(ctx, p, tx, ty, safeTime);
+        break;
+      case 'moshi_drunk_blizzard':
+        drawDrunkBlizzard(ctx, p, tx, ty, safeTime);
+        break;
+      case 'moshi_dawn_careless':
+        drawDawnCareless(ctx, p, tx, ty, safeTime);
+        break;
+      case 'moshi_greedy_merchant':
+        drawGreedyMerchant(ctx, p, tx, ty, safeTime);
+        break;
+      default:
+        matched = false;
+        break;
+    }
+  } finally {
+    ctx.restore();
   }
-
-  ctx.restore();
   return matched;
 }

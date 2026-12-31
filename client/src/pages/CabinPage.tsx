@@ -437,6 +437,16 @@ function formatGamepadToastLabel(raw: string): string {
   const label = cleaned || raw.trim() || '标准手柄';
   return label.length > 28 ? `${label.slice(0, 27)}…` : label;
 }
+const RELOAD_AUDIO_PREFS_EVENT = 'furrytown:reload-audio-prefs';
+const CROSS_TAB_AUDIO_PREF_KEYS: ReadonlySet<string> = new Set([
+  'dongdong_audio_prefs_v1',
+  'dongdong_world_bgm_v1',
+  'dongdong_jukebox_mode_v1',
+  'dongdong_dungeon_bgm_muted',
+  'dongdong_dungeon_bgm_vol',
+  'lying_flat_bgm_muted',
+  'lying_flat_bgm_volume',
+]);
 const OUTDOOR_SET = new Set<WorldZone>(['pond', 'farm', 'yard', 'station', 'hotspring', 'market']);
 const FULLSCREEN_MINIGAME_ZONES = new Set<WorldZone>([
   'dungeon',
@@ -1667,6 +1677,17 @@ export function CabinPage() {
         if (ev.storageArea && ev.storageArea !== window.localStorage) return;
       } catch {
         return;
+      }
+      if (ev.key === null || CROSS_TAB_AUDIO_PREF_KEYS.has(ev.key)) {
+        try {
+          window.dispatchEvent(
+            new CustomEvent<{ directCalled: boolean }>(RELOAD_AUDIO_PREFS_EVENT, {
+              detail: { directCalled: false },
+            }),
+          );
+        } catch {
+          // Ignore environments without CustomEvent/dispatchEvent
+        }
       }
       if (ev.key === 'furry_town_active_slot_v1' || ev.key === null) {
         handleSaveSlotChangedRef.current({ preservePause: true, preserveBackup: true });

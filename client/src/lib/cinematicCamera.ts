@@ -9,6 +9,8 @@
 //    + floating dust/spark motes + dramatic caption bar during architectural reveals!
 // ============================================================================
 
+import { isPixelcoreReducedMotion } from './pixelcoreLighting2D';
+
 export interface CinematicShotConfig {
   /** Logical 640x360 focus center X of the mechanism (e.g., cellar hatch, sliding bookshelf) */
   focusX: number;
@@ -205,15 +207,21 @@ export function stepCinematicCamera(cam: CinematicCameraState, dt: number): void
   }
 
   // Rumble shake peaks during active mechanism sliding (0.10..0.78), then settles crisply
-  let shakeEnv = 0;
-  if (u >= 0.1 && u <= 0.78) {
-    const local = (u - 0.1) / 0.68;
-    shakeEnv = Math.sin(local * Math.PI) * (0.65 + 0.35 * Math.cos(local * Math.PI * 5));
+  if (isPixelcoreReducedMotion()) {
+    cam.shakeX = 0;
+    cam.shakeY = 0;
+  } else {
+    let shakeEnv = 0;
+    if (u >= 0.1 && u <= 0.78) {
+      const local = (u - 0.1) / 0.68;
+      shakeEnv = Math.sin(local * Math.PI) * (0.65 + 0.35 * Math.cos(local * Math.PI * 5));
+    }
+    const amp = shakeAmp * shakeEnv;
+    const t = cam.elapsed;
+    const seed = Number.isFinite(cam.seed) ? cam.seed : 1;
+    cam.shakeX = Math.sin(t * 43.7 + seed) * amp + Math.cos(t * 29.1) * amp * 0.45;
+    cam.shakeY = Math.cos(t * 51.3 + seed * 0.7) * amp * 0.85;
   }
-  const amp = shakeAmp * shakeEnv;
-  const t = cam.elapsed;
-  cam.shakeX = Math.sin(t * 43.7 + cam.seed) * amp + Math.cos(t * 29.1) * amp * 0.45;
-  cam.shakeY = Math.cos(t * 51.3 + cam.seed * 0.7) * amp * 0.85;
 
   if (cam.elapsed >= safeDuration) {
     cam.active = false;
@@ -238,17 +246,25 @@ export function beginCinematicCameraTransform(
   stageW = 640,
   stageH = 360
 ): boolean {
-  if (!cam || !cam.active || cam.currentZoom <= 1.001) return false;
+  const safeStageW = Number.isFinite(stageW) && stageW > 0 ? stageW : 640;
+  const safeStageH = Number.isFinite(stageH) && stageH > 0 ? stageH : 360;
+  if (!cam || !cam.active || !Number.isFinite(cam.currentZoom) || cam.currentZoom <= 1.001) {
+    return false;
+  }
 
   const z = cam.currentZoom;
+  const focusX = Number.isFinite(cam.focusX) ? cam.focusX : safeStageW / 2;
+  const focusY = Number.isFinite(cam.focusY) ? cam.focusY : safeStageH / 2;
+  const shakeX = Number.isFinite(cam.shakeX) ? cam.shakeX : 0;
+  const shakeY = Number.isFinite(cam.shakeY) ? cam.shakeY : 0;
   // Clamp focus center so zoomed canvas never reveals black void outside [0..stageW, 0..stageH]
-  const halfViewW = stageW / (2 * z);
-  const halfViewH = stageH / (2 * z);
-  const clampedX = Math.max(halfViewW, Math.min(stageW - halfViewW, cam.focusX));
-  const clampedY = Math.max(halfViewH, Math.min(stageH - halfViewH, cam.focusY));
+  const halfViewW = safeStageW / (2 * z);
+  const halfViewH = safeStageH / (2 * z);
+  const clampedX = Math.max(halfViewW, Math.min(safeStageW - halfViewW, focusX));
+  const clampedY = Math.max(halfViewH, Math.min(safeStageH - halfViewH, focusY));
 
   ctx.save();
-  ctx.translate(stageW / 2 + cam.shakeX, stageH / 2 + cam.shakeY);
+  ctx.translate(safeStageW / 2 + shakeX, safeStageH / 2 + shakeY);
   ctx.scale(z, z);
   ctx.translate(-clampedX, -clampedY);
   return true;
@@ -306,61 +322,67 @@ export function endCinematicCameraTransform(
   if (wasApplied) {
     ctx.restore();
   }
-  if (!cam || !cam.active || cam.letterbox <= 0.01) return;
+  const safeStageW = Number.isFinite(stageW) && stageW > 0 ? stageW : 640;
+  const safeStageH = Number.isFinite(stageH) && stageH > 0 ? stageH : 360;
+  const lb = cam && Number.isFinite(cam.letterbox) ? clamp01(cam.letterbox) : 0;
+  if (!cam || !cam.active || lb <= 0.01) return;
+
+  const u = Number.isFinite(cam.progress) ? clamp01(cam.progress) : 0;
+  const seed = Number.isFinite(cam.seed) ? cam.seed : 1;
 
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
-  const lb = cam.letterbox;
-  const barH = Math.round(22 * lb);
+  try {
+    ctx.imageSmoothingEnabled = false;
+    const barH = Math.round(22 * lb);
 
-  // Subtle trembling vignette border strips along canvas edges (zero shadowBlur!)
-  const borderAlpha = (0.28 * lb).toFixed(3);
-  ctx.fillStyle = `rgba(6, 10, 20, ${borderAlpha})`;
-  ctx.fillRect(0, barH, 10, stageH - barH * 2);
-  ctx.fillRect(stageW - 10, barH, 10, stageH - barH * 2);
+    // Subtle trembling vignette border strips along canvas edges (zero shadowBlur!)
+    const borderAlpha = (0.28 * lb).toFixed(3);
+    ctx.fillStyle = `rgba(6, 10, 20, ${borderAlpha})`;
+    ctx.fillRect(0, barH, 10, safeStageH - barH * 2);
+    ctx.fillRect(safeStageW - 10, barH, 10, safeStageH - barH * 2);
 
-  // Rising mechanical dust / golden spark motes drifting across the zoomed frame
-  const u = cam.progress;
-  if (u > 0.08 && u < 0.92) {
-    const moteAlpha = Math.sin(((u - 0.08) / 0.84) * Math.PI);
-    for (let i = 0; i < 16; i++) {
-      const h1 = Math.abs(Math.sin((i + 1) * 19.37 + cam.seed));
-      const h2 = Math.abs(Math.cos((i + 1) * 31.73 + cam.seed));
-      const mx = Math.round((h1 * 0.82 + 0.09) * stageW + Math.sin(u * 9 + i) * 12);
-      const my = Math.round((h2 * 0.68 + 0.16) * stageH - u * 26);
-      const sz = i % 3 === 0 ? 3 : 2;
-      ctx.globalAlpha = moteAlpha * (i % 2 === 0 ? 0.85 : 0.55);
-      ctx.fillStyle = i % 3 === 0 ? '#fef9c3' : cam.accentHex;
-      ctx.fillRect(mx, my, sz, sz);
+    // Rising mechanical dust / golden spark motes drifting across the zoomed frame
+    if (u > 0.08 && u < 0.92) {
+      const moteAlpha = Math.sin(((u - 0.08) / 0.84) * Math.PI);
+      for (let i = 0; i < 16; i++) {
+        const h1 = Math.abs(Math.sin((i + 1) * 19.37 + seed));
+        const h2 = Math.abs(Math.cos((i + 1) * 31.73 + seed));
+        const mx = Math.round((h1 * 0.82 + 0.09) * safeStageW + Math.sin(u * 9 + i) * 12);
+        const my = Math.round((h2 * 0.68 + 0.16) * safeStageH - u * 26);
+        const sz = i % 3 === 0 ? 3 : 2;
+        ctx.globalAlpha = moteAlpha * (i % 2 === 0 ? 0.85 : 0.55);
+        ctx.fillStyle = i % 3 === 0 ? '#fef9c3' : cam.accentHex;
+        ctx.fillRect(mx, my, sz, sz);
+      }
+      ctx.globalAlpha = 1;
     }
+
+    // Top & bottom cinema letterbox bars
+    ctx.fillStyle = 'rgba(7, 10, 20, 0.94)';
+    ctx.fillRect(0, 0, safeStageW, barH);
+    ctx.fillRect(0, safeStageH - barH, safeStageW, barH);
+
+    // Crisp 1px accent trim lines along the cinema bars
+    ctx.fillStyle = cam.accentHex;
+    ctx.globalAlpha = 0.72 * lb;
+    ctx.fillRect(0, barH - 1, safeStageW, 1);
+    ctx.fillRect(0, safeStageH - barH, safeStageW, 1);
     ctx.globalAlpha = 1;
+
+    // Dramatic close-up caption centered cleanly inside bottom cinema bar
+    if (cam.caption && lb > 0.35) {
+      ctx.globalAlpha = clamp01((lb - 0.35) / 0.45);
+      ctx.font = 'bold 10px "Microsoft YaHei", "PingFang SC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#090d1a';
+      ctx.fillText(cam.caption, Math.round(safeStageW / 2) + 1, safeStageH - Math.round(barH / 2) + 1);
+      ctx.fillStyle = '#fef3c7';
+      ctx.fillText(cam.caption, Math.round(safeStageW / 2), safeStageH - Math.round(barH / 2));
+    }
+  } finally {
+    ctx.restore();
   }
-
-  // Top & bottom cinema letterbox bars
-  ctx.fillStyle = 'rgba(7, 10, 20, 0.94)';
-  ctx.fillRect(0, 0, stageW, barH);
-  ctx.fillRect(0, stageH - barH, stageW, barH);
-
-  // Crisp 1px accent trim lines along the cinema bars
-  ctx.fillStyle = cam.accentHex;
-  ctx.globalAlpha = 0.72 * lb;
-  ctx.fillRect(0, barH - 1, stageW, 1);
-  ctx.fillRect(0, stageH - barH, stageW, 1);
-  ctx.globalAlpha = 1;
-
-  // Dramatic close-up caption centered cleanly inside bottom cinema bar
-  if (cam.caption && lb > 0.35) {
-    ctx.globalAlpha = clamp01((lb - 0.35) / 0.45);
-    ctx.font = 'bold 10px "Microsoft YaHei", "PingFang SC", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#090d1a';
-    ctx.fillText(cam.caption, Math.round(stageW / 2) + 1, stageH - Math.round(barH / 2) + 1);
-    ctx.fillStyle = '#fef3c7';
-    ctx.fillText(cam.caption, Math.round(stageW / 2), stageH - Math.round(barH / 2));
-  }
-
-  ctx.restore();
 }
 
 /** Smoothly advance a 0..1 architectural mechanism progress toward its target (`0` or `1`). */

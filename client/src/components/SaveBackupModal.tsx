@@ -474,6 +474,9 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
   const modalRef = useRef<HTMLDivElement | null>(null);
   const backdropDownRef = useRef<boolean>(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const syncRestoreTriggerBtnRef = useRef<HTMLButtonElement | null>(null);
+  const syncRestoreCancelBtnRef = useRef<HTMLButtonElement | null>(null);
+  const prevConfirmSyncRestoreRef = useRef<boolean>(false);
   const fileReadSeqRef = useRef<number>(0);
   const isOpenRef = useRef<boolean>(open);
   isOpenRef.current = open;
@@ -551,6 +554,27 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
     setSyncExport(null);
     setConfirmSyncRestore(false);
     refreshHonorCard();
+    const handleStorage = (ev: StorageEvent) => {
+      try {
+        if (ev.storageArea !== window.localStorage) return;
+      } catch {
+        return;
+      }
+      if (ev.key !== null && !isManagedSaveKey(ev.key)) return;
+      syncExportSeqRef.current += 1;
+      if (syncCopyTimerRef.current !== null) {
+        window.clearTimeout(syncCopyTimerRef.current);
+        syncCopyTimerRef.current = null;
+      }
+      setSyncExport(null);
+      setSyncCopiedBadge(false);
+      refreshScan();
+      refreshHonorCard();
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => {
+      window.removeEventListener('storage', handleStorage);
+    };
   }, [open, refreshScan, refreshHonorCard, clearTransientTimers]);
 
   useEffect(() => {
@@ -591,6 +615,21 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
       refreshHonorCard();
     }
   }, [open, activeTab, honorCardUrl, honorCardError, refreshHonorCard]);
+
+  // Preserve keyboard focus when toggling inline confirmSyncRestore controls
+  useEffect(() => {
+    const prev = prevConfirmSyncRestoreRef.current;
+    prevConfirmSyncRestoreRef.current = confirmSyncRestore;
+    if (!open || !syncPreview?.ok || prev === confirmSyncRestore) return;
+    const rafId = window.requestAnimationFrame(() => {
+      if (confirmSyncRestore) {
+        syncRestoreCancelBtnRef.current?.focus({ preventScroll: true });
+      } else {
+        syncRestoreTriggerBtnRef.current?.focus({ preventScroll: true });
+      }
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [open, confirmSyncRestore, syncPreview?.ok]);
 
   // Debounced auto-verify when pasting a compact sync code
   useEffect(() => {
@@ -947,6 +986,13 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
       invalidateIndoorPropsStoryCache();
       invalidateLivingWorldSnapshotCache();
       reloadAllAudioPersistence();
+      syncExportSeqRef.current += 1;
+      if (syncCopyTimerRef.current !== null) {
+        window.clearTimeout(syncCopyTimerRef.current);
+        syncCopyTimerRef.current = null;
+      }
+      setSyncExport(null);
+      setSyncCopiedBadge(false);
       onRestored?.();
       refreshScan();
       refreshHonorCard();
@@ -1132,6 +1178,13 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
       }
 
       onRestored?.();
+      syncExportSeqRef.current += 1;
+      if (syncCopyTimerRef.current !== null) {
+        window.clearTimeout(syncCopyTimerRef.current);
+        syncCopyTimerRef.current = null;
+      }
+      setSyncExport(null);
+      setSyncCopiedBadge(false);
       refreshScan();
       refreshHonorCard();
       soundEngine.playSecretUnlock();
@@ -2079,6 +2132,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
 
                         {!confirmSyncRestore ? (
                           <button
+                            ref={syncRestoreTriggerBtnRef}
                             type="button"
                             onClick={() => {
                               soundEngine.playClick();
@@ -2100,6 +2154,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
                               <span>确认覆盖写入</span>
                             </button>
                             <button
+                              ref={syncRestoreCancelBtnRef}
                               type="button"
                               onClick={() => {
                                 soundEngine.playClick();

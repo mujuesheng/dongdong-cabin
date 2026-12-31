@@ -529,13 +529,13 @@ if (typeof window !== 'undefined') {
 
 export function isHdSceneReady(id: HdSceneId): boolean {
   const cached = getOrLoadHdScene(id);
-  return cached !== null && cached.status === 'ready' && cached.img.naturalWidth > 0 && cached.img.naturalHeight > 0;
+  return cached !== null && cached.status === 'ready' && cached.img.complete !== false && cached.img.naturalWidth > 0 && cached.img.naturalHeight > 0;
 }
 
 /** Exposes a loaded HD scene HTMLImageElement for clean foreground-layer re-blitting (e.g., station pavilion over rail train, bed quilt over sleeper). */
 export function getLoadedHdSceneImage(id: HdSceneId): HTMLImageElement | null {
   const cached = getOrLoadHdScene(id);
-  return cached !== null && cached.status === 'ready' && cached.img.naturalWidth > 0 && cached.img.naturalHeight > 0
+  return cached !== null && cached.status === 'ready' && cached.img.complete !== false && cached.img.naturalWidth > 0 && cached.img.naturalHeight > 0
     ? cached.img
     : null;
 }
@@ -592,7 +592,7 @@ function getCompositedBackdropCanvas(
   deferTimeTint: boolean
 ): HTMLCanvasElement | null {
   if (typeof document === 'undefined') return null;
-  if (mainImg.naturalWidth <= 0 || mainImg.naturalHeight <= 0) return null;
+  if (mainImg.complete === false || mainImg.naturalWidth <= 0 || mainImg.naturalHeight <= 0) return null;
   const hit = compositedBackdropCache.get(key);
   if (hit) {
     // Refresh LRU recency
@@ -626,7 +626,7 @@ function getCompositedBackdropCanvas(
     c.imageSmoothingEnabled = false;
 
     if (hasLiveSky) {
-      if (skyImg && skyImg.naturalWidth > 0 && skyImg.naturalHeight > 0) {
+      if (skyImg && skyImg.complete !== false && skyImg.naturalWidth > 0 && skyImg.naturalHeight > 0) {
         c.drawImage(skyImg, 0, 0, cw, ch);
       } else {
         c.fillStyle = skyMode === 'night' ? '#0b1536' : skyMode === 'sunset' ? '#7c3a62' : '#38bdf8';
@@ -680,7 +680,7 @@ export function drawHdSceneBackdrop(
 ): boolean {
   if (!Number.isFinite(worldW) || !Number.isFinite(worldH) || worldW <= 0 || worldH <= 0) return false;
   const cached = getOrLoadHdScene(id);
-  if (!cached || cached.status !== 'ready' || cached.img.naturalWidth <= 0 || cached.img.naturalHeight <= 0) {
+  if (!cached || cached.status !== 'ready' || cached.img.complete === false || cached.img.naturalWidth <= 0 || cached.img.naturalHeight <= 0) {
     return false;
   }
 
@@ -704,6 +704,7 @@ export function drawHdSceneBackdrop(
     if (
       skyCached &&
       skyCached.status === 'ready' &&
+      skyCached.img.complete !== false &&
       skyCached.img.naturalWidth > 0 &&
       skyCached.img.naturalHeight > 0
     ) {
@@ -852,7 +853,7 @@ export function drawHdInstanceBackdrop(
   if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) return false;
   if (!READY_HD_SCENES.has(sceneId)) return false;
   const cached = getOrLoadHdScene(sceneId);
-  if (!cached || cached.status !== 'ready' || cached.img.naturalWidth <= 0 || cached.img.naturalHeight <= 0) {
+  if (!cached || cached.status !== 'ready' || cached.img.complete === false || cached.img.naturalWidth <= 0 || cached.img.naturalHeight <= 0) {
     return false;
   }
 

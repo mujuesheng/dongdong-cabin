@@ -119,6 +119,7 @@ export function resolveDungeonBiomeAmbient(biomeId: string): InstanceAmbientId {
 }
 
 function clamp(v: number, min: number, max: number): number {
+  if (!Number.isFinite(v)) return min;
   return Math.max(min, Math.min(max, v));
 }
 
@@ -613,8 +614,10 @@ class InstanceAmbientAudioEngine {
     minVal = 0.0001,
     maxVal = 1.0
   ): void {
-    const safeTarget = clamp(target, minVal, maxVal);
-    const safeRamp = Math.max(0.02, rampSec);
+    if (!Number.isFinite(now)) return;
+    const safeTarget = Number.isFinite(target) ? clamp(target, minVal, maxVal) : minVal;
+    const safeRampSec = Number.isFinite(rampSec) ? Math.max(0, rampSec) : 0;
+    const safeRamp = Math.max(0.02, safeRampSec);
     try {
       const paramWithHold = param as AudioParam & {
         cancelAndHoldAtTime?: (cancelTime: number) => AudioParam;

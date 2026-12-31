@@ -1176,9 +1176,11 @@ function applyMammalFrontCraft72(
   outfitHex: string,
   walkPhase: number
 ): void {
-  const meta = ACTOR_META[species];
+  const meta = ACTOR_META[species] ?? ACTOR_META.snow_fox;
+  if (!meta) return;
   const baseSp = meta.baseSpecies ?? 'fox';
-  const profile = SPECIES_PROFILES[baseSp];
+  const profile = SPECIES_PROFILES[baseSp] ?? SPECIES_PROFILES.fox;
+  if (!profile) return;
   const cx = 36;
   const bobY = walkPhase === 1 || walkPhase === 3 ? -2 : 0;
   const headY = profile.headTop + bobY;
@@ -2146,7 +2148,8 @@ function getStoryActorSprite72x96(
       const cx = 36;
       const bobY = walkPhase === 1 || walkPhase === 3 ? -2 : 0;
       const baseSp = meta.baseSpecies ?? 'fox';
-      const profile = SPECIES_PROFILES[baseSp];
+      const profile = SPECIES_PROFILES[baseSp] ?? SPECIES_PROFILES.fox;
+      if (!profile) return null;
       const headY = profile.headTop + bobY;
 
       // 1. Back hair / lion mane behind the protagonist-engine base body

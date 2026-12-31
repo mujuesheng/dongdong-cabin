@@ -544,6 +544,7 @@ function drawLayeredHalo(
 ) {
   for (let i = rings; i >= 1; i--) {
     const r = (radius * i) / rings;
+    if (!Number.isFinite(r) || r <= 0) continue;
     const alpha = maxAlpha * (1 - (i - 1) / (rings + 0.4)) * 0.52;
     ctx.fillStyle = `rgba(${rgb}, ${alpha.toFixed(3)})`;
     ctx.beginPath();
@@ -1429,12 +1430,15 @@ function renderSchoolPlaza(
     drawSwayingIndependentTree(ctx, 'props', 'ext_school_sakura_4', 575.5, 233, 93, 70.5, fxTimeMs, { phase: 3.9, swayAmp: 0.03 });
     // Crisp pixel-art BUS 404 lettering on the white bus-stop sign band (x:27..55, y:223..232) + gold timetable dash
     ctx.save();
+    try {
     ctx.font = 'bold 6px monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#0f172a';
     ctx.fillText('BUS 404', 41, 229.5);
-    ctx.restore();
+    } finally {
+      ctx.restore();
+    }
     fillR(ctx, 32, 236, 18, 1, '#facc15');
     fillR(ctx, 35, 238, 12, 1, '#fde68a');
     // Ground the floating bus-stop wooden plank (x:44..72, y:256..266) with crisp bench legs & contact shadow
@@ -2414,10 +2418,13 @@ function renderZhaoshengPlaza(
     drawSwayingIndependentTree(ctx, 'props', 'ext_zhaosheng_sakura_r', 595, 224, 70, 55.5, fxTimeMs, { phase: 2.4, swayAmp: 0.032 });
     const flagFlutter = reducedMotion ? 0 : Math.sin(timeMs * 0.0042) * 0.038;
     ctx.save();
+    try {
     ctx.translate(517.5, 197.5);
     ctx.transform(1, flagFlutter * 0.5, flagFlutter, 1, 0, 0);
     drawModularSpriteBottom(ctx, 'props', 'ext_zhaosheng_flags', 0, 0, 71, 38);
-    ctx.restore();
+    } finally {
+      ctx.restore();
+    }
   } else {
   const pal = getSeasonPalette(season, skyMode);
 
@@ -2598,6 +2605,7 @@ function renderZhaoshengPlaza(
   const facadeSweepX = 176 + ((fxTimeMs * 0.028) % 340);
   const facadeSweep2X = 176 + (((fxTimeMs * 0.028) + 170) % 340);
   ctx.save();
+  try {
   ctx.beginPath();
   ctx.rect(towerX + 2, 0, towerW - 4, 172);
   ctx.clip();
@@ -2632,7 +2640,9 @@ function renderZhaoshengPlaza(
   ctx.lineTo(facadeSweep2X - 66, 172);
   ctx.closePath();
   ctx.fill();
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
   for (let s = 0; s < 22; s++) {
     const sx = 178 + Math.floor(hash2d(s, 911) * 284);
     const sy = 6 + Math.floor(hash2d(s, 919) * 120);
@@ -3509,11 +3519,12 @@ function renderFortressPlaza(
     drawLayeredHalo(ctx, hx + 179, 39, 10, '251, 146, 60', night ? 0.34 : 0.2, 2);
   }
   for (let s = 0; s < 9; s++) {
-    const p = ((fxTimeMs * 0.00042 + s / 9) % 1);
+    const p = (((fxTimeMs * 0.00042 + s / 9) % 1) + 1) % 1;
     const curl = Math.sin(p * 7.5 + s * 1.1) * (4 + p * 7);
     const sx = hx + 179 + curl + p * 22;
     const sy = 37 - p * 46;
     const sr = 3.2 + p * 7.5;
+    if (!Number.isFinite(sr) || sr <= 0) continue;
     const a = Math.sin(p * Math.PI) * 0.56;
     // Soft shaded lower belly + cozy cream-white upper puff
     ctx.fillStyle = `rgba(148, 163, 184, ${(a * 0.72).toFixed(2)})`;
@@ -3604,6 +3615,7 @@ function renderFortressPlaza(
     fillR(ctx, rdx - 5, rdy + 20, 11, 3, '#334155');
     // Rotating parabolic pixel radar dish tilted along sweepAng
     ctx.save();
+    try {
     ctx.translate(rdx, rdy + 5);
     ctx.rotate(sweepAng * 0.55 - 0.35);
     ctx.fillStyle = '#334155';
@@ -3620,14 +3632,17 @@ function renderFortressPlaza(
     fillR(ctx, -1, -12, 2, 11, '#64748b');
     const blinkTip = reducedMotion ? true : Math.sin(timeMs * 0.008) > 0;
     fillR(ctx, -1.5, -14, 3, 3, blinkTip ? '#34d399' : '#059669');
-    ctx.restore();
+    } finally {
+      ctx.restore();
+    }
     // Pulsing expanding emerald sonar scan wave arcs radiating from radar horn!
     const emitX = rdx + Math.sin(sweepAng * 0.55 - 0.35) * 11;
     const emitY = rdy - 6;
     const sonarAng = -Math.PI * 0.5 + (sweepAng * 0.55 - 0.35);
     for (let w = 0; w < 3; w++) {
-      const sp = (fxTimeMs * 0.00085 + w * 0.333) % 1;
+      const sp = (((fxTimeMs * 0.00085 + w * 0.333) % 1) + 1) % 1;
       const rad = 8 + sp * 38;
+      if (!Number.isFinite(rad) || rad <= 0) continue;
       const alpha = (1 - sp) * (night ? 0.82 : 0.62);
       ctx.strokeStyle = `rgba(52, 211, 153, ${alpha.toFixed(2)})`;
       ctx.lineWidth = 1.4;
@@ -4284,15 +4299,20 @@ export function renderStoryLandmarkScene(
   params: StoryLandmarkRenderParams
 ): void {
   if (!ctx.canvas || ctx.canvas.width <= 0 || ctx.canvas.height <= 0) return;
+  const safeTimeMs = Number.isFinite(params.timeMs) ? Math.max(0, params.timeMs) : 0;
+  const safeParams = safeTimeMs === params.timeMs ? params : { ...params, timeMs: safeTimeMs };
   ctx.save();
-  ctx.clearRect(0, 0, LANDMARK_W, LANDMARK_H);
-  ctx.imageSmoothingEnabled = false;
-  if (params.landmark === 'school') {
-    renderSchoolPlaza(ctx, params);
-  } else if (params.landmark === 'zhaosheng') {
-    renderZhaoshengPlaza(ctx, params);
-  } else {
-    renderFortressPlaza(ctx, params);
+  try {
+    ctx.clearRect(0, 0, LANDMARK_W, LANDMARK_H);
+    ctx.imageSmoothingEnabled = false;
+    if (safeParams.landmark === 'school') {
+      renderSchoolPlaza(ctx, safeParams);
+    } else if (safeParams.landmark === 'zhaosheng') {
+      renderZhaoshengPlaza(ctx, safeParams);
+    } else {
+      renderFortressPlaza(ctx, safeParams);
+    }
+  } finally {
+    ctx.restore();
   }
-  ctx.restore();
 }

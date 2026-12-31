@@ -1724,70 +1724,72 @@ export function renderHorrorAtmosphereOverlay(
   const reducedMotion = options.reducedMotion ?? isPixelcoreReducedMotion();
 
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
+  try {
+    ctx.imageSmoothingEnabled = false;
 
-  // 1. Deep dark perimeter vignette strips (stepped layered alpha, zero shadowBlur)
-  const edgeLayers = [
-    { inset: 0, thickness: 18, alpha: 0.34 * dread },
-    { inset: 18, thickness: 22, alpha: 0.18 * dread },
-    { inset: 40, thickness: 24, alpha: 0.08 * dread },
-  ];
-  for (const layer of edgeLayers) {
-    ctx.fillStyle = `rgba(3, 4, 10, ${layer.alpha.toFixed(3)})`;
-    // Top & bottom
-    ctx.fillRect(layer.inset, layer.inset, w - layer.inset * 2, layer.thickness);
-    ctx.fillRect(layer.inset, h - layer.inset - layer.thickness, w - layer.inset * 2, layer.thickness);
-    // Left & right
-    ctx.fillRect(
-      layer.inset,
-      layer.inset + layer.thickness,
-      layer.thickness,
-      h - (layer.inset + layer.thickness) * 2
-    );
-    ctx.fillRect(
-      w - layer.inset - layer.thickness,
-      layer.inset + layer.thickness,
-      layer.thickness,
-      h - (layer.inset + layer.thickness) * 2
-    );
-  }
-
-  // 2. Subtle creeping low-lying floor mist wisps
-  const tintRgb =
-    options.tint === 'crimson'
-      ? '153, 27, 27'
-      : options.tint === 'abyss'
-        ? '14, 116, 144'
-        : options.tint === 'frost'
-          ? '56, 189, 248'
-          : '109, 40, 217';
-
-  for (let i = 0; i < 5; i++) {
-    const drift = ((timeSec * (11 + i * 3) + i * 140) % (w + 180)) - 90;
-    const bandY = h - 38 - (i % 3) * 14 + Math.sin(timeSec * 0.9 + i) * 3;
-    ctx.fillStyle = `rgba(${tintRgb}, ${(0.075 * dread).toFixed(3)})`;
-    ctx.fillRect(Math.round(drift), Math.round(bandY), 110 + (i % 2) * 35, 10);
-    ctx.fillRect(Math.round(drift + 16), Math.round(bandY - 4), 76, 6);
-  }
-
-  // 3. Occasional chilling voltage / lantern micro-flicker (gated under reduced motion)
-  if (options.enableFlicker !== false && !reducedMotion) {
-    const cycle = timeSec % 8.4;
-    const isFlicker =
-      (cycle > 3.1 && cycle < 3.19) ||
-      (cycle > 3.24 && cycle < 3.31) ||
-      (cycle > 7.62 && cycle < 7.69);
-    if (isFlicker) {
-      ctx.fillStyle = `rgba(4, 2, 10, ${(0.42 * dread).toFixed(3)})`;
-      ctx.fillRect(0, 0, w, h);
-      // Faint horizontal static glitch tear
-      const tearY = Math.floor(((timeSec * 317) % (h - 24)) + 12);
-      ctx.fillStyle = `rgba(${tintRgb}, ${(0.24 * dread).toFixed(3)})`;
-      ctx.fillRect(0, tearY, w, 2);
+    // 1. Deep dark perimeter vignette strips (stepped layered alpha, zero shadowBlur)
+    const edgeLayers = [
+      { inset: 0, thickness: 18, alpha: 0.34 * dread },
+      { inset: 18, thickness: 22, alpha: 0.18 * dread },
+      { inset: 40, thickness: 24, alpha: 0.08 * dread },
+    ];
+    for (const layer of edgeLayers) {
+      ctx.fillStyle = `rgba(3, 4, 10, ${layer.alpha.toFixed(3)})`;
+      // Top & bottom
+      ctx.fillRect(layer.inset, layer.inset, w - layer.inset * 2, layer.thickness);
+      ctx.fillRect(layer.inset, h - layer.inset - layer.thickness, w - layer.inset * 2, layer.thickness);
+      // Left & right
+      ctx.fillRect(
+        layer.inset,
+        layer.inset + layer.thickness,
+        layer.thickness,
+        h - (layer.inset + layer.thickness) * 2
+      );
+      ctx.fillRect(
+        w - layer.inset - layer.thickness,
+        layer.inset + layer.thickness,
+        layer.thickness,
+        h - (layer.inset + layer.thickness) * 2
+      );
     }
-  }
 
-  ctx.restore();
+    // 2. Subtle creeping low-lying floor mist wisps
+    const tintRgb =
+      options.tint === 'crimson'
+        ? '153, 27, 27'
+        : options.tint === 'abyss'
+          ? '14, 116, 144'
+          : options.tint === 'frost'
+            ? '56, 189, 248'
+            : '109, 40, 217';
+
+    for (let i = 0; i < 5; i++) {
+      const drift = ((timeSec * (11 + i * 3) + i * 140) % (w + 180)) - 90;
+      const bandY = h - 38 - (i % 3) * 14 + Math.sin(timeSec * 0.9 + i) * 3;
+      ctx.fillStyle = `rgba(${tintRgb}, ${(0.075 * dread).toFixed(3)})`;
+      ctx.fillRect(Math.round(drift), Math.round(bandY), 110 + (i % 2) * 35, 10);
+      ctx.fillRect(Math.round(drift + 16), Math.round(bandY - 4), 76, 6);
+    }
+
+    // 3. Occasional chilling voltage / lantern micro-flicker (gated under reduced motion)
+    if (options.enableFlicker !== false && !reducedMotion) {
+      const cycle = timeSec % 8.4;
+      const isFlicker =
+        (cycle > 3.1 && cycle < 3.19) ||
+        (cycle > 3.24 && cycle < 3.31) ||
+        (cycle > 7.62 && cycle < 7.69);
+      if (isFlicker) {
+        ctx.fillStyle = `rgba(4, 2, 10, ${(0.42 * dread).toFixed(3)})`;
+        ctx.fillRect(0, 0, w, h);
+        // Faint horizontal static glitch tear
+        const tearY = Math.floor(((timeSec * 317) % (h - 24)) + 12);
+        ctx.fillStyle = `rgba(${tintRgb}, ${(0.24 * dread).toFixed(3)})`;
+        ctx.fillRect(0, tearY, w, 2);
+      }
+    }
+  } finally {
+    ctx.restore();
+  }
 }
 
 // ============================================================================
@@ -1817,99 +1819,101 @@ export function renderHorrorSceneDetails(
   if (alpha <= 0.02) return;
 
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
-  ctx.globalAlpha = alpha;
+  try {
+    ctx.imageSmoothingEnabled = false;
+    ctx.globalAlpha = alpha;
 
-  // 1. Dark dried crimson stains & subtle vertical drips (crisp pixel clusters)
-  if (cfg.bloodstains) {
-    for (const s of cfg.bloodstains) {
-      const sc = s.scale ?? 1;
-      const sx = Math.round(s.x);
-      const sy = Math.round(s.y);
-      ctx.fillStyle = '#450a0a';
-      ctx.fillRect(sx - Math.round(6 * sc), sy - Math.round(2 * sc), Math.round(13 * sc), Math.round(5 * sc));
-      ctx.fillRect(sx - Math.round(4 * sc), sy - Math.round(3 * sc), Math.round(9 * sc), Math.round(7 * sc));
-      ctx.fillStyle = '#7f1d1d';
-      ctx.fillRect(sx - Math.round(4 * sc), sy - Math.round(1 * sc), Math.round(8 * sc), Math.round(3 * sc));
-      ctx.fillStyle = '#991b1b';
-      ctx.fillRect(sx - Math.round(2 * sc), sy - Math.round(1 * sc), Math.round(3 * sc), Math.round(2 * sc));
-      // Scattered micro splatter droplets
-      ctx.fillStyle = '#450a0a';
-      ctx.fillRect(sx + Math.round(8 * sc), sy + Math.round(1 * sc), 2, 2);
-      ctx.fillRect(sx - Math.round(9 * sc), sy - Math.round(1 * sc), 2, 1);
-      ctx.fillRect(sx + Math.round(5 * sc), sy - Math.round(4 * sc), 1, 2);
-      if (s.drip) {
+    // 1. Dark dried crimson stains & subtle vertical drips (crisp pixel clusters)
+    if (cfg.bloodstains) {
+      for (const s of cfg.bloodstains) {
+        const sc = s.scale ?? 1;
+        const sx = Math.round(s.x);
+        const sy = Math.round(s.y);
         ctx.fillStyle = '#450a0a';
-        ctx.fillRect(sx - 2, sy + Math.round(3 * sc), 2, Math.round(11 * sc));
-        ctx.fillRect(sx + 3, sy + Math.round(2 * sc), 1, Math.round(7 * sc));
+        ctx.fillRect(sx - Math.round(6 * sc), sy - Math.round(2 * sc), Math.round(13 * sc), Math.round(5 * sc));
+        ctx.fillRect(sx - Math.round(4 * sc), sy - Math.round(3 * sc), Math.round(9 * sc), Math.round(7 * sc));
+        ctx.fillStyle = '#7f1d1d';
+        ctx.fillRect(sx - Math.round(4 * sc), sy - Math.round(1 * sc), Math.round(8 * sc), Math.round(3 * sc));
         ctx.fillStyle = '#991b1b';
-        ctx.fillRect(sx - 2, sy + Math.round(12 * sc), 2, 2);
-      }
-    }
-  }
-
-  // 2. Jagged wall/door scratch gouges (desperate claw/fingernail marks)
-  if (cfg.scratches) {
-    for (const g of cfg.scratches) {
-      const count = g.count ?? 4;
-      const len = g.len ?? 16;
-      for (let i = 0; i < count; i++) {
-        const ox = Math.round(g.x + i * 3);
-        const oy = Math.round(g.y + (i % 2) * 2);
-        for (let step = 0; step < len; step += 2) {
-          const drift = Math.floor(step * 0.22);
-          ctx.fillStyle = '#180c0c';
-          ctx.fillRect(ox - drift, oy + step, 1, 2);
-          ctx.fillStyle = '#7f1d1d';
-          ctx.fillRect(ox - drift + 1, oy + step, 1, 2);
+        ctx.fillRect(sx - Math.round(2 * sc), sy - Math.round(1 * sc), Math.round(3 * sc), Math.round(2 * sc));
+        // Scattered micro splatter droplets
+        ctx.fillStyle = '#450a0a';
+        ctx.fillRect(sx + Math.round(8 * sc), sy + Math.round(1 * sc), 2, 2);
+        ctx.fillRect(sx - Math.round(9 * sc), sy - Math.round(1 * sc), 2, 1);
+        ctx.fillRect(sx + Math.round(5 * sc), sy - Math.round(4 * sc), 1, 2);
+        if (s.drip) {
+          ctx.fillStyle = '#450a0a';
+          ctx.fillRect(sx - 2, sy + Math.round(3 * sc), 2, Math.round(11 * sc));
+          ctx.fillRect(sx + 3, sy + Math.round(2 * sc), 1, Math.round(7 * sc));
+          ctx.fillStyle = '#991b1b';
+          ctx.fillRect(sx - 2, sy + Math.round(12 * sc), 2, 2);
         }
       }
     }
-  }
 
-  // 3. Upper corner pixel cobwebs
-  if (cfg.cobwebs) {
-    ctx.fillStyle = 'rgba(203, 213, 225, 0.28)';
-    for (const cw of cfg.cobwebs) {
-      const sz = cw.size ?? 28;
-      const x0 = cw.corner === 'tl' ? 0 : 640 - sz;
-      const dir = cw.corner === 'tl' ? 1 : -1;
-      const anchorX = cw.corner === 'tl' ? 0 : 640;
-      for (let r = 6; r <= sz; r += 6) {
-        for (let a = 0; a <= 6; a++) {
-          const ang = (a / 6) * (Math.PI * 0.5);
-          const px0 = Math.round(anchorX + dir * Math.cos(ang) * r);
-          const py0 = Math.round(Math.sin(ang) * r);
-          ctx.fillRect(px0, py0, 1, 1);
+    // 2. Jagged wall/door scratch gouges (desperate claw/fingernail marks)
+    if (cfg.scratches) {
+      for (const g of cfg.scratches) {
+        const count = g.count ?? 4;
+        const len = g.len ?? 16;
+        for (let i = 0; i < count; i++) {
+          const ox = Math.round(g.x + i * 3);
+          const oy = Math.round(g.y + (i % 2) * 2);
+          for (let step = 0; step < len; step += 2) {
+            const drift = Math.floor(step * 0.22);
+            ctx.fillStyle = '#180c0c';
+            ctx.fillRect(ox - drift, oy + step, 1, 2);
+            ctx.fillStyle = '#7f1d1d';
+            ctx.fillRect(ox - drift + 1, oy + step, 1, 2);
+          }
         }
       }
-      // Radial silk spokes
-      for (let s = 0; s < sz; s += 2) {
-        ctx.fillRect(Math.round(anchorX + dir * s), Math.round(s * 0.45), 1, 1);
-        ctx.fillRect(Math.round(anchorX + dir * s * 0.45), s, 1, 1);
-      }
-      void x0;
     }
-  }
 
-  // 4. Eerie briefly-blinking pair of shadow eyes peering out every ~9 seconds!
-  if (cfg.shadowEyes) {
-    const cycle = timeSec % 9.5;
-    if (cycle > 4.2 && cycle < 6.4) {
-      const blinkClosed = cycle > 5.2 && cycle < 5.36;
-      if (!blinkClosed) {
-        const ex = Math.round(cfg.shadowEyes.x);
-        const ey = Math.round(cfg.shadowEyes.y);
-        const col = cfg.shadowEyes.color ?? '#ef4444';
-        ctx.fillStyle = col;
-        ctx.fillRect(ex - 5, ey, 3, 2);
-        ctx.fillRect(ex + 2, ey, 3, 2);
-        ctx.fillStyle = '#fef2f2';
-        ctx.fillRect(ex - 4, ey, 1, 1);
-        ctx.fillRect(ex + 3, ey, 1, 1);
+    // 3. Upper corner pixel cobwebs
+    if (cfg.cobwebs) {
+      ctx.fillStyle = 'rgba(203, 213, 225, 0.28)';
+      for (const cw of cfg.cobwebs) {
+        const sz = cw.size ?? 28;
+        const x0 = cw.corner === 'tl' ? 0 : 640 - sz;
+        const dir = cw.corner === 'tl' ? 1 : -1;
+        const anchorX = cw.corner === 'tl' ? 0 : 640;
+        for (let r = 6; r <= sz; r += 6) {
+          for (let a = 0; a <= 6; a++) {
+            const ang = (a / 6) * (Math.PI * 0.5);
+            const px0 = Math.round(anchorX + dir * Math.cos(ang) * r);
+            const py0 = Math.round(Math.sin(ang) * r);
+            ctx.fillRect(px0, py0, 1, 1);
+          }
+        }
+        // Radial silk spokes
+        for (let s = 0; s < sz; s += 2) {
+          ctx.fillRect(Math.round(anchorX + dir * s), Math.round(s * 0.45), 1, 1);
+          ctx.fillRect(Math.round(anchorX + dir * s * 0.45), s, 1, 1);
+        }
+        void x0;
       }
     }
-  }
 
-  ctx.restore();
+    // 4. Eerie briefly-blinking pair of shadow eyes peering out every ~9 seconds!
+    if (cfg.shadowEyes) {
+      const cycle = timeSec % 9.5;
+      if (cycle > 4.2 && cycle < 6.4) {
+        const blinkClosed = cycle > 5.2 && cycle < 5.36;
+        if (!blinkClosed) {
+          const ex = Math.round(cfg.shadowEyes.x);
+          const ey = Math.round(cfg.shadowEyes.y);
+          const col = cfg.shadowEyes.color ?? '#ef4444';
+          ctx.fillStyle = col;
+          ctx.fillRect(ex - 5, ey, 3, 2);
+          ctx.fillRect(ex + 2, ey, 3, 2);
+          ctx.fillStyle = '#fef2f2';
+          ctx.fillRect(ex - 4, ey, 1, 1);
+          ctx.fillRect(ex + 3, ey, 1, 1);
+        }
+      }
+    }
+  } finally {
+    ctx.restore();
+  }
 }

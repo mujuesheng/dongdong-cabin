@@ -499,6 +499,7 @@ class PixelFxAudioEngine {
       src.connect(gainNode);
       gainNode.connect(this.warmFilter ?? this.masterGain ?? ctx.destination);
 
+      const gen = this.generation;
       let released = false;
       let fallbackTimer: number | null = null;
       const startedSrc = src;
@@ -513,7 +514,9 @@ class PixelFxAudioEngine {
           this.voiceReleaseTimers.delete(fallbackTimer);
           fallbackTimer = null;
         }
-        this.activeVoices = Math.max(0, this.activeVoices - 1);
+        if (gen === this.generation) {
+          this.activeVoices = Math.max(0, this.activeVoices - 1);
+        }
         try {
           startedSrc.disconnect();
           startedGain.disconnect();

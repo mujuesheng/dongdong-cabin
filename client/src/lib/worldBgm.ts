@@ -230,6 +230,7 @@ function midiToFreq(midi: number): number {
 }
 
 function clamp(v: number, min: number, max: number): number {
+  if (!Number.isFinite(v)) return min;
   return Math.max(min, Math.min(max, v));
 }
 
@@ -1133,6 +1134,13 @@ class WorldBgmEngine {
   private ensureAmbienceAudio(): boolean {
     if (typeof window === 'undefined') return false;
     if (this.ctx && this.ctx.state === 'closed') {
+      this.stopNightAmbience(0, true);
+      this.stopAmbienceLayer(0, true);
+      this.flushPendingCleanupTimers();
+      if (this.nightBedStopTimer !== null && typeof window !== 'undefined') {
+        window.clearTimeout(this.nightBedStopTimer);
+        this.nightBedStopTimer = null;
+      }
       this.resetAmbienceContextRefs();
     }
     if (this.ctx) {

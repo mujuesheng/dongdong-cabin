@@ -871,6 +871,13 @@ function getOrCreateBardMelodyAudioContext(): { ctx: AudioContext; master: GainN
     (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!AudioCtx) return null;
   if (!bardMelodyAudioCtx || bardMelodyAudioCtx.state === 'closed' || !bardMelodyMasterGain) {
+    if (bardMelodyAudioCtx?.state === 'closed') {
+      for (const timerId of bardMelodyVoiceTimers) {
+        window.clearTimeout(timerId);
+      }
+      bardMelodyVoiceTimers.clear();
+      activeBardMelodyVoices = 0;
+    }
     let ctx: AudioContext | null = null;
     let master: GainNode;
     let compressor: DynamicsCompressorNode | null = null;
@@ -1005,7 +1012,9 @@ export function playBardHealingMelody(notes: readonly number[] = BARD_HEAL_SONGS
               bardMelodyVoiceTimers.delete(fallbackTimer);
               fallbackTimer = null;
             }
-            activeBardMelodyVoices = Math.max(0, activeBardMelodyVoices - 1);
+            if (bardMelodyAudioCtx === ctx) {
+              activeBardMelodyVoices = Math.max(0, activeBardMelodyVoices - 1);
+            }
             try {
               osc?.disconnect();
             } catch {

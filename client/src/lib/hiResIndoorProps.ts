@@ -271,6 +271,7 @@ function drawOrnatePlaque(
   drawBrassRivet(ctx, x + w - 8, y + h - 8);
 
   ctx.save();
+  try {
   ctx.font = font;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -278,7 +279,9 @@ function drawOrnatePlaque(
   ctx.fillText(label, Math.round(x + w / 2), Math.round(y + h / 2) + textOffsetY + 1);
   ctx.fillStyle = textCol;
   ctx.fillText(label, Math.round(x + w / 2), Math.round(y + h / 2) + textOffsetY);
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 function drawBraidedMat(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number): void {
@@ -526,9 +529,11 @@ function drawPlushFloorPillow(
 // 1. LIVING ROOM — WALL & UPPER PROPS (1280x720)
 // ===========================================================================
 
-export function drawHiResLivingWallProps(ctx: CanvasRenderingContext2D, timeMs: number): void {
+export function drawHiResLivingWallProps(ctx: CanvasRenderingContext2D, rawTimeMs: number): void {
+  const timeMs = Number.isFinite(rawTimeMs) ? Math.max(0, rawTimeMs) : 0;
   const fxTimeMs = isPixelcoreReducedMotion() ? 0 : timeMs;
   ctx.save();
+  try {
   ctx.scale(0.5, 0.5);
   ctx.imageSmoothingEnabled = false;
 
@@ -935,7 +940,9 @@ export function drawHiResLivingWallProps(ctx: CanvasRenderingContext2D, timeMs: 
     });
   }
 
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 // ===========================================================================
@@ -952,10 +959,12 @@ export function drawHiResLivingForegroundProps(
     muralSize: number;
   }
 ): void {
-  const { musicOn, chestUnlocked, timeMs, customMural, muralSize } = opts;
+  const { musicOn, chestUnlocked, timeMs: rawTimeMs, customMural, muralSize } = opts;
+  const timeMs = Number.isFinite(rawTimeMs) ? Math.max(0, rawTimeMs) : 0;
   const fxTimeMs = isPixelcoreReducedMotion() ? 0 : timeMs;
 
   ctx.save();
+  try {
   ctx.scale(0.5, 0.5);
   ctx.imageSmoothingEnabled = false;
 
@@ -1077,9 +1086,12 @@ export function drawHiResLivingForegroundProps(
           const ny = 516 - phase * 68;
           const alpha = phase < 0.15 ? phase / 0.15 : phase > 0.78 ? (1 - phase) / 0.22 : 1;
           ctx.save();
+          try {
           ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
           drawPixelNote(ctx, nx, ny, NOTE_COLS[ni % NOTE_COLS.length], ni === 1);
-          ctx.restore();
+          } finally {
+            ctx.restore();
+          }
         }
       }
     } else {
@@ -1237,9 +1249,12 @@ export function drawHiResLivingForegroundProps(
         const ny = dy - 10 - phase * 68;
         const alpha = phase < 0.15 ? phase / 0.15 : phase > 0.78 ? (1 - phase) / 0.22 : 1;
         ctx.save();
+        try {
         ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
         drawPixelNote(ctx, nx, ny, NOTE_COLS[ni % NOTE_COLS.length], ni === 1);
-        ctx.restore();
+        } finally {
+          ctx.restore();
+        }
       }
     }
     }
@@ -1329,6 +1344,7 @@ export function drawHiResLivingForegroundProps(
     rect(ctx, tx + 35, ty + 47, 42, 16, '#1e1b4b');
     pRect(ctx, tx + 35, ty + 47, 42, 1, '#38bdf8', 0.75);
     ctx.save();
+    try {
     ctx.font = 'bold 14px "Microsoft YaHei", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -1336,7 +1352,9 @@ export function drawHiResLivingForegroundProps(
     ctx.fillText('地牢', tx + 56, ty + 57);
     ctx.fillStyle = '#e0f2fe';
     ctx.fillText('地牢', tx + 56, ty + 56);
-    ctx.restore();
+    } finally {
+      ctx.restore();
+    }
   }
 
   // -------------------------------------------------------------------------
@@ -1552,6 +1570,7 @@ export function drawHiResLivingForegroundProps(
 
     // Crisp centered "展馆 →" lettering
     ctx.save();
+    try {
     ctx.font = 'bold 22px "Microsoft YaHei", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -1559,10 +1578,14 @@ export function drawHiResLivingForegroundProps(
     ctx.fillText('展馆 →', mx + mw / 2 + 1, my + mh / 2 + 2);
     ctx.fillStyle = '#fef08a';
     ctx.fillText('展馆 →', mx + mw / 2, my + mh / 2);
-    ctx.restore();
+    } finally {
+      ctx.restore();
+    }
   }
 
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 // ===========================================================================
@@ -1572,10 +1595,12 @@ export function drawHiResLivingForegroundProps(
 export function drawHiResLoftScene(
   ctx: CanvasRenderingContext2D,
   winSky: { s1: string; s2: string },
-  timeMs: number
+  rawTimeMs: number
 ): void {
+  const timeMs = Number.isFinite(rawTimeMs) ? Math.max(0, rawTimeMs) : 0;
   const fxTimeMs = isPixelcoreReducedMotion() ? 0 : timeMs;
   ctx.save();
+  try {
   ctx.scale(0.5, 0.5);
   ctx.imageSmoothingEnabled = false;
 
@@ -1795,6 +1820,7 @@ export function drawHiResLoftScene(
       rect(ctx, bx, ay + 36, 4, 3, botCol);
     }
     ctx.save();
+    try {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.font = 'bold 10px monospace';
@@ -1805,7 +1831,9 @@ export function drawHiResLoftScene(
     ctx.fillText('游 艺 厅 入 口', ax + aw / 2 + 1, ay + 29);
     ctx.fillStyle = '#fef08a';
     ctx.fillText('游 艺 厅 入 口', ax + aw / 2, ay + 28);
-    ctx.restore();
+    } finally {
+      ctx.restore();
+    }
 
     // Recessed Open Portal Interior: peeking straight into the glowing starlight Pixel Arcade Hall!
     const dx = ax + 18;
@@ -2520,7 +2548,9 @@ export function drawHiResLoftScene(
     rect(ctx, 930, 574, 2, 6, '#dc2626'); // Tiny crimson ribbon bookmark
   }
 
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 
@@ -3745,10 +3775,12 @@ export function drawHiResSunroomScene(
   winSky: { s1: string; s2: string },
   skyMode: 'day' | 'sunset' | 'night',
   _flowerBloom: number,
-  timeMs: number
+  rawTimeMs: number
 ): void {
+  const timeMs = Number.isFinite(rawTimeMs) ? Math.max(0, rawTimeMs) : 0;
   const fxTimeMs = isPixelcoreReducedMotion() ? 0 : timeMs;
   ctx.save();
+  try {
   ctx.scale(0.5, 0.5);
   ctx.imageSmoothingEnabled = false;
 
@@ -4114,5 +4146,7 @@ export function drawHiResSunroomScene(
     rect(ctx, kx + 30, ky - 2, 5, 9, '#dc2626');
   }
 
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }

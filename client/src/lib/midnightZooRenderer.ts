@@ -214,12 +214,12 @@ const ZOO_SPECIES_TO_SPRITE: Record<ZooActorSpecies, MysteryCastSpriteId> = {
 let cachedZooMask: HTMLCanvasElement | null = null;
 function getZooMaskCanvas(): HTMLCanvasElement | null {
   if (typeof document === 'undefined') return null;
-  if (!cachedZooMask) {
+  if (!cachedZooMask || cachedZooMask.width <= 0 || cachedZooMask.height <= 0) {
     cachedZooMask = document.createElement('canvas');
     cachedZooMask.width = ZOO_W;
     cachedZooMask.height = ZOO_H;
   }
-  return cachedZooMask;
+  return cachedZooMask.width > 0 && cachedZooMask.height > 0 ? cachedZooMask : null;
 }
 
 /** Release cached offscreen moonlight mask canvas to reclaim VRAM on unmount. */
@@ -255,6 +255,7 @@ function endHiRes(ctx: CanvasRenderingContext2D): void {
 }
 
 function clamp01(v: number): number {
+  if (!Number.isFinite(v)) return 0;
   return Math.max(0, Math.min(1, v));
 }
 
@@ -944,12 +945,15 @@ function drawFirefliesHiRes(
     if (pulse < 0.25) continue;
     const col = palette[f % palette.length];
     ctx.save();
-    ctx.globalAlpha = pulse * 0.36;
-    fillPixelEllipse(ctx, fx, fy, 7, 7, col);
-    ctx.globalAlpha = pulse * 0.95;
-    rect(ctx, Math.round(fx) - 1, Math.round(fy) - 1, 3, 3, col);
-    rect(ctx, Math.round(fx), Math.round(fy), 1, 1, '#ffffff');
-    ctx.restore();
+    try {
+      ctx.globalAlpha = pulse * 0.36;
+      fillPixelEllipse(ctx, fx, fy, 7, 7, col);
+      ctx.globalAlpha = pulse * 0.95;
+      rect(ctx, Math.round(fx) - 1, Math.round(fy) - 1, 3, 3, col);
+      rect(ctx, Math.round(fx), Math.round(fy), 1, 1, '#ffffff');
+    } finally {
+      ctx.restore();
+    }
   }
 }
 
@@ -962,224 +966,230 @@ function drawGatePlazaZone(ctx: CanvasRenderingContext2D, state: ZooRenderState)
   const dawn = clamp01(state.dawnProgress);
 
   beginHiRes(ctx);
+  try {
 
-  // 1. Moonlit Bayer 4×4 dithered sky + clouds + stars + moon
-  drawMoonlitSkyHiRes(ctx, t, dawn, 236, 110, 420);
+    // 1. Moonlit Bayer 4×4 dithered sky + clouds + stars + moon
+    drawMoonlitSkyHiRes(ctx, t, dawn, 236, 110, 420);
 
-  // 2. Distant park woodland silhouettes & sculpted topiary hedges
-  const hillBack = lerpRgb([12, 22, 44], [48, 56, 84], dawn);
-  for (let hx = -20; hx < HIRES_W + 60; hx += 96) {
-    const hr = 48 + Math.floor(hash2d(hx, 13) * 30);
-    fillPixelEllipse(ctx, hx + 40, 396 - hr * 0.4, hr + 16, hr, hillBack);
-  }
-  drawTopiaryHedgeHiRes(ctx, 0, 368, 286, 148, lerpRgb([18, 48, 56], [42, 86, 72], dawn), 11);
-  drawTopiaryHedgeHiRes(ctx, 760, 372, 160, 144, lerpRgb([18, 48, 56], [42, 86, 72], dawn), 23);
-  drawTopiaryHedgeHiRes(ctx, 1110, 368, 170, 148, lerpRgb([18, 48, 56], [42, 86, 72], dawn), 37);
-
-  // 3. Ornate Wrought-Iron Zoo Perimeter Fence & Low Stone Dwarf Wall
-  drawStoneMasonryHiRes(ctx, 0, 444, HIRES_W, 72, '#2a3449', 36, 18, 3, true);
-  drawBevelPanel(ctx, 0, 434, HIRES_W, 12, '#475569', '#0f172a', 2);
-  for (let fx = 16; fx < HIRES_W; fx += 24) {
-    // Skip archway opening & ticket booth front
-    if (fx > 304 && fx < 732) continue;
-    if (fx > 904 && fx < 1118) continue;
-    rect(ctx, fx - 1, 294, 4, 142, '#090d16');
-    rect(ctx, fx, 294, 2, 142, '#334155');
-    // Spear finial tip
-    rect(ctx, fx - 3, 286, 8, 6, '#475569');
-    rect(ctx, fx - 1, 280, 4, 6, '#94a3b8');
-    px(ctx, fx, 278, '#e2e8f0');
-  }
-  // Horizontal iron rails + decorative scroll rings
-  rect(ctx, 0, 314, 304, 5, '#1e293b');
-  rect(ctx, 0, 315, 304, 2, '#64748b');
-  rect(ctx, 732, 314, 172, 5, '#1e293b');
-  rect(ctx, 732, 315, 172, 2, '#64748b');
-  rect(ctx, 1118, 314, 162, 5, '#1e293b');
-  rect(ctx, 1118, 315, 162, 2, '#64748b');
-  for (let sx = 28; sx < 292; sx += 48) {
-    drawPixelArc(ctx, sx, 330, 8, 8, 0, Math.PI * 2, '#475569', 2, 20);
-  }
-  for (let sx = 756; sx < 892; sx += 48) {
-    drawPixelArc(ctx, sx, 330, 8, 8, 0, Math.PI * 2, '#475569', 2, 20);
-  }
-
-  // 4. Grand Ornate Wrought-Iron Zoo Arch & Glowing Brass "404 午夜动物园" Marquee (x = 264..776)
-  // Left & right beveled stone masonry pillars with lanterns
-  drawStoneMasonryHiRes(ctx, 280, 188, 52, 328, '#384661', 26, 20, 14, true);
-  drawBevelPanel(ctx, 272, 176, 68, 16, '#64748b', '#0f172a', 2);
-  drawBevelPanel(ctx, 272, 488, 68, 28, '#475569', '#0f172a', 2);
-  drawStoneMasonryHiRes(ctx, 704, 188, 52, 328, '#384661', 26, 20, 19, true);
-  drawBevelPanel(ctx, 696, 176, 68, 16, '#64748b', '#0f172a', 2);
-  drawBevelPanel(ctx, 696, 488, 68, 28, '#475569', '#0f172a', 2);
-
-  // Curved wrought-iron arch filigree crest above marquee
-  drawPixelArc(ctx, 518, 152, 214, 62, Math.PI, Math.PI * 2, '#0b1120', 8, 64);
-  drawPixelArc(ctx, 518, 152, 214, 62, Math.PI, Math.PI * 2, '#475569', 4, 64);
-  drawPixelArc(ctx, 518, 152, 194, 48, Math.PI, Math.PI * 2, '#b88d42', 2, 56);
-  // Decorative pixel scroll filigree flourishes along arch spandrels
-  for (let fi = -3; fi <= 3; fi++) {
-    const fx = 518 + fi * 58;
-    const fy = 110 + Math.abs(fi) * 9;
-    drawPixelArc(ctx, fx, fy, 12, 12, 0, Math.PI * 2, '#64748b', 2, 20);
-    drawPixelArc(ctx, fx, fy, 6, 6, 0, Math.PI * 1.5, '#d4a654', 2, 14);
-  }
-  // Crown finial atop arch
-  rect(ctx, 514, 72, 8, 20, '#d4a654');
-  fillPixelEllipse(ctx, 518, 70, 7, 7, '#fde047');
-
-  // Brass-framed Marquee Signboard (x = 266..770, y = 122..196)
-  drawBevelPanel(ctx, 266, 122, 504, 74, '#9a6e2c', '#120b05', 3);
-  drawBevelPanel(ctx, 274, 130, 488, 58, '#0b1428', '#3d280c', 3);
-  // Corner brass rivets
-  for (const [rx, ry] of [
-    [282, 138],
-    [750, 138],
-    [282, 176],
-    [750, 176],
-  ]) {
-    rect(ctx, rx, ry, 5, 5, '#fbbf24');
-    rect(ctx, rx + 1, ry + 1, 2, 2, '#fef9c3');
-  }
-
-  // Flickering Neon-Cyan & Glowing Brass "404 午夜动物园" Marquee Text
-  const neonJitter = Math.sin(t * 23) * Math.sin(t * 7.3) > 0.78 ? 0.52 : 1.0;
-  const cueBoost = state.stageCue === 'neon_flicker' ? 1.18 : 1.0;
-  drawLayeredPixelGlow(ctx, 518, 159, 224, 48, 56, 189, 248, 0.26 * neonJitter * cueBoost, 4);
-  drawLayeredPixelGlow(ctx, 518, 159, 148, 32, 251, 191, 36, 0.14 * neonJitter, 3);
-  ctx.save();
-  ctx.font = '900 28px "Microsoft YaHei", "PingFang SC", monospace';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#082f49';
-  ctx.fillText('✦ 404 午夜动物园', 520, 162);
-  ctx.fillStyle = neonJitter > 0.7 ? '#38bdf8' : '#0284c7';
-  ctx.fillText('✦ 404 午夜动物园', 518, 160);
-  ctx.fillStyle = neonJitter > 0.7 ? '#e0f2fe' : '#7dd3fc';
-  ctx.fillText('✦ 404 午夜动物园', 518, 158);
-  ctx.restore();
-
-  // Hanging Warm Festoon Bulbs draped under the arch
-  drawPixelArc(ctx, 518, 190, 180, 26, 0.08, Math.PI - 0.08, '#1e293b', 2, 48);
-  for (let i = 0; i < 9; i++) {
-    const frac = i / 8;
-    const bx = Math.round(344 + frac * 348);
-    const by = Math.round(196 + Math.sin(frac * Math.PI) * 20);
-    const glow = 0.78 + 0.22 * Math.sin(t * 4.2 + i * 0.9);
-    rect(ctx, bx - 2, by, 4, 3, '#475569');
-    rect(ctx, bx - 3, by + 3, 6, 7, '#f59e0b');
-    rect(ctx, bx - 2, by + 4, 4, 5, '#fef08a');
-    rect(ctx, bx - 1, by + 5, 2, 2, '#ffffff');
-    drawLayeredPixelGlow(ctx, bx, by + 7, 20, 16, 251, 191, 36, 0.24 * glow, 3);
-  }
-
-  // 5. Wooden Noticeboard 《游客守则告示牌》 (Hotspot center: logical 276,196 -> HiRes 552,392)
-  // Timber posts + shingled mini roof overhang
-  drawWoodPlanksHiRes(ctx, 496, 412, 16, 104, '#5a3822', '#180c06', true, 6, 41);
-  drawWoodPlanksHiRes(ctx, 592, 412, 16, 104, '#5a3822', '#180c06', true, 6, 43);
-  // Shingled roof cap over noticeboard
-  for (let r = 0; r < 4; r++) {
-    const rw = 186 - r * 14;
-    const rx = 552 - Math.floor(rw / 2);
-    const ry = 286 - r * 5;
-    drawBevelPanel(ctx, rx, ry, rw, 7, r % 2 === 0 ? '#31445c' : '#243449', '#0c121e', 2);
-  }
-  // Main cork & dark-oak noticeboard frame
-  drawBevelPanel(ctx, 472, 294, 160, 134, '#6b4226', '#1a0e07', 4);
-  rect(ctx, 482, 304, 140, 114, '#3d2415');
-  // Subtle cork texture dots
-  for (let cd = 0; cd < 24; cd++) {
-    const dx = 486 + Math.floor(hash2d(cd * 11, 7) * 130);
-    const dy = 308 + Math.floor(hash2d(cd * 23, 13) * 104);
-    rect(ctx, dx, dy, 2, 2, '#52321e');
-  }
-  // Pinned Cream Parchment 《游客守则》 sheet with wax seal
-  drawBevelPanel(ctx, 492, 314, 62, 82, '#fef3c7', '#78350f', 2);
-  rect(ctx, 520, 316, 6, 6, '#dc2626'); // red pushpin
-  rect(ctx, 500, 328, 44, 4, '#92400e');
-  for (let ln = 0; ln < 6; ln++) {
-    rect(ctx, 500, 338 + ln * 8, 30 + ((ln * 7) % 14), 2, '#78350f');
-  }
-  rect(ctx, 534, 380, 10, 10, '#dc2626'); // red wax seal
-  rect(ctx, 536, 382, 6, 6, '#f87171');
-  // Blue Pinecone Addendum Note
-  drawBevelPanel(ctx, 560, 324, 52, 66, '#e0f2fe', '#0369a1', 2);
-  rect(ctx, 583, 326, 6, 6, '#38bdf8');
-  rect(ctx, 568, 338, 34, 4, '#0284c7');
-  // Mini pixel pinecone emblem on the note
-  fillPixelEllipse(ctx, 586, 362, 10, 13, '#0284c7');
-  fillPixelEllipse(ctx, 586, 360, 7, 9, '#38bdf8');
-  rect(ctx, 584, 355, 4, 4, '#e0f2fe');
-  // Overhead warm brass board lantern
-  drawBevelPanel(ctx, 536, 276, 32, 14, '#c89b4b', '#2e1d08', 2);
-  rect(ctx, 542, 286, 20, 5, '#fef08a');
-  drawLayeredPixelGlow(ctx, 552, 344, 86, 70, 254, 240, 138, 0.22, 4);
-
-  // 6. Beveled Stone Masonry Ticket Booth with Pagoda Roof & Warm Glass Window (x = 910..1116)
-  // Stone masonry base
-  drawStoneMasonryHiRes(ctx, 916, 396, 190, 120, '#3b4a66', 32, 20, 52, true);
-  drawBevelPanel(ctx, 910, 386, 202, 14, '#64748b', '#0f172a', 2);
-  // Upper midnight-navy timber booth walls
-  drawWoodPlanksHiRes(ctx, 918, 274, 186, 114, '#1e3a5f', '#0a1426', true, 14, 61);
-  // Warm glowing multi-pane glass ticket window
-  drawBevelPanel(ctx, 938, 294, 146, 90, '#b88d42', '#170f06', 3);
-  rect(ctx, 944, 300, 134, 78, '#fde68a');
-  rect(ctx, 944, 300, 134, 22, '#fef08a');
-  // Ticket booth interior: warm wooden desk, ticket rolls, vintage brass speaker grille
-  drawWoodPlanksHiRes(ctx, 944, 354, 134, 24, '#78350f', '#2e1405', false, 10, 67);
-  drawBevelPanel(ctx, 956, 342, 24, 14, '#38bdf8', '#0c4a6e', 2); // blue ticket stack
-  drawBevelPanel(ctx, 1042, 336, 24, 20, '#c89b4b', '#3d2508', 2); // vintage brass register
-  fillPixelEllipse(ctx, 1011, 340, 12, 12, '#92400e');
-  fillPixelEllipse(ctx, 1011, 340, 8, 8, '#fbbf24');
-  // Window mullions & specular reflection
-  rect(ctx, 984, 300, 3, 78, '#291c0d');
-  rect(ctx, 1036, 300, 3, 78, '#291c0d');
-  rect(ctx, 944, 322, 134, 3, '#291c0d');
-  drawLayeredPixelGlow(ctx, 1011, 342, 114, 86, 251, 191, 36, 0.25, 4);
-
-  // Tiered Tiled Pagoda Roof atop Ticket Booth
-  for (let tier = 0; tier < 2; tier++) {
-    const ty = 266 - tier * 30;
-    const tw = 236 - tier * 58;
-    const tx = 1011 - Math.floor(tw / 2);
-    for (let row = 0; row < 5; row++) {
-      const rw = tw - row * 12;
-      const rx = 1011 - Math.floor(rw / 2);
-      const ry = ty - row * 5;
-      drawBevelPanel(ctx, rx, ry, rw, 7, row % 2 === 0 ? '#1b3b5c' : '#264f78', '#08111f', 2);
-      // Individual scalloped shingle notches
-      for (let sh = rx + 6; sh < rx + rw - 8; sh += 14) {
-        rect(ctx, sh, ry + 5, 10, 2, '#38bdf8');
-      }
+    // 2. Distant park woodland silhouettes & sculpted topiary hedges
+    const hillBack = lerpRgb([12, 22, 44], [48, 56, 84], dawn);
+    for (let hx = -20; hx < HIRES_W + 60; hx += 96) {
+      const hr = 48 + Math.floor(hash2d(hx, 13) * 30);
+      fillPixelEllipse(ctx, hx + 40, 396 - hr * 0.4, hr + 16, hr, hillBack);
     }
-    // Upturned brass pagoda eaves
-    rect(ctx, tx - 6, ty - 2, 10, 5, '#d4a654');
-    rect(ctx, tx + tw - 4, ty - 2, 10, 5, '#d4a654');
+    drawTopiaryHedgeHiRes(ctx, 0, 368, 286, 148, lerpRgb([18, 48, 56], [42, 86, 72], dawn), 11);
+    drawTopiaryHedgeHiRes(ctx, 760, 372, 160, 144, lerpRgb([18, 48, 56], [42, 86, 72], dawn), 23);
+    drawTopiaryHedgeHiRes(ctx, 1110, 368, 170, 148, lerpRgb([18, 48, 56], [42, 86, 72], dawn), 37);
+
+    // 3. Ornate Wrought-Iron Zoo Perimeter Fence & Low Stone Dwarf Wall
+    drawStoneMasonryHiRes(ctx, 0, 444, HIRES_W, 72, '#2a3449', 36, 18, 3, true);
+    drawBevelPanel(ctx, 0, 434, HIRES_W, 12, '#475569', '#0f172a', 2);
+    for (let fx = 16; fx < HIRES_W; fx += 24) {
+      // Skip archway opening & ticket booth front
+      if (fx > 304 && fx < 732) continue;
+      if (fx > 904 && fx < 1118) continue;
+      rect(ctx, fx - 1, 294, 4, 142, '#090d16');
+      rect(ctx, fx, 294, 2, 142, '#334155');
+      // Spear finial tip
+      rect(ctx, fx - 3, 286, 8, 6, '#475569');
+      rect(ctx, fx - 1, 280, 4, 6, '#94a3b8');
+      px(ctx, fx, 278, '#e2e8f0');
+    }
+    // Horizontal iron rails + decorative scroll rings
+    rect(ctx, 0, 314, 304, 5, '#1e293b');
+    rect(ctx, 0, 315, 304, 2, '#64748b');
+    rect(ctx, 732, 314, 172, 5, '#1e293b');
+    rect(ctx, 732, 315, 172, 2, '#64748b');
+    rect(ctx, 1118, 314, 162, 5, '#1e293b');
+    rect(ctx, 1118, 315, 162, 2, '#64748b');
+    for (let sx = 28; sx < 292; sx += 48) {
+      drawPixelArc(ctx, sx, 330, 8, 8, 0, Math.PI * 2, '#475569', 2, 20);
+    }
+    for (let sx = 756; sx < 892; sx += 48) {
+      drawPixelArc(ctx, sx, 330, 8, 8, 0, Math.PI * 2, '#475569', 2, 20);
+    }
+
+    // 4. Grand Ornate Wrought-Iron Zoo Arch & Glowing Brass "404 午夜动物园" Marquee (x = 264..776)
+    // Left & right beveled stone masonry pillars with lanterns
+    drawStoneMasonryHiRes(ctx, 280, 188, 52, 328, '#384661', 26, 20, 14, true);
+    drawBevelPanel(ctx, 272, 176, 68, 16, '#64748b', '#0f172a', 2);
+    drawBevelPanel(ctx, 272, 488, 68, 28, '#475569', '#0f172a', 2);
+    drawStoneMasonryHiRes(ctx, 704, 188, 52, 328, '#384661', 26, 20, 19, true);
+    drawBevelPanel(ctx, 696, 176, 68, 16, '#64748b', '#0f172a', 2);
+    drawBevelPanel(ctx, 696, 488, 68, 28, '#475569', '#0f172a', 2);
+
+    // Curved wrought-iron arch filigree crest above marquee
+    drawPixelArc(ctx, 518, 152, 214, 62, Math.PI, Math.PI * 2, '#0b1120', 8, 64);
+    drawPixelArc(ctx, 518, 152, 214, 62, Math.PI, Math.PI * 2, '#475569', 4, 64);
+    drawPixelArc(ctx, 518, 152, 194, 48, Math.PI, Math.PI * 2, '#b88d42', 2, 56);
+    // Decorative pixel scroll filigree flourishes along arch spandrels
+    for (let fi = -3; fi <= 3; fi++) {
+      const fx = 518 + fi * 58;
+      const fy = 110 + Math.abs(fi) * 9;
+      drawPixelArc(ctx, fx, fy, 12, 12, 0, Math.PI * 2, '#64748b', 2, 20);
+      drawPixelArc(ctx, fx, fy, 6, 6, 0, Math.PI * 1.5, '#d4a654', 2, 14);
+    }
+    // Crown finial atop arch
+    rect(ctx, 514, 72, 8, 20, '#d4a654');
+    fillPixelEllipse(ctx, 518, 70, 7, 7, '#fde047');
+
+    // Brass-framed Marquee Signboard (x = 266..770, y = 122..196)
+    drawBevelPanel(ctx, 266, 122, 504, 74, '#9a6e2c', '#120b05', 3);
+    drawBevelPanel(ctx, 274, 130, 488, 58, '#0b1428', '#3d280c', 3);
+    // Corner brass rivets
+    for (const [rx, ry] of [
+      [282, 138],
+      [750, 138],
+      [282, 176],
+      [750, 176],
+    ]) {
+      rect(ctx, rx, ry, 5, 5, '#fbbf24');
+      rect(ctx, rx + 1, ry + 1, 2, 2, '#fef9c3');
+    }
+
+    // Flickering Neon-Cyan & Glowing Brass "404 午夜动物园" Marquee Text
+    const neonJitter = Math.sin(t * 23) * Math.sin(t * 7.3) > 0.78 ? 0.52 : 1.0;
+    const cueBoost = state.stageCue === 'neon_flicker' ? 1.18 : 1.0;
+    drawLayeredPixelGlow(ctx, 518, 159, 224, 48, 56, 189, 248, 0.26 * neonJitter * cueBoost, 4);
+    drawLayeredPixelGlow(ctx, 518, 159, 148, 32, 251, 191, 36, 0.14 * neonJitter, 3);
+    ctx.save();
+    try {
+      ctx.font = '900 28px "Microsoft YaHei", "PingFang SC", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#082f49';
+      ctx.fillText('✦ 404 午夜动物园', 520, 162);
+      ctx.fillStyle = neonJitter > 0.7 ? '#38bdf8' : '#0284c7';
+      ctx.fillText('✦ 404 午夜动物园', 518, 160);
+      ctx.fillStyle = neonJitter > 0.7 ? '#e0f2fe' : '#7dd3fc';
+      ctx.fillText('✦ 404 午夜动物园', 518, 158);
+    } finally {
+      ctx.restore();
+    }
+
+    // Hanging Warm Festoon Bulbs draped under the arch
+    drawPixelArc(ctx, 518, 190, 180, 26, 0.08, Math.PI - 0.08, '#1e293b', 2, 48);
+    for (let i = 0; i < 9; i++) {
+      const frac = i / 8;
+      const bx = Math.round(344 + frac * 348);
+      const by = Math.round(196 + Math.sin(frac * Math.PI) * 20);
+      const glow = 0.78 + 0.22 * Math.sin(t * 4.2 + i * 0.9);
+      rect(ctx, bx - 2, by, 4, 3, '#475569');
+      rect(ctx, bx - 3, by + 3, 6, 7, '#f59e0b');
+      rect(ctx, bx - 2, by + 4, 4, 5, '#fef08a');
+      rect(ctx, bx - 1, by + 5, 2, 2, '#ffffff');
+      drawLayeredPixelGlow(ctx, bx, by + 7, 20, 16, 251, 191, 36, 0.24 * glow, 3);
+    }
+
+    // 5. Wooden Noticeboard 《游客守则告示牌》 (Hotspot center: logical 276,196 -> HiRes 552,392)
+    // Timber posts + shingled mini roof overhang
+    drawWoodPlanksHiRes(ctx, 496, 412, 16, 104, '#5a3822', '#180c06', true, 6, 41);
+    drawWoodPlanksHiRes(ctx, 592, 412, 16, 104, '#5a3822', '#180c06', true, 6, 43);
+    // Shingled roof cap over noticeboard
+    for (let r = 0; r < 4; r++) {
+      const rw = 186 - r * 14;
+      const rx = 552 - Math.floor(rw / 2);
+      const ry = 286 - r * 5;
+      drawBevelPanel(ctx, rx, ry, rw, 7, r % 2 === 0 ? '#31445c' : '#243449', '#0c121e', 2);
+    }
+    // Main cork & dark-oak noticeboard frame
+    drawBevelPanel(ctx, 472, 294, 160, 134, '#6b4226', '#1a0e07', 4);
+    rect(ctx, 482, 304, 140, 114, '#3d2415');
+    // Subtle cork texture dots
+    for (let cd = 0; cd < 24; cd++) {
+      const dx = 486 + Math.floor(hash2d(cd * 11, 7) * 130);
+      const dy = 308 + Math.floor(hash2d(cd * 23, 13) * 104);
+      rect(ctx, dx, dy, 2, 2, '#52321e');
+    }
+    // Pinned Cream Parchment 《游客守则》 sheet with wax seal
+    drawBevelPanel(ctx, 492, 314, 62, 82, '#fef3c7', '#78350f', 2);
+    rect(ctx, 520, 316, 6, 6, '#dc2626'); // red pushpin
+    rect(ctx, 500, 328, 44, 4, '#92400e');
+    for (let ln = 0; ln < 6; ln++) {
+      rect(ctx, 500, 338 + ln * 8, 30 + ((ln * 7) % 14), 2, '#78350f');
+    }
+    rect(ctx, 534, 380, 10, 10, '#dc2626'); // red wax seal
+    rect(ctx, 536, 382, 6, 6, '#f87171');
+    // Blue Pinecone Addendum Note
+    drawBevelPanel(ctx, 560, 324, 52, 66, '#e0f2fe', '#0369a1', 2);
+    rect(ctx, 583, 326, 6, 6, '#38bdf8');
+    rect(ctx, 568, 338, 34, 4, '#0284c7');
+    // Mini pixel pinecone emblem on the note
+    fillPixelEllipse(ctx, 586, 362, 10, 13, '#0284c7');
+    fillPixelEllipse(ctx, 586, 360, 7, 9, '#38bdf8');
+    rect(ctx, 584, 355, 4, 4, '#e0f2fe');
+    // Overhead warm brass board lantern
+    drawBevelPanel(ctx, 536, 276, 32, 14, '#c89b4b', '#2e1d08', 2);
+    rect(ctx, 542, 286, 20, 5, '#fef08a');
+    drawLayeredPixelGlow(ctx, 552, 344, 86, 70, 254, 240, 138, 0.22, 4);
+
+    // 6. Beveled Stone Masonry Ticket Booth with Pagoda Roof & Warm Glass Window (x = 910..1116)
+    // Stone masonry base
+    drawStoneMasonryHiRes(ctx, 916, 396, 190, 120, '#3b4a66', 32, 20, 52, true);
+    drawBevelPanel(ctx, 910, 386, 202, 14, '#64748b', '#0f172a', 2);
+    // Upper midnight-navy timber booth walls
+    drawWoodPlanksHiRes(ctx, 918, 274, 186, 114, '#1e3a5f', '#0a1426', true, 14, 61);
+    // Warm glowing multi-pane glass ticket window
+    drawBevelPanel(ctx, 938, 294, 146, 90, '#b88d42', '#170f06', 3);
+    rect(ctx, 944, 300, 134, 78, '#fde68a');
+    rect(ctx, 944, 300, 134, 22, '#fef08a');
+    // Ticket booth interior: warm wooden desk, ticket rolls, vintage brass speaker grille
+    drawWoodPlanksHiRes(ctx, 944, 354, 134, 24, '#78350f', '#2e1405', false, 10, 67);
+    drawBevelPanel(ctx, 956, 342, 24, 14, '#38bdf8', '#0c4a6e', 2); // blue ticket stack
+    drawBevelPanel(ctx, 1042, 336, 24, 20, '#c89b4b', '#3d2508', 2); // vintage brass register
+    fillPixelEllipse(ctx, 1011, 340, 12, 12, '#92400e');
+    fillPixelEllipse(ctx, 1011, 340, 8, 8, '#fbbf24');
+    // Window mullions & specular reflection
+    rect(ctx, 984, 300, 3, 78, '#291c0d');
+    rect(ctx, 1036, 300, 3, 78, '#291c0d');
+    rect(ctx, 944, 322, 134, 3, '#291c0d');
+    drawLayeredPixelGlow(ctx, 1011, 342, 114, 86, 251, 191, 36, 0.25, 4);
+
+    // Tiered Tiled Pagoda Roof atop Ticket Booth
+    for (let tier = 0; tier < 2; tier++) {
+      const ty = 266 - tier * 30;
+      const tw = 236 - tier * 58;
+      const tx = 1011 - Math.floor(tw / 2);
+      for (let row = 0; row < 5; row++) {
+        const rw = tw - row * 12;
+        const rx = 1011 - Math.floor(rw / 2);
+        const ry = ty - row * 5;
+        drawBevelPanel(ctx, rx, ry, rw, 7, row % 2 === 0 ? '#1b3b5c' : '#264f78', '#08111f', 2);
+        // Individual scalloped shingle notches
+        for (let sh = rx + 6; sh < rx + rw - 8; sh += 14) {
+          rect(ctx, sh, ry + 5, 10, 2, '#38bdf8');
+        }
+      }
+      // Upturned brass pagoda eaves
+      rect(ctx, tx - 6, ty - 2, 10, 5, '#d4a654');
+      rect(ctx, tx + tw - 4, ty - 2, 10, 5, '#d4a654');
+    }
+    // Pagoda crown finial
+    rect(ctx, 1007, 196, 8, 22, '#c89b4b');
+    fillPixelEllipse(ctx, 1011, 194, 7, 7, '#fde047');
+
+    // Brass Turnstile beside ticket booth
+    drawBevelPanel(ctx, 792, 428, 26, 88, '#475569', '#0f172a', 2);
+    drawBevelPanel(ctx, 774, 446, 62, 8, '#eab308', '#422006', 2);
+    rect(ctx, 800, 442, 10, 16, '#fbbf24');
+
+    // 7. Ornate Wrought-Iron Park Lamps & Curbed Cobblestone Plaza
+    drawWroughtIronLampHiRes(ctx, 184, 282, t, 'warm');
+    drawWroughtIronLampHiRes(ctx, 1156, 282, t, 'cyan');
+
+    // Stone plaza curb + textured cobblestone pavement with subtle moss cracks
+    drawBevelPanel(ctx, 0, 512, HIRES_W, 12, '#4b5a75', '#0f172a', 2);
+    drawStoneMasonryHiRes(ctx, 0, 524, HIRES_W, 112, '#273248', 52, 26, 71, true);
+
+    // Subtle moonlight sheen on plaza
+    drawLayeredPixelGlow(ctx, 518, 558, 240, 34, 125, 211, 252, 0.1, 3);
+
+    // Animated fireflies
+    drawFirefliesHiRes(ctx, t, 14, 13, 210, 490, ['#fef08a', '#7dd3fc', '#a7f3d0']);
+
+  } finally {
+    endHiRes(ctx);
   }
-  // Pagoda crown finial
-  rect(ctx, 1007, 196, 8, 22, '#c89b4b');
-  fillPixelEllipse(ctx, 1011, 194, 7, 7, '#fde047');
-
-  // Brass Turnstile beside ticket booth
-  drawBevelPanel(ctx, 792, 428, 26, 88, '#475569', '#0f172a', 2);
-  drawBevelPanel(ctx, 774, 446, 62, 8, '#eab308', '#422006', 2);
-  rect(ctx, 800, 442, 10, 16, '#fbbf24');
-
-  // 7. Ornate Wrought-Iron Park Lamps & Curbed Cobblestone Plaza
-  drawWroughtIronLampHiRes(ctx, 184, 282, t, 'warm');
-  drawWroughtIronLampHiRes(ctx, 1156, 282, t, 'cyan');
-
-  // Stone plaza curb + textured cobblestone pavement with subtle moss cracks
-  drawBevelPanel(ctx, 0, 512, HIRES_W, 12, '#4b5a75', '#0f172a', 2);
-  drawStoneMasonryHiRes(ctx, 0, 524, HIRES_W, 112, '#273248', 52, 26, 71, true);
-
-  // Subtle moonlight sheen on plaza
-  drawLayeredPixelGlow(ctx, 518, 558, 240, 34, 125, 211, 252, 0.1, 3);
-
-  // Animated fireflies
-  drawFirefliesHiRes(ctx, t, 14, 13, 210, 490, ['#fef08a', '#7dd3fc', '#a7f3d0']);
-
-  endHiRes(ctx);
 }
 
 // ============================================================================
@@ -1191,290 +1201,293 @@ function drawRabbitDeerLaneZone(ctx: CanvasRenderingContext2D, state: ZooRenderS
   const dawn = clamp01(state.dawnProgress);
 
   beginHiRes(ctx);
+  try {
 
-  // 1. Bayer-dithered indigo night sky
-  drawMoonlitSkyHiRes(ctx, t, dawn, 976, 104, 384);
+    // 1. Bayer-dithered indigo night sky
+    drawMoonlitSkyHiRes(ctx, t, dawn, 976, 104, 384);
 
-  // 2. Organic Asymmetric Wooded Ridges & Silhouetted Pines in 2 Depth Planes
-  const hillFar = lerpRgb([11, 28, 44], [38, 66, 74], dawn);
-  const hillFarRim = lerpRgb([22, 50, 72], [58, 96, 98], dawn);
-  const hillNear = lerpRgb([15, 42, 48], [46, 84, 68], dawn);
-  const hillNearRim = lerpRgb([28, 68, 70], [68, 114, 90], dawn);
-  const pineFar = lerpRgb([9, 23, 38], [30, 54, 62], dawn);
-  const pineNear = lerpRgb([11, 33, 39], [36, 68, 56], dawn);
+    // 2. Organic Asymmetric Wooded Ridges & Silhouetted Pines in 2 Depth Planes
+    const hillFar = lerpRgb([11, 28, 44], [38, 66, 74], dawn);
+    const hillFarRim = lerpRgb([22, 50, 72], [58, 96, 98], dawn);
+    const hillNear = lerpRgb([15, 42, 48], [46, 84, 68], dawn);
+    const hillNearRim = lerpRgb([28, 68, 70], [68, 114, 90], dawn);
+    const pineFar = lerpRgb([9, 23, 38], [30, 54, 62], dawn);
+    const pineNear = lerpRgb([11, 33, 39], [36, 68, 56], dawn);
 
-  // Far asymmetric ridge profile (stepped 4px integer pixel columns)
-  for (let x = 0; x < HIRES_W; x += 4) {
-    const ridgeY =
-      344 -
-      Math.round(
-        Math.sin(x * 0.0044 + 0.4) * 38 +
-          Math.sin(x * 0.0117 + 1.9) * 18 +
-          Math.cos(x * 0.023 + 0.7) * 8
-      );
-    rect(ctx, x, ridgeY, 4, 430 - ridgeY, hillFar);
-    rect(ctx, x, ridgeY, 4, 3, hillFarRim);
-  }
-  // Distant silhouetted pines along far wooded ridge
-  const farPines: readonly [number, number][] = [
-    [68, 34], [114, 42], [248, 38], [292, 30], [420, 44], [466, 34],
-    [672, 40], [724, 48], [768, 32], [886, 42], [948, 36], [1168, 46], [1222, 34],
-  ];
-  for (const [px0, ph] of farPines) {
-    const baseRidgeY =
-      346 -
-      Math.round(
-        Math.sin(px0 * 0.0044 + 0.4) * 38 +
-          Math.sin(px0 * 0.0117 + 1.9) * 18 +
-          Math.cos(px0 * 0.023 + 0.7) * 8
-      );
-    const tiers = 4;
-    for (let tier = 0; tier < tiers; tier++) {
-      const ty = baseRidgeY - ph + Math.round((tier * ph) / tiers);
-      const tw = 6 + tier * 6;
-      const th = Math.round(ph / tiers) + 4;
-      rect(ctx, px0 - Math.round(tw / 2), ty, tw, th, pineFar);
+    // Far asymmetric ridge profile (stepped 4px integer pixel columns)
+    for (let x = 0; x < HIRES_W; x += 4) {
+      const ridgeY =
+        344 -
+        Math.round(
+          Math.sin(x * 0.0044 + 0.4) * 38 +
+            Math.sin(x * 0.0117 + 1.9) * 18 +
+            Math.cos(x * 0.023 + 0.7) * 8
+        );
+      rect(ctx, x, ridgeY, 4, 430 - ridgeY, hillFar);
+      rect(ctx, x, ridgeY, 4, 3, hillFarRim);
     }
-    rect(ctx, px0 - 1, baseRidgeY - ph - 4, 2, 5, hillFarRim);
-  }
-
-  // Near asymmetric wooded ridge profile
-  for (let x = 0; x < HIRES_W; x += 4) {
-    const nearY =
-      374 -
-      Math.round(
-        Math.sin(x * 0.0062 + 2.3) * 26 +
-          Math.cos(x * 0.0155 + 0.5) * 14 +
-          Math.sin(x * 0.031) * 5
-      );
-    rect(ctx, x, nearY, 4, 440 - nearY, hillNear);
-    rect(ctx, x, nearY, 4, 2, hillNearRim);
-  }
-  // Closer silhouetted pines framing the meadow treeline
-  const nearPines: readonly [number, number][] = [
-    [42, 44], [218, 38], [358, 48], [402, 36], [492, 40],
-    [642, 46], [824, 42], [912, 34], [992, 46], [1198, 40],
-  ];
-  for (const [px0, ph] of nearPines) {
-    const baseNearY =
-      376 -
-      Math.round(
-        Math.sin(px0 * 0.0062 + 2.3) * 26 +
-          Math.cos(px0 * 0.0155 + 0.5) * 14 +
-          Math.sin(px0 * 0.031) * 5
-      );
-    for (let tier = 0; tier < 5; tier++) {
-      const ty = baseNearY - ph + Math.round((tier * ph) / 5);
-      const tw = 6 + tier * 7;
-      const th = Math.round(ph / 5) + 4;
-      rect(ctx, px0 - Math.round(tw / 2), ty, tw, th, pineNear);
-      rect(ctx, px0 - Math.round(tw / 2), ty, 2, 3, hillNearRim);
+    // Distant silhouetted pines along far wooded ridge
+    const farPines: readonly [number, number][] = [
+      [68, 34], [114, 42], [248, 38], [292, 30], [420, 44], [466, 34],
+      [672, 40], [724, 48], [768, 32], [886, 42], [948, 36], [1168, 46], [1222, 34],
+    ];
+    for (const [px0, ph] of farPines) {
+      const baseRidgeY =
+        346 -
+        Math.round(
+          Math.sin(px0 * 0.0044 + 0.4) * 38 +
+            Math.sin(px0 * 0.0117 + 1.9) * 18 +
+            Math.cos(px0 * 0.023 + 0.7) * 8
+        );
+      const tiers = 4;
+      for (let tier = 0; tier < tiers; tier++) {
+        const ty = baseRidgeY - ph + Math.round((tier * ph) / tiers);
+        const tw = 6 + tier * 6;
+        const th = Math.round(ph / tiers) + 4;
+        rect(ctx, px0 - Math.round(tw / 2), ty, tw, th, pineFar);
+      }
+      rect(ctx, px0 - 1, baseRidgeY - ph - 4, 2, 5, hillFarRim);
     }
-    rect(ctx, px0 - 2, baseNearY - 2, 4, 12, '#0a1d24');
-  }
 
-  // 3. Sculpted Botanical Trees framing the lane
-  drawSculptedTreeHiRes(
-    ctx,
-    148,
-    402,
-    36,
-    248,
-    102,
-    lerpRgb([20, 66, 62], [44, 106, 76], dawn),
-    '#4a2f22',
-    17,
-    t
-  );
-  drawSculptedTreeHiRes(
-    ctx,
-    576,
-    396,
-    40,
-    264,
-    114,
-    lerpRgb([18, 60, 58], [40, 98, 72], dawn),
-    '#42291e',
-    29,
-    t
-  );
-  drawSculptedTreeHiRes(
-    ctx,
-    1088,
-    404,
-    38,
-    252,
-    108,
-    lerpRgb([22, 70, 64], [46, 112, 78], dawn),
-    '#4a2f22',
-    43,
-    t
-  );
-
-  // 4. Beveled Wooden Park Fence + Warm Mushroom Lanterns along back meadow edge
-  const fenceY = 374;
-  drawWoodPlanksHiRes(ctx, 0, fenceY + 10, HIRES_W, 10, '#6b452a', '#1e1008', false, 10, 81);
-  drawWoodPlanksHiRes(ctx, 0, fenceY + 34, HIRES_W, 10, '#5a3922', '#1e1008', false, 10, 83);
-  for (let px0 = 24; px0 < HIRES_W; px0 += 64) {
-    drawBevelPanel(ctx, px0, fenceY, 14, 58, '#784e30', '#1e1008', 2);
-    drawBevelPanel(ctx, px0 - 2, fenceY - 4, 18, 6, '#92623f', '#1e1008', 2);
-  }
-
-  // 5. Rolling Dewy Clover Meadow (y = 398..516)
-  drawBayerGradient(
-    ctx,
-    0,
-    398,
-    HIRES_W,
-    118,
-    [
-      lerpRgbTuple([16, 54, 52], [42, 92, 68], dawn),
-      lerpRgbTuple([20, 68, 60], [52, 112, 78], dawn),
-      lerpRgbTuple([24, 82, 66], [62, 128, 84], dawn),
-    ],
-    4
-  );
-
-  // Warm Glowing Mushroom Lanterns tucked along the fence edge
-  for (const mx of [296, 636, 982]) {
-    const pulse = 0.84 + 0.16 * Math.sin(t * 3.4 + mx * 0.02);
-    rect(ctx, mx - 5, 412, 10, 18, '#fef3c7');
-    rect(ctx, mx - 3, 412, 4, 18, '#ffffff');
-    fillPixelEllipse(ctx, mx, 410, 16, 10, '#b45309');
-    fillPixelEllipse(ctx, mx, 408, 14, 8, '#f59e0b');
-    fillPixelEllipse(ctx, mx - 3, 405, 6, 4, '#fef08a');
-    rect(ctx, mx - 8, 406, 3, 3, '#fef9c3');
-    rect(ctx, mx + 5, 408, 3, 3, '#fef9c3');
-    drawLayeredPixelGlow(ctx, mx, 412, Math.round(38 * pulse), Math.round(28 * pulse), 251, 191, 36, 0.28 * pulse, 3);
-  }
-
-  // Cozy Timber Rabbit Hutch on Far Left (x = 34..186) & Glowing Clover Feed Stand on Far Right (x = 1084..1198)
-  // Rabbit Hutch
-  drawWoodPlanksHiRes(ctx, 48, 404, 122, 78, '#7c4d2c', '#1c0e06', false, 14, 91);
-  // Hutch wire-mesh door & straw bed
-  drawBevelPanel(ctx, 64, 420, 56, 48, '#2d1c10', '#120a05', 2);
-  rect(ctx, 68, 456, 48, 10, '#eab308');
-  rect(ctx, 72, 454, 38, 6, '#fde047');
-  for (let gx = 74; gx < 118; gx += 10) rect(ctx, gx, 422, 2, 44, '#64748b');
-  for (let gy = 432; gy < 464; gy += 10) rect(ctx, 66, gy, 52, 2, '#64748b');
-  // Mini hutch warm lantern
-  rect(ctx, 134, 426, 12, 14, '#fef08a');
-  drawLayeredPixelGlow(ctx, 140, 434, 32, 26, 251, 191, 36, 0.26, 3);
-  // Pitched shingled hutch roof
-  for (let r = 0; r < 6; r++) {
-    const rw = 152 - r * 14;
-    const rx = 109 - Math.floor(rw / 2);
-    drawBevelPanel(ctx, rx, 398 - r * 6, rw, 8, r % 2 === 0 ? '#5b3423' : '#73422c', '#180c06', 2);
-  }
-
-  // Glowing Clover Feed Stand on Far Right
-  drawWoodPlanksHiRes(ctx, 1106, 422, 74, 58, '#6e4427', '#1a0e07', true, 12, 97);
-  drawBevelPanel(ctx, 1098, 412, 90, 12, '#8b5732', '#1a0e07', 2);
-  // Mound of luminous clover & fresh carrots in feed trough
-  fillPixelEllipse(ctx, 1143, 408, 34, 12, '#10b981');
-  fillPixelEllipse(ctx, 1143, 405, 26, 9, '#6ee7b7');
-  rect(ctx, 1126, 402, 12, 5, '#f97316');
-  rect(ctx, 1150, 404, 12, 5, '#fb923c');
-  drawLayeredPixelGlow(ctx, 1143, 406, 44, 24, 52, 211, 153, 0.22, 3);
-
-  // Dewy Grass Tufts & Glowing Moon-Clover Flowers across the lawn
-  for (let i = 0; i < 64; i++) {
-    const gx = 24 + ((i * 61) % (HIRES_W - 48));
-    const gy = 412 + ((i * 29) % 92);
-    const sway = Math.round(Math.sin(t * 2.4 + i * 0.8) * 2);
-    rect(ctx, gx + sway, gy, 3, 7, '#10b981');
-    rect(ctx, gx + 4 + sway, gy + 2, 3, 5, '#34d399');
-    if (i % 2 === 0) {
-      // 3-leaf moon-clover cluster
-      rect(ctx, gx - 2 + sway, gy - 2, 4, 4, '#6ee7b7');
-      rect(ctx, gx + 3 + sway, gy - 2, 4, 4, '#34d399');
-      rect(ctx, gx + 1 + sway, gy - 5, 4, 4, '#a7f3d0');
+    // Near asymmetric wooded ridge profile
+    for (let x = 0; x < HIRES_W; x += 4) {
+      const nearY =
+        374 -
+        Math.round(
+          Math.sin(x * 0.0062 + 2.3) * 26 +
+            Math.cos(x * 0.0155 + 0.5) * 14 +
+            Math.sin(x * 0.031) * 5
+        );
+      rect(ctx, x, nearY, 4, 440 - nearY, hillNear);
+      rect(ctx, x, nearY, 4, 2, hillNearRim);
     }
-    if (i % 7 === 0) {
-      // Tiny glowing moon-clover blossom
-      rect(ctx, gx + 1 + sway, gy - 7, 4, 4, '#e0f2fe');
-      px(ctx, gx + 2 + sway, gy - 6, '#ffffff');
+    // Closer silhouetted pines framing the meadow treeline
+    const nearPines: readonly [number, number][] = [
+      [42, 44], [218, 38], [358, 48], [402, 36], [492, 40],
+      [642, 46], [824, 42], [912, 34], [992, 46], [1198, 40],
+    ];
+    for (const [px0, ph] of nearPines) {
+      const baseNearY =
+        376 -
+        Math.round(
+          Math.sin(px0 * 0.0062 + 2.3) * 26 +
+            Math.cos(px0 * 0.0155 + 0.5) * 14 +
+            Math.sin(px0 * 0.031) * 5
+        );
+      for (let tier = 0; tier < 5; tier++) {
+        const ty = baseNearY - ph + Math.round((tier * ph) / 5);
+        const tw = 6 + tier * 7;
+        const th = Math.round(ph / 5) + 4;
+        rect(ctx, px0 - Math.round(tw / 2), ty, tw, th, pineNear);
+        rect(ctx, px0 - Math.round(tw / 2), ty, 2, 3, hillNearRim);
+      }
+      rect(ctx, px0 - 2, baseNearY - 2, 4, 12, '#0a1d24');
     }
+
+    // 3. Sculpted Botanical Trees framing the lane
+    drawSculptedTreeHiRes(
+      ctx,
+      148,
+      402,
+      36,
+      248,
+      102,
+      lerpRgb([20, 66, 62], [44, 106, 76], dawn),
+      '#4a2f22',
+      17,
+      t
+    );
+    drawSculptedTreeHiRes(
+      ctx,
+      576,
+      396,
+      40,
+      264,
+      114,
+      lerpRgb([18, 60, 58], [40, 98, 72], dawn),
+      '#42291e',
+      29,
+      t
+    );
+    drawSculptedTreeHiRes(
+      ctx,
+      1088,
+      404,
+      38,
+      252,
+      108,
+      lerpRgb([22, 70, 64], [46, 112, 78], dawn),
+      '#4a2f22',
+      43,
+      t
+    );
+
+    // 4. Beveled Wooden Park Fence + Warm Mushroom Lanterns along back meadow edge
+    const fenceY = 374;
+    drawWoodPlanksHiRes(ctx, 0, fenceY + 10, HIRES_W, 10, '#6b452a', '#1e1008', false, 10, 81);
+    drawWoodPlanksHiRes(ctx, 0, fenceY + 34, HIRES_W, 10, '#5a3922', '#1e1008', false, 10, 83);
+    for (let px0 = 24; px0 < HIRES_W; px0 += 64) {
+      drawBevelPanel(ctx, px0, fenceY, 14, 58, '#784e30', '#1e1008', 2);
+      drawBevelPanel(ctx, px0 - 2, fenceY - 4, 18, 6, '#92623f', '#1e1008', 2);
+    }
+
+    // 5. Rolling Dewy Clover Meadow (y = 398..516)
+    drawBayerGradient(
+      ctx,
+      0,
+      398,
+      HIRES_W,
+      118,
+      [
+        lerpRgbTuple([16, 54, 52], [42, 92, 68], dawn),
+        lerpRgbTuple([20, 68, 60], [52, 112, 78], dawn),
+        lerpRgbTuple([24, 82, 66], [62, 128, 84], dawn),
+      ],
+      4
+    );
+
+    // Warm Glowing Mushroom Lanterns tucked along the fence edge
+    for (const mx of [296, 636, 982]) {
+      const pulse = 0.84 + 0.16 * Math.sin(t * 3.4 + mx * 0.02);
+      rect(ctx, mx - 5, 412, 10, 18, '#fef3c7');
+      rect(ctx, mx - 3, 412, 4, 18, '#ffffff');
+      fillPixelEllipse(ctx, mx, 410, 16, 10, '#b45309');
+      fillPixelEllipse(ctx, mx, 408, 14, 8, '#f59e0b');
+      fillPixelEllipse(ctx, mx - 3, 405, 6, 4, '#fef08a');
+      rect(ctx, mx - 8, 406, 3, 3, '#fef9c3');
+      rect(ctx, mx + 5, 408, 3, 3, '#fef9c3');
+      drawLayeredPixelGlow(ctx, mx, 412, Math.round(38 * pulse), Math.round(28 * pulse), 251, 191, 36, 0.28 * pulse, 3);
+    }
+
+    // Cozy Timber Rabbit Hutch on Far Left (x = 34..186) & Glowing Clover Feed Stand on Far Right (x = 1084..1198)
+    // Rabbit Hutch
+    drawWoodPlanksHiRes(ctx, 48, 404, 122, 78, '#7c4d2c', '#1c0e06', false, 14, 91);
+    // Hutch wire-mesh door & straw bed
+    drawBevelPanel(ctx, 64, 420, 56, 48, '#2d1c10', '#120a05', 2);
+    rect(ctx, 68, 456, 48, 10, '#eab308');
+    rect(ctx, 72, 454, 38, 6, '#fde047');
+    for (let gx = 74; gx < 118; gx += 10) rect(ctx, gx, 422, 2, 44, '#64748b');
+    for (let gy = 432; gy < 464; gy += 10) rect(ctx, 66, gy, 52, 2, '#64748b');
+    // Mini hutch warm lantern
+    rect(ctx, 134, 426, 12, 14, '#fef08a');
+    drawLayeredPixelGlow(ctx, 140, 434, 32, 26, 251, 191, 36, 0.26, 3);
+    // Pitched shingled hutch roof
+    for (let r = 0; r < 6; r++) {
+      const rw = 152 - r * 14;
+      const rx = 109 - Math.floor(rw / 2);
+      drawBevelPanel(ctx, rx, 398 - r * 6, rw, 8, r % 2 === 0 ? '#5b3423' : '#73422c', '#180c06', 2);
+    }
+
+    // Glowing Clover Feed Stand on Far Right
+    drawWoodPlanksHiRes(ctx, 1106, 422, 74, 58, '#6e4427', '#1a0e07', true, 12, 97);
+    drawBevelPanel(ctx, 1098, 412, 90, 12, '#8b5732', '#1a0e07', 2);
+    // Mound of luminous clover & fresh carrots in feed trough
+    fillPixelEllipse(ctx, 1143, 408, 34, 12, '#10b981');
+    fillPixelEllipse(ctx, 1143, 405, 26, 9, '#6ee7b7');
+    rect(ctx, 1126, 402, 12, 5, '#f97316');
+    rect(ctx, 1150, 404, 12, 5, '#fb923c');
+    drawLayeredPixelGlow(ctx, 1143, 406, 44, 24, 52, 211, 153, 0.22, 3);
+
+    // Dewy Grass Tufts & Glowing Moon-Clover Flowers across the lawn
+    for (let i = 0; i < 64; i++) {
+      const gx = 24 + ((i * 61) % (HIRES_W - 48));
+      const gy = 412 + ((i * 29) % 92);
+      const sway = Math.round(Math.sin(t * 2.4 + i * 0.8) * 2);
+      rect(ctx, gx + sway, gy, 3, 7, '#10b981');
+      rect(ctx, gx + 4 + sway, gy + 2, 3, 5, '#34d399');
+      if (i % 2 === 0) {
+        // 3-leaf moon-clover cluster
+        rect(ctx, gx - 2 + sway, gy - 2, 4, 4, '#6ee7b7');
+        rect(ctx, gx + 3 + sway, gy - 2, 4, 4, '#34d399');
+        rect(ctx, gx + 1 + sway, gy - 5, 4, 4, '#a7f3d0');
+      }
+      if (i % 7 === 0) {
+        // Tiny glowing moon-clover blossom
+        rect(ctx, gx + 1 + sway, gy - 7, 4, 4, '#e0f2fe');
+        px(ctx, gx + 2 + sway, gy - 6, '#ffffff');
+      }
+    }
+
+    // Cute Animated Hopping Pixel Rabbits in the Meadow!
+    const drawPixelRabbit = (rx: number, baseY: number, phase: number, fur: string, facingRight: boolean) => {
+      const hopVal = Math.max(0, Math.sin(t * 3.1 + phase));
+      const hop = Math.round(hopVal * 12);
+      const by = baseY - hop;
+      const dir = facingRight ? 1 : -1;
+      // Contact shadow
+      fillPixelEllipse(ctx, rx, baseY + 4, 12 - Math.round(hop * 0.25), 4, 'rgba(8,20,24,0.42)');
+      // Cotton tail
+      fillPixelEllipse(ctx, rx - dir * 11, by - 4, 4, 4, '#ffffff');
+      // Plump rabbit body
+      fillPixelEllipse(ctx, rx, by - 5, 11, 8, '#1e293b');
+      fillPixelEllipse(ctx, rx, by - 5, 9, 6, fur);
+      fillPixelEllipse(ctx, rx - dir * 2, by - 7, 5, 3, '#ffffff');
+      // Sculpted head
+      fillPixelEllipse(ctx, rx + dir * 8, by - 12, 7, 6, '#1e293b');
+      fillPixelEllipse(ctx, rx + dir * 8, by - 12, 6, 5, fur);
+      // Tall twitching rabbit ears
+      const earTwitch = Math.sin(t * 6 + phase) > 0.7 ? 2 : 0;
+      rect(ctx, rx + dir * 5 - 2, by - 27 + earTwitch, 4, 13, '#1e293b');
+      rect(ctx, rx + dir * 5 - 1, by - 26 + earTwitch, 2, 11, fur);
+      rect(ctx, rx + dir * 9 - 2, by - 25, 4, 12, '#1e293b');
+      rect(ctx, rx + dir * 9 - 1, by - 24, 2, 10, '#fbcfe8');
+      // Eye & pink nose
+      rect(ctx, rx + dir * 11, by - 13, 2, 2, '#0f172a');
+      px(ctx, rx + dir * 13, by - 11, '#f472b6');
+    };
+    drawPixelRabbit(248, 466, 0.4, '#f8fafc', true);
+    drawPixelRabbit(812, 456, 2.2, '#fef3c7', false);
+    drawPixelRabbit(1024, 470, 4.1, '#f1f5f9', false);
+
+    // 6. Detailed Wooden Zoo Map Signpost (Hotspot hs_altered_zoo_map center: logical 204,196 -> HiRes 408,392)
+    drawWoodPlanksHiRes(ctx, 400, 404, 16, 112, '#5a3822', '#180c06', true, 6, 101);
+    // Shingled signpost roof cap
+    for (let r = 0; r < 4; r++) {
+      const rw = 148 - r * 14;
+      drawBevelPanel(ctx, 408 - Math.floor(rw / 2), 298 - r * 5, rw, 7, '#3b2416', '#140b05', 2);
+    }
+    drawBevelPanel(ctx, 344, 304, 128, 108, '#6b4226', '#1a0e07', 4);
+    drawBevelPanel(ctx, 354, 314, 108, 88, '#fef3c7', '#78350f', 2);
+    // Illustrated parchment zoo map routes
+    rect(ctx, 364, 336, 86, 4, '#94a3b8');
+    rect(ctx, 396, 322, 4, 62, '#94a3b8');
+    rect(ctx, 368, 324, 18, 10, '#34d399'); // rabbit zone
+    rect(ctx, 368, 356, 20, 14, '#fbbf24'); // lion plaza
+    // Tiny Blue Whale Aquarium icon crossed out with bold crimson ink X!
+    fillPixelEllipse(ctx, 430, 358, 16, 9, '#38bdf8');
+    rect(ctx, 444, 354, 6, 8, '#0284c7');
+    drawPixelLine(ctx, 408, 342, 452, 374, '#dc2626', 4);
+    drawPixelLine(ctx, 452, 342, 408, 374, '#dc2626', 4);
+    // Taped parchment denial slip at bottom of map
+    drawBevelPanel(ctx, 366, 376, 84, 18, '#fffbeb', '#b45309', 2);
+    rect(ctx, 374, 383, 66, 3, '#991b1b');
+
+    // 7. Sparkling Dropped Silver-Blue Pinecone Brooch (Hotspot hs_pinecone_badge center: logical 344,244 -> HiRes 688,488)
+    const glint = 0.68 + 0.32 * Math.sin(t * 5.6);
+    drawLayeredPixelGlow(ctx, 688, 492, Math.round(38 * glint), Math.round(24 * glint), 56, 189, 248, 0.4 * glint, 4);
+    fillPixelEllipse(ctx, 688, 494, 14, 12, '#0c4a6e');
+    fillPixelEllipse(ctx, 688, 493, 12, 10, '#cbd5e1');
+    fillPixelEllipse(ctx, 688, 493, 8, 7, '#38bdf8');
+    rect(ctx, 684, 489, 4, 4, '#ffffff');
+    // Animated 4-point star sparkle
+    if (glint > 0.78) {
+      rect(ctx, 688 - 8, 484, 17, 2, '#e0f2fe');
+      rect(ctx, 688, 484 - 8, 2, 17, '#e0f2fe');
+    }
+
+    // 8. Ornate Park Lamps & Textured Cobblestone Footpath
+    drawWroughtIronLampHiRes(ctx, 240, 282, t, 'cyan');
+    drawWroughtIronLampHiRes(ctx, 868, 282, t, 'warm');
+
+    drawBevelPanel(ctx, 0, 512, HIRES_W, 12, '#475c6e', '#0f172a', 2);
+    drawStoneMasonryHiRes(ctx, 0, 524, HIRES_W, 112, '#293746', 48, 26, 113, true);
+
+    // Drifting emerald & aqua fireflies
+    drawFirefliesHiRes(ctx, t, 22, 31, 216, 496, ['#a7f3d0', '#7dd3fc', '#fef08a']);
+
+  } finally {
+    endHiRes(ctx);
   }
-
-  // Cute Animated Hopping Pixel Rabbits in the Meadow!
-  const drawPixelRabbit = (rx: number, baseY: number, phase: number, fur: string, facingRight: boolean) => {
-    const hopVal = Math.max(0, Math.sin(t * 3.1 + phase));
-    const hop = Math.round(hopVal * 12);
-    const by = baseY - hop;
-    const dir = facingRight ? 1 : -1;
-    // Contact shadow
-    fillPixelEllipse(ctx, rx, baseY + 4, 12 - Math.round(hop * 0.25), 4, 'rgba(8,20,24,0.42)');
-    // Cotton tail
-    fillPixelEllipse(ctx, rx - dir * 11, by - 4, 4, 4, '#ffffff');
-    // Plump rabbit body
-    fillPixelEllipse(ctx, rx, by - 5, 11, 8, '#1e293b');
-    fillPixelEllipse(ctx, rx, by - 5, 9, 6, fur);
-    fillPixelEllipse(ctx, rx - dir * 2, by - 7, 5, 3, '#ffffff');
-    // Sculpted head
-    fillPixelEllipse(ctx, rx + dir * 8, by - 12, 7, 6, '#1e293b');
-    fillPixelEllipse(ctx, rx + dir * 8, by - 12, 6, 5, fur);
-    // Tall twitching rabbit ears
-    const earTwitch = Math.sin(t * 6 + phase) > 0.7 ? 2 : 0;
-    rect(ctx, rx + dir * 5 - 2, by - 27 + earTwitch, 4, 13, '#1e293b');
-    rect(ctx, rx + dir * 5 - 1, by - 26 + earTwitch, 2, 11, fur);
-    rect(ctx, rx + dir * 9 - 2, by - 25, 4, 12, '#1e293b');
-    rect(ctx, rx + dir * 9 - 1, by - 24, 2, 10, '#fbcfe8');
-    // Eye & pink nose
-    rect(ctx, rx + dir * 11, by - 13, 2, 2, '#0f172a');
-    px(ctx, rx + dir * 13, by - 11, '#f472b6');
-  };
-  drawPixelRabbit(248, 466, 0.4, '#f8fafc', true);
-  drawPixelRabbit(812, 456, 2.2, '#fef3c7', false);
-  drawPixelRabbit(1024, 470, 4.1, '#f1f5f9', false);
-
-  // 6. Detailed Wooden Zoo Map Signpost (Hotspot hs_altered_zoo_map center: logical 204,196 -> HiRes 408,392)
-  drawWoodPlanksHiRes(ctx, 400, 404, 16, 112, '#5a3822', '#180c06', true, 6, 101);
-  // Shingled signpost roof cap
-  for (let r = 0; r < 4; r++) {
-    const rw = 148 - r * 14;
-    drawBevelPanel(ctx, 408 - Math.floor(rw / 2), 298 - r * 5, rw, 7, '#3b2416', '#140b05', 2);
-  }
-  drawBevelPanel(ctx, 344, 304, 128, 108, '#6b4226', '#1a0e07', 4);
-  drawBevelPanel(ctx, 354, 314, 108, 88, '#fef3c7', '#78350f', 2);
-  // Illustrated parchment zoo map routes
-  rect(ctx, 364, 336, 86, 4, '#94a3b8');
-  rect(ctx, 396, 322, 4, 62, '#94a3b8');
-  rect(ctx, 368, 324, 18, 10, '#34d399'); // rabbit zone
-  rect(ctx, 368, 356, 20, 14, '#fbbf24'); // lion plaza
-  // Tiny Blue Whale Aquarium icon crossed out with bold crimson ink X!
-  fillPixelEllipse(ctx, 430, 358, 16, 9, '#38bdf8');
-  rect(ctx, 444, 354, 6, 8, '#0284c7');
-  drawPixelLine(ctx, 408, 342, 452, 374, '#dc2626', 4);
-  drawPixelLine(ctx, 452, 342, 408, 374, '#dc2626', 4);
-  // Taped parchment denial slip at bottom of map
-  drawBevelPanel(ctx, 366, 376, 84, 18, '#fffbeb', '#b45309', 2);
-  rect(ctx, 374, 383, 66, 3, '#991b1b');
-
-  // 7. Sparkling Dropped Silver-Blue Pinecone Brooch (Hotspot hs_pinecone_badge center: logical 344,244 -> HiRes 688,488)
-  const glint = 0.68 + 0.32 * Math.sin(t * 5.6);
-  drawLayeredPixelGlow(ctx, 688, 492, Math.round(38 * glint), Math.round(24 * glint), 56, 189, 248, 0.4 * glint, 4);
-  fillPixelEllipse(ctx, 688, 494, 14, 12, '#0c4a6e');
-  fillPixelEllipse(ctx, 688, 493, 12, 10, '#cbd5e1');
-  fillPixelEllipse(ctx, 688, 493, 8, 7, '#38bdf8');
-  rect(ctx, 684, 489, 4, 4, '#ffffff');
-  // Animated 4-point star sparkle
-  if (glint > 0.78) {
-    rect(ctx, 688 - 8, 484, 17, 2, '#e0f2fe');
-    rect(ctx, 688, 484 - 8, 2, 17, '#e0f2fe');
-  }
-
-  // 8. Ornate Park Lamps & Textured Cobblestone Footpath
-  drawWroughtIronLampHiRes(ctx, 240, 282, t, 'cyan');
-  drawWroughtIronLampHiRes(ctx, 868, 282, t, 'warm');
-
-  drawBevelPanel(ctx, 0, 512, HIRES_W, 12, '#475c6e', '#0f172a', 2);
-  drawStoneMasonryHiRes(ctx, 0, 524, HIRES_W, 112, '#293746', 48, 26, 113, true);
-
-  // Drifting emerald & aqua fireflies
-  drawFirefliesHiRes(ctx, t, 22, 31, 216, 496, ['#a7f3d0', '#7dd3fc', '#fef08a']);
-
-  endHiRes(ctx);
 }
 
 // ============================================================================
@@ -1691,9 +1704,12 @@ function drawSculptedBlueWhaleHiRes(
     if (i > 0) {
       const [px0, py0] = stars[i - 1];
       ctx.save();
-      ctx.globalAlpha = 0.22 * cueGlow;
-      drawPixelLine(ctx, cx + px0, cy + py0, sx, sy, '#bae6fd', 1);
-      ctx.restore();
+      try {
+        ctx.globalAlpha = 0.22 * cueGlow;
+        drawPixelLine(ctx, cx + px0, cy + py0, sx, sy, '#bae6fd', 1);
+      } finally {
+        ctx.restore();
+      }
     }
     ctx.fillStyle = `rgba(255,255,255,${(tw * 0.92).toFixed(2)})`;
     if (i % 3 === 0) {
@@ -1710,545 +1726,554 @@ function drawWhaleAquariumZone(ctx: CanvasRenderingContext2D, state: ZooRenderSt
   const breakerP = clamp01(state.sonarBreakerPulled ?? 0);
 
   beginHiRes(ctx);
+  try {
 
-  // 1. Museum-Grade Vaulted Deep-Sea Hall Ceiling & Ribbed Steel Beams (y = 0..76)
-  rect(ctx, 0, 0, HIRES_W, 76, '#050c1b');
-  rect(ctx, 0, 62, HIRES_W, 14, '#0c1c36');
-  for (let bx = 0; bx < HIRES_W; bx += 160) {
-    // Vaulted ribbed steel ceiling arch beam
-    drawBevelPanel(ctx, bx + 20, 0, 26, 72, '#172d4f', '#040914', 2);
-    // Steel truss rivets
-    for (let ry = 10; ry < 60; ry += 14) {
-      rect(ctx, bx + 26, ry, 3, 3, '#475569');
-      rect(ctx, bx + 36, ry, 3, 3, '#475569');
-    }
-    // Recessed gallery ceiling spotlight
-    drawBevelPanel(ctx, bx + 84, 8, 44, 12, '#0f2544', '#040914', 2);
-    rect(ctx, bx + 92, 16, 28, 4, '#38bdf8');
-    drawLayeredPixelGlow(ctx, bx + 106, 22, 46, 18, 56, 189, 248, 0.16, 3);
-  }
-  // Dark marine gallery side walls flanking the panoramic tank
-  drawBevelPanel(ctx, 0, 70, 76, 392, '#0b182e', '#030812', 3);
-  drawBevelPanel(ctx, HIRES_W - 76, 70, 76, 392, '#0b182e', '#030812', 3);
-
-  // 2. MASSIVE Multi-Panel Panoramic Deep-Ocean Glass Tank (x = 76..1204, y = 66..458)
-  drawBevelPanel(ctx, 72, 62, 1136, 400, '#1e3a5f', '#030814', 4);
-  // Perimeter bolts along heavy dark-steel tank frame
-  for (let rx = 86; rx < 1196; rx += 36) {
-    rect(ctx, rx, 66, 4, 4, '#64748b');
-    rect(ctx, rx, 454, 4, 4, '#64748b');
-  }
-
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(84, 74, 1112, 376);
-  ctx.clip();
-
-  // 2a. Bayer 4×4 Dithered Deep-Indigo-to-Abyssal-Teal Ocean Gradient
-  drawBayerGradient(
-    ctx,
-    84,
-    74,
-    1112,
-    376,
-    [
-      [14, 92, 152],
-      [10, 68, 126],
-      [8, 48, 98],
-      [6, 34, 74],
-      [5, 22, 52],
-    ],
-    4
-  );
-
-  // Shimmering animated water surface ripples along top of tank
-  for (let wx = 84; wx < 1196; wx += 12) {
-    const waveY = 78 + Math.round(Math.sin(t * 2.8 + wx * 0.03) * 3);
-    rect(ctx, wx, waveY, 10, 3, 'rgba(186,230,253,0.42)');
-    rect(ctx, wx + 2, waveY + 4, 6, 2, 'rgba(56,189,248,0.28)');
-  }
-
-  // 2b. Animated Volumetric Underwater Caustic Light Shafts
-  for (let r = 0; r < 7; r++) {
-    const sway = Math.sin(t * 1.05 + r * 1.35) * 34;
-    const rx = 148 + r * 164 + sway;
-    const alpha = 0.13 + 0.05 * Math.sin(t * 2.1 + r);
-    drawLightCone(ctx, rx, 74, 48, 162, 376, 125, 211, 252, alpha, 32);
-  }
-
-  // 2c. Distant Background Fish School (behind the whale)
-  for (let f = 0; f < 14; f++) {
-    const fx = 1180 - ((t * (32 + (f % 4) * 10) + f * 84) % 1140);
-    const fy = 114 + ((f * 27) % 210) + Math.sin(t * 2.6 + f) * 6;
-    const rx = Math.round(fx);
-    const ry = Math.round(fy);
-    rect(ctx, rx, ry, 8, 3, 'rgba(125,211,252,0.48)');
-    rect(ctx, rx + 8, ry - 1, 3, 5, 'rgba(125,211,252,0.48)');
-  }
-
-  // 2d. BREATHTAKING SCULPTED PIXEL BLUE WHALE (with holographic star-whale aura!)
-  const whaleX = ((t * 42 + 480) % 1480) - 180 + 84;
-  const whaleY = 232 + Math.sin(t * 1.25) * 20;
-  const cueGlow = (state.stageCue === 'whale_pulse' ? 1.45 : 1.0) + breakerP * 0.55;
-  drawSculptedBlueWhaleHiRes(ctx, whaleX, whaleY, t, cueGlow);
-
-  // 2d-bis. Unfurling Cyan-Gold Holographic Star-Whale Data Curtains & Vertical Sonar Scan Beams!
-  if (breakerP > 0.02) {
-    const curtainH = Math.round(breakerP * 364);
-    const panels: readonly [number, number][] = [
-      [94, 348],
-      [472, 344],
-      [846, 340],
-    ];
-    for (let pi = 0; pi < panels.length; pi++) {
-      const [px0, pw] = panels[pi];
-      // Translucent cyan-gold holographic data curtain drape unfurling top-down
-      ctx.fillStyle = `rgba(14, 116, 174, ${(0.18 * breakerP).toFixed(3)})`;
-      ctx.fillRect(px0, 74, pw, curtainH);
-
-      // Vertical holographic telemetry threads & shimmering gold-cyan data columns
-      for (let gx = px0 + 12; gx < px0 + pw - 8; gx += 22) {
-        const colPulse = 0.45 + 0.55 * Math.sin(t * 4.4 + gx * 0.04 + pi * 1.7);
-        const colH = Math.max(12, Math.round(curtainH * (0.76 + 0.24 * Math.sin(gx * 0.13 + pi))));
-        ctx.fillStyle =
-          (gx / 22) % 3 === 0
-            ? `rgba(253, 224, 71, ${(0.28 * breakerP * colPulse).toFixed(3)})`
-            : `rgba(125, 211, 252, ${(0.34 * breakerP * colPulse).toFixed(3)})`;
-        ctx.fillRect(gx, 74, 2, colH);
-        // Falling holographic glyph packets along each vertical thread
-        const pktY = 78 + Math.round(((t * (48 + (gx % 29)) + gx * 7) % Math.max(24, colH - 12)));
-        if (pktY + 8 < 74 + curtainH) {
-          ctx.fillStyle =
-            (gx + pi) % 2 === 0
-              ? `rgba(254, 240, 138, ${(0.82 * breakerP).toFixed(2)})`
-              : `rgba(224, 242, 254, ${(0.82 * breakerP).toFixed(2)})`;
-          ctx.fillRect(gx - 1, pktY, 4, 6);
-        }
+    // 1. Museum-Grade Vaulted Deep-Sea Hall Ceiling & Ribbed Steel Beams (y = 0..76)
+    rect(ctx, 0, 0, HIRES_W, 76, '#050c1b');
+    rect(ctx, 0, 62, HIRES_W, 14, '#0c1c36');
+    for (let bx = 0; bx < HIRES_W; bx += 160) {
+      // Vaulted ribbed steel ceiling arch beam
+      drawBevelPanel(ctx, bx + 20, 0, 26, 72, '#172d4f', '#040914', 2);
+      // Steel truss rivets
+      for (let ry = 10; ry < 60; ry += 14) {
+        rect(ctx, bx + 26, ry, 3, 3, '#475569');
+        rect(ctx, bx + 36, ry, 3, 3, '#475569');
       }
+      // Recessed gallery ceiling spotlight
+      drawBevelPanel(ctx, bx + 84, 8, 44, 12, '#0f2544', '#040914', 2);
+      rect(ctx, bx + 92, 16, 28, 4, '#38bdf8');
+      drawLayeredPixelGlow(ctx, bx + 106, 22, 46, 18, 56, 189, 248, 0.16, 3);
+    }
+    // Dark marine gallery side walls flanking the panoramic tank
+    drawBevelPanel(ctx, 0, 70, 76, 392, '#0b182e', '#030812', 3);
+    drawBevelPanel(ctx, HIRES_W - 76, 70, 76, 392, '#0b182e', '#030812', 3);
 
-      // Horizontal holographic sonar waveform ribbon across each glass panel
-      const waveBaseY = 74 + Math.round(curtainH * 0.54);
-      if (curtainH > 54) {
-        for (let wx = px0 + 8; wx < px0 + pw - 8; wx += 6) {
-          const amp = (10 + 14 * Math.sin(t * 2.6 + pi)) * breakerP;
-          const wy = Math.round(waveBaseY + Math.sin(wx * 0.055 - t * 5.2 + pi) * amp);
-          rect(ctx, wx, wy, 4, 2, '#fde047');
-          rect(ctx, wx, wy + 4, 4, 2, 'rgba(56, 189, 248, 0.72)');
-        }
-      }
-
-      // Crisp shimmering gold-cyan lower curtain hem bar as it unfurls
-      const hemY = 74 + curtainH - 4;
-      rect(ctx, px0, hemY, pw, 3, `rgba(125, 211, 252, ${(0.85 * breakerP).toFixed(2)})`);
-      rect(ctx, px0 + 8, hemY + 3, pw - 16, 2, `rgba(253, 224, 71, ${(0.72 * breakerP).toFixed(2)})`);
+    // 2. MASSIVE Multi-Panel Panoramic Deep-Ocean Glass Tank (x = 76..1204, y = 66..458)
+    drawBevelPanel(ctx, 72, 62, 1136, 400, '#1e3a5f', '#030814', 4);
+    // Perimeter bolts along heavy dark-steel tank frame
+    for (let rx = 86; rx < 1196; rx += 36) {
+      rect(ctx, rx, 66, 4, 4, '#64748b');
+      rect(ctx, rx, 454, 4, 4, '#64748b');
     }
 
-    // Sweeping Vertical Sonar Scan Beams traversing the 3-panel deep-ocean glass tank
-    for (let sb = 0; sb < 2; sb++) {
-      const sweepPos = ((t * (0.28 + sb * 0.09) + sb * 0.5) % 1) * 1080 + 96;
-      const sx = Math.round(sweepPos);
-      drawLightCone(ctx, sx, 74, 28, 86, curtainH, 56, 189, 248, 0.24 * breakerP, 0);
-      rect(ctx, sx - 2, 74, 4, curtainH, `rgba(186, 230, 253, ${(0.72 * breakerP).toFixed(2)})`);
-      rect(ctx, sx, 74, 2, curtainH, `rgba(254, 249, 195, ${(0.9 * breakerP).toFixed(2)})`);
-    }
+    ctx.save();
+    try {
+      ctx.beginPath();
+      ctx.rect(84, 74, 1112, 376);
+      ctx.clip();
 
-    // Holographic Star-Whale Black-Box Telemetry Rings radiating from the whale
-    const pingPhase = (t * 0.9) % 1;
-    const pingRx = Math.round(34 + pingPhase * 156);
-    const pingRy = Math.round(16 + pingPhase * 74);
-    const pingAlpha = (1 - pingPhase) * 0.75 * breakerP;
-    if (pingAlpha > 0.04) {
-      drawPixelArc(
+      // 2a. Bayer 4×4 Dithered Deep-Indigo-to-Abyssal-Teal Ocean Gradient
+      drawBayerGradient(
         ctx,
-        whaleX + 20,
-        whaleY,
-        pingRx,
-        pingRy,
-        0,
-        Math.PI * 2,
-        `rgba(253, 224, 71, ${pingAlpha.toFixed(2)})`,
-        2,
-        40
-      );
-      drawPixelArc(
-        ctx,
-        whaleX + 20,
-        whaleY,
-        Math.max(8, pingRx - 12),
-        Math.max(6, pingRy - 6),
-        0,
-        Math.PI * 2,
-        `rgba(125, 211, 252, ${(pingAlpha * 0.9).toFixed(2)})`,
-        2,
-        36
-      );
-    }
-  }
-
-  // 2e. Sculpted Pixel Coral Reef Ledges & Seafloor Silhouettes (y = 368..450)
-  // Back reef ridge
-  for (let rx = 84; rx < 1200; rx += 76) {
-    const rh = 34 + Math.floor(hash2d(rx, 5) * 34);
-    fillPixelEllipse(ctx, rx + 36, 448, 56, rh, '#072442');
-    fillPixelEllipse(ctx, rx + 30, 444 - rh * 0.25, 38, rh * 0.65, '#0c365c');
-  }
-  // Swaying Pixel Kelp Fronds rooted in the coral ledges
-  const kelpX = [122, 148, 294, 316, 488, 764, 948, 976, 1118, 1146];
-  for (let k = 0; k < kelpX.length; k++) {
-    const baseX = kelpX[k];
-    const segs = 12 + (k % 5) * 3;
-    for (let s = 0; s < segs; s++) {
-      const sway = Math.round(Math.sin(t * 2.1 + k * 1.3 + s * 0.42) * (s * 0.9));
-      const kx = baseX + sway;
-      const ky = 446 - s * 10;
-      rect(ctx, kx, ky, 4, 10, '#0f766e');
-      rect(ctx, kx + 1, ky, 2, 10, '#2dd4bf');
-      if (s % 2 === 0 && s > 1) {
-        const dir = s % 4 === 0 ? 1 : -1;
-        rect(ctx, kx + dir * 4, ky + 2, 8, 4, '#14b8a6');
-        rect(ctx, kx + dir * 6, ky + 1, 5, 2, '#5eead4');
-      }
-    }
-  }
-  // Foreground sculpted rocky reef ledges + colorful pixel corals
-  for (let rx = 96; rx < 1180; rx += 136) {
-    const h = 24 + Math.floor(hash2d(rx, 29) * 24);
-    fillPixelEllipse(ctx, rx + 42, 452, 68, h, '#0b2d4a');
-    fillPixelEllipse(ctx, rx + 38, 448 - h * 0.35, 52, Math.max(8, h * 0.45), '#164e63');
-    // Sculpted pixel coral clusters (brain corals, staghorn branches, glowing anemones)
-    const kind = Math.floor(hash2d(rx, 41) * 3);
-    if (kind === 0) {
-      // Staghorn coral
-      const cx = rx + 26;
-      const cy = 446 - h;
-      drawPixelLine(ctx, cx, cy + 16, cx - 12, cy - 10, '#fb7185', 4);
-      drawPixelLine(ctx, cx, cy + 16, cx + 10, cy - 14, '#f43f5e', 4);
-      drawPixelLine(ctx, cx + 4, cy + 4, cx + 20, cy - 6, '#fda4af', 3);
-      rect(ctx, cx - 14, cy - 12, 4, 4, '#ffe4e6');
-      rect(ctx, cx + 9, cy - 16, 4, 4, '#ffe4e6');
-    } else if (kind === 1) {
-      // Brain coral dome + bioluminescent dots
-      const cx = rx + 48;
-      const cy = 444 - h * 0.7;
-      fillPixelEllipse(ctx, cx, cy, 18, 12, '#7c3aed');
-      fillPixelEllipse(ctx, cx - 2, cy - 3, 14, 8, '#a78bfa');
-      rect(ctx, cx - 8, cy - 4, 6, 2, '#ede9fe');
-      rect(ctx, cx + 2, cy - 1, 6, 2, '#ede9fe');
-    } else {
-      // Glowing turquoise & amber sea anemone
-      const cx = rx + 34;
-      const cy = 444 - h * 0.8;
-      for (let a = -3; a <= 3; a++) {
-        const sw = Math.round(Math.sin(t * 3.2 + a + rx) * 2);
-        drawPixelLine(ctx, cx + a * 3, cy + 8, cx + a * 5 + sw, cy - 10, '#2dd4bf', 2);
-        rect(ctx, cx + a * 5 + sw - 1, cy - 12, 4, 4, '#fef08a');
-      }
-    }
-  }
-
-  // 2f. Foreground Shimmering Silver Pixel Fish School
-  for (let f = 0; f < 16; f++) {
-    const fx = 1190 - ((t * (54 + (f % 3) * 18) + f * 78) % 1160);
-    const fy = 148 + ((f * 31) % 214) + Math.sin(t * 3.4 + f) * 7;
-    const rx = Math.round(fx);
-    const ry = Math.round(fy);
-    rect(ctx, rx, ry, 12, 5, '#7dd3fc');
-    rect(ctx, rx + 2, ry + 1, 8, 2, '#f0f9ff');
-    rect(ctx, rx + 12, ry - 2, 4, 9, '#38bdf8');
-    px(ctx, rx + 2, ry + 2, '#082f49');
-  }
-
-  // 2g. Rising Luminous Pixel Bubble Streams
-  for (let b = 0; b < 36; b++) {
-    const bx = 114 + ((b * 69) % 1052) + Math.sin(t * 2.2 + b) * 7;
-    const by = 448 - ((t * (38 + (b % 5) * 12) + b * 41) % 372);
-    const r = b % 5 === 0 ? 5 : b % 2 === 0 ? 3 : 2;
-    const ibx = Math.round(bx);
-    const iby = Math.round(by);
-    fillPixelEllipse(ctx, ibx, iby, r, r, 'rgba(186,230,253,0.42)');
-    if (r >= 3) {
-      fillPixelEllipse(ctx, ibx, iby, r - 1, r - 1, 'rgba(14,72,130,0.45)');
-      rect(ctx, ibx - Math.floor(r / 2), iby - Math.floor(r / 2), 2, 2, '#ffffff');
-    } else {
-      rect(ctx, ibx, iby, 2, 2, '#e0f2fe');
-    }
-  }
-
-  // 2h. Specular Glass Sheen Streaks, Cracked Glass Fissures & Riveted Dark-Steel Mullions
-  ctx.fillStyle = 'rgba(255,255,255,0.06)';
-  ctx.fillRect(268, 74, 18, 376);
-  ctx.fillRect(294, 74, 6, 376);
-  ctx.fillRect(646, 74, 16, 376);
-  ctx.fillRect(988, 74, 22, 376);
-  for (const mx of [345, 450, 824]) {
-    drawBevelPanel(ctx, mx, 74, 14, 376, '#142947', '#040a16', 2);
-    for (let ry = 92; ry < 440; ry += 32) {
-      rect(ctx, mx + 5, ry, 4, 4, '#475569');
-      px(ctx, mx + 5, ry, '#94a3b8');
-    }
-  }
-
-  // Spiderweb glass pressure cracks radiating from the left tank mullion around the emergency valve (HiRes 352, 412)
-  const crackAlpha = state.whaleSonarSolved ? 0.42 : 0.85;
-  ctx.save();
-  ctx.globalAlpha = crackAlpha;
-  drawPixelLine(ctx, 352, 414, 308, 366, '#e0f2fe', 2);
-  drawPixelLine(ctx, 308, 366, 276, 344, '#7dd3fc', 2);
-  drawPixelLine(ctx, 352, 414, 398, 372, '#e0f2fe', 2);
-  drawPixelLine(ctx, 398, 372, 434, 352, '#7dd3fc', 1);
-  drawPixelLine(ctx, 352, 414, 326, 444, '#bae6fd', 2);
-  drawPixelLine(ctx, 352, 414, 386, 438, '#bae6fd', 2);
-  drawPixelLine(ctx, 326, 386, 304, 408, '#93c5fd', 1);
-  drawPixelLine(ctx, 378, 388, 410, 402, '#93c5fd', 1);
-  // Subtle crimson-rust pressure seepage trickling inside the cracked seal (only after horror ramps up!)
-  if (!state.whaleSonarSolved && (state.horrorIntensity ?? 0) > 0.25) {
-    rect(ctx, 349, 418, 3, 28, '#7f1d1d');
-    rect(ctx, 353, 424, 2, 22, '#991b1b');
-  }
-  ctx.restore();
-
-  ctx.restore();
-
-  // 2i. TABOO TRAP ①: Pulsing Crimson Emergency Pressure Valve on Left Tank Mullion (Logical x≈176, y≈212 -> HiRes 352, 424)
-  {
-    const vx = 352;
-    const vy = 424;
-    const trapArmed = !state.whaleSonarSolved;
-    const vHover = state.hoveredHotspotId === 'taboo_whale_valve';
-    const alarmPulse = 0.55 + 0.45 * Math.sin(t * 7.2);
-
-    // Armored steel valve pipe housing & yellow-black caution mount plate
-    drawBevelPanel(ctx, vx - 20, vy - 26, 40, 56, '#1e293b', '#050914', 2);
-    for (let st = 0; st < 5; st++) {
-      rect(ctx, vx - 16 + st * 7, vy - 22, 4, 5, st % 2 === 0 ? '#eab308' : '#111827');
-      rect(ctx, vx - 16 + st * 7, vy + 21, 4, 5, st % 2 === 0 ? '#eab308' : '#111827');
-    }
-    // Pulsing crimson dread glow halo when armed
-    if (trapArmed) {
-      drawLayeredPixelGlow(
-        ctx,
-        vx,
-        vy,
-        Math.round((vHover ? 44 : 34) * (0.88 + 0.14 * alarmPulse)),
-        Math.round((vHover ? 44 : 34) * (0.88 + 0.14 * alarmPulse)),
-        239,
-        68,
-        68,
-        (vHover ? 0.46 : 0.3) * alarmPulse,
+        84,
+        74,
+        1112,
+        376,
+        [
+          [14, 92, 152],
+          [10, 68, 126],
+          [8, 48, 98],
+          [6, 34, 74],
+          [5, 22, 52],
+        ],
         4
       );
+
+      // Shimmering animated water surface ripples along top of tank
+      for (let wx = 84; wx < 1196; wx += 12) {
+        const waveY = 78 + Math.round(Math.sin(t * 2.8 + wx * 0.03) * 3);
+        rect(ctx, wx, waveY, 10, 3, 'rgba(186,230,253,0.42)');
+        rect(ctx, wx + 2, waveY + 4, 6, 2, 'rgba(56,189,248,0.28)');
+      }
+
+      // 2b. Animated Volumetric Underwater Caustic Light Shafts
+      for (let r = 0; r < 7; r++) {
+        const sway = Math.sin(t * 1.05 + r * 1.35) * 34;
+        const rx = 148 + r * 164 + sway;
+        const alpha = 0.13 + 0.05 * Math.sin(t * 2.1 + r);
+        drawLightCone(ctx, rx, 74, 48, 162, 376, 125, 211, 252, alpha, 32);
+      }
+
+      // 2c. Distant Background Fish School (behind the whale)
+      for (let f = 0; f < 14; f++) {
+        const fx = 1180 - ((t * (32 + (f % 4) * 10) + f * 84) % 1140);
+        const fy = 114 + ((f * 27) % 210) + Math.sin(t * 2.6 + f) * 6;
+        const rx = Math.round(fx);
+        const ry = Math.round(fy);
+        rect(ctx, rx, ry, 8, 3, 'rgba(125,211,252,0.48)');
+        rect(ctx, rx + 8, ry - 1, 3, 5, 'rgba(125,211,252,0.48)');
+      }
+
+      // 2d. BREATHTAKING SCULPTED PIXEL BLUE WHALE (with holographic star-whale aura!)
+      const whaleX = ((t * 42 + 480) % 1480) - 180 + 84;
+      const whaleY = 232 + Math.sin(t * 1.25) * 20;
+      const cueGlow = (state.stageCue === 'whale_pulse' ? 1.45 : 1.0) + breakerP * 0.55;
+      drawSculptedBlueWhaleHiRes(ctx, whaleX, whaleY, t, cueGlow);
+
+      // 2d-bis. Unfurling Cyan-Gold Holographic Star-Whale Data Curtains & Vertical Sonar Scan Beams!
+      if (breakerP > 0.02) {
+        const curtainH = Math.round(breakerP * 364);
+        const panels: readonly [number, number][] = [
+          [94, 348],
+          [472, 344],
+          [846, 340],
+        ];
+        for (let pi = 0; pi < panels.length; pi++) {
+          const [px0, pw] = panels[pi];
+          // Translucent cyan-gold holographic data curtain drape unfurling top-down
+          ctx.fillStyle = `rgba(14, 116, 174, ${(0.18 * breakerP).toFixed(3)})`;
+          ctx.fillRect(px0, 74, pw, curtainH);
+
+          // Vertical holographic telemetry threads & shimmering gold-cyan data columns
+          for (let gx = px0 + 12; gx < px0 + pw - 8; gx += 22) {
+            const colPulse = 0.45 + 0.55 * Math.sin(t * 4.4 + gx * 0.04 + pi * 1.7);
+            const colH = Math.max(12, Math.round(curtainH * (0.76 + 0.24 * Math.sin(gx * 0.13 + pi))));
+            ctx.fillStyle =
+              (gx / 22) % 3 === 0
+                ? `rgba(253, 224, 71, ${(0.28 * breakerP * colPulse).toFixed(3)})`
+                : `rgba(125, 211, 252, ${(0.34 * breakerP * colPulse).toFixed(3)})`;
+            ctx.fillRect(gx, 74, 2, colH);
+            // Falling holographic glyph packets along each vertical thread
+            const pktY = 78 + Math.round(((t * (48 + (gx % 29)) + gx * 7) % Math.max(24, colH - 12)));
+            if (pktY + 8 < 74 + curtainH) {
+              ctx.fillStyle =
+                (gx + pi) % 2 === 0
+                  ? `rgba(254, 240, 138, ${(0.82 * breakerP).toFixed(2)})`
+                  : `rgba(224, 242, 254, ${(0.82 * breakerP).toFixed(2)})`;
+              ctx.fillRect(gx - 1, pktY, 4, 6);
+            }
+          }
+
+          // Horizontal holographic sonar waveform ribbon across each glass panel
+          const waveBaseY = 74 + Math.round(curtainH * 0.54);
+          if (curtainH > 54) {
+            for (let wx = px0 + 8; wx < px0 + pw - 8; wx += 6) {
+              const amp = (10 + 14 * Math.sin(t * 2.6 + pi)) * breakerP;
+              const wy = Math.round(waveBaseY + Math.sin(wx * 0.055 - t * 5.2 + pi) * amp);
+              rect(ctx, wx, wy, 4, 2, '#fde047');
+              rect(ctx, wx, wy + 4, 4, 2, 'rgba(56, 189, 248, 0.72)');
+            }
+          }
+
+          // Crisp shimmering gold-cyan lower curtain hem bar as it unfurls
+          const hemY = 74 + curtainH - 4;
+          rect(ctx, px0, hemY, pw, 3, `rgba(125, 211, 252, ${(0.85 * breakerP).toFixed(2)})`);
+          rect(ctx, px0 + 8, hemY + 3, pw - 16, 2, `rgba(253, 224, 71, ${(0.72 * breakerP).toFixed(2)})`);
+        }
+
+        // Sweeping Vertical Sonar Scan Beams traversing the 3-panel deep-ocean glass tank
+        for (let sb = 0; sb < 2; sb++) {
+          const sweepPos = ((t * (0.28 + sb * 0.09) + sb * 0.5) % 1) * 1080 + 96;
+          const sx = Math.round(sweepPos);
+          drawLightCone(ctx, sx, 74, 28, 86, curtainH, 56, 189, 248, 0.24 * breakerP, 0);
+          rect(ctx, sx - 2, 74, 4, curtainH, `rgba(186, 230, 253, ${(0.72 * breakerP).toFixed(2)})`);
+          rect(ctx, sx, 74, 2, curtainH, `rgba(254, 249, 195, ${(0.9 * breakerP).toFixed(2)})`);
+        }
+
+        // Holographic Star-Whale Black-Box Telemetry Rings radiating from the whale
+        const pingPhase = (t * 0.9) % 1;
+        const pingRx = Math.round(34 + pingPhase * 156);
+        const pingRy = Math.round(16 + pingPhase * 74);
+        const pingAlpha = (1 - pingPhase) * 0.75 * breakerP;
+        if (pingAlpha > 0.04) {
+          drawPixelArc(
+            ctx,
+            whaleX + 20,
+            whaleY,
+            pingRx,
+            pingRy,
+            0,
+            Math.PI * 2,
+            `rgba(253, 224, 71, ${pingAlpha.toFixed(2)})`,
+            2,
+            40
+          );
+          drawPixelArc(
+            ctx,
+            whaleX + 20,
+            whaleY,
+            Math.max(8, pingRx - 12),
+            Math.max(6, pingRy - 6),
+            0,
+            Math.PI * 2,
+            `rgba(125, 211, 252, ${(pingAlpha * 0.9).toFixed(2)})`,
+            2,
+            36
+          );
+        }
+      }
+
+      // 2e. Sculpted Pixel Coral Reef Ledges & Seafloor Silhouettes (y = 368..450)
+      // Back reef ridge
+      for (let rx = 84; rx < 1200; rx += 76) {
+        const rh = 34 + Math.floor(hash2d(rx, 5) * 34);
+        fillPixelEllipse(ctx, rx + 36, 448, 56, rh, '#072442');
+        fillPixelEllipse(ctx, rx + 30, 444 - rh * 0.25, 38, rh * 0.65, '#0c365c');
+      }
+      // Swaying Pixel Kelp Fronds rooted in the coral ledges
+      const kelpX = [122, 148, 294, 316, 488, 764, 948, 976, 1118, 1146];
+      for (let k = 0; k < kelpX.length; k++) {
+        const baseX = kelpX[k];
+        const segs = 12 + (k % 5) * 3;
+        for (let s = 0; s < segs; s++) {
+          const sway = Math.round(Math.sin(t * 2.1 + k * 1.3 + s * 0.42) * (s * 0.9));
+          const kx = baseX + sway;
+          const ky = 446 - s * 10;
+          rect(ctx, kx, ky, 4, 10, '#0f766e');
+          rect(ctx, kx + 1, ky, 2, 10, '#2dd4bf');
+          if (s % 2 === 0 && s > 1) {
+            const dir = s % 4 === 0 ? 1 : -1;
+            rect(ctx, kx + dir * 4, ky + 2, 8, 4, '#14b8a6');
+            rect(ctx, kx + dir * 6, ky + 1, 5, 2, '#5eead4');
+          }
+        }
+      }
+      // Foreground sculpted rocky reef ledges + colorful pixel corals
+      for (let rx = 96; rx < 1180; rx += 136) {
+        const h = 24 + Math.floor(hash2d(rx, 29) * 24);
+        fillPixelEllipse(ctx, rx + 42, 452, 68, h, '#0b2d4a');
+        fillPixelEllipse(ctx, rx + 38, 448 - h * 0.35, 52, Math.max(8, h * 0.45), '#164e63');
+        // Sculpted pixel coral clusters (brain corals, staghorn branches, glowing anemones)
+        const kind = Math.floor(hash2d(rx, 41) * 3);
+        if (kind === 0) {
+          // Staghorn coral
+          const cx = rx + 26;
+          const cy = 446 - h;
+          drawPixelLine(ctx, cx, cy + 16, cx - 12, cy - 10, '#fb7185', 4);
+          drawPixelLine(ctx, cx, cy + 16, cx + 10, cy - 14, '#f43f5e', 4);
+          drawPixelLine(ctx, cx + 4, cy + 4, cx + 20, cy - 6, '#fda4af', 3);
+          rect(ctx, cx - 14, cy - 12, 4, 4, '#ffe4e6');
+          rect(ctx, cx + 9, cy - 16, 4, 4, '#ffe4e6');
+        } else if (kind === 1) {
+          // Brain coral dome + bioluminescent dots
+          const cx = rx + 48;
+          const cy = 444 - h * 0.7;
+          fillPixelEllipse(ctx, cx, cy, 18, 12, '#7c3aed');
+          fillPixelEllipse(ctx, cx - 2, cy - 3, 14, 8, '#a78bfa');
+          rect(ctx, cx - 8, cy - 4, 6, 2, '#ede9fe');
+          rect(ctx, cx + 2, cy - 1, 6, 2, '#ede9fe');
+        } else {
+          // Glowing turquoise & amber sea anemone
+          const cx = rx + 34;
+          const cy = 444 - h * 0.8;
+          for (let a = -3; a <= 3; a++) {
+            const sw = Math.round(Math.sin(t * 3.2 + a + rx) * 2);
+            drawPixelLine(ctx, cx + a * 3, cy + 8, cx + a * 5 + sw, cy - 10, '#2dd4bf', 2);
+            rect(ctx, cx + a * 5 + sw - 1, cy - 12, 4, 4, '#fef08a');
+          }
+        }
+      }
+
+      // 2f. Foreground Shimmering Silver Pixel Fish School
+      for (let f = 0; f < 16; f++) {
+        const fx = 1190 - ((t * (54 + (f % 3) * 18) + f * 78) % 1160);
+        const fy = 148 + ((f * 31) % 214) + Math.sin(t * 3.4 + f) * 7;
+        const rx = Math.round(fx);
+        const ry = Math.round(fy);
+        rect(ctx, rx, ry, 12, 5, '#7dd3fc');
+        rect(ctx, rx + 2, ry + 1, 8, 2, '#f0f9ff');
+        rect(ctx, rx + 12, ry - 2, 4, 9, '#38bdf8');
+        px(ctx, rx + 2, ry + 2, '#082f49');
+      }
+
+      // 2g. Rising Luminous Pixel Bubble Streams
+      for (let b = 0; b < 36; b++) {
+        const bx = 114 + ((b * 69) % 1052) + Math.sin(t * 2.2 + b) * 7;
+        const by = 448 - ((t * (38 + (b % 5) * 12) + b * 41) % 372);
+        const r = b % 5 === 0 ? 5 : b % 2 === 0 ? 3 : 2;
+        const ibx = Math.round(bx);
+        const iby = Math.round(by);
+        fillPixelEllipse(ctx, ibx, iby, r, r, 'rgba(186,230,253,0.42)');
+        if (r >= 3) {
+          fillPixelEllipse(ctx, ibx, iby, r - 1, r - 1, 'rgba(14,72,130,0.45)');
+          rect(ctx, ibx - Math.floor(r / 2), iby - Math.floor(r / 2), 2, 2, '#ffffff');
+        } else {
+          rect(ctx, ibx, iby, 2, 2, '#e0f2fe');
+        }
+      }
+
+      // 2h. Specular Glass Sheen Streaks, Cracked Glass Fissures & Riveted Dark-Steel Mullions
+      ctx.fillStyle = 'rgba(255,255,255,0.06)';
+      ctx.fillRect(268, 74, 18, 376);
+      ctx.fillRect(294, 74, 6, 376);
+      ctx.fillRect(646, 74, 16, 376);
+      ctx.fillRect(988, 74, 22, 376);
+      for (const mx of [345, 450, 824]) {
+        drawBevelPanel(ctx, mx, 74, 14, 376, '#142947', '#040a16', 2);
+        for (let ry = 92; ry < 440; ry += 32) {
+          rect(ctx, mx + 5, ry, 4, 4, '#475569');
+          px(ctx, mx + 5, ry, '#94a3b8');
+        }
+      }
+
+      // Spiderweb glass pressure cracks radiating from the left tank mullion around the emergency valve (HiRes 352, 412)
+      const crackAlpha = state.whaleSonarSolved ? 0.42 : 0.85;
+      ctx.save();
+      try {
+        ctx.globalAlpha = crackAlpha;
+        drawPixelLine(ctx, 352, 414, 308, 366, '#e0f2fe', 2);
+        drawPixelLine(ctx, 308, 366, 276, 344, '#7dd3fc', 2);
+        drawPixelLine(ctx, 352, 414, 398, 372, '#e0f2fe', 2);
+        drawPixelLine(ctx, 398, 372, 434, 352, '#7dd3fc', 1);
+        drawPixelLine(ctx, 352, 414, 326, 444, '#bae6fd', 2);
+        drawPixelLine(ctx, 352, 414, 386, 438, '#bae6fd', 2);
+        drawPixelLine(ctx, 326, 386, 304, 408, '#93c5fd', 1);
+        drawPixelLine(ctx, 378, 388, 410, 402, '#93c5fd', 1);
+        // Subtle crimson-rust pressure seepage trickling inside the cracked seal (only after horror ramps up!)
+        if (!state.whaleSonarSolved && (state.horrorIntensity ?? 0) > 0.25) {
+          rect(ctx, 349, 418, 3, 28, '#7f1d1d');
+          rect(ctx, 353, 424, 2, 22, '#991b1b');
+        }
+      } finally {
+        ctx.restore();
+      }
+
+    } finally {
+      ctx.restore();
     }
-    // Heavy crimson iron valve wheel (outer ring + 4 spokes + center hex nut)
-    const rimCol = trapArmed ? (vHover ? '#f87171' : '#dc2626') : '#475569';
-    const innerCol = trapArmed ? '#991b1b' : '#334155';
-    const hiCol = trapArmed ? '#fecaca' : '#94a3b8';
-    drawPixelArc(ctx, vx, vy, 16, 16, 0, Math.PI * 2, '#1f0507', 6, 28);
-    drawPixelArc(ctx, vx, vy, 15, 15, 0, Math.PI * 2, rimCol, 4, 28);
-    drawPixelArc(ctx, vx, vy - 1, 14, 14, Math.PI * 1.1, Math.PI * 1.9, hiCol, 2, 16);
-    drawPixelLine(ctx, vx - 13, vy, vx + 13, vy, innerCol, 4);
-    drawPixelLine(ctx, vx, vy - 13, vx, vy + 13, innerCol, 4);
-    drawPixelLine(ctx, vx - 10, vy - 10, vx + 10, vy + 10, rimCol, 2);
-    drawPixelLine(ctx, vx + 10, vy - 10, vx - 10, vy + 10, rimCol, 2);
-    fillPixelEllipse(ctx, vx, vy, 6, 6, '#1f0507');
-    fillPixelEllipse(ctx, vx, vy, 4, 4, trapArmed ? '#ef4444' : '#64748b');
-    rect(ctx, vx - 1, vy - 1, 2, 2, hiCol);
-    // Tiny blinking red warning LED on top of valve box
-    const ledOn = trapArmed && alarmPulse > 0.52;
-    rect(ctx, vx - 4, vy - 32, 8, 6, '#090d16');
-    rect(ctx, vx - 3, vy - 31, 6, 4, trapArmed ? (ledOn ? '#ef4444' : '#7f1d1d') : '#10b981');
-    if (ledOn) rect(ctx, vx - 1, vy - 30, 2, 2, '#fef2f2');
-  }
 
-  // 3. Viewing Hall Foreground: Railing, Brass Plaques, Viewing Bench & Maintenance Console
-  rect(ctx, 0, 462, HIRES_W, 54, '#091529');
-  // Observation steel railing with gleaming brass handrail
-  for (let rx = 56; rx < HIRES_W - 40; rx += 92) {
-    drawBevelPanel(ctx, rx, 444, 8, 72, '#334155', '#060c18', 2);
-  }
-  drawBevelPanel(ctx, 42, 442, HIRES_W - 84, 8, '#c89b4b', '#2b1b06', 2);
-  rect(ctx, 46, 444, HIRES_W - 92, 2, '#fde047');
+    // 2i. TABOO TRAP ①: Pulsing Crimson Emergency Pressure Valve on Left Tank Mullion (Logical x≈176, y≈212 -> HiRes 352, 424)
+    {
+      const vx = 352;
+      const vy = 424;
+      const trapArmed = !state.whaleSonarSolved;
+      const vHover = state.hoveredHotspotId === 'taboo_whale_valve';
+      const alarmPulse = 0.55 + 0.45 * Math.sin(t * 7.2);
 
-  // Museum Brass Plaque Stands (left & right)
-  for (const px0 of [162, 1054]) {
-    rect(ctx, px0 + 18, 456, 8, 60, '#475569');
-    drawBevelPanel(ctx, px0, 428, 44, 30, '#b88d42', '#261705', 2);
-    rect(ctx, px0 + 6, 434, 32, 18, '#0c2340');
-    rect(ctx, px0 + 10, 438, 24, 3, '#7dd3fc');
-    rect(ctx, px0 + 10, 444, 18, 2, '#bae6fd');
-    rect(ctx, px0 + 10, 448, 22, 2, '#38bdf8');
-  }
+      // Armored steel valve pipe housing & yellow-black caution mount plate
+      drawBevelPanel(ctx, vx - 20, vy - 26, 40, 56, '#1e293b', '#050914', 2);
+      for (let st = 0; st < 5; st++) {
+        rect(ctx, vx - 16 + st * 7, vy - 22, 4, 5, st % 2 === 0 ? '#eab308' : '#111827');
+        rect(ctx, vx - 16 + st * 7, vy + 21, 4, 5, st % 2 === 0 ? '#eab308' : '#111827');
+      }
+      // Pulsing crimson dread glow halo when armed
+      if (trapArmed) {
+        drawLayeredPixelGlow(
+          ctx,
+          vx,
+          vy,
+          Math.round((vHover ? 44 : 34) * (0.88 + 0.14 * alarmPulse)),
+          Math.round((vHover ? 44 : 34) * (0.88 + 0.14 * alarmPulse)),
+          239,
+          68,
+          68,
+          (vHover ? 0.46 : 0.3) * alarmPulse,
+          4
+        );
+      }
+      // Heavy crimson iron valve wheel (outer ring + 4 spokes + center hex nut)
+      const rimCol = trapArmed ? (vHover ? '#f87171' : '#dc2626') : '#475569';
+      const innerCol = trapArmed ? '#991b1b' : '#334155';
+      const hiCol = trapArmed ? '#fecaca' : '#94a3b8';
+      drawPixelArc(ctx, vx, vy, 16, 16, 0, Math.PI * 2, '#1f0507', 6, 28);
+      drawPixelArc(ctx, vx, vy, 15, 15, 0, Math.PI * 2, rimCol, 4, 28);
+      drawPixelArc(ctx, vx, vy - 1, 14, 14, Math.PI * 1.1, Math.PI * 1.9, hiCol, 2, 16);
+      drawPixelLine(ctx, vx - 13, vy, vx + 13, vy, innerCol, 4);
+      drawPixelLine(ctx, vx, vy - 13, vx, vy + 13, innerCol, 4);
+      drawPixelLine(ctx, vx - 10, vy - 10, vx + 10, vy + 10, rimCol, 2);
+      drawPixelLine(ctx, vx + 10, vy - 10, vx - 10, vy + 10, rimCol, 2);
+      fillPixelEllipse(ctx, vx, vy, 6, 6, '#1f0507');
+      fillPixelEllipse(ctx, vx, vy, 4, 4, trapArmed ? '#ef4444' : '#64748b');
+      rect(ctx, vx - 1, vy - 1, 2, 2, hiCol);
+      // Tiny blinking red warning LED on top of valve box
+      const ledOn = trapArmed && alarmPulse > 0.52;
+      rect(ctx, vx - 4, vy - 32, 8, 6, '#090d16');
+      rect(ctx, vx - 3, vy - 31, 6, 4, trapArmed ? (ledOn ? '#ef4444' : '#7f1d1d') : '#10b981');
+      if (ledOn) rect(ctx, vx - 1, vy - 30, 2, 2, '#fef2f2');
+    }
 
-  // Sleek Teak-and-Brass Aquarium Viewing Bench on Left (x = 248..412)
-  drawBevelPanel(ctx, 260, 488, 12, 28, '#475569', '#090d16', 2);
-  drawBevelPanel(ctx, 386, 488, 12, 28, '#475569', '#090d16', 2);
-  drawWoodPlanksHiRes(ctx, 248, 474, 162, 18, '#6e4226', '#180c06', false, 8, 131);
-  rect(ctx, 252, 476, 154, 2, '#b88d42');
+    // 3. Viewing Hall Foreground: Railing, Brass Plaques, Viewing Bench & Maintenance Console
+    rect(ctx, 0, 462, HIRES_W, 54, '#091529');
+    // Observation steel railing with gleaming brass handrail
+    for (let rx = 56; rx < HIRES_W - 40; rx += 92) {
+      drawBevelPanel(ctx, rx, 444, 8, 72, '#334155', '#060c18', 2);
+    }
+    drawBevelPanel(ctx, 42, 442, HIRES_W - 84, 8, '#c89b4b', '#2b1b06', 2);
+    rect(ctx, 46, 444, HIRES_W - 92, 2, '#fde047');
 
-  // Illuminated 《水族馆检修日志》 Console (Hotspot hs_aquarium_log center: logical 288,212 -> HiRes 576,424)
-  drawBevelPanel(ctx, 506, 408, 140, 108, '#1e2c44', '#060c18', 3);
-  drawBevelPanel(ctx, 514, 416, 124, 90, '#132035', '#060c18', 2);
-  // Slanted brass-trimmed top deck
-  drawBevelPanel(ctx, 498, 392, 156, 26, '#0c4a6e', '#041928', 3);
-  drawBevelPanel(ctx, 504, 396, 144, 18, '#0284c7', '#082f49', 2);
-  // Open waterproof logbook pages + glowing cyan sonar waveform screen
-  drawBevelPanel(ctx, 514, 398, 58, 14, '#f0f9ff', '#0369a1', 2);
-  rect(ctx, 542, 400, 2, 10, '#64748b');
-  rect(ctx, 520, 403, 18, 2, '#0284c7');
-  rect(ctx, 548, 403, 18, 2, '#0284c7');
-  rect(ctx, 582, 399, 54, 12, '#082f49');
-  for (let bar = 0; bar < 8; bar++) {
-    const bh = 3 + Math.round((0.5 + 0.5 * Math.sin(t * 5 + bar * 0.9)) * 7);
-    rect(ctx, 586 + bar * 6, 410 - bh, 4, bh, '#38bdf8');
-  }
-  drawLayeredPixelGlow(ctx, 576, 406, 86, 52, 56, 189, 248, 0.3 + breakerP * 0.16, 4);
+    // Museum Brass Plaque Stands (left & right)
+    for (const px0 of [162, 1054]) {
+      rect(ctx, px0 + 18, 456, 8, 60, '#475569');
+      drawBevelPanel(ctx, px0, 428, 44, 30, '#b88d42', '#261705', 2);
+      rect(ctx, px0 + 6, 434, 32, 18, '#0c2340');
+      rect(ctx, px0 + 10, 438, 24, 3, '#7dd3fc');
+      rect(ctx, px0 + 10, 444, 18, 2, '#bae6fd');
+      rect(ctx, px0 + 10, 448, 22, 2, '#38bdf8');
+    }
 
-  // Armored copper-bronze power conduit linking Console -> Bronze Sonar Master Breaker Lever
-  drawBevelPanel(ctx, 646, 480, 86, 12, '#8c6223', '#1c1104', 2);
-  rect(ctx, 650, 484, 78, 3, breakerP > 0.5 ? '#38bdf8' : '#d4a654');
-  for (let cx = 664; cx <= 716; cx += 24) {
-    drawBevelPanel(ctx, cx, 476, 10, 20, '#b88d42', '#261705', 2);
-  }
-  // Buzzing electric conduit arcs crackling along the armored cable once pulled DOWN!
-  if (breakerP > 0.35) {
-    const arcAlpha = Math.min(1, (breakerP - 0.35) / 0.65);
-    const arcTick = Math.floor(t * 24);
-    for (let seg = 0; seg < 4; seg++) {
-      const ax0 = 652 + seg * 18;
-      const ax1 = ax0 + 18;
-      const j0 = ((arcTick * 7 + seg * 13) % 9) - 4;
-      const j1 = ((arcTick * 11 + (seg + 1) * 17) % 9) - 4;
-      drawPixelLine(
-        ctx,
-        ax0,
-        485 + j0,
-        ax1,
-        485 + j1,
-        seg % 2 === 0 ? `rgba(56, 189, 248, ${(0.9 * arcAlpha).toFixed(2)})` : `rgba(110, 231, 183, ${(0.88 * arcAlpha).toFixed(2)})`,
-        2
-      );
-      if ((arcTick + seg) % 3 === 0) {
-        rect(ctx, ax0 + 8, 481 + j0, 3, 3, '#f0f9ff');
+    // Sleek Teak-and-Brass Aquarium Viewing Bench on Left (x = 248..412)
+    drawBevelPanel(ctx, 260, 488, 12, 28, '#475569', '#090d16', 2);
+    drawBevelPanel(ctx, 386, 488, 12, 28, '#475569', '#090d16', 2);
+    drawWoodPlanksHiRes(ctx, 248, 474, 162, 18, '#6e4226', '#180c06', false, 8, 131);
+    rect(ctx, 252, 476, 154, 2, '#b88d42');
+
+    // Illuminated 《水族馆检修日志》 Console (Hotspot hs_aquarium_log center: logical 288,212 -> HiRes 576,424)
+    drawBevelPanel(ctx, 506, 408, 140, 108, '#1e2c44', '#060c18', 3);
+    drawBevelPanel(ctx, 514, 416, 124, 90, '#132035', '#060c18', 2);
+    // Slanted brass-trimmed top deck
+    drawBevelPanel(ctx, 498, 392, 156, 26, '#0c4a6e', '#041928', 3);
+    drawBevelPanel(ctx, 504, 396, 144, 18, '#0284c7', '#082f49', 2);
+    // Open waterproof logbook pages + glowing cyan sonar waveform screen
+    drawBevelPanel(ctx, 514, 398, 58, 14, '#f0f9ff', '#0369a1', 2);
+    rect(ctx, 542, 400, 2, 10, '#64748b');
+    rect(ctx, 520, 403, 18, 2, '#0284c7');
+    rect(ctx, 548, 403, 18, 2, '#0284c7');
+    rect(ctx, 582, 399, 54, 12, '#082f49');
+    for (let bar = 0; bar < 8; bar++) {
+      const bh = 3 + Math.round((0.5 + 0.5 * Math.sin(t * 5 + bar * 0.9)) * 7);
+      rect(ctx, 586 + bar * 6, 410 - bh, 4, bh, '#38bdf8');
+    }
+    drawLayeredPixelGlow(ctx, 576, 406, 86, 52, 56, 189, 248, 0.3 + breakerP * 0.16, 4);
+
+    // Armored copper-bronze power conduit linking Console -> Bronze Sonar Master Breaker Lever
+    drawBevelPanel(ctx, 646, 480, 86, 12, '#8c6223', '#1c1104', 2);
+    rect(ctx, 650, 484, 78, 3, breakerP > 0.5 ? '#38bdf8' : '#d4a654');
+    for (let cx = 664; cx <= 716; cx += 24) {
+      drawBevelPanel(ctx, cx, 476, 10, 20, '#b88d42', '#261705', 2);
+    }
+    // Buzzing electric conduit arcs crackling along the armored cable once pulled DOWN!
+    if (breakerP > 0.35) {
+      const arcAlpha = Math.min(1, (breakerP - 0.35) / 0.65);
+      const arcTick = Math.floor(t * 24);
+      for (let seg = 0; seg < 4; seg++) {
+        const ax0 = 652 + seg * 18;
+        const ax1 = ax0 + 18;
+        const j0 = ((arcTick * 7 + seg * 13) % 9) - 4;
+        const j1 = ((arcTick * 11 + (seg + 1) * 17) % 9) - 4;
+        drawPixelLine(
+          ctx,
+          ax0,
+          485 + j0,
+          ax1,
+          485 + j1,
+          seg % 2 === 0 ? `rgba(56, 189, 248, ${(0.9 * arcAlpha).toFixed(2)})` : `rgba(110, 231, 183, ${(0.88 * arcAlpha).toFixed(2)})`,
+          2
+        );
+        if ((arcTick + seg) % 3 === 0) {
+          rect(ctx, ax0 + 8, 481 + j0, 3, 3, '#f0f9ff');
+        }
+      }
+      drawLayeredPixelGlow(ctx, 688, 485, 42, 14, 56, 189, 248, 0.28 * arcAlpha, 3);
+    }
+
+    // Interactive 青铜声呐总闸拉杆 (Bronze Sonar Master Breaker Lever — HiRes center 760, 456 / Logical 380, 228)
+    const bx = 728;
+    const by = 400;
+    // Heavy riveted bronze-and-steel switchboard housing
+    drawBevelPanel(ctx, bx, by, 64, 114, '#5a3d1e', '#140c04', 3);
+    drawBevelPanel(ctx, bx + 6, by + 8, 52, 98, '#293548', '#090d16', 2);
+    // Corner brass bolts
+    for (const [rx, ry] of [
+      [bx + 8, by + 10],
+      [bx + 52, by + 10],
+      [bx + 8, by + 100],
+      [bx + 52, by + 100],
+    ]) {
+      rect(ctx, rx, ry, 4, 4, '#d4a654');
+    }
+    // Top Indicator Lamps: Pulsing RED fault lamp when UP (0) -> Glowing CYAN/GREEN live lamp when locked DOWN (1)!
+    const faultPulse = 0.55 + 0.45 * Math.sin(t * 8.0);
+    const isLive = breakerP >= 0.5;
+    drawBevelPanel(ctx, bx + 12, by + 11, 40, 12, '#0f172a', '#060a12', 2);
+    // Left lamp = Red Fault Lamp (pulsing bright red when UP, dark when DOWN)
+    rect(ctx, bx + 16, by + 14, 13, 6, isLive ? '#3f1014' : faultPulse > 0.55 ? '#ef4444' : '#991b1b');
+    if (!isLive) {
+      if (faultPulse > 0.55) {
+        rect(ctx, bx + 18, by + 15, 9, 4, '#fecaca');
+      }
+      drawLayeredPixelGlow(ctx, bx + 22, by + 17, 26, 16, 239, 68, 68, 0.42 * faultPulse, 3);
+    }
+    // Right lamp = Cyan/Emerald Live Lamp (dark when UP, glowing bright cyan/green when locked DOWN)
+    rect(ctx, bx + 35, by + 14, 13, 6, isLive ? '#10b981' : '#132329');
+    if (isLive) {
+      rect(ctx, bx + 37, by + 15, 9, 4, '#a7f3d0');
+      rect(ctx, bx + 39, by + 15, 5, 2, '#ecfeff');
+      drawLayeredPixelGlow(ctx, bx + 41, by + 17, 30, 18, 52, 211, 153, 0.42 * breakerP, 3);
+      drawLayeredPixelGlow(ctx, bx + 41, by + 17, 20, 12, 56, 189, 248, 0.34 * breakerP, 2);
+    }
+
+    // Recessed vertical mechanical guide channel with glowing engaged rails
+    drawBevelPanel(ctx, bx + 24, by + 26, 16, 74, '#0b1220', '#03060c', 2);
+    rect(ctx, bx + 29, by + 30, 6, 66, '#040812');
+    if (breakerP > 0.08) {
+      const trailH = Math.round(breakerP * 58);
+      rect(ctx, bx + 30, by + 32, 4, trailH, 'rgba(56, 189, 248, 0.42)');
+    }
+
+    // Physically pivoting bronze lever arm swinging dramatically from UP (-52°) to locked DOWN (+52°)!
+    const pivotX = bx + 32;
+    const pivotY = by + 63;
+    const swingRad = (-0.5 + breakerP) * (Math.PI * 0.62); // sweeps from top UP down to locked DOWN
+    const armLen = 30;
+    const handleX = Math.round(pivotX + Math.cos(swingRad) * 8);
+    const handleY = Math.round(pivotY + Math.sin(swingRad) * armLen);
+    drawPixelLine(ctx, pivotX, pivotY, handleX, handleY, '#1c1104', 10);
+    drawPixelLine(ctx, pivotX, pivotY, handleX, handleY, '#b88d42', 6);
+    drawPixelLine(ctx, pivotX - 1, pivotY, handleX - 1, handleY, '#fde047', 2);
+    // Central brass fulcrum collar
+    fillPixelEllipse(ctx, pivotX, pivotY, 9, 9, '#1c1104');
+    fillPixelEllipse(ctx, pivotX, pivotY, 7, 7, '#c89b4b');
+    rect(ctx, pivotX - 2, pivotY - 2, 4, 4, '#fef08a');
+    // Chunky insulated T-bar handle (crimson fault grip UP -> glowing cyan/emerald locked grip DOWN!)
+    drawBevelPanel(
+      ctx,
+      handleX - 21,
+      handleY - 6,
+      42,
+      13,
+      isLive ? '#0284c7' : '#b91c1c',
+      '#090d16',
+      2
+    );
+    rect(ctx, handleX - 17, handleY - 3, 34, 3, isLive ? '#a7f3d0' : '#fca5a5');
+    rect(ctx, handleX - 6, handleY - 5, 12, 11, '#c89b4b');
+    rect(ctx, handleX - 4, handleY - 3, 8, 7, '#fde047');
+
+    // Electric cyan-emerald crackle sparks & buzzing arcs around energized breaker terminals
+    if (breakerP > 0.08) {
+      const glowR = breakerP > 0.85 ? 48 : 60;
+      drawLayeredPixelGlow(ctx, handleX, handleY, glowR, 32, 56, 189, 248, 0.32 * breakerP, 3);
+      const sparkCount = breakerP < 0.96 ? 6 : 3;
+      for (let sp = 0; sp < sparkCount; sp++) {
+        const ang = t * 18 + sp * 1.4;
+        const rad = breakerP < 0.96 ? 14 + sp * 4 : 18 + (sp % 2) * 8;
+        const sx = Math.round(handleX + Math.cos(ang) * rad);
+        const sy = Math.round(handleY + Math.sin(ang * 1.3) * 14);
+        rect(ctx, sx, sy, 3, 3, sp % 2 === 0 ? '#6ee7b7' : '#e0f2fe');
       }
     }
-    drawLayeredPixelGlow(ctx, 688, 485, 42, 14, 56, 189, 248, 0.28 * arcAlpha, 3);
-  }
 
-  // Interactive 青铜声呐总闸拉杆 (Bronze Sonar Master Breaker Lever — HiRes center 760, 456 / Logical 380, 228)
-  const bx = 728;
-  const by = 400;
-  // Heavy riveted bronze-and-steel switchboard housing
-  drawBevelPanel(ctx, bx, by, 64, 114, '#5a3d1e', '#140c04', 3);
-  drawBevelPanel(ctx, bx + 6, by + 8, 52, 98, '#293548', '#090d16', 2);
-  // Corner brass bolts
-  for (const [rx, ry] of [
-    [bx + 8, by + 10],
-    [bx + 52, by + 10],
-    [bx + 8, by + 100],
-    [bx + 52, by + 100],
-  ]) {
-    rect(ctx, rx, ry, 4, 4, '#d4a654');
-  }
-  // Top Indicator Lamps: Pulsing RED fault lamp when UP (0) -> Glowing CYAN/GREEN live lamp when locked DOWN (1)!
-  const faultPulse = 0.55 + 0.45 * Math.sin(t * 8.0);
-  const isLive = breakerP >= 0.5;
-  drawBevelPanel(ctx, bx + 12, by + 11, 40, 12, '#0f172a', '#060a12', 2);
-  // Left lamp = Red Fault Lamp (pulsing bright red when UP, dark when DOWN)
-  rect(ctx, bx + 16, by + 14, 13, 6, isLive ? '#3f1014' : faultPulse > 0.55 ? '#ef4444' : '#991b1b');
-  if (!isLive) {
-    if (faultPulse > 0.55) {
-      rect(ctx, bx + 18, by + 15, 9, 4, '#fecaca');
+    // 4. Dark Slate-Tiled Gallery Floor with Wet Blue-Teal Reflections & Brass Floor Drains
+    drawBevelPanel(ctx, 0, 512, HIRES_W, 10, '#2a4160', '#060c18', 2);
+    drawStoneMasonryHiRes(ctx, 0, 522, HIRES_W, 114, '#112038', 64, 28, 149, false);
+
+    // Shimmering wet cyan-teal caustic reflections on the slate tiles
+    for (let rf = 0; rf < 5; rf++) {
+      const rfx = 220 + rf * 210 + Math.round(Math.sin(t * 1.4 + rf) * 24);
+      drawLayeredPixelGlow(
+        ctx,
+        rfx,
+        562,
+        108,
+        20,
+        56,
+        189,
+        248,
+        0.14 + breakerP * 0.14,
+        3
+      );
     }
-    drawLayeredPixelGlow(ctx, bx + 22, by + 17, 26, 16, 239, 68, 68, 0.42 * faultPulse, 3);
-  }
-  // Right lamp = Cyan/Emerald Live Lamp (dark when UP, glowing bright cyan/green when locked DOWN)
-  rect(ctx, bx + 35, by + 14, 13, 6, isLive ? '#10b981' : '#132329');
-  if (isLive) {
-    rect(ctx, bx + 37, by + 15, 9, 4, '#a7f3d0');
-    rect(ctx, bx + 39, by + 15, 5, 2, '#ecfeff');
-    drawLayeredPixelGlow(ctx, bx + 41, by + 17, 30, 18, 52, 211, 153, 0.42 * breakerP, 3);
-    drawLayeredPixelGlow(ctx, bx + 41, by + 17, 20, 12, 56, 189, 248, 0.34 * breakerP, 2);
-  }
-
-  // Recessed vertical mechanical guide channel with glowing engaged rails
-  drawBevelPanel(ctx, bx + 24, by + 26, 16, 74, '#0b1220', '#03060c', 2);
-  rect(ctx, bx + 29, by + 30, 6, 66, '#040812');
-  if (breakerP > 0.08) {
-    const trailH = Math.round(breakerP * 58);
-    rect(ctx, bx + 30, by + 32, 4, trailH, 'rgba(56, 189, 248, 0.42)');
-  }
-
-  // Physically pivoting bronze lever arm swinging dramatically from UP (-52°) to locked DOWN (+52°)!
-  const pivotX = bx + 32;
-  const pivotY = by + 63;
-  const swingRad = (-0.5 + breakerP) * (Math.PI * 0.62); // sweeps from top UP down to locked DOWN
-  const armLen = 30;
-  const handleX = Math.round(pivotX + Math.cos(swingRad) * 8);
-  const handleY = Math.round(pivotY + Math.sin(swingRad) * armLen);
-  drawPixelLine(ctx, pivotX, pivotY, handleX, handleY, '#1c1104', 10);
-  drawPixelLine(ctx, pivotX, pivotY, handleX, handleY, '#b88d42', 6);
-  drawPixelLine(ctx, pivotX - 1, pivotY, handleX - 1, handleY, '#fde047', 2);
-  // Central brass fulcrum collar
-  fillPixelEllipse(ctx, pivotX, pivotY, 9, 9, '#1c1104');
-  fillPixelEllipse(ctx, pivotX, pivotY, 7, 7, '#c89b4b');
-  rect(ctx, pivotX - 2, pivotY - 2, 4, 4, '#fef08a');
-  // Chunky insulated T-bar handle (crimson fault grip UP -> glowing cyan/emerald locked grip DOWN!)
-  drawBevelPanel(
-    ctx,
-    handleX - 21,
-    handleY - 6,
-    42,
-    13,
-    isLive ? '#0284c7' : '#b91c1c',
-    '#090d16',
-    2
-  );
-  rect(ctx, handleX - 17, handleY - 3, 34, 3, isLive ? '#a7f3d0' : '#fca5a5');
-  rect(ctx, handleX - 6, handleY - 5, 12, 11, '#c89b4b');
-  rect(ctx, handleX - 4, handleY - 3, 8, 7, '#fde047');
-
-  // Electric cyan-emerald crackle sparks & buzzing arcs around energized breaker terminals
-  if (breakerP > 0.08) {
-    const glowR = breakerP > 0.85 ? 48 : 60;
-    drawLayeredPixelGlow(ctx, handleX, handleY, glowR, 32, 56, 189, 248, 0.32 * breakerP, 3);
-    const sparkCount = breakerP < 0.96 ? 6 : 3;
-    for (let sp = 0; sp < sparkCount; sp++) {
-      const ang = t * 18 + sp * 1.4;
-      const rad = breakerP < 0.96 ? 14 + sp * 4 : 18 + (sp % 2) * 8;
-      const sx = Math.round(handleX + Math.cos(ang) * rad);
-      const sy = Math.round(handleY + Math.sin(ang * 1.3) * 14);
-      rect(ctx, sx, sy, 3, 3, sp % 2 === 0 ? '#6ee7b7' : '#e0f2fe');
+    // Inset Brass Floor Drains
+    for (const dx of [224, 640, 1036]) {
+      drawBevelPanel(ctx, dx - 18, 582, 36, 16, '#9a6e2c', '#1a1004', 2);
+      for (let sl = dx - 12; sl <= dx + 10; sl += 6) {
+        rect(ctx, sl, 586, 3, 8, '#0b1426');
+      }
     }
-  }
 
-  // 4. Dark Slate-Tiled Gallery Floor with Wet Blue-Teal Reflections & Brass Floor Drains
-  drawBevelPanel(ctx, 0, 512, HIRES_W, 10, '#2a4160', '#060c18', 2);
-  drawStoneMasonryHiRes(ctx, 0, 522, HIRES_W, 114, '#112038', 64, 28, 149, false);
-
-  // Shimmering wet cyan-teal caustic reflections on the slate tiles
-  for (let rf = 0; rf < 5; rf++) {
-    const rfx = 220 + rf * 210 + Math.round(Math.sin(t * 1.4 + rf) * 24);
-    drawLayeredPixelGlow(
-      ctx,
-      rfx,
-      562,
-      108,
-      20,
-      56,
-      189,
-      248,
-      0.14 + breakerP * 0.14,
-      3
-    );
+  } finally {
+    endHiRes(ctx);
   }
-  // Inset Brass Floor Drains
-  for (const dx of [224, 640, 1036]) {
-    drawBevelPanel(ctx, dx - 18, 582, 36, 16, '#9a6e2c', '#1a1004', 2);
-    for (let sl = dx - 12; sl <= dx + 10; sl += 6) {
-      rect(ctx, sl, 586, 3, 8, '#0b1426');
-    }
-  }
-
-  endHiRes(ctx);
 }
 
 // ============================================================================
@@ -2409,22 +2434,25 @@ function drawWhiteLionStatueHiRes(
     }
     // Rotating 90° carved marble paw switch cap
     ctx.save();
-    ctx.translate(Math.round(pawCx + pawShiftX), Math.round(pawCy - liftGap + 1));
-    ctx.rotate(slide * Math.PI * 0.5);
-    drawBevelPanel(
-      ctx,
-      -12,
-      -8,
-      24,
-      16,
-      slide > 0.25 ? '#bae6fd' : '#f8fafc',
-      slide > 0.25 ? '#0284c7' : '#334155',
-      2
-    );
-    // Carved cyan rune groove etched right into the marble paw button face!
-    rect(ctx, -6, -2, 12, 4, slide > 0.15 ? '#38bdf8' : '#94a3b8');
-    rect(ctx, -2, -5, 4, 10, slide > 0.15 ? '#e0f2fe' : '#94a3b8');
-    ctx.restore();
+    try {
+      ctx.translate(Math.round(pawCx + pawShiftX), Math.round(pawCy - liftGap + 1));
+      ctx.rotate(slide * Math.PI * 0.5);
+      drawBevelPanel(
+        ctx,
+        -12,
+        -8,
+        24,
+        16,
+        slide > 0.25 ? '#bae6fd' : '#f8fafc',
+        slide > 0.25 ? '#0284c7' : '#334155',
+        2
+      );
+      // Carved cyan rune groove etched right into the marble paw button face!
+      rect(ctx, -6, -2, 12, 4, slide > 0.15 ? '#38bdf8' : '#94a3b8');
+      rect(ctx, -2, -5, 4, 10, slide > 0.15 ? '#e0f2fe' : '#94a3b8');
+    } finally {
+      ctx.restore();
+    }
   } else {
     drawBevelPanel(
       ctx,
@@ -2514,354 +2542,369 @@ function drawLionStatueSquareZone(ctx: CanvasRenderingContext2D, state: ZooRende
   const dawn = clamp01(state.dawnProgress);
 
   beginHiRes(ctx);
+  try {
 
-  // 1. Moonlit Bayer-dithered sky + bright full moon directly overhead
-  drawMoonlitSkyHiRes(ctx, t, dawn, 640, 94, 388);
+    // 1. Moonlit Bayer-dithered sky + bright full moon directly overhead
+    drawMoonlitSkyHiRes(ctx, t, dawn, 640, 94, 388);
 
-  // Diagonal shimmering moonlight rays descending across the plaza
-  for (let r = 0; r < 3; r++) {
-    const rx = 380 + r * 260 + Math.sin(t * 0.7 + r) * 14;
-    drawLightCone(ctx, rx, 80, 56, 196, 440, 186, 230, 253, 0.08 * (1 - dawn * 0.6), 44);
-  }
-
-  // 2. Manicured Sculpted Cypress Trees rising behind the marble balustrade
-  drawCypressTreeHiRes(ctx, 78, 368, 54, 196, 11);
-  drawCypressTreeHiRes(ctx, 184, 368, 46, 164, 17);
-  drawCypressTreeHiRes(ctx, 464, 368, 50, 176, 23);
-  drawCypressTreeHiRes(ctx, 816, 368, 50, 176, 29);
-  drawCypressTreeHiRes(ctx, 1024, 368, 48, 168, 37);
-
-  // 3. Grand Beveled Marble Balustrade Wall (y = 352..516)
-  drawStoneMasonryHiRes(ctx, 0, 366, HIRES_W, 150, '#2b364d', 44, 22, 173, false);
-  drawBevelPanel(ctx, 0, 350, HIRES_W, 16, '#64748b', '#0f172a', 2);
-  for (let bx = 24; bx < HIRES_W - 140; bx += 32) {
-    drawBevelPanel(ctx, bx, 368, 12, 34, '#475569', '#141c2c', 2);
-  }
-  drawBevelPanel(ctx, 0, 400, HIRES_W, 10, '#475569', '#0f172a', 2);
-
-  // 4. Grand Tiered Carved White-Stone Lion Fountain (center-back, x = 570..710)
-  // Upper stone chalice & lion-head spout pedestal
-  drawBevelPanel(ctx, 622, 348, 36, 74, '#cbd5e1', '#1e293b', 2);
-  fillPixelEllipse(ctx, 640, 352, 38, 10, '#94a3b8');
-  fillPixelEllipse(ctx, 640, 348, 34, 8, '#e2e8f0');
-  fillPixelEllipse(ctx, 640, 347, 26, 5, '#7dd3fc');
-  // Carved finial lion-head spout
-  fillPixelEllipse(ctx, 640, 332, 12, 12, '#e2e8f0');
-  fillPixelEllipse(ctx, 640, 330, 8, 8, '#ffffff');
-  // Wide octagonal white-stone fountain basin
-  drawBevelPanel(ctx, 576, 420, 128, 94, '#94a3b8', '#1e293b', 3);
-  drawBevelPanel(ctx, 568, 412, 144, 14, '#e2e8f0', '#1e293b', 2);
-  // Shimmering moonlit water pool & concentric pixel ripples
-  rect(ctx, 584, 424, 112, 18, '#0284c7');
-  rect(ctx, 588, 426, 104, 12, '#38bdf8');
-  const rip = Math.round((t * 18) % 28);
-  drawPixelArc(ctx, 640, 432, 12 + rip, 4 + Math.round(rip * 0.14), 0, Math.PI * 2, '#e0f2fe', 1, 24);
-  drawLayeredPixelGlow(ctx, 640, 422, 86, 44, 125, 211, 252, 0.2, 4);
-
-  // Shimmering Animated Pixel Water Arcs & Splash Droplets!
-  for (let side of [-1, 1]) {
-    for (let d = 0; d < 9; d++) {
-      const p = (t * 1.9 + d * 0.11) % 1;
-      const wx = Math.round(640 + side * (8 + p * 44));
-      const wy = Math.round(332 - Math.sin(p * Math.PI) * 32 + p * p * 96);
-      rect(ctx, wx, wy, 4, 4, p < 0.5 ? '#ffffff' : '#bae6fd');
-    }
-  }
-  for (let s = 0; s < 6; s++) {
-    const p = (t * 2.4 + s * 0.17) % 1;
-    const sx = Math.round(640 + Math.sin(s * 2.1) * p * 22);
-    const sy = Math.round(326 - Math.sin(p * Math.PI) * 34);
-    rect(ctx, sx, sy, 3, 3, '#e0f2fe');
-  }
-
-  // 5. Iron-and-Oak Park Benches & Wrought-Iron Streetlamps
-  drawParkBenchHiRes(ctx, 344, 474, 96);
-  drawParkBenchHiRes(ctx, 840, 474, 96);
-  drawWroughtIronLampHiRes(ctx, 388, 282, t, 'warm');
-  drawWroughtIronLampHiRes(ctx, 884, 282, t, 'cyan');
-
-  // 5b. TABOO TRAP ②: Chained Dark-Iron Forbidden Employee Door on Left Edge (Logical x≈86, y≈196 -> HiRes 172, 392)
-  {
-    const dx = 128;
-    const dy = 298;
-    const dw = 88;
-    const dh = 194;
-    const trapArmed = !state.staffRoomUnlocked;
-    const dHover = state.hoveredHotspotId === 'taboo_black_cloak_door';
-    const dreadPulse = 0.55 + 0.45 * Math.sin(t * 5.8);
-
-    // Heavy stone-and-iron doorway surround
-    drawBevelPanel(ctx, dx - 6, dy - 6, dw + 12, dh + 6, '#1e2430', '#06080f', 3);
-    drawBevelPanel(ctx, dx, dy, dw, dh, '#161820', '#040509', 3);
-    // Riveted dark-iron slab & slightly ajar pitch-black gap on right edge
-    rect(ctx, dx + 6, dy + 6, dw - 16, dh - 12, '#1f232e');
-    rect(ctx, dx + dw - 10, dy + 6, 6, dh - 12, '#020205');
-    for (let ry = dy + 16; ry < dy + dh - 14; ry += 26) {
-      rect(ctx, dx + 10, ry, 4, 4, '#475569');
-      rect(ctx, dx + dw - 18, ry, 4, 4, '#475569');
-    }
-    // Eerie pale-red eyes occasionally peering out through the narrow door slit when armed!
-    if (trapArmed && (t % 6.5) > 2.2 && (t % 6.5) < 4.6) {
-      rect(ctx, dx + dw - 9, dy + 74, 2, 2, '#f8fafc');
-      rect(ctx, dx + dw - 9, dy + 82, 2, 2, '#ef4444');
-    }
-    // Heavy criss-crossing rusted iron chains & dark padlock
-    drawPixelLine(ctx, dx + 4, dy + 56, dx + dw - 4, dy + 132, '#090d16', 6);
-    drawPixelLine(ctx, dx + 4, dy + 56, dx + dw - 4, dy + 132, '#52525b', 3);
-    drawPixelLine(ctx, dx + dw - 4, dy + 60, dx + 4, dy + 136, '#090d16', 6);
-    drawPixelLine(ctx, dx + dw - 4, dy + 60, dx + 4, dy + 136, '#71717a', 3);
-    // Chain link glints & heavy central padlock
-    drawBevelPanel(ctx, dx + 34, dy + 86, 20, 22, '#3f3f46', '#09090b', 2);
-    rect(ctx, dx + 42, dy + 94, 4, 8, '#09090b');
-
-    // Bold Crimson Warning Sign: "黑衣员工专用 · 严禁推开"
-    const signBg = trapArmed ? (dHover ? '#991b1b' : '#7f1d1d') : '#1e293b';
-    const signBorder = trapArmed ? '#ef4444' : '#475569';
-    drawBevelPanel(ctx, dx - 6, dy + 18, dw + 12, 32, signBg, signBorder, 2);
-    if (trapArmed) {
-      drawLayeredPixelGlow(
-        ctx,
-        dx + dw / 2,
-        dy + 34,
-        Math.round((dHover ? 64 : 50) * (0.9 + 0.12 * dreadPulse)),
-        26,
-        239,
-        68,
-        68,
-        (dHover ? 0.36 : 0.22) * dreadPulse,
-        3
-      );
-    }
-    ctx.save();
-    ctx.font = 'bold 11px "Microsoft YaHei", "PingFang SC", monospace';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = trapArmed ? '#fef2f2' : '#94a3b8';
-    ctx.fillText('黑衣员工专用', dx + dw / 2, dy + 28);
-    ctx.font = 'bold 10px "Microsoft YaHei", "PingFang SC", monospace';
-    ctx.fillStyle = trapArmed ? '#fca5a5' : '#64748b';
-    ctx.fillText('严禁推开', dx + dw / 2, dy + 42);
-    ctx.restore();
-  }
-
-  // 6. All 4 Sculpted Carved White-Marble Lion Statues! (Statue #2 holds Clue #5 blue ticket + Stone Paw Switch!)
-  const lionSlide = clamp01(state.lionPedestalSlide ?? 0);
-  const gateLift = clamp01(state.archiveGateLift ?? (state.staffRoomUnlocked ? 1 : 0));
-  drawWhiteLionStatueHiRes(ctx, 272, true, false, t);
-  drawWhiteLionStatueHiRes(ctx, 548, true, true, t, lionSlide); // Logical x=274 -> aligns 100% with hs_lion_pedestal_note!
-  drawWhiteLionStatueHiRes(ctx, 768, false, false, t);
-  drawWhiteLionStatueHiRes(ctx, 984, false, false, t);
-
-  // 7. Far-Right 0404 Archive Archway & Heavy Spiked Wrought-Iron Portcullis Gate (grinds UPWARD 0 -> 56 logical px!)
-  drawStoneMasonryHiRes(ctx, 1078, 282, 132, 234, '#3b4a66', 24, 18, 191, false);
-  // Heavy carved stone lintel & keystone cap
-  drawBevelPanel(ctx, 1072, 276, 144, 16, '#64748b', '#0f172a', 2);
-  drawBevelPanel(ctx, 1130, 272, 28, 24, '#94a3b8', '#0f172a', 2);
-
-  // Archway interior recess (clipped to portal x=1096..1192, y=304..512)
-  const archX = 1096;
-  const archY = 304;
-  const archW = 96;
-  const archH = 208;
-  drawBevelPanel(ctx, archX - 4, archY - 4, archW + 8, archH + 4, '#1e293b', '#090d16', 3);
-
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(archX, archY, archW, archH);
-  ctx.clip();
-
-  // Warm illuminated oak archive chamber revealed behind the rising iron portcullis!
-  const warmBg = lerpRgb([14, 22, 38], [98, 56, 24], gateLift);
-  rect(ctx, archX, archY, archW, archH, warmBg);
-  if (gateLift > 0.03) {
-    const pulse = 0.86 + 0.14 * Math.sin(t * 4.2);
-    // Warm timber wainscoting & golden archive bookshelves inside the doorway
-    drawWoodPlanksHiRes(ctx, archX + 6, archY + 12, archW - 12, archH - 12, '#6b3e1f', '#261408', true, 16, 207);
-    // Warm golden hanging archive lantern glowing inside the chamber
-    rect(ctx, 1142, archY + 4, 4, 24, '#29170a');
-    drawBevelPanel(ctx, 1130, archY + 26, 28, 26, '#f59e0b', '#3d2412', 2);
-    rect(ctx, 1135, archY + 31, 18, 16, '#fef08a');
-    rect(ctx, 1139, archY + 34, 10, 10, '#ffffff');
-    // Warm floor light pool inside threshold
-    rect(
-      ctx,
-      archX,
-      archY + archH - 36,
-      archW,
-      36,
-      `rgba(251, 191, 36, ${(0.34 * gateLift * pulse).toFixed(3)})`
-    );
-    drawLayeredPixelGlow(
-      ctx,
-      1144,
-      archY + 112,
-      Math.round(68 * pulse),
-      Math.round(98 * pulse),
-      251,
-      191,
-      36,
-      0.46 * gateLift * pulse,
-      4
-    );
-  }
-
-  // Heavy Spiked Wrought-Iron Portcullis Gate (grinds all the way UP 0 -> 156 HiRes px!)
-  const liftHiRes = Math.round(gateLift * 156);
-  const gateTopY = archY - liftHiRes;
-  const gateBotY = archY + archH - 12 - liftHiRes;
-
-  // Side counterweight hoist chains along left & right stone tracks
-  for (const chainX of [archX + 3, archX + archW - 7]) {
-    for (let cy = archY + (liftHiRes % 12); cy < archY + archH; cy += 12) {
-      rect(ctx, chainX, cy, 4, 8, '#475569');
-      rect(ctx, chainX + 1, cy + 2, 2, 4, '#94a3b8');
-    }
-  }
-
-  // Forged-iron horizontal crossbeams (top, upper-mid, lower-mid, spiked bottom beam)
-  for (const hy of [gateTopY + 8, gateTopY + 62, gateTopY + 118, gateBotY - 8]) {
-    drawBevelPanel(ctx, archX + 2, hy, archW - 4, 10, '#273449', '#070b14', 2);
-    rect(ctx, archX + 4, hy + 2, archW - 8, 2, '#64748b');
-  }
-
-  // 6 Vertical heavy wrought-iron bars with sharp forged downward portcullis spikes!
-  for (let i = 0; i < 6; i++) {
-    const bx = archX + 10 + i * 15;
-    rect(ctx, bx - 1, gateTopY, 8, gateBotY - gateTopY, '#070b14');
-    rect(ctx, bx, gateTopY, 6, gateBotY - gateTopY, '#334155');
-    rect(ctx, bx + 1, gateTopY, 2, gateBotY - gateTopY, '#64748b');
-    // Riveted iron collars at crossbars
-    for (const ry of [gateTopY + 64, gateTopY + 120, gateBotY - 6]) {
-      rect(ctx, bx + 1, ry, 4, 4, '#94a3b8');
-    }
-    // Sharp forged-iron downward spike spearhead at bottom edge of portcullis
-    rect(ctx, bx, gateBotY, 6, 4, '#475569');
-    rect(ctx, bx + 1, gateBotY + 4, 4, 4, '#64748b');
-    rect(ctx, bx + 2, gateBotY + 8, 2, 4, '#cbd5e1');
-  }
-
-  // Central Bronze 0404 Lock Plate mounted on the portcullis (lifts smoothly with the iron gate!)
-  const lockY = gateTopY + 82;
-  const isKeypadUnlocked = state.staffRoomUnlocked || gateLift > 0.15;
-  if (isKeypadUnlocked) {
-    drawBevelPanel(ctx, 1116, lockY, 56, 30, '#065f46', '#10b981', 2);
-    rect(ctx, 1122, lockY + 5, 44, 20, '#064e3b');
-    rect(ctx, 1124, lockY + 7, 5, 5, '#34d399');
-    rect(ctx, 1125, lockY + 8, 3, 3, '#ecfdf5');
-    ctx.save();
-    ctx.fillStyle = '#6ee7b7';
-    ctx.font = 'bold 13px monospace';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('0404', 1147, lockY + 15);
-    ctx.restore();
-    drawLayeredPixelGlow(ctx, 1144, lockY + 15, 42, 26, 16, 185, 129, 0.34, 3);
-  } else {
-    const redPulse = 0.55 + 0.45 * Math.sin(t * 6.4);
-    drawBevelPanel(ctx, 1116, lockY, 56, 30, '#1c0b12', '#ef4444', 2);
-    rect(ctx, 1122, lockY + 6, 6, 6, redPulse > 0.52 ? '#ef4444' : '#7f1d1d');
-    if (redPulse > 0.52) rect(ctx, 1124, lockY + 8, 2, 2, '#fecaca');
-    ctx.save();
-    ctx.fillStyle = '#fca5a5';
-    ctx.font = 'bold 13px monospace';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('----', 1147, lockY + 15);
-    ctx.restore();
-    drawLayeredPixelGlow(ctx, 1144, lockY + 15, 38, 24, 239, 68, 68, 0.32 * redPulse, 3);
-  }
-
-  ctx.restore();
-
-  // Wall-Mounted Archive 0404 Keypad beside the Archway (RED locked LED -> bright EMERALD GREEN LED!)
-  {
-    const kx = 1076;
-    const ky = 384;
-    const unlockedLed = state.staffRoomUnlocked || gateLift > 0.15;
-    const ledPulse = 0.55 + 0.45 * Math.sin(t * 6.8);
-    drawBevelPanel(ctx, kx, ky, 20, 34, '#1e293b', '#070b14', 2);
-    // Keypad LED status dome
-    rect(ctx, kx + 5, ky + 4, 10, 6, unlockedLed ? '#10b981' : ledPulse > 0.5 ? '#ef4444' : '#7f1d1d');
-    rect(ctx, kx + 7, ky + 5, 6, 3, unlockedLed ? '#d1fae5' : ledPulse > 0.5 ? '#fecaca' : '#991b1b');
-    // 3×3 miniature keypad buttons
+    // Diagonal shimmering moonlight rays descending across the plaza
     for (let r = 0; r < 3; r++) {
-      for (let c = 0; c < 3; c++) {
-        rect(ctx, kx + 4 + c * 4, ky + 14 + r * 5, 3, 3, unlockedLed ? '#6ee7b7' : '#94a3b8');
+      const rx = 380 + r * 260 + Math.sin(t * 0.7 + r) * 14;
+      drawLightCone(ctx, rx, 80, 56, 196, 440, 186, 230, 253, 0.08 * (1 - dawn * 0.6), 44);
+    }
+
+    // 2. Manicured Sculpted Cypress Trees rising behind the marble balustrade
+    drawCypressTreeHiRes(ctx, 78, 368, 54, 196, 11);
+    drawCypressTreeHiRes(ctx, 184, 368, 46, 164, 17);
+    drawCypressTreeHiRes(ctx, 464, 368, 50, 176, 23);
+    drawCypressTreeHiRes(ctx, 816, 368, 50, 176, 29);
+    drawCypressTreeHiRes(ctx, 1024, 368, 48, 168, 37);
+
+    // 3. Grand Beveled Marble Balustrade Wall (y = 352..516)
+    drawStoneMasonryHiRes(ctx, 0, 366, HIRES_W, 150, '#2b364d', 44, 22, 173, false);
+    drawBevelPanel(ctx, 0, 350, HIRES_W, 16, '#64748b', '#0f172a', 2);
+    for (let bx = 24; bx < HIRES_W - 140; bx += 32) {
+      drawBevelPanel(ctx, bx, 368, 12, 34, '#475569', '#141c2c', 2);
+    }
+    drawBevelPanel(ctx, 0, 400, HIRES_W, 10, '#475569', '#0f172a', 2);
+
+    // 4. Grand Tiered Carved White-Stone Lion Fountain (center-back, x = 570..710)
+    // Upper stone chalice & lion-head spout pedestal
+    drawBevelPanel(ctx, 622, 348, 36, 74, '#cbd5e1', '#1e293b', 2);
+    fillPixelEllipse(ctx, 640, 352, 38, 10, '#94a3b8');
+    fillPixelEllipse(ctx, 640, 348, 34, 8, '#e2e8f0');
+    fillPixelEllipse(ctx, 640, 347, 26, 5, '#7dd3fc');
+    // Carved finial lion-head spout
+    fillPixelEllipse(ctx, 640, 332, 12, 12, '#e2e8f0');
+    fillPixelEllipse(ctx, 640, 330, 8, 8, '#ffffff');
+    // Wide octagonal white-stone fountain basin
+    drawBevelPanel(ctx, 576, 420, 128, 94, '#94a3b8', '#1e293b', 3);
+    drawBevelPanel(ctx, 568, 412, 144, 14, '#e2e8f0', '#1e293b', 2);
+    // Shimmering moonlit water pool & concentric pixel ripples
+    rect(ctx, 584, 424, 112, 18, '#0284c7');
+    rect(ctx, 588, 426, 104, 12, '#38bdf8');
+    const rip = Math.round((t * 18) % 28);
+    drawPixelArc(ctx, 640, 432, 12 + rip, 4 + Math.round(rip * 0.14), 0, Math.PI * 2, '#e0f2fe', 1, 24);
+    drawLayeredPixelGlow(ctx, 640, 422, 86, 44, 125, 211, 252, 0.2, 4);
+
+    // Shimmering Animated Pixel Water Arcs & Splash Droplets!
+    for (let side of [-1, 1]) {
+      for (let d = 0; d < 9; d++) {
+        const p = (t * 1.9 + d * 0.11) % 1;
+        const wx = Math.round(640 + side * (8 + p * 44));
+        const wy = Math.round(332 - Math.sin(p * Math.PI) * 32 + p * p * 96);
+        rect(ctx, wx, wy, 4, 4, p < 0.5 ? '#ffffff' : '#bae6fd');
       }
     }
-    if (unlockedLed) {
-      drawLayeredPixelGlow(ctx, kx + 10, ky + 7, 26, 20, 16, 185, 129, 0.46, 3);
-    } else {
-      drawLayeredPixelGlow(ctx, kx + 10, ky + 7, 22, 16, 239, 68, 68, 0.38 * ledPulse, 3);
+    for (let s = 0; s < 6; s++) {
+      const p = (t * 2.4 + s * 0.17) % 1;
+      const sx = Math.round(640 + Math.sin(s * 2.1) * p * 22);
+      const sy = Math.round(326 - Math.sin(p * Math.PI) * 34);
+      rect(ctx, sx, sy, 3, 3, '#e0f2fe');
     }
-  }
 
-  // Iron-grinding dust puffs along the portcullis tracks while lifting (0.02..0.98)
-  if (gateLift > 0.02 && gateLift < 0.98) {
-    for (let d = 0; d < 6; d++) {
-      const side = d % 2 === 0 ? archX + 4 : archX + archW - 8;
-      const dx = Math.round(side + Math.sin(t * 26 + d * 1.9) * 8);
-      const dy = Math.round(archY + archH - 16 - ((t * 60 + d * 28) % 64));
-      rect(ctx, dx, dy, 5, 4, d % 2 === 0 ? 'rgba(254, 240, 138, 0.72)' : 'rgba(203, 213, 225, 0.68)');
+    // 5. Iron-and-Oak Park Benches & Wrought-Iron Streetlamps
+    drawParkBenchHiRes(ctx, 344, 474, 96);
+    drawParkBenchHiRes(ctx, 840, 474, 96);
+    drawWroughtIronLampHiRes(ctx, 388, 282, t, 'warm');
+    drawWroughtIronLampHiRes(ctx, 884, 282, t, 'cyan');
+
+    // 5b. TABOO TRAP ②: Chained Dark-Iron Forbidden Employee Door on Left Edge (Logical x≈86, y≈196 -> HiRes 172, 392)
+    {
+      const dx = 128;
+      const dy = 298;
+      const dw = 88;
+      const dh = 194;
+      const trapArmed = !state.staffRoomUnlocked;
+      const dHover = state.hoveredHotspotId === 'taboo_black_cloak_door';
+      const dreadPulse = 0.55 + 0.45 * Math.sin(t * 5.8);
+
+      // Heavy stone-and-iron doorway surround
+      drawBevelPanel(ctx, dx - 6, dy - 6, dw + 12, dh + 6, '#1e2430', '#06080f', 3);
+      drawBevelPanel(ctx, dx, dy, dw, dh, '#161820', '#040509', 3);
+      // Riveted dark-iron slab & slightly ajar pitch-black gap on right edge
+      rect(ctx, dx + 6, dy + 6, dw - 16, dh - 12, '#1f232e');
+      rect(ctx, dx + dw - 10, dy + 6, 6, dh - 12, '#020205');
+      for (let ry = dy + 16; ry < dy + dh - 14; ry += 26) {
+        rect(ctx, dx + 10, ry, 4, 4, '#475569');
+        rect(ctx, dx + dw - 18, ry, 4, 4, '#475569');
+      }
+      // Eerie pale-red eyes occasionally peering out through the narrow door slit when armed!
+      if (trapArmed && (t % 6.5) > 2.2 && (t % 6.5) < 4.6) {
+        rect(ctx, dx + dw - 9, dy + 74, 2, 2, '#f8fafc');
+        rect(ctx, dx + dw - 9, dy + 82, 2, 2, '#ef4444');
+      }
+      // Heavy criss-crossing rusted iron chains & dark padlock
+      drawPixelLine(ctx, dx + 4, dy + 56, dx + dw - 4, dy + 132, '#090d16', 6);
+      drawPixelLine(ctx, dx + 4, dy + 56, dx + dw - 4, dy + 132, '#52525b', 3);
+      drawPixelLine(ctx, dx + dw - 4, dy + 60, dx + 4, dy + 136, '#090d16', 6);
+      drawPixelLine(ctx, dx + dw - 4, dy + 60, dx + 4, dy + 136, '#71717a', 3);
+      // Chain link glints & heavy central padlock
+      drawBevelPanel(ctx, dx + 34, dy + 86, 20, 22, '#3f3f46', '#09090b', 2);
+      rect(ctx, dx + 42, dy + 94, 4, 8, '#09090b');
+
+      // Bold Crimson Warning Sign: "黑衣员工专用 · 严禁推开"
+      const signBg = trapArmed ? (dHover ? '#991b1b' : '#7f1d1d') : '#1e293b';
+      const signBorder = trapArmed ? '#ef4444' : '#475569';
+      drawBevelPanel(ctx, dx - 6, dy + 18, dw + 12, 32, signBg, signBorder, 2);
+      if (trapArmed) {
+        drawLayeredPixelGlow(
+          ctx,
+          dx + dw / 2,
+          dy + 34,
+          Math.round((dHover ? 64 : 50) * (0.9 + 0.12 * dreadPulse)),
+          26,
+          239,
+          68,
+          68,
+          (dHover ? 0.36 : 0.22) * dreadPulse,
+          3
+        );
+      }
+      ctx.save();
+      try {
+        ctx.font = 'bold 11px "Microsoft YaHei", "PingFang SC", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = trapArmed ? '#fef2f2' : '#94a3b8';
+        ctx.fillText('黑衣员工专用', dx + dw / 2, dy + 28);
+        ctx.font = 'bold 10px "Microsoft YaHei", "PingFang SC", monospace';
+        ctx.fillStyle = trapArmed ? '#fca5a5' : '#64748b';
+        ctx.fillText('严禁推开', dx + dw / 2, dy + 42);
+      } finally {
+        ctx.restore();
+      }
     }
-  }
 
-  // 8. Grand Circular Beveled Marble-Brick Plaza Floor (y = 512..636)
-  drawBevelPanel(ctx, 0, 512, HIRES_W, 12, '#64748b', '#0f172a', 2);
-  drawStoneMasonryHiRes(ctx, 0, 524, HIRES_W, 112, '#2d3950', 56, 26, 199, false);
-  // Decorative inlaid circular marble plaza ring centered under the fountain!
-  drawPixelArc(ctx, 640, 582, 360, 44, 0, Math.PI * 2, '#64748b', 6, 72);
-  drawPixelArc(ctx, 640, 582, 354, 41, 0, Math.PI * 2, '#94a3b8', 2, 72);
-  drawPixelArc(ctx, 640, 582, 180, 24, 0, Math.PI * 2, '#475569', 4, 48);
+    // 6. All 4 Sculpted Carved White-Marble Lion Statues! (Statue #2 holds Clue #5 blue ticket + Stone Paw Switch!)
+    const lionSlide = clamp01(state.lionPedestalSlide ?? 0);
+    const gateLift = clamp01(state.archiveGateLift ?? (state.staffRoomUnlocked ? 1 : 0));
+    drawWhiteLionStatueHiRes(ctx, 272, true, false, t);
+    drawWhiteLionStatueHiRes(ctx, 548, true, true, t, lionSlide); // Logical x=274 -> aligns 100% with hs_lion_pedestal_note!
+    drawWhiteLionStatueHiRes(ctx, 768, false, false, t);
+    drawWhiteLionStatueHiRes(ctx, 984, false, false, t);
 
-  // Warm Golden Archive Lamplight & Drifting Dust flooding across the marble plaza as portcullis lifts!
-  if (gateLift > 0.04) {
-    const lampPulse = 0.88 + 0.12 * Math.sin(t * 3.8);
-    // Angled golden light shafts pouring out of the open archive doorway onto the marble tiles
-    drawLightCone(ctx, 1144, 396, 62, 248, 214, 251, 191, 36, 0.24 * gateLift * lampPulse, -108);
-    drawLayeredPixelGlow(
-      ctx,
-      1068,
-      542,
-      Math.round(142 * gateLift * lampPulse),
-      Math.round(36 * gateLift),
-      253,
-      224,
-      71,
-      0.32 * gateLift * lampPulse,
-      4
-    );
-    drawLayeredPixelGlow(
-      ctx,
-      1144,
-      462,
-      Math.round(88 * lampPulse),
-      Math.round(76 * lampPulse),
-      251,
-      191,
-      36,
-      0.28 * gateLift * lampPulse,
-      4
-    );
-    // Drifting warm golden dust motes floating in the spilled archive lamplight!
-    for (let dm = 0; dm < 16; dm++) {
-      const mp = (t * (0.28 + (dm % 4) * 0.07) + dm * 0.13) % 1;
-      const mx = Math.round(1158 - mp * (110 + (dm % 5) * 38) + Math.sin(t * 2.4 + dm) * 10);
-      const my = Math.round(548 - mp * 116 + Math.cos(t * 1.9 + dm * 1.4) * 8);
-      const ma = Math.sin(mp * Math.PI) * 0.85 * gateLift;
-      ctx.fillStyle =
-        dm % 3 === 0
-          ? `rgba(255, 251, 235, ${ma.toFixed(2)})`
-          : `rgba(253, 224, 71, ${ma.toFixed(2)})`;
-      const sz = dm % 4 === 0 ? 4 : 3;
-      ctx.fillRect(mx, my, sz, sz);
+    // 7. Far-Right 0404 Archive Archway & Heavy Spiked Wrought-Iron Portcullis Gate (grinds UPWARD 0 -> 56 logical px!)
+    drawStoneMasonryHiRes(ctx, 1078, 282, 132, 234, '#3b4a66', 24, 18, 191, false);
+    // Heavy carved stone lintel & keystone cap
+    drawBevelPanel(ctx, 1072, 276, 144, 16, '#64748b', '#0f172a', 2);
+    drawBevelPanel(ctx, 1130, 272, 28, 24, '#94a3b8', '#0f172a', 2);
+
+    // Archway interior recess (clipped to portal x=1096..1192, y=304..512)
+    const archX = 1096;
+    const archY = 304;
+    const archW = 96;
+    const archH = 208;
+    drawBevelPanel(ctx, archX - 4, archY - 4, archW + 8, archH + 4, '#1e293b', '#090d16', 3);
+
+    ctx.save();
+    try {
+      ctx.beginPath();
+      ctx.rect(archX, archY, archW, archH);
+      ctx.clip();
+
+      // Warm illuminated oak archive chamber revealed behind the rising iron portcullis!
+      const warmBg = lerpRgb([14, 22, 38], [98, 56, 24], gateLift);
+      rect(ctx, archX, archY, archW, archH, warmBg);
+      if (gateLift > 0.03) {
+        const pulse = 0.86 + 0.14 * Math.sin(t * 4.2);
+        // Warm timber wainscoting & golden archive bookshelves inside the doorway
+        drawWoodPlanksHiRes(ctx, archX + 6, archY + 12, archW - 12, archH - 12, '#6b3e1f', '#261408', true, 16, 207);
+        // Warm golden hanging archive lantern glowing inside the chamber
+        rect(ctx, 1142, archY + 4, 4, 24, '#29170a');
+        drawBevelPanel(ctx, 1130, archY + 26, 28, 26, '#f59e0b', '#3d2412', 2);
+        rect(ctx, 1135, archY + 31, 18, 16, '#fef08a');
+        rect(ctx, 1139, archY + 34, 10, 10, '#ffffff');
+        // Warm floor light pool inside threshold
+        rect(
+          ctx,
+          archX,
+          archY + archH - 36,
+          archW,
+          36,
+          `rgba(251, 191, 36, ${(0.34 * gateLift * pulse).toFixed(3)})`
+        );
+        drawLayeredPixelGlow(
+          ctx,
+          1144,
+          archY + 112,
+          Math.round(68 * pulse),
+          Math.round(98 * pulse),
+          251,
+          191,
+          36,
+          0.46 * gateLift * pulse,
+          4
+        );
+      }
+
+      // Heavy Spiked Wrought-Iron Portcullis Gate (grinds all the way UP 0 -> 156 HiRes px!)
+      const liftHiRes = Math.round(gateLift * 156);
+      const gateTopY = archY - liftHiRes;
+      const gateBotY = archY + archH - 12 - liftHiRes;
+
+      // Side counterweight hoist chains along left & right stone tracks
+      for (const chainX of [archX + 3, archX + archW - 7]) {
+        for (let cy = archY + (liftHiRes % 12); cy < archY + archH; cy += 12) {
+          rect(ctx, chainX, cy, 4, 8, '#475569');
+          rect(ctx, chainX + 1, cy + 2, 2, 4, '#94a3b8');
+        }
+      }
+
+      // Forged-iron horizontal crossbeams (top, upper-mid, lower-mid, spiked bottom beam)
+      for (const hy of [gateTopY + 8, gateTopY + 62, gateTopY + 118, gateBotY - 8]) {
+        drawBevelPanel(ctx, archX + 2, hy, archW - 4, 10, '#273449', '#070b14', 2);
+        rect(ctx, archX + 4, hy + 2, archW - 8, 2, '#64748b');
+      }
+
+      // 6 Vertical heavy wrought-iron bars with sharp forged downward portcullis spikes!
+      for (let i = 0; i < 6; i++) {
+        const bx = archX + 10 + i * 15;
+        rect(ctx, bx - 1, gateTopY, 8, gateBotY - gateTopY, '#070b14');
+        rect(ctx, bx, gateTopY, 6, gateBotY - gateTopY, '#334155');
+        rect(ctx, bx + 1, gateTopY, 2, gateBotY - gateTopY, '#64748b');
+        // Riveted iron collars at crossbars
+        for (const ry of [gateTopY + 64, gateTopY + 120, gateBotY - 6]) {
+          rect(ctx, bx + 1, ry, 4, 4, '#94a3b8');
+        }
+        // Sharp forged-iron downward spike spearhead at bottom edge of portcullis
+        rect(ctx, bx, gateBotY, 6, 4, '#475569');
+        rect(ctx, bx + 1, gateBotY + 4, 4, 4, '#64748b');
+        rect(ctx, bx + 2, gateBotY + 8, 2, 4, '#cbd5e1');
+      }
+
+      // Central Bronze 0404 Lock Plate mounted on the portcullis (lifts smoothly with the iron gate!)
+      const lockY = gateTopY + 82;
+      const isKeypadUnlocked = state.staffRoomUnlocked || gateLift > 0.15;
+      if (isKeypadUnlocked) {
+        drawBevelPanel(ctx, 1116, lockY, 56, 30, '#065f46', '#10b981', 2);
+        rect(ctx, 1122, lockY + 5, 44, 20, '#064e3b');
+        rect(ctx, 1124, lockY + 7, 5, 5, '#34d399');
+        rect(ctx, 1125, lockY + 8, 3, 3, '#ecfdf5');
+        ctx.save();
+        try {
+          ctx.fillStyle = '#6ee7b7';
+          ctx.font = 'bold 13px monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('0404', 1147, lockY + 15);
+        } finally {
+          ctx.restore();
+        }
+        drawLayeredPixelGlow(ctx, 1144, lockY + 15, 42, 26, 16, 185, 129, 0.34, 3);
+      } else {
+        const redPulse = 0.55 + 0.45 * Math.sin(t * 6.4);
+        drawBevelPanel(ctx, 1116, lockY, 56, 30, '#1c0b12', '#ef4444', 2);
+        rect(ctx, 1122, lockY + 6, 6, 6, redPulse > 0.52 ? '#ef4444' : '#7f1d1d');
+        if (redPulse > 0.52) rect(ctx, 1124, lockY + 8, 2, 2, '#fecaca');
+        ctx.save();
+        try {
+          ctx.fillStyle = '#fca5a5';
+          ctx.font = 'bold 13px monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('----', 1147, lockY + 15);
+        } finally {
+          ctx.restore();
+        }
+        drawLayeredPixelGlow(ctx, 1144, lockY + 15, 38, 24, 239, 68, 68, 0.32 * redPulse, 3);
+      }
+
+    } finally {
+      ctx.restore();
     }
+
+    // Wall-Mounted Archive 0404 Keypad beside the Archway (RED locked LED -> bright EMERALD GREEN LED!)
+    {
+      const kx = 1076;
+      const ky = 384;
+      const unlockedLed = state.staffRoomUnlocked || gateLift > 0.15;
+      const ledPulse = 0.55 + 0.45 * Math.sin(t * 6.8);
+      drawBevelPanel(ctx, kx, ky, 20, 34, '#1e293b', '#070b14', 2);
+      // Keypad LED status dome
+      rect(ctx, kx + 5, ky + 4, 10, 6, unlockedLed ? '#10b981' : ledPulse > 0.5 ? '#ef4444' : '#7f1d1d');
+      rect(ctx, kx + 7, ky + 5, 6, 3, unlockedLed ? '#d1fae5' : ledPulse > 0.5 ? '#fecaca' : '#991b1b');
+      // 3×3 miniature keypad buttons
+      for (let r = 0; r < 3; r++) {
+        for (let c = 0; c < 3; c++) {
+          rect(ctx, kx + 4 + c * 4, ky + 14 + r * 5, 3, 3, unlockedLed ? '#6ee7b7' : '#94a3b8');
+        }
+      }
+      if (unlockedLed) {
+        drawLayeredPixelGlow(ctx, kx + 10, ky + 7, 26, 20, 16, 185, 129, 0.46, 3);
+      } else {
+        drawLayeredPixelGlow(ctx, kx + 10, ky + 7, 22, 16, 239, 68, 68, 0.38 * ledPulse, 3);
+      }
+    }
+
+    // Iron-grinding dust puffs along the portcullis tracks while lifting (0.02..0.98)
+    if (gateLift > 0.02 && gateLift < 0.98) {
+      for (let d = 0; d < 6; d++) {
+        const side = d % 2 === 0 ? archX + 4 : archX + archW - 8;
+        const dx = Math.round(side + Math.sin(t * 26 + d * 1.9) * 8);
+        const dy = Math.round(archY + archH - 16 - ((t * 60 + d * 28) % 64));
+        rect(ctx, dx, dy, 5, 4, d % 2 === 0 ? 'rgba(254, 240, 138, 0.72)' : 'rgba(203, 213, 225, 0.68)');
+      }
+    }
+
+    // 8. Grand Circular Beveled Marble-Brick Plaza Floor (y = 512..636)
+    drawBevelPanel(ctx, 0, 512, HIRES_W, 12, '#64748b', '#0f172a', 2);
+    drawStoneMasonryHiRes(ctx, 0, 524, HIRES_W, 112, '#2d3950', 56, 26, 199, false);
+    // Decorative inlaid circular marble plaza ring centered under the fountain!
+    drawPixelArc(ctx, 640, 582, 360, 44, 0, Math.PI * 2, '#64748b', 6, 72);
+    drawPixelArc(ctx, 640, 582, 354, 41, 0, Math.PI * 2, '#94a3b8', 2, 72);
+    drawPixelArc(ctx, 640, 582, 180, 24, 0, Math.PI * 2, '#475569', 4, 48);
+
+    // Warm Golden Archive Lamplight & Drifting Dust flooding across the marble plaza as portcullis lifts!
+    if (gateLift > 0.04) {
+      const lampPulse = 0.88 + 0.12 * Math.sin(t * 3.8);
+      // Angled golden light shafts pouring out of the open archive doorway onto the marble tiles
+      drawLightCone(ctx, 1144, 396, 62, 248, 214, 251, 191, 36, 0.24 * gateLift * lampPulse, -108);
+      drawLayeredPixelGlow(
+        ctx,
+        1068,
+        542,
+        Math.round(142 * gateLift * lampPulse),
+        Math.round(36 * gateLift),
+        253,
+        224,
+        71,
+        0.32 * gateLift * lampPulse,
+        4
+      );
+      drawLayeredPixelGlow(
+        ctx,
+        1144,
+        462,
+        Math.round(88 * lampPulse),
+        Math.round(76 * lampPulse),
+        251,
+        191,
+        36,
+        0.28 * gateLift * lampPulse,
+        4
+      );
+      // Drifting warm golden dust motes floating in the spilled archive lamplight!
+      for (let dm = 0; dm < 16; dm++) {
+        const mp = (t * (0.28 + (dm % 4) * 0.07) + dm * 0.13) % 1;
+        const mx = Math.round(1158 - mp * (110 + (dm % 5) * 38) + Math.sin(t * 2.4 + dm) * 10);
+        const my = Math.round(548 - mp * 116 + Math.cos(t * 1.9 + dm * 1.4) * 8);
+        const ma = Math.sin(mp * Math.PI) * 0.85 * gateLift;
+        ctx.fillStyle =
+          dm % 3 === 0
+            ? `rgba(255, 251, 235, ${ma.toFixed(2)})`
+            : `rgba(253, 224, 71, ${ma.toFixed(2)})`;
+        const sz = dm % 4 === 0 ? 4 : 3;
+        ctx.fillRect(mx, my, sz, sz);
+      }
+    }
+
+    // Floating golden stardust motes
+    drawFirefliesHiRes(ctx, t, 18, 53, 180, 480, ['#fde047', '#fef9c3', '#bae6fd']);
+
+  } finally {
+    endHiRes(ctx);
   }
-
-  // Floating golden stardust motes
-  drawFirefliesHiRes(ctx, t, 18, 53, 180, 480, ['#fde047', '#fef9c3', '#bae6fd']);
-
-  endHiRes(ctx);
 }
 
 // ============================================================================
@@ -2873,270 +2916,276 @@ function drawStaffArchiveZone(ctx: CanvasRenderingContext2D, state: ZooRenderSta
   const dawn = clamp01(state.dawnProgress);
 
   beginHiRes(ctx);
+  try {
 
-  // 1. Warm Dark-Oak Wood-Paneled Archive Room & Coffered Timber Ceiling
-  rect(ctx, 0, 0, HIRES_W, 84, '#1b110d');
-  for (let bx = 0; bx < HIRES_W; bx += 128) {
-    drawBevelPanel(ctx, bx, 0, 24, 84, '#2d1c14', '#0e0805', 2);
-  }
-  drawBevelPanel(ctx, 0, 76, HIRES_W, 14, '#543322', '#120a06', 2);
-
-  // Dark-oak vertical wainscoted paneling across back wall
-  drawWoodPlanksHiRes(ctx, 0, 90, HIRES_W, 426, '#3d251a', '#160c07', true, 36, 211);
-  // Carved chair rail & brass trim molding
-  drawBevelPanel(ctx, 0, 352, HIRES_W, 10, '#6e4328', '#160c07', 2);
-  rect(ctx, 0, 356, HIRES_W, 3, '#c89b4b');
-  // Recessed wainscoting rectangles below chair rail
-  for (let wx = 20; wx < HIRES_W - 20; wx += 96) {
-    drawBevelPanel(ctx, wx, 374, 76, 126, '#311d14', '#1d100a', 2);
-  }
-
-  // 2. Wide Mullioned Arched Observatory Window overlooking the moonlit zoo! (x = 344..936, y = 92..282)
-  drawBevelPanel(ctx, 338, 86, 604, 200, '#5a3824', '#140b06', 4);
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(350, 98, 580, 176);
-  ctx.clip();
-
-  // Bayer-dithered sky transitioning smoothly from midnight stars to golden-rose sunrise!
-  const winNight: [number, number, number][] = [
-    [8, 16, 40],
-    [16, 28, 62],
-    [28, 46, 88],
-  ];
-  const winDawn: [number, number, number][] = [
-    [92, 82, 154],
-    [206, 134, 152],
-    [255, 206, 140],
-  ];
-  drawBayerGradient(
-    ctx,
-    350,
-    98,
-    580,
-    176,
-    winNight.map((c, i) => lerpRgbTuple(c, winDawn[i], dawn)),
-    4
-  );
-
-  // Rising golden sunrise sun during finale OR twinkling stars + moon at midnight
-  if (dawn > 0.14) {
-    const sunY = Math.round(284 - dawn * 86);
-    drawLayeredPixelGlow(ctx, 640, sunY, Math.round(164 * dawn), Math.round(108 * dawn), 253, 224, 71, 0.38 * dawn, 5);
-    fillPixelEllipse(ctx, 640, sunY, 38, 38, '#fef08a');
-    fillPixelEllipse(ctx, 640, sunY - 4, 28, 28, '#ffffff');
-  } else {
-    for (let s = 0; s < 28; s++) {
-      const sx = 364 + ((s * 67) % 552);
-      const sy = 108 + ((s * 31) % 108);
-      const tw = 0.4 + 0.6 * Math.sin(t * 3.2 + s);
-      ctx.fillStyle = `rgba(224,242,254,${tw.toFixed(2)})`;
-      ctx.fillRect(sx, sy, s % 4 === 0 ? 3 : 2, s % 4 === 0 ? 3 : 2);
+    // 1. Warm Dark-Oak Wood-Paneled Archive Room & Coffered Timber Ceiling
+    rect(ctx, 0, 0, HIRES_W, 84, '#1b110d');
+    for (let bx = 0; bx < HIRES_W; bx += 128) {
+      drawBevelPanel(ctx, bx, 0, 24, 84, '#2d1c14', '#0e0805', 2);
     }
-    fillPixelEllipse(ctx, 846, 144, 18, 18, '#e0f2fe');
-  }
+    drawBevelPanel(ctx, 0, 76, HIRES_W, 14, '#543322', '#120a06', 2);
 
-  // Distant moonlit zoo silhouette visible through the archive window!
-  const silCol = lerpRgb([11, 20, 42], [72, 56, 78], dawn);
-  for (let tx = 350; tx < 940; tx += 52) {
-    fillPixelEllipse(ctx, tx + 24, 268, 38, 28 + (tx % 14), silCol);
-  }
-  // Tiny distant 404 zoo arch glow outside
-  rect(ctx, 594, 232, 92, 42, silCol);
-  rect(ctx, 608, 238, 64, 10, dawn > 0.5 ? '#fde047' : '#38bdf8');
+    // Dark-oak vertical wainscoted paneling across back wall
+    drawWoodPlanksHiRes(ctx, 0, 90, HIRES_W, 426, '#3d251a', '#160c07', true, 36, 211);
+    // Carved chair rail & brass trim molding
+    drawBevelPanel(ctx, 0, 352, HIRES_W, 10, '#6e4328', '#160c07', 2);
+    rect(ctx, 0, 356, HIRES_W, 3, '#c89b4b');
+    // Recessed wainscoting rectangles below chair rail
+    for (let wx = 20; wx < HIRES_W - 20; wx += 96) {
+      drawBevelPanel(ctx, wx, 374, 76, 126, '#311d14', '#1d100a', 2);
+    }
 
-  // Heavy arched mahogany window mullions
-  rect(ctx, 540, 98, 8, 176, '#2d1b12');
-  rect(ctx, 732, 98, 8, 176, '#2d1b12');
-  rect(ctx, 350, 178, 580, 6, '#2d1b12');
-  drawPixelArc(ctx, 445, 178, 95, 76, Math.PI, Math.PI * 2, '#3d251a', 6, 36);
-  drawPixelArc(ctx, 640, 178, 96, 76, Math.PI, Math.PI * 2, '#3d251a', 6, 36);
-  drawPixelArc(ctx, 835, 178, 95, 76, Math.PI, Math.PI * 2, '#3d251a', 6, 36);
-  ctx.restore();
+    // 2. Wide Mullioned Arched Observatory Window overlooking the moonlit zoo! (x = 344..936, y = 92..282)
+    drawBevelPanel(ctx, 338, 86, 604, 200, '#5a3824', '#140b06', 4);
+    ctx.save();
+    try {
+      ctx.beginPath();
+      ctx.rect(350, 98, 580, 176);
+      ctx.clip();
 
-  // 3. Antique Brass-Trimmed Wall Clock with Swinging Pendulum (far left, x = 44..116, y = 128..288)
-  drawBevelPanel(ctx, 48, 130, 66, 154, '#54311e', '#140a05', 3);
-  drawBevelPanel(ctx, 42, 122, 78, 12, '#6e4126', '#140a05', 2);
-  // Clock face
-  fillPixelEllipse(ctx, 81, 168, 23, 23, '#b88d42');
-  fillPixelEllipse(ctx, 81, 168, 19, 19, '#fef9c3');
-  // Clock hour ticks & hands (00:04 -> dawn!)
-  for (let h = 0; h < 12; h++) {
-    const a = (h / 12) * Math.PI * 2;
-    rect(ctx, Math.round(81 + Math.cos(a) * 15), Math.round(168 + Math.sin(a) * 15), 2, 2, '#29170a');
-  }
-  const hourAng = -Math.PI / 2 + dawn * (Math.PI * 0.85);
-  const minAng = -Math.PI / 2 + 0.42 + dawn * Math.PI * 1.2;
-  drawPixelLine(ctx, 81, 168, 81 + Math.cos(hourAng) * 10, 168 + Math.sin(hourAng) * 10, '#1e120a', 2);
-  drawPixelLine(ctx, 81, 168, 81 + Math.cos(minAng) * 14, 168 + Math.sin(minAng) * 14, '#7c2d12', 2);
-  // Pendulum glass window + animated swinging brass pendulum!
-  drawBevelPanel(ctx, 60, 200, 42, 74, '#1b110c', '#8c6223', 2);
-  const pendAng = Math.sin(t * 3.1) * 0.34;
-  const pxEnd = Math.round(81 + Math.sin(pendAng) * 44);
-  const pyEnd = Math.round(206 + Math.cos(pendAng) * 44);
-  drawPixelLine(ctx, 81, 206, pxEnd, pyEnd, '#d4a654', 2);
-  fillPixelEllipse(ctx, pxEnd, pyEnd, 7, 7, '#fbbf24');
-  rect(ctx, pxEnd - 2, pyEnd - 2, 3, 3, '#fef9c3');
+      // Bayer-dithered sky transitioning smoothly from midnight stars to golden-rose sunrise!
+      const winNight: [number, number, number][] = [
+        [8, 16, 40],
+        [16, 28, 62],
+        [28, 46, 88],
+      ];
+      const winDawn: [number, number, number][] = [
+        [92, 82, 154],
+        [206, 134, 152],
+        [255, 206, 140],
+      ];
+      drawBayerGradient(
+        ctx,
+        350,
+        98,
+        580,
+        176,
+        winNight.map((c, i) => lerpRgbTuple(c, winDawn[i], dawn)),
+        4
+      );
 
-  // 4. Framed Antique Zoo Map & Rehearsal Corkboard (x = 132..318, y = 130..274)
-  drawBevelPanel(ctx, 132, 130, 186, 142, '#6b4024', '#180c06', 4);
-  rect(ctx, 142, 140, 166, 122, '#9a5e32');
-  // Framed antique zoo map parchment on left half
-  drawBevelPanel(ctx, 150, 148, 82, 66, '#fef3c7', '#78350f', 2);
-  rect(ctx, 158, 164, 66, 3, '#92400e');
-  rect(ctx, 186, 154, 3, 52, '#92400e');
-  fillPixelEllipse(ctx, 208, 186, 11, 6, '#38bdf8'); // blue whale zone on master map!
-  // Pinned cyan & gold rehearsal schedule cards
-  drawBevelPanel(ctx, 240, 150, 60, 52, '#e0f2fe', '#0284c7', 2);
-  rect(ctx, 248, 160, 44, 4, '#0369a1');
-  rect(ctx, 248, 170, 36, 3, '#0284c7');
-  rect(ctx, 248, 178, 40, 3, '#0284c7');
-  drawBevelPanel(ctx, 168, 222, 118, 32, '#fde68a', '#92400e', 2);
-  rect(ctx, 178, 234, 96, 4, '#92400e');
-  // Brass pushpins
-  for (const [tx, ty] of [
-    [190, 150],
-    [270, 152],
-    [226, 224],
-  ]) {
-    rect(ctx, tx, ty, 5, 5, '#fbbf24');
-  }
-
-  // Brass Coat Rack with 3 Neat Matte-Black Stagehand Cloaks (key visual punchline!)
-  drawBevelPanel(ctx, 148, 322, 156, 10, '#c89b4b', '#2b1b06', 2);
-  for (const cx of [166, 214, 262]) {
-    rect(ctx, cx + 14, 330, 4, 8, '#fbbf24');
-    // Sculpted hanging matte-black cloak
-    fillRoundedPixelRect(ctx, cx, 336, 34, 96, 6, '#05070c');
-    fillRoundedPixelRect(ctx, cx + 2, 338, 30, 92, 5, '#111827');
-    rect(ctx, cx + 10, 344, 3, 82, '#1f2937'); // cloth fold highlight
-    rect(ctx, cx + 22, 344, 2, 82, '#090d16'); // cloth fold crease
-    // Tiny ice-blue backstage crew badge pinned on lapel
-    drawBevelPanel(ctx, cx + 11, 346, 12, 10, '#38bdf8', '#082f49', 2);
-  }
-
-  // 5. Towering Mahogany Bookshelves packed with Leather Spines & Archive Boxes (x = 964..1176)
-  drawBevelPanel(ctx, 964, 120, 212, 394, '#4c2c1b', '#140a05', 4);
-  drawBevelPanel(ctx, 956, 112, 228, 14, '#663b23', '#140a05', 2);
-  const spineCols = ['#991b1b', '#1e3a8a', '#14532d', '#854d0e', '#581c87', '#0f766e', '#9a3412'];
-  for (let row = 0; row < 5; row++) {
-    const sy = 136 + row * 72;
-    rect(ctx, 974, sy, 192, 60, '#24130b'); // dark shelf interior
-    drawBevelPanel(ctx, 972, sy + 58, 196, 10, '#633922', '#140a05', 2);
-    if (row === 1 || row === 3) {
-      // Labeled Archive Boxes + Books
-      for (let b = 0; b < 3; b++) {
-        const bx = 980 + b * 60;
-        drawBevelPanel(ctx, bx, sy + 14, 52, 44, '#d6c3a5', '#3d2817', 2);
-        rect(ctx, bx + 10, sy + 24, 32, 12, '#fef9c3');
-        rect(ctx, bx + 14, sy + 29, 24, 2, '#78350f');
-        rect(ctx, bx + 18, sy + 44, 16, 4, '#54311e'); // finger pull slot
+      // Rising golden sunrise sun during finale OR twinkling stars + moon at midnight
+      if (dawn > 0.14) {
+        const sunY = Math.round(284 - dawn * 86);
+        drawLayeredPixelGlow(ctx, 640, sunY, Math.round(164 * dawn), Math.round(108 * dawn), 253, 224, 71, 0.38 * dawn, 5);
+        fillPixelEllipse(ctx, 640, sunY, 38, 38, '#fef08a');
+        fillPixelEllipse(ctx, 640, sunY - 4, 28, 28, '#ffffff');
+      } else {
+        for (let s = 0; s < 28; s++) {
+          const sx = 364 + ((s * 67) % 552);
+          const sy = 108 + ((s * 31) % 108);
+          const tw = 0.4 + 0.6 * Math.sin(t * 3.2 + s);
+          ctx.fillStyle = `rgba(224,242,254,${tw.toFixed(2)})`;
+          ctx.fillRect(sx, sy, s % 4 === 0 ? 3 : 2, s % 4 === 0 ? 3 : 2);
+        }
+        fillPixelEllipse(ctx, 846, 144, 18, 18, '#e0f2fe');
       }
-    } else {
-      // Packed multi-colored beveled leather book spines with gold bands
-      let bx = 978;
-      let idx = row * 11;
-      while (bx < 1152) {
-        const bw = 12 + (idx % 3) * 4;
-        const bh = 42 + ((idx * 7) % 14);
-        const col = spineCols[idx % spineCols.length];
-        drawBevelPanel(ctx, bx, sy + 58 - bh, bw, bh, col, '#120805', 1);
-        rect(ctx, bx + 2, sy + 58 - bh + 8, bw - 4, 2, '#fbbf24');
-        rect(ctx, bx + 2, sy + 58 - 10, bw - 4, 2, '#fbbf24');
-        bx += bw + 1;
-        idx += 1;
+
+      // Distant moonlit zoo silhouette visible through the archive window!
+      const silCol = lerpRgb([11, 20, 42], [72, 56, 78], dawn);
+      for (let tx = 350; tx < 940; tx += 52) {
+        fillPixelEllipse(ctx, tx + 24, 268, 38, 28 + (tx % 14), silCol);
+      }
+      // Tiny distant 404 zoo arch glow outside
+      rect(ctx, 594, 232, 92, 42, silCol);
+      rect(ctx, 608, 238, 64, 10, dawn > 0.5 ? '#fde047' : '#38bdf8');
+
+      // Heavy arched mahogany window mullions
+      rect(ctx, 540, 98, 8, 176, '#2d1b12');
+      rect(ctx, 732, 98, 8, 176, '#2d1b12');
+      rect(ctx, 350, 178, 580, 6, '#2d1b12');
+      drawPixelArc(ctx, 445, 178, 95, 76, Math.PI, Math.PI * 2, '#3d251a', 6, 36);
+      drawPixelArc(ctx, 640, 178, 96, 76, Math.PI, Math.PI * 2, '#3d251a', 6, 36);
+      drawPixelArc(ctx, 835, 178, 95, 76, Math.PI, Math.PI * 2, '#3d251a', 6, 36);
+    } finally {
+      ctx.restore();
+    }
+
+    // 3. Antique Brass-Trimmed Wall Clock with Swinging Pendulum (far left, x = 44..116, y = 128..288)
+    drawBevelPanel(ctx, 48, 130, 66, 154, '#54311e', '#140a05', 3);
+    drawBevelPanel(ctx, 42, 122, 78, 12, '#6e4126', '#140a05', 2);
+    // Clock face
+    fillPixelEllipse(ctx, 81, 168, 23, 23, '#b88d42');
+    fillPixelEllipse(ctx, 81, 168, 19, 19, '#fef9c3');
+    // Clock hour ticks & hands (00:04 -> dawn!)
+    for (let h = 0; h < 12; h++) {
+      const a = (h / 12) * Math.PI * 2;
+      rect(ctx, Math.round(81 + Math.cos(a) * 15), Math.round(168 + Math.sin(a) * 15), 2, 2, '#29170a');
+    }
+    const hourAng = -Math.PI / 2 + dawn * (Math.PI * 0.85);
+    const minAng = -Math.PI / 2 + 0.42 + dawn * Math.PI * 1.2;
+    drawPixelLine(ctx, 81, 168, 81 + Math.cos(hourAng) * 10, 168 + Math.sin(hourAng) * 10, '#1e120a', 2);
+    drawPixelLine(ctx, 81, 168, 81 + Math.cos(minAng) * 14, 168 + Math.sin(minAng) * 14, '#7c2d12', 2);
+    // Pendulum glass window + animated swinging brass pendulum!
+    drawBevelPanel(ctx, 60, 200, 42, 74, '#1b110c', '#8c6223', 2);
+    const pendAng = Math.sin(t * 3.1) * 0.34;
+    const pxEnd = Math.round(81 + Math.sin(pendAng) * 44);
+    const pyEnd = Math.round(206 + Math.cos(pendAng) * 44);
+    drawPixelLine(ctx, 81, 206, pxEnd, pyEnd, '#d4a654', 2);
+    fillPixelEllipse(ctx, pxEnd, pyEnd, 7, 7, '#fbbf24');
+    rect(ctx, pxEnd - 2, pyEnd - 2, 3, 3, '#fef9c3');
+
+    // 4. Framed Antique Zoo Map & Rehearsal Corkboard (x = 132..318, y = 130..274)
+    drawBevelPanel(ctx, 132, 130, 186, 142, '#6b4024', '#180c06', 4);
+    rect(ctx, 142, 140, 166, 122, '#9a5e32');
+    // Framed antique zoo map parchment on left half
+    drawBevelPanel(ctx, 150, 148, 82, 66, '#fef3c7', '#78350f', 2);
+    rect(ctx, 158, 164, 66, 3, '#92400e');
+    rect(ctx, 186, 154, 3, 52, '#92400e');
+    fillPixelEllipse(ctx, 208, 186, 11, 6, '#38bdf8'); // blue whale zone on master map!
+    // Pinned cyan & gold rehearsal schedule cards
+    drawBevelPanel(ctx, 240, 150, 60, 52, '#e0f2fe', '#0284c7', 2);
+    rect(ctx, 248, 160, 44, 4, '#0369a1');
+    rect(ctx, 248, 170, 36, 3, '#0284c7');
+    rect(ctx, 248, 178, 40, 3, '#0284c7');
+    drawBevelPanel(ctx, 168, 222, 118, 32, '#fde68a', '#92400e', 2);
+    rect(ctx, 178, 234, 96, 4, '#92400e');
+    // Brass pushpins
+    for (const [tx, ty] of [
+      [190, 150],
+      [270, 152],
+      [226, 224],
+    ]) {
+      rect(ctx, tx, ty, 5, 5, '#fbbf24');
+    }
+
+    // Brass Coat Rack with 3 Neat Matte-Black Stagehand Cloaks (key visual punchline!)
+    drawBevelPanel(ctx, 148, 322, 156, 10, '#c89b4b', '#2b1b06', 2);
+    for (const cx of [166, 214, 262]) {
+      rect(ctx, cx + 14, 330, 4, 8, '#fbbf24');
+      // Sculpted hanging matte-black cloak
+      fillRoundedPixelRect(ctx, cx, 336, 34, 96, 6, '#05070c');
+      fillRoundedPixelRect(ctx, cx + 2, 338, 30, 92, 5, '#111827');
+      rect(ctx, cx + 10, 344, 3, 82, '#1f2937'); // cloth fold highlight
+      rect(ctx, cx + 22, 344, 2, 82, '#090d16'); // cloth fold crease
+      // Tiny ice-blue backstage crew badge pinned on lapel
+      drawBevelPanel(ctx, cx + 11, 346, 12, 10, '#38bdf8', '#082f49', 2);
+    }
+
+    // 5. Towering Mahogany Bookshelves packed with Leather Spines & Archive Boxes (x = 964..1176)
+    drawBevelPanel(ctx, 964, 120, 212, 394, '#4c2c1b', '#140a05', 4);
+    drawBevelPanel(ctx, 956, 112, 228, 14, '#663b23', '#140a05', 2);
+    const spineCols = ['#991b1b', '#1e3a8a', '#14532d', '#854d0e', '#581c87', '#0f766e', '#9a3412'];
+    for (let row = 0; row < 5; row++) {
+      const sy = 136 + row * 72;
+      rect(ctx, 974, sy, 192, 60, '#24130b'); // dark shelf interior
+      drawBevelPanel(ctx, 972, sy + 58, 196, 10, '#633922', '#140a05', 2);
+      if (row === 1 || row === 3) {
+        // Labeled Archive Boxes + Books
+        for (let b = 0; b < 3; b++) {
+          const bx = 980 + b * 60;
+          drawBevelPanel(ctx, bx, sy + 14, 52, 44, '#d6c3a5', '#3d2817', 2);
+          rect(ctx, bx + 10, sy + 24, 32, 12, '#fef9c3');
+          rect(ctx, bx + 14, sy + 29, 24, 2, '#78350f');
+          rect(ctx, bx + 18, sy + 44, 16, 4, '#54311e'); // finger pull slot
+        }
+      } else {
+        // Packed multi-colored beveled leather book spines with gold bands
+        let bx = 978;
+        let idx = row * 11;
+        while (bx < 1152) {
+          const bw = 12 + (idx % 3) * 4;
+          const bh = 42 + ((idx * 7) % 14);
+          const col = spineCols[idx % spineCols.length];
+          drawBevelPanel(ctx, bx, sy + 58 - bh, bw, bh, col, '#120805', 1);
+          rect(ctx, bx + 2, sy + 58 - bh + 8, bw - 4, 2, '#fbbf24');
+          rect(ctx, bx + 2, sy + 58 - 10, bw - 4, 2, '#fbbf24');
+          bx += bw + 1;
+          idx += 1;
+        }
       }
     }
-  }
 
-  // 6. Cluttered Oak Archive Desk + Brass Banker's Lamp + Hologram Film Projector
-  // Aligned with Hotspot hs_midnight_projector_reel (logical 316,204 -> HiRes 632,408)
-  drawWoodPlanksHiRes(ctx, 524, 420, 232, 94, '#593420', '#160b05', true, 18, 223);
-  drawBevelPanel(ctx, 514, 406, 252, 16, '#754429', '#160b05', 3);
-  // Desk front drawer panels & gleaming brass handles
-  drawBevelPanel(ctx, 536, 434, 66, 30, '#4a2a19', '#1f1008', 2);
-  rect(ctx, 560, 446, 18, 5, '#fbbf24');
-  drawBevelPanel(ctx, 678, 434, 66, 30, '#4a2a19', '#1f1008', 2);
-  rect(ctx, 702, 446, 18, 5, '#fbbf24');
+    // 6. Cluttered Oak Archive Desk + Brass Banker's Lamp + Hologram Film Projector
+    // Aligned with Hotspot hs_midnight_projector_reel (logical 316,204 -> HiRes 632,408)
+    drawWoodPlanksHiRes(ctx, 524, 420, 232, 94, '#593420', '#160b05', true, 18, 223);
+    drawBevelPanel(ctx, 514, 406, 252, 16, '#754429', '#160b05', 3);
+    // Desk front drawer panels & gleaming brass handles
+    drawBevelPanel(ctx, 536, 434, 66, 30, '#4a2a19', '#1f1008', 2);
+    rect(ctx, 560, 446, 18, 5, '#fbbf24');
+    drawBevelPanel(ctx, 678, 434, 66, 30, '#4a2a19', '#1f1008', 2);
+    rect(ctx, 702, 446, 18, 5, '#fbbf24');
 
-  // Classic Emerald-Glass Brass Banker's Lamp on left of desk
-  drawBevelPanel(ctx, 536, 396, 26, 10, '#b88d42', '#261705', 2);
-  rect(ctx, 547, 362, 5, 36, '#d4a654');
-  drawBevelPanel(ctx, 528, 348, 44, 18, '#059669', '#064e3b', 2);
-  rect(ctx, 534, 352, 32, 5, '#34d399');
-  rect(ctx, 534, 364, 32, 5, '#fef08a');
-  drawLayeredPixelGlow(ctx, 550, 384, 98, 76, 251, 191, 36, 0.3, 4);
+    // Classic Emerald-Glass Brass Banker's Lamp on left of desk
+    drawBevelPanel(ctx, 536, 396, 26, 10, '#b88d42', '#261705', 2);
+    rect(ctx, 547, 362, 5, 36, '#d4a654');
+    drawBevelPanel(ctx, 528, 348, 44, 18, '#059669', '#064e3b', 2);
+    rect(ctx, 534, 352, 32, 5, '#34d399');
+    rect(ctx, 534, 364, 32, 5, '#fef08a');
+    drawLayeredPixelGlow(ctx, 550, 384, 98, 76, 251, 191, 36, 0.3, 4);
 
-  // Open Archive Logbook, Brass Keys & Magnifying Glass on desk top
-  drawBevelPanel(ctx, 578, 394, 40, 12, '#fef3c7', '#78350f', 2);
-  rect(ctx, 597, 396, 2, 8, '#92400e');
-  // Magnifying glass glinting
-  fillPixelEllipse(ctx, 728, 398, 7, 6, '#38bdf8');
-  fillPixelEllipse(ctx, 728, 398, 4, 3, '#e0f2fe');
-  drawPixelLine(ctx, 734, 402, 744, 406, '#b88d42', 3);
-  // Brass key ring
-  drawPixelArc(ctx, 712, 400, 4, 4, 0, Math.PI * 2, '#fbbf24', 2, 12);
+    // Open Archive Logbook, Brass Keys & Magnifying Glass on desk top
+    drawBevelPanel(ctx, 578, 394, 40, 12, '#fef3c7', '#78350f', 2);
+    rect(ctx, 597, 396, 2, 8, '#92400e');
+    // Magnifying glass glinting
+    fillPixelEllipse(ctx, 728, 398, 7, 6, '#38bdf8');
+    fillPixelEllipse(ctx, 728, 398, 4, 3, '#e0f2fe');
+    drawPixelLine(ctx, 734, 402, 744, 406, '#b88d42', 3);
+    // Brass key ring
+    drawPixelArc(ctx, 712, 400, 4, 4, 0, Math.PI * 2, '#fbbf24', 2, 12);
 
-  // Antique Brass Hologram Film Projector + Animated Spinning Spoked Reels!
-  drawBevelPanel(ctx, 628, 374, 56, 34, '#b88d42', '#241605', 3);
-  rect(ctx, 636, 382, 32, 16, '#855f23');
-  for (let v = 0; v < 4; v++) rect(ctx, 640 + v * 7, 385, 3, 10, '#241605');
-  // Glowing cyan projector lens barrel
-  drawBevelPanel(ctx, 682, 378, 18, 18, '#334155', '#090d16', 2);
-  rect(ctx, 694, 381, 8, 12, '#38bdf8');
-  rect(ctx, 696, 383, 4, 8, '#e0f2fe');
+    // Antique Brass Hologram Film Projector + Animated Spinning Spoked Reels!
+    drawBevelPanel(ctx, 628, 374, 56, 34, '#b88d42', '#241605', 3);
+    rect(ctx, 636, 382, 32, 16, '#855f23');
+    for (let v = 0; v < 4; v++) rect(ctx, 640 + v * 7, 385, 3, 10, '#241605');
+    // Glowing cyan projector lens barrel
+    drawBevelPanel(ctx, 682, 378, 18, 18, '#334155', '#090d16', 2);
+    rect(ctx, 694, 381, 8, 12, '#38bdf8');
+    rect(ctx, 696, 383, 4, 8, '#e0f2fe');
 
-  const reelAngle = t * (state.projectorLit ? 5.6 : 1.3);
-  for (const rcx of [638, 672]) {
-    fillPixelEllipse(ctx, rcx, 358, 16, 16, '#241605');
-    fillPixelEllipse(ctx, rcx, 358, 14, 14, '#d97706');
-    fillPixelEllipse(ctx, rcx, 358, 9, 9, '#1e293b');
-    for (let sp = 0; sp < 3; sp++) {
-      const a = reelAngle + (sp * Math.PI * 2) / 3;
-      drawPixelLine(ctx, rcx, 358, rcx + Math.cos(a) * 11, 358 + Math.sin(a) * 11, '#fde047', 2);
+    const reelAngle = t * (state.projectorLit ? 5.6 : 1.3);
+    for (const rcx of [638, 672]) {
+      fillPixelEllipse(ctx, rcx, 358, 16, 16, '#241605');
+      fillPixelEllipse(ctx, rcx, 358, 14, 14, '#d97706');
+      fillPixelEllipse(ctx, rcx, 358, 9, 9, '#1e293b');
+      for (let sp = 0; sp < 3; sp++) {
+        const a = reelAngle + (sp * Math.PI * 2) / 3;
+        drawPixelLine(ctx, rcx, 358, rcx + Math.cos(a) * 11, 358 + Math.sin(a) * 11, '#fde047', 2);
+      }
+      fillPixelEllipse(ctx, rcx, 358, 3, 3, '#fef9c3');
     }
-    fillPixelEllipse(ctx, rcx, 358, 3, 3, '#fef9c3');
-  }
 
-  // Shimmering Starlight Whale Hologram Beam when active or in finale!
-  if (state.projectorLit || state.stageCue === 'projector_beam' || state.stageCue === 'dawn_opening') {
-    const pulse = 0.86 + 0.14 * Math.sin(t * 4.8);
-    drawLightCone(ctx, 700, 386, 18, 224, 204, 125, 211, 252, 0.24 * pulse, 164);
-    const hx = 828 + Math.round(Math.sin(t * 2) * 12);
-    const hy = 308 + Math.round(Math.cos(t * 2.4) * 8);
-    drawLayeredPixelGlow(ctx, hx, hy, 72, 34, 56, 189, 248, 0.32 * pulse, 4);
-    fillPixelEllipse(ctx, hx, hy, 40, 14, 'rgba(186,230,253,0.78)');
-    fillPixelEllipse(ctx, hx + 12, hy + 4, 24, 8, 'rgba(240,249,255,0.84)');
-    // Mini hologram tail fluke
-    rect(ctx, hx - 52, hy - 10, 14, 20, 'rgba(125,211,252,0.75)');
-    rect(ctx, hx + 26, hy - 2, 4, 4, '#ffffff');
-  }
+    // Shimmering Starlight Whale Hologram Beam when active or in finale!
+    if (state.projectorLit || state.stageCue === 'projector_beam' || state.stageCue === 'dawn_opening') {
+      const pulse = 0.86 + 0.14 * Math.sin(t * 4.8);
+      drawLightCone(ctx, 700, 386, 18, 224, 204, 125, 211, 252, 0.24 * pulse, 164);
+      const hx = 828 + Math.round(Math.sin(t * 2) * 12);
+      const hy = 308 + Math.round(Math.cos(t * 2.4) * 8);
+      drawLayeredPixelGlow(ctx, hx, hy, 72, 34, 56, 189, 248, 0.32 * pulse, 4);
+      fillPixelEllipse(ctx, hx, hy, 40, 14, 'rgba(186,230,253,0.78)');
+      fillPixelEllipse(ctx, hx + 12, hy + 4, 24, 8, 'rgba(240,249,255,0.84)');
+      // Mini hologram tail fluke
+      rect(ctx, hx - 52, hy - 10, 14, 20, 'rgba(125,211,252,0.75)');
+      rect(ctx, hx + 26, hy - 2, 4, 4, '#ffffff');
+    }
 
-  // 7. Beveled Hardwood Floorboards & Ornate Woven Burgundy-and-Gold Pixel Carpet!
-  drawBevelPanel(ctx, 0, 512, HIRES_W, 10, '#4c2c1b', '#140a05', 2);
-  drawWoodPlanksHiRes(ctx, 0, 522, HIRES_W, 114, '#472a1c', '#180c06', false, 18, 241);
+    // 7. Beveled Hardwood Floorboards & Ornate Woven Burgundy-and-Gold Pixel Carpet!
+    drawBevelPanel(ctx, 0, 512, HIRES_W, 10, '#4c2c1b', '#140a05', 2);
+    drawWoodPlanksHiRes(ctx, 0, 522, HIRES_W, 114, '#472a1c', '#180c06', false, 18, 241);
 
-  // Woven Burgundy-and-Gold Archive Carpet (x = 248..1032, y = 532..608)
-  // Gold fringes on left & right edges
-  for (let fy = 536; fy <= 602; fy += 6) {
-    rect(ctx, 236, fy, 12, 3, '#eab308');
-    rect(ctx, 1032, fy, 12, 3, '#eab308');
-  }
-  drawBevelPanel(ctx, 248, 532, 784, 76, '#6b1224', '#2b0710', 3);
-  rect(ctx, 258, 540, 764, 60, '#881337');
-  // Woven antique-gold border lines
-  rect(ctx, 264, 544, 752, 4, '#eab308');
-  rect(ctx, 264, 592, 752, 4, '#eab308');
-  rect(ctx, 264, 544, 4, 52, '#eab308');
-  rect(ctx, 1012, 544, 4, 52, '#eab308');
-  // Geometric diamond gold medallions across carpet center
-  for (let mx = 324; mx <= 956; mx += 78) {
-    fillPixelEllipse(ctx, mx, 570, 18, 12, '#be123c');
-    fillPixelEllipse(ctx, mx, 570, 10, 6, '#fbbf24');
-    fillPixelEllipse(ctx, mx, 570, 4, 3, '#fef08a');
-  }
+    // Woven Burgundy-and-Gold Archive Carpet (x = 248..1032, y = 532..608)
+    // Gold fringes on left & right edges
+    for (let fy = 536; fy <= 602; fy += 6) {
+      rect(ctx, 236, fy, 12, 3, '#eab308');
+      rect(ctx, 1032, fy, 12, 3, '#eab308');
+    }
+    drawBevelPanel(ctx, 248, 532, 784, 76, '#6b1224', '#2b0710', 3);
+    rect(ctx, 258, 540, 764, 60, '#881337');
+    // Woven antique-gold border lines
+    rect(ctx, 264, 544, 752, 4, '#eab308');
+    rect(ctx, 264, 592, 752, 4, '#eab308');
+    rect(ctx, 264, 544, 4, 52, '#eab308');
+    rect(ctx, 1012, 544, 4, 52, '#eab308');
+    // Geometric diamond gold medallions across carpet center
+    for (let mx = 324; mx <= 956; mx += 78) {
+      fillPixelEllipse(ctx, mx, 570, 18, 12, '#be123c');
+      fillPixelEllipse(ctx, mx, 570, 10, 6, '#fbbf24');
+      fillPixelEllipse(ctx, mx, 570, 4, 3, '#fef08a');
+    }
 
-  endHiRes(ctx);
+  } finally {
+    endHiRes(ctx);
+  }
 }
 
 // ============================================================================
@@ -3230,64 +3279,67 @@ function drawZooActorOverlays(
   if (!state.actors.length) return;
 
   ctx.save();
-  ctx.font = 'bold 9px "Microsoft YaHei", "PingFang SC", monospace';
+  try {
+    ctx.font = 'bold 9px "Microsoft YaHei", "PingFang SC", monospace';
 
-  // Compute compact non-overlapping nameplate positions sorted left-to-right
-  const items = state.actors
-    .map((actor) => {
-      const tw = Math.ceil(ctx.measureText(actor.name).width);
-      const pillW = Math.max(30, tw + (actor.isSpeaking ? 16 : 12));
-      const idealX = Math.max(6, Math.min(ZOO_W - pillW - 6, Math.round(actor.x - pillW / 2)));
-      return { actor, pillW, x: idealX };
-    })
-    .sort((a, b) => a.x - b.x);
+    // Compute compact non-overlapping nameplate positions sorted left-to-right
+    const items = state.actors
+      .map((actor) => {
+        const tw = Math.ceil(ctx.measureText(actor.name).width);
+        const pillW = Math.max(30, tw + (actor.isSpeaking ? 16 : 12));
+        const idealX = Math.max(6, Math.min(ZOO_W - pillW - 6, Math.round(actor.x - pillW / 2)));
+        return { actor, pillW, x: idealX };
+      })
+      .sort((a, b) => a.x - b.x);
 
-  // Gently resolve any horizontal collisions between adjacent nameplates (e.g. 5-cast finale)
-  for (let i = 1; i < items.length; i++) {
-    const prev = items[i - 1];
-    const cur = items[i];
-    const minX = prev.x + prev.pillW + 4;
-    if (cur.x < minX) {
-      cur.x = Math.min(ZOO_W - cur.pillW - 6, minX);
+    // Gently resolve any horizontal collisions between adjacent nameplates (e.g. 5-cast finale)
+    for (let i = 1; i < items.length; i++) {
+      const prev = items[i - 1];
+      const cur = items[i];
+      const minX = prev.x + prev.pillW + 4;
+      if (cur.x < minX) {
+        cur.x = Math.min(ZOO_W - cur.pillW - 6, minX);
+      }
     }
+
+    for (const item of items) {
+      const { actor, pillW, x: pillX } = item;
+      const speaking = Boolean(actor.isSpeaking);
+      const pillH = 13;
+      const ay = actor.y + floorDeltaY;
+      const pillY = Math.min(ZOO_H - 18, Math.round(ay) + 6);
+
+      // 1. Crisp Emote Bubble cleanly above HD-256 sprite crown
+      if (actor.emote && actor.emote !== 'none') {
+        const emoteTopY = Math.max(16, Math.round(ay - 98 - actor.hopOffset));
+        const ex = actor.x + (speaking ? 18 : 0);
+        drawZooEmoteBubble(ctx, ex, emoteTopY, actor.emote, state.time);
+      }
+
+      // 2. Compact Stepped Nameplate Pill below feet
+      drawSteppedPill(
+        ctx,
+        pillX,
+        pillY,
+        pillW,
+        pillH,
+        speaking ? 'rgba(20, 28, 56, 0.95)' : 'rgba(10, 16, 34, 0.88)',
+        speaking ? '#fbbf24' : '#38bdf8',
+        speaking ? 'rgba(254, 240, 138, 0.78)' : 'rgba(125, 211, 252, 0.5)'
+      );
+      if (speaking) {
+        const pip = Math.sin(state.time * 7.5) > -0.2 ? '#fef08a' : '#f59e0b';
+        rect(ctx, pillX + 3, pillY + 6, 2, 2, pip);
+        rect(ctx, pillX + pillW - 5, pillY + 6, 2, 2, pip);
+      }
+      ctx.fillStyle = speaking ? '#fef08a' : '#e0f2fe';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(actor.name, pillX + Math.floor(pillW / 2), pillY + 7);
+    }
+  } finally {
+    ctx.restore();
   }
-
-  for (const item of items) {
-    const { actor, pillW, x: pillX } = item;
-    const speaking = Boolean(actor.isSpeaking);
-    const pillH = 13;
-    const ay = actor.y + floorDeltaY;
-    const pillY = Math.min(ZOO_H - 18, Math.round(ay) + 6);
-
-    // 1. Crisp Emote Bubble cleanly above HD-256 sprite crown
-    if (actor.emote && actor.emote !== 'none') {
-      const emoteTopY = Math.max(16, Math.round(ay - 98 - actor.hopOffset));
-      const ex = actor.x + (speaking ? 18 : 0);
-      drawZooEmoteBubble(ctx, ex, emoteTopY, actor.emote, state.time);
-    }
-
-    // 2. Compact Stepped Nameplate Pill below feet
-    drawSteppedPill(
-      ctx,
-      pillX,
-      pillY,
-      pillW,
-      pillH,
-      speaking ? 'rgba(20, 28, 56, 0.95)' : 'rgba(10, 16, 34, 0.88)',
-      speaking ? '#fbbf24' : '#38bdf8',
-      speaking ? 'rgba(254, 240, 138, 0.78)' : 'rgba(125, 211, 252, 0.5)'
-    );
-    if (speaking) {
-      const pip = Math.sin(state.time * 7.5) > -0.2 ? '#fef08a' : '#f59e0b';
-      rect(ctx, pillX + 3, pillY + 6, 2, 2, pip);
-      rect(ctx, pillX + pillW - 5, pillY + 6, 2, 2, pip);
-    }
-    ctx.fillStyle = speaking ? '#fef08a' : '#e0f2fe';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(actor.name, pillX + Math.floor(pillW / 2), pillY + 7);
-  }
-  ctx.restore();
 }
 
 // ============================================================================
@@ -3335,27 +3387,30 @@ function drawZoneGates(
         ? `← ${gate.label}`
         : `${gate.label} →`;
     ctx.save();
-    ctx.font = '700 9px "Microsoft YaHei", "PingFang SC", monospace';
-    const tw = Math.ceil(ctx.measureText(arrow).width);
-    const pw = Math.max(58, Math.min(124, tw + 12));
-    const ph = 15;
-    const px0 = isLeft ? 8 : ZOO_W - pw - 8;
-    const py0 = gy - 24;
-    drawSteppedPill(
-      ctx,
-      px0,
-      py0,
-      pw,
-      ph,
-      'rgba(10, 18, 36, 0.90)',
-      gate.locked ? '#64748b' : gate.highlight ? '#34d399' : '#38bdf8',
-      gate.highlight ? 'rgba(167, 243, 208, 0.65)' : 'rgba(186, 230, 253, 0.5)'
-    );
-    ctx.fillStyle = gate.locked ? '#94a3b8' : gate.highlight ? '#a7f3d0' : '#e0f2fe';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(arrow, px0 + Math.floor(pw / 2), py0 + 8);
-    ctx.restore();
+    try {
+      ctx.font = '700 9px "Microsoft YaHei", "PingFang SC", monospace';
+      const tw = Math.ceil(ctx.measureText(arrow).width);
+      const pw = Math.max(58, Math.min(124, tw + 12));
+      const ph = 15;
+      const px0 = isLeft ? 8 : ZOO_W - pw - 8;
+      const py0 = gy - 24;
+      drawSteppedPill(
+        ctx,
+        px0,
+        py0,
+        pw,
+        ph,
+        'rgba(10, 18, 36, 0.90)',
+        gate.locked ? '#64748b' : gate.highlight ? '#34d399' : '#38bdf8',
+        gate.highlight ? 'rgba(167, 243, 208, 0.65)' : 'rgba(186, 230, 253, 0.5)'
+      );
+      ctx.fillStyle = gate.locked ? '#94a3b8' : gate.highlight ? '#a7f3d0' : '#e0f2fe';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(arrow, px0 + Math.floor(pw / 2), py0 + 8);
+    } finally {
+      ctx.restore();
+    }
   }
 }
 
@@ -3365,18 +3420,21 @@ function drawWalkTargetBeacon(
   time: number,
   floorY = ZOO_FLOOR_Y
 ): void {
-  const pulse = (time * 1.8) % 1;
-  const rx = Math.round(7 + pulse * 14);
-  const ry = Math.round(3 + pulse * 5);
+  const pulse = (((time * 1.8) % 1) + 1) % 1;
+  const rx = Math.max(1, Math.round(7 + pulse * 14));
+  const ry = Math.max(1, Math.round(3 + pulse * 5));
   const alpha = (1 - pulse) * 0.72;
   ctx.save();
-  ctx.strokeStyle = `rgba(125, 211, 252, ${alpha.toFixed(2)})`;
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.ellipse(Math.round(targetX), floorY + 1, rx, ry, 0, 0, Math.PI * 2);
-  ctx.stroke();
-  rect(ctx, Math.round(targetX) - 2, floorY, 4, 2, '#e0f2fe');
-  ctx.restore();
+  try {
+    ctx.strokeStyle = `rgba(125, 211, 252, ${alpha.toFixed(2)})`;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(Math.round(targetX), floorY + 1, rx, ry, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    rect(ctx, Math.round(targetX) - 2, floorY, 4, 2, '#e0f2fe');
+  } finally {
+    ctx.restore();
+  }
 }
 
 function drawSteppedCornerBrackets(
@@ -3455,82 +3513,203 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: ZooRenderS
   };
 
   ctx.save();
-  for (const hs of state.hotspots) {
-    const isNearby = state.nearbyHotspotId === hs.id;
-    const isHovered = state.hoveredHotspotId === hs.id;
-    const active = isNearby || isHovered;
-    const cx = Math.round(hs.x + hs.w / 2);
-    const pulse = 0.68 + 0.32 * Math.sin(t * 4.4 + hs.x * 0.05);
-    const isStaff = hs.kind === 'staff';
+  try {
+    for (const hs of state.hotspots) {
+      const isNearby = state.nearbyHotspotId === hs.id;
+      const isHovered = state.hoveredHotspotId === hs.id;
+      const active = isNearby || isHovered;
+      const cx = Math.round(hs.x + hs.w / 2);
+      const pulse = 0.68 + 0.32 * Math.sin(t * 4.4 + hs.x * 0.05);
+      const isStaff = hs.kind === 'staff';
 
-    // Subtle interior tint + crisp stepped corner brackets tightly framing exact sprite rect
-    if (!hs.completed) {
-      ctx.fillStyle = isStaff
-        ? active
-          ? 'rgba(56, 189, 248, 0.14)'
-          : 'rgba(56, 189, 248, 0.05)'
-        : active
-          ? 'rgba(251, 191, 36, 0.16)'
-          : 'rgba(251, 191, 36, 0.06)';
-      ctx.fillRect(Math.round(hs.x), Math.round(hs.y), Math.round(hs.w), Math.round(hs.h));
+      // Subtle interior tint + crisp stepped corner brackets tightly framing exact sprite rect
+      if (!hs.completed) {
+        ctx.fillStyle = isStaff
+          ? active
+            ? 'rgba(56, 189, 248, 0.14)'
+            : 'rgba(56, 189, 248, 0.05)'
+          : active
+            ? 'rgba(251, 191, 36, 0.16)'
+            : 'rgba(251, 191, 36, 0.06)';
+        ctx.fillRect(Math.round(hs.x), Math.round(hs.y), Math.round(hs.w), Math.round(hs.h));
 
-      const cornerCol = isStaff
-        ? active
-          ? '#bae6fd'
-          : `rgba(56, 189, 248, ${(0.82 * pulse).toFixed(2)})`
-        : active
-          ? '#fef08a'
-          : `rgba(251, 191, 36, ${(0.85 * pulse).toFixed(2)})`;
-      drawSteppedCornerBrackets(ctx, hs.x, hs.y, hs.w, hs.h, cornerCol, active ? 8 : 6, active ? 3 : 2);
+        const cornerCol = isStaff
+          ? active
+            ? '#bae6fd'
+            : `rgba(56, 189, 248, ${(0.82 * pulse).toFixed(2)})`
+          : active
+            ? '#fef08a'
+            : `rgba(251, 191, 36, ${(0.85 * pulse).toFixed(2)})`;
+        drawSteppedCornerBrackets(ctx, hs.x, hs.y, hs.w, hs.h, cornerCol, active ? 8 : 6, active ? 3 : 2);
 
-      const labelText = `${hs.emoji} ${hs.label}`;
-      ctx.font = '700 10px "Microsoft YaHei", "PingFang SC", monospace';
-      const tw = Math.ceil(ctx.measureText(labelText).width);
-      const pw = Math.max(54, Math.min(172, tw + 14));
-      const ph = 16;
-      const { x: pillX, y: pillY } = placeNonOverlappingPill(
-        Math.round(cx - pw / 2),
-        Math.round(hs.y - ph - 6),
-        pw,
-        ph,
-        false
-      );
-      drawSteppedPill(
-        ctx,
-        pillX,
-        pillY,
-        pw,
-        ph,
-        active ? 'rgba(15, 24, 52, 0.95)' : 'rgba(10, 16, 34, 0.88)',
-        isStaff ? (active ? '#7dd3fc' : '#0284c7') : active ? '#fde047' : '#d97706',
-        isStaff ? 'rgba(186, 230, 253, 0.65)' : 'rgba(254, 240, 138, 0.65)'
-      );
-      ctx.fillStyle = isStaff ? '#e0f2fe' : '#fef9c3';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(labelText, pillX + Math.floor(pw / 2), pillY + 8);
-    } else {
+        const labelText = `${hs.emoji} ${hs.label}`;
+        ctx.font = '700 10px "Microsoft YaHei", "PingFang SC", monospace';
+        const tw = Math.ceil(ctx.measureText(labelText).width);
+        const pw = Math.max(54, Math.min(172, tw + 14));
+        const ph = 16;
+        const { x: pillX, y: pillY } = placeNonOverlappingPill(
+          Math.round(cx - pw / 2),
+          Math.round(hs.y - ph - 6),
+          pw,
+          ph,
+          false
+        );
+        drawSteppedPill(
+          ctx,
+          pillX,
+          pillY,
+          pw,
+          ph,
+          active ? 'rgba(15, 24, 52, 0.95)' : 'rgba(10, 16, 34, 0.88)',
+          isStaff ? (active ? '#7dd3fc' : '#0284c7') : active ? '#fde047' : '#d97706',
+          isStaff ? 'rgba(186, 230, 253, 0.65)' : 'rgba(254, 240, 138, 0.65)'
+        );
+        ctx.fillStyle = isStaff ? '#e0f2fe' : '#fef9c3';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(labelText, pillX + Math.floor(pw / 2), pillY + 8);
+      } else {
+        drawSteppedCornerBrackets(
+          ctx,
+          hs.x,
+          hs.y,
+          hs.w,
+          hs.h,
+          active ? '#6ee7b7' : 'rgba(52, 211, 153, 0.65)',
+          5,
+          2
+        );
+        const labelText = `✓ ${hs.label}`;
+        ctx.font = '700 10px "Microsoft YaHei", "PingFang SC", monospace';
+        const tw = Math.ceil(ctx.measureText(labelText).width);
+        const pw = Math.max(54, Math.min(172, tw + 14));
+        const ph = 16;
+        const { x: pillX, y: pillY } = placeNonOverlappingPill(
+          Math.round(cx - pw / 2),
+          Math.round(hs.y - ph - 6),
+          pw,
+          ph,
+          false
+        );
+        drawSteppedPill(
+          ctx,
+          pillX,
+          pillY,
+          pw,
+          ph,
+          'rgba(8, 32, 26, 0.90)',
+          '#34d399',
+          'rgba(167, 243, 208, 0.55)'
+        );
+        ctx.fillStyle = '#a7f3d0';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(labelText, pillX + Math.floor(pw / 2), pillY + 8);
+      }
+    }
+
+    // Interactive Physical Mechanism & Taboo Trap Hint Brackets (only when 提示框 is ON!)
+    const mechList: {
+      id: string;
+      rect: ZooRect;
+      label: string;
+      engaged: boolean;
+      danger?: boolean;
+      labelBelow?: boolean;
+      labelOffsetX?: number;
+      labelOffsetY?: number;
+    }[] = [];
+    if (state.zoneId === 'whale_aquarium') {
+      const engaged = (state.sonarBreakerPulled ?? 0) > 0.5;
+      mechList.push({
+        id: 'mech_sonar_breaker',
+        rect: ZOO_MECHANISM_RECTS.sonar_breaker,
+        label: engaged ? '✓ 声呐总闸已合' : '◆ 拉下声呐总闸',
+        engaged,
+        // Place cleanly below the bronze breaker box so it NEVER overlaps 询问 · 蔚蓝 or 深海声呐黑匣子!
+        labelBelow: true,
+        labelOffsetX: -4,
+      });
+      if (!state.whaleSonarSolved) {
+        mechList.push({
+          id: 'taboo_whale_valve',
+          rect: ZOO_TABOO_TRAP_RECTS.whale_pressure_valve,
+          label: '▲ 紧急泄压阀(禁忌)',
+          engaged: false,
+          danger: true,
+          // Stagger slightly up-left so it never crowds 深海声呐黑匣子
+          labelOffsetX: -14,
+          labelOffsetY: -22,
+        });
+      }
+    } else if (state.zoneId === 'lion_statue_square') {
+      const engaged = (state.lionPedestalSlide ?? 0) > 0.35;
+      mechList.push({
+        id: 'mech_lion_paw_switch',
+        rect: engaged
+          ? ZOO_MECHANISM_RECTS.lion_paw_switch_open
+          : ZOO_MECHANISM_RECTS.lion_paw_switch_closed,
+        label: engaged ? '✓ 石座暗屉已开' : '◆ 转动石爪暗钮',
+        engaged,
+        labelBelow: true,
+      });
+      if (!state.staffRoomUnlocked) {
+        mechList.push({
+          id: 'taboo_black_cloak_door',
+          rect: ZOO_TABOO_TRAP_RECTS.black_cloak_door,
+          label: '▲ 黑衣员工铁门(禁忌)',
+          engaged: false,
+          danger: true,
+        });
+      }
+    }
+
+    for (const mech of mechList) {
+      const mHovered = state.hoveredHotspotId === mech.id;
+      const mPulse = 0.72 + 0.28 * Math.sin(t * 4.8);
+      ctx.fillStyle = mech.danger
+        ? mHovered
+          ? 'rgba(239, 68, 68, 0.22)'
+          : 'rgba(239, 68, 68, 0.09)'
+        : mech.engaged
+          ? 'rgba(52, 211, 153, 0.10)'
+          : mHovered
+            ? 'rgba(56, 189, 248, 0.18)'
+            : 'rgba(56, 189, 248, 0.08)';
+      ctx.fillRect(mech.rect.x, mech.rect.y, mech.rect.w, mech.rect.h);
       drawSteppedCornerBrackets(
         ctx,
-        hs.x,
-        hs.y,
-        hs.w,
-        hs.h,
-        active ? '#6ee7b7' : 'rgba(52, 211, 153, 0.65)',
-        5,
-        2
+        mech.rect.x,
+        mech.rect.y,
+        mech.rect.w,
+        mech.rect.h,
+        mech.danger
+          ? mHovered
+            ? '#fecaca'
+            : `rgba(239, 68, 68, ${(0.92 * mPulse).toFixed(2)})`
+          : mech.engaged
+            ? '#6ee7b7'
+            : mHovered
+              ? '#fef08a'
+              : `rgba(125, 211, 252, ${(0.88 * mPulse).toFixed(2)})`,
+        mHovered ? 7 : 6,
+        mHovered ? 3 : 2
       );
-      const labelText = `✓ ${hs.label}`;
       ctx.font = '700 10px "Microsoft YaHei", "PingFang SC", monospace';
-      const tw = Math.ceil(ctx.measureText(labelText).width);
-      const pw = Math.max(54, Math.min(172, tw + 14));
+      const tw = Math.ceil(ctx.measureText(mech.label).width);
+      const pw = Math.max(58, Math.min(168, tw + 14));
       const ph = 16;
+      const mcx = Math.round(mech.rect.x + mech.rect.w / 2) + (mech.labelOffsetX ?? 0);
+      const baseY =
+        (mech.labelBelow
+          ? Math.min(ZOO_H - 36, mech.rect.y + mech.rect.h + 5)
+          : Math.max(40, mech.rect.y - ph - 6)) + (mech.labelOffsetY ?? 0);
       const { x: pillX, y: pillY } = placeNonOverlappingPill(
-        Math.round(cx - pw / 2),
-        Math.round(hs.y - ph - 6),
+        Math.round(mcx - pw / 2),
+        baseY,
         pw,
         ph,
-        false
+        Boolean(mech.labelBelow)
       );
       drawSteppedPill(
         ctx,
@@ -3538,153 +3717,35 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: ZooRenderS
         pillY,
         pw,
         ph,
-        'rgba(8, 32, 26, 0.90)',
-        '#34d399',
-        'rgba(167, 243, 208, 0.55)'
+        mech.danger
+          ? 'rgba(42, 8, 14, 0.94)'
+          : mech.engaged
+            ? 'rgba(8, 32, 26, 0.92)'
+            : 'rgba(8, 22, 44, 0.92)',
+        mech.danger
+          ? mHovered
+            ? '#fca5a5'
+            : '#ef4444'
+          : mech.engaged
+            ? '#34d399'
+            : mHovered
+              ? '#fde047'
+              : '#38bdf8',
+        mech.danger
+          ? 'rgba(254, 202, 202, 0.65)'
+          : mech.engaged
+            ? 'rgba(167, 243, 208, 0.6)'
+            : 'rgba(186, 230, 253, 0.65)'
       );
-      ctx.fillStyle = '#a7f3d0';
+      ctx.fillStyle = mech.danger ? '#fecaca' : mech.engaged ? '#a7f3d0' : '#e0f2fe';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(labelText, pillX + Math.floor(pw / 2), pillY + 8);
+      ctx.fillText(mech.label, pillX + Math.floor(pw / 2), pillY + 8);
     }
-  }
 
-  // Interactive Physical Mechanism & Taboo Trap Hint Brackets (only when 提示框 is ON!)
-  const mechList: {
-    id: string;
-    rect: ZooRect;
-    label: string;
-    engaged: boolean;
-    danger?: boolean;
-    labelBelow?: boolean;
-    labelOffsetX?: number;
-    labelOffsetY?: number;
-  }[] = [];
-  if (state.zoneId === 'whale_aquarium') {
-    const engaged = (state.sonarBreakerPulled ?? 0) > 0.5;
-    mechList.push({
-      id: 'mech_sonar_breaker',
-      rect: ZOO_MECHANISM_RECTS.sonar_breaker,
-      label: engaged ? '✓ 声呐总闸已合' : '◆ 拉下声呐总闸',
-      engaged,
-      // Place cleanly below the bronze breaker box so it NEVER overlaps 询问 · 蔚蓝 or 深海声呐黑匣子!
-      labelBelow: true,
-      labelOffsetX: -4,
-    });
-    if (!state.whaleSonarSolved) {
-      mechList.push({
-        id: 'taboo_whale_valve',
-        rect: ZOO_TABOO_TRAP_RECTS.whale_pressure_valve,
-        label: '▲ 紧急泄压阀(禁忌)',
-        engaged: false,
-        danger: true,
-        // Stagger slightly up-left so it never crowds 深海声呐黑匣子
-        labelOffsetX: -14,
-        labelOffsetY: -22,
-      });
-    }
-  } else if (state.zoneId === 'lion_statue_square') {
-    const engaged = (state.lionPedestalSlide ?? 0) > 0.35;
-    mechList.push({
-      id: 'mech_lion_paw_switch',
-      rect: engaged
-        ? ZOO_MECHANISM_RECTS.lion_paw_switch_open
-        : ZOO_MECHANISM_RECTS.lion_paw_switch_closed,
-      label: engaged ? '✓ 石座暗屉已开' : '◆ 转动石爪暗钮',
-      engaged,
-      labelBelow: true,
-    });
-    if (!state.staffRoomUnlocked) {
-      mechList.push({
-        id: 'taboo_black_cloak_door',
-        rect: ZOO_TABOO_TRAP_RECTS.black_cloak_door,
-        label: '▲ 黑衣员工铁门(禁忌)',
-        engaged: false,
-        danger: true,
-      });
-    }
+  } finally {
+    ctx.restore();
   }
-
-  for (const mech of mechList) {
-    const mHovered = state.hoveredHotspotId === mech.id;
-    const mPulse = 0.72 + 0.28 * Math.sin(t * 4.8);
-    ctx.fillStyle = mech.danger
-      ? mHovered
-        ? 'rgba(239, 68, 68, 0.22)'
-        : 'rgba(239, 68, 68, 0.09)'
-      : mech.engaged
-        ? 'rgba(52, 211, 153, 0.10)'
-        : mHovered
-          ? 'rgba(56, 189, 248, 0.18)'
-          : 'rgba(56, 189, 248, 0.08)';
-    ctx.fillRect(mech.rect.x, mech.rect.y, mech.rect.w, mech.rect.h);
-    drawSteppedCornerBrackets(
-      ctx,
-      mech.rect.x,
-      mech.rect.y,
-      mech.rect.w,
-      mech.rect.h,
-      mech.danger
-        ? mHovered
-          ? '#fecaca'
-          : `rgba(239, 68, 68, ${(0.92 * mPulse).toFixed(2)})`
-        : mech.engaged
-          ? '#6ee7b7'
-          : mHovered
-            ? '#fef08a'
-            : `rgba(125, 211, 252, ${(0.88 * mPulse).toFixed(2)})`,
-      mHovered ? 7 : 6,
-      mHovered ? 3 : 2
-    );
-    ctx.font = '700 10px "Microsoft YaHei", "PingFang SC", monospace';
-    const tw = Math.ceil(ctx.measureText(mech.label).width);
-    const pw = Math.max(58, Math.min(168, tw + 14));
-    const ph = 16;
-    const mcx = Math.round(mech.rect.x + mech.rect.w / 2) + (mech.labelOffsetX ?? 0);
-    const baseY =
-      (mech.labelBelow
-        ? Math.min(ZOO_H - 36, mech.rect.y + mech.rect.h + 5)
-        : Math.max(40, mech.rect.y - ph - 6)) + (mech.labelOffsetY ?? 0);
-    const { x: pillX, y: pillY } = placeNonOverlappingPill(
-      Math.round(mcx - pw / 2),
-      baseY,
-      pw,
-      ph,
-      Boolean(mech.labelBelow)
-    );
-    drawSteppedPill(
-      ctx,
-      pillX,
-      pillY,
-      pw,
-      ph,
-      mech.danger
-        ? 'rgba(42, 8, 14, 0.94)'
-        : mech.engaged
-          ? 'rgba(8, 32, 26, 0.92)'
-          : 'rgba(8, 22, 44, 0.92)',
-      mech.danger
-        ? mHovered
-          ? '#fca5a5'
-          : '#ef4444'
-        : mech.engaged
-          ? '#34d399'
-          : mHovered
-            ? '#fde047'
-            : '#38bdf8',
-      mech.danger
-        ? 'rgba(254, 202, 202, 0.65)'
-        : mech.engaged
-          ? 'rgba(167, 243, 208, 0.6)'
-          : 'rgba(186, 230, 253, 0.65)'
-    );
-    ctx.fillStyle = mech.danger ? '#fecaca' : mech.engaged ? '#a7f3d0' : '#e0f2fe';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(mech.label, pillX + Math.floor(pw / 2), pillY + 8);
-  }
-
-  ctx.restore();
 }
 
 function drawPlayerNameplate(
@@ -3698,40 +3759,43 @@ function drawPlayerNameplate(
   const cx = Math.round(state.playerX);
 
   ctx.save();
-  ctx.font = 'bold 9px "Microsoft YaHei", "PingFang SC", monospace';
-  const tw = Math.ceil(ctx.measureText(label).width);
-  const pillW = Math.max(36, tw + (speaking ? 16 : 12));
-  const pillH = 13;
-  const pillX = Math.max(6, Math.min(ZOO_W - pillW - 6, Math.round(cx - pillW / 2)));
-  // Keep player nameplate clear of bottom ~44px touch-control safe band; flip cleanly above head when floor is low
-  const safeBottomY = 316;
-  const overlapsNpc = state.actors.some((a) => Math.abs(a.x - state.playerX) < pillW * 0.68);
-  const belowFeetY = overlapsNpc ? floorY + 21 : floorY + 6;
-  const pillY =
-    floorY >= 304 || belowFeetY + pillH > safeBottomY
-      ? Math.max(16, Math.round(floorY - state.playerHopY - 80 - pillH))
-      : Math.min(ZOO_H - 16, belowFeetY);
+  try {
+    ctx.font = 'bold 9px "Microsoft YaHei", "PingFang SC", monospace';
+    const tw = Math.ceil(ctx.measureText(label).width);
+    const pillW = Math.max(36, tw + (speaking ? 16 : 12));
+    const pillH = 13;
+    const pillX = Math.max(6, Math.min(ZOO_W - pillW - 6, Math.round(cx - pillW / 2)));
+    // Keep player nameplate clear of bottom ~44px touch-control safe band; flip cleanly above head when floor is low
+    const safeBottomY = 316;
+    const overlapsNpc = state.actors.some((a) => Math.abs(a.x - state.playerX) < pillW * 0.68);
+    const belowFeetY = overlapsNpc ? floorY + 21 : floorY + 6;
+    const pillY =
+      floorY >= 304 || belowFeetY + pillH > safeBottomY
+        ? Math.max(16, Math.round(floorY - state.playerHopY - 80 - pillH))
+        : Math.min(ZOO_H - 16, belowFeetY);
 
-  drawSteppedPill(
-    ctx,
-    pillX,
-    pillY,
-    pillW,
-    pillH,
-    speaking ? 'rgba(18, 26, 52, 0.94)' : 'rgba(12, 16, 34, 0.85)',
-    speaking ? '#fbbf24' : '#38bdf8',
-    speaking ? 'rgba(254, 240, 138, 0.75)' : 'rgba(125, 211, 252, 0.45)'
-  );
-  if (speaking) {
-    const pip = Math.sin(state.time * 7.5) > -0.2 ? '#fef08a' : '#f59e0b';
-    rect(ctx, pillX + 3, pillY + 6, 2, 2, pip);
-    rect(ctx, pillX + pillW - 5, pillY + 6, 2, 2, pip);
+    drawSteppedPill(
+      ctx,
+      pillX,
+      pillY,
+      pillW,
+      pillH,
+      speaking ? 'rgba(18, 26, 52, 0.94)' : 'rgba(12, 16, 34, 0.85)',
+      speaking ? '#fbbf24' : '#38bdf8',
+      speaking ? 'rgba(254, 240, 138, 0.75)' : 'rgba(125, 211, 252, 0.45)'
+    );
+    if (speaking) {
+      const pip = Math.sin(state.time * 7.5) > -0.2 ? '#fef08a' : '#f59e0b';
+      rect(ctx, pillX + 3, pillY + 6, 2, 2, pip);
+      rect(ctx, pillX + pillW - 5, pillY + 6, 2, 2, pip);
+    }
+    ctx.fillStyle = speaking ? '#fef08a' : '#e0f2fe';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, pillX + Math.floor(pillW / 2), pillY + 7);
+  } finally {
+    ctx.restore();
   }
-  ctx.fillStyle = speaking ? '#fef08a' : '#e0f2fe';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(label, pillX + Math.floor(pillW / 2), pillY + 7);
-  ctx.restore();
 }
 
 function drawZooAtmosphere(
@@ -3793,7 +3857,9 @@ function drawZooAtmosphere(
         }
       }
       mCtx.globalCompositeOperation = 'source-over';
-      ctx.drawImage(maskCanvas, 0, 0);
+      if (maskCanvas.width > 0 && maskCanvas.height > 0) {
+        ctx.drawImage(maskCanvas, 0, 0);
+      }
     }
   }
 
@@ -3808,11 +3874,11 @@ function drawZooAtmosphere(
       ctx.fillRect(Math.round(lx + 1), Math.round(ly - 1), 2, 2);
     }
   } else if (state.stageCue === 'moon_chime') {
-    const ring = (t * 1.4) % 1;
+    const ring = (((t * 1.4) % 1) + 1) % 1;
     ctx.strokeStyle = `rgba(125, 211, 252, ${((1 - ring) * 0.58).toFixed(2)})`;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.arc(320, 188, 22 + ring * 68, 0, Math.PI * 2);
+    ctx.arc(320, 188, Math.max(1, 22 + ring * 68), 0, Math.PI * 2);
     ctx.stroke();
   }
 
@@ -4221,19 +4287,21 @@ function buildZooPixelcorePreset(state: ZooRenderState): PixelcoreLightingPreset
 
 function drawForegroundCurb(ctx: CanvasRenderingContext2D, isHd = false): void {
   beginHiRes(ctx);
-  if (isHd) {
-    rect(ctx, 0, HIRES_H - 8, HIRES_W, 8, 'rgba(7, 11, 20, 0.72)');
-    rect(ctx, 0, HIRES_H - 10, HIRES_W, 2, 'rgba(56, 189, 248, 0.28)');
+  try {
+    if (isHd) {
+      rect(ctx, 0, HIRES_H - 8, HIRES_W, 8, 'rgba(7, 11, 20, 0.72)');
+      rect(ctx, 0, HIRES_H - 10, HIRES_W, 2, 'rgba(56, 189, 248, 0.28)');
+      return;
+    }
+    rect(ctx, 0, 636, HIRES_W, 84, '#070b14');
+    drawBevelPanel(ctx, 0, 634, HIRES_W, 10, '#1e293b', '#04070d', 2);
+    rect(ctx, 0, 644, HIRES_W, 2, '#38bdf8');
+    for (let cx = 24; cx < HIRES_W; cx += 64) {
+      rect(ctx, cx, 636, 2, 6, '#334155');
+    }
+  } finally {
     endHiRes(ctx);
-    return;
   }
-  rect(ctx, 0, 636, HIRES_W, 84, '#070b14');
-  drawBevelPanel(ctx, 0, 634, HIRES_W, 10, '#1e293b', '#04070d', 2);
-  rect(ctx, 0, 644, HIRES_W, 2, '#38bdf8');
-  for (let cx = 24; cx < HIRES_W; cx += 64) {
-    rect(ctx, cx, 636, 2, 6, '#334155');
-  }
-  endHiRes(ctx);
 }
 
 // ============================================================================
@@ -4246,192 +4314,195 @@ function drawZooHdLiveMechanisms(
 ): void {
   const t = state.time;
   beginHiRes(ctx);
+  try {
 
-  switch (state.zoneId) {
-    case 'gate_plaza': {
-      // Warm & cool gate lamp flickers + ticket booth & rules board soft glow
-      const pulse = 0.86 + 0.14 * Math.sin(t * 4.2);
-      drawLayeredPixelGlow(ctx, 184, 282, 54 * pulse, 44 * pulse, 251, 191, 36, 0.24, 3);
-      drawLayeredPixelGlow(ctx, 1156, 282, 52 * pulse, 44 * pulse, 56, 189, 248, 0.24, 3);
-      drawLayeredPixelGlow(ctx, 552, 276, 48 * pulse, 34 * pulse, 253, 224, 128, 0.18, 3);
-      break;
-    }
-
-    case 'rabbit_deer_lane': {
-      // Park lamps, painted tampered zoo map signpost inside hs_altered_zoo_map (hi-res 348..452, 434..554), and glinting pinecone badge on right wooden bench (hi-res 930, 500)
-      const pulse = 0.84 + 0.16 * Math.sin(t * 4.5);
-      for (const mx of [126, 488, 840]) {
-        drawLayeredPixelGlow(ctx, mx, 434, 34 * pulse, 26 * pulse, 251, 191, 36, 0.22, 3);
-      }
-      // Wooden park map signpost anchored into grass (exact 1:1 match to ZOO_PROP_RECTS.hs_altered_zoo_map)
-      drawBevelPanel(ctx, 392, 514, 16, 48, '#5c3a21', '#140b05', 2);
-      drawBevelPanel(ctx, 350, 436, 100, 82, '#6b4226', '#140b05', 3);
-      rect(ctx, 360, 446, 80, 62, '#e2d4b7');
-      rect(ctx, 368, 454, 24, 16, '#4d7c0f');
-      rect(ctx, 404, 456, 26, 14, '#0369a1');
-      rect(ctx, 396, 476, 36, 22, '#1e293b'); // blacked-out Zone 3 area!
-      rect(ctx, 402, 482, 24, 10, '#ef4444');
-      drawLayeredPixelGlow(ctx, 400, 476, 46 * pulse, 36 * pulse, 251, 191, 36, 0.22, 3);
-      drawLayeredPixelGlow(ctx, 930, 500, 26 * pulse, 18 * pulse, 56, 189, 248, 0.34 * pulse, 3);
-      break;
-    }
-
-    case 'whale_aquarium': {
-      const breakerP = clamp01(state.sonarBreakerPulled ?? 0);
-      const isLive = breakerP >= 0.5;
-      // Rising bioluminescent bubbles inside glass tank
-      for (let b = 0; b < 14; b++) {
-        const bx = 96 + ((b * 83) % 1080) + Math.round(Math.sin(t * 2.1 + b) * 6);
-        const by = 430 - Math.round((t * (28 + (b % 4) * 9) + b * 37) % 340);
-        drawPixelArc(ctx, bx, by, b % 3 === 0 ? 5 : 3, b % 3 === 0 ? 5 : 3, 0, Math.PI * 2, 'rgba(186, 230, 253, 0.6)', 1, 12);
+    switch (state.zoneId) {
+      case 'gate_plaza': {
+        // Warm & cool gate lamp flickers + ticket booth & rules board soft glow
+        const pulse = 0.86 + 0.14 * Math.sin(t * 4.2);
+        drawLayeredPixelGlow(ctx, 184, 282, 54 * pulse, 44 * pulse, 251, 191, 36, 0.24, 3);
+        drawLayeredPixelGlow(ctx, 1156, 282, 52 * pulse, 44 * pulse, 56, 189, 248, 0.24, 3);
+        drawLayeredPixelGlow(ctx, 552, 276, 48 * pulse, 34 * pulse, 253, 224, 128, 0.18, 3);
+        break;
       }
 
-      // Taboo Trap ①: Pulsing Crimson Emergency Pressure Valve on left tank pillar (hi-res 382, 430)
-      {
-        const vx = 382;
-        const vy = 430;
-        const trapArmed = !state.whaleSonarSolved;
-        const vHover = state.hoveredHotspotId === 'taboo_whale_valve';
-        const alarmPulse = 0.55 + 0.45 * Math.sin(t * 7.2);
+      case 'rabbit_deer_lane': {
+        // Park lamps, painted tampered zoo map signpost inside hs_altered_zoo_map (hi-res 348..452, 434..554), and glinting pinecone badge on right wooden bench (hi-res 930, 500)
+        const pulse = 0.84 + 0.16 * Math.sin(t * 4.5);
+        for (const mx of [126, 488, 840]) {
+          drawLayeredPixelGlow(ctx, mx, 434, 34 * pulse, 26 * pulse, 251, 191, 36, 0.22, 3);
+        }
+        // Wooden park map signpost anchored into grass (exact 1:1 match to ZOO_PROP_RECTS.hs_altered_zoo_map)
+        drawBevelPanel(ctx, 392, 514, 16, 48, '#5c3a21', '#140b05', 2);
+        drawBevelPanel(ctx, 350, 436, 100, 82, '#6b4226', '#140b05', 3);
+        rect(ctx, 360, 446, 80, 62, '#e2d4b7');
+        rect(ctx, 368, 454, 24, 16, '#4d7c0f');
+        rect(ctx, 404, 456, 26, 14, '#0369a1');
+        rect(ctx, 396, 476, 36, 22, '#1e293b'); // blacked-out Zone 3 area!
+        rect(ctx, 402, 482, 24, 10, '#ef4444');
+        drawLayeredPixelGlow(ctx, 400, 476, 46 * pulse, 36 * pulse, 251, 191, 36, 0.22, 3);
+        drawLayeredPixelGlow(ctx, 930, 500, 26 * pulse, 18 * pulse, 56, 189, 248, 0.34 * pulse, 3);
+        break;
+      }
+
+      case 'whale_aquarium': {
+        const breakerP = clamp01(state.sonarBreakerPulled ?? 0);
+        const isLive = breakerP >= 0.5;
+        // Rising bioluminescent bubbles inside glass tank
+        for (let b = 0; b < 14; b++) {
+          const bx = 96 + ((b * 83) % 1080) + Math.round(Math.sin(t * 2.1 + b) * 6);
+          const by = 430 - Math.round((t * (28 + (b % 4) * 9) + b * 37) % 340);
+          drawPixelArc(ctx, bx, by, b % 3 === 0 ? 5 : 3, b % 3 === 0 ? 5 : 3, 0, Math.PI * 2, 'rgba(186, 230, 253, 0.6)', 1, 12);
+        }
+
+        // Taboo Trap ①: Pulsing Crimson Emergency Pressure Valve on left tank pillar (hi-res 382, 430)
+        {
+          const vx = 382;
+          const vy = 430;
+          const trapArmed = !state.whaleSonarSolved;
+          const vHover = state.hoveredHotspotId === 'taboo_whale_valve';
+          const alarmPulse = 0.55 + 0.45 * Math.sin(t * 7.2);
+          if (trapArmed) {
+            drawLayeredPixelGlow(
+              ctx,
+              vx,
+              vy,
+              Math.round((vHover ? 44 : 34) * (0.88 + 0.14 * alarmPulse)),
+              Math.round((vHover ? 44 : 34) * (0.88 + 0.14 * alarmPulse)),
+              239,
+              68,
+              68,
+              (vHover ? 0.46 : 0.3) * alarmPulse,
+              4
+            );
+          }
+          const rimCol = trapArmed ? (vHover ? '#f87171' : '#dc2626') : '#475569';
+          drawPixelArc(ctx, vx, vy, 15, 15, 0, Math.PI * 2, rimCol, 4, 24);
+          drawPixelLine(ctx, vx - 13, vy, vx + 13, vy, trapArmed ? '#991b1b' : '#334155', 4);
+          drawPixelLine(ctx, vx, vy - 13, vx, vy + 13, trapArmed ? '#991b1b' : '#334155', 4);
+          rect(ctx, vx - 3, vy - 31, 6, 4, trapArmed ? (alarmPulse > 0.52 ? '#ef4444' : '#7f1d1d') : '#10b981');
+        }
+
+        // Live Sonar Waveform Console strip fitted onto the real wooden lectern podium (hi-res 474..524, 492..504)
+        rect(ctx, 474, 492, 50, 12, '#082f49');
+        for (let bar = 0; bar < 7; bar++) {
+          const bh = 3 + Math.round((0.5 + 0.5 * Math.sin(t * 5 + bar * 0.9)) * 7);
+          rect(ctx, 478 + bar * 6, 503 - bh, 4, bh, '#38bdf8');
+        }
+
+        // Interactive Bronze Sonar Master Breaker Lever mounted on right tank pillar (hi-res bx=842, by=386)
+        const bx = 842;
+        const by = 386;
+        const faultPulse = 0.55 + 0.45 * Math.sin(t * 8.0);
+        drawBevelPanel(ctx, bx, by, 64, 114, '#5a3d1e', '#140c04', 3);
+        drawBevelPanel(ctx, bx + 6, by + 8, 52, 98, '#293548', '#090d16', 2);
+        // Fault / Live LED lamps
+        rect(ctx, bx + 16, by + 14, 13, 6, isLive ? '#3f1014' : faultPulse > 0.55 ? '#ef4444' : '#991b1b');
+        rect(ctx, bx + 35, by + 14, 13, 6, isLive ? '#10b981' : '#132329');
+        if (isLive) {
+          drawLayeredPixelGlow(ctx, bx + 41, by + 17, 28, 16, 52, 211, 153, 0.42 * breakerP, 3);
+        } else {
+          drawLayeredPixelGlow(ctx, bx + 22, by + 17, 24, 14, 239, 68, 68, 0.4 * faultPulse, 3);
+        }
+        // Pivoting Bronze Lever Arm (UP -52° -> DOWN +52°)
+        const pivotX = bx + 32;
+        const pivotY = by + 63;
+        const swingRad = (-0.5 + breakerP) * (Math.PI * 0.62);
+        const handleX = Math.round(pivotX + Math.cos(swingRad) * 8);
+        const handleY = Math.round(pivotY + Math.sin(swingRad) * 30);
+        drawPixelLine(ctx, pivotX, pivotY, handleX, handleY, '#b88d42', 6);
+        drawBevelPanel(ctx, handleX - 21, handleY - 6, 42, 13, isLive ? '#0284c7' : '#b91c1c', '#090d16', 2);
+        rect(ctx, handleX - 17, handleY - 3, 34, 3, isLive ? '#a7f3d0' : '#fca5a5');
+        if (breakerP > 0.08) {
+          drawLayeredPixelGlow(ctx, handleX, handleY, 48, 30, 56, 189, 248, 0.32 * breakerP, 3);
+        }
+        break;
+      }
+
+      case 'lion_statue_square': {
+        // Taboo Trap ②: Chained Forbidden Employee Stone Arch Doorway warning pulse & slit eyes (hi-res 120..220, 300..540)
+        const trapArmed = !state.staffRoomUnlocked;
+        const dHover = state.hoveredHotspotId === 'taboo_black_cloak_door';
+        const dreadPulse = 0.55 + 0.45 * Math.sin(t * 5.8);
         if (trapArmed) {
-          drawLayeredPixelGlow(
-            ctx,
-            vx,
-            vy,
-            Math.round((vHover ? 44 : 34) * (0.88 + 0.14 * alarmPulse)),
-            Math.round((vHover ? 44 : 34) * (0.88 + 0.14 * alarmPulse)),
-            239,
-            68,
-            68,
-            (vHover ? 0.46 : 0.3) * alarmPulse,
-            4
-          );
+          drawLayeredPixelGlow(ctx, 170, 386, Math.round((dHover ? 64 : 48) * (0.9 + 0.12 * dreadPulse)), 32, 239, 68, 68, (dHover ? 0.38 : 0.22) * dreadPulse, 3);
+          if (t % 6.5 > 2.2 && t % 6.5 < 4.6) {
+            rect(ctx, 162, 378, 3, 3, '#f8fafc');
+            rect(ctx, 176, 378, 3, 3, '#ef4444');
+          }
         }
-        const rimCol = trapArmed ? (vHover ? '#f87171' : '#dc2626') : '#475569';
-        drawPixelArc(ctx, vx, vy, 15, 15, 0, Math.PI * 2, rimCol, 4, 24);
-        drawPixelLine(ctx, vx - 13, vy, vx + 13, vy, trapArmed ? '#991b1b' : '#334155', 4);
-        drawPixelLine(ctx, vx, vy - 13, vx, vy + 13, trapArmed ? '#991b1b' : '#334155', 4);
-        rect(ctx, vx - 3, vy - 31, 6, 4, trapArmed ? (alarmPulse > 0.52 ? '#ef4444' : '#7f1d1d') : '#10b981');
+
+        // White Lion Statue #1 Interactive Sliding Marble Pedestal Drawer (aligned 1:1 to real HD stone base hi-res x=416..498, y=476..534)
+        const lionSlide = clamp01(state.lionPedestalSlide ?? 0);
+        if (lionSlide > 0.01) {
+          const slidePx = Math.round(lionSlide * 36);
+          drawBevelPanel(ctx, 424 + slidePx, 486, 64, 34, '#cbd5e1', '#1e293b', 2);
+          rect(ctx, 434 + slidePx, 496, 44, 14, '#0f172a');
+          drawLayeredPixelGlow(ctx, 456 + slidePx, 503, 32, 18, 52, 211, 153, 0.45 * lionSlide, 3);
+          rect(ctx, 446 + slidePx, 500, 20, 6, '#34d399');
+        }
+
+        // Far-Right 0404 Archive Keypad & glowing status emblem (clear of right white lion statue, hi-res x=1174..1254)
+        const gateLift = clamp01(state.archiveGateLift ?? (state.staffRoomUnlocked ? 1 : 0));
+        const unlocked = state.staffRoomUnlocked || gateLift > 0.15;
+        if (gateLift > 0.03) {
+          drawLayeredPixelGlow(ctx, 1220, 420, 62, 92, 251, 191, 36, 0.42 * gateLift, 4);
+        }
+        drawBevelPanel(ctx, 1184, 392, 58, 30, unlocked ? '#065f46' : '#1c0b12', unlocked ? '#10b981' : '#ef4444', 2);
+        ctx.fillStyle = unlocked ? '#6ee7b7' : '#fca5a5';
+        ctx.font = 'bold 13px monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(unlocked ? '0404' : '----', 1213, 407);
+        const ledPulse = 0.55 + 0.45 * Math.sin(t * 6.8);
+        rect(ctx, 1208, 382, 10, 6, unlocked ? '#10b981' : ledPulse > 0.5 ? '#ef4444' : '#7f1d1d');
+        drawLayeredPixelGlow(
+          ctx,
+          1213,
+          385,
+          unlocked ? 26 : 22,
+          unlocked ? 20 : 16,
+          unlocked ? 16 : 239,
+          unlocked ? 185 : 68,
+          unlocked ? 129 : 68,
+          unlocked ? 0.44 : 0.36 * ledPulse,
+          3
+        );
+        break;
       }
 
-      // Live Sonar Waveform Console strip fitted onto the real wooden lectern podium (hi-res 474..524, 492..504)
-      rect(ctx, 474, 492, 50, 12, '#082f49');
-      for (let bar = 0; bar < 7; bar++) {
-        const bh = 3 + Math.round((0.5 + 0.5 * Math.sin(t * 5 + bar * 0.9)) * 7);
-        rect(ctx, 478 + bar * 6, 503 - bh, 4, bh, '#38bdf8');
+      case 'staff_archive': {
+        // Emerald banker's lamp glow right on the real desk lamp (hi-res 560, 488)
+        drawLayeredPixelGlow(ctx, 560, 488, 86, 66, 251, 191, 36, 0.28, 4);
+        // Spinning projector film reels resting on the right edge of the wooden desk (hi-res 694, 496 & 726, 496)
+        const reelAngle = t * (state.projectorLit ? 5.6 : 1.3);
+        for (const rcx of [694, 726]) {
+          fillPixelEllipse(ctx, rcx, 496, 12, 12, '#d97706');
+          fillPixelEllipse(ctx, rcx, 496, 8, 8, '#1e293b');
+          for (let sp = 0; sp < 3; sp++) {
+            const a = reelAngle + (sp * Math.PI * 2) / 3;
+            drawPixelLine(ctx, rcx, 496, rcx + Math.cos(a) * 9, 496 + Math.sin(a) * 9, '#fde047', 2);
+          }
+          fillPixelEllipse(ctx, rcx, 496, 3, 3, '#fef9c3');
+        }
+        // Starlight Whale Hologram projected cleanly onto the actual right-side blank projection screen (hi-res x=824..1136, y=236..472)
+        if (state.projectorLit || state.stageCue === 'projector_beam' || state.stageCue === 'dawn_opening') {
+          const pulse = 0.86 + 0.14 * Math.sin(t * 4.8);
+          drawLightCone(ctx, 738, 492, 18, 240, 210, 125, 211, 252, 0.2 * pulse, 150);
+          const hx = 980 + Math.round(Math.sin(t * 2) * 14);
+          const hy = 354 + Math.round(Math.cos(t * 2.4) * 10);
+          drawLayeredPixelGlow(ctx, hx, hy, 82, 38, 56, 189, 248, 0.34 * pulse, 4);
+          fillPixelEllipse(ctx, hx, hy, 44, 15, 'rgba(186,230,253,0.82)');
+          fillPixelEllipse(ctx, hx + 14, hy + 4, 26, 9, 'rgba(240,249,255,0.88)');
+          rect(ctx, hx - 56, hy - 11, 15, 22, 'rgba(125,211,252,0.78)');
+        }
+        break;
       }
-
-      // Interactive Bronze Sonar Master Breaker Lever mounted on right tank pillar (hi-res bx=842, by=386)
-      const bx = 842;
-      const by = 386;
-      const faultPulse = 0.55 + 0.45 * Math.sin(t * 8.0);
-      drawBevelPanel(ctx, bx, by, 64, 114, '#5a3d1e', '#140c04', 3);
-      drawBevelPanel(ctx, bx + 6, by + 8, 52, 98, '#293548', '#090d16', 2);
-      // Fault / Live LED lamps
-      rect(ctx, bx + 16, by + 14, 13, 6, isLive ? '#3f1014' : faultPulse > 0.55 ? '#ef4444' : '#991b1b');
-      rect(ctx, bx + 35, by + 14, 13, 6, isLive ? '#10b981' : '#132329');
-      if (isLive) {
-        drawLayeredPixelGlow(ctx, bx + 41, by + 17, 28, 16, 52, 211, 153, 0.42 * breakerP, 3);
-      } else {
-        drawLayeredPixelGlow(ctx, bx + 22, by + 17, 24, 14, 239, 68, 68, 0.4 * faultPulse, 3);
-      }
-      // Pivoting Bronze Lever Arm (UP -52° -> DOWN +52°)
-      const pivotX = bx + 32;
-      const pivotY = by + 63;
-      const swingRad = (-0.5 + breakerP) * (Math.PI * 0.62);
-      const handleX = Math.round(pivotX + Math.cos(swingRad) * 8);
-      const handleY = Math.round(pivotY + Math.sin(swingRad) * 30);
-      drawPixelLine(ctx, pivotX, pivotY, handleX, handleY, '#b88d42', 6);
-      drawBevelPanel(ctx, handleX - 21, handleY - 6, 42, 13, isLive ? '#0284c7' : '#b91c1c', '#090d16', 2);
-      rect(ctx, handleX - 17, handleY - 3, 34, 3, isLive ? '#a7f3d0' : '#fca5a5');
-      if (breakerP > 0.08) {
-        drawLayeredPixelGlow(ctx, handleX, handleY, 48, 30, 56, 189, 248, 0.32 * breakerP, 3);
-      }
-      break;
     }
 
-    case 'lion_statue_square': {
-      // Taboo Trap ②: Chained Forbidden Employee Stone Arch Doorway warning pulse & slit eyes (hi-res 120..220, 300..540)
-      const trapArmed = !state.staffRoomUnlocked;
-      const dHover = state.hoveredHotspotId === 'taboo_black_cloak_door';
-      const dreadPulse = 0.55 + 0.45 * Math.sin(t * 5.8);
-      if (trapArmed) {
-        drawLayeredPixelGlow(ctx, 170, 386, Math.round((dHover ? 64 : 48) * (0.9 + 0.12 * dreadPulse)), 32, 239, 68, 68, (dHover ? 0.38 : 0.22) * dreadPulse, 3);
-        if (t % 6.5 > 2.2 && t % 6.5 < 4.6) {
-          rect(ctx, 162, 378, 3, 3, '#f8fafc');
-          rect(ctx, 176, 378, 3, 3, '#ef4444');
-        }
-      }
-
-      // White Lion Statue #1 Interactive Sliding Marble Pedestal Drawer (aligned 1:1 to real HD stone base hi-res x=416..498, y=476..534)
-      const lionSlide = clamp01(state.lionPedestalSlide ?? 0);
-      if (lionSlide > 0.01) {
-        const slidePx = Math.round(lionSlide * 36);
-        drawBevelPanel(ctx, 424 + slidePx, 486, 64, 34, '#cbd5e1', '#1e293b', 2);
-        rect(ctx, 434 + slidePx, 496, 44, 14, '#0f172a');
-        drawLayeredPixelGlow(ctx, 456 + slidePx, 503, 32, 18, 52, 211, 153, 0.45 * lionSlide, 3);
-        rect(ctx, 446 + slidePx, 500, 20, 6, '#34d399');
-      }
-
-      // Far-Right 0404 Archive Keypad & glowing status emblem (clear of right white lion statue, hi-res x=1174..1254)
-      const gateLift = clamp01(state.archiveGateLift ?? (state.staffRoomUnlocked ? 1 : 0));
-      const unlocked = state.staffRoomUnlocked || gateLift > 0.15;
-      if (gateLift > 0.03) {
-        drawLayeredPixelGlow(ctx, 1220, 420, 62, 92, 251, 191, 36, 0.42 * gateLift, 4);
-      }
-      drawBevelPanel(ctx, 1184, 392, 58, 30, unlocked ? '#065f46' : '#1c0b12', unlocked ? '#10b981' : '#ef4444', 2);
-      ctx.fillStyle = unlocked ? '#6ee7b7' : '#fca5a5';
-      ctx.font = 'bold 13px monospace';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(unlocked ? '0404' : '----', 1213, 407);
-      const ledPulse = 0.55 + 0.45 * Math.sin(t * 6.8);
-      rect(ctx, 1208, 382, 10, 6, unlocked ? '#10b981' : ledPulse > 0.5 ? '#ef4444' : '#7f1d1d');
-      drawLayeredPixelGlow(
-        ctx,
-        1213,
-        385,
-        unlocked ? 26 : 22,
-        unlocked ? 20 : 16,
-        unlocked ? 16 : 239,
-        unlocked ? 185 : 68,
-        unlocked ? 129 : 68,
-        unlocked ? 0.44 : 0.36 * ledPulse,
-        3
-      );
-      break;
-    }
-
-    case 'staff_archive': {
-      // Emerald banker's lamp glow right on the real desk lamp (hi-res 560, 488)
-      drawLayeredPixelGlow(ctx, 560, 488, 86, 66, 251, 191, 36, 0.28, 4);
-      // Spinning projector film reels resting on the right edge of the wooden desk (hi-res 694, 496 & 726, 496)
-      const reelAngle = t * (state.projectorLit ? 5.6 : 1.3);
-      for (const rcx of [694, 726]) {
-        fillPixelEllipse(ctx, rcx, 496, 12, 12, '#d97706');
-        fillPixelEllipse(ctx, rcx, 496, 8, 8, '#1e293b');
-        for (let sp = 0; sp < 3; sp++) {
-          const a = reelAngle + (sp * Math.PI * 2) / 3;
-          drawPixelLine(ctx, rcx, 496, rcx + Math.cos(a) * 9, 496 + Math.sin(a) * 9, '#fde047', 2);
-        }
-        fillPixelEllipse(ctx, rcx, 496, 3, 3, '#fef9c3');
-      }
-      // Starlight Whale Hologram projected cleanly onto the actual right-side blank projection screen (hi-res x=824..1136, y=236..472)
-      if (state.projectorLit || state.stageCue === 'projector_beam' || state.stageCue === 'dawn_opening') {
-        const pulse = 0.86 + 0.14 * Math.sin(t * 4.8);
-        drawLightCone(ctx, 738, 492, 18, 240, 210, 125, 211, 252, 0.2 * pulse, 150);
-        const hx = 980 + Math.round(Math.sin(t * 2) * 14);
-        const hy = 354 + Math.round(Math.cos(t * 2.4) * 10);
-        drawLayeredPixelGlow(ctx, hx, hy, 82, 38, 56, 189, 248, 0.34 * pulse, 4);
-        fillPixelEllipse(ctx, hx, hy, 44, 15, 'rgba(186,230,253,0.82)');
-        fillPixelEllipse(ctx, hx + 14, hy + 4, 26, 9, 'rgba(240,249,255,0.88)');
-        rect(ctx, hx - 56, hy - 11, 15, 22, 'rgba(125,211,252,0.78)');
-      }
-      break;
-    }
+  } finally {
+    endHiRes(ctx);
   }
-
-  endHiRes(ctx);
 }
 
 // ============================================================================
@@ -4440,157 +4511,212 @@ function drawZooHdLiveMechanisms(
 
 export function renderMidnightZooZone(
   ctx: CanvasRenderingContext2D,
-  state: ZooRenderState
+  rawState: ZooRenderState
 ): void {
-  if (ctx.canvas.width <= 0 || ctx.canvas.height <= 0) return;
+  if (
+    ctx.canvas &&
+    (!Number.isFinite(ctx.canvas.width) ||
+      !Number.isFinite(ctx.canvas.height) ||
+      ctx.canvas.width <= 0 ||
+      ctx.canvas.height <= 0)
+  ) {
+    return;
+  }
+
+  const safeTime = Number.isFinite(rawState.time) ? Math.max(0, rawState.time) : 0;
+  const safePlayerX = Number.isFinite(rawState.playerX) ? rawState.playerX : ZOO_W / 2;
+  const safePlayerHopY = Number.isFinite(rawState.playerHopY) ? rawState.playerHopY : 0;
+  const safeWalkTargetX =
+    rawState.walkTargetX !== null && Number.isFinite(rawState.walkTargetX)
+      ? rawState.walkTargetX
+      : null;
+  const safeActors = rawState.actors
+    .filter((a) => Number.isFinite(a.x) && Number.isFinite(a.y))
+    .map((a) => (Number.isFinite(a.hopOffset) ? a : { ...a, hopOffset: 0 }));
+  const state: ZooRenderState = {
+    ...rawState,
+    time: safeTime,
+    playerX: safePlayerX,
+    playerHopY: safePlayerHopY,
+    walkTargetX: safeWalkTargetX,
+    actors: safeActors,
+    dawnProgress: clamp01(rawState.dawnProgress),
+    sonarBreakerPulled:
+      rawState.sonarBreakerPulled !== undefined ? clamp01(rawState.sonarBreakerPulled) : undefined,
+    lionPedestalSlide:
+      rawState.lionPedestalSlide !== undefined ? clamp01(rawState.lionPedestalSlide) : undefined,
+    archiveGateLift:
+      rawState.archiveGateLift !== undefined ? clamp01(rawState.archiveGateLift) : undefined,
+    horrorIntensity:
+      rawState.horrorIntensity !== undefined ? clamp01(rawState.horrorIntensity) : undefined,
+  };
+
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
+  try {
+    ctx.imageSmoothingEnabled = false;
 
-  const camApplied = beginCinematicCameraTransform(ctx, state.cinematicCam, ZOO_W, ZOO_H);
+    let camApplied = false;
+    let renderCompleted = false;
+    try {
+      camApplied = beginCinematicCameraTransform(ctx, state.cinematicCam, ZOO_W, ZOO_H);
 
-  // 1. HD Instance Room Backdrop (+ Independent Live Mechanisms) OR Hand-crafted Native 1280×720 Procedural Fallback
-  const hdSceneId = ZOO_HD_SCENE_IDS[state.zoneId];
-  const dawn = clamp01(state.dawnProgress);
-  const horrorAmt = clamp01(state.horrorIntensity ?? 0);
-  const hdOtherworldAlpha =
-    Boolean(state.otherworldActive) || horrorAmt >= 0.62
-      ? clamp01(Math.max(horrorAmt, 0.65) * (1 - dawn))
-      : 0;
+      // 1. HD Instance Room Backdrop (+ Independent Live Mechanisms) OR Hand-crafted Native 1280×720 Procedural Fallback
+      const hdSceneId = ZOO_HD_SCENE_IDS[state.zoneId];
+      const dawn = clamp01(state.dawnProgress);
+      const horrorAmt = clamp01(state.horrorIntensity ?? 0);
+      const hdOtherworldAlpha =
+        Boolean(state.otherworldActive) || horrorAmt >= 0.62
+          ? clamp01(Math.max(horrorAmt, 0.65) * (1 - dawn))
+          : 0;
 
-  const drewHdZoo = drawHdInstanceBackdrop(ctx, hdSceneId, ZOO_W, ZOO_H, {
-    dawnProgress: dawn,
-    otherworldAlpha: hdOtherworldAlpha,
-  });
-  if (drewHdZoo) {
-    drawZooHdLiveMechanisms(ctx, state);
-  } else {
-    switch (state.zoneId) {
-      case 'gate_plaza':
-        drawGatePlazaZone(ctx, state);
-        break;
-      case 'rabbit_deer_lane':
-        drawRabbitDeerLaneZone(ctx, state);
-        break;
-      case 'whale_aquarium':
-        drawWhaleAquariumZone(ctx, state);
-        break;
-      case 'lion_statue_square':
-        drawLionStatueSquareZone(ctx, state);
-        break;
-      case 'staff_archive':
-        drawStaffArchiveZone(ctx, state);
-        break;
-    }
-  }
+      const drewHdZoo = drawHdInstanceBackdrop(ctx, hdSceneId, ZOO_W, ZOO_H, {
+        dawnProgress: dawn,
+        otherworldAlpha: hdOtherworldAlpha,
+      });
+      if (drewHdZoo) {
+        drawZooHdLiveMechanisms(ctx, state);
+      } else {
+        switch (state.zoneId) {
+          case 'gate_plaza':
+            drawGatePlazaZone(ctx, state);
+            break;
+          case 'rabbit_deer_lane':
+            drawRabbitDeerLaneZone(ctx, state);
+            break;
+          case 'whale_aquarium':
+            drawWhaleAquariumZone(ctx, state);
+            break;
+          case 'lion_statue_square':
+            drawLionStatueSquareZone(ctx, state);
+            break;
+          case 'staff_archive':
+            drawStaffArchiveZone(ctx, state);
+            break;
+        }
+      }
 
-  // 1b. Gritty 16+ Environmental Horror Details (crimson seepage, claw gouges, cobwebs, hedge eyes)
-  drawZooHorrorDetails(ctx, state);
+      // 1b. Gritty 16+ Environmental Horror Details (crimson seepage, claw gouges, cobwebs, hedge eyes)
+      drawZooHorrorDetails(ctx, state);
 
-  // 2. Interconnected Zoo Gates (hidden cleanly during cutscenes)
-  drawZoneGates(ctx, state, drewHdZoo);
+      // 2. Interconnected Zoo Gates (hidden cleanly during cutscenes)
+      drawZoneGates(ctx, state, drewHdZoo);
 
-  // 3. Click-to-walk floor ripple
-  const floorY = drewHdZoo ? getZooFloorY(state.zoneId) : ZOO_FLOOR_Y;
-  const floorDeltaY = floorY - ZOO_FLOOR_Y;
-  if (state.walkTargetX !== null) {
-    drawWalkTargetBeacon(ctx, state.walkTargetX, state.time, floorY);
-  }
+      // 3. Click-to-walk floor ripple (always use getZooFloorY so fallback sprites align with MidnightZooGame hitboxes)
+      const floorY = getZooFloorY(state.zoneId);
+      const floorDeltaY = floorY - ZOO_FLOOR_Y;
+      if (state.walkTargetX !== null) {
+        drawWalkTargetBeacon(ctx, state.walkTargetX, state.time, floorY);
+      }
 
-  // 4. Glowing Rule Clue & Staff Beacons (empty during cutscenes!)
-  drawHotspotsAndBeacons(ctx, state);
+      // 4. Glowing Rule Clue & Staff Beacons (empty during cutscenes!)
+      drawHotspotsAndBeacons(ctx, state);
 
-  // 5. Y-Sorted Cast (Unified 72×96 Town-Grade Sprites) + Player Layer
-  const timeMs = Math.max(0, Math.round(state.time * 1000));
-  type DepthEnt =
-    | { kind: 'actor'; y: number; order: number; actor: ZooRenderActor }
-    | { kind: 'player'; y: number; order: number };
+      // 5. Y-Sorted Cast (Unified 72×96 Town-Grade Sprites) + Player Layer
+      const timeMs = Math.max(0, Math.round(state.time * 1000));
+      type DepthEnt =
+        | { kind: 'actor'; y: number; order: number; actor: ZooRenderActor }
+        | { kind: 'player'; y: number; order: number };
 
-  const entities: DepthEnt[] = state.actors.map((actor, idx) => ({
-    kind: 'actor',
-    y: actor.y + floorDeltaY,
-    order: idx,
-    actor,
-  }));
-  entities.push({ kind: 'player', y: floorY, order: 10000 });
-  entities.sort((a, b) => (a.y !== b.y ? a.y - b.y : a.order - b.order));
+      const entities: DepthEnt[] = state.actors.map((actor, idx) => ({
+        kind: 'actor',
+        y: actor.y + floorDeltaY,
+        order: idx,
+        actor,
+      }));
+      entities.push({ kind: 'player', y: floorY, order: 10000 });
+      entities.sort((a, b) => (a.y !== b.y ? a.y - b.y : a.order - b.order));
 
-  for (const ent of entities) {
-    if (ent.kind === 'actor') {
-      drawZooActorSprite(ctx, ent.actor, state, timeMs, floorDeltaY);
-    } else {
-      if (state.playerSpeaking) {
-        const pulse = 0.88 + 0.12 * Math.sin(state.time * 5.2);
-        drawLayeredGlow(
-          ctx,
-          state.playerX,
-          floorY + 1,
-          22 * pulse,
-          7.5 * pulse,
-          251,
-          191,
-          36,
-          0.36,
-          3
-        );
-        ctx.save();
-        ctx.strokeStyle = 'rgba(254, 240, 138, 0.78)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.ellipse(
-          Math.round(state.playerX),
-          floorY + 1,
-          Math.round(17 * pulse),
-          Math.round(5.4 * pulse),
-          0,
-          0,
-          Math.PI * 2
-        );
-        ctx.stroke();
+      for (const ent of entities) {
+        if (ent.kind === 'actor') {
+          drawZooActorSprite(ctx, ent.actor, state, timeMs, floorDeltaY);
+        } else {
+          if (state.playerSpeaking) {
+            const pulse = 0.88 + 0.12 * Math.sin(state.time * 5.2);
+            drawLayeredGlow(
+              ctx,
+              state.playerX,
+              floorY + 1,
+              22 * pulse,
+              7.5 * pulse,
+              251,
+              191,
+              36,
+              0.36,
+              3
+            );
+            ctx.save();
+            try {
+              ctx.strokeStyle = 'rgba(254, 240, 138, 0.78)';
+              ctx.lineWidth = 1;
+              ctx.beginPath();
+              ctx.ellipse(
+                Math.round(state.playerX),
+                floorY + 1,
+                Math.max(1, Math.round(17 * pulse)),
+                Math.max(1, Math.round(5.4 * pulse)),
+                0,
+                0,
+                Math.PI * 2
+              );
+              ctx.stroke();
+            } finally {
+              ctx.restore();
+            }
+          }
+
+          const playerScale = 1.52;
+          ctx.save();
+          try {
+            ctx.translate(Math.round(state.playerX), Math.round(floorY - state.playerHopY));
+            ctx.scale(playerScale, playerScale);
+            drawWorldCharacter(
+              ctx,
+              0,
+              0,
+              state.character,
+              state.facing,
+              state.walking,
+              timeMs,
+              false
+            );
+          } finally {
+            ctx.restore();
+          }
+
+          // Cute blue-pinecone moonlit guide lantern held in night zones!
+          if (state.zoneId !== 'staff_archive') {
+            const dir = state.facing === 'right' ? 1 : -1;
+            const lx = Math.round(state.playerX + dir * Math.round(9 * playerScale));
+            const ly = Math.round(floorY - state.playerHopY - Math.round(22 * playerScale));
+            bevelRect(ctx, lx - 3, ly - 3, 6, 8, '#0284c7', '#082f49');
+            rect(ctx, lx - 1, ly - 1, 3, 4, '#e0f2fe');
+            drawLayeredGlow(ctx, lx, ly + 1, 24, 20, 56, 189, 248, 0.26, 3);
+          }
+        }
+      }
+
+      // 6. Moonlight Atmosphere & Sunrise Finale Rays
+      drawZooAtmosphere(ctx, state, floorY);
+
+      // 6B. Pixelcore 2D Scene Lighting, Bioluminescent Aquarium Shafts, Crevice Occlusion & Gothic Iron Framing
+      applyPixelcoreSceneLighting(ctx, ZOO_W, ZOO_H, state.time, buildZooPixelcorePreset(state));
+
+      // 7. Foreground Architectural Curb
+      drawForegroundCurb(ctx, drewHdZoo);
+
+      // 8. Unobstructed Emote Bubbles & Crisp Non-Overlapping Nameplates
+      drawZooActorOverlays(ctx, state, floorDeltaY);
+      drawPlayerNameplate(ctx, state, floorY);
+
+      renderCompleted = true;
+    } finally {
+      if (renderCompleted) {
+        endCinematicCameraTransform(ctx, state.cinematicCam, camApplied, ZOO_W, ZOO_H);
+      } else if (camApplied) {
         ctx.restore();
       }
-
-      const playerScale = 1.52;
-      ctx.save();
-      ctx.translate(Math.round(state.playerX), Math.round(floorY - state.playerHopY));
-      ctx.scale(playerScale, playerScale);
-      drawWorldCharacter(
-        ctx,
-        0,
-        0,
-        state.character,
-        state.facing,
-        state.walking,
-        timeMs,
-        false
-      );
-      ctx.restore();
-
-      // Cute blue-pinecone moonlit guide lantern held in night zones!
-      if (state.zoneId !== 'staff_archive') {
-        const dir = state.facing === 'right' ? 1 : -1;
-        const lx = Math.round(state.playerX + dir * Math.round(9 * playerScale));
-        const ly = Math.round(floorY - state.playerHopY - Math.round(22 * playerScale));
-        bevelRect(ctx, lx - 3, ly - 3, 6, 8, '#0284c7', '#082f49');
-        rect(ctx, lx - 1, ly - 1, 3, 4, '#e0f2fe');
-        drawLayeredGlow(ctx, lx, ly + 1, 24, 20, 56, 189, 248, 0.26, 3);
-      }
     }
+  } finally {
+    ctx.restore();
   }
-
-  // 6. Moonlight Atmosphere & Sunrise Finale Rays
-  drawZooAtmosphere(ctx, state, floorY);
-
-  // 6B. Pixelcore 2D Scene Lighting, Bioluminescent Aquarium Shafts, Crevice Occlusion & Gothic Iron Framing
-  applyPixelcoreSceneLighting(ctx, ZOO_W, ZOO_H, state.time, buildZooPixelcorePreset(state));
-
-  // 7. Foreground Architectural Curb
-  drawForegroundCurb(ctx, drewHdZoo);
-
-  // 8. Unobstructed Emote Bubbles & Crisp Non-Overlapping Nameplates
-  drawZooActorOverlays(ctx, state, floorDeltaY);
-  drawPlayerNameplate(ctx, state, floorY);
-
-  endCinematicCameraTransform(ctx, state.cinematicCam, camApplied, ZOO_W, ZOO_H);
-
-  ctx.restore();
 }

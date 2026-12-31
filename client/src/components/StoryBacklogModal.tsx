@@ -806,6 +806,7 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
                         data-active={active ? 'true' : undefined}
                         tabIndex={active ? 0 : -1}
                         onKeyDown={(e) => {
+                          if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.nativeEvent.isComposing || e.keyCode === 229) return;
                           let nextIdx: number | null = null;
                           if (e.key === 'ArrowRight') {
                             nextIdx = (idx + 1) % arr.length;

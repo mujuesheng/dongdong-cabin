@@ -27,6 +27,7 @@ import { hash2d, hexToRgb, px, rect, shadeHex } from './pixelRenderer';
 import { drawNb3Sprite } from './nb3SpriteEngine';
 import {
   applyPixelcoreSceneLighting,
+  disposePixelcoreLightingResources,
   isPixelcoreReducedMotion,
   type PixelcoreLightingPreset,
 } from './pixelcoreLighting2D';
@@ -530,12 +531,15 @@ function drawPixelGlow(
   rings = 4
 ): void {
   ctx.save();
+  try {
   for (let i = rings; i >= 1; i--) {
     const frac = i / rings;
     ctx.globalAlpha = maxAlpha * (1 - frac * 0.72) * 0.62;
     fillPixelEllipse(ctx, cx, cy, Math.round(radiusX * frac), Math.round(radiusY * frac), color);
   }
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 function drawWoodPlanks(
@@ -1518,6 +1522,7 @@ function drawSculptedPixelCloud(
   ];
 
   ctx.save();
+  try {
   ctx.globalAlpha = skyMode === 'night' ? 0.55 : skyMode === 'sunset' ? 0.85 : 0.92;
   for (const [ox, oy, rx, ry] of puffs) {
     fillPixelEllipse(ctx, cx + ox * scale, cy + oy * scale + 5 * scale, rx * scale, ry * scale, shCol);
@@ -1536,7 +1541,9 @@ function drawSculptedPixelCloud(
       hiCol
     );
   }
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 function drawFacetedMountainsAndPineRidge(ctx: CanvasRenderingContext2D, skyMode: SkyMode, t: number): void {
@@ -1602,6 +1609,7 @@ function drawFacetedMountainsAndPineRidge(ctx: CanvasRenderingContext2D, skyMode
 
   // Soft drifting alpine valley mist hovering at the mountain feet
   ctx.save();
+  try {
   const mistCol = skyMode === 'night' ? '#36527d' : skyMode === 'sunset' ? '#fbcfe8' : '#e0f2fe';
   const mistDrift = Math.round(Math.sin(t * 0.35) * 22);
   ctx.globalAlpha = skyMode === 'night' ? 0.16 : 0.28;
@@ -1611,7 +1619,9 @@ function drawFacetedMountainsAndPineRidge(ctx: CanvasRenderingContext2D, skyMode
     const mx = ((i * 168 + mistDrift + HIRES_W) % (HIRES_W + 160)) - 80;
     fillPixelEllipse(ctx, mx, 312 + (i % 3) * 8, 92, 12, mistCol);
   }
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 
   // Rolling snow-blanketed foothill silhouette
   const hillBack = skyMode === 'night' ? '#385880' : skyMode === 'sunset' ? '#8c6996' : '#c6def2';
@@ -1971,9 +1981,12 @@ function drawAlpineSplitRailFence(
   const yTop = yBase - 26;
   // Ground shadow
   ctx.save();
+  try {
   ctx.globalAlpha = 0.24;
   rect(ctx, xStart - 2, yBase - 1, xEnd - xStart + 4, 5, '#274261');
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 
   // Horizontal beveled split-rails
   drawBevelPanel(ctx, xStart, yTop + 6, xEnd - xStart, 6, '#7a4927', '#23140e', 1);
@@ -2090,6 +2103,7 @@ function drawBoulderRimmedCrystalLake(
     [lcx + 56, lcy + 10, 14],
   ];
   ctx.save();
+  try {
   ctx.globalAlpha = 0.48;
   for (const [sx, sy, len] of shineStreaks) {
     drawPixelLine(ctx, sx, sy, sx + len, sy - Math.round(len * 0.55), '#ffffff', 2);
@@ -2099,7 +2113,9 @@ function drawBoulderRimmedCrystalLake(
   drawPixelLine(ctx, lcx - 52, lcy - 26, lcx - 30, lcy - 12, '#0c2d48', 1);
   drawPixelLine(ctx, lcx - 30, lcy - 12, lcx - 40, lcy + 4, '#0c2d48', 1);
   drawPixelLine(ctx, lcx + 68, lcy - 18, lcx + 90, lcy - 2, '#0c2d48', 1);
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 
   // Animated twinkling starlight skating glints!
   for (let s = 0; s < 10; s++) {
@@ -2202,9 +2218,12 @@ function drawHiResSprucePine(
 
   // Cast snow shadow
   ctx.save();
+  try {
   ctx.globalAlpha = 0.26;
   fillPixelEllipse(ctx, x + 3, y + 3, Math.round(31 * scale), Math.round(8 * scale), '#1b3452');
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 
   const hdPineSz = Math.round(138 * scale);
   if (drawModularSpriteBottom(ctx, 'props', 'nature_snow_pine', x + Math.round(sway * 0.3), y + 4, hdPineSz, hdPineSz, { flipX: seed % 2 === 1 })) {
@@ -2332,10 +2351,13 @@ function drawHiResAuroraStation(
     const sy = Math.round(354 - p * 44);
     const sr = Math.round(6 + p * 9);
     ctx.save();
+    try {
     ctx.globalAlpha = Math.sin(p * Math.PI) * 0.68;
     fillPixelEllipse(ctx, sx + 2, sy + 2, sr, Math.round(sr * 0.78), '#cbd5e1');
     fillPixelEllipse(ctx, sx, sy, sr, Math.round(sr * 0.75), '#ffffff');
-    ctx.restore();
+    } finally {
+      ctx.restore();
+    }
   }
 
   // Three warm glowing paned passenger windows with curtains & mullions
@@ -2362,9 +2384,12 @@ function drawHiResAuroraStation(
   // 3. Stone-and-Timber Alpine Station Platform & Shingled Waiting Shelter (x: 34..246, y: 332..514)
   // Cast ground shadow
   ctx.save();
+  try {
   ctx.globalAlpha = 0.28;
   fillRoundedPixelRect(ctx, 30, 506, 220, 14, 4, '#1b3452');
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 
   // Fieldstone masonry platform base + beveled wooden deck planks
   drawFieldstoneWall(ctx, 36, 488, 208, 24, '#7d8a9c', '#1e293b', 18, 10, 33, true);
@@ -2375,9 +2400,12 @@ function drawHiResAuroraStation(
   // Carved Stone Cheek Walls + 3-Tier Snow-Dusted Alpine Station Entrance Steps (x: 110..194, y: 486..516)
   // Soft stair cast shadow onto snow promenade
   ctx.save();
+  try {
   ctx.globalAlpha = 0.28;
   rect(ctx, 108, 514, 90, 5, '#1b3452');
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
   // 3 Graduated stone-rimmed timber treads with bright nosing, cast riser shadows & snow-dusted corners
   const stSteps: readonly { x: number; y: number; w: number; h: number; base: string; hi: string }[] = [
     { x: 124, y: 488, w: 56, h: 9, base: '#96613a', hi: '#c98e59' },
@@ -2480,9 +2508,12 @@ function drawHiResCocoaChalet(
 
   // 1. Soft ground contact shadow
   ctx.save();
+  try {
   ctx.globalAlpha = 0.28;
   fillRoundedPixelRect(ctx, sx - 12, sy + 136, wallW + 24, 16, 6, '#1b3452');
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 
   // 2. Mortared Fieldstone Chimney + Snow Cap + Billowing Layered Pixel Smoke!
   drawFieldstoneWall(ctx, sx + 128, sy - 38, 28, 62, '#7b6b6b', '#23140e', 12, 8, 51, false);
@@ -2496,11 +2527,14 @@ function drawHiResCocoaChalet(
     const rx0 = Math.round(6 + p * 11);
     const ry0 = Math.round(5 + p * 8);
     ctx.save();
+    try {
     ctx.globalAlpha = Math.sin(p * Math.PI) * 0.68;
     fillPixelEllipse(ctx, cx0 + 2, cy0 + 2, rx0, ry0, '#cbd5e1');
     fillPixelEllipse(ctx, cx0, cy0, rx0, ry0, '#f8fafc');
     fillPixelEllipse(ctx, cx0 - 2, cy0 - 2, Math.max(3, Math.round(rx0 * 0.6)), Math.max(2, Math.round(ry0 * 0.55)), '#ffffff');
-    ctx.restore();
+    } finally {
+      ctx.restore();
+    }
   }
 
   // 3. Horizontal Beveled Honey-Cedar Chinked Log Cabin Walls + Stone Foundation
@@ -2583,12 +2617,15 @@ function drawHiResCocoaChalet(
   const foxSprite = getFrostFoxSprite(foxFrame, foxBlink);
   if (foxSprite) {
     ctx.save();
+    try {
     ctx.beginPath();
     ctx.rect(winX, winY - 2, winW, winH + 4);
     ctx.clip();
     const foxBob = Math.round(Math.sin(t * 2.8) * 1.2);
     ctx.drawImage(foxSprite, Math.round(sx + wallW / 2 - 36), Math.round(winY - 12 + foxBob), 72, 96);
-    ctx.restore();
+    } finally {
+      ctx.restore();
+    }
   }
 
   // Beveled Oak Serving Counter Sill + Copper Kettle & Marshmallow Mug
@@ -2686,9 +2723,12 @@ function drawHiResBellTower(
 
   // 1. Ground contact shadow
   ctx.save();
+  try {
   ctx.globalAlpha = 0.28;
   fillRoundedPixelRect(ctx, cx - 60, baseY - 4, 120, 16, 6, '#1b3452');
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 
   // Modular HD Aurora Belltower Sprite (keeps live ringing snow cascade & hover aura!)
   if (drawModularSpriteBottom(ctx, 'buildings', 'prop_aurora_belltower', cx, baseY + 4, 158, 318)) {
@@ -2892,10 +2932,13 @@ function drawHiResSnowstormManor(
         const env = Math.sin(p * Math.PI);
         const mw = 34 + (m % 3) * 18;
         ctx.save();
+        try {
         ctx.globalAlpha = 0.44 * env;
         fillPixelEllipse(ctx, wx, wy, mw, 7 + (m % 2) * 3, m % 2 === 0 ? '#4c1d95' : '#3b0764');
         fillPixelEllipse(ctx, wx + 6, wy - 2, Math.round(mw * 0.65), 4, '#7e22ce');
-        ctx.restore();
+        } finally {
+          ctx.restore();
+        }
       }
       if (hovered) {
         drawPixelGlow(ctx, mx + 2, 380, 114, '#c084fc', 0.26, 128, 3);
@@ -3040,9 +3083,12 @@ function drawHiResSnowstormManor(
 
     // Carved Gothic Basalt Cheek Walls + 3-Tier Snow-Dusted Manor Steps with Cast Riser Shadows
     ctx.save();
+    try {
     ctx.globalAlpha = 0.34;
     rect(ctx, mx - 56, 516, 116, 5, '#07050f');
-    ctx.restore();
+    } finally {
+      ctx.restore();
+    }
     const darkSteps: readonly { x: number; y: number; w: number; h: number; base: string; hi: string }[] = [
       { x: mx - 36, y: 492, w: 76, h: 9, base: '#302d47', hi: '#565278' },
       { x: mx - 42, y: 500, w: 88, h: 9, base: '#3a3654', hi: '#645f8a' },
@@ -3104,10 +3150,13 @@ function drawHiResSnowstormManor(
       const env = Math.sin(p * Math.PI);
       const mw = 34 + (m % 3) * 18;
       ctx.save();
+      try {
       ctx.globalAlpha = 0.44 * env;
       fillPixelEllipse(ctx, wx, wy, mw, 7 + (m % 2) * 3, m % 2 === 0 ? '#4c1d95' : '#3b0764');
       fillPixelEllipse(ctx, wx + 6, wy - 2, Math.round(mw * 0.65), 4, '#7e22ce');
-      ctx.restore();
+      } finally {
+        ctx.restore();
+      }
     }
     // Sweeping chill blizzard gusts across battlements
     for (let w = 0; w < 6; w++) {
@@ -3196,10 +3245,13 @@ function drawHiResSnowstormManor(
     const sr = Math.round(4 + sp * 8);
     const alpha = Math.sin(sp * Math.PI) * 0.62;
     ctx.save();
+    try {
     ctx.globalAlpha = alpha;
     fillPixelEllipse(ctx, sx, sy, sr, Math.max(3, Math.round(sr * 0.72)), '#fffdf7');
     fillPixelEllipse(ctx, sx - 1, sy - 1, Math.max(2, sr - 2), Math.max(2, Math.round(sr * 0.48)), '#ffffff');
-    ctx.restore();
+    } finally {
+      ctx.restore();
+    }
   }
 
   // 3. Twin Warm Cream-Sandstone & Honey-Cedar Alpine Villa Turrets
@@ -3337,9 +3389,12 @@ function drawHiResSnowstormManor(
   // Golden Porch Light Spill cascading down Carved Sandstone Cheek Walls & 3-Tier Snow-Dusted Manor Steps!
   drawPixelGlow(ctx, mx + 2, 476, 52, '#fde047', 0.34 + 0.04 * Math.sin(t * 3.4), 38, 4);
   ctx.save();
+  try {
   ctx.globalAlpha = 0.26;
   rect(ctx, mx - 56, 516, 116, 5, '#1b3452');
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
   const warmSteps: readonly { x: number; y: number; w: number; h: number; base: string; hi: string; spillW: number }[] = [
     { x: mx - 36, y: 492, w: 76, h: 9, base: '#ccbba2', hi: '#f2e8d8', spillW: 36 },
     { x: mx - 42, y: 500, w: 88, h: 9, base: '#d9cab4', hi: '#faf3e6', spillW: 48 },
@@ -3355,9 +3410,12 @@ function drawHiResSnowstormManor(
     rect(ctx, st.x + Math.floor(st.w * 0.7), st.y + 2, 1, st.h - 4, '#9c8a75');
     // Warm golden porch light spill across center of each tread
     ctx.save();
+    try {
     ctx.globalAlpha = 0.38;
     rect(ctx, Math.round(mx + 2 - st.spillW / 2), st.y + 2, st.spillW, st.h - 4, '#fef08a');
-    ctx.restore();
+    } finally {
+      ctx.restore();
+    }
     // Crisp snow dusting banked along outer tread corners
     rect(ctx, st.x + 2, st.y + 2, 15, 3, '#dbeafe');
     rect(ctx, st.x + 3, st.y + 2, 11, 2, '#ffffff');
@@ -3463,9 +3521,10 @@ export function drawNPC_PolarRanger(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
-  t: number,
+  rawT: number,
   skyMode: SkyMode
 ): void {
+  const t = Number.isFinite(rawT) ? Math.max(0, rawT) : 0;
   const frame: 0 | 1 = Math.floor(t * 1.6) % 2 === 0 ? 0 : 1;
   const blink = ((t * 1000 + 800) % 4100) > 3940;
   const drawX = Math.round(x);
@@ -3481,6 +3540,7 @@ export function drawNPC_PolarRanger(
     if (sprite) {
       // Blit native 72×96 crisp hi-res sprite into exact 36×48 world footprint
       ctx.save();
+      try {
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(
         sprite,
@@ -3489,7 +3549,9 @@ export function drawNPC_PolarRanger(
         NPC_WORLD_W,
         NPC_WORLD_H
       );
-      ctx.restore();
+      } finally {
+        ctx.restore();
+      }
     }
   } else {
     releaseAuroraNpcCachePrefix('polar_ranger_');
@@ -3497,6 +3559,7 @@ export function drawNPC_PolarRanger(
 
   // Dynamic live warm glow halo emanating from his held brass lantern!
   beginHiRes(ctx);
+  try {
   const lanternX = Math.round(x * 2 + 23);
   const lanternY = Math.round(y * 2 - 22 + (frame === 1 ? -1 : 0));
   const pulse = 0.9 + 0.1 * Math.sin(t * 4.5);
@@ -3510,7 +3573,9 @@ export function drawNPC_PolarRanger(
     44,
     4
   );
-  endHiRes(ctx);
+  } finally {
+    endHiRes(ctx);
+  }
 }
 
 /** NPC #3: 企鹅滑冰教练「圆滚滚」 — 72×96 Cached Sprite gliding on Starlight Frozen Lake */
@@ -3518,8 +3583,9 @@ export function drawNPC_PenguinCoach(
   ctx: CanvasRenderingContext2D,
   baseX: number,
   baseY: number,
-  t: number
+  rawT: number
 ): void {
+  const t = Number.isFinite(rawT) ? Math.max(0, rawT) : 0;
   // Smooth cheerful figure-eight skating glide across the Starlight Frozen Lake!
   const gx = baseX + Math.sin(t * 0.95) * 18;
   const gy = baseY + Math.sin(t * 1.9) * 3.8;
@@ -3533,14 +3599,18 @@ export function drawNPC_PenguinCoach(
 
   // Ice contact shadow & sparkling pixel ice-skate spray trail behind blades!
   beginHiRes(ctx);
+  try {
   const hx = Math.round(gx * 2);
   const hy = Math.round(gy * 2);
   const trailDir = facingLeft ? 1 : -1;
 
   ctx.save();
+  try {
   ctx.globalAlpha = 0.26;
   fillPixelEllipse(ctx, hx, hy + 2, 18, 5, '#0c223e');
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 
   // Crisp sparkling pixel ice-spray crystals kicked up by skates
   for (let i = 0; i < 6; i++) {
@@ -3552,7 +3622,9 @@ export function drawNPC_PenguinCoach(
   }
   rect(ctx, hx + trailDir * 14, hy + 2, 12, 2, 'rgba(255, 255, 255, 0.65)');
   rect(ctx, hx + trailDir * 28, hy + 3, 8, 2, 'rgba(167, 243, 208, 0.55)');
-  endHiRes(ctx);
+  } finally {
+    endHiRes(ctx);
+  }
 
   // Blit native 72×96 crisp hi-res sprite (flipping smoothly with skate glide direction!)
   if (drawNb3Sprite(ctx, 'outer_penguin_coach', gx, gy + 2, {
@@ -3568,6 +3640,7 @@ export function drawNPC_PenguinCoach(
   const sprite = getPenguinCoachSprite(frame, blink);
   if (!sprite) return;
   ctx.save();
+  try {
   ctx.imageSmoothingEnabled = false;
   if (facingLeft) {
     ctx.translate(Math.round(drawX + NPC_WORLD_W / 2), Math.round(drawY - NPC_WORLD_H + 5));
@@ -3582,7 +3655,9 @@ export function drawNPC_PenguinCoach(
       NPC_WORLD_H
     );
   }
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 // ============================================================================
@@ -3592,6 +3667,7 @@ export function drawNPC_PenguinCoach(
 /** Cozy snow-dusted wooden stool with berry wool cushion (logical x=216, y=268) */
 export function drawAuroraCocoaStool(ctx: CanvasRenderingContext2D, highlighted: boolean): void {
   beginHiRes(ctx);
+  try {
   const cx = 216 * 2;
   const y = 260 * 2;
 
@@ -3609,12 +3685,15 @@ export function drawAuroraCocoaStool(ctx: CanvasRenderingContext2D, highlighted:
   px(ctx, cx - 6, y - 9, '#fda4af');
   px(ctx, cx, y - 9, '#fda4af');
   px(ctx, cx + 6, y - 9, '#fda4af');
-  endHiRes(ctx);
+  } finally {
+    endHiRes(ctx);
+  }
 }
 
 /** Beveled cedar alpine lakeside bench with wrought-iron legs & snow tufts (logical x=318, y=310) */
 export function drawAuroraLakesideBench(ctx: CanvasRenderingContext2D, highlighted: boolean): void {
   beginHiRes(ctx);
+  try {
   const cx = 318 * 2;
   const y = 310 * 2;
   const out = highlighted ? '#fde047' : '#23140e';
@@ -3650,16 +3729,20 @@ export function drawAuroraLakesideBench(ctx: CanvasRenderingContext2D, highlight
   fillPixelEllipse(ctx, cx - 29, y - 30, 10, 2, '#ffffff');
   fillPixelEllipse(ctx, cx + 26, y - 29, 12, 3, '#dbeafe');
   fillPixelEllipse(ctx, cx + 25, y - 30, 9, 2, '#ffffff');
-  endHiRes(ctx);
+  } finally {
+    endHiRes(ctx);
+  }
 }
 
 /** Sculpted 3-Tier Shaded Pixel Snowman with Top Hat, Holly Sprig & Fluttering Knit Scarf (logical x=254, y=314) */
 export function drawAuroraSnowman(
   ctx: CanvasRenderingContext2D,
-  t: number,
+  rawT: number,
   highlighted: boolean
 ): void {
+  const t = Number.isFinite(rawT) ? Math.max(0, rawT) : 0;
   beginHiRes(ctx);
+  try {
   const cx = 254 * 2;
   const y = 314 * 2;
   const wind1 = Math.round(Math.sin(t * 4.8) * 3.2);
@@ -3668,9 +3751,12 @@ export function drawAuroraSnowman(
 
   // Soft snow shadow
   ctx.save();
+  try {
   ctx.globalAlpha = 0.26;
   fillPixelEllipse(ctx, cx + 2, y + 3, 22, 6, '#274261');
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 
   // Tier 1: Plump base snowball (3-tone shaded snow)
   fillPixelEllipse(ctx, cx, y - 12, 20, 15, outlineCol);
@@ -3739,7 +3825,9 @@ export function drawAuroraSnowman(
   // Snow puff on top-hat crown
   fillPixelEllipse(ctx, cx - 2, y - 74, 7, 3, '#dbeafe');
   fillPixelEllipse(ctx, cx - 3, y - 75, 5, 2, '#ffffff');
-  endHiRes(ctx);
+  } finally {
+    endHiRes(ctx);
+  }
 }
 
 /**
@@ -3750,11 +3838,12 @@ export function drawAuroraCloudCableStation(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
-  fxSec: number,
+  rawFxSec: number,
   skyMode: SkyMode,
   hovered: boolean,
   cleared: boolean
 ): void {
+  const fxSec = Number.isFinite(rawFxSec) ? Math.max(0, rawFxSec) : 0;
   beginHiRes(ctx);
   try {
     const cx = Math.round(x * 2);
@@ -3784,9 +3873,12 @@ export function drawAuroraCloudCableStation(
 
     // 2. Ground snow contact shadow & beveled frost-stone plinth
     ctx.save();
+    try {
     ctx.globalAlpha = 0.3;
     fillPixelEllipse(ctx, cx, by + 3, 46, 8, '#0c223e');
-    ctx.restore();
+    } finally {
+      ctx.restore();
+    }
 
     drawBevelPanel(ctx, cx - 42, by - 11, 84, 13, '#475569', outline, 2);
     rect(ctx, cx - 38, by - 8, 76, 3, '#64748b');
@@ -3802,6 +3894,7 @@ export function drawAuroraCloudCableStation(
     // Subtle arched inner celestial starfield & brass platform rail inside gate
     const mistAlpha = (0.28 + Math.sin(fxSec * 2.4) * 0.08) * glowScale;
     ctx.save();
+    try {
     ctx.globalCompositeOperation = 'lighter';
     drawAuroraSteppedHalo(
       ctx,
@@ -3814,7 +3907,9 @@ export function drawAuroraCloudCableStation(
       starCore,
       mistAlpha + (hovered ? 0.22 : 0)
     );
-    ctx.restore();
+    } finally {
+      ctx.restore();
+    }
     // Twinkling starlight motes floating inside the cable portal
     for (let m = 0; m < 5; m++) {
       const mp = ((fxSec * 0.42 + m * 0.21) % 1 + 1) % 1;
@@ -3915,6 +4010,7 @@ export function drawAuroraCloudCableStation(
 
     // Stepped-pixel warm lantern glow + hover starlight halo (strictly zero shadowBlur)
     ctx.save();
+    try {
     ctx.globalCompositeOperation = 'lighter';
     drawAuroraSteppedHalo(
       ctx,
@@ -3940,7 +4036,9 @@ export function drawAuroraCloudCableStation(
         0.44
       );
     }
-    ctx.restore();
+    } finally {
+      ctx.restore();
+    }
 
     // Snowdrifts tucked neatly around the left & right plinth bases
     fillPixelEllipse(ctx, cx - 36, by + 1, 12, 4, '#dbeafe');
@@ -4123,13 +4221,16 @@ function drawAuroraIceLakeRipples(
   skyMode: SkyMode
 ): void {
   ctx.save();
+  try {
   ctx.imageSmoothingEnabled = false;
   ctx.globalAlpha = skyMode === 'night' ? 0.55 : 0.45;
   ctx.beginPath();
   ctx.ellipse(328, 242, 56, 18, 0, 0, Math.PI * 2);
   ctx.clip();
   drawSteppedPixelWaterSurface(ctx, AURORA_HD_LAKE_WATER_RECT, waterTimeSec);
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 /** Stepped-pixel 3-band elliptical hearth glow pool (zero shadowBlur, integer snapped, zero allocs) */
@@ -4196,6 +4297,7 @@ function drawSteppedAuroraCurtains(
 ): void {
   const strength = skyMode === 'night' ? 0.72 : skyMode === 'sunset' ? 0.44 : 0.14;
   ctx.save();
+  try {
   ctx.globalCompositeOperation = 'lighter';
 
   // 3 depth-layered undulating aurora ribbon curtains (Violet back -> Cyan mid -> Emerald front)
@@ -4279,7 +4381,9 @@ function drawSteppedAuroraCurtains(
     }
   }
 
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 /** Warm amber cabin-window & snow-eave hearth glow pools beneath alpine eaves */
@@ -4292,6 +4396,7 @@ function drawAuroraCabinHearthPools(
   const modeStrength = skyMode === 'night' ? 0.96 : skyMode === 'sunset' ? 0.7 : 0.24;
   const pools = manorCleared ? AURORA_HEARTH_POOLS_PURIFIED : AURORA_HEARTH_POOLS_CURSED;
   ctx.save();
+  try {
   ctx.globalCompositeOperation = 'lighter';
   for (let i = 0; i < pools.length; i++) {
     const p = pools[i]!;
@@ -4308,13 +4413,16 @@ function drawAuroraCabinHearthPools(
       modeStrength * p.weight * hearthPulse
     );
   }
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 /** Crisp far 1×1 integer-pixel snowfall (logical 640×360 space, zero per-frame allocs) */
 function drawFarHdSnowLayer(ctx: CanvasRenderingContext2D, t: number): void {
   const windGust = Math.sin(t * 0.38) * 10;
   ctx.save();
+  try {
   for (let i = 0; i < AURORA_FAR_SNOW_SEEDS.length; i++) {
     const sf = AURORA_FAR_SNOW_SEEDS[i]!;
     const rawX = sf.x0 + t * sf.driftX + windGust * 0.5 + Math.sin(t * sf.swayFreq + sf.phase) * sf.swayAmp;
@@ -4324,11 +4432,14 @@ function drawFarHdSnowLayer(ctx: CanvasRenderingContext2D, t: number): void {
     ctx.fillStyle = sf.isBright ? '#f0f9ff' : '#dbeafe';
     ctx.fillRect(x, y, 1, 1);
   }
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 function drawFarSnowLayer(ctx: CanvasRenderingContext2D, t: number): void {
   ctx.save();
+  try {
   ctx.fillStyle = '#e2f2ff';
   ctx.globalAlpha = 0.56;
   for (let i = 0; i < AURORA_FAR_SNOW_SEEDS.length; i++) {
@@ -4338,87 +4449,94 @@ function drawFarSnowLayer(ctx: CanvasRenderingContext2D, t: number): void {
     const y = Math.round((sf.y0 * 1.8 + t * sf.speedY * 2) % 510);
     ctx.fillRect(x, y, 2, 2);
   }
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 let lastAuroraSceneUsedHd = false;
 
 export function renderAuroraForegroundParticles(
   ctx: CanvasRenderingContext2D,
-  timeMs: number,
+  rawTimeMs: number,
   skyMode: SkyMode,
   drawParticles = true
 ): void {
+  const timeMs = Number.isFinite(rawTimeMs) ? Math.max(0, rawTimeMs) : 0;
   const t = timeMs / 1000;
   const fxT = isPixelcoreReducedMotion() ? 0 : t;
   const windGust = Math.sin(fxT * 0.38) * 14 + Math.sin(fxT * 0.92 + 1.1) * 5;
 
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
+  try {
+    ctx.imageSmoothingEnabled = false;
 
-  // 0. Foreground corner snow pines drawn AFTER actors so characters never walk in front of south-rooted trunks
-  if (lastAuroraSceneUsedHd) {
-    const fxTimeMs = isPixelcoreReducedMotion() ? 0 : timeMs;
-    drawSwayingIndependentTree(ctx, 'props', 'nature_snow_pine', 16, 359, 65, 75, fxTimeMs, AURORA_HD_FG_PINE_LEFT);
-    drawSwayingIndependentTree(ctx, 'props', 'nature_snow_pine', 623, 359, 65, 75, fxTimeMs, AURORA_HD_FG_PINE_RIGHT);
-  } else {
-    beginHiRes(ctx);
-    drawHiResSprucePine(ctx, 18, 692, 0.86, fxT, 8.1, skyMode);
-    drawHiResSprucePine(ctx, 1262, 688, 0.88, fxT, 9.3, skyMode);
-    endHiRes(ctx);
-  }
+    // 0. Foreground corner snow pines drawn AFTER actors so characters never walk in front of south-rooted trunks
+    if (lastAuroraSceneUsedHd) {
+      const fxTimeMs = isPixelcoreReducedMotion() ? 0 : timeMs;
+      drawSwayingIndependentTree(ctx, 'props', 'nature_snow_pine', 16, 359, 65, 75, fxTimeMs, AURORA_HD_FG_PINE_LEFT);
+      drawSwayingIndependentTree(ctx, 'props', 'nature_snow_pine', 623, 359, 65, 75, fxTimeMs, AURORA_HD_FG_PINE_RIGHT);
+    } else {
+      beginHiRes(ctx);
+      try {
+        drawHiResSprucePine(ctx, 18, 692, 0.86, fxT, 8.1, skyMode);
+        drawHiResSprucePine(ctx, 1262, 688, 0.88, fxT, 9.3, skyMode);
+      } finally {
+        endHiRes(ctx);
+      }
+    }
 
-  if (!drawParticles) {
+    if (!drawParticles) {
+      return;
+    }
+
+    // 1. Mid-depth crisp 1×1 integer-pixel snowflakes
+    for (let i = 0; i < AURORA_MID_SNOW_SEEDS.length; i++) {
+      const sf = AURORA_MID_SNOW_SEEDS[i]!;
+      const rawX = sf.x0 + fxT * sf.driftX + windGust * 0.72 + Math.sin(fxT * sf.swayFreq + sf.phase) * sf.swayAmp;
+      const x = Math.round(((rawX % AURORA_W) + AURORA_W) % AURORA_W);
+      const y = Math.round((sf.y0 + fxT * sf.speedY) % AURORA_H);
+      ctx.globalAlpha = sf.isBright ? 0.84 : 0.64;
+      ctx.fillStyle = sf.isBright ? '#ffffff' : '#e0f2fe';
+      ctx.fillRect(x, y, 1, 1);
+    }
+
+    // 2. Near-depth crisp 2×2 integer-pixel snowflakes & tiny crystal frost glints
+    for (let i = 0; i < AURORA_NEAR_SNOW_SEEDS.length; i++) {
+      const sf = AURORA_NEAR_SNOW_SEEDS[i]!;
+      const rawX = sf.x0 + fxT * sf.driftX + windGust + Math.sin(fxT * sf.swayFreq + sf.phase) * sf.swayAmp;
+      const x = Math.round(((rawX % AURORA_W) + AURORA_W) % AURORA_W);
+      const y = Math.round((sf.y0 + fxT * sf.speedY) % AURORA_H);
+      ctx.globalAlpha = sf.isBright ? 0.92 : 0.78;
+      ctx.fillStyle = sf.isBright ? '#ffffff' : '#f0f9ff';
+      ctx.fillRect(x, y, 2, 2);
+      if (sf.isCrystal) {
+        ctx.globalAlpha = 0.52;
+        ctx.fillStyle = '#bae6fd';
+        ctx.fillRect(x - 1, y, 1, 1);
+        ctx.fillRect(x + 2, y + 1, 1, 1);
+      }
+    }
+
+    // 3. Glittering aurora frost dust motes drifting across the plaza & lake (zero string allocs!)
+    const moteCount = skyMode === 'night' ? 28 : 18;
+    for (let m = 0; m < moteCount; m++) {
+      const mt = AURORA_MOTE_SEEDS[m]!;
+      const rawX = mt.x0 + Math.sin(fxT * 0.7 + mt.phase) * 13;
+      const mx = Math.round(((rawX % AURORA_W) + AURORA_W) % AURORA_W);
+      const my = Math.round(150 + (((mt.y0 - fxT * 4.5) % 190) + 190) % 190);
+      const tw = 0.25 + 0.75 * Math.abs(Math.sin(fxT * 3.4 + mt.phase * 1.1));
+      ctx.globalAlpha = tw * AURORA_MOTE_ALPHAS[mt.colIdx]!;
+      ctx.fillStyle = AURORA_MOTE_COLORS[mt.colIdx]!;
+      ctx.fillRect(mx, my, 2, 2);
+      if (mt.isCross && tw > 0.74) {
+        ctx.fillRect(mx - 1, my, 4, 1);
+        ctx.fillRect(mx, my - 1, 1, 4);
+      }
+    }
+  } finally {
     ctx.restore();
-    return;
   }
-
-  // 1. Mid-depth crisp 1×1 integer-pixel snowflakes
-  for (let i = 0; i < AURORA_MID_SNOW_SEEDS.length; i++) {
-    const sf = AURORA_MID_SNOW_SEEDS[i]!;
-    const rawX = sf.x0 + fxT * sf.driftX + windGust * 0.72 + Math.sin(fxT * sf.swayFreq + sf.phase) * sf.swayAmp;
-    const x = Math.round(((rawX % AURORA_W) + AURORA_W) % AURORA_W);
-    const y = Math.round((sf.y0 + fxT * sf.speedY) % AURORA_H);
-    ctx.globalAlpha = sf.isBright ? 0.84 : 0.64;
-    ctx.fillStyle = sf.isBright ? '#ffffff' : '#e0f2fe';
-    ctx.fillRect(x, y, 1, 1);
-  }
-
-  // 2. Near-depth crisp 2×2 integer-pixel snowflakes & tiny crystal frost glints
-  for (let i = 0; i < AURORA_NEAR_SNOW_SEEDS.length; i++) {
-    const sf = AURORA_NEAR_SNOW_SEEDS[i]!;
-    const rawX = sf.x0 + fxT * sf.driftX + windGust + Math.sin(fxT * sf.swayFreq + sf.phase) * sf.swayAmp;
-    const x = Math.round(((rawX % AURORA_W) + AURORA_W) % AURORA_W);
-    const y = Math.round((sf.y0 + fxT * sf.speedY) % AURORA_H);
-    ctx.globalAlpha = sf.isBright ? 0.92 : 0.78;
-    ctx.fillStyle = sf.isBright ? '#ffffff' : '#f0f9ff';
-    ctx.fillRect(x, y, 2, 2);
-    if (sf.isCrystal) {
-      ctx.globalAlpha = 0.52;
-      ctx.fillStyle = '#bae6fd';
-      ctx.fillRect(x - 1, y, 1, 1);
-      ctx.fillRect(x + 2, y + 1, 1, 1);
-    }
-  }
-
-  // 3. Glittering aurora frost dust motes drifting across the plaza & lake (zero string allocs!)
-  const moteCount = skyMode === 'night' ? 28 : 18;
-  for (let m = 0; m < moteCount; m++) {
-    const mt = AURORA_MOTE_SEEDS[m]!;
-    const rawX = mt.x0 + Math.sin(fxT * 0.7 + mt.phase) * 13;
-    const mx = Math.round(((rawX % AURORA_W) + AURORA_W) % AURORA_W);
-    const my = Math.round(150 + (((mt.y0 - fxT * 4.5) % 190) + 190) % 190);
-    const tw = 0.25 + 0.75 * Math.abs(Math.sin(fxT * 3.4 + mt.phase * 1.1));
-    ctx.globalAlpha = tw * AURORA_MOTE_ALPHAS[mt.colIdx]!;
-    ctx.fillStyle = AURORA_MOTE_COLORS[mt.colIdx]!;
-    ctx.fillRect(mx, my, 2, 2);
-    if (mt.isCross && tw > 0.74) {
-      ctx.fillRect(mx - 1, my, 4, 1);
-      ctx.fillRect(mx, my - 1, 1, 4);
-    }
-  }
-
-  ctx.restore();
 }
 
 // ============================================================================
@@ -4439,6 +4557,7 @@ function drawAuroraHdBellFeedback(
   const cx = 454;
   const belfryY = 160;
   ctx.save();
+  try {
   ctx.imageSmoothingEnabled = false;
 
   if (hovered) {
@@ -4481,7 +4600,9 @@ function drawAuroraHdBellFeedback(
     }
   }
 
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 export interface RenderAuroraLightingParams {
@@ -4506,7 +4627,8 @@ export function renderAuroraLightingPass(
   ctx: CanvasRenderingContext2D,
   params: RenderAuroraLightingParams
 ): void {
-  const { timeMs, skyMode, manorCleared = false } = params;
+  const { timeMs: rawTimeMs, skyMode, manorCleared = false } = params;
+  const timeMs = Number.isFinite(rawTimeMs) ? Math.max(0, rawTimeMs) : 0;
   const reducedMotion = params.reducedMotion ?? isPixelcoreReducedMotion();
   const t = timeMs / 1000;
   const isDay = skyMode === 'day';
@@ -4609,16 +4731,20 @@ export function renderAuroraLightingPass(
     framing: 'none',
   };
   ctx.save();
+  try {
   ctx.imageSmoothingEnabled = false;
   applyAuroraLighting(ctx, t, auroraLighting, reducedMotion);
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 export function renderAuroraTownScene(
   ctx: CanvasRenderingContext2D,
   params: RenderAuroraSceneParams
 ): void {
-  const { timeMs, skyMode, hoveredId, bellRingElapsedSec, manorCleared = false } = params;
+  const { timeMs: rawTimeMs, skyMode, hoveredId, bellRingElapsedSec, manorCleared = false } = params;
+  const timeMs = Number.isFinite(rawTimeMs) ? Math.max(0, rawTimeMs) : 0;
   const reducedMotion = params.reducedMotion ?? isPixelcoreReducedMotion();
   const auroraSceneId = manorCleared ? 'outer_aurora' : 'outer_aurora_cursed';
   const t = timeMs / 1000;
@@ -4682,6 +4808,7 @@ export function renderAuroraTownScene(
 
   lastAuroraSceneUsedHd = false;
   beginHiRes(ctx);
+  try {
 
   // 1. Bayer 4×4 Dithered Alpine Sky, Stars, Aurora Borealis, Pixel Clouds, Faceted Peaks & Pine Ridge
   drawAuroraSkyAndPeaks(ctx, fxT, skyMode);
@@ -4721,9 +4848,12 @@ export function renderAuroraTownScene(
   drawBoulderRimmedCrystalLake(ctx, fxT, skyMode, hoveredId === 'frozenLake');
 
   // 5b. Stepped pixel icy lake shimmer right over the lake basin & strictly before trees/buildings/lamps
-  endHiRes(ctx);
+  } finally {
+    endHiRes(ctx);
+  }
   drawAuroraIceLakeRipples(ctx, fxT, skyMode);
   beginHiRes(ctx);
+  try {
 
   // 6. Background Sculpted Pixel Spruce Pines framing the alpine town
   const bgPines: readonly [number, number, number, number][] = [
@@ -4756,7 +4886,9 @@ export function renderAuroraTownScene(
   ];
   lampSpots.forEach(([lx, ly], i) => drawHiResAlpineStreetLamp(ctx, lx, ly, fxT, skyMode, i));
 
-  endHiRes(ctx);
+  } finally {
+    endHiRes(ctx);
+  }
 
   // 10. Optional inline lighting pass when caller does not invoke renderAuroraLightingPass post-actors
   if (!params.skipLighting) {
@@ -4768,6 +4900,7 @@ export function disposeAuroraTownSceneCaches(): void {
   releaseFallbackBackdropCaches();
   disposeFoliageCache();
   disposeSteppedWaterCache();
+  disposePixelcoreLightingResources();
   if (auroraNpcSpriteCache.size > 0) {
     for (const canvas of auroraNpcSpriteCache.values()) {
       canvas.width = 0;
