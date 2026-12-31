@@ -236,13 +236,13 @@ function drawMiniBadge(
   textColor = '#fef08a',
   borderColor = '#475569'
 ) {
-  const w = Math.max(18, label.length * 5 + 6);
-  const h = 10;
+  const w = Math.max(22, label.length * 6 + 6);
+  const h = 13;
   const rx = Math.round(x - w / 2);
   const ry = Math.round(y - h / 2);
   rect(ctx, rx, ry, w, h, borderColor);
   rect(ctx, rx + 1, ry + 1, w - 2, h - 2, bgColor);
-  ctx.font = 'bold 7px monospace';
+  ctx.font = 'bold 10px monospace';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = textColor;
@@ -1437,9 +1437,9 @@ function drawRoomPlaques(
     const pyCenter = plaqueTy * TILE_SIZE + 12;
 
     // Brass pixel plaque
-    bevelRect(ctx, pxCenter - 11, pyCenter - 6, 22, 12, '#854d0e', '#1c1208');
-    rect(ctx, pxCenter - 9, pyCenter - 4, 18, 8, '#451a03');
-    ctx.font = 'bold 8px monospace';
+    bevelRect(ctx, pxCenter - 13, pyCenter - 7, 26, 14, '#854d0e', '#1c1208');
+    rect(ctx, pxCenter - 11, pyCenter - 5, 22, 10, '#451a03');
+    ctx.font = 'bold 10px monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#fef08a';
@@ -1453,8 +1453,8 @@ function drawRoomPlaques(
         : room.ownerId
           ? '#38bdf8'
           : '#64748b';
-    rect(ctx, pxCenter + 12, pyCenter - 2, 3, 3, '#0f172a');
-    rect(ctx, pxCenter + 13, pyCenter - 1, 2, 2, ledColor);
+    rect(ctx, pxCenter + 14, pyCenter - 2, 3, 3, '#0f172a');
+    rect(ctx, pxCenter + 15, pyCenter - 1, 2, 2, ledColor);
   }
 }
 
@@ -2232,18 +2232,18 @@ function drawRoomDoor(
       ctx,
       `Lv.${room.doorLevel} ${formatCompactNum(room.doorHp)}`,
       x + TILE_SIZE / 2,
-      barY - 5,
+      barY - 6,
       isLowHp ? (warnPulse ? '#ffffff' : '#fda4af') : isPlayerRoom ? '#fef08a' : '#e2e8f0',
-      'bold 7px monospace'
+      'bold 10px monospace'
     );
   } else if (room.doorLevel > 1) {
     drawOutlinedText(
       ctx,
       `Lv.${room.doorLevel}`,
       x + TILE_SIZE / 2,
-      barY - 5,
+      barY - 6,
       '#cbd5e1',
-      'bold 7px monospace'
+      'bold 10px monospace'
     );
   }
 }
@@ -2373,7 +2373,7 @@ function drawRoomBed(
     const z1Y = y + 4 - zPhase * 14;
     const z1X = x + 23 + Math.sin(zPhase * 5) * 3;
     ctx.globalAlpha = Math.max(0.15, 1 - zPhase);
-    drawOutlinedText(ctx, 'Z', z1X, z1Y, '#fef08a', 'bold 8px monospace');
+    drawOutlinedText(ctx, 'Z', z1X, z1Y, '#fef08a', 'bold 10px monospace');
     const z2Phase = (zPhase + 0.5) % 1;
     ctx.globalAlpha = Math.max(0.15, 1 - z2Phase);
     drawOutlinedText(
@@ -2382,7 +2382,7 @@ function drawRoomBed(
       x + 26 + Math.sin(z2Phase * 5) * 2,
       y + 6 - z2Phase * 12,
       '#bae6fd',
-      'bold 7px monospace'
+      'bold 10px monospace'
     );
     ctx.globalAlpha = 1;
   }
@@ -2633,11 +2633,11 @@ function drawWalkingOccupant(
     rect(ctx, cx - 4, ay - 2, 8, 2, '#fde047');
     rect(ctx, cx - 3, ay, 6, 2, '#f59e0b');
     rect(ctx, cx - 1, ay + 2, 2, 2, '#f59e0b');
-    drawOutlinedText(ctx, '你', cx, ay - 7, '#fef08a', 'bold 8px sans-serif');
+    drawOutlinedText(ctx, '你', cx, ay - 7, '#fef08a', 'bold 10px sans-serif');
   } else if (isMinion) {
-    drawOutlinedText(ctx, '伥鬼', cx, headCy - 13, '#f43f5e', 'bold 8px sans-serif');
+    drawOutlinedText(ctx, '伥鬼', cx, headCy - 13, '#f43f5e', 'bold 10px sans-serif');
   } else {
-    drawOutlinedText(ctx, occ.name, cx, headCy - 13, '#e2e8f0', 'bold 7px sans-serif');
+    drawOutlinedText(ctx, occ.name, cx, headCy - 13, '#e2e8f0', 'bold 10px sans-serif');
   }
 }
 
@@ -3004,7 +3004,7 @@ function drawDreamHunter(
       cx,
       barY - 7,
       enraged ? '#fde047' : isHunterMode ? '#fef08a' : '#fda4af',
-      'bold 8px sans-serif'
+      'bold 10px sans-serif'
     );
   }
   } finally {

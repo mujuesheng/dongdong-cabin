@@ -656,6 +656,32 @@ export function FurryLeetCode100Modal({
       setSidebarOpenMobile(false);
       setIsFullscreen(modalRef.current?.getAttribute('data-px-fullscreen') === 'true');
       const onCoinsChanged = () => setHoneyCoins(getTownHoneyCoins());
+      const onStorage = (ev: StorageEvent) => {
+        try {
+          if (ev.storageArea && ev.storageArea !== window.localStorage) return;
+        } catch {
+          return;
+        }
+        if (
+          ev.key === null ||
+          ev.key === STORAGE_KEY ||
+          ev.key === 'furry_town_active_slot_v1'
+        ) {
+          const reloaded = loadSave();
+          saveRef.current = reloaded;
+          lastPersistedSaveRef.current = reloaded;
+          setSave(reloaded);
+        }
+        if (
+          ev.key === null ||
+          ev.key === 'dongdong_lying_flat_v1' ||
+          ev.key === 'dongdong_town_meta_v1' ||
+          ev.key === 'dongdong_town_honey_coins_v1' ||
+          ev.key === 'furry_town_active_slot_v1'
+        ) {
+          setHoneyCoins(getTownHoneyCoins());
+        }
+      };
       const onSaveSlotChanged = () => {
         abortJudge();
         abortReview();
@@ -689,9 +715,11 @@ export function FurryLeetCode100Modal({
       };
       window.addEventListener('dongdong:coins-changed', onCoinsChanged);
       window.addEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+      window.addEventListener('storage', onStorage);
       return () => {
         window.removeEventListener('dongdong:coins-changed', onCoinsChanged);
         window.removeEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+        window.removeEventListener('storage', onStorage);
       };
     } else {
       abortJudge();
@@ -778,6 +806,9 @@ export function FurryLeetCode100Modal({
     if (save === lastPersistedSaveRef.current) return;
     if (persistSave(save)) {
       lastPersistedSaveRef.current = save;
+    } else {
+      setStorageError('本地存档写入失败，草稿或进度未能保存，请检查浏览器存储空间');
+      soundEngine.playHurt();
     }
   }, [save]);
 
@@ -915,6 +946,10 @@ export function FurryLeetCode100Modal({
     saveRef.current = nextSave;
     if (persistSave(nextSave)) {
       lastPersistedSaveRef.current = nextSave;
+      setStorageError(null);
+    } else {
+      setStorageError('本地存档写入失败，参考题解草稿未能保存，请检查浏览器存储空间');
+      soundEngine.playHurt();
     }
     setSave(nextSave);
     setJudgeResult(null);
@@ -922,7 +957,6 @@ export function FurryLeetCode100Modal({
     setAcCoinReward(null);
     setAssistedAcNotice(null);
     setReviewCoinReward(null);
-    setStorageError(null);
     setLastCoachEvent('idle');
   }, [currentProblem, language, abortJudge, abortReview]);
 

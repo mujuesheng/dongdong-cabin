@@ -226,7 +226,27 @@ export function TownTrophyHallModal({
     const onSync = () => {
       refreshLiveData();
     };
-    window.addEventListener('storage', onSync);
+    const onStorage = (ev: StorageEvent) => {
+      try {
+        if (ev.storageArea && ev.storageArea !== window.localStorage) return;
+      } catch {
+        return;
+      }
+      if (
+        ev.key !== null &&
+        ((!ev.key.startsWith('dongdong_') && !ev.key.startsWith('furry_town_')) ||
+          ev.key === 'furry_town_settings_v1' ||
+          ev.key === 'dongdong_audio_prefs_v1' ||
+          ev.key === 'dongdong_world_bgm_v1' ||
+          ev.key === 'dongdong_jukebox_mode_v1' ||
+          ev.key === 'dongdong_gacha_lighting_v1' ||
+          ev.key === 'dongdong_demidovich_ai_cfg_v1')
+      ) {
+        return;
+      }
+      refreshLiveData();
+    };
+    window.addEventListener('storage', onStorage);
     window.addEventListener('dongdong:coins-changed', onSync);
     window.addEventListener(FRIEND_BOND_CHANGED_EVENT, onSync);
     window.addEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, onSync);
@@ -235,7 +255,7 @@ export function TownTrophyHallModal({
     window.addEventListener('dongdong:pet-bond-changed', onSync);
     window.addEventListener('dongdong:story-theater-changed', onSync);
     return () => {
-      window.removeEventListener('storage', onSync);
+      window.removeEventListener('storage', onStorage);
       window.removeEventListener('dongdong:coins-changed', onSync);
       window.removeEventListener(FRIEND_BOND_CHANGED_EVENT, onSync);
       window.removeEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, onSync);

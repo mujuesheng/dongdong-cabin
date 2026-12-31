@@ -2380,24 +2380,27 @@ function drawFallbackContactShadow(
   const ry = Math.round(floorY);
 
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
-  ctx.fillStyle = 'rgba(8, 6, 16, 0.24)';
-  ctx.fillRect(rx - halfW, ry - 2, rw, 2);
-  ctx.fillStyle = 'rgba(8, 6, 16, 0.42)';
-  const midW = Math.max(6, rw - 4);
-  ctx.fillRect(rx - Math.round(midW / 2), ry - 3, midW, 4);
-  if (rw >= 16) {
-    ctx.fillStyle = 'rgba(8, 6, 16, 0.26)';
-    const coreW = Math.max(4, rw - 10);
-    ctx.fillRect(rx - Math.round(coreW / 2), ry - 2, coreW, 2);
+  try {
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = 'rgba(8, 6, 16, 0.24)';
+    ctx.fillRect(rx - halfW, ry - 2, rw, 2);
+    ctx.fillStyle = 'rgba(8, 6, 16, 0.42)';
+    const midW = Math.max(6, rw - 4);
+    ctx.fillRect(rx - Math.round(midW / 2), ry - 3, midW, 4);
+    if (rw >= 16) {
+      ctx.fillStyle = 'rgba(8, 6, 16, 0.26)';
+      const coreW = Math.max(4, rw - 10);
+      ctx.fillRect(rx - Math.round(coreW / 2), ry - 2, coreW, 2);
+    }
+    if (highlightPulse && accentColor) {
+      ctx.globalAlpha = 0.55;
+      ctx.fillStyle = accentColor;
+      ctx.fillRect(rx - Math.round(midW / 2), ry - 4, midW, 1);
+      ctx.fillRect(rx - Math.round(midW / 2), ry + 1, midW, 1);
+    }
+  } finally {
+    ctx.restore();
   }
-  if (highlightPulse && accentColor) {
-    ctx.globalAlpha = 0.55;
-    ctx.fillStyle = accentColor;
-    ctx.fillRect(rx - Math.round(midW / 2), ry - 4, midW, 1);
-    ctx.fillRect(rx - Math.round(midW / 2), ry + 1, midW, 1);
-  }
-  ctx.restore();
 }
 
 function drawEliteAura(ctx: CanvasRenderingContext2D, en: ActiveEnemy, now: number) {
@@ -2418,42 +2421,44 @@ function drawEliteAura(ctx: CanvasRenderingContext2D, en: ActiveEnemy, now: numb
   const rimBright = (step8 & 2) === 0 ? '#fef08a' : '#e879f9';
 
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
+  try {
+    ctx.imageSmoothingEnabled = false;
 
-  // 4 subtle crisp pixel corner rim ticks with dark-ink backing framing the elite silhouette
-  const leftX = cx - hw;
-  const rightX = cx + hw - 1;
+    // 4 subtle crisp pixel corner rim ticks with dark-ink backing framing the elite silhouette
+    const leftX = cx - hw;
+    const rightX = cx + hw - 1;
 
-  // Top-left & top-right shoulder rim corners
-  ctx.fillStyle = '#090d16';
-  ctx.fillRect(leftX - 1, topY - 1, 5, 2);
-  ctx.fillRect(leftX - 1, topY - 1, 2, 5);
-  ctx.fillRect(rightX - 3, topY - 1, 5, 2);
-  ctx.fillRect(rightX, topY - 1, 2, 5);
+    // Top-left & top-right shoulder rim corners
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(leftX - 1, topY - 1, 5, 2);
+    ctx.fillRect(leftX - 1, topY - 1, 2, 5);
+    ctx.fillRect(rightX - 3, topY - 1, 5, 2);
+    ctx.fillRect(rightX, topY - 1, 2, 5);
 
-  ctx.fillStyle = rimPrimary;
-  ctx.fillRect(leftX, topY, 3, 1);
-  ctx.fillRect(leftX, topY, 1, 3);
-  ctx.fillRect(rightX - 2, topY, 3, 1);
-  ctx.fillRect(rightX, topY, 1, 3);
+    ctx.fillStyle = rimPrimary;
+    ctx.fillRect(leftX, topY, 3, 1);
+    ctx.fillRect(leftX, topY, 1, 3);
+    ctx.fillRect(rightX - 2, topY, 3, 1);
+    ctx.fillRect(rightX, topY, 1, 3);
 
-  // Subtle vertical shimmering mid-flank rim pips
-  const midY = Math.round((topY + botY) * 0.5) + rimShift;
-  ctx.fillStyle = '#090d16';
-  ctx.fillRect(leftX - 1, midY - 3, 2, 6);
-  ctx.fillRect(rightX, midY - 3, 2, 6);
-  ctx.fillStyle = rimBright;
-  ctx.fillRect(leftX, midY - 2, 1, 4);
-  ctx.fillRect(rightX, midY - 2, 1, 4);
+    // Subtle vertical shimmering mid-flank rim pips
+    const midY = Math.round((topY + botY) * 0.5) + rimShift;
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(leftX - 1, midY - 3, 2, 6);
+    ctx.fillRect(rightX, midY - 3, 2, 6);
+    ctx.fillStyle = rimBright;
+    ctx.fillRect(leftX, midY - 2, 1, 4);
+    ctx.fillRect(rightX, midY - 2, 1, 4);
 
-  // Bottom-left & bottom-right anchor ticks
-  ctx.fillStyle = rimPrimary;
-  ctx.fillRect(leftX, botY - 2, 1, 3);
-  ctx.fillRect(leftX, botY, 3, 1);
-  ctx.fillRect(rightX, botY - 2, 1, 3);
-  ctx.fillRect(rightX - 2, botY, 3, 1);
-
-  ctx.restore();
+    // Bottom-left & bottom-right anchor ticks
+    ctx.fillStyle = rimPrimary;
+    ctx.fillRect(leftX, botY - 2, 1, 3);
+    ctx.fillRect(leftX, botY, 3, 1);
+    ctx.fillRect(rightX, botY - 2, 1, 3);
+    ctx.fillRect(rightX - 2, botY, 3, 1);
+  } finally {
+    ctx.restore();
+  }
 
   // Rising 8-step purple/amber elite aura pixel sparkles (strictly zero shadowBlur)
   for (let i = 0; i < 3; i++) {
@@ -2477,57 +2482,59 @@ function drawWhipTagPixelBadge(
   const tick = Math.floor(now / 100) & 3;
 
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
+  try {
+    ctx.imageSmoothingEnabled = false;
 
-  // Crisp 9x9 octagonal dark-ink pixel medallion backing
-  ctx.fillStyle = '#090d16';
-  ctx.fillRect(ix - 3, iy - 4, 7, 9);
-  ctx.fillRect(ix - 4, iy - 3, 9, 7);
-  ctx.fillStyle = '#111827';
-  ctx.fillRect(ix - 2, iy - 3, 5, 7);
-  ctx.fillRect(ix - 3, iy - 2, 7, 5);
-
-  if (kind === 'prism') {
-    // Crisp 5-color rainbow prism crystal diamond
-    ctx.fillStyle = RAINBOW_TAG_COLS[tick % RAINBOW_TAG_COLS.length];
-    ctx.fillRect(ix - 2, iy - 1, 5, 1);
-    ctx.fillStyle = RAINBOW_TAG_COLS[(tick + 1) % RAINBOW_TAG_COLS.length];
-    ctx.fillRect(ix - 2, iy, 5, 1);
-    ctx.fillStyle = RAINBOW_TAG_COLS[(tick + 2) % RAINBOW_TAG_COLS.length];
-    ctx.fillRect(ix - 1, iy + 1, 3, 1);
-    ctx.fillStyle = RAINBOW_TAG_COLS[(tick + 3) % RAINBOW_TAG_COLS.length];
-    ctx.fillRect(ix - 1, iy - 2, 3, 1);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(ix, iy - 1, 1, 2);
-  } else if (kind === 'fire') {
-    // Crisp flickering pixel flame icon
-    const tipShift = (tick & 1) === 0 ? 0 : -1;
-    ctx.fillStyle = '#ef4444';
-    ctx.fillRect(ix - 2, iy - 1, 5, 3);
-    ctx.fillRect(ix - 1, iy - 3 + tipShift, 3, 2);
-    ctx.fillStyle = '#f97316';
-    ctx.fillRect(ix - 1, iy - 2 + tipShift, 3, 3);
-    ctx.fillStyle = '#fef08a';
-    ctx.fillRect(ix, iy - 1, 1, 3);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(ix, iy + 1, 1, 1);
-  } else {
-    // Crisp violet-gold eclipse crescent moon icon
-    ctx.fillStyle = '#a855f7';
-    ctx.fillRect(ix - 2, iy - 2, 4, 5);
-    ctx.fillStyle = '#e879f9';
-    ctx.fillRect(ix - 2, iy - 1, 2, 3);
-    ctx.fillRect(ix - 1, iy - 2, 2, 1);
-    ctx.fillRect(ix - 1, iy + 2, 2, 1);
-    // Dark inner eclipse bite
+    // Crisp 9x9 octagonal dark-ink pixel medallion backing
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(ix - 3, iy - 4, 7, 9);
+    ctx.fillRect(ix - 4, iy - 3, 9, 7);
     ctx.fillStyle = '#111827';
-    ctx.fillRect(ix, iy - 1, 2, 3);
-    // Tiny gleaming star pip
-    ctx.fillStyle = (tick & 1) === 0 ? '#fef08a' : '#ffffff';
-    ctx.fillRect(ix + 2, iy - 2, 1, 1);
-  }
+    ctx.fillRect(ix - 2, iy - 3, 5, 7);
+    ctx.fillRect(ix - 3, iy - 2, 7, 5);
 
-  ctx.restore();
+    if (kind === 'prism') {
+      // Crisp 5-color rainbow prism crystal diamond
+      ctx.fillStyle = RAINBOW_TAG_COLS[tick % RAINBOW_TAG_COLS.length];
+      ctx.fillRect(ix - 2, iy - 1, 5, 1);
+      ctx.fillStyle = RAINBOW_TAG_COLS[(tick + 1) % RAINBOW_TAG_COLS.length];
+      ctx.fillRect(ix - 2, iy, 5, 1);
+      ctx.fillStyle = RAINBOW_TAG_COLS[(tick + 2) % RAINBOW_TAG_COLS.length];
+      ctx.fillRect(ix - 1, iy + 1, 3, 1);
+      ctx.fillStyle = RAINBOW_TAG_COLS[(tick + 3) % RAINBOW_TAG_COLS.length];
+      ctx.fillRect(ix - 1, iy - 2, 3, 1);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(ix, iy - 1, 1, 2);
+    } else if (kind === 'fire') {
+      // Crisp flickering pixel flame icon
+      const tipShift = (tick & 1) === 0 ? 0 : -1;
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(ix - 2, iy - 1, 5, 3);
+      ctx.fillRect(ix - 1, iy - 3 + tipShift, 3, 2);
+      ctx.fillStyle = '#f97316';
+      ctx.fillRect(ix - 1, iy - 2 + tipShift, 3, 3);
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(ix, iy - 1, 1, 3);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(ix, iy + 1, 1, 1);
+    } else {
+      // Crisp violet-gold eclipse crescent moon icon
+      ctx.fillStyle = '#a855f7';
+      ctx.fillRect(ix - 2, iy - 2, 4, 5);
+      ctx.fillStyle = '#e879f9';
+      ctx.fillRect(ix - 2, iy - 1, 2, 3);
+      ctx.fillRect(ix - 1, iy - 2, 2, 1);
+      ctx.fillRect(ix - 1, iy + 2, 2, 1);
+      // Dark inner eclipse bite
+      ctx.fillStyle = '#111827';
+      ctx.fillRect(ix, iy - 1, 2, 3);
+      // Tiny gleaming star pip
+      ctx.fillStyle = (tick & 1) === 0 ? '#fef08a' : '#ffffff';
+      ctx.fillRect(ix + 2, iy - 2, 1, 1);
+    }
+  } finally {
+    ctx.restore();
+  }
 }
 
 function drawBurnFlames(ctx: CanvasRenderingContext2D, en: ActiveEnemy, now: number) {
@@ -2571,9 +2578,12 @@ function drawEnemyStatusEffects(ctx: CanvasRenderingContext2D, en: ActiveEnemy, 
     const glint = Math.floor(now / 140) % 2;
     const hw = Math.max(7, Math.round(en.w * 0.42));
     ctx.save();
-    ctx.fillStyle = 'rgba(56, 189, 248, 0.34)';
-    ctx.fillRect(x - hw, y - 3, hw * 2, 3);
-    ctx.restore();
+    try {
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.34)';
+      ctx.fillRect(x - hw, y - 3, hw * 2, 3);
+    } finally {
+      ctx.restore();
+    }
     // Left & right ice crystal shards
     rect(ctx, x - hw - 1, y - 5 - glint, 2, 4, '#38bdf8');
     rect(ctx, x - hw, y - 6 - glint, 1, 2, '#e0f2fe');
@@ -2589,9 +2599,12 @@ function drawEnemyStatusEffects(ctx: CanvasRenderingContext2D, en: ActiveEnemy, 
     const pulse = Math.floor(now / 120) % 2 === 0;
     const frameCol = pulse ? '#fef08a' : '#f8fafc';
     ctx.save();
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
-    ctx.fillRect(x - fw, cy - fh, fw * 2, fh * 2);
-    ctx.restore();
+    try {
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+      ctx.fillRect(x - fw, cy - fh, fw * 2, fh * 2);
+    } finally {
+      ctx.restore();
+    }
     // 4 crisp Polaroid viewfinder corners
     rect(ctx, x - fw - 1, cy - fh - 1, 6, 2, frameCol);
     rect(ctx, x - fw - 1, cy - fh - 1, 2, 6, frameCol);
@@ -2635,38 +2648,41 @@ function drawEnemyStatusEffects(ctx: CanvasRenderingContext2D, en: ActiveEnemy, 
     const r = Math.max(8, Math.min(20, Math.round(en.w * 0.46))) + pulse * 1.6;
 
     ctx.save();
-    ctx.strokeStyle = tagCol;
-    ctx.globalAlpha = 0.88;
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.arc(x, cy, r, 0, Math.PI * 2);
-    ctx.stroke();
+    try {
+      ctx.strokeStyle = tagCol;
+      ctx.globalAlpha = 0.88;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(x, cy, r, 0, Math.PI * 2);
+      ctx.stroke();
 
-    // 4 crisp crosshair ticks
-    const tickIn = Math.max(3, r - 4);
-    const tickOut = r + 3.5;
-    ctx.beginPath();
-    ctx.moveTo(x - tickOut, cy);
-    ctx.lineTo(x - tickIn, cy);
-    ctx.moveTo(x + tickIn, cy);
-    ctx.lineTo(x + tickOut, cy);
-    ctx.moveTo(x, cy - tickOut);
-    ctx.lineTo(x, cy - tickIn);
-    ctx.moveTo(x, cy + tickIn);
-    ctx.lineTo(x, cy + tickOut);
-    ctx.stroke();
+      // 4 crisp crosshair ticks
+      const tickIn = Math.max(3, r - 4);
+      const tickOut = r + 3.5;
+      ctx.beginPath();
+      ctx.moveTo(x - tickOut, cy);
+      ctx.lineTo(x - tickIn, cy);
+      ctx.moveTo(x + tickIn, cy);
+      ctx.lineTo(x + tickOut, cy);
+      ctx.moveTo(x, cy - tickOut);
+      ctx.lineTo(x, cy - tickIn);
+      ctx.moveTo(x, cy + tickIn);
+      ctx.lineTo(x, cy + tickOut);
+      ctx.stroke();
 
-    // Diagonal claw glint accents
-    ctx.globalAlpha = 0.65;
-    ctx.lineWidth = 1;
-    const d = r * 0.62;
-    ctx.beginPath();
-    ctx.moveTo(x - d - 2, cy - d + 1);
-    ctx.lineTo(x - d + 3, cy - d - 3);
-    ctx.moveTo(x + d - 3, cy + d + 3);
-    ctx.lineTo(x + d + 2, cy + d - 1);
-    ctx.stroke();
-    ctx.restore();
+      // Diagonal claw glint accents
+      ctx.globalAlpha = 0.65;
+      ctx.lineWidth = 1;
+      const d = r * 0.62;
+      ctx.beginPath();
+      ctx.moveTo(x - d - 2, cy - d + 1);
+      ctx.lineTo(x - d + 3, cy - d - 3);
+      ctx.moveTo(x + d - 3, cy + d + 3);
+      ctx.lineTo(x + d + 2, cy + d - 1);
+      ctx.stroke();
+    } finally {
+      ctx.restore();
+    }
   }
 
   // Top compact status row above HP bar: Cracked orange shield (vulnMs) + Whip tag pixel badge
@@ -2944,30 +2960,33 @@ export function drawEnemy(
     const ty = Math.round(y - h);
 
     ctx.save();
-    ctx.globalAlpha = flash ? 1 : 0.9;
-    // Cute Furry Jelly Ears (Cat-Ear or Tall Bunny-Ear Slime!)
-    if (en.furrySpecies === 'rabbit') {
-      bevelRect(ctx, lx + 4, ty - 7, 4, 8, flash ? '#ffffff' : pal.body, pal.outline);
-      rect(ctx, lx + 5, ty - 5, 2, 5, pal.hi);
-      bevelRect(ctx, lx + w - 8, ty - 7, 4, 8, flash ? '#ffffff' : pal.body, pal.outline);
-      rect(ctx, lx + w - 7, ty - 5, 2, 5, pal.hi);
-    } else {
-      bevelRect(ctx, lx + 3, ty - 4, 5, 5, flash ? '#ffffff' : pal.body, pal.outline);
-      rect(ctx, lx + 4, ty - 2, 2, 2, pal.hi);
-      bevelRect(ctx, lx + w - 8, ty - 4, 5, 5, flash ? '#ffffff' : pal.body, pal.outline);
-      rect(ctx, lx + w - 6, ty - 2, 2, 2, pal.hi);
+    try {
+      ctx.globalAlpha = flash ? 1 : 0.9;
+      // Cute Furry Jelly Ears (Cat-Ear or Tall Bunny-Ear Slime!)
+      if (en.furrySpecies === 'rabbit') {
+        bevelRect(ctx, lx + 4, ty - 7, 4, 8, flash ? '#ffffff' : pal.body, pal.outline);
+        rect(ctx, lx + 5, ty - 5, 2, 5, pal.hi);
+        bevelRect(ctx, lx + w - 8, ty - 7, 4, 8, flash ? '#ffffff' : pal.body, pal.outline);
+        rect(ctx, lx + w - 7, ty - 5, 2, 5, pal.hi);
+      } else {
+        bevelRect(ctx, lx + 3, ty - 4, 5, 5, flash ? '#ffffff' : pal.body, pal.outline);
+        rect(ctx, lx + 4, ty - 2, 2, 2, pal.hi);
+        bevelRect(ctx, lx + w - 8, ty - 4, 5, 5, flash ? '#ffffff' : pal.body, pal.outline);
+        rect(ctx, lx + w - 6, ty - 2, 2, 2, pal.hi);
+      }
+      // Rounded pixel jelly dome outline + fill
+      bevelRect(ctx, lx, ty + 3, w, h - 3, flash ? '#ffffff' : pal.body, pal.outline);
+      bevelRect(ctx, lx + 3, ty, w - 6, 5, flash ? '#ffffff' : pal.body, pal.outline);
+      // Seam cover inside dome
+      rect(ctx, lx + 3, ty + 2, w - 6, h - 5, flash ? '#ffffff' : pal.body);
+      // Deep jelly bottom rim
+      rect(ctx, lx + 2, y - 4, w - 4, 3, flash ? '#ffffff' : pal.dark);
+      // Glossy white specular highlight arcs
+      rect(ctx, lx + 4, ty + 2, Math.max(4, Math.round(w * 0.3)), 2, '#ffffff');
+      rect(ctx, lx + 3, ty + 4, 2, 2, pal.hi);
+    } finally {
+      ctx.restore();
     }
-    // Rounded pixel jelly dome outline + fill
-    bevelRect(ctx, lx, ty + 3, w, h - 3, flash ? '#ffffff' : pal.body, pal.outline);
-    bevelRect(ctx, lx + 3, ty, w - 6, 5, flash ? '#ffffff' : pal.body, pal.outline);
-    // Seam cover inside dome
-    rect(ctx, lx + 3, ty + 2, w - 6, h - 5, flash ? '#ffffff' : pal.body);
-    // Deep jelly bottom rim
-    rect(ctx, lx + 2, y - 4, w - 4, 3, flash ? '#ffffff' : pal.dark);
-    // Glossy white specular highlight arcs
-    rect(ctx, lx + 4, ty + 2, Math.max(4, Math.round(w * 0.3)), 2, '#ffffff');
-    rect(ctx, lx + 3, ty + 4, 2, 2, pal.hi);
-    ctx.restore();
 
     // Cute angry pixel eyes!
     const eyeBaseX = x + f * 3;
@@ -3186,14 +3205,17 @@ export function drawEnemy(
       const my = y - 18 + Math.sin(aimAng) * 10;
       const pulse = 0.55 + 0.4 * Math.sin(now / 38);
       ctx.save();
-      ctx.strokeStyle = en.aiTimer < 180 ? `rgba(255, 255, 255, ${pulse})` : `rgba(244, 63, 94, ${pulse})`;
-      ctx.lineWidth = en.aiTimer < 180 ? 2 : 1.5;
-      ctx.setLineDash(DASH_6_4);
-      ctx.beginPath();
-      ctx.moveTo(mx, my);
-      ctx.lineTo(mx + Math.cos(aimAng) * 260, my + Math.sin(aimAng) * 260);
-      ctx.stroke();
-      ctx.restore();
+      try {
+        ctx.strokeStyle = en.aiTimer < 180 ? `rgba(255, 255, 255, ${pulse})` : `rgba(244, 63, 94, ${pulse})`;
+        ctx.lineWidth = en.aiTimer < 180 ? 2 : 1.5;
+        ctx.setLineDash(DASH_6_4);
+        ctx.beginPath();
+        ctx.moveTo(mx, my);
+        ctx.lineTo(mx + Math.cos(aimAng) * 260, my + Math.sin(aimAng) * 260);
+        ctx.stroke();
+      } finally {
+        ctx.restore();
+      }
     }
 
     // Ranger cape + legs
@@ -3242,13 +3264,16 @@ export function drawEnemy(
 
     // Rotated Heavy Pixel Crossbow
     ctx.save();
-    ctx.translate(x, y - 18 + bob);
-    ctx.rotate(aimAng);
-    bevelRect(ctx, 2, -3, 14, 5, '#78350f', INK);
-    rect(ctx, 10, -7, 3, 13, '#94a3b8');
-    // Glowing loaded bolt tip!
-    rect(ctx, 13, -1, 5, 2, en.aiState === 'telegraph' ? '#ffffff' : '#fb7185');
-    ctx.restore();
+    try {
+      ctx.translate(x, y - 18 + bob);
+      ctx.rotate(aimAng);
+      bevelRect(ctx, 2, -3, 14, 5, '#78350f', INK);
+      rect(ctx, 10, -7, 3, 13, '#94a3b8');
+      // Glowing loaded bolt tip!
+      rect(ctx, 13, -1, 5, 2, en.aiState === 'telegraph' ? '#ffffff' : '#fb7185');
+    } finally {
+      ctx.restore();
+    }
 
     drawEnemyOverlays(ctx, en, now);
     return;
@@ -3265,18 +3290,21 @@ export function drawEnemy(
 
     // Soft bioluminescent aura
     ctx.save();
-    ctx.fillStyle = en.variant === 2 ? 'rgba(232, 121, 249, 0.2)' : 'rgba(45, 212, 191, 0.2)';
-    ctx.beginPath();
-    ctx.arc(x, y - 10, 16, 0, Math.PI * 2);
-    ctx.fill();
+    try {
+      ctx.fillStyle = en.variant === 2 ? 'rgba(232, 121, 249, 0.2)' : 'rgba(45, 212, 191, 0.2)';
+      ctx.beginPath();
+      ctx.arc(x, y - 10, 16, 0, Math.PI * 2);
+      ctx.fill();
 
-    // Translucent flapping pixel moth wings
-    ctx.globalAlpha = 0.82;
-    bevelRect(ctx, x - 16, y - 18 + Math.round(flap), 11, 8, wingCol, INK);
-    bevelRect(ctx, x + 5, y - 18 + Math.round(flap), 11, 8, wingCol, INK);
-    rect(ctx, x - 14, y - 11 - Math.round(flap * 0.5), 7, 5, glowCol);
-    rect(ctx, x + 7, y - 11 - Math.round(flap * 0.5), 7, 5, glowCol);
-    ctx.restore();
+      // Translucent flapping pixel moth wings
+      ctx.globalAlpha = 0.82;
+      bevelRect(ctx, x - 16, y - 18 + Math.round(flap), 11, 8, wingCol, INK);
+      bevelRect(ctx, x + 5, y - 18 + Math.round(flap), 11, 8, wingCol, INK);
+      rect(ctx, x - 14, y - 11 - Math.round(flap * 0.5), 7, 5, glowCol);
+      rect(ctx, x + 7, y - 11 - Math.round(flap * 0.5), 7, 5, glowCol);
+    } finally {
+      ctx.restore();
+    }
 
     // Moth body + glowing belly + antennae
     bevelRect(ctx, x - 6, y - 18, 12, 14, bodyCol, INK);
@@ -3340,19 +3368,22 @@ export function drawEnemy(
 
     // Rotating golden star halo behind head!
     ctx.save();
-    ctx.translate(x, y - 24);
-    ctx.rotate(now / 700);
-    const haloR = en.aiState === 'telegraph' ? 16 : 12;
-    ctx.strokeStyle = en.aiState === 'telegraph' ? '#fef08a' : 'rgba(250, 204, 21, 0.78)';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.arc(0, 0, haloR, 0, Math.PI * 2);
-    ctx.stroke();
-    for (let i = 0; i < 4; i++) {
-      const a = (i * Math.PI) / 2;
-      rect(ctx, Math.cos(a) * haloR - 1.5, Math.sin(a) * haloR - 1.5, 3, 3, '#fde047');
+    try {
+      ctx.translate(x, y - 24);
+      ctx.rotate(now / 700);
+      const haloR = en.aiState === 'telegraph' ? 16 : 12;
+      ctx.strokeStyle = en.aiState === 'telegraph' ? '#fef08a' : 'rgba(250, 204, 21, 0.78)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, haloR, 0, Math.PI * 2);
+      ctx.stroke();
+      for (let i = 0; i < 4; i++) {
+        const a = (i * Math.PI) / 2;
+        rect(ctx, Math.cos(a) * haloR - 1.5, Math.sin(a) * haloR - 1.5, 3, 3, '#fde047');
+      }
+    } finally {
+      ctx.restore();
     }
-    ctx.restore();
 
     // Flowing floating indigo robe with jagged hem
     bevelRect(ctx, x - 9, y - 20, 18, 16, robe, INK);
@@ -3519,14 +3550,17 @@ export function drawEnemy(
 
       // Translucent multi-layered rainbow-magenta crystal wings
       ctx.save();
-      ctx.globalAlpha = 0.78;
-      bevelRect(ctx, x - 44, y - 48 + Math.round(wingFlap), 28, 18, '#f472b6', '#3b0764');
-      bevelRect(ctx, x + 16, y - 48 + Math.round(wingFlap), 28, 18, '#f472b6', '#3b0764');
-      bevelRect(ctx, x - 36, y - 32 - Math.round(wingFlap * 0.5), 22, 14, '#c084fc', '#3b0764');
-      bevelRect(ctx, x + 14, y - 32 - Math.round(wingFlap * 0.5), 22, 14, '#c084fc', '#3b0764');
-      rect(ctx, x - 38, y - 44 + Math.round(wingFlap), 14, 5, '#38bdf8');
-      rect(ctx, x + 24, y - 44 + Math.round(wingFlap), 14, 5, '#38bdf8');
-      ctx.restore();
+      try {
+        ctx.globalAlpha = 0.78;
+        bevelRect(ctx, x - 44, y - 48 + Math.round(wingFlap), 28, 18, '#f472b6', '#3b0764');
+        bevelRect(ctx, x + 16, y - 48 + Math.round(wingFlap), 28, 18, '#f472b6', '#3b0764');
+        bevelRect(ctx, x - 36, y - 32 - Math.round(wingFlap * 0.5), 22, 14, '#c084fc', '#3b0764');
+        bevelRect(ctx, x + 14, y - 32 - Math.round(wingFlap * 0.5), 22, 14, '#c084fc', '#3b0764');
+        rect(ctx, x - 38, y - 44 + Math.round(wingFlap), 14, 5, '#38bdf8');
+        rect(ctx, x + 24, y - 44 + Math.round(wingFlap), 14, 5, '#38bdf8');
+      } finally {
+        ctx.restore();
+      }
 
       // Royal prism gown
       bevelRect(ctx, x - 16, y - 36 + pulse, 32, 34, robe, INK);

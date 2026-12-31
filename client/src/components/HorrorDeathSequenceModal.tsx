@@ -197,29 +197,35 @@ function drawPixelHand(
   clawColor?: string
 ): void {
   ctx.save();
-  ctx.translate(Math.round(cx), Math.round(cy));
-  ctx.rotate(angleRad);
-  const s = scale;
-  px(ctx, -10 * s, 10 * s, 20 * s, 22 * s, shadeColor);
-  px(ctx, -14 * s, -12 * s, 28 * s, 26 * s, fillColor);
-  const fingers: Array<[number, number, number, number, number]> = [
-    [-22, -4, 7, 18, -0.55],
-    [-14, -36, 6, 26, -0.18],
-    [-4, -42, 6, 32, -0.02],
-    [6, -38, 6, 28, 0.14],
-    [14, -28, 5, 22, 0.32],
-  ];
-  for (const [fx, fy, fw, fh, rot] of fingers) {
-    ctx.save();
-    ctx.translate(fx * s, (fy + fh) * s);
-    ctx.rotate(rot);
-    px(ctx, 0, -fh * s, fw * s, fh * s, fillColor);
-    if (clawColor) {
-      px(ctx, 1 * s, -(fh + 7) * s, Math.max(2, (fw - 2) * s), 8 * s, clawColor);
+  try {
+    ctx.translate(Math.round(cx), Math.round(cy));
+    ctx.rotate(angleRad);
+    const s = scale;
+    px(ctx, -10 * s, 10 * s, 20 * s, 22 * s, shadeColor);
+    px(ctx, -14 * s, -12 * s, 28 * s, 26 * s, fillColor);
+    const fingers: Array<[number, number, number, number, number]> = [
+      [-22, -4, 7, 18, -0.55],
+      [-14, -36, 6, 26, -0.18],
+      [-4, -42, 6, 32, -0.02],
+      [6, -38, 6, 28, 0.14],
+      [14, -28, 5, 22, 0.32],
+    ];
+    for (const [fx, fy, fw, fh, rot] of fingers) {
+      ctx.save();
+      try {
+        ctx.translate(fx * s, (fy + fh) * s);
+        ctx.rotate(rot);
+        px(ctx, 0, -fh * s, fw * s, fh * s, fillColor);
+        if (clawColor) {
+          px(ctx, 1 * s, -(fh + 7) * s, Math.max(2, (fw - 2) * s), 8 * s, clawColor);
+        }
+      } finally {
+        ctx.restore();
+      }
     }
+  } finally {
     ctx.restore();
   }
-  ctx.restore();
 }
 
 function drawCrtScanlines(ctx: CanvasRenderingContext2D, alpha = 0.2): void {
@@ -289,246 +295,260 @@ function drawPixelVictimSprite(
 
   if (canUseNb3) {
     ctx.save();
-    ctx.imageSmoothingEnabled = false;
+    try {
+      ctx.imageSmoothingEnabled = false;
 
-    if (pose === 'collapsed') {
-      // Fallen lifeless NB3 protagonist slumped flat across the floorboards!
-      const fy = Math.round(footY - 11);
-      ctx.save();
-      ctx.translate(Math.round(cx - 2), fy);
-      ctx.rotate(-1.5);
-      const ok = drawNb3Sprite(ctx, nb3Id, 0, 28, {
-        facing: 'right',
-        moving: false,
-        timeMs: 0,
-        scale: 1.38,
-        drawShadow: false,
-        entityKey: `horror_dead_${species}`,
-        characterConfig: character,
-      });
-      if (ok) {
-        // Crisp lifeless dark X_X eye overlay & subtle crimson collar stain on slumped NB3 sprite
-        const headEyeY = Math.round(28 - (59 - anchor.eyeY) * ((52 * 1.38) / 64));
-        px(ctx, -6, headEyeY - 2, 4, 4, '#09090b');
-        px(ctx, 2, headEyeY - 2, 4, 4, '#09090b');
-        px(ctx, -5, headEyeY - 1, 2, 2, '#991b1b');
-        px(ctx, 3, headEyeY - 1, 2, 2, '#991b1b');
-        ctx.restore();
-        ctx.restore();
-        return;
-      }
-      ctx.restore();
-    } else {
-      const jitterX = !reducedMotion && pose === 'tremble' ? Math.round(Math.sin(t * 54) * 2.5) : 0;
-      const x = Math.round(cx) + jitterX;
-      const y = Math.round(footY) + (pose === 'dragged' ? Math.round(extra) : 0);
-
-      if (pose === 'dragged') {
-        ctx.beginPath();
-        ctx.rect(x - 56, footY - 118, 112, 118);
-        ctx.clip();
-      }
-      const dissolveAlpha = pose === 'dissolving' ? clamp(1 - extra, 0, 1) : 1;
-
-      if (pose === 'snapped') {
-        // Bespoke 2-piece NB3 neck-snap execution: lower torso frozen upright while head twists sharply +48deg!
-        const neckWorldY = Math.round(y - (59 - anchor.neckY) * nb3PxScale);
-        // 1) Upright lower body & torso
+      if (pose === 'collapsed') {
+        // Fallen lifeless NB3 protagonist slumped flat across the floorboards!
+        const fy = Math.round(footY - 11);
         ctx.save();
-        ctx.beginPath();
-        ctx.rect(x - 56, neckWorldY - 1, 112, 120);
-        ctx.clip();
-        const okBody = drawNb3Sprite(ctx, nb3Id, x, y, {
-          facing: 'right',
-          moving: false,
-          timeMs: 0,
-          scale: nb3Scale,
-          drawShadow: true,
-          shadowHalfW: 15,
-          entityKey: `horror_snap_b_${species}`,
-          characterConfig: character,
-        });
-        ctx.restore();
-
-        if (okBody) {
-          // 2) Violently twisted head pivoted right at the NB3 neck joint!
-          const spasm = reducedMotion ? 0 : Math.sin(t * 62) * 0.05;
-          ctx.save();
-          ctx.translate(x, neckWorldY);
-          ctx.rotate(0.84 + spasm);
-          ctx.beginPath();
-          ctx.rect(-56, -84, 112, 86);
-          ctx.clip();
-          drawNb3Sprite(ctx, nb3Id, 0, y - neckWorldY, {
+        try {
+          ctx.translate(Math.round(cx - 2), fy);
+          ctx.rotate(-1.5);
+          const ok = drawNb3Sprite(ctx, nb3Id, 0, 28, {
             facing: 'right',
             moving: false,
             timeMs: 0,
-            scale: nb3Scale,
+            scale: 1.38,
             drawShadow: false,
-            entityKey: `horror_snap_h_${species}`,
+            entityKey: `horror_dead_${species}`,
             characterConfig: character,
           });
-          // Crimson slash & terrified pale eyes on snapped NB3 head
-          const relEyeY = Math.round((anchor.eyeY - anchor.neckY) * nb3PxScale);
-          px(ctx, -6, relEyeY - 2, 5, 4, '#f8fafc');
-          px(ctx, 2, relEyeY - 2, 5, 4, '#f8fafc');
-          px(ctx, -4, relEyeY - 1, 2, 2, '#b91c1c');
-          px(ctx, 4, relEyeY - 1, 2, 2, '#b91c1c');
+          if (ok) {
+            // Crisp lifeless dark X_X eye overlay & subtle crimson collar stain on slumped NB3 sprite
+            const headEyeY = Math.round(28 - (59 - anchor.eyeY) * ((52 * 1.38) / 64));
+            px(ctx, -6, headEyeY - 2, 4, 4, '#09090b');
+            px(ctx, 2, headEyeY - 2, 4, 4, '#09090b');
+            px(ctx, -5, headEyeY - 1, 2, 2, '#991b1b');
+            px(ctx, 3, headEyeY - 1, 2, 2, '#991b1b');
+            return;
+          }
+        } finally {
           ctx.restore();
-          // Crimson streak at snapped neck seam
-          px(ctx, x - 9, neckWorldY - 2, 18, 4, '#991b1b');
-          px(ctx, x - 6, neckWorldY - 1, 12, 2, '#ef4444');
-          ctx.restore();
-          return;
         }
       } else {
-        // Single panicked pose when dragged; trembling / dissolving NB3 front pose otherwise!
-        let ok = false;
+        const jitterX = !reducedMotion && pose === 'tremble' ? Math.round(Math.sin(t * 54) * 2.5) : 0;
+        const x = Math.round(cx) + jitterX;
+        const y = Math.round(footY) + (pose === 'dragged' ? Math.round(extra) : 0);
+
         if (pose === 'dragged') {
-          ok = drawNb3ActionPose(ctx, nb3ActionId, 'cheer_joy', x, y, {
-            facing: 'right',
-            scale: nb3Scale,
-            drawShadow: false,
-            alpha: dissolveAlpha,
-            characterConfig: character,
-          });
+          ctx.beginPath();
+          ctx.rect(x - 56, footY - 118, 112, 118);
+          ctx.clip();
         }
-        if (!ok) {
-          ok = drawNb3Sprite(ctx, nb3Id, x, y, {
-            facing: 'right',
-            moving: false,
-            timeMs: Math.round(t * 1000),
-            scale: nb3Scale,
-            drawShadow: pose !== 'dragged',
-            shadowHalfW: 15,
-            alpha: dissolveAlpha,
-            entityKey: `horror_v_${species}`,
-            characterConfig: character,
-          });
-        }
-        if (ok) {
-          if (pose === 'tremble' || pose === 'dragged') {
-            // Panicked cold-blue pixel sweat drop flying off temple
-            const swY = Math.round(y - (59 - anchor.eyeY) * nb3PxScale - 8 + (Math.floor(t * 14) % 4));
-            px(ctx, x + 15, swY, 3, 5, '#38bdf8');
-            px(ctx, x + 16, swY + 1, 1, 2, '#e0f2fe');
-          } else if (pose === 'dissolving' && extra > 0.05) {
-            // Spirit-fire cyan ash streaks peeling upward from NB3 silhouette
-            for (let i = 0; i < 8; i++) {
-              const ax = x - 16 + ((i * 7 + Math.floor(t * 32)) % 32);
-              const ay = y - 14 - ((i * 9 + Math.floor(t * 48)) % 56);
-              px(ctx, ax, ay, 3, 2, i % 2 === 0 ? '#e0f2fe' : '#38bdf8');
-            }
+        const dissolveAlpha = pose === 'dissolving' ? clamp(1 - extra, 0, 1) : 1;
+
+        if (pose === 'snapped') {
+          // Bespoke 2-piece NB3 neck-snap execution: lower torso frozen upright while head twists sharply +48deg!
+          const neckWorldY = Math.round(y - (59 - anchor.neckY) * nb3PxScale);
+          // 1) Upright lower body & torso
+          let okBody = false;
+          ctx.save();
+          try {
+            ctx.beginPath();
+            ctx.rect(x - 56, neckWorldY - 1, 112, 120);
+            ctx.clip();
+            okBody = drawNb3Sprite(ctx, nb3Id, x, y, {
+              facing: 'right',
+              moving: false,
+              timeMs: 0,
+              scale: nb3Scale,
+              drawShadow: true,
+              shadowHalfW: 15,
+              entityKey: `horror_snap_b_${species}`,
+              characterConfig: character,
+            });
+          } finally {
+            ctx.restore();
           }
-          ctx.restore();
-          return;
+
+          if (okBody) {
+            // 2) Violently twisted head pivoted right at the NB3 neck joint!
+            const spasm = reducedMotion ? 0 : Math.sin(t * 62) * 0.05;
+            ctx.save();
+            try {
+              ctx.translate(x, neckWorldY);
+              ctx.rotate(0.84 + spasm);
+              ctx.beginPath();
+              ctx.rect(-56, -84, 112, 86);
+              ctx.clip();
+              drawNb3Sprite(ctx, nb3Id, 0, y - neckWorldY, {
+                facing: 'right',
+                moving: false,
+                timeMs: 0,
+                scale: nb3Scale,
+                drawShadow: false,
+                entityKey: `horror_snap_h_${species}`,
+                characterConfig: character,
+              });
+              // Crimson slash & terrified pale eyes on snapped NB3 head
+              const relEyeY = Math.round((anchor.eyeY - anchor.neckY) * nb3PxScale);
+              px(ctx, -6, relEyeY - 2, 5, 4, '#f8fafc');
+              px(ctx, 2, relEyeY - 2, 5, 4, '#f8fafc');
+              px(ctx, -4, relEyeY - 1, 2, 2, '#b91c1c');
+              px(ctx, 4, relEyeY - 1, 2, 2, '#b91c1c');
+            } finally {
+              ctx.restore();
+            }
+            // Crimson streak at snapped neck seam
+            px(ctx, x - 9, neckWorldY - 2, 18, 4, '#991b1b');
+            px(ctx, x - 6, neckWorldY - 1, 12, 2, '#ef4444');
+            return;
+          }
+        } else {
+          // Single panicked pose when dragged; trembling / dissolving NB3 front pose otherwise!
+          let ok = false;
+          if (pose === 'dragged') {
+            ok = drawNb3ActionPose(ctx, nb3ActionId, 'cheer_joy', x, y, {
+              facing: 'right',
+              scale: nb3Scale,
+              drawShadow: false,
+              alpha: dissolveAlpha,
+              characterConfig: character,
+            });
+          }
+          if (!ok) {
+            ok = drawNb3Sprite(ctx, nb3Id, x, y, {
+              facing: 'right',
+              moving: false,
+              timeMs: Math.round(t * 1000),
+              scale: nb3Scale,
+              drawShadow: pose !== 'dragged',
+              shadowHalfW: 15,
+              alpha: dissolveAlpha,
+              entityKey: `horror_v_${species}`,
+              characterConfig: character,
+            });
+          }
+          if (ok) {
+            if (pose === 'tremble' || pose === 'dragged') {
+              // Panicked cold-blue pixel sweat drop flying off temple
+              const swY = Math.round(y - (59 - anchor.eyeY) * nb3PxScale - 8 + (Math.floor(t * 14) % 4));
+              px(ctx, x + 15, swY, 3, 5, '#38bdf8');
+              px(ctx, x + 16, swY + 1, 1, 2, '#e0f2fe');
+            } else if (pose === 'dissolving' && extra > 0.05) {
+              // Spirit-fire cyan ash streaks peeling upward from NB3 silhouette
+              for (let i = 0; i < 8; i++) {
+                const ax = x - 16 + ((i * 7 + Math.floor(t * 32)) % 32);
+                const ay = y - 14 - ((i * 9 + Math.floor(t * 48)) % 56);
+                px(ctx, ax, ay, 3, 2, i % 2 === 0 ? '#e0f2fe' : '#38bdf8');
+              }
+            }
+            return;
+          }
         }
       }
+    } finally {
+      ctx.restore();
     }
-    ctx.restore();
   }
 
   ctx.save();
-  if (pose === 'collapsed') {
-    // Koi-grade fallen Furry protagonist on the floorboards (pointed fox ears, cheek ruffs, fluffy tail!)
-    const fy = Math.round(footY - 5);
-    // Outstretched boots & fluffy white-tipped fox tail
-    px(ctx, cx - 35, fy - 4, 14, 6, '#1e293b');
-    px(ctx, cx - 44, fy - 10, 15, 8, '#18181b');
-    px(ctx, cx - 43, fy - 9, 13, 6, pal.fur);
-    px(ctx, cx - 45, fy - 8, 6, 4, pal.furLight);
-    // Layered coat torso + golden scarf
-    px(ctx, cx - 22, fy - 12, 26, 14, '#18181b');
-    px(ctx, cx - 20, fy - 10, 22, 10, pal.coat);
-    px(ctx, cx - 18, fy - 8, 16, 4, '#991b1b');
-    px(ctx, cx + 1, fy - 11, 4, 12, pal.scarf);
-    // Rounded Furry fox head with cheek tufts, pointed ears & tapered snout (zero square box!)
-    px(ctx, cx + 5, fy - 16, 22, 17, '#18181b');
-    px(ctx, cx + 7, fy - 15, 18, 15, pal.fur);
-    px(ctx, cx + 10, fy - 7, 15, 6, pal.furLight);
-    px(ctx, cx + 23, fy - 6, 4, 4, pal.furLight); // tapered snout tip
-    px(ctx, cx + 26, fy - 5, 2, 2, '#09090b'); // dark nose
-    // Pointed furry ears slumped backward
-    px(ctx, cx + 10, fy - 21, 7, 6, '#18181b');
-    px(ctx, cx + 11, fy - 20, 5, 5, pal.fur);
-    px(ctx, cx + 12, fy - 19, 3, 3, '#fda4af');
-    px(ctx, cx + 19, fy - 20, 7, 6, '#18181b');
-    px(ctx, cx + 20, fy - 19, 5, 5, pal.fur);
-    // Lifeless crossed eyes
-    px(ctx, cx + 13, fy - 12, 2, 2, '#09090b');
-    px(ctx, cx + 17, fy - 12, 2, 2, '#09090b');
-    px(ctx, cx + 15, fy - 10, 2, 2, '#09090b');
+  try {
+    if (pose === 'collapsed') {
+      // Koi-grade fallen Furry protagonist on the floorboards (pointed fox ears, cheek ruffs, fluffy tail!)
+      const fy = Math.round(footY - 5);
+      // Outstretched boots & fluffy white-tipped fox tail
+      px(ctx, cx - 35, fy - 4, 14, 6, '#1e293b');
+      px(ctx, cx - 44, fy - 10, 15, 8, '#18181b');
+      px(ctx, cx - 43, fy - 9, 13, 6, pal.fur);
+      px(ctx, cx - 45, fy - 8, 6, 4, pal.furLight);
+      // Layered coat torso + golden scarf
+      px(ctx, cx - 22, fy - 12, 26, 14, '#18181b');
+      px(ctx, cx - 20, fy - 10, 22, 10, pal.coat);
+      px(ctx, cx - 18, fy - 8, 16, 4, '#991b1b');
+      px(ctx, cx + 1, fy - 11, 4, 12, pal.scarf);
+      // Rounded Furry fox head with cheek tufts, pointed ears & tapered snout (zero square box!)
+      px(ctx, cx + 5, fy - 16, 22, 17, '#18181b');
+      px(ctx, cx + 7, fy - 15, 18, 15, pal.fur);
+      px(ctx, cx + 10, fy - 7, 15, 6, pal.furLight);
+      px(ctx, cx + 23, fy - 6, 4, 4, pal.furLight); // tapered snout tip
+      px(ctx, cx + 26, fy - 5, 2, 2, '#09090b'); // dark nose
+      // Pointed furry ears slumped backward
+      px(ctx, cx + 10, fy - 21, 7, 6, '#18181b');
+      px(ctx, cx + 11, fy - 20, 5, 5, pal.fur);
+      px(ctx, cx + 12, fy - 19, 3, 3, '#fda4af');
+      px(ctx, cx + 19, fy - 20, 7, 6, '#18181b');
+      px(ctx, cx + 20, fy - 19, 5, 5, pal.fur);
+      // Lifeless crossed eyes
+      px(ctx, cx + 13, fy - 12, 2, 2, '#09090b');
+      px(ctx, cx + 17, fy - 12, 2, 2, '#09090b');
+      px(ctx, cx + 15, fy - 10, 2, 2, '#09090b');
+      return;
+    }
+
+    const jitterX = !reducedMotion && pose === 'tremble' ? Math.round(Math.sin(t * 54) * 2.5) : 0;
+    const x = Math.round(cx) + jitterX;
+    const y = Math.round(footY) + (pose === 'dragged' ? Math.round(extra) : 0);
+
+    if (pose === 'dragged') {
+      ctx.beginPath();
+      ctx.rect(x - 40, footY - 96, 80, 96);
+      ctx.clip();
+    }
+    if (pose === 'dissolving') {
+      ctx.globalAlpha = clamp(1 - extra, 0, 1);
+    }
+
+    px(ctx, x - 14, y - 4, 28, 6, 'rgba(0, 0, 0, 0.52)');
+    px(ctx, x - 8, y - 15, 6, 14, '#1e293b');
+    px(ctx, x + 2, y - 15, 6, 14, '#1e293b');
+    // Fluffy curved Furry tail
+    px(ctx, x - 24, y - 24, 14, 10, '#18181b');
+    px(ctx, x - 23, y - 23, 12, 8, pal.fur);
+    px(ctx, x - 25, y - 22, 6, 5, pal.furLight);
+    // Layered coat + scarf
+    px(ctx, x - 12, y - 37, 24, 23, '#18181b');
+    px(ctx, x - 10, y - 35, 20, 19, pal.coat);
+    px(ctx, x - 10, y - 35, 20, 4, pal.scarf);
+    if (pose === 'tremble' || pose === 'dragged') {
+      px(ctx, x - 18, y - 43, 6, 13, pal.coat);
+      px(ctx, x + 12, y - 43, 6, 13, pal.coat);
+    } else {
+      px(ctx, x - 16, y - 33, 5, 15, pal.coat);
+      px(ctx, x + 11, y - 33, 5, 15, pal.coat);
+    }
+
+    // Rounded Koi-grade Furry head with pointed pink-inner ears & cheek tufts
+    ctx.save();
+    try {
+      ctx.translate(x, y - 41);
+      if (pose === 'snapped') {
+        ctx.rotate(0.95);
+      }
+      // Pointed fox ears
+      px(ctx, -13, -31, 8, 12, '#18181b');
+      px(ctx, -12, -29, 6, 9, pal.fur);
+      px(ctx, -11, -27, 4, 6, '#fda4af');
+      px(ctx, 5, -31, 8, 12, '#18181b');
+      px(ctx, 6, -29, 6, 9, pal.fur);
+      px(ctx, 7, -27, 4, 6, '#fda4af');
+      // Rounded head + flared cheek ruffs
+      px(ctx, -13, -22, 26, 21, '#18181b');
+      px(ctx, -16, -12, 5, 6, '#18181b');
+      px(ctx, 11, -12, 5, 6, '#18181b');
+      px(ctx, -11, -20, 22, 17, pal.fur);
+      px(ctx, -15, -11, 5, 4, pal.furLight);
+      px(ctx, 10, -11, 5, 4, pal.furLight);
+      px(ctx, -9, -10, 18, 7, pal.furLight);
+      px(ctx, -2, -9, 4, 2, '#09090b'); // dark nose
+      if (pose === 'snapped') {
+        px(ctx, -8, -16, 5, 4, '#f8fafc');
+        px(ctx, 3, -16, 5, 4, '#f8fafc');
+        px(ctx, -6, -15, 1, 1, '#991b1b');
+        px(ctx, 5, -15, 1, 1, '#991b1b');
+      } else {
+        px(ctx, -8, -17, 5, 5, '#f8fafc');
+        px(ctx, 3, -17, 5, 5, '#f8fafc');
+        px(ctx, -6, -15, 2, 2, '#09090b');
+        px(ctx, 5, -15, 2, 2, '#09090b');
+      }
+    } finally {
+      ctx.restore();
+    }
+  } finally {
     ctx.restore();
-    return;
   }
-
-  const jitterX = !reducedMotion && pose === 'tremble' ? Math.round(Math.sin(t * 54) * 2.5) : 0;
-  const x = Math.round(cx) + jitterX;
-  const y = Math.round(footY) + (pose === 'dragged' ? Math.round(extra) : 0);
-
-  if (pose === 'dragged') {
-    ctx.beginPath();
-    ctx.rect(x - 40, footY - 96, 80, 96);
-    ctx.clip();
-  }
-  if (pose === 'dissolving') {
-    ctx.globalAlpha = clamp(1 - extra, 0, 1);
-  }
-
-  px(ctx, x - 14, y - 4, 28, 6, 'rgba(0, 0, 0, 0.52)');
-  px(ctx, x - 8, y - 15, 6, 14, '#1e293b');
-  px(ctx, x + 2, y - 15, 6, 14, '#1e293b');
-  // Fluffy curved Furry tail
-  px(ctx, x - 24, y - 24, 14, 10, '#18181b');
-  px(ctx, x - 23, y - 23, 12, 8, pal.fur);
-  px(ctx, x - 25, y - 22, 6, 5, pal.furLight);
-  // Layered coat + scarf
-  px(ctx, x - 12, y - 37, 24, 23, '#18181b');
-  px(ctx, x - 10, y - 35, 20, 19, pal.coat);
-  px(ctx, x - 10, y - 35, 20, 4, pal.scarf);
-  if (pose === 'tremble' || pose === 'dragged') {
-    px(ctx, x - 18, y - 43, 6, 13, pal.coat);
-    px(ctx, x + 12, y - 43, 6, 13, pal.coat);
-  } else {
-    px(ctx, x - 16, y - 33, 5, 15, pal.coat);
-    px(ctx, x + 11, y - 33, 5, 15, pal.coat);
-  }
-
-  // Rounded Koi-grade Furry head with pointed pink-inner ears & cheek tufts
-  ctx.save();
-  ctx.translate(x, y - 41);
-  if (pose === 'snapped') {
-    ctx.rotate(0.95);
-  }
-  // Pointed fox ears
-  px(ctx, -13, -31, 8, 12, '#18181b');
-  px(ctx, -12, -29, 6, 9, pal.fur);
-  px(ctx, -11, -27, 4, 6, '#fda4af');
-  px(ctx, 5, -31, 8, 12, '#18181b');
-  px(ctx, 6, -29, 6, 9, pal.fur);
-  px(ctx, 7, -27, 4, 6, '#fda4af');
-  // Rounded head + flared cheek ruffs
-  px(ctx, -13, -22, 26, 21, '#18181b');
-  px(ctx, -16, -12, 5, 6, '#18181b');
-  px(ctx, 11, -12, 5, 6, '#18181b');
-  px(ctx, -11, -20, 22, 17, pal.fur);
-  px(ctx, -15, -11, 5, 4, pal.furLight);
-  px(ctx, 10, -11, 5, 4, pal.furLight);
-  px(ctx, -9, -10, 18, 7, pal.furLight);
-  px(ctx, -2, -9, 4, 2, '#09090b'); // dark nose
-  if (pose === 'snapped') {
-    px(ctx, -8, -16, 5, 4, '#f8fafc');
-    px(ctx, 3, -16, 5, 4, '#f8fafc');
-    px(ctx, -6, -15, 1, 1, '#991b1b');
-    px(ctx, 5, -15, 1, 1, '#991b1b');
-  } else {
-    px(ctx, -8, -17, 5, 5, '#f8fafc');
-    px(ctx, 3, -17, 5, 5, '#f8fafc');
-    px(ctx, -6, -15, 2, 2, '#09090b');
-    px(ctx, 5, -15, 2, 2, '#09090b');
-  }
-  ctx.restore();
-  ctx.restore();
 }
 
 function drawCrimsonSplatterBurst(
@@ -585,18 +605,21 @@ function drawPixelClockGear(
   rimCol: string
 ): void {
   ctx.save();
-  ctx.translate(Math.round(cx), Math.round(cy));
-  ctx.rotate(angle);
-  drawPixDisc(ctx, 0, 0, r, r, 4, rimCol);
-  drawPixDisc(ctx, 0, 0, r - 6, r - 6, 4, bodyCol);
-  drawPixDisc(ctx, 0, 0, Math.max(6, r * 0.28), Math.max(6, r * 0.28), 3, '#0f172a');
-  for (let i = 0; i < 10; i++) {
-    const a = (i / 10) * Math.PI * 2;
-    const tx = Math.cos(a) * (r + 5);
-    const ty = Math.sin(a) * (r + 5);
-    px(ctx, tx - 6, ty - 6, 12, 12, rimCol);
+  try {
+    ctx.translate(Math.round(cx), Math.round(cy));
+    ctx.rotate(angle);
+    drawPixDisc(ctx, 0, 0, r, r, 4, rimCol);
+    drawPixDisc(ctx, 0, 0, r - 6, r - 6, 4, bodyCol);
+    drawPixDisc(ctx, 0, 0, Math.max(6, r * 0.28), Math.max(6, r * 0.28), 3, '#0f172a');
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      const tx = Math.cos(a) * (r + 5);
+      const ty = Math.sin(a) * (r + 5);
+      px(ctx, tx - 6, ty - 6, 12, 12, rimCol);
+    }
+  } finally {
+    ctx.restore();
   }
-  ctx.restore();
 }
 
 function triggerDeathBeatFx(
@@ -962,10 +985,11 @@ function renderInScenePixelExecution(
   const burstP = clamp(strikeElapsed / 0.72, 0, 1);
 
   ctx.save();
-  const camZoom = 1.0 + easeOutCubic(clamp(t / 0.88, 0, 1)) * (reducedMotion ? 0.08 : 0.36);
-  ctx.translate(cx, floorY - 28);
-  ctx.scale(camZoom, camZoom);
-  ctx.translate(-cx, -(floorY - 28));
+  try {
+    const camZoom = 1.0 + easeOutCubic(clamp(t / 0.88, 0, 1)) * (reducedMotion ? 0.08 : 0.36);
+    ctx.translate(cx, floorY - 28);
+    ctx.scale(camZoom, camZoom);
+    ctx.translate(-cx, -(floorY - 28));
 
   switch (def.visualKind) {
     // 1. 壁炉/暗渠追逐 — 血眼诡异折颈猩红处决
@@ -1234,8 +1258,9 @@ function renderInScenePixelExecution(
   if (fxMgr.count > 0) {
     fxMgr.render(ctx, 0, 0, 1);
   }
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 
   // 3. Brief crisp execution impact flash (0.65s..0.77s) — softened when prefers-reduced-motion is active
   if (t >= EXEC_T && t <= EXEC_T + 0.12) {

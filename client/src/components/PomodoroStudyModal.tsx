@@ -1977,18 +1977,21 @@ export function PomodoroStudyModal({
         }
         // Animated diagonal pixel raindrops
         ctx.save();
-        ctx.beginPath();
-        ctx.rect(wx, wy, ww, wh);
-        ctx.clip();
-        for (const drop of raindrops) {
-          const dy = (drop.y + (now / 16) * drop.speed) % (wh + 8);
-          const dx = (drop.x - dy * 0.28 + ww * 2) % ww;
-          ctx.fillStyle = '#93c5fd';
-          ctx.fillRect(Math.round(wx + dx), Math.round(wy + dy), 1, drop.len);
-          ctx.fillStyle = '#e0f2fe';
-          ctx.fillRect(Math.round(wx + dx), Math.round(wy + dy + drop.len - 1), 1, 1);
+        try {
+          ctx.beginPath();
+          ctx.rect(wx, wy, ww, wh);
+          ctx.clip();
+          for (const drop of raindrops) {
+            const dy = (drop.y + (now / 16) * drop.speed) % (wh + 8);
+            const dx = (drop.x - dy * 0.28 + ww * 2) % ww;
+            ctx.fillStyle = '#93c5fd';
+            ctx.fillRect(Math.round(wx + dx), Math.round(wy + dy), 1, drop.len);
+            ctx.fillStyle = '#e0f2fe';
+            ctx.fillRect(Math.round(wx + dx), Math.round(wy + dy + drop.len - 1), 1, 1);
+          }
+        } finally {
+          ctx.restore();
         }
-        ctx.restore();
       } else {
         // Starry night sky (for fireplace or quiet off mode)
         rect(ctx, wx, wy, ww, 24, '#0f172a');

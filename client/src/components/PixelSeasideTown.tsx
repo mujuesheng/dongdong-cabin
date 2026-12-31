@@ -425,19 +425,19 @@ function drawCameoNamePill(
 
   ctx.save();
   try {
-    ctx.font = 'bold 7px "ArkPixel", monospace';
+    ctx.font = 'bold 10px "FurryPixel", monospace';
     const textW = Math.ceil(ctx.measureText(label).width);
     const diamondW = 6;
     const sparkW = undiscovered ? 7 : 0;
     const padX = 5;
     const pillW = Math.max(36, padX * 2 + diamondW + textW + sparkW);
-    const pillH = 13;
+    const pillH = 15;
     const rawBx = Math.round(cx - pillW / 2);
     const bx =
       minBound <= maxBound - pillW
         ? Math.max(minBound, Math.min(maxBound - pillW, rawBx))
         : Math.round((minBound + maxBound - pillW) / 2);
-    const by = Math.round(y - 65);
+    const by = Math.round(y - 67);
 
     ctx.fillStyle = 'rgba(8, 12, 22, 0.72)';
     ctx.fillRect(bx + 1, by + 1, pillW, pillH);
@@ -458,7 +458,7 @@ function drawCameoNamePill(
 
     // Crisp 4x4 pixel diamond
     const dx = bx + padX;
-    const dy = by + 4;
+    const dy = by + 5;
     ctx.fillStyle = accent;
     ctx.fillRect(dx + 1, dy, 2, 1);
     ctx.fillRect(dx, dy + 1, 4, 2);
@@ -469,11 +469,11 @@ function drawCameoNamePill(
     ctx.fillStyle = '#fef9c3';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText(label, dx + diamondW, by + 7);
+    ctx.fillText(label, dx + diamondW, by + 8);
 
     if (undiscovered) {
       const sx = bx + pillW - padX - 2;
-      const sy = by + 6;
+      const sy = by + 7;
       const pulse = Math.floor(timeMs / 240) % 2;
       ctx.fillStyle = pulse === 0 ? '#fde047' : '#f59e0b';
       ctx.fillRect(sx - 1, sy, 3, 1);
@@ -1158,11 +1158,39 @@ export function PixelSeasideTown({
       setSelectedDish(null);
       setWishBanner(null);
     };
+    const onStorage = (ev: StorageEvent) => {
+      try {
+        if (ev.storageArea && ev.storageArea !== window.localStorage) return;
+      } catch {
+        return;
+      }
+      const key = ev.key;
+      if (
+        key === null ||
+        key === 'dongdong_town_season_v1' ||
+        key === 'furry_town_active_slot_v1'
+      ) {
+        onSeasonChanged();
+      }
+      if (
+        key === null ||
+        key === 'dongdong_lying_flat_v1' ||
+        key === 'dongdong_town_meta_v1' ||
+        key === 'furry_town_active_slot_v1' ||
+        key === SEASIDE_EXPLORE_STORAGE_KEY ||
+        key === 'dongdong_seaside_save_v1' ||
+        key === 'dongdong_lighthouse_mystery_v1' ||
+        key === 'dongdong_amber_museum_v1' ||
+        key === 'dongdong_anomaly_train_v1'
+      ) {
+        onCoinsChanged();
+      }
+    };
     window.addEventListener('dongdong:coins-changed', onCoinsChanged);
     window.addEventListener('dongdong:amber-museum-changed', onCoinsChanged);
     window.addEventListener('dongdong:season-changed', onSeasonChanged);
     window.addEventListener('furrytown:save-slot-changed', onSlotChanged);
-    window.addEventListener('storage', onCoinsChanged);
+    window.addEventListener('storage', onStorage);
     window.addEventListener('focus', onCoinsChanged);
     const interval = window.setInterval(() => {
       if (document.hidden || document.documentElement.dataset.titleScreenOpen === 'true') return;
@@ -1174,7 +1202,7 @@ export function PixelSeasideTown({
       window.removeEventListener('dongdong:amber-museum-changed', onCoinsChanged);
       window.removeEventListener('dongdong:season-changed', onSeasonChanged);
       window.removeEventListener('furrytown:save-slot-changed', onSlotChanged);
-      window.removeEventListener('storage', onCoinsChanged);
+      window.removeEventListener('storage', onStorage);
       window.removeEventListener('focus', onCoinsChanged);
       window.clearInterval(interval);
       if (toastTimerRef.current !== null) {
@@ -2584,6 +2612,8 @@ export function PixelSeasideTown({
             if (ctx) {
               ctx.setTransform(2, 0, 0, 2, 0, 0);
 
+          const reducedMotion = isPixelcoreReducedMotion();
+          const fxTimeMs = reducedMotion ? 0 : now;
           const playerSortY = activeAction ? activeAction.y : av.y;
           const postActorOverlays: Array<() => void> = [];
           const overlayDrawables: Array<{ y: number; draw: () => void }> = [
@@ -2592,7 +2622,7 @@ export function PixelSeasideTown({
               draw: () =>
                 drawCoastalBrassBell(
                   ctx,
-                  now,
+                  fxTimeMs,
                   activeAction?.propId === 'lighthouse',
                   hoveredIdRef.current === 'lighthouse'
                 ),
@@ -2613,7 +2643,7 @@ export function PixelSeasideTown({
                   ctx,
                   106,
                   336,
-                  now,
+                  fxTimeMs,
                   hoveredIdRef.current === 'amber_museum',
                   amberClearedRef.current
                 ),
@@ -2698,7 +2728,7 @@ export function PixelSeasideTown({
                       resolvedName,
                       cameo.accent,
                       isUndiscovered,
-                      now,
+                      fxTimeMs,
                       highlighted,
                       cameoVisBounds
                     )
@@ -2734,7 +2764,7 @@ export function PixelSeasideTown({
           }
 
           renderSeasideTownScene(ctx, {
-            timeMs: now,
+            timeMs: fxTimeMs,
             skyMode: skyModeRef.current,
             season: seasonRef.current,
             // Hide default standing player & pet inside renderSeasideTownScene so extraActors Y-sort
@@ -2755,6 +2785,7 @@ export function PixelSeasideTown({
             hoveredId: hoveredIdRef.current,
             diggingPoolIndex: diggingPoolRef.current,
             lighthouseCleared: lighthouseClearedRef.current,
+            reducedMotion,
             extraActors: overlayDrawables,
           });
 
@@ -2765,9 +2796,9 @@ export function PixelSeasideTown({
                   drawOverlay();
                 }
                 if (!shot) {
-                  drawZoneStoryAndLoreOverlays(ctx, 'seaside', now / 1000, hoverPtRef.current);
+                  drawZoneStoryAndLoreOverlays(ctx, 'seaside', fxTimeMs / 1000, hoverPtRef.current);
                 }
-                vfxRef.current.render(ctx, now / 1000);
+                vfxRef.current.render(ctx, fxTimeMs / 1000);
               } finally {
                 ctx.restore();
               }
@@ -2798,6 +2829,15 @@ export function PixelSeasideTown({
         if (poolDigTimerRef.current !== null) {
           window.clearTimeout(poolDigTimerRef.current);
           poolDigTimerRef.current = null;
+        }
+        if (biteTimerRef.current !== null) {
+          window.clearTimeout(biteTimerRef.current);
+          biteTimerRef.current = null;
+        }
+        if (fishPhaseRef.current === 'waiting') {
+          fishPhaseRef.current = 'idle';
+          setFishPhase('idle');
+          setHookedFish(null);
         }
         if (diggingPoolRef.current !== null) {
           diggingPoolRef.current = null;
@@ -2857,6 +2897,7 @@ export function PixelSeasideTown({
 
     let pausedByDialog = false;
     let pausedByTitle = false;
+    let pausedByBlur = false;
 
     const refreshFishingPauseFlags = () => {
       const flag = document.documentElement.dataset.titleScreenOpen;
@@ -2866,7 +2907,8 @@ export function PixelSeasideTown({
       pausedByDialog = hasVisibleDialog('[data-seaside-inline-dialog="true"]');
     };
 
-    const isFishingLoopPaused = () => document.hidden || pausedByTitle || pausedByDialog;
+    const isFishingLoopPaused = () =>
+      document.hidden || pausedByTitle || pausedByDialog || pausedByBlur;
 
     if (cursorElRef.current) {
       cursorElRef.current.style.left = `${barCursorRef.current}%`;
@@ -2909,18 +2951,50 @@ export function PixelSeasideTown({
         startLoop();
       }
     };
+    const onWindowBlur = () => {
+      pausedByBlur = true;
+      stopLoop();
+    };
+    const onWindowFocus = () => {
+      pausedByBlur = false;
+      syncFishingLoop();
+    };
     document.addEventListener('visibilitychange', syncFishingLoop);
     window.addEventListener('furrytown:title-screen-changed', syncFishingLoop);
+    window.addEventListener('blur', onWindowBlur);
+    window.addEventListener('focus', onWindowFocus);
     const unsubscribeDialogs = subscribeVisibleDialogs(syncFishingLoop);
     syncFishingLoop();
     return () => {
       disposed = true;
       document.removeEventListener('visibilitychange', syncFishingLoop);
       window.removeEventListener('furrytown:title-screen-changed', syncFishingLoop);
+      window.removeEventListener('blur', onWindowBlur);
+      window.removeEventListener('focus', onWindowFocus);
       unsubscribeDialogs();
       stopLoop();
     };
   }, [activePanel, fishTab, fishPhase, hookedFish]);
+
+  const stationConfirmReturnFocusRef = useRef<HTMLElement | null>(null);
+  const stationConfirmDefaultBtnRef = useRef<HTMLButtonElement | null>(null);
+  const isStationConfirmOpen = activePanel === 'station_confirm';
+  useEffect(() => {
+    if (!isStationConfirmOpen || typeof document === 'undefined') return;
+    stationConfirmReturnFocusRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const raf = window.requestAnimationFrame(() => {
+      stationConfirmDefaultBtnRef.current?.focus({ preventScroll: true });
+    });
+    return () => {
+      window.cancelAnimationFrame(raf);
+      const returnEl = stationConfirmReturnFocusRef.current;
+      stationConfirmReturnFocusRef.current = null;
+      if (returnEl && returnEl.isConnected) {
+        returnEl.focus({ preventScroll: true });
+      }
+    };
+  }, [isStationConfirmOpen]);
 
   const handleCastFishingLine = useCallback(() => {
     if (biteTimerRef.current !== null) {
@@ -5129,6 +5203,7 @@ export function PixelSeasideTown({
                 <span className="truncate">{EDITION.isPureGame ? '福瑞观海车站' : '东东观海车站'} · 专列时刻表</span>
               </div>
               <button
+                ref={stationConfirmDefaultBtnRef}
                 type="button"
                 onClick={() => setActivePanel(null)}
                 aria-label="关闭"

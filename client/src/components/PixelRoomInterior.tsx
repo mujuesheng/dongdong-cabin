@@ -1042,6 +1042,7 @@ export function PixelRoomInterior({
     }
   }, [observatoryOpen]);
   const [season, setSeason] = useState<TownSeason>(() => loadTownSeason());
+  const [honeyCoins, setHoneyCoins] = useState<number>(() => getTownHoneyCoins());
   const [activeBlessing, setActiveBlessing] = useState<DailyFortuneBlessingDef | null>(
     () => getActiveDailyFortuneBlessing()
   );
@@ -1395,8 +1396,16 @@ export function PixelRoomInterior({
   useEffect(() => {
     const syncSeason = () => setSeason(loadTownSeason());
     const syncBlessing = () => setActiveBlessing(getActiveDailyFortuneBlessing());
+    const syncCoinsAndMeta = () => {
+      setHoneyCoins(getTownHoneyCoins());
+      setDiscoveredStars(loadTownMeta().discoveredStars);
+      setWishClaimedToday(
+        hasClaimedDailyActivityToday('observatory_wish' as DailyCozyActivityId, 1)
+      );
+    };
     const handleSaveSlotChanged = () => {
       clearLivingMixPlateCache();
+      setHoneyCoins(getTownHoneyCoins());
       setDiscoveredStars(loadTownMeta().discoveredStars);
       setWishClaimedToday(
         hasClaimedDailyActivityToday('observatory_wish' as DailyCozyActivityId, 1)
@@ -1438,19 +1447,53 @@ export function PixelRoomInterior({
       clearGamepadDirs();
       pathQueueRef.current = [];
     };
+    const onStorage = (ev: StorageEvent) => {
+      try {
+        if (ev.storageArea && ev.storageArea !== window.localStorage) return;
+      } catch {
+        return;
+      }
+      const key = ev.key;
+      if (
+        key === null ||
+        key === 'dongdong_town_season_v1' ||
+        key === 'furry_town_active_slot_v1'
+      ) {
+        syncSeason();
+      }
+      if (
+        key === null ||
+        key === 'furry_town_gameplay_loop_v1' ||
+        key === 'furry_town_active_slot_v1'
+      ) {
+        syncBlessing();
+      }
+      if (
+        key === null ||
+        key === CABIN_COZY_DAILY_KEY ||
+        key === 'dongdong_lying_flat_v1' ||
+        key === 'dongdong_town_meta_v1' ||
+        key === 'dongdong_daily_activity_rewards_v1' ||
+        key === 'furry_town_active_slot_v1'
+      ) {
+        syncCoinsAndMeta();
+      }
+    };
+    window.addEventListener('dongdong:coins-changed', syncCoinsAndMeta);
     window.addEventListener('dongdong:season-changed', syncSeason);
     window.addEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, syncBlessing);
     window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
-    window.addEventListener('storage', syncSeason);
-    window.addEventListener('storage', syncBlessing);
+    window.addEventListener('storage', onStorage);
     window.addEventListener('focus', syncBlessing);
+    window.addEventListener('focus', syncCoinsAndMeta);
     return () => {
+      window.removeEventListener('dongdong:coins-changed', syncCoinsAndMeta);
       window.removeEventListener('dongdong:season-changed', syncSeason);
       window.removeEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, syncBlessing);
       window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
-      window.removeEventListener('storage', syncSeason);
-      window.removeEventListener('storage', syncBlessing);
+      window.removeEventListener('storage', onStorage);
       window.removeEventListener('focus', syncBlessing);
+      window.removeEventListener('focus', syncCoinsAndMeta);
       clearLivingMixPlateCache();
       clearCompositedBackdropCache();
       disposePixelcoreLightingResources();
@@ -5325,7 +5368,7 @@ export function PixelRoomInterior({
                       </span>
                       <span className="inline-flex items-center gap-1 font-mono text-[11px] tabular-nums text-amber-300">
                         <PixelUiIcon name="honey" size={12} />
-                        <span>{getTownHoneyCoins()}</span>
+                        <span>{honeyCoins}</span>
                       </span>
                     </div>
                     <div className="grid grid-cols-2 gap-2">

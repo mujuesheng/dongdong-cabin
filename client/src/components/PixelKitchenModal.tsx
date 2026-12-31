@@ -773,6 +773,29 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
     const syncCoins = () => {
       setCoins(getTownHoneyCoins());
     };
+    const onStorage = (ev: StorageEvent) => {
+      try {
+        if (ev.storageArea && ev.storageArea !== window.localStorage) return;
+      } catch {
+        return;
+      }
+      if (
+        ev.key !== null &&
+        ev.key !== 'dongdong_cooking_v1' &&
+        ev.key !== 'dongdong_kitchen_mastery_v1' &&
+        ev.key !== 'dongdong_farm_v1' &&
+        ev.key !== 'dongdong_town_meta_v1' &&
+        ev.key !== 'dongdong_lying_flat_v1' &&
+        ev.key !== 'dongdong_town_honey_coins_v1' &&
+        ev.key !== 'dongdong_pet_bond_v1' &&
+        ev.key !== 'dongdong_friend_bonding_v1' &&
+        ev.key !== 'furry_town_gameplay_loop_v1' &&
+        ev.key !== 'furry_town_active_slot_v1'
+      ) {
+        return;
+      }
+      syncAll();
+    };
     const onSaveSlotChanged = () => {
       // Synchronously clear active cook refs BEFORE React unmounts/remounts on slot switch
       // so unmount cleanup NEVER writes outgoing Slot 1's refund or dish into incoming Slot 2.
@@ -829,13 +852,13 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
     goldCenterRef.current = 0.5;
     particlesRef.current = [];
 
-    window.addEventListener('storage', syncAll);
+    window.addEventListener('storage', onStorage);
     window.addEventListener('dongdong:coins-changed', syncCoins);
     window.addEventListener(FRIEND_BOND_CHANGED_EVENT, syncAll);
     window.addEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, syncAll);
     window.addEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
     return () => {
-      window.removeEventListener('storage', syncAll);
+      window.removeEventListener('storage', onStorage);
       window.removeEventListener('dongdong:coins-changed', syncCoins);
       window.removeEventListener(FRIEND_BOND_CHANGED_EVENT, syncAll);
       window.removeEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, syncAll);
@@ -1327,7 +1350,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, giftingRecipeId, handleClose, handleLiftPot, handleStartCook]);
 
-  // 60fps Pixel Hearth + Timing Bar Canvas Loop (zero blur, dt-normalized, pauses on hidden tab or dialog occlusion)
+  // 60fps Pixel Hearth + Timing Bar Canvas Loop (zero blur, dt-normalized, pauses on hidden tab, window blur, or dialog occlusion)
   useEffect(() => {
     if (!open) return;
     let mounted = true;
@@ -1337,10 +1360,11 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
     let pausedByOcclusion = isElementOccludedByBlockingDialog(
       modalRef.current ?? dialogRootRef.current
     );
+    let pausedByBlur = false;
 
     const frame = (now: number) => {
       rafId = 0;
-      if (!mounted || document.hidden || pausedByOcclusion) return;
+      if (!mounted || document.hidden || pausedByOcclusion || pausedByBlur) return;
       rafId = window.requestAnimationFrame(frame);
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
       lastTs = now;
@@ -1478,7 +1502,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
 
     const syncLoopState = () => {
       if (!mounted) return;
-      if (document.hidden || pausedByOcclusion) {
+      if (document.hidden || pausedByOcclusion || pausedByBlur) {
         if (rafId) {
           window.cancelAnimationFrame(rafId);
           rafId = 0;
@@ -1492,6 +1516,14 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
     const onVisibilityChange = () => {
       syncLoopState();
     };
+    const onWindowBlur = () => {
+      pausedByBlur = true;
+      syncLoopState();
+    };
+    const onWindowFocus = () => {
+      pausedByBlur = false;
+      syncLoopState();
+    };
 
     const unsubscribeDialogs = subscribeVisibleDialogs(() => {
       if (!mounted) return;
@@ -1502,11 +1534,15 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
     });
 
     document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('blur', onWindowBlur);
+    window.addEventListener('focus', onWindowFocus);
     syncLoopState();
     return () => {
       mounted = false;
       unsubscribeDialogs();
       document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('blur', onWindowBlur);
+      window.removeEventListener('focus', onWindowFocus);
       if (rafId) {
         window.cancelAnimationFrame(rafId);
         rafId = 0;

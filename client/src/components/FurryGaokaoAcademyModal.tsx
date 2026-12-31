@@ -513,9 +513,11 @@ export function FurryGaokaoAcademyModal({
         };
     const next = updater(base);
     saveRef.current = next;
-    persistSave(next);
+    if (!persistSave(next)) {
+      showToast('本地存档写入失败，当前学习进度未能保存，请检查浏览器存储空间');
+    }
     setSave(next);
-  }, []);
+  }, [showToast]);
 
   const commitRewardedSave = useCallback(
     (
@@ -709,6 +711,31 @@ export function FurryGaokaoAcademyModal({
       deckFilterMode,
     );
     const onCoinsChanged = () => setCoins(getTownHoneyCoins());
+    const onStorage = (ev: StorageEvent) => {
+      try {
+        if (ev.storageArea && ev.storageArea !== window.localStorage) return;
+      } catch {
+        return;
+      }
+      if (
+        ev.key === null ||
+        ev.key === STORAGE_KEY ||
+        ev.key === 'furry_town_active_slot_v1'
+      ) {
+        const reloaded = loadSave();
+        saveRef.current = reloaded;
+        setSave(reloaded);
+      }
+      if (
+        ev.key === null ||
+        ev.key === 'dongdong_lying_flat_v1' ||
+        ev.key === 'dongdong_town_meta_v1' ||
+        ev.key === 'dongdong_town_honey_coins_v1' ||
+        ev.key === 'furry_town_active_slot_v1'
+      ) {
+        setCoins(getTownHoneyCoins());
+      }
+    };
     const onSaveSlotChanged = () => {
       if (victoryTimerRef.current !== null) {
         window.clearTimeout(victoryTimerRef.current);
@@ -759,9 +786,11 @@ export function FurryGaokaoAcademyModal({
     };
     window.addEventListener('dongdong:coins-changed', onCoinsChanged);
     window.addEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+    window.addEventListener('storage', onStorage);
     return () => {
       window.removeEventListener('dongdong:coins-changed', onCoinsChanged);
       window.removeEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+      window.removeEventListener('storage', onStorage);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);

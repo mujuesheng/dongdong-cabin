@@ -783,17 +783,42 @@ export function TownGuideModal({
     backdropDownRef.current = false;
     setLiveRev((v) => v + 1);
     const bumpLive = () => setLiveRev((v) => v + 1);
+    const onStorage = (ev: StorageEvent) => {
+      try {
+        if (ev.storageArea && ev.storageArea !== window.localStorage) return;
+      } catch {
+        return;
+      }
+      if (
+        ev.key !== null &&
+        ev.key !== 'dongdong_treasure_hunt_v1' &&
+        ev.key !== 'dongdong_daily_fortune_v1' &&
+        ev.key !== 'dongdong_town_meta_v1' &&
+        ev.key !== 'dongdong_lying_flat_v1' &&
+        ev.key !== 'dongdong_town_honey_coins_v1' &&
+        ev.key !== 'dongdong_arcade_meta_v1' &&
+        ev.key !== 'dongdong_claimed_ach_v1' &&
+        ev.key !== 'dongdong_equipped_title_v1' &&
+        ev.key !== 'dongdong_seaside_unlocked_v1' &&
+        ev.key !== 'furry_town_gameplay_loop_v1' &&
+        ev.key !== 'furry_town_main_story_v1' &&
+        ev.key !== 'furry_town_active_slot_v1'
+      ) {
+        return;
+      }
+      bumpLive();
+    };
     const handleSaveSlotChanged = () => {
       backdropDownRef.current = false;
       bumpLive();
     };
-    window.addEventListener('storage', bumpLive);
+    window.addEventListener('storage', onStorage);
     window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
     window.addEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, bumpLive);
     window.addEventListener(ARCADE_META_UPDATED_EVENT, bumpLive);
     window.addEventListener(MAIN_STORY_CHANGED_EVENT, bumpLive);
     return () => {
-      window.removeEventListener('storage', bumpLive);
+      window.removeEventListener('storage', onStorage);
       window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
       window.removeEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, bumpLive);
       window.removeEventListener(ARCADE_META_UPDATED_EVENT, bumpLive);

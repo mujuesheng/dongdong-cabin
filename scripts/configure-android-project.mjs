@@ -59,6 +59,7 @@ function patchAndroidManifest() {
     let updated = match;
     updated = upsertXmlAttr(updated, 'android:hardwareAccelerated', 'true');
     updated = upsertXmlAttr(updated, 'android:usesCleartextTraffic', 'false');
+    updated = upsertXmlAttr(updated, 'android:allowBackup', 'false');
     return updated;
   });
 
@@ -81,7 +82,7 @@ function patchAndroidManifest() {
   });
 
   fs.writeFileSync(MANIFEST_PATH, xml, 'utf8');
-  console.log('[configure-android] Patched AndroidManifest.xml (hardwareAccelerated, sensor orientation, configChanges, windowSoftInputMode=adjustResize, usesCleartextTraffic=false).');
+  console.log('[configure-android] Patched AndroidManifest.xml (hardwareAccelerated, sensor orientation, configChanges, windowSoftInputMode=adjustResize, usesCleartextTraffic=false, allowBackup=false).');
 }
 
 function findMainActivityPath() {
@@ -116,9 +117,11 @@ function patchMainActivity() {
   const patchedJava = `package ${pkgName};
 
 import android.content.res.Configuration;
+import android.graphics.Rect;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
+import android.view.ViewTreeObserver;
 import android.view.Window;
 import android.view.WindowManager;
 import android.webkit.WebSettings;
@@ -133,6 +136,10 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
 
     private boolean imeWasVisible = false;
+    private int lastInsetsImeBottom = 0;
+    private int lastLegacyImeBottom = 0;
+    private View imeContentView = null;
+    private ViewTreeObserver.OnGlobalLayoutListener legacyImeLayoutListener = null;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -161,6 +168,19 @@ public class MainActivity extends BridgeActivity {
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
         applyImmersiveFullscreen();
+    }
+
+    @Override
+    public void onDestroy() {
+        if (imeContentView != null && legacyImeLayoutListener != null) {
+            ViewTreeObserver observer = imeContentView.getViewTreeObserver();
+            if (observer != null && observer.isAlive()) {
+                observer.removeOnGlobalLayoutListener(legacyImeLayoutListener);
+            }
+            legacyImeLayoutListener = null;
+            imeContentView = null;
+        }
+        super.onDestroy();
     }
 
     private void applyImmersiveFullscreen() {
@@ -201,6 +221,17 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
+    private void applyContentBottomPadding(View view, int bottomPadding) {
+        if (
+            view.getPaddingLeft() != 0
+                || view.getPaddingTop() != 0
+                || view.getPaddingRight() != 0
+                || view.getPaddingBottom() != bottomPadding
+        ) {
+            view.setPadding(0, 0, 0, bottomPadding);
+        }
+    }
+
     private void applyImeInsets() {
         View contentView = findViewById(android.R.id.content);
         if (contentView == null) {
@@ -209,21 +240,51 @@ public class MainActivity extends BridgeActivity {
         ViewCompat.setOnApplyWindowInsetsListener(contentView, (view, insets) -> {
             Insets imeInsets = insets.getInsets(WindowInsetsCompat.Type.ime());
             int imeBottom = imeInsets != null ? imeInsets.bottom : 0;
-            if (
-                view.getPaddingLeft() != 0
-                    || view.getPaddingTop() != 0
-                    || view.getPaddingRight() != 0
-                    || view.getPaddingBottom() != imeBottom
-            ) {
-                view.setPadding(0, 0, 0, imeBottom);
-            }
-            boolean imeVisible = insets.isVisible(WindowInsetsCompat.Type.ime()) || imeBottom > 0;
+            lastInsetsImeBottom = imeBottom;
+            int effectiveBottom = Math.max(imeBottom, lastLegacyImeBottom);
+            applyContentBottomPadding(view, effectiveBottom);
+            boolean imeVisible = insets.isVisible(WindowInsetsCompat.Type.ime()) || effectiveBottom > 0;
             if (imeWasVisible && !imeVisible) {
                 view.post(this::applyImmersiveFullscreen);
             }
             imeWasVisible = imeVisible;
             return insets;
         });
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            if (imeContentView != null && legacyImeLayoutListener != null) {
+                ViewTreeObserver prevObserver = imeContentView.getViewTreeObserver();
+                if (prevObserver != null && prevObserver.isAlive()) {
+                    prevObserver.removeOnGlobalLayoutListener(legacyImeLayoutListener);
+                }
+            }
+            final Rect visibleFrame = new Rect();
+            legacyImeLayoutListener = () -> {
+                View rootView = contentView.getRootView();
+                if (rootView == null) {
+                    return;
+                }
+                int rootHeight = rootView.getHeight();
+                if (rootHeight <= 0) {
+                    return;
+                }
+                contentView.getWindowVisibleDisplayFrame(visibleFrame);
+                int heightDiff = rootHeight - visibleFrame.bottom;
+                int legacyImeBottom = heightDiff > (rootHeight * 0.15) ? heightDiff : 0;
+                lastLegacyImeBottom = legacyImeBottom;
+                int effectiveBottom = Math.max(lastInsetsImeBottom, legacyImeBottom);
+                applyContentBottomPadding(contentView, effectiveBottom);
+                boolean imeVisible = effectiveBottom > 0;
+                if (imeWasVisible && !imeVisible) {
+                    contentView.post(this::applyImmersiveFullscreen);
+                }
+                imeWasVisible = imeVisible;
+            };
+            imeContentView = contentView;
+            ViewTreeObserver observer = contentView.getViewTreeObserver();
+            if (observer != null && observer.isAlive()) {
+                observer.addOnGlobalLayoutListener(legacyImeLayoutListener);
+            }
+        }
         ViewCompat.requestApplyInsets(contentView);
     }
 
@@ -324,14 +385,24 @@ function patchAppBuildGradle() {
   // Avoid re-compressing already-compressed audio/image/Office archives during packageDebug,
   // slashing JVM heap usage by >70% and making APK compilation & cold launch much faster.
   if (!gradle.includes('noCompress')) {
-    const aaptNeedle = /aaptOptions\s*\{/;
-    if (aaptNeedle.test(gradle)) {
+    const noCompressLine =
+      "noCompress += ['mp3', 'ogg', 'wav', 'm4a', 'png', 'jpg', 'jpeg', 'webp', 'docx', 'pptx', 'zip', 'pdf', 'woff2', 'mp4', 'webm']";
+    const androidResourcesNeedle = /androidResources\s*\{/;
+    const androidBlockNeedle = /^(\s*android\s*\{)/m;
+    if (androidResourcesNeedle.test(gradle)) {
       gradle = gradle.replace(
-        aaptNeedle,
-        `aaptOptions {\n            noCompress 'mp3', 'ogg', 'wav', 'm4a', 'png', 'jpg', 'jpeg', 'webp', 'docx', 'pptx', 'zip', 'pdf', 'woff2', 'mp4', 'webm'`
+        androidResourcesNeedle,
+        `androidResources {\n        ${noCompressLine}`
       );
       changed = true;
-      console.log('[configure-android] Patched app/build.gradle with aaptOptions.noCompress for media/docs.');
+      console.log('[configure-android] Patched app/build.gradle with androidResources.noCompress for media/docs.');
+    } else if (androidBlockNeedle.test(gradle)) {
+      gradle = gradle.replace(
+        androidBlockNeedle,
+        `$1\n    androidResources {\n        ${noCompressLine}\n    }`
+      );
+      changed = true;
+      console.log('[configure-android] Patched app/build.gradle with androidResources.noCompress for media/docs.');
     }
   }
 

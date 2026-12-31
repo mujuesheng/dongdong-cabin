@@ -371,6 +371,7 @@ export function drawPlayerEmote(
   if (envAlpha <= 0.01) return;
 
   ctx.save();
+  try {
 
   // 1. Animated rising pixel particles around the player
   drawEmoteParticles(ctx, x, y, emote.id, elapsed, envAlpha, timeMs);
@@ -418,6 +419,7 @@ export function drawPlayerEmote(
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(fullText, bx + boxW / 2, by + boxH / 2 + 0.4);
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }

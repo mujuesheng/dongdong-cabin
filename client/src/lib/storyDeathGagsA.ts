@@ -2834,8 +2834,8 @@ export function drawGaokaoOrZhenjiaDeathGag(
   time: number
 ): boolean {
   if (!gag?.deathId) return false;
-  ctx.save();
   let matched = true;
+  ctx.save();
   try {
     const safeTime = Number.isFinite(time) ? Math.max(0, time) : 0;
     const clampedGag: DeathGagContext = {

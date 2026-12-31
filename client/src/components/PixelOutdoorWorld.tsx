@@ -2892,15 +2892,52 @@ export function PixelOutdoorWorld({
       setBuiltProjects(loadGameplayLoopState().builtProjects);
       setActiveBlessing(getActiveDailyFortuneBlessing());
     };
+    const onStorage = (ev: StorageEvent) => {
+      try {
+        if (ev.storageArea && ev.storageArea !== window.localStorage) return;
+      } catch {
+        return;
+      }
+      const key = ev.key;
+      if (
+        key === null ||
+        key === 'dongdong_lying_flat_v1' ||
+        key === 'dongdong_town_meta_v1' ||
+        key === 'furry_town_active_slot_v1'
+      ) {
+        syncCoins();
+      }
+      if (
+        key === null ||
+        key === 'dongdong_town_season_v1' ||
+        key === 'furry_town_active_slot_v1'
+      ) {
+        syncSeason();
+      }
+      if (
+        key === null ||
+        key === 'dongdong_midnight_zoo_v1' ||
+        key === 'dongdong_midnight_cinema_v1' ||
+        key === 'dongdong_honey_mill_v1' ||
+        key === 'dongdong_anomaly_train_v1' ||
+        key === 'furry_town_active_slot_v1'
+      ) {
+        syncPurification();
+      }
+      if (
+        key === null ||
+        key === 'furry_town_gameplay_loop_v1' ||
+        key === 'furry_town_active_slot_v1'
+      ) {
+        syncGameplayLoop();
+      }
+    };
     window.addEventListener('dongdong:coins-changed', syncCoins);
     window.addEventListener('dongdong:season-changed', syncSeason);
     window.addEventListener('dongdong:midnight-cinema-changed', syncPurification);
     window.addEventListener('dongdong:honey-mill-changed', syncPurification);
     window.addEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, syncGameplayLoop);
-    window.addEventListener('storage', syncCoins);
-    window.addEventListener('storage', syncSeason);
-    window.addEventListener('storage', syncPurification);
-    window.addEventListener('storage', syncGameplayLoop);
+    window.addEventListener('storage', onStorage);
     window.addEventListener('focus', syncPurification);
     window.addEventListener('focus', syncGameplayLoop);
     return () => {
@@ -2909,14 +2946,31 @@ export function PixelOutdoorWorld({
       window.removeEventListener('dongdong:midnight-cinema-changed', syncPurification);
       window.removeEventListener('dongdong:honey-mill-changed', syncPurification);
       window.removeEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, syncGameplayLoop);
-      window.removeEventListener('storage', syncCoins);
-      window.removeEventListener('storage', syncSeason);
-      window.removeEventListener('storage', syncPurification);
-      window.removeEventListener('storage', syncGameplayLoop);
+      window.removeEventListener('storage', onStorage);
       window.removeEventListener('focus', syncPurification);
       window.removeEventListener('focus', syncGameplayLoop);
     };
   }, []);
+
+  const entranceConfirmReturnFocusRef = useRef<HTMLElement | null>(null);
+  const entranceConfirmDefaultBtnRef = useRef<HTMLButtonElement | null>(null);
+  const isEntranceConfirmOpen = Boolean(entranceConfirm);
+  useEffect(() => {
+    if (!isEntranceConfirmOpen || typeof document === 'undefined') return;
+    entranceConfirmReturnFocusRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const raf = window.requestAnimationFrame(() => {
+      entranceConfirmDefaultBtnRef.current?.focus({ preventScroll: true });
+    });
+    return () => {
+      window.cancelAnimationFrame(raf);
+      const returnEl = entranceConfirmReturnFocusRef.current;
+      entranceConfirmReturnFocusRef.current = null;
+      if (returnEl && returnEl.isConnected) {
+        returnEl.focus({ preventScroll: true });
+      }
+    };
+  }, [isEntranceConfirmOpen]);
 
   // Track external story/modal dialogs cleanly (excluding outdoor inline dialogs) so hint bar & 小镇菜单 never overlap them
   useEffect(() => {
@@ -8678,7 +8732,7 @@ export function PixelOutdoorWorld({
         createPortal(
           <div
             data-px-theme="cabin"
-            className="safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-black/75 backdrop-blur-[2px] md:items-start md:justify-end md:bg-black/65 md:backdrop-blur-[2px] md:pt-[max(3.5rem,calc(var(--safe-top)+3rem))] md:pr-[max(0.875rem,var(--safe-right))] [@media(max-height:520px)]:items-center [@media(max-height:520px)]:justify-center"
+            className="safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-black/75 md:items-start md:justify-end md:bg-black/65 md:pt-[max(3.5rem,calc(var(--safe-top)+3rem))] md:pr-[max(0.875rem,var(--safe-right))] [@media(max-height:520px)]:items-center [@media(max-height:520px)]:justify-center"
             onMouseDown={handleBackdropMouseDown}
             onClick={(e) => handleBackdropClick(e, () => setMobileMenuOpen(false))}
             role="dialog"
@@ -9281,7 +9335,7 @@ export function PixelOutdoorWorld({
         !externalDialogOpen && (
         <div
           role="status"
-          className="fixed bottom-[max(0.875rem,var(--safe-bottom))] left-1/2 z-20 hidden max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-2 border border-[#c9a36a]/55 bg-[#1b120b]/82 px-3 py-1 text-[11px] font-bold tracking-wide text-[#f6e6c4] shadow-lg backdrop-blur-[2px] md:flex [@media(max-height:460px)]:hidden"
+          className="fixed bottom-[max(0.875rem,var(--safe-bottom))] left-1/2 z-20 hidden max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-2 border border-[#c9a36a]/55 bg-[#1b120b]/82 px-3 py-1 text-[11px] font-bold tracking-wide text-[#f6e6c4] shadow-lg md:flex [@media(max-height:460px)]:hidden"
         >
           <span className="whitespace-nowrap">
             WASD 移动 · Shift 奔跑 · E 对话/交互 · M 地图 · F1 设置
@@ -10389,6 +10443,7 @@ export function PixelOutdoorWorld({
 
                     <div className="flex items-center justify-end gap-2 pt-1">
                       <button
+                        ref={entranceConfirmDefaultBtnRef}
                         type="button"
                         onClick={() => {
                           soundEngine.playClick();

@@ -34,6 +34,7 @@ import {
   type KoiParticle,
 } from '../lib/koiParticleEngine';
 import { soundEngine } from '../lib/sound';
+import { isPixelcoreReducedMotion } from '../lib/pixelcoreLighting2D';
 import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
 import {
   isElementOccludedByBlockingDialog,
@@ -291,6 +292,7 @@ interface HudSnapshot {
   sessionCoins: number;
   lastEndCoins: number;
   coinSaveFailed: boolean;
+  bestSaveFailed: boolean;
   isNewBestScore: boolean;
   isNewMaxLength: boolean;
   deathReason: string;
@@ -528,11 +530,12 @@ function loadBestStore(): SnakeBestStore {
   return fallback;
 }
 
-function saveBestStore(store: SnakeBestStore): void {
+function saveBestStore(store: SnakeBestStore): boolean {
   try {
     localStorage.setItem(BEST_STORAGE_KEY, JSON.stringify(store));
+    return true;
   } catch {
-    // ignore storage quota errors
+    return false;
   }
 }
 
@@ -679,6 +682,7 @@ export function FurryNeonSnakeModal({
     sessionCoins: 0,
     lastEndCoins: 0,
     coinSaveFailed: false,
+    bestSaveFailed: false,
     isNewBestScore: false,
     isNewMaxLength: false,
     deathReason: '',
@@ -709,6 +713,7 @@ export function FurryNeonSnakeModal({
     lastEndCoins: 0,
     gameOverRewardPaid: false,
     coinSaveFailed: false,
+    bestSaveFailed: false,
     previousBest: 0,
     isNewBestScore: false,
     isNewMaxLength: false,
@@ -820,7 +825,8 @@ export function FurryNeonSnakeModal({
       sessionCoins: s.sessionCoins,
       lastEndCoins: s.lastEndCoins,
       coinSaveFailed: s.coinSaveFailed,
-      isNewBestScore: s.score > 0 && s.score > s.previousBest,
+      bestSaveFailed: s.bestSaveFailed,
+      isNewBestScore: s.isNewBestScore,
       isNewMaxLength: s.isNewMaxLength,
       deathReason: s.deathReason,
       bannerText: s.bannerTimer > 0 ? s.bannerText : '',
@@ -970,8 +976,12 @@ export function FurryNeonSnakeModal({
     const beatScore = score > prev.bestScore;
     const beatLen = length > prev.maxLength;
     if (!beatScore && !beatLen) {
+      stateRef.current.bestSaveFailed = false;
       bestStoreRef.current = cur;
       setBestStore(cur);
+      if (score > 0 && score > stateRef.current.previousBest && prev.bestScore >= score) {
+        stateRef.current.isNewBestScore = true;
+      }
       return;
     }
     const next: SnakeBestStore = {
@@ -981,9 +991,18 @@ export function FurryNeonSnakeModal({
         maxLength: Math.max(prev.maxLength, length),
       },
     };
+    const saved = saveBestStore(next);
+    if (!saved) {
+      stateRef.current.bestSaveFailed = true;
+      stateRef.current.isNewBestScore = false;
+      stateRef.current.isNewMaxLength = false;
+      bestStoreRef.current = cur;
+      setBestStore(cur);
+      return;
+    }
+    stateRef.current.bestSaveFailed = false;
     bestStoreRef.current = next;
     setBestStore(next);
-    saveBestStore(next);
     if (beatScore && score > 0 && score > stateRef.current.previousBest) {
       stateRef.current.isNewBestScore = true;
     }
@@ -1028,7 +1047,8 @@ export function FurryNeonSnakeModal({
       s.lastEndCoins = 0;
       s.gameOverRewardPaid = false;
       s.coinSaveFailed = false;
-      s.previousBest = bestStoreRef.current[arenaId].bestScore;
+      s.bestSaveFailed = false;
+      s.previousBest = loadBestStore()[arenaId].bestScore;
       s.isNewBestScore = false;
       s.isNewMaxLength = false;
       s.deathReason = '';
@@ -1088,9 +1108,22 @@ export function FurryNeonSnakeModal({
       setBestStore(freshBest);
       prepareArena(stateRef.current.arenaId, false);
     };
+    const handleStorage = (ev: StorageEvent) => {
+      if (ev.storageArea !== window.localStorage) return;
+      if (ev.key === null || ev.key === BEST_STORAGE_KEY) {
+        const freshBest = loadBestStore();
+        bestStoreRef.current = freshBest;
+        setBestStore(freshBest);
+      }
+      if (ev.key === null || ev.key === 'dongdong_lying_flat_v1') {
+        setWalletCoins(getTownHoneyCoins());
+      }
+    };
     window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+    window.addEventListener('storage', handleStorage);
     return () => {
       window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+      window.removeEventListener('storage', handleStorage);
     };
   }, [prepareArena]);
 
@@ -2070,132 +2103,137 @@ export function FurryNeonSnakeModal({
       }
 
       ctx.save();
-      ctx.translate(cx, cy);
-      ctx.scale(scale, scale);
+      try {
+        ctx.translate(cx, cy);
+        ctx.scale(scale, scale);
 
-      if (food.kind === 'berry') {
-        // Layered neon halo (no blur!)
-        ctx.fillStyle = 'rgba(244, 63, 94, 0.18)';
-        ctx.beginPath();
-        ctx.arc(0, 1, 11.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = 'rgba(251, 113, 133, 0.26)';
-        ctx.beginPath();
-        ctx.arc(0, 1, 8.5, 0, Math.PI * 2);
-        ctx.fill();
+        if (food.kind === 'berry') {
+          // Layered neon halo (no blur!)
+          ctx.fillStyle = 'rgba(244, 63, 94, 0.18)';
+          ctx.beginPath();
+          ctx.arc(0, 1, 11.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(251, 113, 133, 0.26)';
+          ctx.beginPath();
+          ctx.arc(0, 1, 8.5, 0, Math.PI * 2);
+          ctx.fill();
 
-        // Dark pixel rim + berry body
-        ctx.fillStyle = '#0f172a';
-        drawRoundedRectPath(ctx, -7, -5, 14, 13, 5);
-        ctx.fill();
+          // Dark pixel rim + berry body
+          ctx.fillStyle = '#0f172a';
+          drawRoundedRectPath(ctx, -7, -5, 14, 13, 5);
+          ctx.fill();
 
-        ctx.fillStyle = '#e11d48';
-        drawRoundedRectPath(ctx, -6, -4, 12, 11, 4.5);
-        ctx.fill();
+          ctx.fillStyle = '#e11d48';
+          drawRoundedRectPath(ctx, -6, -4, 12, 11, 4.5);
+          ctx.fill();
 
-        ctx.fillStyle = '#fb7185';
-        drawRoundedRectPath(ctx, -5, -3, 9, 7, 3.5);
-        ctx.fill();
+          ctx.fillStyle = '#fb7185';
+          drawRoundedRectPath(ctx, -5, -3, 9, 7, 3.5);
+          ctx.fill();
 
-        // Pixel seeds & glossy specular glint
-        ctx.fillStyle = '#fff1f2';
-        ctx.fillRect(-3.5, -2.5, 2.5, 2.5);
-        ctx.fillStyle = '#fecdd3';
-        ctx.fillRect(1.5, 0, 1.8, 1.8);
-        ctx.fillRect(-2, 2.5, 1.8, 1.8);
+          // Pixel seeds & glossy specular glint
+          ctx.fillStyle = '#fff1f2';
+          ctx.fillRect(-3.5, -2.5, 2.5, 2.5);
+          ctx.fillStyle = '#fecdd3';
+          ctx.fillRect(1.5, 0, 1.8, 1.8);
+          ctx.fillRect(-2, 2.5, 1.8, 1.8);
 
-        // Fresh emerald leaf crown
-        ctx.fillStyle = '#0f172a';
-        ctx.fillRect(-5, -8, 10, 4);
-        ctx.fillStyle = '#22c55e';
-        ctx.fillRect(-4, -7, 3, 2.5);
-        ctx.fillRect(1, -7, 3, 2.5);
-        ctx.fillStyle = '#86efac';
-        ctx.fillRect(-1, -8, 2, 3);
-      } else if (food.kind === 'honey') {
-        // Pulsing golden honey halo
-        ctx.fillStyle = 'rgba(245, 158, 11, 0.22)';
-        ctx.beginPath();
-        ctx.arc(0, 0, 13, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(254, 240, 138, 0.65)';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.arc(0, 0, 10.5 + Math.sin(now * 0.01) * 1.4, 0, Math.PI * 2);
-        ctx.stroke();
+          // Fresh emerald leaf crown
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(-5, -8, 10, 4);
+          ctx.fillStyle = '#22c55e';
+          ctx.fillRect(-4, -7, 3, 2.5);
+          ctx.fillRect(1, -7, 3, 2.5);
+          ctx.fillStyle = '#86efac';
+          ctx.fillRect(-1, -8, 2, 3);
+        } else if (food.kind === 'honey') {
+          // Pulsing golden honey halo
+          ctx.fillStyle = 'rgba(245, 158, 11, 0.22)';
+          ctx.beginPath();
+          ctx.arc(0, 0, 13, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(254, 240, 138, 0.65)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(0, 0, 10.5 + Math.sin(now * 0.01) * 1.4, 0, Math.PI * 2);
+          ctx.stroke();
 
-        // Golden Honey Jar pixel icon
-        ctx.fillStyle = '#0f172a';
-        drawRoundedRectPath(ctx, -7.5, -6.5, 15, 14.5, 4);
-        ctx.fill();
+          // Golden Honey Jar pixel icon
+          ctx.fillStyle = '#0f172a';
+          drawRoundedRectPath(ctx, -7.5, -6.5, 15, 14.5, 4);
+          ctx.fill();
 
-        // Amber jar body
-        ctx.fillStyle = '#d97706';
-        drawRoundedRectPath(ctx, -6.5, -3.5, 13, 10.5, 3.5);
-        ctx.fill();
-        ctx.fillStyle = '#fbbf24';
-        drawRoundedRectPath(ctx, -5.5, -2.5, 11, 7.5, 3);
-        ctx.fill();
+          // Amber jar body
+          ctx.fillStyle = '#d97706';
+          drawRoundedRectPath(ctx, -6.5, -3.5, 13, 10.5, 3.5);
+          ctx.fill();
+          ctx.fillStyle = '#fbbf24';
+          drawRoundedRectPath(ctx, -5.5, -2.5, 11, 7.5, 3);
+          ctx.fill();
 
-        // Dripping honey lid
-        ctx.fillStyle = '#fef08a';
-        ctx.fillRect(-5.5, -5.5, 11, 3);
-        ctx.fillRect(-3, -2.5, 2.2, 3.2);
-        ctx.fillRect(2, -2.5, 2, 2.2);
+          // Dripping honey lid
+          ctx.fillStyle = '#fef08a';
+          ctx.fillRect(-5.5, -5.5, 11, 3);
+          ctx.fillRect(-3, -2.5, 2.2, 3.2);
+          ctx.fillRect(2, -2.5, 2, 2.2);
 
-        // Specular shine
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(-4, -1, 2, 3);
-      } else {
-        // Star Fruit (Fever x2)
-        const spin = now * 0.0045;
-        ctx.fillStyle = 'rgba(34, 211, 238, 0.22)';
-        ctx.beginPath();
-        ctx.arc(0, 0, 13.5, 0, Math.PI * 2);
-        ctx.fill();
+          // Specular shine
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(-4, -1, 2, 3);
+        } else {
+          // Star Fruit (Fever x2)
+          const spin = now * 0.0045;
+          ctx.fillStyle = 'rgba(34, 211, 238, 0.22)';
+          ctx.beginPath();
+          ctx.arc(0, 0, 13.5, 0, Math.PI * 2);
+          ctx.fill();
 
-        ctx.save();
-        ctx.rotate(spin);
-        // Outer 4-point electric star
-        ctx.fillStyle = '#0f172a';
-        ctx.beginPath();
-        for (let i = 0; i < 8; i++) {
-          const r = i % 2 === 0 ? 11 : 4.6;
-          const a = (i * Math.PI) / 4;
-          if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
-          else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+          ctx.save();
+          try {
+            ctx.rotate(spin);
+            // Outer 4-point electric star
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            for (let i = 0; i < 8; i++) {
+              const r = i % 2 === 0 ? 11 : 4.6;
+              const a = (i * Math.PI) / 4;
+              if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+              else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+            }
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = '#22d3ee';
+            ctx.beginPath();
+            for (let i = 0; i < 8; i++) {
+              const r = i % 2 === 0 ? 9.4 : 3.8;
+              const a = (i * Math.PI) / 4;
+              if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+              else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+            }
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = '#fde047';
+            ctx.beginPath();
+            for (let i = 0; i < 8; i++) {
+              const r = i % 2 === 0 ? 6.2 : 2.5;
+              const a = (i * Math.PI) / 4;
+              if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+              else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+            }
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(-1.8, -1.8, 3.6, 3.6);
+          } finally {
+            ctx.restore();
+          }
         }
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.fillStyle = '#22d3ee';
-        ctx.beginPath();
-        for (let i = 0; i < 8; i++) {
-          const r = i % 2 === 0 ? 9.4 : 3.8;
-          const a = (i * Math.PI) / 4;
-          if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
-          else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-        }
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.fillStyle = '#fde047';
-        ctx.beginPath();
-        for (let i = 0; i < 8; i++) {
-          const r = i % 2 === 0 ? 6.2 : 2.5;
-          const a = (i * Math.PI) / 4;
-          if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
-          else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-        }
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(-1.8, -1.8, 3.6, 3.6);
+      } finally {
         ctx.restore();
       }
-
-      ctx.restore();
       ctx.globalAlpha = 1;
 
       // Tiny countdown bar underneath timed special fruits
@@ -2227,153 +2265,158 @@ export function FurryNeonSnakeModal({
       const accentGlow = isFever ? '#fde047' : isBoosting ? '#22d3ee' : '#38bdf8';
 
       ctx.save();
-      ctx.translate(hx, hy);
-      ctx.rotate(angle);
-      ctx.scale(scaleExtra, scaleExtra);
+      try {
+        ctx.translate(hx, hy);
+        ctx.rotate(angle);
+        ctx.scale(scaleExtra, scaleExtra);
 
-      // Soft neon aura behind furry head
-      ctx.fillStyle = isFever
-        ? 'rgba(253, 224, 71, 0.28)'
-        : isBoosting
-          ? 'rgba(34, 211, 238, 0.28)'
-          : 'rgba(255, 255, 255, 0.14)';
-      ctx.beginPath();
-      ctx.arc(0, 0, 13.5, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Blinking animated forked tongue sticking out of the front snout!
-      const tongueCycle = (now * 0.0042) % 3.2;
-      const tongueOut = nearFood || tongueCycle < 0.72;
-      if (tongueOut) {
-        const wag = Math.sin(now * 0.032) * 1.6;
-        const tLen = nearFood ? 7.5 : 6.2;
-        ctx.strokeStyle = '#fb7185';
-        ctx.lineWidth = 2;
+        // Soft neon aura behind furry head
+        ctx.fillStyle = isFever
+          ? 'rgba(253, 224, 71, 0.28)'
+          : isBoosting
+            ? 'rgba(34, 211, 238, 0.28)'
+            : 'rgba(255, 255, 255, 0.14)';
         ctx.beginPath();
-        ctx.moveTo(8, 0);
-        ctx.lineTo(8 + tLen * 0.65, wag * 0.4);
-        ctx.moveTo(8 + tLen * 0.6, wag * 0.4);
-        ctx.lineTo(8 + tLen, wag - 2.3);
-        ctx.moveTo(8 + tLen * 0.6, wag * 0.4);
-        ctx.lineTo(8 + tLen, wag + 2.3);
-        ctx.stroke();
-      }
+        ctx.arc(0, 0, 13.5, 0, Math.PI * 2);
+        ctx.fill();
 
-      // Cute furry ears / dragon horns according to species
-      const sp = character.species;
-      for (const side of [-1, 1]) {
-        ctx.save();
-        ctx.scale(1, side);
-        if (sp === 'bunny') {
-          // Long fluffy bunny ears swept slightly back
-          ctx.fillStyle = '#0f172a';
-          drawRoundedRectPath(ctx, -10.5, -13.5, 8.5, 6.5, 3);
-          ctx.fill();
-          ctx.fillStyle = furPrimary;
-          drawRoundedRectPath(ctx, -9.5, -12.5, 6.5, 4.5, 2.2);
-          ctx.fill();
-          ctx.fillStyle = '#fbcfe8';
-          drawRoundedRectPath(ctx, -8.5, -11.5, 4.5, 2.5, 1.2);
-          ctx.fill();
-        } else if (sp === 'bear') {
-          // Round cozy bear ears
-          ctx.fillStyle = '#0f172a';
+        // Blinking animated forked tongue sticking out of the front snout!
+        const tongueCycle = (now * 0.0042) % 3.2;
+        const tongueOut = nearFood || tongueCycle < 0.72;
+        if (tongueOut) {
+          const wag = Math.sin(now * 0.032) * 1.6;
+          const tLen = nearFood ? 7.5 : 6.2;
+          ctx.strokeStyle = '#fb7185';
+          ctx.lineWidth = 2;
           ctx.beginPath();
-          ctx.arc(-4.5, -9, 4.6, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = furPrimary;
-          ctx.beginPath();
-          ctx.arc(-4.5, -9, 3.4, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = muzzleTint;
-          ctx.beginPath();
-          ctx.arc(-4.3, -9, 1.8, 0, Math.PI * 2);
-          ctx.fill();
-        } else {
-          // Pointed fox / wolf / cat / furry-dragon ears!
-          ctx.fillStyle = '#0f172a';
-          ctx.beginPath();
-          ctx.moveTo(-1, -6.5);
-          ctx.lineTo(-9.5, -13.5);
-          ctx.lineTo(-8.5, -4);
-          ctx.closePath();
-          ctx.fill();
-
-          ctx.fillStyle = furPrimary;
-          ctx.beginPath();
-          ctx.moveTo(-2, -6.8);
-          ctx.lineTo(-8.3, -12);
-          ctx.lineTo(-7.6, -4.8);
-          ctx.closePath();
-          ctx.fill();
-
-          ctx.fillStyle = muzzleTint;
-          ctx.beginPath();
-          ctx.moveTo(-3.4, -7.2);
-          ctx.lineTo(-7.2, -10.4);
-          ctx.lineTo(-6.8, -6);
-          ctx.closePath();
-          ctx.fill();
+          ctx.moveTo(8, 0);
+          ctx.lineTo(8 + tLen * 0.65, wag * 0.4);
+          ctx.moveTo(8 + tLen * 0.6, wag * 0.4);
+          ctx.lineTo(8 + tLen, wag - 2.3);
+          ctx.moveTo(8 + tLen * 0.6, wag * 0.4);
+          ctx.lineTo(8 + tLen, wag + 2.3);
+          ctx.stroke();
         }
+
+        // Cute furry ears / dragon horns according to species
+        const sp = character.species;
+        for (const side of [-1, 1]) {
+          ctx.save();
+          try {
+            ctx.scale(1, side);
+            if (sp === 'bunny') {
+              // Long fluffy bunny ears swept slightly back
+              ctx.fillStyle = '#0f172a';
+              drawRoundedRectPath(ctx, -10.5, -13.5, 8.5, 6.5, 3);
+              ctx.fill();
+              ctx.fillStyle = furPrimary;
+              drawRoundedRectPath(ctx, -9.5, -12.5, 6.5, 4.5, 2.2);
+              ctx.fill();
+              ctx.fillStyle = '#fbcfe8';
+              drawRoundedRectPath(ctx, -8.5, -11.5, 4.5, 2.5, 1.2);
+              ctx.fill();
+            } else if (sp === 'bear') {
+              // Round cozy bear ears
+              ctx.fillStyle = '#0f172a';
+              ctx.beginPath();
+              ctx.arc(-4.5, -9, 4.6, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = furPrimary;
+              ctx.beginPath();
+              ctx.arc(-4.5, -9, 3.4, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = muzzleTint;
+              ctx.beginPath();
+              ctx.arc(-4.3, -9, 1.8, 0, Math.PI * 2);
+              ctx.fill();
+            } else {
+              // Pointed fox / wolf / cat / furry-dragon ears!
+              ctx.fillStyle = '#0f172a';
+              ctx.beginPath();
+              ctx.moveTo(-1, -6.5);
+              ctx.lineTo(-9.5, -13.5);
+              ctx.lineTo(-8.5, -4);
+              ctx.closePath();
+              ctx.fill();
+
+              ctx.fillStyle = furPrimary;
+              ctx.beginPath();
+              ctx.moveTo(-2, -6.8);
+              ctx.lineTo(-8.3, -12);
+              ctx.lineTo(-7.6, -4.8);
+              ctx.closePath();
+              ctx.fill();
+
+              ctx.fillStyle = muzzleTint;
+              ctx.beginPath();
+              ctx.moveTo(-3.4, -7.2);
+              ctx.lineTo(-7.2, -10.4);
+              ctx.lineTo(-6.8, -6);
+              ctx.closePath();
+              ctx.fill();
+            }
+          } finally {
+            ctx.restore();
+          }
+        }
+
+        // Main head silhouette with dark pixel outline
+        ctx.fillStyle = '#0f172a';
+        drawRoundedRectPath(ctx, -9.5, -9.5, 20, 19, 7.5);
+        ctx.fill();
+
+        // Primary fur head body
+        ctx.fillStyle = furPrimary;
+        drawRoundedRectPath(ctx, -8.2, -8.2, 17.4, 16.4, 6.5);
+        ctx.fill();
+
+        // Cute cheek tufts + snout muzzle highlight
+        ctx.fillStyle = muzzleTint;
+        drawRoundedRectPath(ctx, 1.2, -5.2, 7.5, 10.4, 4.2);
+        ctx.fill();
+
+        // Forehead neon crest diamond
+        ctx.fillStyle = accentGlow;
+        ctx.beginPath();
+        ctx.moveTo(-1, 0);
+        ctx.lineTo(-3.8, -2.5);
+        ctx.lineTo(-6.5, 0);
+        ctx.lineTo(-3.8, 2.5);
+        ctx.closePath();
+        ctx.fill();
+
+        // Glowing expressive eyes (periodic blink)
+        const blinkPhase = (now * 0.001) % 4.1;
+        const isBlinking = blinkPhase > 3.94 && !nearFood;
+
+        for (const ey of [-4.2, 4.2]) {
+          if (isBlinking) {
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(0.5, ey - 0.8, 3.8, 1.6);
+          } else {
+            // Outer dark eye socket
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.arc(2.2, ey, nearFood ? 3.0 : 2.6, 0, Math.PI * 2);
+            ctx.fill();
+            // Glowing iris
+            ctx.fillStyle = isFever ? '#fde047' : isBoosting ? '#22d3ee' : '#38bdf8';
+            ctx.beginPath();
+            ctx.arc(2.5, ey, nearFood ? 2.1 : 1.7, 0, Math.PI * 2);
+            ctx.fill();
+            // Crisp white glint
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(2.6, ey - 1.4, 1.4, 1.4);
+          }
+        }
+
+        // Cute little dark nose at tip of snout
+        ctx.fillStyle = '#0f172a';
+        drawRoundedRectPath(ctx, 7.2, -2, 2.6, 4, 1.2);
+        ctx.fill();
+      } finally {
         ctx.restore();
       }
-
-      // Main head silhouette with dark pixel outline
-      ctx.fillStyle = '#0f172a';
-      drawRoundedRectPath(ctx, -9.5, -9.5, 20, 19, 7.5);
-      ctx.fill();
-
-      // Primary fur head body
-      ctx.fillStyle = furPrimary;
-      drawRoundedRectPath(ctx, -8.2, -8.2, 17.4, 16.4, 6.5);
-      ctx.fill();
-
-      // Cute cheek tufts + snout muzzle highlight
-      ctx.fillStyle = muzzleTint;
-      drawRoundedRectPath(ctx, 1.2, -5.2, 7.5, 10.4, 4.2);
-      ctx.fill();
-
-      // Forehead neon crest diamond
-      ctx.fillStyle = accentGlow;
-      ctx.beginPath();
-      ctx.moveTo(-1, 0);
-      ctx.lineTo(-3.8, -2.5);
-      ctx.lineTo(-6.5, 0);
-      ctx.lineTo(-3.8, 2.5);
-      ctx.closePath();
-      ctx.fill();
-
-      // Glowing expressive eyes (periodic blink)
-      const blinkPhase = (now * 0.001) % 4.1;
-      const isBlinking = blinkPhase > 3.94 && !nearFood;
-
-      for (const ey of [-4.2, 4.2]) {
-        if (isBlinking) {
-          ctx.fillStyle = '#0f172a';
-          ctx.fillRect(0.5, ey - 0.8, 3.8, 1.6);
-        } else {
-          // Outer dark eye socket
-          ctx.fillStyle = '#0f172a';
-          ctx.beginPath();
-          ctx.arc(2.2, ey, nearFood ? 3.0 : 2.6, 0, Math.PI * 2);
-          ctx.fill();
-          // Glowing iris
-          ctx.fillStyle = isFever ? '#fde047' : isBoosting ? '#22d3ee' : '#38bdf8';
-          ctx.beginPath();
-          ctx.arc(2.5, ey, nearFood ? 2.1 : 1.7, 0, Math.PI * 2);
-          ctx.fill();
-          // Crisp white glint
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(2.6, ey - 1.4, 1.4, 1.4);
-        }
-      }
-
-      // Cute little dark nose at tip of snout
-      ctx.fillStyle = '#0f172a';
-      drawRoundedRectPath(ctx, 7.2, -2, 2.6, 4, 1.2);
-      ctx.fill();
-
-      ctx.restore();
     };
 
     const renderFrame = (now: number) => {
@@ -2390,10 +2433,12 @@ export function FurryNeonSnakeModal({
       const moveT =
         s.phase === 'playing' ? clamp(s.stepAccum / Math.max(0.01, effectiveStepSec), 0, 1) : 1;
 
-      ctx.save();
+      const reducedMotion = isPixelcoreReducedMotion();
 
+      ctx.save();
+      try {
       // Screen shake
-      if (s.shakeTime > 0) {
+      if (s.shakeTime > 0 && !reducedMotion) {
         const mag = s.shakeMag * (s.shakeTime / 0.34);
         ctx.translate((Math.random() - 0.5) * mag * 2, (Math.random() - 0.5) * mag * 2);
       }
@@ -2524,32 +2569,35 @@ export function FurryNeonSnakeModal({
           ctx.fill();
 
           ctx.save();
-          ctx.translate(px, py);
-          ctx.rotate(rot);
-          ctx.strokeStyle = pair.outerColor;
-          ctx.lineWidth = 2.6;
-          ctx.setLineDash(DASH_6_4);
-          ctx.beginPath();
-          ctx.arc(0, 0, 9.5, 0, Math.PI * 2);
-          ctx.stroke();
+          try {
+            ctx.translate(px, py);
+            ctx.rotate(rot);
+            ctx.strokeStyle = pair.outerColor;
+            ctx.lineWidth = 2.6;
+            ctx.setLineDash(DASH_6_4);
+            ctx.beginPath();
+            ctx.arc(0, 0, 9.5, 0, Math.PI * 2);
+            ctx.stroke();
 
-          ctx.rotate(-rot * 2.1);
-          ctx.strokeStyle = pair.coreColor;
-          ctx.lineWidth = 2;
-          ctx.setLineDash(DASH_4_3);
-          ctx.beginPath();
-          ctx.arc(0, 0, 5.8, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.setLineDash(DASH_EMPTY);
+            ctx.rotate(-rot * 2.1);
+            ctx.strokeStyle = pair.coreColor;
+            ctx.lineWidth = 2;
+            ctx.setLineDash(DASH_4_3);
+            ctx.beginPath();
+            ctx.arc(0, 0, 5.8, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.setLineDash(DASH_EMPTY);
 
-          ctx.fillStyle = '#090b1d';
-          ctx.beginPath();
-          ctx.arc(0, 0, 3.8, 0, Math.PI * 2);
-          ctx.fill();
+            ctx.fillStyle = '#090b1d';
+            ctx.beginPath();
+            ctx.arc(0, 0, 3.8, 0, Math.PI * 2);
+            ctx.fill();
 
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(-1.2, -1.2, 2.4, 2.4);
-          ctx.restore();
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(-1.2, -1.2, 2.4, 2.4);
+          } finally {
+            ctx.restore();
+          }
         }
       }
 
@@ -2660,23 +2708,26 @@ export function FurryNeonSnakeModal({
           const tailAng = Math.atan2(tail.y - beforeTail.y, tail.x - beforeTail.x);
           const wag = Math.sin(now * 0.015) * 0.25;
           ctx.save();
-          ctx.translate(tail.x, tail.y);
-          ctx.rotate(tailAng + wag);
-          ctx.fillStyle = '#0f172a';
-          ctx.beginPath();
-          ctx.moveTo(0, -4);
-          ctx.lineTo(8.5, 0);
-          ctx.lineTo(0, 4);
-          ctx.closePath();
-          ctx.fill();
-          ctx.fillStyle = feverMode ? '#fde047' : character.skinColor || '#fff7ed';
-          ctx.beginPath();
-          ctx.moveTo(0.8, -2.5);
-          ctx.lineTo(6.8, 0);
-          ctx.lineTo(0.8, 2.5);
-          ctx.closePath();
-          ctx.fill();
-          ctx.restore();
+          try {
+            ctx.translate(tail.x, tail.y);
+            ctx.rotate(tailAng + wag);
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.moveTo(0, -4);
+            ctx.lineTo(8.5, 0);
+            ctx.lineTo(0, 4);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = feverMode ? '#fde047' : character.skinColor || '#fff7ed';
+            ctx.beginPath();
+            ctx.moveTo(0.8, -2.5);
+            ctx.lineTo(6.8, 0);
+            ctx.lineTo(0.8, 2.5);
+            ctx.closePath();
+            ctx.fill();
+          } finally {
+            ctx.restore();
+          }
         }
       }
 
@@ -2711,7 +2762,7 @@ export function FurryNeonSnakeModal({
       for (const fl of s.floaters) {
         const alpha = clamp(fl.life / fl.maxLife, 0, 1);
         ctx.globalAlpha = alpha;
-        const fontSize = Math.round(12 * fl.scale);
+        const fontSize = Math.max(10, Math.round(12 * fl.scale));
         ctx.font = `900 ${fontSize}px ui-monospace, SFMono-Regular, Menlo, monospace`;
         ctx.fillStyle = '#0f172a';
         ctx.fillText(fl.text, Math.round(fl.x) + 1, Math.round(fl.y) + 1);
@@ -2740,14 +2791,15 @@ export function FurryNeonSnakeModal({
       }
 
       // 13. Full-canvas impact/powerup flash
-      if (s.flashAlpha > 0.005) {
+      if (s.flashAlpha > 0.005 && !reducedMotion) {
         ctx.globalAlpha = s.flashAlpha;
         ctx.fillStyle = s.flashColor;
         ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
         ctx.globalAlpha = 1;
       }
-
-      ctx.restore();
+      } finally {
+        ctx.restore();
+      }
     };
 
     const tick = (now: number) => {
@@ -3181,6 +3233,14 @@ export function FurryNeonSnakeModal({
                   {hud.coinSaveFailed && (
                     <div className="px-plate mt-1.5 [@media(max-height:480px)]:mt-1 inline-flex flex-wrap items-center justify-center gap-1 border-rose-400 px-3 py-1 [@media(max-height:480px)]:py-0.5 text-[11px] font-bold text-rose-200">
                       <span>× 账本存储写入失败，本局蜜罐币暂未入账，请释放存储空间后重试</span>
+                    </div>
+                  )}
+                  {hud.bestSaveFailed && (
+                    <div
+                      role="alert"
+                      className="px-plate mt-1.5 [@media(max-height:480px)]:mt-1 inline-flex flex-wrap items-center justify-center gap-1 border-amber-400 px-3 py-1 [@media(max-height:480px)]:py-0.5 text-[11px] font-bold text-amber-200"
+                    >
+                      <span>⚠ 浏览器存储空间不足，本次最高纪录未能写入本地存档</span>
                     </div>
                   )}
 

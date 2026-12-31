@@ -33,6 +33,7 @@ import {
   type KoiParticle,
 } from '../lib/koiParticleEngine';
 import { soundEngine } from '../lib/sound';
+import { isPixelcoreReducedMotion } from '../lib/pixelcoreLighting2D';
 import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
 import {
   isElementOccludedByBlockingDialog,
@@ -483,11 +484,12 @@ function loadBestRecord(): BubbleBestRecord {
   }
 }
 
-function saveBestRecord(rec: BubbleBestRecord): void {
+function saveBestRecord(rec: BubbleBestRecord): boolean {
   try {
     window.localStorage.setItem(BEST_STORAGE_KEY, JSON.stringify(rec));
+    return true;
   } catch {
-    // Ignore storage quota / private mode errors
+    return false;
   }
 }
 
@@ -817,46 +819,48 @@ function drawBrassCannon(
 
   // Rotating brass-and-wood pixel cannon barrel
   ctx.save();
-  ctx.translate(CANNON_X, CANNON_Y);
-  ctx.rotate(angle + Math.PI / 2);
+  try {
+    ctx.translate(CANNON_X, CANNON_Y);
+    ctx.rotate(angle + Math.PI / 2);
 
-  const shiftY = recoil * 8;
+    const shiftY = recoil * 8;
 
-  // Barrel dark outline
-  ctx.fillStyle = '#0f172a';
-  ctx.fillRect(-16, -46 + shiftY, 32, 46);
-  // Brass flared muzzle rim
-  ctx.fillRect(-20, -50 + shiftY, 40, 12);
+    // Barrel dark outline
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(-16, -46 + shiftY, 32, 46);
+    // Brass flared muzzle rim
+    ctx.fillRect(-20, -50 + shiftY, 40, 12);
 
-  // Wood + Brass layered barrel body
-  ctx.fillStyle = '#92400e';
-  ctx.fillRect(-14, -44 + shiftY, 28, 42);
-  ctx.fillStyle = '#b45309';
-  ctx.fillRect(-10, -44 + shiftY, 16, 42);
-  ctx.fillStyle = '#d97706';
-  ctx.fillRect(-8, -44 + shiftY, 6, 42);
+    // Wood + Brass layered barrel body
+    ctx.fillStyle = '#92400e';
+    ctx.fillRect(-14, -44 + shiftY, 28, 42);
+    ctx.fillStyle = '#b45309';
+    ctx.fillRect(-10, -44 + shiftY, 16, 42);
+    ctx.fillStyle = '#d97706';
+    ctx.fillRect(-8, -44 + shiftY, 6, 42);
 
-  // Brass reinforcement bands
-  ctx.fillStyle = '#ca8a04';
-  ctx.fillRect(-14, -30 + shiftY, 28, 6);
-  ctx.fillRect(-14, -14 + shiftY, 28, 6);
-  ctx.fillStyle = '#fde047';
-  ctx.fillRect(-10, -29 + shiftY, 8, 4);
-  ctx.fillRect(-10, -13 + shiftY, 8, 4);
+    // Brass reinforcement bands
+    ctx.fillStyle = '#ca8a04';
+    ctx.fillRect(-14, -30 + shiftY, 28, 6);
+    ctx.fillRect(-14, -14 + shiftY, 28, 6);
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(-10, -29 + shiftY, 8, 4);
+    ctx.fillRect(-10, -13 + shiftY, 8, 4);
 
-  // Flared brass muzzle
-  ctx.fillStyle = '#d97706';
-  ctx.fillRect(-18, -48 + shiftY, 36, 8);
-  ctx.fillStyle = '#facc15';
-  ctx.fillRect(-14, -48 + shiftY, 14, 4);
-  ctx.fillStyle = '#fef08a';
-  ctx.fillRect(-12, -48 + shiftY, 6, 2);
+    // Flared brass muzzle
+    ctx.fillStyle = '#d97706';
+    ctx.fillRect(-18, -48 + shiftY, 36, 8);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(-14, -48 + shiftY, 14, 4);
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(-12, -48 + shiftY, 6, 2);
 
-  // Starlight sighting arrow on top of muzzle
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(-2, -54 + shiftY, 4, 4);
-
-  ctx.restore();
+    // Starlight sighting arrow on top of muzzle
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(-2, -54 + shiftY, 4, 4);
+  } finally {
+    ctx.restore();
+  }
 
   // Ornate brass gear hub
   ctx.beginPath();
@@ -903,7 +907,7 @@ function drawBrassCannon(
   drawPixelBubble(ctx, nextX, nextY + 2, nextColor, 14, swapBounce);
 
   ctx.fillStyle = '#fde68a';
-  ctx.font = 'bold 9px monospace';
+  ctx.font = 'bold 10px monospace';
   ctx.textAlign = 'center';
   ctx.fillText('NEXT', nextX, nextY - 11);
 }
@@ -939,6 +943,7 @@ interface EngineState {
   stars: BgStar[];
   score: number;
   previousBest: number;
+  bestRecordPersisted: boolean;
   combo: number;
   maxCombo: number;
   poppedTotal: number;
@@ -978,6 +983,7 @@ export function FurryBubbleShooterModal({
   const mutedRef = useRef(false);
   const [walletCoins, setWalletCoins] = useState<number>(() => getTownHoneyCoins());
   const [coinSaveFailed, setCoinSaveFailed] = useState(false);
+  const [bestSaveFailed, setBestSaveFailed] = useState(false);
   const [best, setBest] = useState<BubbleBestRecord>(() => loadBestRecord());
   const bestRef = useRef<BubbleBestRecord>(best);
 
@@ -1028,6 +1034,7 @@ export function FurryBubbleShooterModal({
     stars: createBgStars(),
     score: 0,
     previousBest: 0,
+    bestRecordPersisted: false,
     combo: 0,
     maxCombo: 0,
     poppedTotal: 0,
@@ -1123,21 +1130,35 @@ export function FurryBubbleShooterModal({
       nextColor: s.nextColor,
       lastRewardCoins: s.lastRewardCoins,
       sessionCoins: s.sessionCoins,
-      isNewRecord: s.score > 0 && s.score > s.previousBest,
+      isNewRecord: s.bestRecordPersisted && s.score > 0 && s.score > s.previousBest,
     });
   }, []);
 
-  const persistProgress = useCallback((score: number, reachedStage: number) => {
+  const persistProgress = useCallback((score: number, reachedStage: number): boolean => {
     const freshPrev = loadBestRecord();
     const next: BubbleBestRecord = {
       bestScore: Math.max(freshPrev.bestScore, bestRef.current.bestScore, score),
       maxStage: Math.max(freshPrev.maxStage, bestRef.current.maxStage, reachedStage),
     };
-    if (next.bestScore !== freshPrev.bestScore || next.maxStage !== freshPrev.maxStage) {
-      saveBestRecord(next);
+    const needsWrite =
+      next.bestScore !== freshPrev.bestScore || next.maxStage !== freshPrev.maxStage;
+    if (needsWrite) {
+      const saved = saveBestRecord(next);
+      if (!saved) {
+        stateRef.current.bestRecordPersisted = false;
+        setBestSaveFailed(true);
+        bestRef.current = freshPrev;
+        setBest(freshPrev);
+        return false;
+      }
+      setBestSaveFailed(false);
+    }
+    if (score > 0 && score > stateRef.current.previousBest && next.bestScore >= score) {
+      stateRef.current.bestRecordPersisted = true;
     }
     bestRef.current = next;
     setBest(next);
+    return true;
   }, []);
 
   const grantCoins = useCallback(
@@ -1262,8 +1283,10 @@ export function FurryBubbleShooterModal({
 
       if (resetRunStats) {
         setCoinSaveFailed(false);
+        setBestSaveFailed(false);
         s.score = 0;
         s.previousBest = Math.max(loadBestRecord().bestScore, bestRef.current.bestScore);
+        s.bestRecordPersisted = false;
         s.combo = 0;
         s.maxCombo = 0;
         s.poppedTotal = 0;
@@ -1464,6 +1487,7 @@ export function FurryBubbleShooterModal({
       const loadedBest = loadBestRecord();
       setWalletCoins(getTownHoneyCoins());
       setCoinSaveFailed(false);
+      setBestSaveFailed(false);
       bestRef.current = loadedBest;
       setBest(loadedBest);
       activePointerIdRef.current = null;
@@ -1505,6 +1529,7 @@ export function FurryBubbleShooterModal({
       s.nextColor = 1;
       s.score = 0;
       s.previousBest = loadedBest.bestScore;
+      s.bestRecordPersisted = false;
       s.combo = 0;
       s.maxCombo = 0;
       s.poppedTotal = 0;
@@ -1521,10 +1546,15 @@ export function FurryBubbleShooterModal({
     };
 
     const onStorageSync = (e: StorageEvent) => {
-      if (e.key !== null && e.key !== BEST_STORAGE_KEY) return;
-      const loadedBest = loadBestRecord();
-      bestRef.current = loadedBest;
-      setBest(loadedBest);
+      if (e.storageArea !== window.localStorage) return;
+      if (e.key === null || e.key === BEST_STORAGE_KEY) {
+        const loadedBest = loadBestRecord();
+        bestRef.current = loadedBest;
+        setBest(loadedBest);
+      }
+      if (e.key === null || e.key === 'dongdong_lying_flat_v1') {
+        setWalletCoins(getTownHoneyCoins());
+      }
     };
 
     resetToReadyPreview();
@@ -2447,9 +2477,11 @@ export function FurryBubbleShooterModal({
       const theme = s.mode === 'stages' ? STAGES[s.stageIndex] : ENDLESS_META;
       const tSec = now * 0.001;
 
+      const reducedMotion = isPixelcoreReducedMotion();
+
       ctx.save();
       try {
-      if (s.shakeTime > 0) {
+      if (s.shakeTime > 0 && !reducedMotion) {
         const sx = (Math.random() - 0.5) * 2 * s.shakeMag;
         const sy = (Math.random() - 0.5) * 2 * s.shakeMag;
         ctx.translate(Math.round(sx), Math.round(sy));
@@ -2599,7 +2631,9 @@ export function FurryBubbleShooterModal({
 
       // 6. Grid Bubbles
       const imminentShake =
-        leftShots === 1 && s.phase === 'playing' ? Math.sin(tSec * 28) * 1.2 : 0;
+        !reducedMotion && leftShots === 1 && s.phase === 'playing'
+          ? Math.sin(tSec * 28) * 1.2
+          : 0;
 
       for (let r = 0; r < MAX_GRID_ROWS; r++) {
         const cols = colsForRow(r, s.parityOffset);
@@ -2726,7 +2760,7 @@ export function FurryBubbleShooterModal({
       for (let i = 0; i < s.labels.length; i++) {
         const lb = s.labels[i];
         ctx.globalAlpha = clamp(lb.life / lb.maxLife, 0, 1);
-        ctx.font = `900 ${Math.round(13 * lb.scale)}px ui-sans-serif, system-ui, sans-serif`;
+        ctx.font = `900 ${Math.max(10, Math.round(13 * lb.scale))}px ui-sans-serif, system-ui, sans-serif`;
         ctx.textAlign = 'center';
         ctx.fillStyle = '#0f172a';
         ctx.fillText(lb.text, Math.round(lb.x) + 1.5, Math.round(lb.y) + 1.5);
@@ -2951,15 +2985,24 @@ export function FurryBubbleShooterModal({
           </div>
         </div>
 
-        {coinSaveFailed && (
+        {(coinSaveFailed || bestSaveFailed) && (
           <div
             role="alert"
             className="flex shrink-0 items-center justify-between gap-2 border-b-2 border-[var(--px-ink)] bg-rose-950/90 px-3 py-1 text-[11px] font-bold text-rose-100"
           >
-            <span>⚠ 浏览器存档写入失败，本局部分蜜罐币奖励暂未入账，请检查存储空间</span>
+            <span>
+              {coinSaveFailed && bestSaveFailed
+                ? '⚠ 浏览器存储空间不足，本局最高纪录与部分蜜罐币奖励暂未写入本地存档'
+                : coinSaveFailed
+                  ? '⚠ 浏览器存档写入失败，本局部分蜜罐币奖励暂未入账，请检查存储空间'
+                  : '⚠ 浏览器存储空间不足，本次最高纪录与关卡进度未能写入本地存档'}
+            </span>
             <button
               type="button"
-              onClick={() => setCoinSaveFailed(false)}
+              onClick={() => {
+                setCoinSaveFailed(false);
+                setBestSaveFailed(false);
+              }}
               aria-label="关闭存储提示"
               className="shrink-0 text-rose-200 hover:text-white cursor-pointer"
             >

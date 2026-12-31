@@ -1283,7 +1283,7 @@ function drawExitLoftStation(ctx: CanvasRenderingContext2D, st: ArcadeStationDef
   pRect(ctx, x + 13, y + 3, w - 26, 12, '#1c0f06');
   ctx.save();
   try {
-  ctx.font = '900 9px monospace';
+  ctx.font = '900 10px monospace';
   ctx.textAlign = 'center';
   ctx.fillStyle = '#fef08a';
   ctx.fillText('↑ LOFT', Math.round(x + w / 2), Math.round(y + 12));
@@ -1361,7 +1361,7 @@ function drawPacmanStation(ctx: CanvasRenderingContext2D, st: ArcadeStationDef, 
   pRect(ctx, x + 13, y + 8, w - 26, 12, '#0f172a');
   ctx.save();
   try {
-  ctx.font = '900 9px monospace';
+  ctx.font = '900 10px monospace';
   ctx.textAlign = 'center';
   ctx.fillStyle = '#fde047';
   ctx.fillText('PAC-GHOST', Math.round(x + w / 2), Math.round(y + 17));
@@ -1673,7 +1673,7 @@ function drawTwinWhackBubbleStation(
   pRect(ctx, x + 10, y + 22, cw - 20, 16, '#140804');
   ctx.save();
   try {
-  ctx.font = '900 9px monospace';
+  ctx.font = '900 10px monospace';
   ctx.textAlign = 'center';
   ctx.fillStyle = '#fbbf24';
   ctx.fillText('WHACK!', Math.round(x + cw / 2), Math.round(y + 33));
@@ -1770,7 +1770,7 @@ function drawRhythmStation(ctx: CanvasRenderingContext2D, st: ArcadeStationDef, 
   bevelRect(ctx, x + 16, y + 4, w - 32, 16, '#db2777', '#3b0724');
   ctx.save();
   try {
-  ctx.font = '900 9px monospace';
+  ctx.font = '900 10px monospace';
   ctx.textAlign = 'center';
   ctx.fillStyle = '#fef08a';
   ctx.fillText('BEAT FURRY', Math.round(x + w / 2), Math.round(y + 15));
@@ -1965,7 +1965,7 @@ function drawRacerCockpitStation(ctx: CanvasRenderingContext2D, st: ArcadeStatio
   bevelRect(ctx, x + 106, y + 12, 74, 14, '#f59e0b', '#451a03');
   ctx.save();
   try {
-  ctx.font = '900 9px monospace';
+  ctx.font = '900 10px monospace';
   ctx.textAlign = 'center';
   ctx.fillStyle = '#1e1b4b';
   ctx.fillText('OUTRUN GT', Math.round(x + 143), Math.round(y + 22));
@@ -2085,7 +2085,7 @@ function drawPinballStation(ctx: CanvasRenderingContext2D, st: ArcadeStationDef,
   pRect(ctx, x + 26, y + 9, w - 52, 10, '#020617');
   ctx.save();
   try {
-  ctx.font = '900 9px monospace';
+  ctx.font = '900 10px monospace';
   ctx.textAlign = 'center';
   ctx.fillStyle = '#67e8f9';
   ctx.fillText('STAR PINBALL', Math.round(x + w / 2), Math.round(y + 17));
@@ -2388,7 +2388,7 @@ function drawLeetCodeDeskStation(ctx: CanvasRenderingContext2D, st: ArcadeStatio
   pRect(ctx, m2x + 4, m1y + 4, mw - 8, 8, '#1e293b');
   ctx.save();
   try {
-  ctx.font = '900 9px monospace';
+  ctx.font = '900 10px monospace';
   ctx.textAlign = 'center';
   ctx.fillStyle = '#4ade80';
   ctx.fillText('HOT 100 · AC ✓', Math.round(m2x + mw / 2), Math.round(m1y + 24));

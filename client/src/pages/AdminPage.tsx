@@ -684,7 +684,7 @@ export function AdminPage() {
 
   if (!auth.authenticated) {
     return (
-      <div className="mx-auto flex min-h-[70vh] max-w-md items-center px-4 py-12">
+      <div className="mx-auto flex min-h-[70dvh] max-w-md items-center px-4 py-12">
         <form
           onSubmit={handleLogin}
           className="pixel-panel w-full rounded-2xl bg-white p-7 dark:bg-zinc-900"

@@ -1068,6 +1068,12 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
   const opponentIdRef = useRef<OpponentId>(opponentId);
   opponentIdRef.current = opponentId;
   const aiTimerRef = useRef<number | null>(null);
+  const pendingAiMoveRef = useRef<{
+    token: number;
+    moves: MoveRecord[];
+    oppId: OpponentId;
+    aiStone: ActiveStone;
+  } | null>(null);
   const rewardGrantedRef = useRef<boolean>(false);
   const hoverCellRef = useRef<Coord | null>(null);
   const hintCellRef = useRef<Coord | null>(null);
@@ -1122,6 +1128,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
       window.clearTimeout(aiTimerRef.current);
       aiTimerRef.current = null;
     }
+    pendingAiMoveRef.current = null;
   }, []);
 
   const recordOutcome = useCallback(
@@ -1194,6 +1201,79 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
     []
   );
 
+  const executeAiMove = useCallback(
+    (token: number, currentMoves: MoveRecord[], targetOppId: OpponentId, targetAiStone: ActiveStone) => {
+      if (turnTokenRef.current !== token) return;
+      if (document.hidden || isElementOccludedByBlockingDialog(modalRef.current)) {
+        pendingAiMoveRef.current = {
+          token,
+          moves: currentMoves,
+          oppId: targetOppId,
+          aiStone: targetAiStone,
+        };
+        return;
+      }
+
+      const tempBoard = new Uint8Array(CELL_COUNT);
+      for (let i = 0; i < currentMoves.length; i++) {
+        tempBoard[idx(currentMoves[i].row, currentMoves[i].col)] = currentMoves[i].stone;
+      }
+
+      const t0 = performance.now();
+      const decision = computeBestMove(tempBoard, targetAiStone, targetOppId);
+      const elapsed = Math.max(1, Math.round(performance.now() - t0));
+      setLastAiMs(elapsed);
+
+      const nextMove: MoveRecord = {
+        row: decision.row,
+        col: decision.col,
+        stone: targetAiStone,
+        placedAt: performance.now(),
+      };
+      tempBoard[idx(decision.row, decision.col)] = targetAiStone;
+
+      const updatedMoves = [...currentMoves, nextMove];
+      setMoves(updatedMoves);
+      setAiThinking(false);
+      turnLockRef.current = false;
+      setHintCell(null);
+      soundEngine.playLampSwitch(false);
+      emitStoneBurst(
+        decision.row,
+        decision.col,
+        targetAiStone === 1 ? '#34d399' : '#f5d0fe',
+        { kind: targetAiStone === 1 ? 'starGlint' : 'petal', count: 8, speed: 82 }
+      );
+
+      const winCoords = findWinningLine(tempBoard, decision.row, decision.col, targetAiStone);
+      if (winCoords) {
+        setWinningLine(winCoords);
+        setWinAnimStart(performance.now());
+        setStatus('ai_won');
+        recordOutcome('ai_won', targetOppId);
+        emitStoneBurst(decision.row, decision.col, '#c084fc', {
+          kind: 'starGlint',
+          count: 14,
+          speed: 130,
+        });
+        return;
+      }
+
+      if (updatedMoves.length >= CELL_COUNT) {
+        setStatus('draw');
+        recordOutcome('draw', targetOppId);
+        return;
+      }
+
+      if (decision.createdThreat && updatedMoves.length >= 6) {
+        setSpeech(pickRandom(OPPONENT_MAP[targetOppId].speech.aiThreat));
+      } else if (updatedMoves.length > 2 && updatedMoves.length % 6 === 0) {
+        setSpeech(pickRandom(OPPONENT_MAP[targetOppId].speech.midgame));
+      }
+    },
+    [emitStoneBurst, recordOutcome]
+  );
+
   const scheduleAiMove = useCallback(
     (currentMoves: MoveRecord[], targetOppId: OpponentId, targetAiStone: ActiveStone) => {
       clearAiTimer();
@@ -1201,68 +1281,49 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
       const token = turnTokenRef.current;
       setAiThinking(true);
 
-      aiTimerRef.current = window.setTimeout(() => {
-        if (turnTokenRef.current !== token) return;
-        const tempBoard = new Uint8Array(CELL_COUNT);
-        for (let i = 0; i < currentMoves.length; i++) {
-          tempBoard[idx(currentMoves[i].row, currentMoves[i].col)] = currentMoves[i].stone;
-        }
-
-        const t0 = performance.now();
-        const decision = computeBestMove(tempBoard, targetAiStone, targetOppId);
-        const elapsed = Math.max(1, Math.round(performance.now() - t0));
-        setLastAiMs(elapsed);
-
-        const nextMove: MoveRecord = {
-          row: decision.row,
-          col: decision.col,
-          stone: targetAiStone,
-          placedAt: performance.now(),
+      if (document.hidden || isElementOccludedByBlockingDialog(modalRef.current)) {
+        pendingAiMoveRef.current = {
+          token,
+          moves: currentMoves,
+          oppId: targetOppId,
+          aiStone: targetAiStone,
         };
-        tempBoard[idx(decision.row, decision.col)] = targetAiStone;
+        return;
+      }
 
-        const updatedMoves = [...currentMoves, nextMove];
-        setMoves(updatedMoves);
-        setAiThinking(false);
-        turnLockRef.current = false;
-        setHintCell(null);
-        soundEngine.playLampSwitch(false);
-        emitStoneBurst(
-          decision.row,
-          decision.col,
-          targetAiStone === 1 ? '#34d399' : '#f5d0fe',
-          { kind: targetAiStone === 1 ? 'starGlint' : 'petal', count: 8, speed: 82 }
-        );
-
-        const winCoords = findWinningLine(tempBoard, decision.row, decision.col, targetAiStone);
-        if (winCoords) {
-          setWinningLine(winCoords);
-          setWinAnimStart(performance.now());
-          setStatus('ai_won');
-          recordOutcome('ai_won', targetOppId);
-          emitStoneBurst(decision.row, decision.col, '#c084fc', {
-            kind: 'starGlint',
-            count: 14,
-            speed: 130,
-          });
-          return;
-        }
-
-        if (updatedMoves.length >= CELL_COUNT) {
-          setStatus('draw');
-          recordOutcome('draw', targetOppId);
-          return;
-        }
-
-        if (decision.createdThreat && updatedMoves.length >= 6) {
-          setSpeech(pickRandom(OPPONENT_MAP[targetOppId].speech.aiThreat));
-        } else if (updatedMoves.length > 2 && updatedMoves.length % 6 === 0) {
-          setSpeech(pickRandom(OPPONENT_MAP[targetOppId].speech.midgame));
-        }
+      aiTimerRef.current = window.setTimeout(() => {
+        aiTimerRef.current = null;
+        executeAiMove(token, currentMoves, targetOppId, targetAiStone);
       }, AI_THINK_DELAY_MS);
     },
-    [clearAiTimer, emitStoneBurst, recordOutcome]
+    [clearAiTimer, executeAiMove]
   );
+
+  // Resume deferred AI turn once tab becomes visible and no blocking dialog occludes this modal
+  useEffect(() => {
+    if (!open) return;
+    const maybeResumeAi = () => {
+      if (document.hidden || isElementOccludedByBlockingDialog(modalRef.current)) return;
+      const pending = pendingAiMoveRef.current;
+      if (!pending || aiTimerRef.current !== null) return;
+      if (pending.token !== turnTokenRef.current) {
+        pendingAiMoveRef.current = null;
+        return;
+      }
+      pendingAiMoveRef.current = null;
+      aiTimerRef.current = window.setTimeout(() => {
+        aiTimerRef.current = null;
+        executeAiMove(pending.token, pending.moves, pending.oppId, pending.aiStone);
+      }, AI_THINK_DELAY_MS);
+    };
+    const unsubscribeDialogs = subscribeVisibleDialogs(maybeResumeAi);
+    document.addEventListener('visibilitychange', maybeResumeAi);
+    maybeResumeAi();
+    return () => {
+      unsubscribeDialogs();
+      document.removeEventListener('visibilitychange', maybeResumeAi);
+    };
+  }, [executeAiMove, open]);
 
   const startNewGame = useCallback(
     (nextOppId: OpponentId, nextSide: PlayerSide, playSound = true) => {
@@ -1344,9 +1405,20 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
       setHoneyCoins(getTownHoneyCoins());
       setSpeech(pickRandom(OPPONENT_MAP[opponentIdRef.current].speech.opening));
     };
+    const handleStorage = (ev: StorageEvent) => {
+      if (ev.storageArea !== window.localStorage) return;
+      if (ev.key === null || ev.key === STATS_STORAGE_KEY) {
+        setStats(loadGomokuStats());
+      }
+      if (ev.key === null || ev.key === 'dongdong_lying_flat_v1') {
+        setHoneyCoins(getTownHoneyCoins());
+      }
+    };
     window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+    window.addEventListener('storage', handleStorage);
     return () => {
       window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+      window.removeEventListener('storage', handleStorage);
     };
   }, [clearAiTimer]);
 
@@ -1564,6 +1636,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
       }
 
       ctx.save();
+      try {
       ctx.setTransform(targetPx / cssSize, 0, 0, targetPx / cssSize, 0, 0);
 
       const S = cssSize;
@@ -1625,50 +1698,53 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
 
       // Handcrafted deterministic wood-grain striations
       ctx.save();
-      ctx.beginPath();
-      ctx.rect(innerX, innerY, innerW, innerW);
-      ctx.clip();
-      for (let g = 0; g < 34; g++) {
-        const gy = innerY + (g / 34) * innerW;
+      try {
         ctx.beginPath();
-        ctx.moveTo(innerX, gy);
-        for (let gx = 0; gx <= innerW; gx += 28) {
-          const wave = Math.sin(gx * 0.015 + g * 0.9) * 2.2 + Math.cos(gx * 0.008 - g * 0.4) * 1.4;
-          ctx.lineTo(innerX + gx, gy + wave);
+        ctx.rect(innerX, innerY, innerW, innerW);
+        ctx.clip();
+        for (let g = 0; g < 34; g++) {
+          const gy = innerY + (g / 34) * innerW;
+          ctx.beginPath();
+          ctx.moveTo(innerX, gy);
+          for (let gx = 0; gx <= innerW; gx += 28) {
+            const wave = Math.sin(gx * 0.015 + g * 0.9) * 2.2 + Math.cos(gx * 0.008 - g * 0.4) * 1.4;
+            ctx.lineTo(innerX + gx, gy + wave);
+          }
+          ctx.strokeStyle = g % 3 === 0 ? 'rgba(120, 68, 20, 0.09)' : 'rgba(255, 241, 204, 0.08)';
+          ctx.lineWidth = g % 4 === 0 ? 1.4 : 0.8;
+          ctx.stroke();
         }
-        ctx.strokeStyle = g % 3 === 0 ? 'rgba(120, 68, 20, 0.09)' : 'rgba(255, 241, 204, 0.08)';
-        ctx.lineWidth = g % 4 === 0 ? 1.4 : 0.8;
-        ctx.stroke();
-      }
 
-      // Soft warm starlight vignette glow near center
-      const centerGlow = getCachedGomokuGrad(
-        ctx,
-        `center:${Math.round(S)}:${Math.round(innerW)}`,
-        () => {
-          const g = ctx.createRadialGradient(
-            S * 0.5,
-            S * 0.48,
-            step * 0.5,
-            S * 0.5,
-            S * 0.5,
-            innerW * 0.62
-          );
-          g.addColorStop(0, 'rgba(255, 248, 220, 0.16)');
-          g.addColorStop(1, 'rgba(92, 46, 12, 0.14)');
-          return g;
-        }
-      );
-      ctx.fillStyle = centerGlow;
-      ctx.fillRect(innerX, innerY, innerW, innerW);
-      ctx.restore();
+        // Soft warm starlight vignette glow near center
+        const centerGlow = getCachedGomokuGrad(
+          ctx,
+          `center:${Math.round(S)}:${Math.round(innerW)}`,
+          () => {
+            const g = ctx.createRadialGradient(
+              S * 0.5,
+              S * 0.48,
+              step * 0.5,
+              S * 0.5,
+              S * 0.5,
+              innerW * 0.62
+            );
+            g.addColorStop(0, 'rgba(255, 248, 220, 0.16)');
+            g.addColorStop(1, 'rgba(92, 46, 12, 0.14)');
+            return g;
+          }
+        );
+        ctx.fillStyle = centerGlow;
+        ctx.fillRect(innerX, innerY, innerW, innerW);
+      } finally {
+        ctx.restore();
+      }
 
       // Inner wood groove border
       fillRectBorder(ctx, innerX, innerY, innerW, innerW, 2, 'rgba(66, 33, 8, 0.65)');
 
       // 3. Coordinate Labels on the hardwood frame
       ctx.fillStyle = 'rgba(253, 230, 178, 0.78)';
-      ctx.font = `600 ${Math.max(9, Math.round(step * 0.3))}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+      ctx.font = `600 ${Math.max(10, Math.round(step * 0.3))}px ui-monospace, SFMono-Regular, Menlo, monospace`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       for (let i = 0; i < BOARD_SIZE; i++) {
@@ -1720,107 +1796,118 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
         alpha = 1
       ) => {
         ctx.save();
-        ctx.globalAlpha = alpha;
+        try {
+          ctx.globalAlpha = alpha;
 
-        // Soft offset contact shadow via cached unit-radius radial gradient
-        const shX = cx + radius * 0.14;
-        const shY = cy + radius * 0.18;
-        const shR = radius * 1.12;
-        const shGrad = getCachedGomokuGrad(ctx, 'stone:shadow', () => {
-          const g = ctx.createRadialGradient(0, 0, 0.2 / 1.12, 0, 0, 1);
-          g.addColorStop(0, 'rgba(34, 16, 4, 0.42)');
-          g.addColorStop(0.75, 'rgba(34, 16, 4, 0.22)');
-          g.addColorStop(1, 'rgba(34, 16, 4, 0)');
-          return g;
-        });
-        ctx.save();
-        ctx.translate(shX, shY);
-        ctx.scale(shR, shR);
-        ctx.fillStyle = shGrad;
-        ctx.beginPath();
-        ctx.arc(0, 0, 1, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-
-        if (stone === 1) {
-          // Starlight Obsidian Black Stone
-          const grad = getCachedGomokuGrad(ctx, 'stone:black', () => {
-            const g = ctx.createRadialGradient(-0.32, -0.32, 0.08, 0, 0, 1);
-            g.addColorStop(0, '#64748b');
-            g.addColorStop(0.28, '#263145');
-            g.addColorStop(0.76, '#0d1320');
-            g.addColorStop(1, '#1e1b4b');
+          // Soft offset contact shadow via cached unit-radius radial gradient
+          const shX = cx + radius * 0.14;
+          const shY = cy + radius * 0.18;
+          const shR = radius * 1.12;
+          const shGrad = getCachedGomokuGrad(ctx, 'stone:shadow', () => {
+            const g = ctx.createRadialGradient(0, 0, 0.2 / 1.12, 0, 0, 1);
+            g.addColorStop(0, 'rgba(34, 16, 4, 0.42)');
+            g.addColorStop(0.75, 'rgba(34, 16, 4, 0.22)');
+            g.addColorStop(1, 'rgba(34, 16, 4, 0)');
             return g;
           });
           ctx.save();
-          ctx.translate(cx, cy);
-          ctx.scale(radius, radius);
-          ctx.fillStyle = grad;
-          ctx.beginPath();
-          ctx.arc(0, 0, 1, 0, Math.PI * 2);
-          ctx.fill();
+          try {
+            ctx.translate(shX, shY);
+            ctx.scale(shR, shR);
+            ctx.fillStyle = shGrad;
+            ctx.beginPath();
+            ctx.arc(0, 0, 1, 0, Math.PI * 2);
+            ctx.fill();
+          } finally {
+            ctx.restore();
+          }
+
+          if (stone === 1) {
+            // Starlight Obsidian Black Stone
+            const grad = getCachedGomokuGrad(ctx, 'stone:black', () => {
+              const g = ctx.createRadialGradient(-0.32, -0.32, 0.08, 0, 0, 1);
+              g.addColorStop(0, '#64748b');
+              g.addColorStop(0.28, '#263145');
+              g.addColorStop(0.76, '#0d1320');
+              g.addColorStop(1, '#1e1b4b');
+              return g;
+            });
+            ctx.save();
+            try {
+              ctx.translate(cx, cy);
+              ctx.scale(radius, radius);
+              ctx.fillStyle = grad;
+              ctx.beginPath();
+              ctx.arc(0, 0, 1, 0, Math.PI * 2);
+              ctx.fill();
+            } finally {
+              ctx.restore();
+            }
+
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+            ctx.lineWidth = 0.8;
+            ctx.beginPath();
+            ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // Crisp starlight specular glint
+            ctx.fillStyle = 'rgba(226, 232, 240, 0.55)';
+            ctx.beginPath();
+            ctx.ellipse(
+              cx - radius * 0.3,
+              cy - radius * 0.32,
+              radius * 0.22,
+              radius * 0.13,
+              -Math.PI / 4,
+              0,
+              Math.PI * 2
+            );
+            ctx.fill();
+          } else {
+            // Pearl Moonstone White Stone
+            const grad = getCachedGomokuGrad(ctx, 'stone:white', () => {
+              const g = ctx.createRadialGradient(-0.3, -0.32, 0.06, 0, 0, 1);
+              g.addColorStop(0, '#ffffff');
+              g.addColorStop(0.5, '#f8fafc');
+              g.addColorStop(0.84, '#e2e8f0');
+              g.addColorStop(1, '#cbd5e1');
+              return g;
+            });
+            ctx.save();
+            try {
+              ctx.translate(cx, cy);
+              ctx.scale(radius, radius);
+              ctx.fillStyle = grad;
+              ctx.beginPath();
+              ctx.arc(0, 0, 1, 0, Math.PI * 2);
+              ctx.fill();
+            } finally {
+              ctx.restore();
+            }
+
+            ctx.strokeStyle = 'rgba(100, 116, 139, 0.45)';
+            ctx.lineWidth = 0.9;
+            ctx.beginPath();
+            ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // Warm pearl highlight
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+            ctx.beginPath();
+            ctx.ellipse(
+              cx - radius * 0.28,
+              cy - radius * 0.3,
+              radius * 0.24,
+              radius * 0.14,
+              -Math.PI / 4,
+              0,
+              Math.PI * 2
+            );
+            ctx.fill();
+          }
+        } finally {
           ctx.restore();
-
-          ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
-          ctx.lineWidth = 0.8;
-          ctx.beginPath();
-          ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-          ctx.stroke();
-
-          // Crisp starlight specular glint
-          ctx.fillStyle = 'rgba(226, 232, 240, 0.55)';
-          ctx.beginPath();
-          ctx.ellipse(
-            cx - radius * 0.3,
-            cy - radius * 0.32,
-            radius * 0.22,
-            radius * 0.13,
-            -Math.PI / 4,
-            0,
-            Math.PI * 2
-          );
-          ctx.fill();
-        } else {
-          // Pearl Moonstone White Stone
-          const grad = getCachedGomokuGrad(ctx, 'stone:white', () => {
-            const g = ctx.createRadialGradient(-0.3, -0.32, 0.06, 0, 0, 1);
-            g.addColorStop(0, '#ffffff');
-            g.addColorStop(0.5, '#f8fafc');
-            g.addColorStop(0.84, '#e2e8f0');
-            g.addColorStop(1, '#cbd5e1');
-            return g;
-          });
-          ctx.save();
-          ctx.translate(cx, cy);
-          ctx.scale(radius, radius);
-          ctx.fillStyle = grad;
-          ctx.beginPath();
-          ctx.arc(0, 0, 1, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
-
-          ctx.strokeStyle = 'rgba(100, 116, 139, 0.45)';
-          ctx.lineWidth = 0.9;
-          ctx.beginPath();
-          ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-          ctx.stroke();
-
-          // Warm pearl highlight
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
-          ctx.beginPath();
-          ctx.ellipse(
-            cx - radius * 0.28,
-            cy - radius * 0.3,
-            radius * 0.24,
-            radius * 0.14,
-            -Math.PI / 4,
-            0,
-            Math.PI * 2
-          );
-          ctx.fill();
         }
-
-        ctx.restore();
       };
 
       // 6. AI Hint Reticle (if active)
@@ -1840,13 +1927,16 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
           return g;
         });
         ctx.save();
-        ctx.translate(hx, hy);
-        ctx.scale(hR, hR);
-        ctx.fillStyle = hGrad;
-        ctx.beginPath();
-        ctx.arc(0, 0, 1, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
+        try {
+          ctx.translate(hx, hy);
+          ctx.scale(hR, hR);
+          ctx.fillStyle = hGrad;
+          ctx.beginPath();
+          ctx.arc(0, 0, 1, 0, Math.PI * 2);
+          ctx.fill();
+        } finally {
+          ctx.restore();
+        }
 
         // Crisp pulsing ring
         ctx.strokeStyle = `rgba(16, 185, 129, ${0.72 + pulse * 0.28})`;
@@ -2025,7 +2115,9 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
         }
       }
 
-      ctx.restore();
+      } finally {
+        ctx.restore();
+      }
       if (!disposed && !document.hidden && !occluded) {
         rafId = window.requestAnimationFrame(render);
       }

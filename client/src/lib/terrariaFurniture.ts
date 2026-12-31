@@ -14,10 +14,13 @@ const FLOOR_H = 336;
 
 function withHiRes(ctx: CanvasRenderingContext2D, fn: () => void) {
   ctx.save();
-  ctx.scale(0.5, 0.5);
-  ctx.imageSmoothingEnabled = false;
-  fn();
-  ctx.restore();
+  try {
+    ctx.scale(0.5, 0.5);
+    ctx.imageSmoothingEnabled = false;
+    fn();
+  } finally {
+    ctx.restore();
+  }
 }
 
 function hPx(ctx: CanvasRenderingContext2D, x: number, y: number, color: string) {
@@ -992,14 +995,17 @@ function hGlassGlare(
   alpha = 0.22
 ) {
   ctx.save();
-  ctx.beginPath();
-  ctx.rect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
-  ctx.clip();
-  for (let i = 0; i < h + w; i += 2) {
-    hRect(ctx, x + w * 0.22 + i - h * 0.6, y + i * 0.8, 10, 2, '#ffffff', alpha);
-    hRect(ctx, x + w * 0.22 + i - h * 0.6 + 16, y + i * 0.8, 4, 2, '#ffffff', alpha * 0.65);
+  try {
+    ctx.beginPath();
+    ctx.rect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+    ctx.clip();
+    for (let i = 0; i < h + w; i += 2) {
+      hRect(ctx, x + w * 0.22 + i - h * 0.6, y + i * 0.8, 10, 2, '#ffffff', alpha);
+      hRect(ctx, x + w * 0.22 + i - h * 0.6 + 16, y + i * 0.8, 4, 2, '#ffffff', alpha * 0.65);
+    }
+  } finally {
+    ctx.restore();
   }
-  ctx.restore();
 }
 
 /**
@@ -4514,6 +4520,7 @@ export function drawThemedWindow(
       hEllipseRing(ctx, 596, 164, 80, 80, 3, '#94a3b8');
 
       ctx.save();
+      try {
       ctx.beginPath();
       ctx.arc(596, 164, 66, 0, Math.PI * 2);
       ctx.clip();
@@ -4540,7 +4547,9 @@ export function drawThemedWindow(
       hRect(ctx, 594, 149 + bob, 10, 3, '#fffbeb', 0.75);
       hLine(ctx, 564, 176 + bob, 648, 152 + bob, '#fde68a', 4); // Front bright ring
       hGlassGlare(ctx, 530, 98, 132, 132, 0.15);
-      ctx.restore();
+      } finally {
+        ctx.restore();
+      }
 
       // Crisp stepped pixel inner bezel & 12 shaded hull rivets!
       hEllipseRing(ctx, 596, 164, 68, 68, 4, '#0f172a');
@@ -4606,6 +4615,7 @@ export function drawThemedWindow(
       hEllipseFill(ctx, 596, 160, 64, 64, '#8c5633');
 
       ctx.save();
+      try {
       ctx.beginPath();
       ctx.arc(596, 160, 58, 0, Math.PI * 2);
       ctx.clip();
@@ -4652,7 +4662,9 @@ export function drawThemedWindow(
         const py0 = 120 + ((Math.floor(timeMs * 0.03) + i * 31) % 86);
         hRect(ctx, px0, py0, 5, 3, '#fbcfe8');
       }
-      ctx.restore();
+      } finally {
+        ctx.restore();
+      }
 
       // Crisp stepped pixel circular frame & vertical bamboo lower lattice bars
       hEllipseRing(ctx, 596, 160, 60, 60, 4, '#4a2816');
@@ -5487,11 +5499,14 @@ export function drawThemedBed(
   const drawSleeperUnderQuilt = (hiResOffsetY = 0) => {
     if (!onDrawSleeper) return;
     ctx.save();
-    ctx.scale(2, 2);
-    if (hiResOffsetY !== 0) ctx.translate(0, hiResOffsetY * 0.5);
-    ctx.imageSmoothingEnabled = false;
-    onDrawSleeper(ctx);
-    ctx.restore();
+    try {
+      ctx.scale(2, 2);
+      if (hiResOffsetY !== 0) ctx.translate(0, hiResOffsetY * 0.5);
+      ctx.imageSmoothingEnabled = false;
+      onDrawSleeper(ctx);
+    } finally {
+      ctx.restore();
+    }
   };
   withHiRes(ctx, () => {
     const bedBaseImg = getModularImage('furniture', `furn_${style}_bed_base`);
@@ -5505,14 +5520,20 @@ export function drawThemedBed(
       const bedRectW = 272;
       const bedRectH = 272;
       ctx.save();
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(bedBaseImg, bedRectX, bedRectY, bedRectW, bedRectH);
-      ctx.restore();
+      try {
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(bedBaseImg, bedRectX, bedRectY, bedRectW, bedRectH);
+      } finally {
+        ctx.restore();
+      }
       drawSleeperUnderQuilt(8);
       ctx.save();
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(bedQuiltImg, bedRectX, bedRectY, bedRectW, bedRectH);
-      ctx.restore();
+      try {
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(bedQuiltImg, bedRectX, bedRectY, bedRectW, bedRectH);
+      } finally {
+        ctx.restore();
+      }
       return;
     }
     if (style === 'candy') {

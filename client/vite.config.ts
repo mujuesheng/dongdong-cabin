@@ -182,9 +182,11 @@ export const STARTER_GUESTBOOK_ENTRIES = [
 
 export function resolveStaticAssetUrl(relPath) {
   if (!relPath) return '';
-  if (/^(https?:|data:|blob:|\\/)/i.test(relPath)) return relPath;
+  const trimmed = relPath.trim();
+  if (!trimmed || trimmed.startsWith('//')) return '';
+  if (/^(?:https?:|data:|blob:|file:|\\/(?!\\/))/i.test(trimmed)) return trimmed;
   const base = import.meta.env.BASE_URL || './';
-  return \`\${base.endsWith('/') ? base : \`\${base}/\`}\${relPath.replace(/^\\.?\\//, '')}\`;
+  return \`\${base.endsWith('/') ? base : \`\${base}/\`}\${trimmed.replace(/^(?:\\.\\/)+/, '')}\`;
 }
 
 function createAbortError() {

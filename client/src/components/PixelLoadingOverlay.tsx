@@ -274,7 +274,7 @@ export function PixelLoadingOverlay({
         role="status"
         aria-live="polite"
         aria-busy="true"
-        className="mx-auto flex min-h-[50vh] max-w-6xl items-center justify-center px-4 py-16"
+        className="mx-auto flex min-h-[50dvh] max-w-6xl items-center justify-center px-4 py-16"
       >
         {card}
       </div>

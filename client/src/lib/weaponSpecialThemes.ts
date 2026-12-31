@@ -992,6 +992,7 @@ export function drawThemedZenithItem(
   if (theme === 'swords') return false;
 
   ctx.save();
+  try {
   const v = Math.abs(Math.floor(variantIdx));
 
   if (theme === 'rulers') {
@@ -1023,8 +1024,9 @@ export function drawThemedZenithItem(
     ctx.rotate(sw.angle);
     drawTigerKatana(ctx, v, now);
   }
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
   return true;
 }
 
@@ -1345,6 +1347,7 @@ export function drawThemedMeteor(
   if (theme === 'default') return false;
 
   ctx.save();
+  try {
   const velAngle = Math.atan2(star.vy || 1, star.vx || 0);
 
   // ---- THEMED FALLING TRAILS ----
@@ -1520,20 +1523,23 @@ export function drawThemedMeteor(
 
     // Fluttering white "100" exam sheet peeking out
     ctx.save();
-    ctx.translate(7, -4);
-    ctx.rotate(0.28 + Math.sin(now * 0.02) * 0.12);
-    bevelRect(ctx, -6, -8, 13, 16, '#ffffff', OUTLINE);
-    // Crisp red "100" pixel digits
-    rect(ctx, -4, -5, 1, 5, '#dc2626'); // '1'
-    rect(ctx, -1, -5, 3, 5, '#dc2626'); // '0'
-    rect(ctx, 0, -4, 1, 3, '#ffffff');
-    rect(ctx, 3, -5, 3, 5, '#dc2626'); // '0'
-    rect(ctx, 4, -4, 1, 3, '#ffffff');
-    // Score underline & faint test lines
-    rect(ctx, -4, 1, 9, 1, '#ef4444');
-    rect(ctx, -4, 4, 8, 1, '#94a3b8');
-    rect(ctx, -4, 6, 6, 1, '#94a3b8');
-    ctx.restore();
+    try {
+      ctx.translate(7, -4);
+      ctx.rotate(0.28 + Math.sin(now * 0.02) * 0.12);
+      bevelRect(ctx, -6, -8, 13, 16, '#ffffff', OUTLINE);
+      // Crisp red "100" pixel digits
+      rect(ctx, -4, -5, 1, 5, '#dc2626'); // '1'
+      rect(ctx, -1, -5, 3, 5, '#dc2626'); // '0'
+      rect(ctx, 0, -4, 1, 3, '#ffffff');
+      rect(ctx, 3, -5, 3, 5, '#dc2626'); // '0'
+      rect(ctx, 4, -4, 1, 3, '#ffffff');
+      // Score underline & faint test lines
+      rect(ctx, -4, 1, 9, 1, '#ef4444');
+      rect(ctx, -4, 4, 8, 1, '#94a3b8');
+      rect(ctx, -4, 6, 6, 1, '#94a3b8');
+    } finally {
+      ctx.restore();
+    }
   } else if (theme === 'musicNote') {
     ctx.rotate(Math.sin(now * 0.012 + star.spin) * 0.22);
     ctx.fillStyle = '#facc15';
@@ -1644,19 +1650,22 @@ export function drawThemedMeteor(
 
     // Rotating ring of 8 golden clock ticks
     ctx.save();
-    ctx.rotate(now * 0.004);
-    for (let k = 0; k < 8; k++) {
-      const a = (k * Math.PI) / 4;
-      rect(
-        ctx,
-        Math.cos(a) * 14.5 - 1,
-        Math.sin(a) * 14.5 - 1,
-        2,
-        2,
-        k % 2 === 0 ? '#fde047' : '#38bdf8'
-      );
+    try {
+      ctx.rotate(now * 0.004);
+      for (let k = 0; k < 8; k++) {
+        const a = (k * Math.PI) / 4;
+        rect(
+          ctx,
+          Math.cos(a) * 14.5 - 1,
+          Math.sin(a) * 14.5 - 1,
+          2,
+          2,
+          k % 2 === 0 ? '#fde047' : '#38bdf8'
+        );
+      }
+    } finally {
+      ctx.restore();
     }
-    ctx.restore();
 
     // Twin glass bulbs
     ctx.fillStyle = 'rgba(186, 230, 253, 0.85)';
@@ -1849,8 +1858,9 @@ export function drawThemedMeteor(
     rect(ctx, -3, -11, 1, 7, '#ffffff');
     rect(ctx, -8, 3, 2, 6, 'rgba(255, 255, 255, 0.72)');
   }
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
   return true;
 }
 
@@ -1925,18 +1935,21 @@ export function drawThemedBlackHole(
       const sx = Math.cos(ang) * dist;
       const sy = Math.sin(ang) * dist;
       ctx.save();
-      ctx.translate(sx, sy);
-      ctx.rotate(ang + Math.PI / 2);
-      bevelRect(
-        ctx,
-        -3,
-        -1,
-        6,
-        3,
-        i % 2 === 0 ? '#f8fafc' : '#38bdf8',
-        OUTLINE
-      );
-      ctx.restore();
+      try {
+        ctx.translate(sx, sy);
+        ctx.rotate(ang + Math.PI / 2);
+        bevelRect(
+          ctx,
+          -3,
+          -1,
+          6,
+          3,
+          i % 2 === 0 ? '#f8fafc' : '#38bdf8',
+          OUTLINE
+        );
+      } finally {
+        ctx.restore();
+      }
     }
 
     // Spinning 2-tone school rubber eraser core
@@ -1969,20 +1982,23 @@ export function drawThemedBlackHole(
 
     // Circular equalizer bars around the speaker
     ctx.save();
-    ctx.rotate(bh.spin * 0.5);
-    ctx.globalAlpha = 0.9 * fade;
-    for (let b = 0; b < 12; b++) {
-      const a = (b * Math.PI) / 6;
-      const barH = 3 + Math.abs(Math.sin(now * 0.02 + b * 1.3)) * (r * 0.42);
-      const rIn = r * 0.85;
-      ctx.strokeStyle = b % 2 === 0 ? '#22d3ee' : '#e879f9';
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      ctx.moveTo(Math.cos(a) * rIn, Math.sin(a) * rIn);
-      ctx.lineTo(Math.cos(a) * (rIn + barH), Math.sin(a) * (rIn + barH));
-      ctx.stroke();
+    try {
+      ctx.rotate(bh.spin * 0.5);
+      ctx.globalAlpha = 0.9 * fade;
+      for (let b = 0; b < 12; b++) {
+        const a = (b * Math.PI) / 6;
+        const barH = 3 + Math.abs(Math.sin(now * 0.02 + b * 1.3)) * (r * 0.42);
+        const rIn = r * 0.85;
+        ctx.strokeStyle = b % 2 === 0 ? '#22d3ee' : '#e879f9';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * rIn, Math.sin(a) * rIn);
+        ctx.lineTo(Math.cos(a) * (rIn + barH), Math.sin(a) * (rIn + barH));
+        ctx.stroke();
+      }
+    } finally {
+      ctx.restore();
     }
-    ctx.restore();
 
     // Pulsing heavy-metal woofer speaker cone core
     ctx.globalAlpha = fade;
@@ -2000,45 +2016,48 @@ export function drawThemedBlackHole(
     ctx.fill();
 
     ctx.save();
-    ctx.rotate(bh.spin * 1.8);
-    ctx.lineCap = 'round';
-    for (let arm = 0; arm < 4; arm++) {
-      const baseA = (arm * Math.PI) / 2;
-      ctx.strokeStyle = arm % 2 === 0 ? '#f8fafc' : '#38bdf8';
-      ctx.globalAlpha = 0.88 * fade;
-      ctx.lineWidth = 2.6;
-      ctx.beginPath();
-      for (let s = 0; s <= 12; s++) {
-        const f = s / 12;
-        const ang = baseA + f * 2.5;
-        const rad = r * (0.28 + f * 1.55);
-        const px = Math.cos(ang) * rad;
-        const py = Math.sin(ang) * rad;
-        if (s === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
+    try {
+      ctx.rotate(bh.spin * 1.8);
+      ctx.lineCap = 'round';
+      for (let arm = 0; arm < 4; arm++) {
+        const baseA = (arm * Math.PI) / 2;
+        ctx.strokeStyle = arm % 2 === 0 ? '#f8fafc' : '#38bdf8';
+        ctx.globalAlpha = 0.88 * fade;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        for (let s = 0; s <= 12; s++) {
+          const f = s / 12;
+          const ang = baseA + f * 2.5;
+          const rad = r * (0.28 + f * 1.55);
+          const px = Math.cos(ang) * rad;
+          const py = Math.sin(ang) * rad;
+          if (s === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
       }
-      ctx.stroke();
-    }
 
-    // Suction dust motes
-    for (let d = 0; d < 6; d++) {
-      const da = d * 1.05 + bh.spin * 0.9;
-      const dr = r * (0.85 + (d % 3) * 0.35);
-      rect(
-        ctx,
-        Math.cos(da) * dr - 1,
-        Math.sin(da) * dr - 1,
-        3,
-        3,
-        d % 2 === 0 ? '#e2e8f0' : '#bae6fd'
-      );
-    }
+      // Suction dust motes
+      for (let d = 0; d < 6; d++) {
+        const da = d * 1.05 + bh.spin * 0.9;
+        const dr = r * (0.85 + (d % 3) * 0.35);
+        rect(
+          ctx,
+          Math.cos(da) * dr - 1,
+          Math.sin(da) * dr - 1,
+          3,
+          3,
+          d % 2 === 0 ? '#e2e8f0' : '#bae6fd'
+        );
+      }
 
-    // Metallic turbine suction hub core
-    ctx.globalAlpha = fade;
-    drawOutlinedCircle(ctx, 0, 0, r * 0.52, '#64748b', OUTLINE, 1.8);
-    drawOutlinedCircle(ctx, 0, 0, r * 0.25, '#e0f2fe', '#0284c7', 1.4);
-    ctx.restore();
+      // Metallic turbine suction hub core
+      ctx.globalAlpha = fade;
+      drawOutlinedCircle(ctx, 0, 0, r * 0.52, '#64748b', OUTLINE, 1.8);
+      drawOutlinedCircle(ctx, 0, 0, r * 0.25, '#e0f2fe', '#0284c7', 1.4);
+    } finally {
+      ctx.restore();
+    }
   } else if (theme === 'eightBall') {
     // Pool-table emerald & gold gravity border
     ctx.strokeStyle = '#16a34a';
@@ -2090,34 +2109,37 @@ export function drawThemedBlackHole(
   } else if (theme === 'yoyoVortex') {
     // Coiled glowing neon string spiral rings
     ctx.save();
-    ctx.rotate(bh.spin * 1.5);
-    for (let s = 0; s < 3; s++) {
-      ctx.strokeStyle = THEME_RAINBOW[(s * 2 + Math.floor(now / 70)) % 6];
-      ctx.globalAlpha = 0.75 * fade;
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      const base = (s * Math.PI * 2) / 3;
-      ctx.arc(0, 0, r * (0.95 + s * 0.34), base, base + Math.PI * 1.35);
-      ctx.stroke();
-    }
+    try {
+      ctx.rotate(bh.spin * 1.5);
+      for (let s = 0; s < 3; s++) {
+        ctx.strokeStyle = THEME_RAINBOW[(s * 2 + Math.floor(now / 70)) % 6];
+        ctx.globalAlpha = 0.75 * fade;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        const base = (s * Math.PI * 2) / 3;
+        ctx.arc(0, 0, r * (0.95 + s * 0.34), base, base + Math.PI * 1.35);
+        ctx.stroke();
+      }
 
-    // Fast-spinning neon yo-yo core
-    ctx.globalAlpha = fade;
-    const yr = Math.max(9, r * 0.72);
-    drawOutlinedCircle(ctx, 0, 0, yr, '#ec4899', OUTLINE, 2);
-    drawOutlinedCircle(ctx, 0, 0, yr * 0.72, '#1e1b4b', '#38bdf8', 1.6);
-    // Star spokes inside yo-yo cap
-    ctx.strokeStyle = '#fde047';
-    ctx.lineWidth = 1.6;
-    for (let k = 0; k < 5; k++) {
-      const a = (k * Math.PI * 2) / 5;
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(Math.cos(a) * yr * 0.65, Math.sin(a) * yr * 0.65);
-      ctx.stroke();
+      // Fast-spinning neon yo-yo core
+      ctx.globalAlpha = fade;
+      const yr = Math.max(9, r * 0.72);
+      drawOutlinedCircle(ctx, 0, 0, yr, '#ec4899', OUTLINE, 2);
+      drawOutlinedCircle(ctx, 0, 0, yr * 0.72, '#1e1b4b', '#38bdf8', 1.6);
+      // Star spokes inside yo-yo cap
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 1.6;
+      for (let k = 0; k < 5; k++) {
+        const a = (k * Math.PI * 2) / 5;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(a) * yr * 0.65, Math.sin(a) * yr * 0.65);
+        ctx.stroke();
+      }
+      drawOutlinedCircle(ctx, 0, 0, yr * 0.24, '#ffffff', '#f472b6', 1.4);
+    } finally {
+      ctx.restore();
     }
-    drawOutlinedCircle(ctx, 0, 0, yr * 0.24, '#ffffff', '#f472b6', 1.4);
-    ctx.restore();
   } else if (theme === 'dictionary') {
     // Warm parchment-gold gravity field
     ctx.strokeStyle = '#f59e0b';
@@ -2135,32 +2157,38 @@ export function drawThemedBlackHole(
       const px = Math.cos(a) * dist;
       const py = Math.sin(a) * dist;
       ctx.save();
-      ctx.translate(px, py);
-      ctx.rotate(a + Math.PI / 2);
-      bevelRect(ctx, -4, -5, 8, 10, '#fffbeb', OUTLINE);
-      // Tiny pixel letter mark (A / B / Z feel)
-      const glyphCol = i % 2 === 0 ? '#b91c1c' : '#1e3a8a';
-      rect(ctx, -2, -3, 4, 1, glyphCol);
-      rect(ctx, -2, -1, 4, 1, glyphCol);
-      rect(ctx, -2, 1, 3, 1, '#64748b');
-      ctx.restore();
+      try {
+        ctx.translate(px, py);
+        ctx.rotate(a + Math.PI / 2);
+        bevelRect(ctx, -4, -5, 8, 10, '#fffbeb', OUTLINE);
+        // Tiny pixel letter mark (A / B / Z feel)
+        const glyphCol = i % 2 === 0 ? '#b91c1c' : '#1e3a8a';
+        rect(ctx, -2, -3, 4, 1, glyphCol);
+        rect(ctx, -2, -1, 4, 1, glyphCol);
+        rect(ctx, -2, 1, 3, 1, '#64748b');
+      } finally {
+        ctx.restore();
+      }
     }
 
     // Spinning open hardcover red & gold dictionary core
     ctx.save();
-    ctx.rotate(Math.sin(bh.spin * 0.6) * 0.35);
-    const bw = Math.max(16, r * 1.25);
-    const bhH = Math.max(12, r * 0.85);
-    bevelRect(ctx, -bw * 0.55, -bhH * 0.5, bw * 1.1, bhH, '#991b1b', OUTLINE);
-    bevelRect(ctx, -bw * 0.48, -bhH * 0.44, bw * 0.46, bhH * 0.84, '#fffbeb', OUTLINE);
-    bevelRect(ctx, bw * 0.02, -bhH * 0.44, bw * 0.46, bhH * 0.84, '#fffbeb', OUTLINE);
-    // Gold bookmark ribbon & page text lines
-    rect(ctx, -1, -bhH * 0.45, 2, bhH * 1.05, '#facc15');
-    rect(ctx, -bw * 0.38, -2, bw * 0.28, 1, '#64748b');
-    rect(ctx, -bw * 0.38, 1, bw * 0.25, 1, '#64748b');
-    rect(ctx, bw * 0.1, -2, bw * 0.28, 1, '#64748b');
-    rect(ctx, bw * 0.1, 1, bw * 0.25, 1, '#64748b');
-    ctx.restore();
+    try {
+      ctx.rotate(Math.sin(bh.spin * 0.6) * 0.35);
+      const bw = Math.max(16, r * 1.25);
+      const bhH = Math.max(12, r * 0.85);
+      bevelRect(ctx, -bw * 0.55, -bhH * 0.5, bw * 1.1, bhH, '#991b1b', OUTLINE);
+      bevelRect(ctx, -bw * 0.48, -bhH * 0.44, bw * 0.46, bhH * 0.84, '#fffbeb', OUTLINE);
+      bevelRect(ctx, bw * 0.02, -bhH * 0.44, bw * 0.46, bhH * 0.84, '#fffbeb', OUTLINE);
+      // Gold bookmark ribbon & page text lines
+      rect(ctx, -1, -bhH * 0.45, 2, bhH * 1.05, '#facc15');
+      rect(ctx, -bw * 0.38, -2, bw * 0.28, 1, '#64748b');
+      rect(ctx, -bw * 0.38, 1, bw * 0.25, 1, '#64748b');
+      rect(ctx, bw * 0.1, -2, bw * 0.28, 1, '#64748b');
+      rect(ctx, bw * 0.1, 1, bw * 0.25, 1, '#64748b');
+    } finally {
+      ctx.restore();
+    }
   } else if (theme === 'newtonApple') {
     // Golden gravity-well contour rings
     for (let ring = 0; ring < 3; ring++) {

@@ -18225,13 +18225,16 @@ export function HollowDungeonGame({
 
       // Background Dead Cells / Hollow Knight environmental props (gently muted so foreground pops!)
       ctx.save();
-      ctx.globalAlpha = 0.6;
-      for (const prop of sim.roomProps) {
-        if (prop.layer !== 'back') continue;
-        if (prop.x < camX - 120 || prop.x > camX + VIEW_W + 120) continue;
-        drawRoomProp(ctx, prop, room.theme, now);
+      try {
+        ctx.globalAlpha = 0.6;
+        for (const prop of sim.roomProps) {
+          if (prop.layer !== 'back') continue;
+          if (prop.x < camX - 120 || prop.x > camX + VIEW_W + 120) continue;
+          drawRoomProp(ctx, prop, room.theme, now);
+        }
+      } finally {
+        ctx.restore();
       }
-      ctx.restore();
 
       // Detailed tiled masonry / mossy / crystal / candy / school / office / alien platforms!
       for (const p of room.platforms) {
@@ -18283,15 +18286,18 @@ export function HollowDungeonGame({
 
         // Layered warm Hollow Knight lantern halo (zero shadowBlur!)
         ctx.save();
-        ctx.fillStyle = `rgba(253, 224, 71, ${(isSittingHere ? 0.12 : 0.08) + lampFlicker})`;
-        ctx.beginPath();
-        ctx.arc(bx + 20, by - 40, isSittingHere ? 64 : 52, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = `rgba(254, 240, 138, ${(isSittingHere ? 0.2 : 0.14) + lampFlicker})`;
-        ctx.beginPath();
-        ctx.arc(bx + 20, by - 40, isSittingHere ? 32 : 24, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
+        try {
+          ctx.fillStyle = `rgba(253, 224, 71, ${(isSittingHere ? 0.12 : 0.08) + lampFlicker})`;
+          ctx.beginPath();
+          ctx.arc(bx + 20, by - 40, isSittingHere ? 64 : 52, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = `rgba(254, 240, 138, ${(isSittingHere ? 0.2 : 0.14) + lampFlicker})`;
+          ctx.beginPath();
+          ctx.arc(bx + 20, by - 40, isSittingHere ? 32 : 24, 0, Math.PI * 2);
+          ctx.fill();
+        } finally {
+          ctx.restore();
+        }
 
         // Ground shadow strip beneath the wrought-iron bench
         ctx.fillStyle = 'rgba(2, 6, 23, 0.45)';
@@ -18419,16 +18425,19 @@ export function HollowDungeonGame({
             const bob = Math.sin(now * 0.005 + pi * 1.7) * 3;
             drawEquippedFurryWeapon(ctx, ped.x - 10, ped.y - 16 + bob, -0.3, wDef, now, 0, 0);
             ctx.save();
-            ctx.font = 'bold 10.5px "Microsoft YaHei", "PingFang SC", sans-serif';
-            ctx.textAlign = 'center';
-            ctx.lineJoin = 'round';
-            ctx.lineWidth = 2.6;
-            const pedGlyph = wDef.rarity === 'legendary' ? '★' : wDef.rarity === 'epic' ? '✦' : '◆';
-            ctx.strokeStyle = '#090d16';
-            ctx.strokeText(`${pedGlyph} ${wDef.name}`, Math.round(ped.x), Math.round(ped.y - 46 + bob));
-            ctx.fillStyle = rMeta.hex;
-            ctx.fillText(`${pedGlyph} ${wDef.name}`, Math.round(ped.x), Math.round(ped.y - 46 + bob));
-            ctx.restore();
+            try {
+              ctx.font = 'bold 10.5px "Microsoft YaHei", "PingFang SC", sans-serif';
+              ctx.textAlign = 'center';
+              ctx.lineJoin = 'round';
+              ctx.lineWidth = 2.6;
+              const pedGlyph = wDef.rarity === 'legendary' ? '★' : wDef.rarity === 'epic' ? '✦' : '◆';
+              ctx.strokeStyle = '#090d16';
+              ctx.strokeText(`${pedGlyph} ${wDef.name}`, Math.round(ped.x), Math.round(ped.y - 46 + bob));
+              ctx.fillStyle = rMeta.hex;
+              ctx.fillText(`${pedGlyph} ${wDef.name}`, Math.round(ped.x), Math.round(ped.y - 46 + bob));
+            } finally {
+              ctx.restore();
+            }
           }
         });
       }
@@ -18494,14 +18503,17 @@ export function HollowDungeonGame({
                   ? 40
                   : 28;
           ctx.save();
-          ctx.fillStyle = rMeta.hex;
-          ctx.globalAlpha = 0.18 + Math.sin(now * 0.006) * 0.06;
-          ctx.fillRect(Math.round(dw.x - 6), Math.round(dw.y - beamH), 12, beamH);
-          ctx.globalAlpha = 0.35;
-          ctx.beginPath();
-          ctx.ellipse(dw.x, dw.y - 2, 12, 4, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
+          try {
+            ctx.fillStyle = rMeta.hex;
+            ctx.globalAlpha = 0.18 + Math.sin(now * 0.006) * 0.06;
+            ctx.fillRect(Math.round(dw.x - 6), Math.round(dw.y - beamH), 12, beamH);
+            ctx.globalAlpha = 0.35;
+            ctx.beginPath();
+            ctx.ellipse(dw.x, dw.y - 2, 12, 4, 0, 0, Math.PI * 2);
+            ctx.fill();
+          } finally {
+            ctx.restore();
+          }
 
           // Render actual floating pixel weapon icon at ground spot!
           drawEquippedFurryWeapon(ctx, dw.x - 8, dw.y + 4 + bob, -0.35, wDef, now, 0, 0);
@@ -18509,90 +18521,102 @@ export function HollowDungeonGame({
           if (Math.hypot(sim.px - dw.x, sim.py - 12 - dw.y) < 48) {
             const label = `[${interactKey}] 替换 [${rMeta.label}] ${wDef.name}${dw.forgeLv > 0 ? ` +${dw.forgeLv}` : ''}`;
             ctx.save();
-            ctx.font = 'bold 10.5px "Microsoft YaHei", "PingFang SC", sans-serif';
-            const tw = Math.ceil(measureTextWidthMemoized(ctx, label));
-            const pw0 = tw + 16;
-            bevelRect(ctx, Math.round(dw.x - pw0 / 2), Math.round(dw.y - 48 + bob), pw0, 19, '#0f172a', rMeta.hex);
-            ctx.fillStyle = rMeta.hex;
-            ctx.textAlign = 'center';
-            ctx.fillText(label, Math.round(dw.x), Math.round(dw.y - 35 + bob));
-            ctx.restore();
+            try {
+              ctx.font = 'bold 10.5px "Microsoft YaHei", "PingFang SC", sans-serif';
+              const tw = Math.ceil(measureTextWidthMemoized(ctx, label));
+              const pw0 = tw + 16;
+              bevelRect(ctx, Math.round(dw.x - pw0 / 2), Math.round(dw.y - 48 + bob), pw0, 19, '#0f172a', rMeta.hex);
+              ctx.fillStyle = rMeta.hex;
+              ctx.textAlign = 'center';
+              ctx.fillText(label, Math.round(dw.x), Math.round(dw.y - 35 + bob));
+            } finally {
+              ctx.restore();
+            }
           }
         }
       }
 
       // Hollow Knight / Dead Cells Architectural Doorway & Vertical Shaft Light Framing
       ctx.save();
-      const pulseExit = 0.65 + 0.35 * Math.sin(now * 0.005);
-      const bobExit = Math.sin(now * 0.006) * 2.5;
-      ctx.font = 'bold 11px "Microsoft YaHei", monospace';
-      ctx.textAlign = 'center';
-      if (room.exits.right) {
-        const ey = ((room.exits.right.minY ?? 520) + (room.exits.right.maxY ?? 620)) / 2;
-        ctx.fillStyle = `rgba(125, 211, 252, ${(0.12 * pulseExit).toFixed(2)})`;
-        ctx.fillRect(room.width - 28, (room.exits.right.minY ?? 520), 28, ((room.exits.right.maxY ?? 620) - (room.exits.right.minY ?? 520)));
-        ctx.fillStyle = 'rgba(224, 242, 254, 0.92)';
-        ctx.fillText('→', room.width - 14 + bobExit * 0.6, ey + 4);
-      }
-      if (room.exits.left) {
-        const ey = ((room.exits.left.minY ?? 520) + (room.exits.left.maxY ?? 620)) / 2;
-        ctx.fillStyle = `rgba(125, 211, 252, ${(0.12 * pulseExit).toFixed(2)})`;
-        ctx.fillRect(0, (room.exits.left.minY ?? 520), 28, ((room.exits.left.maxY ?? 620) - (room.exits.left.minY ?? 520)));
-        ctx.fillStyle = 'rgba(224, 242, 254, 0.92)';
-        ctx.fillText('←', 14 - bobExit * 0.6, ey + 4);
-      }
-      if (room.exits.up) {
-        const uMin = room.exits.up.minX ?? 580;
-        const uMax = room.exits.up.maxX ?? 700;
-        const ex = (uMin + uMax) / 2;
-        // Soft sunlit shaft beam pouring down onto the guaranteed top landing deck!
-        const beamGrad = getCachedExitBeamGrad(
-          ctx,
-          'up:128',
-          0,
-          128,
-          'rgba(186, 230, 253, 0.28)',
-          'rgba(186, 230, 253, 0)'
-        );
-        ctx.save();
-        ctx.globalAlpha = pulseExit;
-        ctx.fillStyle = beamGrad;
-        ctx.fillRect(uMin + 4, 0, Math.max(20, uMax - uMin - 8), 124);
+      try {
+        const pulseExit = 0.65 + 0.35 * Math.sin(now * 0.005);
+        const bobExit = Math.sin(now * 0.006) * 2.5;
+        ctx.font = 'bold 11px "Microsoft YaHei", monospace';
+        ctx.textAlign = 'center';
+        if (room.exits.right) {
+          const ey = ((room.exits.right.minY ?? 520) + (room.exits.right.maxY ?? 620)) / 2;
+          ctx.fillStyle = `rgba(125, 211, 252, ${(0.12 * pulseExit).toFixed(2)})`;
+          ctx.fillRect(room.width - 28, (room.exits.right.minY ?? 520), 28, ((room.exits.right.maxY ?? 620) - (room.exits.right.minY ?? 520)));
+          ctx.fillStyle = 'rgba(224, 242, 254, 0.92)';
+          ctx.fillText('→', room.width - 14 + bobExit * 0.6, ey + 4);
+        }
+        if (room.exits.left) {
+          const ey = ((room.exits.left.minY ?? 520) + (room.exits.left.maxY ?? 620)) / 2;
+          ctx.fillStyle = `rgba(125, 211, 252, ${(0.12 * pulseExit).toFixed(2)})`;
+          ctx.fillRect(0, (room.exits.left.minY ?? 520), 28, ((room.exits.left.maxY ?? 620) - (room.exits.left.minY ?? 520)));
+          ctx.fillStyle = 'rgba(224, 242, 254, 0.92)';
+          ctx.fillText('←', 14 - bobExit * 0.6, ey + 4);
+        }
+        if (room.exits.up) {
+          const uMin = room.exits.up.minX ?? 580;
+          const uMax = room.exits.up.maxX ?? 700;
+          const ex = (uMin + uMax) / 2;
+          // Soft sunlit shaft beam pouring down onto the guaranteed top landing deck!
+          const beamGrad = getCachedExitBeamGrad(
+            ctx,
+            'up:128',
+            0,
+            128,
+            'rgba(186, 230, 253, 0.28)',
+            'rgba(186, 230, 253, 0)'
+          );
+          ctx.save();
+          try {
+            ctx.globalAlpha = pulseExit;
+            ctx.fillStyle = beamGrad;
+            ctx.fillRect(uMin + 4, 0, Math.max(20, uMax - uMin - 8), 124);
+          } finally {
+            ctx.restore();
+          }
+          // Glowing stone/lantern archway pillars framing ceiling opening
+          rect(ctx, uMin - 4, 18, 6, 14, '#38bdf8');
+          rect(ctx, uMax - 2, 18, 6, 14, '#38bdf8');
+          ctx.fillStyle = '#090d16';
+          ctx.fillText('▲ 向上通道', ex + 1, 41 - bobExit);
+          ctx.fillStyle = '#e0f2fe';
+          ctx.fillText('▲ 向上通道', ex, 40 - bobExit);
+        }
+        if (room.exits.down) {
+          const dMin = room.exits.down.minX ?? 580;
+          const dMax = room.exits.down.maxX ?? 700;
+          const ex = (dMin + dMax) / 2;
+          const pitGrad = getCachedExitBeamGrad(
+            ctx,
+            `down:${room.height}`,
+            room.height - 76,
+            room.height,
+            'rgba(251, 191, 36, 0)',
+            'rgba(251, 191, 36, 0.24)'
+          );
+          ctx.save();
+          try {
+            ctx.globalAlpha = pulseExit;
+            ctx.fillStyle = pitGrad;
+            ctx.fillRect(dMin + 4, room.height - 76, Math.max(20, dMax - dMin - 8), 76);
+          } finally {
+            ctx.restore();
+          }
+          // Stone lip lanterns flanking floor shaft opening
+          rect(ctx, dMin - 6, room.height - 34, 6, 8, '#fbbf24');
+          rect(ctx, dMax, room.height - 34, 6, 8, '#fbbf24');
+          ctx.fillStyle = '#090d16';
+          ctx.fillText('▼ 向下通道', ex + 1, room.height - 13 + bobExit);
+          ctx.fillStyle = '#fef3c7';
+          ctx.fillText('▼ 向下通道', ex, room.height - 14 + bobExit);
+        }
+      } finally {
         ctx.restore();
-        // Glowing stone/lantern archway pillars framing ceiling opening
-        rect(ctx, uMin - 4, 18, 6, 14, '#38bdf8');
-        rect(ctx, uMax - 2, 18, 6, 14, '#38bdf8');
-        ctx.fillStyle = '#090d16';
-        ctx.fillText('▲ 向上通道', ex + 1, 41 - bobExit);
-        ctx.fillStyle = '#e0f2fe';
-        ctx.fillText('▲ 向上通道', ex, 40 - bobExit);
       }
-      if (room.exits.down) {
-        const dMin = room.exits.down.minX ?? 580;
-        const dMax = room.exits.down.maxX ?? 700;
-        const ex = (dMin + dMax) / 2;
-        const pitGrad = getCachedExitBeamGrad(
-          ctx,
-          `down:${room.height}`,
-          room.height - 76,
-          room.height,
-          'rgba(251, 191, 36, 0)',
-          'rgba(251, 191, 36, 0.24)'
-        );
-        ctx.save();
-        ctx.globalAlpha = pulseExit;
-        ctx.fillStyle = pitGrad;
-        ctx.fillRect(dMin + 4, room.height - 76, Math.max(20, dMax - dMin - 8), 76);
-        ctx.restore();
-        // Stone lip lanterns flanking floor shaft opening
-        rect(ctx, dMin - 6, room.height - 34, 6, 8, '#fbbf24');
-        rect(ctx, dMax, room.height - 34, 6, 8, '#fbbf24');
-        ctx.fillStyle = '#090d16';
-        ctx.fillText('▼ 向下通道', ex + 1, room.height - 13 + bobExit);
-        ctx.fillStyle = '#fef3c7';
-        ctx.fillText('▼ 向下通道', ex, room.height - 14 + bobExit);
-      }
-      ctx.restore();
 
       // Diverse Biome Enemies & Upgraded Stage Bosses (with punchy hit squash-pop + 1-2 frame impact flash!)
       for (const en of sim.enemies) {
@@ -18605,23 +18629,26 @@ export function HollowDungeonGame({
           const sx = 1.24 + (1 - 1.24) * ease;
           const sy = 0.78 + (1 - 0.78) * ease;
           ctx.save();
-          ctx.translate(Math.round(en.x), Math.round(en.y));
-          ctx.scale(sx, sy);
-          ctx.translate(-Math.round(en.x), -Math.round(en.y));
-          drawEnemy(ctx, en, room.theme, now);
-          // 1-2 frame crisp white impact flash (or eye-friendly soft amber tint when reduceFlash is on)
-          if (hitPopRem > popDur - 62) {
-            ctx.fillStyle = reduceFlashRef.current
-              ? 'rgba(251, 191, 36, 0.42)'
-              : 'rgba(255, 255, 255, 0.68)';
-            ctx.fillRect(
-              Math.round(en.x - en.w * 0.46),
-              Math.round(en.y - en.h * 0.94),
-              Math.round(en.w * 0.92),
-              Math.round(en.h * 0.88)
-            );
+          try {
+            ctx.translate(Math.round(en.x), Math.round(en.y));
+            ctx.scale(sx, sy);
+            ctx.translate(-Math.round(en.x), -Math.round(en.y));
+            drawEnemy(ctx, en, room.theme, now);
+            // 1-2 frame crisp white impact flash (or eye-friendly soft amber tint when reduceFlash is on)
+            if (hitPopRem > popDur - 62) {
+              ctx.fillStyle = reduceFlashRef.current
+                ? 'rgba(251, 191, 36, 0.42)'
+                : 'rgba(255, 255, 255, 0.68)';
+              ctx.fillRect(
+                Math.round(en.x - en.w * 0.46),
+                Math.round(en.y - en.h * 0.94),
+                Math.round(en.w * 0.92),
+                Math.round(en.h * 0.88)
+              );
+            }
+          } finally {
+            ctx.restore();
           }
-          ctx.restore();
         } else {
           drawEnemy(ctx, en, room.theme, now);
         }
@@ -18646,12 +18673,15 @@ export function HollowDungeonGame({
 
         if (sim.summonTargetId === en.id) {
           ctx.save();
-          ctx.strokeStyle = '#fde047';
-          ctx.lineWidth = 1.5;
-          ctx.beginPath();
-          ctx.arc(en.x, en.y - en.h / 2, 16 + Math.sin(now / 90) * 2, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.restore();
+          try {
+            ctx.strokeStyle = '#fde047';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.arc(en.x, en.y - en.h / 2, 16 + Math.sin(now / 90) * 2, 0, Math.PI * 2);
+            ctx.stroke();
+          } finally {
+            ctx.restore();
+          }
         }
       }
 
@@ -18670,38 +18700,44 @@ export function HollowDungeonGame({
         const mx = Math.round(mc.x);
         const my = Math.round(mc.y);
         ctx.save();
-        ctx.translate(mx, my);
-        if (mc.facing === -1) ctx.scale(-1, 1);
-        const tailWag = Math.round(Math.sin(now / 120) * 2);
-        // Fluffy wolf tail
-        rect(ctx, -12, -12 + tailWag, 6, 4, '#64748b');
-        rect(ctx, -14, -13 + tailWag, 4, 3, '#cbd5e1');
-        // Armored body & red scarf
-        rect(ctx, -6, -18, 12, 12, '#334155');
-        rect(ctx, -5, -17, 10, 8, '#475569');
-        rect(ctx, -6, -19, 12, 3, '#ef4444');
-        rect(ctx, -10, -18, 5, 3, '#dc2626');
-        // Legs
-        rect(ctx, -5, -6, 4, 6, '#1e293b');
-        rect(ctx, 1, -6, 4, 6, '#1e293b');
-        // Wolf head & pointed ears
-        rect(ctx, -6, -28, 12, 10, '#64748b');
-        rect(ctx, -5, -32, 3, 4, '#475569');
-        rect(ctx, 2, -32, 3, 4, '#475569');
-        rect(ctx, -4, -31, 1, 2, '#fda4af');
-        rect(ctx, 3, -31, 1, 2, '#fda4af');
-        rect(ctx, -3, -24, 9, 5, '#cbd5e1');
-        rect(ctx, 2, -26, 2, 2, '#38bdf8'); // bright eyes
-        // Glowing blue claymore sword
-        const swRot = mc.swingMs > 0 ? 0.9 : -0.35;
-        ctx.save();
-        ctx.translate(5, -14);
-        ctx.rotate(swRot);
-        rect(ctx, 0, -2, 16, 4, '#38bdf8');
-        rect(ctx, 2, -1, 13, 2, '#e0f2fe');
-        rect(ctx, -2, -4, 3, 8, '#facc15');
-        ctx.restore();
-        ctx.restore();
+        try {
+          ctx.translate(mx, my);
+          if (mc.facing === -1) ctx.scale(-1, 1);
+          const tailWag = Math.round(Math.sin(now / 120) * 2);
+          // Fluffy wolf tail
+          rect(ctx, -12, -12 + tailWag, 6, 4, '#64748b');
+          rect(ctx, -14, -13 + tailWag, 4, 3, '#cbd5e1');
+          // Armored body & red scarf
+          rect(ctx, -6, -18, 12, 12, '#334155');
+          rect(ctx, -5, -17, 10, 8, '#475569');
+          rect(ctx, -6, -19, 12, 3, '#ef4444');
+          rect(ctx, -10, -18, 5, 3, '#dc2626');
+          // Legs
+          rect(ctx, -5, -6, 4, 6, '#1e293b');
+          rect(ctx, 1, -6, 4, 6, '#1e293b');
+          // Wolf head & pointed ears
+          rect(ctx, -6, -28, 12, 10, '#64748b');
+          rect(ctx, -5, -32, 3, 4, '#475569');
+          rect(ctx, 2, -32, 3, 4, '#475569');
+          rect(ctx, -4, -31, 1, 2, '#fda4af');
+          rect(ctx, 3, -31, 1, 2, '#fda4af');
+          rect(ctx, -3, -24, 9, 5, '#cbd5e1');
+          rect(ctx, 2, -26, 2, 2, '#38bdf8'); // bright eyes
+          // Glowing blue claymore sword
+          const swRot = mc.swingMs > 0 ? 0.9 : -0.35;
+          ctx.save();
+          try {
+            ctx.translate(5, -14);
+            ctx.rotate(swRot);
+            rect(ctx, 0, -2, 16, 4, '#38bdf8');
+            rect(ctx, 2, -1, 13, 2, '#e0f2fe');
+            rect(ctx, -2, -4, 3, 8, '#facc15');
+          } finally {
+            ctx.restore();
+          }
+        } finally {
+          ctx.restore();
+        }
       }
 
       drawWorldPet(
@@ -18719,12 +18755,15 @@ export function HollowDungeonGame({
         const zx = Math.round(sim.petX + 6 + Math.sin(zPhase * Math.PI * 2) * 3);
         const zy = Math.round(sim.petY - 18 - zPhase * 16);
         ctx.save();
-        ctx.globalAlpha = Math.sin(zPhase * Math.PI) * 0.9;
-        ctx.fillStyle = '#fef3c7';
-        ctx.font = 'bold 10px monospace';
-        ctx.textAlign = 'center';
-        ctx.fillText('z', zx, zy);
-        ctx.restore();
+        try {
+          ctx.globalAlpha = Math.sin(zPhase * Math.PI) * 0.9;
+          ctx.fillStyle = '#fef3c7';
+          ctx.font = 'bold 10px monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText('z', zx, zy);
+        } finally {
+          ctx.restore();
+        }
       }
 
       for (const m of sim.minions) drawMinion(ctx, m, now);
@@ -18747,143 +18786,143 @@ export function HollowDungeonGame({
           const rf = reduceFlashRef.current;
 
           ctx.save();
-          ctx.imageSmoothingEnabled = false;
-          for (let mi = 0; mi < moteCount; mi++) {
-            const ang = baseAng + (mi * Math.PI * 2) / moteCount;
-            const sinA = Math.sin(ang);
-            const isFront = sinA >= 0;
-            if (isFront !== frontLayer) continue;
+          try {
+            ctx.imageSmoothingEnabled = false;
+            for (let mi = 0; mi < moteCount; mi++) {
+              const ang = baseAng + (mi * Math.PI * 2) / moteCount;
+              const sinA = Math.sin(ang);
+              const isFront = sinA >= 0;
+              if (isFront !== frontLayer) continue;
 
-            const bob = Math.sin(now * 0.0042 + mi * 2.1) * 1.4;
-            const mx = Math.round(synergyOrbitCx + Math.cos(ang) * rx);
-            const my = Math.round(synergyOrbitCy + sinA * ry + bob);
-            const twinkle = rf ? 1 : 0.88 + 0.12 * Math.sin(now * 0.009 + mi * 1.7);
-            ctx.globalAlpha = (isFront ? 0.94 : 0.72) * twinkle;
+              const bob = Math.sin(now * 0.0042 + mi * 2.1) * 1.4;
+              const mx = Math.round(synergyOrbitCx + Math.cos(ang) * rx);
+              const my = Math.round(synergyOrbitCy + sinA * ry + bob);
+              const twinkle = rf ? 1 : 0.88 + 0.12 * Math.sin(now * 0.009 + mi * 1.7);
+              ctx.globalAlpha = (isFront ? 0.94 : 0.72) * twinkle;
 
-            if (isFront) {
-              // Crisp 3x3 integer-pixel diamond with 1px dark #09080f backing
-              ctx.fillStyle = '#09080f';
-              ctx.fillRect(mx - 2, my - 1, 5, 3);
-              ctx.fillRect(mx - 1, my - 2, 3, 5);
-              ctx.fillStyle = activeSynergyTop.primaryHex;
-              ctx.fillRect(mx - 1, my, 3, 1);
-              ctx.fillRect(mx, my - 1, 1, 3);
-              ctx.fillStyle = activeSynergyTop.secondaryHex;
-              ctx.fillRect(mx, my, 1, 1);
-            } else {
-              // Compact 2x2 integer-pixel back-arc mote with 1px dark #09080f backing
-              ctx.fillStyle = '#09080f';
-              ctx.fillRect(mx - 1, my, 4, 2);
-              ctx.fillRect(mx, my - 1, 2, 4);
-              ctx.fillStyle = activeSynergyTop.primaryHex;
-              ctx.fillRect(mx, my, 2, 2);
-              ctx.fillStyle = activeSynergyTop.secondaryHex;
-              ctx.fillRect(mx, my, 1, 1);
+              if (isFront) {
+                // Crisp 3x3 integer-pixel diamond with 1px dark #09080f backing
+                ctx.fillStyle = '#09080f';
+                ctx.fillRect(mx - 2, my - 1, 5, 3);
+                ctx.fillRect(mx - 1, my - 2, 3, 5);
+                ctx.fillStyle = activeSynergyTop.primaryHex;
+                ctx.fillRect(mx - 1, my, 3, 1);
+                ctx.fillRect(mx, my - 1, 1, 3);
+                ctx.fillStyle = activeSynergyTop.secondaryHex;
+                ctx.fillRect(mx, my, 1, 1);
+              } else {
+                // Compact 2x2 integer-pixel back-arc mote with 1px dark #09080f backing
+                ctx.fillStyle = '#09080f';
+                ctx.fillRect(mx - 1, my, 4, 2);
+                ctx.fillRect(mx, my - 1, 2, 4);
+                ctx.fillStyle = activeSynergyTop.primaryHex;
+                ctx.fillRect(mx, my, 2, 2);
+                ctx.fillStyle = activeSynergyTop.secondaryHex;
+                ctx.fillRect(mx, my, 1, 1);
+              }
             }
+          } finally {
+            ctx.restore();
           }
-          ctx.restore();
         };
 
         drawSynergyResonanceMotes(false);
 
         const isInvuln = sim.invulnMs > 0;
         const isPhasing = sim.dashInvulnMs > 0;
-        if (isInvuln) {
-          ctx.save();
-          // Crisp 1px white/cyan readability outline while invulnerable so player never disappears in bullet hell
-          ctx.strokeStyle = Math.floor(now / 60) % 2 === 0 ? '#ffffff' : '#38bdf8';
-          ctx.lineWidth = 1;
-          ctx.globalAlpha = 0.9;
-          ctx.beginPath();
-          ctx.ellipse(Math.round(sim.px), Math.round(sim.py - 18), 13, 18, 0, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.globalAlpha = Math.floor(now / 60) % 2 === 0 ? 1 : 0.42;
-        }
-        if (isPhasing) {
-          ctx.save();
-          ctx.globalAlpha = 0.62;
-          ctx.strokeStyle = '#38bdf8';
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.ellipse(sim.px, sim.py - 17, 15, 20, 0, 0, Math.PI * 2);
-          ctx.stroke();
-        }
-        if (sim.benchSitting) {
-          // Hollow Knight-style seated pose on the wrought-iron bench!
-          const sitX = Math.round(sim.benchX - 2);
-          const seatTopY = Math.round(sim.benchY - 13);
-          const breathY = Math.sin(now * 0.0036) * 0.95;
-          const pantsCol = charRef.current.pantsColor || '#334155';
-          const furCol = charRef.current.hairColor || '#d97706';
+        const drawPlayerAndCharge = () => {
+          if (sim.benchSitting) {
+            // Hollow Knight-style seated pose on the wrought-iron bench!
+            const sitX = Math.round(sim.benchX - 2);
+            const seatTopY = Math.round(sim.benchY - 13);
+            const breathY = Math.sin(now * 0.0036) * 0.95;
+            const pantsCol = charRef.current.pantsColor || '#334155';
+            const furCol = charRef.current.hairColor || '#d97706';
 
-          // Soft warm resting aura around the seated adventurer
-          ctx.save();
-          ctx.fillStyle = 'rgba(254, 240, 138, 0.14)';
-          ctx.beginPath();
-          ctx.ellipse(sitX, seatTopY - 14, 18, 22, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
-
-          // Weapon leaned peacefully against the right armrest of the bench!
-          drawEquippedFurryWeapon(ctx, sim.benchX + 12, sim.benchY - 3, -1.26, curWeapon, now, 0, 0);
-
-          // Calm seated bench rest (`sit_a` only — gentle idle-style breathing bob, no waving!)
-          const sitPose = 'sit_a' as const;
-          const drewNb3Sit =
-            charRef.current.mode !== 'imageSprite' &&
-            drawNb3ActionPose(ctx, resolvePlayerNb3ActionId(charRef.current), sitPose, sitX, Math.round(sim.benchY - 3), {
-              facing: 'right',
-              drawShadow: false,
-              timeMs: now,
-              characterConfig: charRef.current,
-            });
-
-          if (!drewNb3Sit) {
-            // Fallback for custom imageSprite / loading: clipped torso + seated thighs
+            // Soft warm resting aura around the seated adventurer
             ctx.save();
             try {
+              ctx.fillStyle = 'rgba(254, 240, 138, 0.14)';
               ctx.beginPath();
-              ctx.rect(sitX - 24, seatTopY - 48, 48, 46);
-              ctx.clip();
-              drawWorldCharacter(
-                ctx,
-                sitX,
-                seatTopY + 12 + breathY,
-                charRef.current,
-                'right',
-                false,
-                now
-              );
+              ctx.ellipse(sitX, seatTopY - 14, 18, 22, 0, 0, Math.PI * 2);
+              ctx.fill();
             } finally {
               ctx.restore();
             }
 
-            const swingFoot = Math.sin(now * 0.0028) * 1.1;
-            rect(ctx, sitX - 4, seatTopY - 3, 10, 4, '#0f172a');
-            rect(ctx, sitX - 3, seatTopY - 2, 8, 2, pantsCol);
-            rect(ctx, sitX + 3, seatTopY, 5, 8, '#0f172a');
-            rect(ctx, sitX + 4, seatTopY + 1, 3, 6, pantsCol);
-            rect(ctx, sitX + 4, Math.round(seatTopY + 7 + swingFoot * 0.4), 6, 4, '#0f172a');
-            rect(ctx, sitX + 5, Math.round(seatTopY + 8 + swingFoot * 0.4), 4, 2, furCol);
-            rect(ctx, sitX - 6, seatTopY - 4, 13, 5, '#0f172a');
-            rect(ctx, sitX - 5, seatTopY - 3, 11, 3, pantsCol);
-            rect(ctx, sitX + 4, seatTopY - 1, 5, 9, '#0f172a');
-            rect(ctx, sitX + 5, seatTopY, 3, 7, pantsCol);
-            rect(ctx, sitX + 5, Math.round(seatTopY + 8 - swingFoot * 0.5), 7, 4, '#0f172a');
-            rect(ctx, sitX + 6, Math.round(seatTopY + 9 - swingFoot * 0.5), 5, 2, '#f8fafc');
-          }
-          // Cozy bench seat edge rim shadow under thighs
-          ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
-          ctx.fillRect(sitX - 7, seatTopY + 1, 14, 2);
-        } else {
-          const hasSquash =
-            Math.abs(sim.playerScaleX - 1) > 0.008 || Math.abs(sim.playerScaleY - 1) > 0.008;
-          if (hasSquash) {
-            ctx.save();
-            try {
-              ctx.translate(Math.round(sim.px), Math.round(sim.py));
-              ctx.scale(sim.playerScaleX, sim.playerScaleY);
-              ctx.translate(-Math.round(sim.px), -Math.round(sim.py));
+            // Weapon leaned peacefully against the right armrest of the bench!
+            drawEquippedFurryWeapon(ctx, sim.benchX + 12, sim.benchY - 3, -1.26, curWeapon, now, 0, 0);
+
+            // Calm seated bench rest (`sit_a` only — gentle idle-style breathing bob, no waving!)
+            const sitPose = 'sit_a' as const;
+            const drewNb3Sit =
+              charRef.current.mode !== 'imageSprite' &&
+              drawNb3ActionPose(ctx, resolvePlayerNb3ActionId(charRef.current), sitPose, sitX, Math.round(sim.benchY - 3), {
+                facing: 'right',
+                drawShadow: false,
+                timeMs: now,
+                characterConfig: charRef.current,
+              });
+
+            if (!drewNb3Sit) {
+              // Fallback for custom imageSprite / loading: clipped torso + seated thighs
+              ctx.save();
+              try {
+                ctx.beginPath();
+                ctx.rect(sitX - 24, seatTopY - 48, 48, 46);
+                ctx.clip();
+                drawWorldCharacter(
+                  ctx,
+                  sitX,
+                  seatTopY + 12 + breathY,
+                  charRef.current,
+                  'right',
+                  false,
+                  now
+                );
+              } finally {
+                ctx.restore();
+              }
+
+              const swingFoot = Math.sin(now * 0.0028) * 1.1;
+              rect(ctx, sitX - 4, seatTopY - 3, 10, 4, '#0f172a');
+              rect(ctx, sitX - 3, seatTopY - 2, 8, 2, pantsCol);
+              rect(ctx, sitX + 3, seatTopY, 5, 8, '#0f172a');
+              rect(ctx, sitX + 4, seatTopY + 1, 3, 6, pantsCol);
+              rect(ctx, sitX + 4, Math.round(seatTopY + 7 + swingFoot * 0.4), 6, 4, '#0f172a');
+              rect(ctx, sitX + 5, Math.round(seatTopY + 8 + swingFoot * 0.4), 4, 2, furCol);
+              rect(ctx, sitX - 6, seatTopY - 4, 13, 5, '#0f172a');
+              rect(ctx, sitX - 5, seatTopY - 3, 11, 3, pantsCol);
+              rect(ctx, sitX + 4, seatTopY - 1, 5, 9, '#0f172a');
+              rect(ctx, sitX + 5, seatTopY, 3, 7, pantsCol);
+              rect(ctx, sitX + 5, Math.round(seatTopY + 8 - swingFoot * 0.5), 7, 4, '#0f172a');
+              rect(ctx, sitX + 6, Math.round(seatTopY + 9 - swingFoot * 0.5), 5, 2, '#f8fafc');
+            }
+            // Cozy bench seat edge rim shadow under thighs
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
+            ctx.fillRect(sitX - 7, seatTopY + 1, 14, 2);
+          } else {
+            const hasSquash =
+              Math.abs(sim.playerScaleX - 1) > 0.008 || Math.abs(sim.playerScaleY - 1) > 0.008;
+            if (hasSquash) {
+              ctx.save();
+              try {
+                ctx.translate(Math.round(sim.px), Math.round(sim.py));
+                ctx.scale(sim.playerScaleX, sim.playerScaleY);
+                ctx.translate(-Math.round(sim.px), -Math.round(sim.py));
+                drawWorldCharacter(
+                  ctx,
+                  sim.px,
+                  sim.py,
+                  charRef.current,
+                  sim.facing === 1 ? 'right' : 'left',
+                  Math.abs(sim.vx) > 0.35 && sim.grounded,
+                  now
+                );
+              } finally {
+                ctx.restore();
+              }
+            } else {
               drawWorldCharacter(
                 ctx,
                 sim.px,
@@ -18893,151 +18932,173 @@ export function HollowDungeonGame({
                 Math.abs(sim.vx) > 0.35 && sim.grounded,
                 now
               );
+            }
+            let recoil = sim.weaponRecoilMs > 0 ? Math.min(3.5, sim.weaponRecoilMs / 25) : 0;
+            let swingOffset = 0;
+            if (sim.swingAnimMs > 0) {
+              if (sim.meleeAnimKind === 'spin') {
+                const p = 1 - Math.min(1, sim.swingAnimMs / 220);
+                swingOffset = p * Math.PI * 2 * sim.swingDir;
+              } else if (sim.meleeAnimKind === 'thrust') {
+                const p = Math.sin((Math.min(200, sim.swingAnimMs) / 200) * Math.PI);
+                recoil = -16 * p; // Lunges forward sharply like a piercing rapier/lance!
+                swingOffset = 0.04 * sim.swingDir;
+              } else if (sim.meleeAnimKind === 'overhead') {
+                const p = 1 - Math.min(1, sim.swingAnimMs / 195);
+                swingOffset = (-1.45 + p * 2.85) * sim.swingDir;
+              } else {
+                // Fluid continuous left-to-right (swingDir +1) / right-to-left (swingDir -1) sword sweep!
+                const p = 1 - Math.min(1, sim.swingAnimMs / 165);
+                swingOffset = (-1.52 + p * 2.95) * sim.swingDir;
+              }
+            }
+            const renderQuirk = getWeaponQuirk(curWeapon);
+            if (renderQuirk.kind === 'skateboardBoost') {
+              drawRidingSkateboard(
+                ctx,
+                sim.px,
+                sim.py,
+                sim.vx,
+                sim.grounded,
+                sim.skateTurboActive,
+                sim.skateKickflipMs,
+                curWeapon.colorOuter,
+                curWeapon.colorCore,
+                now
+              );
+            }
+            if (sim.isUmbrellaGliding && renderQuirk.kind === 'umbrellaGlide') {
+              drawGlidingUmbrella(ctx, sim.px, sim.py, sim.vx, curWeapon, now);
+            } else if (!(curWeapon.weaponShape === 'yoyo' && sim.activeYoyos.length > 0)) {
+              drawEquippedFurryWeapon(ctx, sim.px, sim.py, sim.aimAngle, curWeapon, now, recoil, swingOffset);
+              drawEquippedWeaponRarityAura(
+                ctx,
+                sim.px,
+                sim.py,
+                sim.aimAngle,
+                curWeapon.rarity,
+                curWeapon.weaponShape,
+                now,
+                recoil,
+                swingOffset,
+                sim.swingAnimMs > 0
+              );
+            }
+            drawWeaponQuirkAura(
+              ctx,
+              sim.px,
+              sim.py,
+              renderQuirk.kind,
+              {
+                poiseActive: sim.swingAnimMs > 35 || sim.diveSlamActive,
+                musicBoostMs: sim.musicBoostMs,
+                broomHoverMs: sim.broomHoverMs,
+                colorOuter: curWeapon.colorOuter,
+                colorCore: curWeapon.colorCore,
+              },
+              now
+            );
+          }
+
+          // Bow / Mage Hold-to-Charge Energy Orb & Circular Gauge VFX!
+          if (sim.chargeActive && sim.chargeMs >= 110) {
+            const chRatio = Math.min(1, (sim.chargeMs - 110) / Math.max(1, sim.chargeMaxMs - 110));
+            const isMax = chRatio >= 0.99;
+            const isBow = curWeapon.weaponShape === 'bow';
+            const tipX = sim.px + Math.cos(sim.aimAngle) * (15 + chRatio * 3);
+            const tipY = sim.py - 18 + Math.sin(sim.aimAngle) * (15 + chRatio * 3);
+            const pulse = 1 + Math.sin(now * 0.025) * (isMax ? 0.22 : 0.1);
+
+            ctx.save();
+            try {
+              // Glowing gathered energy core at bowstring / staff tip
+              ctx.fillStyle = isMax ? '#fef08a' : curWeapon.colorOuter;
+              ctx.globalAlpha = 0.35 + chRatio * 0.4;
+              ctx.beginPath();
+              ctx.arc(tipX, tipY, (4 + chRatio * 8.5) * pulse, 0, Math.PI * 2);
+              ctx.fill();
+
+              ctx.fillStyle = '#ffffff';
+              ctx.globalAlpha = 0.85;
+              ctx.beginPath();
+              ctx.arc(tipX, tipY, (2 + chRatio * 3.5) * pulse, 0, Math.PI * 2);
+              ctx.fill();
+
+              // Rotating arcane rune ring (Mage) or taut energy focus ring (Bow)
+              ctx.strokeStyle = isMax ? '#facc15' : curWeapon.colorCore;
+              ctx.lineWidth = isMax ? 2.2 : 1.5;
+              ctx.globalAlpha = 0.78;
+              ctx.beginPath();
+              if (isBow) {
+                // Aiming bow-draw twin converging brackets
+                const brR = 16 - chRatio * 7;
+                ctx.arc(tipX, tipY, brR, sim.aimAngle - 0.9, sim.aimAngle + 0.9);
+              } else {
+                // Spinning arcane circle around mage staff tip
+                const rot = now * 0.008;
+                ctx.arc(tipX, tipY, 10 + chRatio * 7, rot, rot + Math.PI * 1.5);
+              }
+              ctx.stroke();
+
+              // Compact pixel Charge Bar right under the player's feet!
+              const barW = 30;
+              const barX = Math.round(sim.px - barW / 2);
+              const barY = Math.round(sim.py + 5);
+              rect(ctx, barX - 1, barY - 1, barW + 2, 5, '#090d16');
+              rect(ctx, barX, barY, barW, 3, '#1e293b');
+              rect(
+                ctx,
+                barX,
+                barY,
+                Math.max(2, Math.round(barW * chRatio)),
+                3,
+                isMax ? '#facc15' : curWeapon.colorOuter
+              );
+              if (isMax) {
+                rect(ctx, barX, barY, barW, 1, '#ffffff');
+              }
+            } finally {
+              ctx.restore();
+            }
+          }
+        };
+
+        const renderWithPhasing = () => {
+          if (isPhasing) {
+            ctx.save();
+            try {
+              ctx.globalAlpha = 0.62;
+              ctx.strokeStyle = '#38bdf8';
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.ellipse(sim.px, sim.py - 17, 15, 20, 0, 0, Math.PI * 2);
+              ctx.stroke();
+              drawPlayerAndCharge();
             } finally {
               ctx.restore();
             }
           } else {
-            drawWorldCharacter(
-              ctx,
-              sim.px,
-              sim.py,
-              charRef.current,
-              sim.facing === 1 ? 'right' : 'left',
-              Math.abs(sim.vx) > 0.35 && sim.grounded,
-              now
-            );
+            drawPlayerAndCharge();
           }
-          let recoil = sim.weaponRecoilMs > 0 ? Math.min(3.5, sim.weaponRecoilMs / 25) : 0;
-          let swingOffset = 0;
-          if (sim.swingAnimMs > 0) {
-            if (sim.meleeAnimKind === 'spin') {
-              const p = 1 - Math.min(1, sim.swingAnimMs / 220);
-              swingOffset = p * Math.PI * 2 * sim.swingDir;
-            } else if (sim.meleeAnimKind === 'thrust') {
-              const p = Math.sin((Math.min(200, sim.swingAnimMs) / 200) * Math.PI);
-              recoil = -16 * p; // Lunges forward sharply like a piercing rapier/lance!
-              swingOffset = 0.04 * sim.swingDir;
-            } else if (sim.meleeAnimKind === 'overhead') {
-              const p = 1 - Math.min(1, sim.swingAnimMs / 195);
-              swingOffset = (-1.45 + p * 2.85) * sim.swingDir;
-            } else {
-              // Fluid continuous left-to-right (swingDir +1) / right-to-left (swingDir -1) sword sweep!
-              const p = 1 - Math.min(1, sim.swingAnimMs / 165);
-              swingOffset = (-1.52 + p * 2.95) * sim.swingDir;
-            }
-          }
-          const renderQuirk = getWeaponQuirk(curWeapon);
-          if (renderQuirk.kind === 'skateboardBoost') {
-            drawRidingSkateboard(
-              ctx,
-              sim.px,
-              sim.py,
-              sim.vx,
-              sim.grounded,
-              sim.skateTurboActive,
-              sim.skateKickflipMs,
-              curWeapon.colorOuter,
-              curWeapon.colorCore,
-              now
-            );
-          }
-          if (sim.isUmbrellaGliding && renderQuirk.kind === 'umbrellaGlide') {
-            drawGlidingUmbrella(ctx, sim.px, sim.py, sim.vx, curWeapon, now);
-          } else if (!(curWeapon.weaponShape === 'yoyo' && sim.activeYoyos.length > 0)) {
-            drawEquippedFurryWeapon(ctx, sim.px, sim.py, sim.aimAngle, curWeapon, now, recoil, swingOffset);
-            drawEquippedWeaponRarityAura(
-              ctx,
-              sim.px,
-              sim.py,
-              sim.aimAngle,
-              curWeapon.rarity,
-              curWeapon.weaponShape,
-              now,
-              recoil,
-              swingOffset,
-              sim.swingAnimMs > 0
-            );
-          }
-          drawWeaponQuirkAura(
-            ctx,
-            sim.px,
-            sim.py,
-            renderQuirk.kind,
-            {
-              poiseActive: sim.swingAnimMs > 35 || sim.diveSlamActive,
-              musicBoostMs: sim.musicBoostMs,
-              broomHoverMs: sim.broomHoverMs,
-              colorOuter: curWeapon.colorOuter,
-              colorCore: curWeapon.colorCore,
-            },
-            now
-          );
-        }
+        };
 
-        // Bow / Mage Hold-to-Charge Energy Orb & Circular Gauge VFX!
-        if (sim.chargeActive && sim.chargeMs >= 110) {
-          const chRatio = Math.min(1, (sim.chargeMs - 110) / Math.max(1, sim.chargeMaxMs - 110));
-          const isMax = chRatio >= 0.99;
-          const isBow = curWeapon.weaponShape === 'bow';
-          const tipX = sim.px + Math.cos(sim.aimAngle) * (15 + chRatio * 3);
-          const tipY = sim.py - 18 + Math.sin(sim.aimAngle) * (15 + chRatio * 3);
-          const pulse = 1 + Math.sin(now * 0.025) * (isMax ? 0.22 : 0.1);
-
-          ctx.save();
-          // Glowing gathered energy core at bowstring / staff tip
-          ctx.fillStyle = isMax ? '#fef08a' : curWeapon.colorOuter;
-          ctx.globalAlpha = 0.35 + chRatio * 0.4;
-          ctx.beginPath();
-          ctx.arc(tipX, tipY, (4 + chRatio * 8.5) * pulse, 0, Math.PI * 2);
-          ctx.fill();
-
-          ctx.fillStyle = '#ffffff';
-          ctx.globalAlpha = 0.85;
-          ctx.beginPath();
-          ctx.arc(tipX, tipY, (2 + chRatio * 3.5) * pulse, 0, Math.PI * 2);
-          ctx.fill();
-
-          // Rotating arcane rune ring (Mage) or taut energy focus ring (Bow)
-          ctx.strokeStyle = isMax ? '#facc15' : curWeapon.colorCore;
-          ctx.lineWidth = isMax ? 2.2 : 1.5;
-          ctx.globalAlpha = 0.78;
-          ctx.beginPath();
-          if (isBow) {
-            // Aiming bow-draw twin converging brackets
-            const brR = 16 - chRatio * 7;
-            ctx.arc(tipX, tipY, brR, sim.aimAngle - 0.9, sim.aimAngle + 0.9);
-          } else {
-            // Spinning arcane circle around mage staff tip
-            const rot = now * 0.008;
-            ctx.arc(tipX, tipY, 10 + chRatio * 7, rot, rot + Math.PI * 1.5);
-          }
-          ctx.stroke();
-
-          // Compact pixel Charge Bar right under the player's feet!
-          const barW = 30;
-          const barX = Math.round(sim.px - barW / 2);
-          const barY = Math.round(sim.py + 5);
-          rect(ctx, barX - 1, barY - 1, barW + 2, 5, '#090d16');
-          rect(ctx, barX, barY, barW, 3, '#1e293b');
-          rect(
-            ctx,
-            barX,
-            barY,
-            Math.max(2, Math.round(barW * chRatio)),
-            3,
-            isMax ? '#facc15' : curWeapon.colorOuter
-          );
-          if (isMax) {
-            rect(ctx, barX, barY, barW, 1, '#ffffff');
-          }
-          ctx.restore();
-        }
-
-        if (isPhasing) {
-          ctx.restore();
-        }
         if (isInvuln) {
-          ctx.restore();
+          ctx.save();
+          try {
+            // Crisp 1px white/cyan readability outline while invulnerable so player never disappears in bullet hell
+            ctx.strokeStyle = Math.floor(now / 60) % 2 === 0 ? '#ffffff' : '#38bdf8';
+            ctx.lineWidth = 1;
+            ctx.globalAlpha = 0.9;
+            ctx.beginPath();
+            ctx.ellipse(Math.round(sim.px), Math.round(sim.py - 18), 13, 18, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.globalAlpha = Math.floor(now / 60) % 2 === 0 ? 1 : 0.42;
+            renderWithPhasing();
+          } finally {
+            ctx.restore();
+          }
+        } else {
+          renderWithPhasing();
         }
 
         drawSynergyResonanceMotes(true);
@@ -19045,17 +19106,20 @@ export function HollowDungeonGame({
         // Subtle crisp gold-cyan primed counter glint while Perfect Dodge +25% buff is active!
         if (sim.perfectDodgeCounterMs > 0) {
           ctx.save();
-          const cAlpha = reduceFlashRef.current ? 0.45 : 0.85;
-          ctx.globalAlpha = cAlpha * Math.min(1, sim.perfectDodgeCounterMs / 350);
-          for (let ci = 0; ci < 2; ci++) {
-            const cAng = now * 0.008 + ci * Math.PI;
-            const gx = Math.round(sim.px + Math.cos(cAng) * 18);
-            const gy = Math.round(sim.py - 20 + Math.sin(cAng) * 8);
-            ctx.fillStyle = ci === 0 ? '#fbbf24' : '#7dd3fc';
-            ctx.fillRect(gx - 2, gy - 1, 4, 2);
-            ctx.fillRect(gx - 1, gy - 2, 2, 4);
+          try {
+            const cAlpha = reduceFlashRef.current ? 0.45 : 0.85;
+            ctx.globalAlpha = cAlpha * Math.min(1, sim.perfectDodgeCounterMs / 350);
+            for (let ci = 0; ci < 2; ci++) {
+              const cAng = now * 0.008 + ci * Math.PI;
+              const gx = Math.round(sim.px + Math.cos(cAng) * 18);
+              const gy = Math.round(sim.py - 20 + Math.sin(cAng) * 8);
+              ctx.fillStyle = ci === 0 ? '#fbbf24' : '#7dd3fc';
+              ctx.fillRect(gx - 2, gy - 1, 4, 2);
+              ctx.fillRect(gx - 1, gy - 2, 2, 4);
+            }
+          } finally {
+            ctx.restore();
           }
-          ctx.restore();
         }
 
         // When celebrating in 3-6 Victory Hall, draw the radiant golden Champion Trophy held high overhead!
@@ -19204,48 +19268,54 @@ export function HollowDungeonGame({
         // Glowing circular trick trail
         if (yo.trail.length > 1) {
           fxCtx.save();
-          fxCtx.lineCap = 'round';
-          for (let i = 1; i < yo.trail.length; i++) {
-            const frac = i / yo.trail.length;
-            fxCtx.strokeStyle = yo.rainbow
-              ? RAINBOW_COLORS[(Math.floor(now / 50) + i) % RAINBOW_COLORS.length]
-              : yo.colorOuter;
-            fxCtx.globalAlpha = frac * 0.55;
-            fxCtx.lineWidth = 2 + frac * 4;
-            fxCtx.beginPath();
-            fxCtx.moveTo(yo.trail[i - 1].x, yo.trail[i - 1].y);
-            fxCtx.lineTo(yo.trail[i].x, yo.trail[i].y);
-            fxCtx.stroke();
+          try {
+            fxCtx.lineCap = 'round';
+            for (let i = 1; i < yo.trail.length; i++) {
+              const frac = i / yo.trail.length;
+              fxCtx.strokeStyle = yo.rainbow
+                ? RAINBOW_COLORS[(Math.floor(now / 50) + i) % RAINBOW_COLORS.length]
+                : yo.colorOuter;
+              fxCtx.globalAlpha = frac * 0.55;
+              fxCtx.lineWidth = 2 + frac * 4;
+              fxCtx.beginPath();
+              fxCtx.moveTo(yo.trail[i - 1].x, yo.trail[i - 1].y);
+              fxCtx.lineTo(yo.trail[i].x, yo.trail[i].y);
+              fxCtx.stroke();
+            }
+          } finally {
+            fxCtx.restore();
           }
-          fxCtx.restore();
         }
         // High-RPM spinning yo-yo body with starburst spokes & bearing sheen
         fxCtx.save();
-        fxCtx.translate(Math.round(yo.x), Math.round(yo.y));
-        fxCtx.rotate(now * 0.045 * yo.orbitDir);
-        const colO = yo.rainbow
-          ? RAINBOW_COLORS[Math.floor(now / 45) % RAINBOW_COLORS.length]
-          : yo.colorOuter;
-        fxCtx.fillStyle = colO;
-        fxCtx.globalAlpha = 0.34;
-        fxCtx.beginPath();
-        fxCtx.arc(0, 0, yo.radius + 3, 0, Math.PI * 2);
-        fxCtx.fill();
-        fxCtx.globalAlpha = 1;
-        fxCtx.fillStyle = '#0f172a';
-        fxCtx.beginPath();
-        fxCtx.arc(0, 0, yo.radius * 0.72, 0, Math.PI * 2);
-        fxCtx.fill();
-        fxCtx.fillStyle = colO;
-        fxCtx.beginPath();
-        fxCtx.arc(0, 0, yo.radius * 0.6, 0, Math.PI * 2);
-        fxCtx.fill();
-        fxCtx.fillStyle = yo.colorCore;
-        fxCtx.fillRect(-yo.radius * 0.52, -1.5, yo.radius * 1.04, 3);
-        fxCtx.fillRect(-1.5, -yo.radius * 0.52, 3, yo.radius * 1.04);
-        fxCtx.fillStyle = '#ffffff';
-        fxCtx.fillRect(-2.5, -2.5, 5, 5);
-        fxCtx.restore();
+        try {
+          fxCtx.translate(Math.round(yo.x), Math.round(yo.y));
+          fxCtx.rotate(now * 0.045 * yo.orbitDir);
+          const colO = yo.rainbow
+            ? RAINBOW_COLORS[Math.floor(now / 45) % RAINBOW_COLORS.length]
+            : yo.colorOuter;
+          fxCtx.fillStyle = colO;
+          fxCtx.globalAlpha = 0.34;
+          fxCtx.beginPath();
+          fxCtx.arc(0, 0, yo.radius + 3, 0, Math.PI * 2);
+          fxCtx.fill();
+          fxCtx.globalAlpha = 1;
+          fxCtx.fillStyle = '#0f172a';
+          fxCtx.beginPath();
+          fxCtx.arc(0, 0, yo.radius * 0.72, 0, Math.PI * 2);
+          fxCtx.fill();
+          fxCtx.fillStyle = colO;
+          fxCtx.beginPath();
+          fxCtx.arc(0, 0, yo.radius * 0.6, 0, Math.PI * 2);
+          fxCtx.fill();
+          fxCtx.fillStyle = yo.colorCore;
+          fxCtx.fillRect(-yo.radius * 0.52, -1.5, yo.radius * 1.04, 3);
+          fxCtx.fillRect(-1.5, -yo.radius * 0.52, 3, yo.radius * 1.04);
+          fxCtx.fillStyle = '#ffffff';
+          fxCtx.fillRect(-2.5, -2.5, 5, 5);
+        } finally {
+          fxCtx.restore();
+        }
       }
       for (const laser of sim.prismLasers) drawPrismLaser(fxCtx, laser, now);
       for (const cl of sim.chainLightnings) drawChainLightning(fxCtx, cl, now);
@@ -19257,48 +19327,51 @@ export function HollowDungeonGame({
         const pulse = 1 + Math.sin(now * 0.032) * 0.2;
         const seed = Math.floor(now / 42);
         fxCtx.save();
-        // Glowing Tesla-coil energy halo around the staff crystal tip!
-        fxCtx.fillStyle = tc.colorOuter;
-        fxCtx.globalAlpha = 0.36;
-        fxCtx.beginPath();
-        fxCtx.arc(tc.x, tc.y, 11 * pulse, 0, Math.PI * 2);
-        fxCtx.fill();
-
-        // 4 short dancing jagged electric mini-arcs snapping around the tip!
-        fxCtx.lineCap = 'round';
-        fxCtx.lineJoin = 'round';
-        for (let a = 0; a < 4; a++) {
-          const baseAng = (a * Math.PI) / 2 + Math.sin(seed * 2.3 + a * 1.9) * 0.7;
-          const rMid = 6 + ((seed + a * 3) % 4);
-          const rEnd = 11 + ((seed * 2 + a * 5) % 6);
-          const angMid = baseAng + Math.cos(seed * 3.1 + a) * 0.45;
-          const angEnd = baseAng + Math.sin(seed * 1.7 + a * 2.3) * 0.55;
-          const mx = tc.x + Math.cos(angMid) * rMid;
-          const my = tc.y + Math.sin(angMid) * rMid;
-          const ex = tc.x + Math.cos(angEnd) * rEnd;
-          const ey = tc.y + Math.sin(angEnd) * rEnd;
-
-          fxCtx.strokeStyle = tc.colorOuter;
-          fxCtx.globalAlpha = 0.85;
-          fxCtx.lineWidth = 2.6;
+        try {
+          // Glowing Tesla-coil energy halo around the staff crystal tip!
+          fxCtx.fillStyle = tc.colorOuter;
+          fxCtx.globalAlpha = 0.36;
           fxCtx.beginPath();
-          fxCtx.moveTo(tc.x, tc.y);
-          fxCtx.lineTo(mx, my);
-          fxCtx.lineTo(ex, ey);
-          fxCtx.stroke();
+          fxCtx.arc(tc.x, tc.y, 11 * pulse, 0, Math.PI * 2);
+          fxCtx.fill();
 
-          fxCtx.strokeStyle = '#ffffff';
+          // 4 short dancing jagged electric mini-arcs snapping around the tip!
+          fxCtx.lineCap = 'round';
+          fxCtx.lineJoin = 'round';
+          for (let a = 0; a < 4; a++) {
+            const baseAng = (a * Math.PI) / 2 + Math.sin(seed * 2.3 + a * 1.9) * 0.7;
+            const rMid = 6 + ((seed + a * 3) % 4);
+            const rEnd = 11 + ((seed * 2 + a * 5) % 6);
+            const angMid = baseAng + Math.cos(seed * 3.1 + a) * 0.45;
+            const angEnd = baseAng + Math.sin(seed * 1.7 + a * 2.3) * 0.55;
+            const mx = tc.x + Math.cos(angMid) * rMid;
+            const my = tc.y + Math.sin(angMid) * rMid;
+            const ex = tc.x + Math.cos(angEnd) * rEnd;
+            const ey = tc.y + Math.sin(angEnd) * rEnd;
+
+            fxCtx.strokeStyle = tc.colorOuter;
+            fxCtx.globalAlpha = 0.85;
+            fxCtx.lineWidth = 2.6;
+            fxCtx.beginPath();
+            fxCtx.moveTo(tc.x, tc.y);
+            fxCtx.lineTo(mx, my);
+            fxCtx.lineTo(ex, ey);
+            fxCtx.stroke();
+
+            fxCtx.strokeStyle = '#ffffff';
+            fxCtx.globalAlpha = 0.95;
+            fxCtx.lineWidth = 1.1;
+            fxCtx.stroke();
+          }
+          // Bright sparkling pixel core at tip
+          fxCtx.fillStyle = '#ffffff';
           fxCtx.globalAlpha = 0.95;
-          fxCtx.lineWidth = 1.1;
-          fxCtx.stroke();
+          fxCtx.beginPath();
+          fxCtx.arc(tc.x, tc.y, 3.2 * pulse, 0, Math.PI * 2);
+          fxCtx.fill();
+        } finally {
+          fxCtx.restore();
         }
-        // Bright sparkling pixel core at tip
-        fxCtx.fillStyle = '#ffffff';
-        fxCtx.globalAlpha = 0.95;
-        fxCtx.beginPath();
-        fxCtx.arc(tc.x, tc.y, 3.2 * pulse, 0, Math.PI * 2);
-        fxCtx.fill();
-        fxCtx.restore();
       }
       if (usingBossFriendlyLayer) {
         const off = bossFriendlyVfxCanvasRef.current;
@@ -19317,279 +19390,297 @@ export function HollowDungeonGame({
 
       for (const r of sim.shockRings) {
         ctx.save();
-        ctx.globalAlpha = Math.max(0, r.life / r.maxLife) * 0.85;
-        ctx.strokeStyle = r.color;
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.arc(r.x, r.y, r.radius, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
+        try {
+          ctx.globalAlpha = Math.max(0, r.life / r.maxLife) * 0.85;
+          ctx.strokeStyle = r.color;
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(r.x, r.y, r.radius, 0, Math.PI * 2);
+          ctx.stroke();
+        } finally {
+          ctx.restore();
+        }
       }
       // Wave 13 + Round 22: Perfect Dash Dodge cyan-gold stepped pixel spark rings + golden cardinal diamonds (ZERO shadowBlur!)
       if (sim.perfectDodgeRings.length > 0) {
         ctx.save();
-        const rf = reduceFlashRef.current;
-        for (const dr of sim.perfectDodgeRings) {
-          const t = Math.max(0, dr.life / Math.max(1, dr.maxLife));
-          const cx = Math.round(dr.x);
-          const cy = Math.round(dr.y);
-          const steps = 24;
-          const pxSz = t > 0.45 ? 3 : 2;
-          const halfPx = pxSz >> 1;
-          ctx.globalAlpha = (rf ? 0.52 : 0.94) * Math.min(1, t * 1.25);
-          for (let i = 0; i < steps; i++) {
-            const ang = (i / steps) * Math.PI * 2;
-            const rx = Math.round(cx + Math.cos(ang) * dr.r);
-            const ry = Math.round(cy + Math.sin(ang) * dr.r);
-            ctx.fillStyle =
-              i % 3 === 0
-                ? rf
-                  ? '#eab308'
-                  : '#fde047'
-                : i % 2 === 0
-                ? '#38bdf8'
-                : rf
-                ? '#7dd3fc'
-                : '#e0f2fe';
-            ctx.fillRect(rx - halfPx, ry - halfPx, pxSz, pxSz);
-          }
-          // 4 crisp cardinal golden pixel diamonds
-          const dR = dr.r * 1.08;
-          ctx.fillStyle = rf ? '#facc15' : '#fef08a';
-          for (let c = 0; c < 4; c++) {
-            const ca = (c * Math.PI) / 2;
-            const dx = Math.round(cx + Math.cos(ca) * dR);
-            const dy = Math.round(cy + Math.sin(ca) * dR);
-            ctx.fillRect(dx - 2, dy - 1, 4, 2);
-            ctx.fillRect(dx - 1, dy - 2, 2, 4);
-          }
-          // 4 diagonal cyan spark pixels
-          if (t > 0.25) {
-            const gR = dr.r * 0.84;
-            ctx.fillStyle = rf ? '#38bdf8' : '#7dd3fc';
+        try {
+          const rf = reduceFlashRef.current;
+          for (const dr of sim.perfectDodgeRings) {
+            const t = Math.max(0, dr.life / Math.max(1, dr.maxLife));
+            const cx = Math.round(dr.x);
+            const cy = Math.round(dr.y);
+            const steps = 24;
+            const pxSz = t > 0.45 ? 3 : 2;
+            const halfPx = pxSz >> 1;
+            ctx.globalAlpha = (rf ? 0.52 : 0.94) * Math.min(1, t * 1.25);
+            for (let i = 0; i < steps; i++) {
+              const ang = (i / steps) * Math.PI * 2;
+              const rx = Math.round(cx + Math.cos(ang) * dr.r);
+              const ry = Math.round(cy + Math.sin(ang) * dr.r);
+              ctx.fillStyle =
+                i % 3 === 0
+                  ? rf
+                    ? '#eab308'
+                    : '#fde047'
+                  : i % 2 === 0
+                  ? '#38bdf8'
+                  : rf
+                  ? '#7dd3fc'
+                  : '#e0f2fe';
+              ctx.fillRect(rx - halfPx, ry - halfPx, pxSz, pxSz);
+            }
+            // 4 crisp cardinal golden pixel diamonds
+            const dR = dr.r * 1.08;
+            ctx.fillStyle = rf ? '#facc15' : '#fef08a';
             for (let c = 0; c < 4; c++) {
-              const ca = Math.PI * 0.25 + (c * Math.PI) / 2;
-              const gx = Math.round(cx + Math.cos(ca) * gR);
-              const gy = Math.round(cy + Math.sin(ca) * gR);
-              ctx.fillRect(gx - 1, gy - 1, 2, 2);
+              const ca = (c * Math.PI) / 2;
+              const dx = Math.round(cx + Math.cos(ca) * dR);
+              const dy = Math.round(cy + Math.sin(ca) * dR);
+              ctx.fillRect(dx - 2, dy - 1, 4, 2);
+              ctx.fillRect(dx - 1, dy - 2, 2, 4);
+            }
+            // 4 diagonal cyan spark pixels
+            if (t > 0.25) {
+              const gR = dr.r * 0.84;
+              ctx.fillStyle = rf ? '#38bdf8' : '#7dd3fc';
+              for (let c = 0; c < 4; c++) {
+                const ca = Math.PI * 0.25 + (c * Math.PI) / 2;
+                const gx = Math.round(cx + Math.cos(ca) * gR);
+                const gy = Math.round(cy + Math.sin(ca) * gR);
+                ctx.fillRect(gx - 1, gy - 1, 2, 2);
+              }
             }
           }
+        } finally {
+          ctx.restore();
         }
-        ctx.restore();
       }
       // Sharp Pixel Impact Ring Flash for Parry (斩弹/格挡), Pogo Bounce (弹刀), Secret Wall & Crit Starburst contact frames (ZERO shadowBlur!)
       if (sim.impactFlashRings.length > 0) {
         ctx.save();
-        const rf = reduceFlashRef.current;
-        for (const ir of sim.impactFlashRings) {
-          const t = Math.max(0, ir.life / Math.max(1, ir.maxLife));
-          const cx = Math.round(ir.x);
-          const cy = Math.round(ir.y);
-          if (ir.kind === 'crit') {
-            // Sharp golden 4-point pixel diamond starburst on crit contact frame
-            const starReach = Math.max(6, Math.round(ir.r * 1.32));
-            const midReach = Math.max(4, Math.round(starReach * 0.62));
-            const coreReach = Math.max(2, Math.round(starReach * 0.3));
-            const fade = Math.min(1, t * 1.4);
+        try {
+          const rf = reduceFlashRef.current;
+          for (const ir of sim.impactFlashRings) {
+            const t = Math.max(0, ir.life / Math.max(1, ir.maxLife));
+            const cx = Math.round(ir.x);
+            const cy = Math.round(ir.y);
+            if (ir.kind === 'crit') {
+              // Sharp golden 4-point pixel diamond starburst on crit contact frame
+              const starReach = Math.max(6, Math.round(ir.r * 1.32));
+              const midReach = Math.max(4, Math.round(starReach * 0.62));
+              const coreReach = Math.max(2, Math.round(starReach * 0.3));
+              const fade = Math.min(1, t * 1.4);
 
-            const ringSteps = 16;
-            const ringPx = t > 0.5 ? 2 : 1;
-            const ringHalf = ringPx >> 1;
-            ctx.globalAlpha = (rf ? 0.42 : 0.82) * fade;
-            for (let i = 0; i < ringSteps; i++) {
-              const ang = (i / ringSteps) * Math.PI * 2;
+              const ringSteps = 16;
+              const ringPx = t > 0.5 ? 2 : 1;
+              const ringHalf = ringPx >> 1;
+              ctx.globalAlpha = (rf ? 0.42 : 0.82) * fade;
+              for (let i = 0; i < ringSteps; i++) {
+                const ang = (i / ringSteps) * Math.PI * 2;
+                const rx = Math.round(cx + Math.cos(ang) * ir.r);
+                const ry = Math.round(cy + Math.sin(ang) * ir.r);
+                ctx.fillStyle = i % 2 === 0 ? ir.color : rf ? '#eab308' : ir.coreColor;
+                ctx.fillRect(rx - ringHalf, ry - ringHalf, ringPx, ringPx);
+              }
+
+              // 4-point tapering golden pixel starburst rays (integer fillRect only)
+              ctx.globalAlpha = (rf ? 0.52 : 0.96) * fade;
+              ctx.fillStyle = rf ? '#eab308' : '#f59e0b';
+              ctx.fillRect(cx - starReach, cy - 1, starReach * 2, 2);
+              ctx.fillRect(cx - 1, cy - starReach, 2, starReach * 2);
+
+              ctx.fillStyle = ir.color;
+              ctx.fillRect(cx - midReach, cy - 2, midReach * 2, 4);
+              ctx.fillRect(cx - 2, cy - midReach, 4, midReach * 2);
+
+              const sh = Math.max(3, Math.round(coreReach * 0.9));
+              ctx.fillRect(cx - sh, cy - sh, sh * 2, sh * 2);
+
+              if (t > 0.35) {
+                ctx.globalAlpha = (rf ? 0.45 : 0.98) * Math.min(1, (t - 0.35) * 2.1);
+                ctx.fillStyle = rf ? '#fde047' : ir.coreColor;
+                ctx.fillRect(cx - coreReach, cy - 1, coreReach * 2, 2);
+                ctx.fillRect(cx - 1, cy - coreReach, 2, coreReach * 2);
+                if (!rf && t > 0.6) {
+                  ctx.fillStyle = '#ffffff';
+                  ctx.fillRect(cx - 2, cy - 2, 4, 4);
+                }
+              }
+
+              // Cardinal starburst tips + 4 diagonal golden pixel glints
+              ctx.globalAlpha = (rf ? 0.45 : 0.9) * t;
+              ctx.fillStyle = rf ? ir.color : ir.coreColor;
+              const tipD = starReach + 2;
+              ctx.fillRect(cx - tipD - 1, cy - 1, 2, 2);
+              ctx.fillRect(cx + tipD - 1, cy - 1, 2, 2);
+              ctx.fillRect(cx - 1, cy - tipD - 1, 2, 2);
+              ctx.fillRect(cx - 1, cy + tipD - 1, 2, 2);
+
+              const diagR = Math.round(ir.r * 0.68);
+              ctx.fillStyle = ir.color;
+              ctx.fillRect(cx - diagR - 1, cy - diagR - 1, 2, 2);
+              ctx.fillRect(cx + diagR - 1, cy - diagR - 1, 2, 2);
+              ctx.fillRect(cx - diagR - 1, cy + diagR - 1, 2, 2);
+              ctx.fillRect(cx + diagR - 1, cy + diagR - 1, 2, 2);
+              continue;
+            }
+            const steps = 20;
+            const pxSz = t > 0.5 ? 3 : 2;
+            ctx.globalAlpha = (rf ? 0.55 : 0.96) * Math.min(1, t * 1.35);
+            // Stepped pixel outer ring
+            for (let i = 0; i < steps; i++) {
+              const ang = (i / steps) * Math.PI * 2;
               const rx = Math.round(cx + Math.cos(ang) * ir.r);
               const ry = Math.round(cy + Math.sin(ang) * ir.r);
-              ctx.fillStyle = i % 2 === 0 ? ir.color : rf ? '#eab308' : ir.coreColor;
-              ctx.fillRect(rx - ringHalf, ry - ringHalf, ringPx, ringPx);
+              ctx.fillStyle = i % 2 === 0 ? ir.color : rf ? ir.color : ir.coreColor;
+              ctx.fillRect(rx - Math.floor(pxSz / 2), ry - Math.floor(pxSz / 2), pxSz, pxSz);
             }
-
-            // 4-point tapering golden pixel starburst rays (integer fillRect only)
-            ctx.globalAlpha = (rf ? 0.52 : 0.96) * fade;
-            ctx.fillStyle = rf ? '#eab308' : '#f59e0b';
-            ctx.fillRect(cx - starReach, cy - 1, starReach * 2, 2);
-            ctx.fillRect(cx - 1, cy - starReach, 2, starReach * 2);
-
-            ctx.fillStyle = ir.color;
-            ctx.fillRect(cx - midReach, cy - 2, midReach * 2, 4);
-            ctx.fillRect(cx - 2, cy - midReach, 4, midReach * 2);
-
-            const sh = Math.max(3, Math.round(coreReach * 0.9));
-            ctx.fillRect(cx - sh, cy - sh, sh * 2, sh * 2);
-
-            if (t > 0.35) {
-              ctx.globalAlpha = (rf ? 0.45 : 0.98) * Math.min(1, (t - 0.35) * 2.1);
-              ctx.fillStyle = rf ? '#fde047' : ir.coreColor;
-              ctx.fillRect(cx - coreReach, cy - 1, coreReach * 2, 2);
-              ctx.fillRect(cx - 1, cy - coreReach, 2, coreReach * 2);
-              if (!rf && t > 0.6) {
-                ctx.fillStyle = '#ffffff';
-                ctx.fillRect(cx - 2, cy - 2, 4, 4);
+            // Contact-frame bright inner pixel flash (first 35% of ring life)
+            if (t > 0.65 && !rf) {
+              const coreR = Math.max(3, Math.round(ir.r * 0.48));
+              ctx.globalAlpha = (t - 0.65) * 2.4;
+              ctx.fillStyle = ir.coreColor;
+              ctx.fillRect(cx - coreR, cy - 1, coreR * 2, 2);
+              ctx.fillRect(cx - 1, cy - coreR, 2, coreR * 2);
+            }
+            // 4 directional pixel diamond spikes (+ for parry, × for pogo, 8-point golden starburst for secret wall!)
+            const spikeOffset = ir.kind === 'pogo' ? Math.PI * 0.25 : 0;
+            const spikeCount = ir.kind === 'secret' ? 8 : 4;
+            const sR = ir.r * (ir.kind === 'secret' ? 1.16 : 1.12);
+            ctx.globalAlpha = (rf ? 0.5 : 0.92) * t;
+            ctx.fillStyle = rf ? ir.color : ir.coreColor;
+            for (let s = 0; s < spikeCount; s++) {
+              const sa = spikeOffset + (s * Math.PI * 2) / spikeCount;
+              const sx = Math.round(cx + Math.cos(sa) * sR);
+              const sy = Math.round(cy + Math.sin(sa) * sR);
+              ctx.fillRect(sx - 2, sy - 1, 4, 2);
+              ctx.fillRect(sx - 1, sy - 2, 2, 4);
+            }
+            if (ir.kind === 'secret' && t > 0.2) {
+              const innerR = Math.max(4, Math.round(ir.r * 0.62));
+              ctx.globalAlpha = (rf ? 0.35 : 0.72) * t;
+              ctx.fillStyle = ir.color;
+              for (let i = 0; i < 12; i++) {
+                const ang = (i / 12) * Math.PI * 2 + (1 - t) * 0.55;
+                const rx = Math.round(cx + Math.cos(ang) * innerR);
+                const ry = Math.round(cy + Math.sin(ang) * innerR);
+                ctx.fillRect(rx - 1, ry - 1, 2, 2);
               }
             }
-
-            // Cardinal starburst tips + 4 diagonal golden pixel glints
-            ctx.globalAlpha = (rf ? 0.45 : 0.9) * t;
-            ctx.fillStyle = rf ? ir.color : ir.coreColor;
-            const tipD = starReach + 2;
-            ctx.fillRect(cx - tipD - 1, cy - 1, 2, 2);
-            ctx.fillRect(cx + tipD - 1, cy - 1, 2, 2);
-            ctx.fillRect(cx - 1, cy - tipD - 1, 2, 2);
-            ctx.fillRect(cx - 1, cy + tipD - 1, 2, 2);
-
-            const diagR = Math.round(ir.r * 0.68);
-            ctx.fillStyle = ir.color;
-            ctx.fillRect(cx - diagR - 1, cy - diagR - 1, 2, 2);
-            ctx.fillRect(cx + diagR - 1, cy - diagR - 1, 2, 2);
-            ctx.fillRect(cx - diagR - 1, cy + diagR - 1, 2, 2);
-            ctx.fillRect(cx + diagR - 1, cy + diagR - 1, 2, 2);
-            continue;
           }
-          const steps = 20;
-          const pxSz = t > 0.5 ? 3 : 2;
-          ctx.globalAlpha = (rf ? 0.55 : 0.96) * Math.min(1, t * 1.35);
-          // Stepped pixel outer ring
-          for (let i = 0; i < steps; i++) {
-            const ang = (i / steps) * Math.PI * 2;
-            const rx = Math.round(cx + Math.cos(ang) * ir.r);
-            const ry = Math.round(cy + Math.sin(ang) * ir.r);
-            ctx.fillStyle = i % 2 === 0 ? ir.color : rf ? ir.color : ir.coreColor;
-            ctx.fillRect(rx - Math.floor(pxSz / 2), ry - Math.floor(pxSz / 2), pxSz, pxSz);
-          }
-          // Contact-frame bright inner pixel flash (first 35% of ring life)
-          if (t > 0.65 && !rf) {
-            const coreR = Math.max(3, Math.round(ir.r * 0.48));
-            ctx.globalAlpha = (t - 0.65) * 2.4;
-            ctx.fillStyle = ir.coreColor;
-            ctx.fillRect(cx - coreR, cy - 1, coreR * 2, 2);
-            ctx.fillRect(cx - 1, cy - coreR, 2, coreR * 2);
-          }
-          // 4 directional pixel diamond spikes (+ for parry, × for pogo, 8-point golden starburst for secret wall!)
-          const spikeOffset = ir.kind === 'pogo' ? Math.PI * 0.25 : 0;
-          const spikeCount = ir.kind === 'secret' ? 8 : 4;
-          const sR = ir.r * (ir.kind === 'secret' ? 1.16 : 1.12);
-          ctx.globalAlpha = (rf ? 0.5 : 0.92) * t;
-          ctx.fillStyle = rf ? ir.color : ir.coreColor;
-          for (let s = 0; s < spikeCount; s++) {
-            const sa = spikeOffset + (s * Math.PI * 2) / spikeCount;
-            const sx = Math.round(cx + Math.cos(sa) * sR);
-            const sy = Math.round(cy + Math.sin(sa) * sR);
-            ctx.fillRect(sx - 2, sy - 1, 4, 2);
-            ctx.fillRect(sx - 1, sy - 2, 2, 4);
-          }
-          if (ir.kind === 'secret' && t > 0.2) {
-            const innerR = Math.max(4, Math.round(ir.r * 0.62));
-            ctx.globalAlpha = (rf ? 0.35 : 0.72) * t;
-            ctx.fillStyle = ir.color;
-            for (let i = 0; i < 12; i++) {
-              const ang = (i / 12) * Math.PI * 2 + (1 - t) * 0.55;
-              const rx = Math.round(cx + Math.cos(ang) * innerR);
-              const ry = Math.round(cy + Math.sin(ang) * innerR);
-              ctx.fillRect(rx - 1, ry - 1, 2, 2);
-            }
-          }
+        } finally {
+          ctx.restore();
         }
-        ctx.restore();
       }
       // Wave 13: Boss P2/P3 Phase Transition & Boss Kill Slow-Mo stepped pixel shockwaves (strictly respects reduceFlash!)
       if (sim.bossShockwaves.length > 0) {
         ctx.save();
-        const rf = reduceFlashRef.current;
-        for (const bs of sim.bossShockwaves) {
-          const t = Math.max(0, bs.life / Math.max(1, bs.maxLife));
-          if (rf) {
-            // Reduced-flash mode: subtle soft amber outline ring only, zero bright white flash!
-            ctx.globalAlpha = 0.42 * t;
-            const steps = 32;
-            for (let i = 0; i < steps; i++) {
-              const ang = (i / steps) * Math.PI * 2;
-              const rx = Math.round(bs.x + Math.cos(ang) * bs.r);
-              const ry = Math.round(bs.y + Math.sin(ang) * bs.r);
-              ctx.fillStyle = '#d97706';
-              ctx.fillRect(rx - 1, ry - 1, 2, 2);
-            }
-          } else {
-            const steps = 40;
-            const pxSz = Math.max(2, Math.round(bs.width * (0.55 + t * 0.45)));
-            ctx.globalAlpha = Math.min(1, t * 1.2);
-            for (let i = 0; i < steps; i++) {
-              const ang = (i / steps) * Math.PI * 2;
-              const oct = 1 + 0.045 * Math.cos(ang * 8);
-              const rx = Math.round(bs.x + Math.cos(ang) * bs.r * oct);
-              const ry = Math.round(bs.y + Math.sin(ang) * bs.r * oct);
-              ctx.fillStyle = i % 3 === 0 ? '#ffffff' : bs.color;
-              ctx.fillRect(rx - Math.floor(pxSz / 2), ry - Math.floor(pxSz / 2), pxSz, pxSz);
-            }
-            // Inner crisp pixel diamond ring accent
-            const innerR = bs.r * 0.72;
-            ctx.globalAlpha = Math.min(0.85, t);
-            ctx.fillStyle = bs.color;
-            for (let d = 0; d < 8; d++) {
-              const da = (d * Math.PI) / 4;
-              const ix = Math.round(bs.x + Math.cos(da) * innerR);
-              const iy = Math.round(bs.y + Math.sin(da) * innerR);
-              ctx.fillRect(ix - 2, iy - 1, 4, 2);
-              ctx.fillRect(ix - 1, iy - 2, 2, 4);
+        try {
+          const rf = reduceFlashRef.current;
+          for (const bs of sim.bossShockwaves) {
+            const t = Math.max(0, bs.life / Math.max(1, bs.maxLife));
+            if (rf) {
+              // Reduced-flash mode: subtle soft amber outline ring only, zero bright white flash!
+              ctx.globalAlpha = 0.42 * t;
+              const steps = 32;
+              for (let i = 0; i < steps; i++) {
+                const ang = (i / steps) * Math.PI * 2;
+                const rx = Math.round(bs.x + Math.cos(ang) * bs.r);
+                const ry = Math.round(bs.y + Math.sin(ang) * bs.r);
+                ctx.fillStyle = '#d97706';
+                ctx.fillRect(rx - 1, ry - 1, 2, 2);
+              }
+            } else {
+              const steps = 40;
+              const pxSz = Math.max(2, Math.round(bs.width * (0.55 + t * 0.45)));
+              ctx.globalAlpha = Math.min(1, t * 1.2);
+              for (let i = 0; i < steps; i++) {
+                const ang = (i / steps) * Math.PI * 2;
+                const oct = 1 + 0.045 * Math.cos(ang * 8);
+                const rx = Math.round(bs.x + Math.cos(ang) * bs.r * oct);
+                const ry = Math.round(bs.y + Math.sin(ang) * bs.r * oct);
+                ctx.fillStyle = i % 3 === 0 ? '#ffffff' : bs.color;
+                ctx.fillRect(rx - Math.floor(pxSz / 2), ry - Math.floor(pxSz / 2), pxSz, pxSz);
+              }
+              // Inner crisp pixel diamond ring accent
+              const innerR = bs.r * 0.72;
+              ctx.globalAlpha = Math.min(0.85, t);
+              ctx.fillStyle = bs.color;
+              for (let d = 0; d < 8; d++) {
+                const da = (d * Math.PI) / 4;
+                const ix = Math.round(bs.x + Math.cos(da) * innerR);
+                const iy = Math.round(bs.y + Math.sin(da) * innerR);
+                ctx.fillRect(ix - 2, iy - 1, 4, 2);
+                ctx.fillRect(ix - 1, iy - 2, 2, 4);
+              }
             }
           }
+        } finally {
+          ctx.restore();
         }
-        ctx.restore();
       }
       // Expanding 3-tier Stepped Pixel Shockwave Ring + Flying Pixel Embers for Boss P2/P3 Transitions (ZERO shadowBlur!)
       if (phaseShockwaveRef.current.length > 0) {
         ctx.save();
-        for (const sw of phaseShockwaveRef.current) {
-          const isP3 = sw.phase === 3;
-          const tiers = [
-            { delay: 0, span: 580, rMult: 1.0, pxSize: 4, colA: isP3 ? '#ef4444' : '#f43f5e', colB: isP3 ? '#facc15' : '#d946ef', steps: 40 },
-            { delay: 85, span: 520, rMult: 0.78, pxSize: 3, colA: isP3 ? '#facc15' : '#e879f9', colB: isP3 ? '#fef08a' : '#fda4af', steps: 32 },
-            { delay: 165, span: 450, rMult: 0.56, pxSize: 2, colA: '#ffffff', colB: isP3 ? '#fef08a' : '#fbcfe8', steps: 24 },
-          ];
-          for (const tr of tiers) {
-            const localMs = sw.elapsedMs - tr.delay;
-            if (localMs <= 0 || localMs >= tr.span) continue;
-            const prog = localMs / tr.span;
-            const eased = 1 - Math.pow(1 - prog, 2.4);
-            const ringR = 14 + sw.maxRadius * tr.rMult * eased;
-            const alpha = Math.max(0, Math.min(1, (1 - prog) * 1.15));
-            ctx.globalAlpha = alpha;
-            for (let i = 0; i < tr.steps; i++) {
-              const ang = (i / tr.steps) * Math.PI * 2;
-              // Crisp octagonal-circular pixel ring modulation
-              const octMod = 1 + 0.055 * Math.cos(ang * 8);
-              const rx = Math.round(sw.x + Math.cos(ang) * ringR * octMod);
-              const ry = Math.round(sw.y + Math.sin(ang) * ringR * octMod);
-              ctx.fillStyle = i % 2 === 0 ? tr.colA : tr.colB;
-              ctx.fillRect(rx - Math.floor(tr.pxSize / 2), ry - Math.floor(tr.pxSize / 2), tr.pxSize, tr.pxSize);
+        try {
+          for (const sw of phaseShockwaveRef.current) {
+            const isP3 = sw.phase === 3;
+            const tiers = [
+              { delay: 0, span: 580, rMult: 1.0, pxSize: 4, colA: isP3 ? '#ef4444' : '#f43f5e', colB: isP3 ? '#facc15' : '#d946ef', steps: 40 },
+              { delay: 85, span: 520, rMult: 0.78, pxSize: 3, colA: isP3 ? '#facc15' : '#e879f9', colB: isP3 ? '#fef08a' : '#fda4af', steps: 32 },
+              { delay: 165, span: 450, rMult: 0.56, pxSize: 2, colA: '#ffffff', colB: isP3 ? '#fef08a' : '#fbcfe8', steps: 24 },
+            ];
+            for (const tr of tiers) {
+              const localMs = sw.elapsedMs - tr.delay;
+              if (localMs <= 0 || localMs >= tr.span) continue;
+              const prog = localMs / tr.span;
+              const eased = 1 - Math.pow(1 - prog, 2.4);
+              const ringR = 14 + sw.maxRadius * tr.rMult * eased;
+              const alpha = Math.max(0, Math.min(1, (1 - prog) * 1.15));
+              ctx.globalAlpha = alpha;
+              for (let i = 0; i < tr.steps; i++) {
+                const ang = (i / tr.steps) * Math.PI * 2;
+                // Crisp octagonal-circular pixel ring modulation
+                const octMod = 1 + 0.055 * Math.cos(ang * 8);
+                const rx = Math.round(sw.x + Math.cos(ang) * ringR * octMod);
+                const ry = Math.round(sw.y + Math.sin(ang) * ringR * octMod);
+                ctx.fillStyle = i % 2 === 0 ? tr.colA : tr.colB;
+                ctx.fillRect(rx - Math.floor(tr.pxSize / 2), ry - Math.floor(tr.pxSize / 2), tr.pxSize, tr.pxSize);
+              }
+            }
+            // Flying pixel embers radiating from boss center
+            const emberProg = Math.min(1, sw.elapsedMs / sw.durationMs);
+            ctx.globalAlpha = Math.max(0, (1 - emberProg) * 1.1);
+            for (const em of sw.embers) {
+              const d = 10 + sw.elapsedMs * em.speed * (1 - emberProg * 0.35);
+              const ex = Math.round(sw.x + Math.cos(em.angle) * d);
+              const ey = Math.round(sw.y + Math.sin(em.angle) * d - sw.elapsedMs * em.lift);
+              ctx.fillStyle = em.color;
+              ctx.fillRect(ex - 1, ey - 1, em.size, em.size);
             }
           }
-          // Flying pixel embers radiating from boss center
-          const emberProg = Math.min(1, sw.elapsedMs / sw.durationMs);
-          ctx.globalAlpha = Math.max(0, (1 - emberProg) * 1.1);
-          for (const em of sw.embers) {
-            const d = 10 + sw.elapsedMs * em.speed * (1 - emberProg * 0.35);
-            const ex = Math.round(sw.x + Math.cos(em.angle) * d);
-            const ey = Math.round(sw.y + Math.sin(em.angle) * d - sw.elapsedMs * em.lift);
-            ctx.fillStyle = em.color;
-            ctx.fillRect(ex - 1, ey - 1, em.size, em.size);
-          }
+        } finally {
+          ctx.restore();
         }
-        ctx.restore();
       }
       for (const st of sim.hitStars) {
         const sT = st.life / st.maxLife;
         ctx.save();
-        ctx.globalAlpha = sT;
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 3 * sT;
-        const sz = 16 * (1.2 - sT * 0.4);
-        ctx.beginPath();
-        ctx.moveTo(st.x - sz, st.y - sz);
-        ctx.lineTo(st.x + sz, st.y + sz);
-        ctx.moveTo(st.x + sz, st.y - sz);
-        ctx.lineTo(st.x - sz, st.y + sz);
-        ctx.stroke();
-        ctx.restore();
+        try {
+          ctx.globalAlpha = sT;
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 3 * sT;
+          const sz = 16 * (1.2 - sT * 0.4);
+          ctx.beginPath();
+          ctx.moveTo(st.x - sz, st.y - sz);
+          ctx.lineTo(st.x + sz, st.y + sz);
+          ctx.moveTo(st.x + sz, st.y - sz);
+          ctx.lineTo(st.x - sz, st.y + sz);
+          ctx.stroke();
+        } finally {
+          ctx.restore();
+        }
       }
       // Eye-friendly Localized Kill / Crit Radial Soft Flash (fixed radius around enemy, NEVER full-screen!)
       for (const lf of sim.localFlashes) {
@@ -19597,22 +19688,25 @@ export function HollowDungeonGame({
         const r = lf.radius * (1.12 - t * 0.28);
         if (r <= 0.5 || t <= 0.005) continue;
         ctx.save();
-        ctx.globalAlpha = t * 0.78;
-        const flashSprite = getLocalFlashSprite(lf.color);
-        if (flashSprite && flashSprite.width > 0 && flashSprite.height > 0) {
-          ctx.drawImage(flashSprite, lf.x - r, lf.y - r, r * 2, r * 2);
-        } else {
-          ctx.fillStyle = lf.color;
-          ctx.beginPath();
-          ctx.arc(lf.x, lf.y, r, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.globalAlpha = t * 0.56;
-          ctx.fillStyle = '#ffffff';
-          ctx.beginPath();
-          ctx.arc(lf.x, lf.y, r * 0.45, 0, Math.PI * 2);
-          ctx.fill();
+        try {
+          ctx.globalAlpha = t * 0.78;
+          const flashSprite = getLocalFlashSprite(lf.color);
+          if (flashSprite && flashSprite.width > 0 && flashSprite.height > 0) {
+            ctx.drawImage(flashSprite, lf.x - r, lf.y - r, r * 2, r * 2);
+          } else {
+            ctx.fillStyle = lf.color;
+            ctx.beginPath();
+            ctx.arc(lf.x, lf.y, r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.globalAlpha = t * 0.56;
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(lf.x, lf.y, r * 0.45, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } finally {
+          ctx.restore();
         }
-        ctx.restore();
       }
 
       // 18 Bespoke Non-Reskin Weapon Hit Impact Bursts!
@@ -19638,18 +19732,21 @@ export function HollowDungeonGame({
         const dx = Math.cos(il.angle) * half;
         const dy = Math.sin(il.angle) * half;
         ctx.save();
-        ctx.globalAlpha = Math.min(1, t * 1.4);
-        ctx.strokeStyle = il.color;
-        ctx.lineWidth = il.width * 2 * t;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(il.x - dx, il.y - dy);
-        ctx.lineTo(il.x + dx, il.y + dy);
-        ctx.stroke();
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = Math.max(1, il.width * t);
-        ctx.stroke();
-        ctx.restore();
+        try {
+          ctx.globalAlpha = Math.min(1, t * 1.4);
+          ctx.strokeStyle = il.color;
+          ctx.lineWidth = il.width * 2 * t;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(il.x - dx, il.y - dy);
+          ctx.lineTo(il.x + dx, il.y + dy);
+          ctx.stroke();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = Math.max(1, il.width * t);
+          ctx.stroke();
+        } finally {
+          ctx.restore();
+        }
       }
       for (const orb of sim.soulOrbs) {
         rect(ctx, orb.x - 3, orb.y - 3, 6, 6, '#e0f2fe');
@@ -19668,13 +19765,16 @@ export function HollowDungeonGame({
         const progress = 1 - Math.max(0, b.fuseMs) / Math.max(1, b.maxFuseMs);
         const blink = Math.floor(now / (b.fuseMs < 140 ? 40 : 75)) % 2 === 0;
         ctx.save();
-        ctx.strokeStyle = blink ? '#facc15' : '#fb7185';
-        ctx.globalAlpha = 0.3 + progress * 0.48;
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.arc(bx, by, 10 + progress * 16, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
+        try {
+          ctx.strokeStyle = blink ? '#facc15' : '#fb7185';
+          ctx.globalAlpha = 0.3 + progress * 0.48;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(bx, by, 10 + progress * 16, 0, Math.PI * 2);
+          ctx.stroke();
+        } finally {
+          ctx.restore();
+        }
         const mainCol = blink ? '#fef08a' : '#f59e0b';
         const tipCol = blink ? '#ffffff' : '#facc15';
         rect(ctx, bx - 7, by - 2, 14, 4, '#090d16');
@@ -19690,14 +19790,17 @@ export function HollowDungeonGame({
         // High-contrast dark outline halo behind every enemy bullet so bullets pop crisply on any biome!
         const bR = (pr.radius ?? 5) + 3;
         ctx.save();
-        ctx.fillStyle = 'rgba(5, 7, 15, 0.82)';
-        ctx.beginPath();
-        ctx.arc(Math.round(pr.x), Math.round(pr.y), bR, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
-        ctx.lineWidth = 1;
-        ctx.stroke();
-        ctx.restore();
+        try {
+          ctx.fillStyle = 'rgba(5, 7, 15, 0.82)';
+          ctx.beginPath();
+          ctx.arc(Math.round(pr.x), Math.round(pr.y), bR, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        } finally {
+          ctx.restore();
+        }
         drawEnemyProjectile(ctx, pr, now);
       }
       // During active Boss fights, render a crisp 4x4px player hurtbox core dot AFTER enemy bullets!
@@ -19705,17 +19808,20 @@ export function HollowDungeonGame({
         const hx = Math.round(sim.px);
         const hy = Math.round(sim.py - 18);
         ctx.save();
-        // Subtle #38bdf8 pixel ring
-        ctx.globalAlpha = 0.75;
-        rect(ctx, hx - 3, hy - 4, 6, 1, '#38bdf8');
-        rect(ctx, hx - 3, hy + 3, 6, 1, '#38bdf8');
-        rect(ctx, hx - 4, hy - 3, 1, 6, '#38bdf8');
-        rect(ctx, hx + 3, hy - 3, 1, 6, '#38bdf8');
-        // 4x4px high-contrast hurtbox core (1px #09080f outline + 2x2 #ffffff center)
-        ctx.globalAlpha = 1;
-        rect(ctx, hx - 2, hy - 2, 4, 4, '#09080f');
-        rect(ctx, hx - 1, hy - 1, 2, 2, '#ffffff');
-        ctx.restore();
+        try {
+          // Subtle #38bdf8 pixel ring
+          ctx.globalAlpha = 0.75;
+          rect(ctx, hx - 3, hy - 4, 6, 1, '#38bdf8');
+          rect(ctx, hx - 3, hy + 3, 6, 1, '#38bdf8');
+          rect(ctx, hx - 4, hy - 3, 1, 6, '#38bdf8');
+          rect(ctx, hx + 3, hy - 3, 1, 6, '#38bdf8');
+          // 4x4px high-contrast hurtbox core (1px #09080f outline + 2x2 #ffffff center)
+          ctx.globalAlpha = 1;
+          rect(ctx, hx - 2, hy - 2, 4, 4, '#09080f');
+          rect(ctx, hx - 1, hy - 1, 2, 2, '#ffffff');
+        } finally {
+          ctx.restore();
+        }
       }
       for (const pt of sim.particles) {
         drawShapedParticle(ctx, pt, now);
@@ -19723,13 +19829,16 @@ export function HollowDungeonGame({
 
       // Foreground Dead Cells environmental props (softened slightly so combat stays crystal-clear!)
       ctx.save();
-      ctx.globalAlpha = 0.7;
-      for (const prop of sim.roomProps) {
-        if (prop.layer !== 'front') continue;
-        if (prop.x < camX - 100 || prop.x > camX + VIEW_W + 100) continue;
-        drawRoomProp(ctx, prop, room.theme, now);
+      try {
+        ctx.globalAlpha = 0.7;
+        for (const prop of sim.roomProps) {
+          if (prop.layer !== 'front') continue;
+          if (prop.x < camX - 100 || prop.x > camX + VIEW_W + 100) continue;
+          drawRoomProp(ctx, prop, room.theme, now);
+        }
+      } finally {
+        ctx.restore();
       }
-      ctx.restore();
 
       for (const ft of sim.floatingTexts) {
         const elapsed = ft.maxLife - ft.life;
@@ -19737,20 +19846,23 @@ export function HollowDungeonGame({
         const startScale = ft.isCritDmg ? 1.40 : ft.big ? 1.35 : 1.24;
         const sc = popT < 1 ? startScale + (1 - startScale) * easeOutBack(popT) : 1;
         ctx.save();
-        ctx.globalAlpha = Math.min(ft.big ? 0.96 : 0.88, ft.life / 195);
-        ctx.translate(Math.round(ft.x), Math.round(ft.y));
-        if (Math.abs(sc - 1) > 0.01) ctx.scale(sc, sc);
-        ctx.font = ft.big
-          ? '900 11px "Microsoft YaHei", "PingFang SC", sans-serif'
-          : '800 10px "Microsoft YaHei", "PingFang SC", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.lineJoin = 'round';
-        ctx.lineWidth = ft.big ? 2.4 : 1.8;
-        ctx.strokeStyle = 'rgba(9, 13, 22, 0.94)';
-        ctx.strokeText(ft.text, 0, 0);
-        ctx.fillStyle = ft.color;
-        ctx.fillText(ft.text, 0, 0);
-        ctx.restore();
+        try {
+          ctx.globalAlpha = Math.min(ft.big ? 0.96 : 0.88, ft.life / 195);
+          ctx.translate(Math.round(ft.x), Math.round(ft.y));
+          if (Math.abs(sc - 1) > 0.01) ctx.scale(sc, sc);
+          ctx.font = ft.big
+            ? '900 11px "Microsoft YaHei", "PingFang SC", sans-serif'
+            : '800 10px "Microsoft YaHei", "PingFang SC", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.lineJoin = 'round';
+          ctx.lineWidth = ft.big ? 2.4 : 1.8;
+          ctx.strokeStyle = 'rgba(9, 13, 22, 0.94)';
+          ctx.strokeText(ft.text, 0, 0);
+          ctx.fillStyle = ft.color;
+          ctx.fillText(ft.text, 0, 0);
+        } finally {
+          ctx.restore();
+        }
       }
 
       } finally {

@@ -215,6 +215,7 @@ export function drawHiResEquippedWeapon(
   const aimLeft = Math.cos(aimAngle) < 0;
 
   ctx.save();
+  try {
   ctx.translate(handX, handY);
   ctx.rotate(aimAngle);
   if (aimLeft) {
@@ -839,6 +840,7 @@ export function drawHiResEquippedWeapon(
   if (weapon.rarity !== 'common' || weapon.rainbow || weapon.burn) {
     drawWeaponLiveElementalAura(ctx, tipX, tipY, theme, weapon.rarity, mainCol, accentCol, seed, now);
   }
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }

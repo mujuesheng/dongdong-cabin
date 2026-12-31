@@ -942,12 +942,32 @@ export function DungeonCodexModal({
       backdropDownRef.current = false;
       refreshCodexStats();
     };
+    const onStorage = (ev: StorageEvent) => {
+      try {
+        if (ev.storageArea && ev.storageArea !== window.localStorage) return;
+      } catch {
+        return;
+      }
+      if (
+        ev.key !== null &&
+        ev.key !== 'dongdong_dungeon_relics_v1' &&
+        ev.key !== 'dongdong_hall_of_gods_v1' &&
+        ev.key !== 'dongdong_dungeon_clear_records_v1' &&
+        ev.key !== BOSS_RUSH_CLEARS_KEY &&
+        ev.key !== ENDLESS_BEST_FLOOR_KEY &&
+        ev.key !== HOLLOW_SAVE_KEY &&
+        ev.key !== 'furry_town_active_slot_v1'
+      ) {
+        return;
+      }
+      refreshCodexStats();
+    };
     refreshCodexStats();
     window.addEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
-    window.addEventListener('storage', refreshCodexStats);
+    window.addEventListener('storage', onStorage);
     return () => {
       window.removeEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
-      window.removeEventListener('storage', refreshCodexStats);
+      window.removeEventListener('storage', onStorage);
     };
   }, [open]);
 

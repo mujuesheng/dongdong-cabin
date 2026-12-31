@@ -26,6 +26,7 @@ import {
   isElementTopmostDialog,
   subscribeVisibleDialogs,
 } from '../lib/externalDialogTracker';
+import { isPixelcoreReducedMotion } from '../lib/pixelcoreLighting2D';
 import { soundEngine } from '../lib/sound';
 
 // ---------------------------------------------------------------------------
@@ -2031,7 +2032,7 @@ export function GachaViewer3DModal({
 }: GachaViewer3DModalProps) {
   const [selectedId, setSelectedId] = useState<string>(initialItemId || 'avatar');
   const [studioId, setStudioId] = useState<StudioPresetId>(() => loadSavedLightingPreset());
-  const [autoSpin, setAutoSpin] = useState<boolean>(true);
+  const [autoSpin, setAutoSpin] = useState<boolean>(() => !isPixelcoreReducedMotion());
   const [rarityFilter, setRarityFilter] = useState<RarityFilter>('all');
   const [ownedOnly, setOwnedOnly] = useState<boolean>(false);
   const [townMeta, setTownMeta] = useState<TownMetaState>(() => loadTownMeta());
@@ -2139,9 +2140,29 @@ export function GachaViewer3DModal({
     orbitRef.current.manualZoomed = false;
     orbitRef.current.dragging = false;
 
-    const onStorage = () => {
-      setTownMeta(loadTownMeta());
-      setHoneyCoins(getTownHoneyCoins());
+    const onStorage = (ev: StorageEvent) => {
+      try {
+        if (ev.storageArea && ev.storageArea !== window.localStorage) return;
+      } catch {
+        return;
+      }
+      if (
+        ev.key === null ||
+        ev.key === 'dongdong_town_meta_v1' ||
+        ev.key === 'dongdong_lying_flat_v1' ||
+        ev.key === 'dongdong_town_honey_coins_v1' ||
+        ev.key === 'furry_town_active_slot_v1'
+      ) {
+        setTownMeta(loadTownMeta());
+        setHoneyCoins(getTownHoneyCoins());
+      }
+      if (
+        ev.key === null ||
+        ev.key === GACHA_LIGHTING_STORAGE_KEY ||
+        ev.key === 'furry_town_active_slot_v1'
+      ) {
+        setStudioId(loadSavedLightingPreset());
+      }
     };
     const onCoinsChanged = () => {
       setHoneyCoins(getTownHoneyCoins());
@@ -2776,6 +2797,7 @@ export function GachaViewer3DModal({
       lastTime = now;
       elapsed += dt;
 
+      const reducedMotion = isPixelcoreReducedMotion();
       const orb = orbitRef.current;
       if (autoSpinRef.current && !orb.dragging) {
         orb.targetYaw += dt * 0.52;
@@ -2789,27 +2811,43 @@ export function GachaViewer3DModal({
 
       updateCameraFromOrbit();
 
-      // Gentle turntable pulse & orbiting sparkles
-      trimMat.emissiveIntensity = 0.72 + Math.sin(elapsed * 2.6) * 0.22;
+      // Gentle turntable pulse & orbiting sparkles (stabilized under reduced motion)
+      trimMat.emissiveIntensity = reducedMotion
+        ? 0.72
+        : 0.72 + Math.sin(elapsed * 2.6) * 0.22;
 
-      for (let i = 0; i < sparkles.length; i++) {
-        const sp = sparkles[i];
-        const a = sp.angle + elapsed * sp.speed;
-        sp.mesh.position.set(
-          Math.cos(a) * sp.radius,
-          sp.baseY + Math.sin(elapsed * 2.0 + sp.phase) * sp.bobAmp,
-          Math.sin(a) * sp.radius
-        );
-        sp.mesh.rotation.x = elapsed * 1.4 + sp.phase;
-        sp.mesh.rotation.y = elapsed * 1.8 + sp.phase;
-        const sc = 0.65 + 0.5 * (0.5 + 0.5 * Math.sin(elapsed * 3.4 + sp.phase));
-        sp.mesh.scale.setScalar(sc);
+      if (reducedMotion) {
+        for (let i = 0; i < sparkles.length; i++) {
+          const sp = sparkles[i];
+          sp.mesh.position.set(
+            Math.cos(sp.angle) * sp.radius,
+            sp.baseY,
+            Math.sin(sp.angle) * sp.radius
+          );
+          sp.mesh.rotation.x = sp.phase;
+          sp.mesh.rotation.y = sp.phase;
+          sp.mesh.scale.setScalar(0.85);
+        }
+      } else {
+        for (let i = 0; i < sparkles.length; i++) {
+          const sp = sparkles[i];
+          const a = sp.angle + elapsed * sp.speed;
+          sp.mesh.position.set(
+            Math.cos(a) * sp.radius,
+            sp.baseY + Math.sin(elapsed * 2.0 + sp.phase) * sp.bobAmp,
+            Math.sin(a) * sp.radius
+          );
+          sp.mesh.rotation.x = elapsed * 1.4 + sp.phase;
+          sp.mesh.rotation.y = elapsed * 1.8 + sp.phase;
+          const sc = 0.65 + 0.5 * (0.5 + 0.5 * Math.sin(elapsed * 3.4 + sp.phase));
+          sp.mesh.scale.setScalar(sc);
+        }
       }
 
       // Active figurine micro-animation
       const active = sceneCtxRef.current?.activeFigurine;
       if (active) {
-        active.animate(elapsed, dt);
+        active.animate(reducedMotion ? 0 : elapsed, reducedMotion ? 0 : dt);
       }
 
       renderer.render(scene, camera);

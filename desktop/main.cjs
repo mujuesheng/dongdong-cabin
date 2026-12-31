@@ -831,7 +831,7 @@ let rendererLoaded = false;
 
 const PREPARE_QUIT_TIMEOUT_MS = 3000;
 const APP_HTML_CSP =
-  "default-src 'self' app: data: blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' app: data: blob:; media-src 'self' app: data: blob:; font-src 'self' app: data:; connect-src 'self' app: data: blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'";
+  "default-src 'self' app: data: blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' app: data: blob:; media-src 'self' app: data: blob:; font-src 'self' app: data:; connect-src 'self' app: data: blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; frame-src 'none'; form-action 'self'";
 const APP_SVG_CSP = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
 
 function resolveEntryHtmlPath() {
@@ -1669,22 +1669,17 @@ if (gotSingleInstanceLock) {
           );
         });
         session.defaultSession.setPermissionCheckHandler(
-          (webContents, permission, requestingOrigin) => {
+          (webContents, permission, requestingOrigin, details) => {
             if (!ALLOWED_SESSION_PERMISSIONS.has(permission)) return false;
-            if (
-              webContents &&
-              (!mainWindow || mainWindow.isDestroyed() || webContents !== mainWindow.webContents)
-            ) {
+            if (!mainWindow || mainWindow.isDestroyed()) return false;
+            if (webContents && webContents !== mainWindow.webContents) {
               return false;
             }
-            if (
-              typeof requestingOrigin === 'string' &&
-              requestingOrigin.length > 0 &&
-              !isAllowedNavigationUrl(requestingOrigin)
-            ) {
-              return false;
-            }
-            return true;
+            const origin =
+              (typeof requestingOrigin === 'string' && requestingOrigin) ||
+              (details && typeof details.securityOrigin === 'string' && details.securityOrigin) ||
+              (webContents && typeof webContents.getURL === 'function' ? webContents.getURL() : '');
+            return Boolean(origin) && isAllowedNavigationUrl(origin);
           }
         );
       }

@@ -1459,6 +1459,8 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
   const [wheelNotice, setWheelNotice] = useState<string | null>(null);
 
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const openRef = useRef<boolean>(open);
+  openRef.current = open;
   const backdropDownRef = useRef<boolean>(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rafRef = useRef<number | null>(null);
@@ -1693,10 +1695,36 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
     } else {
       setWheelNotice(null);
     }
-    const onStorage = () => {
-      setFortuneState(loadDailyFortuneState());
-      setHoneyCoins(getTownHoneyCoins());
-      setActiveBlessing(getActiveDailyFortuneBlessing());
+    const onStorage = (ev: StorageEvent) => {
+      try {
+        if (ev.storageArea && ev.storageArea !== window.localStorage) return;
+      } catch {
+        return;
+      }
+      if (
+        ev.key === null ||
+        ev.key === DAILY_FORTUNE_STORAGE_KEY ||
+        ev.key === 'furry_town_active_slot_v1'
+      ) {
+        setFortuneState(loadDailyFortuneState());
+      }
+      if (
+        ev.key === null ||
+        ev.key === 'dongdong_lying_flat_v1' ||
+        ev.key === 'dongdong_town_meta_v1' ||
+        ev.key === 'dongdong_town_honey_coins_v1' ||
+        ev.key === 'furry_town_active_slot_v1'
+      ) {
+        setHoneyCoins(getTownHoneyCoins());
+      }
+      if (
+        ev.key === null ||
+        ev.key === DAILY_FORTUNE_STORAGE_KEY ||
+        ev.key === 'furry_town_gameplay_loop_v1' ||
+        ev.key === 'furry_town_active_slot_v1'
+      ) {
+        setActiveBlessing(getActiveDailyFortuneBlessing());
+      }
     };
     const onCoinsChanged = () => {
       setHoneyCoins(getTownHoneyCoins());
@@ -2039,11 +2067,18 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
     setIsShaking(true);
     soundEngine.playSlash();
 
-    // Subtle secondary rattle ticks mid-shake
+    const canPlayFortuneSfx = () =>
+      openRef.current &&
+      (typeof document === 'undefined' || !document.hidden) &&
+      !isElementOccludedByBlockingDialog(modalRef.current);
+
+    // Subtle secondary rattle ticks mid-shake (muted if tab is hidden or modal occluded)
     const t1 = window.setTimeout(() => {
+      if (!canPlayFortuneSfx()) return;
       soundEngine.playLampSwitch(true);
     }, 210);
     const t2 = window.setTimeout(() => {
+      if (!canPlayFortuneSfx()) return;
       soundEngine.playLampSwitch(false);
     }, 420);
     rattleTimersRef.current = [t1, t2];
@@ -2081,7 +2116,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
       };
       const persisted = saveDailyFortuneState(nextState);
       if (!persisted) {
-        soundEngine.playHurt();
+        if (canPlayFortuneSfx()) soundEngine.playHurt();
         showNotice('本地存档写入失败（空间已满或无痕受限），本次签到未保存，请清理空间后重试。');
         isShakingRef.current = false;
         setIsShaking(false);
@@ -2094,7 +2129,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
       if (!credit.ok) {
         saveDailyFortuneState(current);
         setHoneyCoins(credit.coins);
-        soundEngine.playHurt();
+        if (canPlayFortuneSfx()) soundEngine.playHurt();
         showNotice('钱包存档写入失败（空间已满或无痕受限），已回滚本次签到，请清理存储空间后重试。');
         isShakingRef.current = false;
         setIsShaking(false);
@@ -2113,7 +2148,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
       });
       isShakingRef.current = false;
       setIsShaking(false);
-      soundEngine.playSecretUnlock();
+      if (canPlayFortuneSfx()) soundEngine.playSecretUnlock();
       shakeTimerRef.current = null;
     }, 680);
   }, [hasDrawnToday, isShaking, showNotice]);

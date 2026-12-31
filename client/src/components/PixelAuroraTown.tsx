@@ -395,19 +395,19 @@ function drawAuroraCameoNamePill(
 
   ctx.save();
   try {
-    ctx.font = 'bold 7px "ArkPixel", monospace';
+    ctx.font = 'bold 10px "FurryPixel", monospace';
     const textW = Math.ceil(ctx.measureText(label).width);
     const diamondW = 6;
     const sparkW = undiscovered ? 7 : 0;
     const padX = 5;
     const pillW = Math.max(36, padX * 2 + diamondW + textW + sparkW);
-    const pillH = 13;
+    const pillH = 15;
     const rawBx = Math.round(cx - pillW / 2);
     const bx =
       minBound <= maxBound - pillW
         ? Math.max(minBound, Math.min(maxBound - pillW, rawBx))
         : Math.round((minBound + maxBound - pillW) / 2);
-    const by = Math.round(y - 65);
+    const by = Math.round(y - 67);
 
     ctx.fillStyle = 'rgba(6, 16, 32, 0.72)';
     ctx.fillRect(bx + 1, by + 1, pillW, pillH);
@@ -428,7 +428,7 @@ function drawAuroraCameoNamePill(
 
     // Crisp 4x4 pixel diamond
     const dx = bx + padX;
-    const dy = by + 4;
+    const dy = by + 5;
     ctx.fillStyle = accent;
     ctx.fillRect(dx + 1, dy, 2, 1);
     ctx.fillRect(dx, dy + 1, 4, 2);
@@ -439,11 +439,11 @@ function drawAuroraCameoNamePill(
     ctx.fillStyle = '#ecfeff';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText(label, dx + diamondW, by + 7);
+    ctx.fillText(label, dx + diamondW, by + 8);
 
     if (undiscovered) {
       const sx = bx + pillW - padX - 2;
-      const sy = by + 6;
+      const sy = by + 7;
       const pulse = Math.floor(timeMs / 240) % 2;
       ctx.fillStyle = pulse === 0 ? '#fde047' : '#f59e0b';
       ctx.fillRect(sx - 1, sy, 3, 1);
@@ -682,18 +682,35 @@ export function PixelAuroraTown({
     const syncStorySpot = () => {
       auroraStorySpotRef.current = getActiveStoryGroundSpotForZone('aurora');
     };
+    const onStoryStorage = (ev: StorageEvent) => {
+      try {
+        if (ev.storageArea && ev.storageArea !== window.localStorage) return;
+      } catch {
+        return;
+      }
+      if (
+        ev.key !== null &&
+        ev.key !== 'furry_town_active_slot_v1' &&
+        ev.key !== 'furry_town_main_story_v1' &&
+        ev.key !== 'furry_town_side_quests_v1' &&
+        ev.key !== 'furry_town_world_lore_v1'
+      ) {
+        return;
+      }
+      syncStorySpot();
+    };
     window.addEventListener(FRIEND_CAMEO_CHANGED_EVENT, syncCameos);
     window.addEventListener(MAIN_STORY_CHANGED_EVENT, syncXiaoYu);
     window.addEventListener(STORY_CUTSCENE_CHANGED_EVENT, syncStorySpot);
     window.addEventListener('furrytown:save-slot-changed', syncXiaoYu);
-    window.addEventListener('storage', syncStorySpot);
+    window.addEventListener('storage', onStoryStorage);
     return () => {
       window.clearInterval(xiaoyuScheduleTimer);
       window.removeEventListener(FRIEND_CAMEO_CHANGED_EVENT, syncCameos);
       window.removeEventListener(MAIN_STORY_CHANGED_EVENT, syncXiaoYu);
       window.removeEventListener(STORY_CUTSCENE_CHANGED_EVENT, syncStorySpot);
       window.removeEventListener('furrytown:save-slot-changed', syncXiaoYu);
-      window.removeEventListener('storage', syncStorySpot);
+      window.removeEventListener('storage', onStoryStorage);
     };
   }, [character.species, skyMode]);
 
@@ -884,6 +901,32 @@ export function PixelAuroraTown({
       setNpcQuoteIdx(0);
       setCameoResult(null);
     };
+    const onStorage = (ev: StorageEvent) => {
+      try {
+        if (ev.storageArea && ev.storageArea !== window.localStorage) return;
+      } catch {
+        return;
+      }
+      const key = ev.key;
+      if (
+        key === null ||
+        key === 'furry_town_settings_v1' ||
+        key === 'furry_town_active_slot_v1'
+      ) {
+        syncGameSettings();
+      }
+      if (
+        key === null ||
+        key === 'dongdong_lying_flat_v1' ||
+        key === 'dongdong_town_meta_v1' ||
+        key === 'furry_town_active_slot_v1' ||
+        key === AURORA_EXPLORE_KEY ||
+        key === 'dongdong_snowstorm_manor_v1' ||
+        key === 'dongdong_cloud_observatory_v1'
+      ) {
+        syncProgress();
+      }
+    };
     syncProgress();
     syncGameSettings();
     window.addEventListener('dongdong:coins-changed', syncProgress);
@@ -891,8 +934,7 @@ export function PixelAuroraTown({
     window.addEventListener(CLOUD_OBSERVATORY_CHANGED_EVENT, syncProgress);
     window.addEventListener(GAME_SETTINGS_CHANGED_EVENT, syncGameSettings);
     window.addEventListener('furrytown:save-slot-changed', onSlotChanged);
-    window.addEventListener('storage', syncProgress);
-    window.addEventListener('storage', syncGameSettings);
+    window.addEventListener('storage', onStorage);
     window.addEventListener('focus', syncProgress);
     document.addEventListener('visibilitychange', onVisibility);
     const interval = window.setInterval(() => {
@@ -906,8 +948,7 @@ export function PixelAuroraTown({
       window.removeEventListener(CLOUD_OBSERVATORY_CHANGED_EVENT, syncProgress);
       window.removeEventListener(GAME_SETTINGS_CHANGED_EVENT, syncGameSettings);
       window.removeEventListener('furrytown:save-slot-changed', onSlotChanged);
-      window.removeEventListener('storage', syncProgress);
-      window.removeEventListener('storage', syncGameSettings);
+      window.removeEventListener('storage', onStorage);
       window.removeEventListener('focus', syncProgress);
       document.removeEventListener('visibilitychange', onVisibility);
       window.clearInterval(interval);
@@ -918,6 +959,26 @@ export function PixelAuroraTown({
       disposeAuroraTownSceneCaches();
     };
   }, []);
+
+  const stationConfirmReturnFocusRef = useRef<HTMLElement | null>(null);
+  const stationConfirmDefaultBtnRef = useRef<HTMLButtonElement | null>(null);
+  const isStationConfirmOpen = activePanel === 'station_confirm';
+  useEffect(() => {
+    if (!isStationConfirmOpen || typeof document === 'undefined') return;
+    stationConfirmReturnFocusRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const raf = window.requestAnimationFrame(() => {
+      stationConfirmDefaultBtnRef.current?.focus({ preventScroll: true });
+    });
+    return () => {
+      window.cancelAnimationFrame(raf);
+      const returnEl = stationConfirmReturnFocusRef.current;
+      stationConfirmReturnFocusRef.current = null;
+      if (returnEl && returnEl.isConnected) {
+        returnEl.focus({ preventScroll: true });
+      }
+    };
+  }, [isStationConfirmOpen]);
 
   const measureScrollMetrics = useCallback((scrollEl?: HTMLDivElement | null) => {
     const el = scrollEl ?? stageScrollRef.current;
@@ -4044,6 +4105,7 @@ export function PixelAuroraTown({
               </p>
               <div className="flex justify-end gap-2">
                 <button
+                  ref={stationConfirmDefaultBtnRef}
                   type="button"
                   onClick={() => setActivePanel(null)}
                   className="px-btn px-3 py-1.5 text-xs"

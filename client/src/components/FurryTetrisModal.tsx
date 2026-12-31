@@ -36,6 +36,7 @@ import {
   type KoiParticle,
 } from '../lib/koiParticleEngine';
 import { soundEngine } from '../lib/sound';
+import { isPixelcoreReducedMotion } from '../lib/pixelcoreLighting2D';
 import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
 import {
   isElementOccludedByBlockingDialog,
@@ -257,6 +258,7 @@ interface HudSnapshot {
   tetrisBonusCoins: number;
   settlementCoins: number;
   coinSaveFailed: boolean;
+  bestSaveFailed: boolean;
   isNewBestScore: boolean;
   isNewMaxLines: boolean;
   isNewBestLevel: boolean;
@@ -496,12 +498,13 @@ function loadTetrisBest(): TetrisBestRecord {
   }
 }
 
-function saveTetrisBest(rec: TetrisBestRecord): void {
+function saveTetrisBest(rec: TetrisBestRecord): boolean {
   try {
-    if (typeof window === 'undefined' || !window.localStorage) return;
+    if (typeof window === 'undefined' || !window.localStorage) return false;
     window.localStorage.setItem(BEST_STORAGE_KEY, JSON.stringify(rec));
+    return true;
   } catch {
-    // Ignore storage quota errors gracefully
+    return false;
   }
 }
 
@@ -591,65 +594,67 @@ function drawNeonPixelBlock(
   const s = Math.round(size);
 
   ctx.save();
-  if (alpha < 1) ctx.globalAlpha = alpha;
+  try {
+    if (alpha < 1) ctx.globalAlpha = alpha;
 
-  // 1. Crisp 1px dark outer pixel border
-  ctx.fillStyle = '#090d1a';
-  ctx.fillRect(x, y, s, s);
+    // 1. Crisp 1px dark outer pixel border
+    ctx.fillStyle = '#090d1a';
+    ctx.fillRect(x, y, s, s);
 
-  // 2. Main neon fill
-  ctx.fillStyle = style.main;
-  ctx.fillRect(x + 1, y + 1, s - 2, s - 2);
-
-  // 3. Top & Left bright bevel highlight
-  const bev = Math.max(2, Math.floor(s * 0.14));
-  ctx.fillStyle = style.light;
-  ctx.fillRect(x + 1, y + 1, s - 2, bev);
-  ctx.fillRect(x + 1, y + 1, bev, s - 2);
-
-  // 4. Bottom & Right deep bevel shadow
-  ctx.fillStyle = style.dark;
-  ctx.fillRect(x + 1, y + s - 1 - bev, s - 2, bev);
-  ctx.fillRect(x + s - 1 - bev, y + 1, bev, s - 2);
-
-  // 5. Crisp top-left corner specular pixel
-  ctx.fillStyle = style.rim;
-  ctx.fillRect(x + 1, y + 1, bev, bev);
-
-  // 6. Recessed inner neon panel
-  const inset = bev + 2;
-  if (s - inset * 2 >= 6) {
-    ctx.fillStyle = style.dark;
-    ctx.globalAlpha = alpha * 0.24;
-    ctx.fillRect(x + inset, y + inset, s - inset * 2, s - inset * 2);
-    ctx.globalAlpha = alpha;
-  }
-
-  // 7. Subtle Furry paw-highlight pixel glint (3 tiny toe beans + mini pad)
-  if (s >= 18) {
-    const cx = x + Math.floor(s * 0.5);
-    const cy = y + Math.floor(s * 0.52);
-    ctx.fillStyle = style.pawTint;
-    // 3 tiny toe pixels
-    ctx.fillRect(cx - 4, cy - 3, 2, 2);
-    ctx.fillRect(cx - 1, cy - 5, 2, 2);
-    ctx.fillRect(cx + 2, cy - 3, 2, 2);
-    // Mini main paw pad
-    ctx.fillRect(cx - 3, cy, 6, 3);
-    ctx.fillRect(cx - 2, cy + 3, 4, 1);
-  } else if (s >= 10) {
-    ctx.fillStyle = style.rim;
-    ctx.fillRect(x + 3, y + 3, 2, 2);
-  }
-
-  // 8. Lock-delay / line-clear flash overlay
-  if (flashMix > 0) {
-    ctx.fillStyle = '#ffffff';
-    ctx.globalAlpha = Math.min(0.9, alpha * flashMix);
+    // 2. Main neon fill
+    ctx.fillStyle = style.main;
     ctx.fillRect(x + 1, y + 1, s - 2, s - 2);
-  }
 
-  ctx.restore();
+    // 3. Top & Left bright bevel highlight
+    const bev = Math.max(2, Math.floor(s * 0.14));
+    ctx.fillStyle = style.light;
+    ctx.fillRect(x + 1, y + 1, s - 2, bev);
+    ctx.fillRect(x + 1, y + 1, bev, s - 2);
+
+    // 4. Bottom & Right deep bevel shadow
+    ctx.fillStyle = style.dark;
+    ctx.fillRect(x + 1, y + s - 1 - bev, s - 2, bev);
+    ctx.fillRect(x + s - 1 - bev, y + 1, bev, s - 2);
+
+    // 5. Crisp top-left corner specular pixel
+    ctx.fillStyle = style.rim;
+    ctx.fillRect(x + 1, y + 1, bev, bev);
+
+    // 6. Recessed inner neon panel
+    const inset = bev + 2;
+    if (s - inset * 2 >= 6) {
+      ctx.fillStyle = style.dark;
+      ctx.globalAlpha = alpha * 0.24;
+      ctx.fillRect(x + inset, y + inset, s - inset * 2, s - inset * 2);
+      ctx.globalAlpha = alpha;
+    }
+
+    // 7. Subtle Furry paw-highlight pixel glint (3 tiny toe beans + mini pad)
+    if (s >= 18) {
+      const cx = x + Math.floor(s * 0.5);
+      const cy = y + Math.floor(s * 0.52);
+      ctx.fillStyle = style.pawTint;
+      // 3 tiny toe pixels
+      ctx.fillRect(cx - 4, cy - 3, 2, 2);
+      ctx.fillRect(cx - 1, cy - 5, 2, 2);
+      ctx.fillRect(cx + 2, cy - 3, 2, 2);
+      // Mini main paw pad
+      ctx.fillRect(cx - 3, cy, 6, 3);
+      ctx.fillRect(cx - 2, cy + 3, 4, 1);
+    } else if (s >= 10) {
+      ctx.fillStyle = style.rim;
+      ctx.fillRect(x + 3, y + 3, 2, 2);
+    }
+
+    // 8. Lock-delay / line-clear flash overlay
+    if (flashMix > 0) {
+      ctx.fillStyle = '#ffffff';
+      ctx.globalAlpha = Math.min(0.9, alpha * flashMix);
+      ctx.fillRect(x + 1, y + 1, s - 2, s - 2);
+    }
+  } finally {
+    ctx.restore();
+  }
 }
 
 function drawGhostBlock(
@@ -666,39 +671,42 @@ function drawGhostBlock(
   const s = Math.round(size);
 
   ctx.save();
-  // Translucent neon landing fill
-  ctx.fillStyle = style.ghostFill;
-  ctx.fillRect(x + 2, y + 2, s - 4, s - 4);
+  try {
+    // Translucent neon landing fill
+    ctx.fillStyle = style.ghostFill;
+    ctx.fillRect(x + 2, y + 2, s - 4, s - 4);
 
-  // Crisp translucent dashed outline (4-edge integer fillRect, zero strokeRect/setLineDash)
-  ctx.fillStyle = style.ghostStroke;
-  ctx.globalAlpha = 0.65 + 0.22 * pulse;
-  const dash = 4;
-  const step = 7;
-  const t = 2;
-  const ox = x + 2;
-  const oy = y + 2;
-  const ow = s - 4;
-  const oh = s - 4;
-  for (let dx = 0; dx < ow; dx += step) {
-    const seg = Math.min(dash, ow - dx);
-    ctx.fillRect(ox + dx, oy, seg, t);
-    ctx.fillRect(ox + dx, oy + oh - t, seg, t);
-  }
-  for (let dy = t; dy < oh - t; dy += step) {
-    const seg = Math.min(dash, oh - t - dy);
-    ctx.fillRect(ox, oy + dy, t, seg);
-    ctx.fillRect(ox + ow - t, oy + dy, t, seg);
-  }
+    // Crisp translucent dashed outline (4-edge integer fillRect, zero strokeRect/setLineDash)
+    ctx.fillStyle = style.ghostStroke;
+    ctx.globalAlpha = 0.65 + 0.22 * pulse;
+    const dash = 4;
+    const step = 7;
+    const t = 2;
+    const ox = x + 2;
+    const oy = y + 2;
+    const ow = s - 4;
+    const oh = s - 4;
+    for (let dx = 0; dx < ow; dx += step) {
+      const seg = Math.min(dash, ow - dx);
+      ctx.fillRect(ox + dx, oy, seg, t);
+      ctx.fillRect(ox + dx, oy + oh - t, seg, t);
+    }
+    for (let dy = t; dy < oh - t; dy += step) {
+      const seg = Math.min(dash, oh - t - dy);
+      ctx.fillRect(ox, oy + dy, t, seg);
+      ctx.fillRect(ox + ow - t, oy + dy, t, seg);
+    }
 
-  // Crisp 2px pixel corner ticks
-  ctx.fillStyle = style.light;
-  ctx.globalAlpha = 0.85;
-  ctx.fillRect(x + 1, y + 1, 3, 2);
-  ctx.fillRect(x + s - 4, y + 1, 3, 2);
-  ctx.fillRect(x + 1, y + s - 3, 3, 2);
-  ctx.fillRect(x + s - 4, y + s - 3, 3, 2);
-  ctx.restore();
+    // Crisp 2px pixel corner ticks
+    ctx.fillStyle = style.light;
+    ctx.globalAlpha = 0.85;
+    ctx.fillRect(x + 1, y + 1, 3, 2);
+    ctx.fillRect(x + s - 4, y + 1, 3, 2);
+    ctx.fillRect(x + 1, y + s - 3, 3, 2);
+    ctx.fillRect(x + s - 4, y + s - 3, 3, 2);
+  } finally {
+    ctx.restore();
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -796,6 +804,7 @@ interface EngineState {
   tetrisBonusCoins: number;
   settlementCoins: number;
   coinSaveFailed: boolean;
+  bestSaveFailed: boolean;
   previousBest: number;
   isNewBestScore: boolean;
   isNewMaxLines: boolean;
@@ -908,6 +917,7 @@ export function FurryTetrisModal({
       tetrisBonusCoins: 0,
       settlementCoins: 0,
       coinSaveFailed: false,
+      bestSaveFailed: false,
       previousBest: bestRef.current.bestScore,
       isNewBestScore: false,
       isNewMaxLines: false,
@@ -981,7 +991,8 @@ export function FurryTetrisModal({
       tetrisBonusCoins: st.tetrisBonusCoins,
       settlementCoins: st.settlementCoins,
       coinSaveFailed: st.coinSaveFailed,
-      isNewBestScore: st.score > 0 && st.score > st.previousBest,
+      bestSaveFailed: st.bestSaveFailed,
+      isNewBestScore: st.isNewBestScore,
       isNewMaxLines: st.isNewMaxLines,
       isNewBestLevel: st.isNewBestLevel,
     };
@@ -1063,9 +1074,22 @@ export function FurryTetrisModal({
       stateRef.current = createInitialEngineState(stateRef.current.startLevel);
       syncHud();
     };
+    const handleStorage = (ev: StorageEvent) => {
+      if (ev.storageArea !== window.localStorage) return;
+      if (ev.key === null || ev.key === BEST_STORAGE_KEY) {
+        const freshBest = loadTetrisBest();
+        bestRef.current = freshBest;
+        setBestRecord(freshBest);
+      }
+      if (ev.key === null || ev.key === 'dongdong_lying_flat_v1') {
+        setWalletCoins(getTownHoneyCoins());
+      }
+    };
     window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+    window.addEventListener('storage', handleStorage);
     return () => {
       window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+      window.removeEventListener('storage', handleStorage);
     };
   }, [createInitialEngineState, syncHud]);
 
@@ -1165,9 +1189,6 @@ export function FurryTetrisModal({
     const nextScore = Math.max(prev.bestScore, st.score);
     const nextLines = Math.max(prev.maxLines, st.lines);
     const nextLevel = Math.max(prev.bestLevel, st.level);
-    if (st.score > 0 && st.score > st.previousBest) st.isNewBestScore = true;
-    if (st.lines > prev.maxLines) st.isNewMaxLines = true;
-    if (st.level > prev.bestLevel) st.isNewBestLevel = true;
 
     if (
       nextScore !== prev.bestScore ||
@@ -1179,10 +1200,26 @@ export function FurryTetrisModal({
         maxLines: nextLines,
         bestLevel: nextLevel,
       };
+      const saved = saveTetrisBest(updated);
+      if (!saved) {
+        st.bestSaveFailed = true;
+        st.isNewBestScore = false;
+        st.isNewMaxLines = false;
+        st.isNewBestLevel = false;
+        bestRef.current = prev;
+        setBestRecord(prev);
+        return;
+      }
+      st.bestSaveFailed = false;
       bestRef.current = updated;
-      saveTetrisBest(updated);
       setBestRecord(updated);
+    } else {
+      st.bestSaveFailed = false;
     }
+
+    if (st.score > 0 && st.score > st.previousBest) st.isNewBestScore = true;
+    if (st.lines > prev.maxLines) st.isNewMaxLines = true;
+    if (st.level > prev.bestLevel) st.isNewBestLevel = true;
   }, []);
 
   const spawnVfx = useCallback(
@@ -2312,16 +2349,19 @@ export function FurryTetrisModal({
       ctx.imageSmoothingEnabled = false;
       ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
 
+      const reducedMotion = isPixelcoreReducedMotion();
+
       // Compute screen-shake offset
       let shakeX = 0;
       let shakeY = 0;
-      if (st.shakeTimer > 0) {
+      if (st.shakeTimer > 0 && !reducedMotion) {
         const mag = st.shakeIntensity * (st.shakeTimer / 0.34);
         shakeX = Math.round((Math.random() * 2 - 1) * mag);
         shakeY = Math.round((Math.random() * 2 - 1) * mag);
       }
 
       ctx.save();
+      try {
       ctx.translate(shakeX, shakeY);
 
       // 1. Deep Neon Synthwave Cabinet Background
@@ -2400,12 +2440,15 @@ export function FurryTetrisModal({
         if (th <= 0) continue;
         const ratio = Math.max(0, tr.life / tr.maxLife);
         ctx.save();
-        ctx.globalAlpha = ratio * 0.28;
-        ctx.translate(tr.x + 2, tr.yTop);
-        ctx.scale(1, th);
-        ctx.fillStyle = getCachedTetrisTrailGrad(ctx, tr.color);
-        ctx.fillRect(0, 0, tr.w - 4, 1);
-        ctx.restore();
+        try {
+          ctx.globalAlpha = ratio * 0.28;
+          ctx.translate(tr.x + 2, tr.yTop);
+          ctx.scale(1, th);
+          ctx.fillStyle = getCachedTetrisTrailGrad(ctx, tr.color);
+          ctx.fillRect(0, 0, tr.w - 4, 1);
+        } finally {
+          ctx.restore();
+        }
       }
 
       // 5. Locked Board Cells (with Line Clear Flash Sweep)
@@ -2424,14 +2467,14 @@ export function FurryTetrisModal({
           const by = BOARD_PAD + r * CELL;
 
           if (isClearing) {
-            const flashWhite = 0.55 + 0.45 * Math.sin(flashRatio * Math.PI * 3);
+            const flashWhite = reducedMotion ? 0 : 0.55 + 0.45 * Math.sin(flashRatio * Math.PI * 3);
             drawNeonPixelBlock(ctx, bx, by, CELL, cellType, 0.35 + 0.65 * flashRatio, flashWhite);
           } else {
             drawNeonPixelBlock(ctx, bx, by, CELL, cellType, 1, 0);
           }
         }
 
-        if (isClearing) {
+        if (isClearing && !reducedMotion) {
           const by = BOARD_PAD + r * CELL;
           ctx.fillStyle = st.clearingRows.length === 4 ? '#fef08a' : '#e0f2fe';
           ctx.globalAlpha = flashRatio * 0.65;
@@ -2520,13 +2563,16 @@ export function FurryTetrisModal({
         const fl = st.floaters[i];
         const alpha = Math.max(0, Math.min(1, (fl.life / fl.maxLife) * 1.4));
         ctx.save();
-        ctx.globalAlpha = alpha;
-        ctx.font = 'bold 13px monospace';
-        ctx.fillStyle = '#090d1a';
-        ctx.fillText(fl.text, Math.round(fl.x) + 1, Math.round(fl.y) + 1);
-        ctx.fillStyle = fl.color;
-        ctx.fillText(fl.text, Math.round(fl.x), Math.round(fl.y));
-        ctx.restore();
+        try {
+          ctx.globalAlpha = alpha;
+          ctx.font = 'bold 13px monospace';
+          ctx.fillStyle = '#090d1a';
+          ctx.fillText(fl.text, Math.round(fl.x) + 1, Math.round(fl.y) + 1);
+          ctx.fillStyle = fl.color;
+          ctx.fillText(fl.text, Math.round(fl.x), Math.round(fl.y));
+        } finally {
+          ctx.restore();
+        }
       }
 
       // 10. Crisp Center Celebration Banner ("★ FURRY TETRIS!! +800" / Combo)
@@ -2541,30 +2587,33 @@ export function FurryTetrisModal({
         const by = Math.round(BOARD_PAD + (ROWS * CELL) * 0.34 - bh * 0.5 - yOff);
 
         ctx.save();
-        ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
-        ctx.fillStyle = 'rgba(9, 13, 28, 0.92)';
-        ctx.fillRect(bx, by, bw, bh);
-        ctx.fillStyle = bn.accent;
-        ctx.fillRect(bx, by, bw, 2);
-        ctx.fillRect(bx, by + bh - 2, bw, 2);
-        ctx.fillRect(bx, by + 2, 2, bh - 4);
-        ctx.fillRect(bx + bw - 2, by + 2, 2, bh - 4);
+        try {
+          ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+          ctx.fillStyle = 'rgba(9, 13, 28, 0.92)';
+          ctx.fillRect(bx, by, bw, bh);
+          ctx.fillStyle = bn.accent;
+          ctx.fillRect(bx, by, bw, 2);
+          ctx.fillRect(bx, by + bh - 2, bw, 2);
+          ctx.fillRect(bx, by + 2, 2, bh - 4);
+          ctx.fillRect(bx + bw - 2, by + 2, 2, bh - 4);
 
-        // Corner accent dots
-        ctx.fillStyle = bn.color;
-        ctx.fillRect(bx + 3, by + 3, 4, 4);
-        ctx.fillRect(bx + bw - 7, by + 3, 4, 4);
-        ctx.fillRect(bx + 3, by + bh - 7, 4, 4);
-        ctx.fillRect(bx + bw - 7, by + bh - 7, 4, 4);
+          // Corner accent dots
+          ctx.fillStyle = bn.color;
+          ctx.fillRect(bx + 3, by + 3, 4, 4);
+          ctx.fillRect(bx + bw - 7, by + 3, 4, 4);
+          ctx.fillRect(bx + 3, by + bh - 7, 4, 4);
+          ctx.fillRect(bx + bw - 7, by + bh - 7, 4, 4);
 
-        ctx.font = bn.big ? '900 13px system-ui, sans-serif' : '800 12px system-ui, sans-serif';
-        ctx.fillStyle = bn.color;
-        ctx.fillText(bn.text, CANVAS_W / 2, by + (bn.big ? 21 : 17));
+          ctx.font = bn.big ? '900 13px system-ui, sans-serif' : '800 12px system-ui, sans-serif';
+          ctx.fillStyle = bn.color;
+          ctx.fillText(bn.text, CANVAS_W / 2, by + (bn.big ? 21 : 17));
 
-        ctx.font = '700 10px system-ui, sans-serif';
-        ctx.fillStyle = '#e2e8f0';
-        ctx.fillText(bn.subtext, CANVAS_W / 2, by + (bn.big ? 40 : 33));
-        ctx.restore();
+          ctx.font = '700 10px system-ui, sans-serif';
+          ctx.fillStyle = '#e2e8f0';
+          ctx.fillText(bn.subtext, CANVAS_W / 2, by + (bn.big ? 40 : 33));
+        } finally {
+          ctx.restore();
+        }
       }
 
       // Crisp Inner Board Frame Outline (non-overlapping 4-edge integer fillRect, t = 2)
@@ -2577,8 +2626,9 @@ export function FurryTetrisModal({
       ctx.fillRect(fx, fy + fh - 2, fw, 2);
       ctx.fillRect(fx, fy + 2, 2, fh - 4);
       ctx.fillRect(fx + fw - 2, fy + 2, 2, fh - 4);
-
-      ctx.restore();
+      } finally {
+        ctx.restore();
+      }
     };
 
     const tick = (now: number) => {
@@ -3280,6 +3330,14 @@ export function FurryTetrisModal({
                     {hud.coinSaveFailed && (
                       <div className="mt-1 border border-rose-400/70 bg-rose-950/60 px-2 py-1 text-center text-[10px] font-bold text-rose-200">
                         × 账本存储写入失败，本局蜜罐币暂未入账，请释放存储空间后重试
+                      </div>
+                    )}
+                    {hud.bestSaveFailed && (
+                      <div
+                        role="alert"
+                        className="mt-1 border border-amber-400/70 bg-amber-950/70 px-2 py-1 text-center text-[10px] font-bold text-amber-200"
+                      >
+                        ⚠ 浏览器存储空间不足，本次最高纪录未能写入本地存档
                       </div>
                     )}
                   </div>

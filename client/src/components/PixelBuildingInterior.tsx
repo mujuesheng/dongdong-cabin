@@ -67,6 +67,7 @@ import {
   type WorldPlayerActionState,
 } from '../lib/worldInteractions';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
+import { isPixelcoreReducedMotion } from '../lib/pixelcoreLighting2D';
 import {
   BARD_BGM_EVENT,
   RfMagicShopModal,
@@ -901,9 +902,33 @@ export function PixelBuildingInterior({
       }
       setToastMsg(null);
     };
+    const onStorage = (ev: StorageEvent) => {
+      try {
+        if (ev.storageArea && ev.storageArea !== window.localStorage) return;
+      } catch {
+        return;
+      }
+      const key = ev.key;
+      if (
+        key === null ||
+        key === TAVERN_COMM_STORAGE_KEY ||
+        key === 'furry_town_active_slot_v1'
+      ) {
+        setClaimedCommissions(readClaimedCommissionsForDay(getLocalDateKey()));
+      }
+      if (
+        key === null ||
+        key === 'dongdong_lying_flat_v1' ||
+        key === 'dongdong_town_meta_v1' ||
+        key === 'furry_town_active_slot_v1'
+      ) {
+        syncCoins();
+      }
+    };
     window.addEventListener(BARD_BGM_EVENT, syncBard);
     window.addEventListener('dongdong:coins-changed', syncCoins);
     window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+    window.addEventListener('storage', onStorage);
     const timer = window.setInterval(() => {
       if (document.hidden || document.documentElement.dataset.titleScreenOpen === 'true') return;
       syncCoins();
@@ -913,6 +938,7 @@ export function PixelBuildingInterior({
       window.removeEventListener(BARD_BGM_EVENT, syncBard);
       window.removeEventListener('dongdong:coins-changed', syncCoins);
       window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+      window.removeEventListener('storage', onStorage);
       window.clearInterval(timer);
       if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
       if (pendingDialogTimerRef.current !== null) window.clearTimeout(pendingDialogTimerRef.current);
@@ -2190,10 +2216,12 @@ export function PixelBuildingInterior({
       if (canvas && canvas.width > 0 && canvas.height > 0) {
         const ctx = canvas.getContext('2d');
         if (ctx && ctx.canvas.width > 0 && ctx.canvas.height > 0) {
+          const reducedMotion = isPixelcoreReducedMotion();
+          const fxTimeMs = reducedMotion ? 0 : now;
           ctx.setTransform(2, 0, 0, 2, 0, 0);
           renderBuildingInteriorScene(ctx, {
             buildingId: curId,
-            timeMs: now,
+            timeMs: fxTimeMs,
             skyMode: skyModeRef.current,
             playerX: av.x,
             playerY: av.y,
@@ -2217,7 +2245,7 @@ export function PixelBuildingInterior({
           ctx.save();
           try {
             ctx.imageSmoothingEnabled = false;
-            vfxRef.current.render(ctx, now / 1000);
+            vfxRef.current.render(ctx, fxTimeMs / 1000);
           } finally {
             ctx.restore();
           }
@@ -3018,7 +3046,7 @@ export function PixelBuildingInterior({
             aria-label={activeNpcDialog.npc.name}
             data-interior-inline-dialog="true"
             data-px-theme={pxTheme}
-            className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[70] flex items-end justify-center bg-black/68 backdrop-blur-[2px] sm:items-center [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-1"
+            className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[70] flex items-end justify-center bg-black/68 sm:items-center [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-1"
             onMouseDown={handleBackdropMouseDown}
             onClick={(e) => handleBackdropClick(e, () => setActiveNpcDialog(null))}
           >

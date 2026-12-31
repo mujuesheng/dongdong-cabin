@@ -366,19 +366,19 @@ function drawCoralCameoNamePill(
 
   ctx.save();
   try {
-    ctx.font = 'bold 7px "ArkPixel", monospace';
+    ctx.font = 'bold 10px "FurryPixel", monospace';
     const textW = Math.ceil(ctx.measureText(label).width);
     const diamondW = 6;
     const sparkW = undiscovered ? 7 : 0;
     const padX = 5;
     const pillW = Math.max(36, padX * 2 + diamondW + textW + sparkW);
-    const pillH = 13;
+    const pillH = 15;
     const rawBx = Math.round(cx - pillW / 2);
     const bx =
       minBound <= maxBound - pillW
         ? Math.max(minBound, Math.min(maxBound - pillW, rawBx))
         : Math.round((minBound + maxBound - pillW) / 2);
-    const by = Math.round(y - 65);
+    const by = Math.round(y - 67);
 
     ctx.fillStyle = 'rgba(4, 24, 38, 0.72)';
     ctx.fillRect(bx + 1, by + 1, pillW, pillH);
@@ -399,7 +399,7 @@ function drawCoralCameoNamePill(
 
     // Crisp 4x4 pixel diamond
     const dx = bx + padX;
-    const dy = by + 4;
+    const dy = by + 5;
     ctx.fillStyle = accent;
     ctx.fillRect(dx + 1, dy, 2, 1);
     ctx.fillRect(dx, dy + 1, 4, 2);
@@ -410,11 +410,11 @@ function drawCoralCameoNamePill(
     ctx.fillStyle = '#f0fdfa';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText(label, dx + diamondW, by + 7);
+    ctx.fillText(label, dx + diamondW, by + 8);
 
     if (undiscovered) {
       const sx = bx + pillW - padX - 2;
-      const sy = by + 6;
+      const sy = by + 7;
       const pulse = Math.floor(timeMs / 240) % 2;
       ctx.fillStyle = pulse === 0 ? '#fde047' : '#f59e0b';
       ctx.fillRect(sx - 1, sy, 3, 1);
@@ -833,13 +833,37 @@ export function PixelCoralIsland({
       setNpcQuoteIdx(0);
       setCameoResult(null);
     };
+    const onStorage = (ev: StorageEvent) => {
+      try {
+        if (ev.storageArea && ev.storageArea !== window.localStorage) return;
+      } catch {
+        return;
+      }
+      const key = ev.key;
+      if (
+        key === null ||
+        key === 'furry_town_settings_v1' ||
+        key === 'furry_town_active_slot_v1'
+      ) {
+        syncGameSettings();
+      }
+      if (
+        key === null ||
+        key === 'dongdong_lying_flat_v1' ||
+        key === 'dongdong_town_meta_v1' ||
+        key === 'furry_town_active_slot_v1' ||
+        key === CORAL_EXPLORE_STORAGE_KEY ||
+        key === 'dongdong_ghost_ship_v1'
+      ) {
+        onCoinsChanged();
+      }
+    };
     syncGameSettings();
     window.addEventListener('dongdong:coins-changed', onCoinsChanged);
     window.addEventListener(GAME_SETTINGS_CHANGED_EVENT, syncGameSettings);
     window.addEventListener('furrytown:save-slot-changed', onSlotChanged);
     window.addEventListener('focus', onCoinsChanged);
-    window.addEventListener('storage', onCoinsChanged);
-    window.addEventListener('storage', syncGameSettings);
+    window.addEventListener('storage', onStorage);
     const interval = window.setInterval(() => {
       if (document.hidden || document.documentElement.dataset.titleScreenOpen === 'true') return;
       onCoinsChanged();
@@ -850,8 +874,7 @@ export function PixelCoralIsland({
       window.removeEventListener(GAME_SETTINGS_CHANGED_EVENT, syncGameSettings);
       window.removeEventListener('furrytown:save-slot-changed', onSlotChanged);
       window.removeEventListener('focus', onCoinsChanged);
-      window.removeEventListener('storage', onCoinsChanged);
-      window.removeEventListener('storage', syncGameSettings);
+      window.removeEventListener('storage', onStorage);
       window.clearInterval(interval);
       if (toastTimerRef.current !== null) {
         window.clearTimeout(toastTimerRef.current);
@@ -860,6 +883,26 @@ export function PixelCoralIsland({
       disposeCoralIslandSceneCaches();
     };
   }, []);
+
+  const dockConfirmReturnFocusRef = useRef<HTMLElement | null>(null);
+  const dockConfirmDefaultBtnRef = useRef<HTMLButtonElement | null>(null);
+  const isDockConfirmOpen = activePanel === 'dock_confirm';
+  useEffect(() => {
+    if (!isDockConfirmOpen || typeof document === 'undefined') return;
+    dockConfirmReturnFocusRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const raf = window.requestAnimationFrame(() => {
+      dockConfirmDefaultBtnRef.current?.focus({ preventScroll: true });
+    });
+    return () => {
+      window.cancelAnimationFrame(raf);
+      const returnEl = dockConfirmReturnFocusRef.current;
+      dockConfirmReturnFocusRef.current = null;
+      if (returnEl && returnEl.isConnected) {
+        returnEl.focus({ preventScroll: true });
+      }
+    };
+  }, [isDockConfirmOpen]);
 
   const measureScrollMetrics = useCallback((scrollEl?: HTMLDivElement | null) => {
     const el = scrollEl ?? stageScrollRef.current;
@@ -3360,6 +3403,7 @@ export function PixelCoralIsland({
               </p>
               <div className="flex justify-end gap-2">
                 <button
+                  ref={dockConfirmDefaultBtnRef}
                   type="button"
                   onClick={() => setActivePanel(null)}
                   className="px-btn px-3 py-1.5 text-xs"

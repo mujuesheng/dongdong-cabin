@@ -25,6 +25,7 @@ import {
   subscribeVisibleDialogs,
 } from '../lib/externalDialogTracker';
 import { soundEngine } from '../lib/sound';
+import { isPixelcoreReducedMotion } from '../lib/pixelcoreLighting2D';
 import { useVisibilityPause } from '../lib/useVisibilityPause';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
@@ -265,12 +266,13 @@ function loadBestRecord(): BestRecord {
   }
 }
 
-function saveBestRecord(record: BestRecord): void {
+function saveBestRecord(record: BestRecord): boolean {
   try {
-    if (typeof window === 'undefined' || !window.localStorage) return;
+    if (typeof window === 'undefined' || !window.localStorage) return false;
     window.localStorage.setItem(BEST_STORAGE_KEY, JSON.stringify(record));
+    return true;
   } catch {
-    // Ignore private-mode / quota errors.
+    return false;
   }
 }
 
@@ -342,6 +344,7 @@ interface HudState {
   isNewBest: boolean;
   coinsEarnedRun: number;
   coinSaveFailed: boolean;
+  bestSaveFailed: boolean;
   walletCoins: number;
   zoneToast: string | null;
   eventToast: string | null;
@@ -1322,6 +1325,7 @@ export function FurrySkyRunner3DModal({
       isNewBest: false,
       coinsEarnedRun: 0,
       coinSaveFailed: false,
+      bestSaveFailed: false,
       walletCoins: getTownHoneyCoins(),
       zoneToast: null,
       eventToast: null,
@@ -1978,6 +1982,7 @@ export function FurrySkyRunner3DModal({
       isNewBest: false,
       coinsEarnedRun: 0,
       coinSaveFailed: false,
+      bestSaveFailed: false,
       walletCoins: getTownHoneyCoins(),
       runDeposited: false,
       zoneToast: null as string | null,
@@ -2019,6 +2024,7 @@ export function FurrySkyRunner3DModal({
         isNewBest: sim.isNewBest,
         coinsEarnedRun: sim.coinsEarnedRun,
         coinSaveFailed: sim.coinSaveFailed,
+        bestSaveFailed: sim.bestSaveFailed,
         walletCoins: sim.walletCoins,
         zoneToast: sim.zoneToast,
         eventToast: sim.eventToast,
@@ -2206,15 +2212,33 @@ export function FurrySkyRunner3DModal({
 
       const finalDist = Math.floor(sim.distance);
       const finalScore = Math.floor(sim.score);
-      const isNew =
-        (finalDist > 0 && finalDist > sim.bestDistance) ||
-        (finalScore > 0 && finalScore > sim.bestScore);
-      if (isNew) {
-        sim.bestDistance = Math.max(sim.bestDistance, finalDist);
-        sim.bestScore = Math.max(sim.bestScore, finalScore);
-        saveBestRecord({ bestDistance: sim.bestDistance, bestScore: sim.bestScore });
+      const freshBest = loadBestRecord();
+      const mergedBest: BestRecord = {
+        bestDistance: Math.max(freshBest.bestDistance, finalDist),
+        bestScore: Math.max(freshBest.bestScore, finalScore),
+      };
+      const beatFresh =
+        (finalDist > 0 && finalDist > freshBest.bestDistance) ||
+        (finalScore > 0 && finalScore > freshBest.bestScore);
+      if (beatFresh) {
+        const saved = saveBestRecord(mergedBest);
+        if (saved) {
+          sim.bestDistance = mergedBest.bestDistance;
+          sim.bestScore = mergedBest.bestScore;
+          sim.isNewBest = true;
+          sim.bestSaveFailed = false;
+        } else {
+          sim.bestDistance = freshBest.bestDistance;
+          sim.bestScore = freshBest.bestScore;
+          sim.isNewBest = false;
+          sim.bestSaveFailed = true;
+        }
+      } else {
+        sim.bestDistance = freshBest.bestDistance;
+        sim.bestScore = freshBest.bestScore;
+        sim.isNewBest = false;
+        sim.bestSaveFailed = false;
       }
-      sim.isNewBest = isNew;
 
       if (!sim.runDeposited) {
         const hasGenuineProgress =
@@ -2279,9 +2303,13 @@ export function FurrySkyRunner3DModal({
       sim.honeyCrystals = 0;
       sim.spawnCooldown = 4;
       sim.rowCount = 0;
+      const freshBest = loadBestRecord();
+      sim.bestDistance = freshBest.bestDistance;
+      sim.bestScore = freshBest.bestScore;
       sim.isNewBest = false;
       sim.coinsEarnedRun = 0;
       sim.coinSaveFailed = false;
+      sim.bestSaveFailed = false;
       sim.runDeposited = false;
       sim.walletCoins = getTownHoneyCoins();
       sim.zoneToast = `Zone 1 · ${ZONES[0].name}`;
@@ -3041,21 +3069,32 @@ export function FurrySkyRunner3DModal({
       pCol.needsUpdate = true;
 
       // Dynamic Camera Tracking, FOV Warp on Turbo Boost & Hit Shake
-      const targetFov = sim.boostActive ? 77 : 62 + Math.min(5, (forwardSpeed - 18) * 0.2);
+      const reducedMotion = isPixelcoreReducedMotion();
+      const targetFov = reducedMotion
+        ? 62
+        : sim.boostActive
+          ? 77
+          : 62 + Math.min(5, (forwardSpeed - 18) * 0.2);
       if (Math.abs(camera.fov - targetFov) > 0.05) {
         camera.fov += (targetFov - camera.fov) * (1 - Math.exp(-6.5 * dt));
         camera.updateProjectionMatrix();
       }
 
-      const shakeX = sim.shakeTimer > 0 ? (Math.random() - 0.5) * 0.48 * (sim.shakeTimer / 0.34) : 0;
-      const shakeY = sim.shakeTimer > 0 ? (Math.random() - 0.5) * 0.42 * (sim.shakeTimer / 0.34) : 0;
+      const shakeX =
+        !reducedMotion && sim.shakeTimer > 0
+          ? (Math.random() - 0.5) * 0.48 * (sim.shakeTimer / 0.34)
+          : 0;
+      const shakeY =
+        !reducedMotion && sim.shakeTimer > 0
+          ? (Math.random() - 0.5) * 0.42 * (sim.shakeTimer / 0.34)
+          : 0;
 
       const desiredCamX = sim.playerX * 0.42 + shakeX;
       const desiredCamY = 4.25 + sim.playerY * 0.28 + shakeY;
       const camLerp = 1 - Math.exp(-8 * dt);
       camera.position.x += (desiredCamX - camera.position.x) * camLerp;
       camera.position.y += (desiredCamY - camera.position.y) * camLerp;
-      camera.position.z = sim.boostActive ? 8.15 : 7.6;
+      camera.position.z = !reducedMotion && sim.boostActive ? 8.15 : 7.6;
       camera.lookAt(sim.playerX * 0.26, 1.35 + sim.playerY * 0.16, -15);
 
       // Render Three.js Scene
@@ -3162,6 +3201,7 @@ export function FurrySkyRunner3DModal({
       sim.isNewBest = false;
       sim.coinsEarnedRun = 0;
       sim.coinSaveFailed = false;
+      sim.bestSaveFailed = false;
       sim.runDeposited = false;
       sim.zoneToast = null;
       sim.zoneToastTimer = 0;
@@ -3188,8 +3228,25 @@ export function FurrySkyRunner3DModal({
       syncHudNow();
     };
 
+    const onStorage = (ev: StorageEvent) => {
+      if (destroyed || ev.storageArea !== window.localStorage) return;
+      let changed = false;
+      if (ev.key === null || ev.key === BEST_STORAGE_KEY) {
+        const nextBest = loadBestRecord();
+        sim.bestDistance = nextBest.bestDistance;
+        sim.bestScore = nextBest.bestScore;
+        changed = true;
+      }
+      if (ev.key === null || ev.key === 'dongdong_lying_flat_v1') {
+        sim.walletCoins = getTownHoneyCoins();
+        changed = true;
+      }
+      if (changed) syncHudNow();
+    };
+
     window.addEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
     window.addEventListener('dongdong:coins-changed', onCoinsChanged);
+    window.addEventListener('storage', onStorage);
     document.addEventListener('visibilitychange', onVisibilityChange);
     canvasEl.addEventListener('webglcontextlost', onContextLost, false);
     canvasEl.addEventListener('webglcontextrestored', onContextRestored, false);
@@ -3214,6 +3271,7 @@ export function FurrySkyRunner3DModal({
       document.removeEventListener('fullscreenchange', scheduleFullscreenDprSync);
       window.removeEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
       window.removeEventListener('dongdong:coins-changed', onCoinsChanged);
+      window.removeEventListener('storage', onStorage);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       canvasEl.removeEventListener('webglcontextlost', onContextLost);
       canvasEl.removeEventListener('webglcontextrestored', onContextRestored);
@@ -3713,6 +3771,14 @@ export function FurrySkyRunner3DModal({
                   {hud.coinSaveFailed && (
                     <div className="px-plate mt-2 inline-flex flex-wrap items-center justify-center gap-1 border-rose-400 px-3 py-1 text-[11px] font-bold text-rose-200">
                       <span>× 账本存储写入失败，本局蜜罐币暂未入账，请释放存储空间后重试</span>
+                    </div>
+                  )}
+                  {hud.bestSaveFailed && (
+                    <div
+                      role="alert"
+                      className="px-plate mt-2 inline-flex flex-wrap items-center justify-center gap-1 border-amber-400 px-3 py-1 text-[11px] font-bold text-amber-200"
+                    >
+                      <span>⚠ 浏览器存储空间不足，本次最高纪录未能写入本地存档</span>
                     </div>
                   )}
 

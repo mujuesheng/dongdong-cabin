@@ -38,6 +38,7 @@ import {
   subscribeVisibleDialogs,
 } from '../lib/externalDialogTracker';
 import { soundEngine } from '../lib/sound';
+import { isPixelcoreReducedMotion } from '../lib/pixelcoreLighting2D';
 import { useVisibilityPause } from '../lib/useVisibilityPause';
 
 // ---------------------------------------------------------------------------
@@ -284,6 +285,7 @@ interface HudSnapshot {
   lastRewardCoins: number;
   totalSessionCoins: number;
   coinSaveFailed: boolean;
+  bestSaveFailed: boolean;
   isNewBest: boolean;
 }
 
@@ -538,11 +540,12 @@ function loadBestRecord(): BreakoutBestRecord {
   }
 }
 
-function saveBestRecord(rec: BreakoutBestRecord): void {
+function saveBestRecord(rec: BreakoutBestRecord): boolean {
   try {
     localStorage.setItem(BEST_STORAGE_KEY, JSON.stringify(rec));
+    return true;
   } catch {
-    // ignore storage errors
+    return false;
   }
 }
 
@@ -992,6 +995,7 @@ export function FurryNeonBreakoutModal({
     lastRewardCoins: 0,
     totalSessionCoins: 0,
     coinSaveFailed: false,
+    bestSaveFailed: false,
     isNewBest: false,
   });
 
@@ -1012,6 +1016,7 @@ export function FurryNeonBreakoutModal({
     isNewBest: false,
     gameOverRewardPaid: false,
     coinSaveFailed: false,
+    bestSaveFailed: false,
 
     paddleX: (CANVAS_W - PADDLE_BASE_W) / 2,
     paddleW: PADDLE_BASE_W,
@@ -1183,6 +1188,7 @@ export function FurryNeonBreakoutModal({
         prev.lastRewardCoins === s.lastRewardCoins &&
         prev.totalSessionCoins === s.totalSessionCoins &&
         prev.coinSaveFailed === s.coinSaveFailed &&
+        prev.bestSaveFailed === s.bestSaveFailed &&
         prev.isNewBest === s.isNewBest
       ) {
         return prev;
@@ -1208,6 +1214,7 @@ export function FurryNeonBreakoutModal({
         lastRewardCoins: s.lastRewardCoins,
         totalSessionCoins: s.totalSessionCoins,
         coinSaveFailed: s.coinSaveFailed,
+        bestSaveFailed: s.bestSaveFailed,
         isNewBest: s.isNewBest,
       };
     });
@@ -1215,24 +1222,38 @@ export function FurryNeonBreakoutModal({
 
   const updateBestIfNeeded = useCallback((score: number, reachedStageNumber: number) => {
     const s = stateRef.current;
-    if (score > 0 && score > s.runStartBestScore) {
-      s.isNewBest = true;
-    }
     const fresh = loadBestRecord();
     if (score > fresh.bestScore || reachedStageNumber > fresh.maxStage) {
       const next: BreakoutBestRecord = {
         bestScore: Math.max(fresh.bestScore, score),
         maxStage: Math.max(fresh.maxStage, reachedStageNumber),
       };
+      const saved = saveBestRecord(next);
+      if (!saved) {
+        s.bestSaveFailed = true;
+        s.isNewBest = false;
+        bestRef.current = fresh;
+        setBest(fresh);
+        return;
+      }
+      s.bestSaveFailed = false;
       bestRef.current = next;
       setBest(next);
-      saveBestRecord(next);
-    } else if (
-      fresh.bestScore !== bestRef.current.bestScore ||
-      fresh.maxStage !== bestRef.current.maxStage
-    ) {
-      bestRef.current = fresh;
-      setBest(fresh);
+      if (score > 0 && score > s.runStartBestScore) {
+        s.isNewBest = true;
+      }
+    } else {
+      s.bestSaveFailed = false;
+      if (
+        fresh.bestScore !== bestRef.current.bestScore ||
+        fresh.maxStage !== bestRef.current.maxStage
+      ) {
+        bestRef.current = fresh;
+        setBest(fresh);
+      }
+      if (score > 0 && score > s.runStartBestScore && fresh.bestScore >= score) {
+        s.isNewBest = true;
+      }
     }
   }, []);
 
@@ -1315,10 +1336,11 @@ export function FurryNeonBreakoutModal({
       s.bricksBrokenRun = 0;
       s.totalSessionCoins = 0;
       s.lastRewardCoins = 0;
-      s.runStartBestScore = bestRef.current.bestScore;
+      s.runStartBestScore = loadBestRecord().bestScore;
       s.isNewBest = false;
       s.gameOverRewardPaid = false;
       s.coinSaveFailed = false;
+      s.bestSaveFailed = false;
       loadStage(startStageIndex, 0, 'playing');
       playSfx('door');
     },
@@ -1464,6 +1486,7 @@ export function FurryNeonBreakoutModal({
   );
 
   const triggerShake = useCallback((mag: number, duration: number) => {
+    if (isPixelcoreReducedMotion()) return;
     const s = stateRef.current;
     s.shakeMag = Math.max(s.shakeMag, mag);
     s.shakeTime = Math.max(s.shakeTime, duration);
@@ -1564,14 +1587,29 @@ export function FurryNeonBreakoutModal({
       s.isNewBest = false;
       s.gameOverRewardPaid = false;
       s.coinSaveFailed = false;
+      s.bestSaveFailed = false;
       clearHeldKeys();
       loadStage(0, 0, 'ready');
     };
 
+    const handleStorage = (ev: StorageEvent) => {
+      if (ev.storageArea !== window.localStorage) return;
+      if (ev.key === null || ev.key === BEST_STORAGE_KEY) {
+        const freshBest = loadBestRecord();
+        bestRef.current = freshBest;
+        setBest(freshBest);
+      }
+      if (ev.key === null || ev.key === 'dongdong_lying_flat_v1') {
+        setWalletCoins(getTownHoneyCoins());
+      }
+    };
+
     resetToReadyPreview();
     window.addEventListener('furrytown:save-slot-changed', resetToReadyPreview);
+    window.addEventListener('storage', handleStorage);
     return () => {
       window.removeEventListener('furrytown:save-slot-changed', resetToReadyPreview);
+      window.removeEventListener('storage', handleStorage);
     };
   }, [open, clearHeldKeys, loadStage]);
 
@@ -2674,11 +2712,12 @@ export function FurryNeonBreakoutModal({
 
       const s = stateRef.current;
       const stage = STAGES[s.stageIndex] ?? STAGES[0];
+      const reducedMotion = isPixelcoreReducedMotion();
 
       ctx.save();
-
+      try {
       // Screen shake offset
-      if (s.shakeTime > 0 && s.shakeMag > 0) {
+      if (s.shakeTime > 0 && s.shakeMag > 0 && !reducedMotion) {
         const sx = (Math.random() - 0.5) * 2 * s.shakeMag;
         const sy = (Math.random() - 0.5) * 2 * s.shakeMag;
         ctx.translate(sx, sy);
@@ -2838,10 +2877,13 @@ export function FurryNeonBreakoutModal({
                 ]
               );
         ctx.save();
-        ctx.translate(bx, by);
-        ctx.fillStyle = bGrad;
-        ctx.fillRect(0, 0, bw, bh);
-        ctx.restore();
+        try {
+          ctx.translate(bx, by);
+          ctx.fillStyle = bGrad;
+          ctx.fillRect(0, 0, bw, bh);
+        } finally {
+          ctx.restore();
+        }
 
         // Top & left bright bevel
         ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
@@ -2900,12 +2942,15 @@ export function FurryNeonBreakoutModal({
               [1, 'rgba(232, 121, 249, 0)'],
             ]);
             ctx.save();
-            ctx.globalAlpha *= Math.min(1, 0.42 * s.bossChargeTime);
-            ctx.translate(cx, cy);
-            ctx.scale(chargeR, chargeR);
-            ctx.fillStyle = cRad;
-            ctx.fillRect(-90 / chargeR, -50 / chargeR, 180 / chargeR, 100 / chargeR);
-            ctx.restore();
+            try {
+              ctx.globalAlpha *= Math.min(1, 0.42 * s.bossChargeTime);
+              ctx.translate(cx, cy);
+              ctx.scale(chargeR, chargeR);
+              ctx.fillStyle = cRad;
+              ctx.fillRect(-90 / chargeR, -50 / chargeR, 180 / chargeR, 100 / chargeR);
+            } finally {
+              ctx.restore();
+            }
           }
           // Mecha armor plates
           ctx.fillStyle = '#1e1b4b';
@@ -2966,10 +3011,13 @@ export function FurryNeonBreakoutModal({
           [1, 'rgba(0,0,0,0)'],
         ]);
         ctx.save();
-        ctx.translate(drop.x, drop.y);
-        ctx.fillStyle = aura;
-        ctx.fillRect(-26, -26, 52, 52);
-        ctx.restore();
+        try {
+          ctx.translate(drop.x, drop.y);
+          ctx.fillStyle = aura;
+          ctx.fillRect(-26, -26, 52, 52);
+        } finally {
+          ctx.restore();
+        }
 
         // Capsule body (cached per context + powerup palette)
         const pGrad = getCachedBreakoutLinearGrad(
@@ -2984,11 +3032,14 @@ export function FurryNeonBreakoutModal({
           ]
         );
         ctx.save();
-        ctx.translate(px, py);
-        ctx.fillStyle = pGrad;
-        drawRoundedRectPath(ctx, 0, 0, pw, ph, 9);
-        ctx.fill();
-        ctx.restore();
+        try {
+          ctx.translate(px, py);
+          ctx.fillStyle = pGrad;
+          drawRoundedRectPath(ctx, 0, 0, pw, ph, 9);
+          ctx.fill();
+        } finally {
+          ctx.restore();
+        }
 
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = 1.4;
@@ -3055,16 +3106,19 @@ export function FurryNeonBreakoutModal({
         [1, 'rgba(0,0,0,0)'],
       ]);
       ctx.save();
-      ctx.translate(px + pw / 2, py + ph / 2);
-      ctx.scale(padGlowR, padGlowR);
-      ctx.fillStyle = padGlow;
-      ctx.fillRect(
-        -(pw / 2 + 18) / padGlowR,
-        -(ph / 2 + 14) / padGlowR,
-        (pw + 36) / padGlowR,
-        (ph + 28) / padGlowR
-      );
-      ctx.restore();
+      try {
+        ctx.translate(px + pw / 2, py + ph / 2);
+        ctx.scale(padGlowR, padGlowR);
+        ctx.fillStyle = padGlow;
+        ctx.fillRect(
+          -(pw / 2 + 18) / padGlowR,
+          -(ph / 2 + 14) / padGlowR,
+          (pw + 36) / padGlowR,
+          (ph + 28) / padGlowR
+        );
+      } finally {
+        ctx.restore();
+      }
 
       // Twin Laser Turrets mounted on paddle shoulders
       if (s.laserTimer > 0) {
@@ -3085,11 +3139,14 @@ export function FurryNeonBreakoutModal({
         [1, '#0f172a'],
       ]);
       ctx.save();
-      ctx.translate(px, py);
-      ctx.fillStyle = padGrad;
-      drawRoundedRectPath(ctx, 0, 0, pw, ph, 8);
-      ctx.fill();
-      ctx.restore();
+      try {
+        ctx.translate(px, py);
+        ctx.fillStyle = padGrad;
+        drawRoundedRectPath(ctx, 0, 0, pw, ph, 8);
+        ctx.fill();
+      } finally {
+        ctx.restore();
+      }
 
       // Glowing Energy Core bar inside paddle (cached per context + width + buff color)
       const coreW = Math.max(30, pw - 42);
@@ -3107,11 +3164,14 @@ export function FurryNeonBreakoutModal({
         ]
       );
       ctx.save();
-      ctx.translate(coreX, py + 4);
-      ctx.fillStyle = coreGrad;
-      drawRoundedRectPath(ctx, 0, 0, coreW, ph - 8, 4);
-      ctx.fill();
-      ctx.restore();
+      try {
+        ctx.translate(coreX, py + 4);
+        ctx.fillStyle = coreGrad;
+        drawRoundedRectPath(ctx, 0, 0, coreW, ph - 8, 4);
+        ctx.fill();
+      } finally {
+        ctx.restore();
+      }
 
       // Cute Furry-Paw Bumper Caps on both ends (using character fur & skin/pad colors!)
       const furColor =
@@ -3148,17 +3208,20 @@ export function FurryNeonBreakoutModal({
         // Aim guide when ball is stuck on paddle
         if (ball.stuckToPaddle && (s.phase === 'playing' || s.phase === 'ready')) {
           ctx.save();
-          ctx.strokeStyle = 'rgba(186, 230, 253, 0.55)';
-          ctx.lineWidth = 2;
-          ctx.setLineDash(DASH_4_5);
-          ctx.beginPath();
-          ctx.moveTo(ball.x, ball.y);
-          ctx.lineTo(
-            ball.x + Math.cos(ball.launchAngle) * 72,
-            ball.y + Math.sin(ball.launchAngle) * 72
-          );
-          ctx.stroke();
-          ctx.restore();
+          try {
+            ctx.strokeStyle = 'rgba(186, 230, 253, 0.55)';
+            ctx.lineWidth = 2;
+            ctx.setLineDash(DASH_4_5);
+            ctx.beginPath();
+            ctx.moveTo(ball.x, ball.y);
+            ctx.lineTo(
+              ball.x + Math.cos(ball.launchAngle) * 72,
+              ball.y + Math.sin(ball.launchAngle) * 72
+            );
+            ctx.stroke();
+          } finally {
+            ctx.restore();
+          }
         }
 
         // Pixelated shrinking trail
@@ -3218,19 +3281,22 @@ export function FurryNeonBreakoutModal({
       for (const fl of s.floaters) {
         const alpha = clamp(fl.life / fl.maxLife, 0, 1);
         ctx.save();
-        ctx.globalAlpha = alpha;
-        ctx.font = `900 ${Math.round(12 * fl.scale)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillStyle = '#090d1a';
-        ctx.fillText(fl.text, Math.round(fl.x) + 1.5, Math.round(fl.y) + 1.5);
-        ctx.fillStyle = fl.color;
-        ctx.fillText(fl.text, Math.round(fl.x), Math.round(fl.y));
-        ctx.restore();
+        try {
+          ctx.globalAlpha = alpha;
+          ctx.font = `900 ${Math.max(10, Math.round(12 * fl.scale))}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = '#090d1a';
+          ctx.fillText(fl.text, Math.round(fl.x) + 1.5, Math.round(fl.y) + 1.5);
+          ctx.fillStyle = fl.color;
+          ctx.fillText(fl.text, Math.round(fl.x), Math.round(fl.y));
+        } finally {
+          ctx.restore();
+        }
       }
 
       // 12. Subtle Impact Screen Flash
-      if (s.flashAlpha > 0) {
+      if (s.flashAlpha > 0 && !reducedMotion) {
         ctx.globalAlpha = s.flashAlpha;
         ctx.fillStyle = s.flashColor;
         ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
@@ -3262,8 +3328,9 @@ export function FurryNeonBreakoutModal({
         );
         ctx.globalAlpha = 1;
       }
-
-      ctx.restore();
+      } finally {
+        ctx.restore();
+      }
     };
 
     const tick = (now: number) => {
@@ -3666,6 +3733,14 @@ export function FurryNeonBreakoutModal({
                       <span>× 账本存储写入失败，本关蜜罐币暂未入账，请释放存储空间后重试</span>
                     </div>
                   )}
+                  {hud.bestSaveFailed && (
+                    <div
+                      role="alert"
+                      className="px-plate mt-2 inline-flex flex-wrap items-center justify-center gap-1 border-amber-400 px-3 py-1 text-[11px] font-bold text-amber-200"
+                    >
+                      <span>⚠ 浏览器存储空间不足，本次最高纪录与关卡进度未能写入本地存档</span>
+                    </div>
+                  )}
                   <button
                     type="button"
                     onClick={(e) => {
@@ -3726,6 +3801,14 @@ export function FurryNeonBreakoutModal({
                   {hud.coinSaveFailed && (
                     <div className="px-plate mt-2 inline-flex flex-wrap items-center justify-center gap-1 border-rose-400 px-3 py-1 text-[11px] font-bold text-rose-200">
                       <span>× 账本存储写入失败，本关蜜罐币暂未入账，请释放存储空间后重试</span>
+                    </div>
+                  )}
+                  {hud.bestSaveFailed && (
+                    <div
+                      role="alert"
+                      className="px-plate mt-2 inline-flex flex-wrap items-center justify-center gap-1 border-amber-400 px-3 py-1 text-[11px] font-bold text-amber-200"
+                    >
+                      <span>⚠ 浏览器存储空间不足，本次最高纪录与关卡进度未能写入本地存档</span>
                     </div>
                   )}
                   <div className="mt-4 flex flex-wrap justify-center gap-2.5">
@@ -3821,6 +3904,14 @@ export function FurryNeonBreakoutModal({
                   {hud.coinSaveFailed && (
                     <div className="px-plate mt-2 inline-flex flex-wrap items-center justify-center gap-1 border-rose-400 px-3 py-1 text-[11px] font-bold text-rose-200">
                       <span>× 账本存储写入失败，本局蜜罐币暂未入账，请释放存储空间后重试</span>
+                    </div>
+                  )}
+                  {hud.bestSaveFailed && (
+                    <div
+                      role="alert"
+                      className="px-plate mt-2 inline-flex flex-wrap items-center justify-center gap-1 border-amber-400 px-3 py-1 text-[11px] font-bold text-amber-200"
+                    >
+                      <span>⚠ 浏览器存储空间不足，本次最高纪录与关卡进度未能写入本地存档</span>
                     </div>
                   )}
                   <div className="mt-4 flex gap-2.5">

@@ -909,13 +909,16 @@ export class WorldInteractionVfxManager {
       const curRx = r.rx + (r.maxRx - r.rx) * t;
       const curRy = (r.ry / Math.max(1, r.rx)) * curRx;
       ctx.save();
-      ctx.globalAlpha = Math.max(0, 1 - t);
-      ctx.strokeStyle = r.color;
-      ctx.lineWidth = r.lineWidth;
-      ctx.beginPath();
-      ctx.ellipse(Math.round(r.x), Math.round(r.y), Math.max(1, Math.round(curRx)), Math.max(1, Math.round(curRy)), 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
+      try {
+        ctx.globalAlpha = Math.max(0, 1 - t);
+        ctx.strokeStyle = r.color;
+        ctx.lineWidth = r.lineWidth;
+        ctx.beginPath();
+        ctx.ellipse(Math.round(r.x), Math.round(r.y), Math.max(1, Math.round(curRx)), Math.max(1, Math.round(curRy)), 0, 0, Math.PI * 2);
+        ctx.stroke();
+      } finally {
+        ctx.restore();
+      }
     }
 
     // 2. Active fountain surges (layered shimmering water plume!)
@@ -959,21 +962,24 @@ export class WorldInteractionVfxManager {
       const blinkOn = Math.floor(cf.elapsed * 6.5) % 2 === 0;
       // Warm sweeping left headlight cone
       ctx.save();
-      ctx.fillStyle = `rgba(254, 240, 138, ${(0.28 * env).toFixed(3)})`;
-      ctx.beginPath();
-      ctx.moveTo(Math.round(cf.x - 32), Math.round(cf.y - 10));
-      ctx.lineTo(Math.round(cf.x - 98), Math.round(cf.y - 24));
-      ctx.lineTo(Math.round(cf.x - 98), Math.round(cf.y + 4));
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = `rgba(255, 255, 255, ${(0.22 * env).toFixed(3)})`;
-      ctx.beginPath();
-      ctx.moveTo(Math.round(cf.x - 32), Math.round(cf.y - 10));
-      ctx.lineTo(Math.round(cf.x - 74), Math.round(cf.y - 16));
-      ctx.lineTo(Math.round(cf.x - 74), Math.round(cf.y - 4));
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
+      try {
+        ctx.fillStyle = `rgba(254, 240, 138, ${(0.28 * env).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.moveTo(Math.round(cf.x - 32), Math.round(cf.y - 10));
+        ctx.lineTo(Math.round(cf.x - 98), Math.round(cf.y - 24));
+        ctx.lineTo(Math.round(cf.x - 98), Math.round(cf.y + 4));
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = `rgba(255, 255, 255, ${(0.22 * env).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.moveTo(Math.round(cf.x - 32), Math.round(cf.y - 10));
+        ctx.lineTo(Math.round(cf.x - 74), Math.round(cf.y - 16));
+        ctx.lineTo(Math.round(cf.x - 74), Math.round(cf.y - 4));
+        ctx.closePath();
+        ctx.fill();
+      } finally {
+        ctx.restore();
+      }
       // Blinking front & rear amber double-flash hazard glow
       if (blinkOn) {
         drawLayeredAlphaGlow(ctx, cf.x - 32, cf.y - 10, 11, 7, '251,191,36', 0.65 * env, 3);
@@ -990,36 +996,39 @@ export class WorldInteractionVfxManager {
       const t = pt.life / pt.maxLife;
       const alpha = Math.max(0, 1 - t * t);
       ctx.save();
-      ctx.globalAlpha = alpha;
-      if (pt.kind === 'heart') {
-        drawPixelHeart(ctx, pt.x, pt.y, pt.color);
-      } else if (pt.kind === 'note') {
-        drawPixelNote(ctx, pt.x, pt.y, pt.color);
-      } else if (pt.kind === 'star') {
-        drawPixelStar(ctx, pt.x, pt.y, pt.size, pt.color);
-      } else if (pt.kind === 'steam') {
-        const r = pt.size + t * 2.5;
-        ctx.fillStyle = `rgba(255,255,255,${(alpha * 0.45).toFixed(3)})`;
-        ctx.beginPath();
-        ctx.arc(Math.round(pt.x), Math.round(pt.y), r, 0, Math.PI * 2);
-        ctx.fill();
-      } else if (pt.kind === 'petal') {
-        ctx.fillStyle = pt.color;
-        ctx.fillRect(Math.round(pt.x), Math.round(pt.y), 3, 2);
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(Math.round(pt.x), Math.round(pt.y), 1, 1);
-      } else if (pt.kind === 'crab') {
-        // Cute jumping little coral crab!
-        rect(ctx, pt.x - 3, pt.y - 2, 6, 4, '#f43f5e');
-        px(ctx, pt.x - 2, pt.y - 3, '#1e293b');
-        px(ctx, pt.x + 1, pt.y - 3, '#1e293b');
-        px(ctx, pt.x - 4, pt.y - 2, '#fb7185');
-        px(ctx, pt.x + 3, pt.y - 2, '#fb7185');
-      } else {
-        ctx.fillStyle = pt.color;
-        ctx.fillRect(Math.round(pt.x), Math.round(pt.y), Math.max(1, Math.round(pt.size)), Math.max(1, Math.round(pt.size)));
+      try {
+        ctx.globalAlpha = alpha;
+        if (pt.kind === 'heart') {
+          drawPixelHeart(ctx, pt.x, pt.y, pt.color);
+        } else if (pt.kind === 'note') {
+          drawPixelNote(ctx, pt.x, pt.y, pt.color);
+        } else if (pt.kind === 'star') {
+          drawPixelStar(ctx, pt.x, pt.y, pt.size, pt.color);
+        } else if (pt.kind === 'steam') {
+          const r = pt.size + t * 2.5;
+          ctx.fillStyle = `rgba(255,255,255,${(alpha * 0.45).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(Math.round(pt.x), Math.round(pt.y), r, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (pt.kind === 'petal') {
+          ctx.fillStyle = pt.color;
+          ctx.fillRect(Math.round(pt.x), Math.round(pt.y), 3, 2);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(Math.round(pt.x), Math.round(pt.y), 1, 1);
+        } else if (pt.kind === 'crab') {
+          // Cute jumping little coral crab!
+          rect(ctx, pt.x - 3, pt.y - 2, 6, 4, '#f43f5e');
+          px(ctx, pt.x - 2, pt.y - 3, '#1e293b');
+          px(ctx, pt.x + 1, pt.y - 3, '#1e293b');
+          px(ctx, pt.x - 4, pt.y - 2, '#fb7185');
+          px(ctx, pt.x + 3, pt.y - 2, '#fb7185');
+        } else {
+          ctx.fillStyle = pt.color;
+          ctx.fillRect(Math.round(pt.x), Math.round(pt.y), Math.max(1, Math.round(pt.size)), Math.max(1, Math.round(pt.size)));
+        }
+      } finally {
+        ctx.restore();
       }
-      ctx.restore();
     }
 
     // 6. Floating compact pixel feedback pill (max 1 active, subtle and non-obstructive)
@@ -1028,23 +1037,26 @@ export class WorldInteractionVfxManager {
       const alpha = (t < 0.14 ? t / 0.14 : t > 0.68 ? Math.max(0, (1 - t) / 0.32) : 1) * 0.9;
       const py = pl.y - t * 13;
       ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.font = 'bold 6.2px "Microsoft YaHei", "PingFang SC", sans-serif';
-      const tw = measureInteractionPillTextWidth(ctx, pl.text);
-      const pw = tw + 8;
-      const ph = 11;
-      const px0 = Math.max(6, Math.min(634 - pw, Math.round(pl.x - pw / 2)));
-      const py0 = Math.max(12, Math.round(py - 6));
-      ctx.fillStyle = 'rgba(15, 12, 30, 0.80)';
-      ctx.fillRect(px0, py0, pw, ph);
-      ctx.fillStyle = pl.color;
-      ctx.fillRect(px0, py0, pw, 1);
-      ctx.fillRect(px0, py0 + ph - 1, pw, 1);
-      ctx.fillRect(px0, py0 + 1, 1, ph - 2);
-      ctx.fillRect(px0 + pw - 1, py0 + 1, 1, ph - 2);
-      ctx.textBaseline = 'middle';
-      ctx.fillText(pl.text, px0 + 4, py0 + ph / 2 + 0.4);
-      ctx.restore();
+      try {
+        ctx.globalAlpha = alpha;
+        ctx.font = 'bold 6.2px "Microsoft YaHei", "PingFang SC", sans-serif';
+        const tw = measureInteractionPillTextWidth(ctx, pl.text);
+        const pw = tw + 8;
+        const ph = 11;
+        const px0 = Math.max(6, Math.min(634 - pw, Math.round(pl.x - pw / 2)));
+        const py0 = Math.max(12, Math.round(py - 6));
+        ctx.fillStyle = 'rgba(15, 12, 30, 0.80)';
+        ctx.fillRect(px0, py0, pw, ph);
+        ctx.fillStyle = pl.color;
+        ctx.fillRect(px0, py0, pw, 1);
+        ctx.fillRect(px0, py0 + ph - 1, pw, 1);
+        ctx.fillRect(px0, py0 + 1, 1, ph - 2);
+        ctx.fillRect(px0 + pw - 1, py0 + 1, 1, ph - 2);
+        ctx.textBaseline = 'middle';
+        ctx.fillText(pl.text, px0 + 4, py0 + ph / 2 + 0.4);
+      } finally {
+        ctx.restore();
+      }
     }
   }
 }
@@ -1117,11 +1129,14 @@ export function drawInteractiveWorldCharacter(
       const legSwingL = Math.sin(tSec * 2.8) * 1.3;
       const legSwingR = Math.sin(tSec * 2.8 + Math.PI) * 1.3;
       ctx.save();
-      ctx.beginPath();
-      ctx.rect(seatX - 24, seatY - 56, 48, 47);
-      ctx.clip();
-      drawWorldCharacter(ctx, seatX, seatY + 4 + breathBob, config, action.facing, false, timeMs, false);
-      ctx.restore();
+      try {
+        ctx.beginPath();
+        ctx.rect(seatX - 24, seatY - 56, 48, 47);
+        ctx.clip();
+        drawWorldCharacter(ctx, seatX, seatY + 4 + breathBob, config, action.facing, false, timeMs, false);
+      } finally {
+        ctx.restore();
+      }
 
       const pantsFill = config.pantsColor || '#334155';
       const shoeColor =
@@ -1188,34 +1203,37 @@ export function drawInteractiveWorldCharacter(
     // Clip cleanly at chest waterline so NB3 swimwear sprite soaks naturally inside steaming spring!
     // Prefer true 8-frame `none` swimwear `sit_idle` animation when available!
     ctx.save();
-    ctx.beginPath();
-    ctx.rect(bx - 28, by - 54, 56, 45);
-    ctx.clip();
-    const drewOnsen8f =
-      canUseNb3Pose &&
-      hasReady8fAction(onsenActionId, 'sit_a', onsenConfig) &&
-      drawNb3ActionPose(ctx, onsenActionId, 'sit_a', bx, by + 13 + bob, {
-        facing: action.facing,
-        drawShadow: false,
-        timeMs,
-        characterConfig: onsenConfig,
-      });
-    const drewFrontSoak =
-      drewOnsen8f ||
-      (canUseNb3Pose &&
-        drawNb3Sprite(ctx, onsenSpriteId, bx, by + 13 + bob, {
+    try {
+      ctx.beginPath();
+      ctx.rect(bx - 28, by - 54, 56, 45);
+      ctx.clip();
+      const drewOnsen8f =
+        canUseNb3Pose &&
+        hasReady8fAction(onsenActionId, 'sit_a', onsenConfig) &&
+        drawNb3ActionPose(ctx, onsenActionId, 'sit_a', bx, by + 13 + bob, {
           facing: action.facing,
-          moving: false,
-          timeMs,
           drawShadow: false,
-          speaking: true, // keeps 3/4 front view facing viewer warmly in the bath!
-          entityKey: `${playerNb3Id}_bath`,
+          timeMs,
           characterConfig: onsenConfig,
-        }));
-    if (!drewFrontSoak) {
-      drawWorldCharacter(ctx, bx, by + 11 + bob, onsenConfig, action.facing, false, timeMs, false);
+        });
+      const drewFrontSoak =
+        drewOnsen8f ||
+        (canUseNb3Pose &&
+          drawNb3Sprite(ctx, onsenSpriteId, bx, by + 13 + bob, {
+            facing: action.facing,
+            moving: false,
+            timeMs,
+            drawShadow: false,
+            speaking: true, // keeps 3/4 front view facing viewer warmly in the bath!
+            entityKey: `${playerNb3Id}_bath`,
+            characterConfig: onsenConfig,
+          }));
+      if (!drewFrontSoak) {
+        drawWorldCharacter(ctx, bx, by + 11 + bob, onsenConfig, action.facing, false, timeMs, false);
+      }
+    } finally {
+      ctx.restore();
     }
-    ctx.restore();
 
     // Cute folded white spa towel balanced neatly atop the NB3 head!
     const towelY = Math.round(by - 35 + bob);

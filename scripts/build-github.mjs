@@ -457,7 +457,11 @@ try {
     await runStep(process.execPath, [viteBin, 'build'], CLIENT_DIR, viteBuildEnv);
     pruneDevOnlyDistFiles(DIST_STATIC_DIR);
 
-    console.log('=== [3/3] Finalizing GitHub Pages SPA fallback, .nojekyll & optional CNAME ===');
+    console.log(
+      APP_TARGET === 'web'
+        ? '=== [3/3] Finalizing GitHub Pages SPA fallback, .nojekyll & optional CNAME ==='
+        : `=== [3/3] Finalizing static bundle for target "${APP_TARGET}" ===`
+    );
     const indexHtml = path.join(DIST_STATIC_DIR, 'index.html');
     if (!fs.existsSync(DIST_STATIC_DIR) || !fs.existsSync(indexHtml)) {
       throw new Error(
@@ -465,13 +469,15 @@ try {
       );
     }
     rewritePureGameManifest(APP_TARGET, DIST_STATIC_DIR);
-    fs.writeFileSync(path.join(DIST_STATIC_DIR, '404.html'), buildNotFoundRedirectHtml(), 'utf8');
-    fs.writeFileSync(path.join(DIST_STATIC_DIR, '.nojekyll'), '', 'utf8');
+    if (APP_TARGET === 'web') {
+      fs.writeFileSync(path.join(DIST_STATIC_DIR, '404.html'), buildNotFoundRedirectHtml(), 'utf8');
+      fs.writeFileSync(path.join(DIST_STATIC_DIR, '.nojekyll'), '', 'utf8');
 
-    const cnameSrc = path.join(ROOT_DIR, 'CNAME');
-    if (fs.existsSync(cnameSrc)) {
-      fs.copyFileSync(cnameSrc, path.join(DIST_STATIC_DIR, 'CNAME'));
-      console.log(`[build-github] Copied custom domain CNAME into client/${OUT_DIR_NAME}/CNAME`);
+      const cnameSrc = path.join(ROOT_DIR, 'CNAME');
+      if (fs.existsSync(cnameSrc)) {
+        fs.copyFileSync(cnameSrc, path.join(DIST_STATIC_DIR, 'CNAME'));
+        console.log(`[build-github] Copied custom domain CNAME into client/${OUT_DIR_NAME}/CNAME`);
+      }
     }
   } catch (err) {
     buildErr = err;

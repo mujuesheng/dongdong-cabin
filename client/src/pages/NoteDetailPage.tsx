@@ -760,7 +760,7 @@ export function NoteDetailPage() {
         />
       </div>
 
-      <div className="mx-auto w-full max-w-6xl overflow-x-clip px-3 py-5 pb-20 sm:px-6 sm:py-8 lg:pb-10">
+      <div className="mx-auto w-full max-w-6xl overflow-x-clip px-3 py-5 pb-20 sm:px-6 sm:py-8 lg:pb-10 print:overflow-visible">
         {/* Top action toolbar */}
         <div className="no-print mb-5 flex flex-col gap-2.5 sm:mb-6 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3">
           <div className="flex flex-wrap items-center gap-2">
@@ -877,7 +877,7 @@ export function NoteDetailPage() {
           </div>
         )}
 
-        <div className="grid min-w-0 w-full grid-cols-1 gap-6 sm:gap-8 lg:grid-cols-12">
+        <div className="grid min-w-0 w-full grid-cols-1 gap-6 sm:gap-8 lg:grid-cols-12 print:block">
           {/* Main article */}
           <article className="min-w-0 w-full max-w-full overflow-hidden rounded-3xl border border-zinc-200/90 bg-white p-4 shadow-xs sm:p-8 lg:col-span-9 lg:p-10 dark:border-zinc-800 dark:bg-zinc-900">
             {/* Header metadata */}

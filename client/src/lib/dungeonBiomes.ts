@@ -1641,13 +1641,16 @@ function drawPixelGlowPin(
   const ix = Math.round(cx);
   const iy = Math.round(cy);
   ctx.save();
-  ctx.globalAlpha = 0.22;
-  rect(ctx, ix - radius - 2, iy - radius - 2, (radius + 2) * 2, (radius + 2) * 2, haloCol);
-  ctx.globalAlpha = 0.42;
-  rect(ctx, ix - radius, iy - radius, radius * 2, radius * 2, haloCol);
-  ctx.globalAlpha = 1;
-  rect(ctx, ix - 1, iy - 1, 2, 2, coreCol);
-  ctx.restore();
+  try {
+    ctx.globalAlpha = 0.22;
+    rect(ctx, ix - radius - 2, iy - radius - 2, (radius + 2) * 2, (radius + 2) * 2, haloCol);
+    ctx.globalAlpha = 0.42;
+    rect(ctx, ix - radius, iy - radius, radius * 2, radius * 2, haloCol);
+    ctx.globalAlpha = 1;
+    rect(ctx, ix - 1, iy - 1, 2, 2, coreCol);
+  } finally {
+    ctx.restore();
+  }
 }
 
 function drawSteppedSky(
@@ -1678,9 +1681,12 @@ function drawSteppedSky(
   const mistCol = lerpHex(pal.skyBot, pal.farHi, 0.18);
   drawBayerDitherBand(ctx, mistY, 5, mistCol, 2);
   ctx.save();
-  ctx.globalAlpha = 0.22;
-  rect(ctx, 0, mistY + 10, W, H - (mistY + 10), mistCol);
-  ctx.restore();
+  try {
+    ctx.globalAlpha = 0.22;
+    rect(ctx, 0, mistY + 10, W, H - (mistY + 10), mistCol);
+  } finally {
+    ctx.restore();
+  }
 
   // Static distant pixel stars / upper-sky atmosphere baked into skyCanvas (zero per-frame cost!)
   const hasStars =
@@ -1703,14 +1709,17 @@ function drawSteppedSky(
       const bright = hash2d(s, 701) > 0.68;
       const col = bright ? '#ffffff' : pal.sporeA;
       ctx.save();
-      ctx.globalAlpha = bright ? 0.68 : 0.36;
-      rect(ctx, sx, sy, 2, 2, col);
-      if (bright && s % 3 === 0) {
-        ctx.globalAlpha = 0.28;
-        rect(ctx, sx - 2, sy, 6, 2, pal.sporeB);
-        rect(ctx, sx, sy - 2, 2, 6, pal.sporeB);
+      try {
+        ctx.globalAlpha = bright ? 0.68 : 0.36;
+        rect(ctx, sx, sy, 2, 2, col);
+        if (bright && s % 3 === 0) {
+          ctx.globalAlpha = 0.28;
+          rect(ctx, sx - 2, sy, 6, 2, pal.sporeB);
+          rect(ctx, sx, sy - 2, 2, 6, pal.sporeB);
+        }
+      } finally {
+        ctx.restore();
       }
-      ctx.restore();
     }
   }
 
@@ -1734,39 +1743,45 @@ function drawSteppedSky(
 
 function drawLightBeams(ctx: CanvasRenderingContext2D, beamRgba: string, camX: number, now: number): void {
   ctx.save();
-  for (let i = 0; i < 4; i++) {
-    const span = W + 220;
-    const rx = wrap(i * 195 + 60 - camX * 0.35, span) - 100;
-    const pulse = 0.72 + 0.28 * Math.sin(now * 0.0012 + i * 1.9);
-    const topW = 34 + (i % 2) * 18;
-    ctx.globalAlpha = pulse;
-    ctx.fillStyle = beamRgba;
-    ctx.beginPath();
-    ctx.moveTo(rx, 0);
-    ctx.lineTo(rx + topW, 0);
-    ctx.lineTo(rx + topW - 76, H);
-    ctx.lineTo(rx - 76, H);
-    ctx.closePath();
-    ctx.fill();
+  try {
+    for (let i = 0; i < 4; i++) {
+      const span = W + 220;
+      const rx = wrap(i * 195 + 60 - camX * 0.35, span) - 100;
+      const pulse = 0.72 + 0.28 * Math.sin(now * 0.0012 + i * 1.9);
+      const topW = 34 + (i % 2) * 18;
+      ctx.globalAlpha = pulse;
+      ctx.fillStyle = beamRgba;
+      ctx.beginPath();
+      ctx.moveTo(rx, 0);
+      ctx.lineTo(rx + topW, 0);
+      ctx.lineTo(rx + topW - 76, H);
+      ctx.lineTo(rx - 76, H);
+      ctx.closePath();
+      ctx.fill();
+    }
+  } finally {
+    ctx.restore();
   }
-  ctx.restore();
 }
 
 /** Subtle stepped pixel boss aura atmospheric pulse (zero shadowBlur). */
 function drawBossAuraPulse(ctx: CanvasRenderingContext2D, auraColor: string, now: number): void {
   const pulse = 0.08 + 0.07 * Math.sin(now * 0.0045);
   ctx.save();
-  ctx.fillStyle = auraColor;
-  // Stepped corner & top vignette atmospheric bands
-  ctx.globalAlpha = pulse * 0.85;
-  ctx.fillRect(0, 0, W, 14);
-  ctx.fillRect(0, H - 18, W, 18);
-  ctx.globalAlpha = pulse * 0.45;
-  ctx.fillRect(0, 14, W, 14);
-  ctx.fillRect(0, H - 34, W, 16);
-  ctx.fillRect(0, 0, 18, H);
-  ctx.fillRect(W - 18, 0, 18, H);
-  ctx.restore();
+  try {
+    ctx.fillStyle = auraColor;
+    // Stepped corner & top vignette atmospheric bands
+    ctx.globalAlpha = pulse * 0.85;
+    ctx.fillRect(0, 0, W, 14);
+    ctx.fillRect(0, H - 18, W, 18);
+    ctx.globalAlpha = pulse * 0.45;
+    ctx.fillRect(0, 14, W, 14);
+    ctx.fillRect(0, H - 34, W, 16);
+    ctx.fillRect(0, 0, 18, H);
+    ctx.fillRect(W - 18, 0, 18, H);
+  } finally {
+    ctx.restore();
+  }
 }
 
 /** Tiny crisp 3×5 pixel glyph for '0' and '1' in Matrix backdrop */
@@ -1887,11 +1902,14 @@ function drawPixelCelestialDisc(
   const iy = Math.round(cy);
   // Subtle stepped halo
   ctx.save();
-  ctx.globalAlpha = 0.16;
-  drawPixelDisc(ctx, ix, iy, r + 8, haloCol, 2);
-  ctx.globalAlpha = 0.24;
-  drawPixelDisc(ctx, ix, iy, r + 4, haloCol, 2);
-  ctx.restore();
+  try {
+    ctx.globalAlpha = 0.16;
+    drawPixelDisc(ctx, ix, iy, r + 8, haloCol, 2);
+    ctx.globalAlpha = 0.24;
+    drawPixelDisc(ctx, ix, iy, r + 4, haloCol, 2);
+  } finally {
+    ctx.restore();
+  }
 
   // Main disc + shaded inner crescent body
   drawPixelDisc(ctx, ix, iy, r, outerCol, 2);
@@ -2899,9 +2917,12 @@ function bakeFarLayer(
         const y2 = 54 + ((i + 1) % 3) * 36;
         stampTiled(TW, x1, 110, (px) => {
           ctx.save();
-          ctx.globalAlpha = 0.24;
-          drawPixelLimb(ctx, px, y1, px + (x2 - x1), y2, 1, 1, '#a5b4fc');
-          ctx.restore();
+          try {
+            ctx.globalAlpha = 0.24;
+            drawPixelLimb(ctx, px, y1, px + (x2 - x1), y2, 1, 1, '#a5b4fc');
+          } finally {
+            ctx.restore();
+          }
           drawPixelGlowPin(ctx, px, y1, '#ffffff', '#fde047', 2);
           // Far slender observatory spire
           const sh = 110 + (i % 2) * 38;
@@ -3552,9 +3573,12 @@ function getOrBakeBiomeBackdrop(biome: BiomeDef): BiomeBackdropCacheEntry | null
   }
   farCtx.imageSmoothingEnabled = false;
   farCtx.save();
-  farCtx.translate(0, PARALLAX_PAD_TOP);
-  bakeFarLayer(farCtx, biome.palette, biome.backdropStyle);
-  farCtx.restore();
+  try {
+    farCtx.translate(0, PARALLAX_PAD_TOP);
+    bakeFarLayer(farCtx, biome.palette, biome.backdropStyle);
+  } finally {
+    farCtx.restore();
+  }
 
   const midCanvas = document.createElement('canvas');
   midCanvas.width = PARALLAX_TILE_W;
@@ -3571,9 +3595,12 @@ function getOrBakeBiomeBackdrop(biome: BiomeDef): BiomeBackdropCacheEntry | null
   }
   midCtx.imageSmoothingEnabled = false;
   midCtx.save();
-  midCtx.translate(0, PARALLAX_PAD_TOP);
-  bakeMidLayer(midCtx, biome.palette, biome.backdropStyle);
-  midCtx.restore();
+  try {
+    midCtx.translate(0, PARALLAX_PAD_TOP);
+    bakeMidLayer(midCtx, biome.palette, biome.backdropStyle);
+  } finally {
+    midCtx.restore();
+  }
 
   const entry: BiomeBackdropCacheEntry = { skyCanvas, farCanvas, midCanvas };
   biomeBackdropCache.set(key, entry);
@@ -3609,8 +3636,8 @@ export function drawBiomeParallaxBackdrop(
     const maxPanY = hdPanH - H;
     const panX = Math.max(0, Math.min(maxPanX, Math.round(maxPanX * 0.5 + (camX - 180) * 0.08)));
     const panY = Math.max(0, Math.min(maxPanY, Math.round(maxPanY * 0.5 + (camY - 90) * 0.05)));
-    ctx.save();
     let drewHdBiome = false;
+    ctx.save();
     try {
       ctx.translate(-panX, -panY);
       drewHdBiome = drawHdInstanceBackdrop(ctx, hdBiomeId, hdPanW, hdPanH, {
@@ -3680,17 +3707,20 @@ export function drawBiomeParallaxBackdrop(
   switch (style) {
     case 'snow': {
       ctx.save();
-      for (let band = 0; band < 3; band++) {
-        const col = band === 0 ? '#34d399' : band === 1 ? '#38bdf8' : '#a78bfa';
-        ctx.fillStyle = col;
-        for (let x = 0; x < W; x += 8) {
-          const wave = Math.sin(x * 0.015 + now * 0.001 + band * 1.8) * 18;
-          const ay = 36 + band * 20 + wave;
-          ctx.globalAlpha = 0.14 + 0.08 * Math.sin(x * 0.03 - now * 0.002 + band);
-          ctx.fillRect(x, Math.round(ay), 8, 22);
+      try {
+        for (let band = 0; band < 3; band++) {
+          const col = band === 0 ? '#34d399' : band === 1 ? '#38bdf8' : '#a78bfa';
+          ctx.fillStyle = col;
+          for (let x = 0; x < W; x += 8) {
+            const wave = Math.sin(x * 0.015 + now * 0.001 + band * 1.8) * 18;
+            const ay = 36 + band * 20 + wave;
+            ctx.globalAlpha = 0.14 + 0.08 * Math.sin(x * 0.03 - now * 0.002 + band);
+            ctx.fillRect(x, Math.round(ay), 8, 22);
+          }
         }
+      } finally {
+        ctx.restore();
       }
-      ctx.restore();
       break;
     }
     case 'sakura': {
@@ -3775,16 +3805,19 @@ export function drawBiomeParallaxBackdrop(
       const p = (now * 0.001 + i * 0.4) % 1;
       for (const sx of tileScreenX(i * 160 + 70, farX, 70)) {
         ctx.save();
-        ctx.globalAlpha = (1 - p) * 0.28;
-        drawPixelDisc(
-          ctx,
-          sx + 18 + Math.round(p * 18),
-          46 - Math.round(p * 34) - clampedFarY,
-          Math.round(6 + p * 6),
-          '#e2e8f0',
-          2
-        );
-        ctx.restore();
+        try {
+          ctx.globalAlpha = (1 - p) * 0.28;
+          drawPixelDisc(
+            ctx,
+            sx + 18 + Math.round(p * 18),
+            46 - Math.round(p * 34) - clampedFarY,
+            Math.round(6 + p * 6),
+            '#e2e8f0',
+            2
+          );
+        } finally {
+          ctx.restore();
+        }
       }
     }
   }
@@ -4533,18 +4566,21 @@ export function drawBiomeBoss(
 
       // Rotating arcane halo / sun disc / clock ring behind head
       ctx.save();
-      ctx.translate(bx, by - 46);
-      ctx.rotate(now * 0.0018);
-      ctx.strokeStyle = isTel ? '#ffffff' : aCol;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(0, 0, isTel ? 19 : 15, 0, Math.PI * 2);
-      ctx.stroke();
-      for (let i = 0; i < 4; i++) {
-        const a = (i * Math.PI) / 2;
-        rect(ctx, Math.cos(a) * 15 - 2, Math.sin(a) * 15 - 2, 4, 4, projCol);
+      try {
+        ctx.translate(bx, by - 46);
+        ctx.rotate(now * 0.0018);
+        ctx.strokeStyle = isTel ? '#ffffff' : aCol;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, isTel ? 19 : 15, 0, Math.PI * 2);
+        ctx.stroke();
+        for (let i = 0; i < 4; i++) {
+          const a = (i * Math.PI) / 2;
+          rect(ctx, Math.cos(a) * 15 - 2, Math.sin(a) * 15 - 2, 4, 4, projCol);
+        }
+      } finally {
+        ctx.restore();
       }
-      ctx.restore();
 
       // Layered flowing scholar / priest robe or tailored suit coat
       bevelRect(ctx, bx - 15, by - 36, 30, 34, pCol, INK);
@@ -4643,14 +4679,17 @@ export function drawBiomeBoss(
 
       // Animated multi-layered translucent glowing wings / nine-tail aura!
       ctx.save();
-      ctx.globalAlpha = 0.8;
-      bevelRect(ctx, bx - 44, by - 50 + wingFlap, 28, 18, pCol, INK);
-      bevelRect(ctx, bx + 16, by - 50 + wingFlap, 28, 18, pCol, INK);
-      bevelRect(ctx, bx - 36, by - 34 - Math.round(wingFlap * 0.5), 22, 14, aCol, INK);
-      bevelRect(ctx, bx + 14, by - 34 - Math.round(wingFlap * 0.5), 22, 14, aCol, INK);
-      rect(ctx, bx - 38, by - 45 + wingFlap, 14, 4, projCol);
-      rect(ctx, bx + 24, by - 45 + wingFlap, 14, 4, projCol);
-      ctx.restore();
+      try {
+        ctx.globalAlpha = 0.8;
+        bevelRect(ctx, bx - 44, by - 50 + wingFlap, 28, 18, pCol, INK);
+        bevelRect(ctx, bx + 16, by - 50 + wingFlap, 28, 18, pCol, INK);
+        bevelRect(ctx, bx - 36, by - 34 - Math.round(wingFlap * 0.5), 22, 14, aCol, INK);
+        bevelRect(ctx, bx + 14, by - 34 - Math.round(wingFlap * 0.5), 22, 14, aCol, INK);
+        rect(ctx, bx - 38, by - 45 + wingFlap, 14, 4, projCol);
+        rect(ctx, bx + 24, by - 45 + wingFlap, 14, 4, projCol);
+      } finally {
+        ctx.restore();
+      }
 
       // Royal flowing gown
       bevelRect(ctx, bx - 16, by - 37, 32, 35, sCol, INK);
@@ -4685,15 +4724,18 @@ export function drawBiomeBoss(
 
       // Tractor-beam glow beneath saucer
       ctx.save();
-      ctx.fillStyle = isTel ? 'rgba(244, 63, 94, 0.25)' : 'rgba(56, 189, 248, 0.20)';
-      ctx.beginPath();
-      ctx.moveTo(bx - 12, cy + 12);
-      ctx.lineTo(bx + 12, cy + 12);
-      ctx.lineTo(bx + 24, ry - 2);
-      ctx.lineTo(bx - 24, ry - 2);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
+      try {
+        ctx.fillStyle = isTel ? 'rgba(244, 63, 94, 0.25)' : 'rgba(56, 189, 248, 0.20)';
+        ctx.beginPath();
+        ctx.moveTo(bx - 12, cy + 12);
+        ctx.lineTo(bx + 12, cy + 12);
+        ctx.lineTo(bx + 24, ry - 2);
+        ctx.lineTo(bx - 24, ry - 2);
+        ctx.closePath();
+        ctx.fill();
+      } finally {
+        ctx.restore();
+      }
 
       // 3 Orbiting floating laser turrets / drones!
       for (let i = 0; i < 3; i++) {

@@ -298,6 +298,7 @@ const TRANSITION_STYLES = `
   }
   .px-stamp-cover,
   .px-stamp-reveal {
+    animation-duration: 60ms !important;
     transform: none !important;
   }
 }

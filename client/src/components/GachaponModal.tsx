@@ -15,7 +15,10 @@ import {
   type TownMetaState,
 } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
-import { isElementTopmostDialog } from '../lib/externalDialogTracker';
+import {
+  isElementOccludedByBlockingDialog,
+  isElementTopmostDialog,
+} from '../lib/externalDialogTracker';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
 const GACHA_ICON_MAP: Record<string, PixelUiIconName> = {
@@ -334,7 +337,21 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
     const syncCoins = () => {
       setCoins(getTownHoneyCoins());
     };
-    const syncStorage = () => {
+    const syncStorage = (ev: StorageEvent) => {
+      try {
+        if (ev.storageArea && ev.storageArea !== window.localStorage) return;
+      } catch {
+        return;
+      }
+      if (
+        ev.key !== null &&
+        ev.key !== 'dongdong_town_meta_v1' &&
+        ev.key !== 'dongdong_lying_flat_v1' &&
+        ev.key !== 'dongdong_town_honey_coins_v1' &&
+        ev.key !== 'furry_town_active_slot_v1'
+      ) {
+        return;
+      }
       const nextMeta = loadTownMeta();
       setCoins(getTownHoneyCoins());
       setMeta(nextMeta);
@@ -472,11 +489,16 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
       setIsSpinning(true);
 
       // Energetic mechanical ratchet audio clicks during the 750ms spin
+      const canPlaySpinSfx = () =>
+        openRef.current &&
+        (typeof document === 'undefined' || !document.hidden) &&
+        !isElementOccludedByBlockingDialog(dialogRootRef.current ?? modalRef.current);
+
       soundEngine.playClick();
       const clickSchedule = [140, 290, 440, 590];
       for (let i = 0; i < clickSchedule.length; i++) {
         const tid = window.setTimeout(() => {
-          if (!openRef.current) return;
+          if (!canPlaySpinSfx()) return;
           soundEngine.playGachaCrank();
         }, clickSchedule[i]);
         timersRef.current.push(tid);
@@ -504,13 +526,15 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
         setFocusedPrizeIdx(bestIdx);
         setMeta(loadTownMeta());
 
-        const hasHighOrNew = pulls.some(
-          (p) => p.isNew || p.item.rarity === 'epic' || p.item.rarity === 'legendary'
-        );
-        if (hasHighOrNew) {
-          soundEngine.playSecretUnlock();
-        } else {
-          soundEngine.playHeal();
+        if (canPlaySpinSfx()) {
+          const hasHighOrNew = pulls.some(
+            (p) => p.isNew || p.item.rarity === 'epic' || p.item.rarity === 'legendary'
+          );
+          if (hasHighOrNew) {
+            soundEngine.playSecretUnlock();
+          } else {
+            soundEngine.playHeal();
+          }
         }
       }, SPIN_DURATION_MS);
 

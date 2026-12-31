@@ -4876,7 +4876,7 @@ export function drawHiResStationScene(
     isK404Visual ? (isEerieK404 ? '#9f1239' : '#7c3aed') : '#2563eb'
   );
   ctx.fillStyle = isK404Visual ? '#fef08a' : '#ffffff';
-  ctx.font = 'bold 9px monospace';
+  ctx.font = 'bold 10px monospace';
   ctx.textAlign = 'center';
   ctx.fillText(isK404Visual ? 'K404' : '普通', 558, 363);
   for (let ly = 370; ly < 400; ly += 6) {

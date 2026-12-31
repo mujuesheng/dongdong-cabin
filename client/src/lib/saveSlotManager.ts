@@ -763,14 +763,19 @@ export function switchToSaveSlot(slotId: SaveSlotId): SaveSlotSummary {
     return createEmptySlotSummary(slotId);
   }
 
-  if (!setActiveSlotPointer(slotId)) {
+  const applied = applyDongdongDataToLive(targetEnvelope.data, { clearExisting: true });
+  if (!applied) {
     const prevMeta = readSlotEnvelope(currentSlot)?.meta ?? createEmptySlotSummary(currentSlot);
     return { ...prevMeta, persisted: false };
   }
-  const applied = applyDongdongDataToLive(targetEnvelope.data, { clearExisting: true });
-  if (!applied) {
-    setActiveSlotPointer(currentSlot);
-    const prevMeta = readSlotEnvelope(currentSlot)?.meta ?? createEmptySlotSummary(currentSlot);
+  if (!setActiveSlotPointer(slotId)) {
+    const prevEnvelope = readSlotEnvelope(currentSlot);
+    if (prevEnvelope) {
+      applyDongdongDataToLive(prevEnvelope.data, { clearExisting: true });
+    } else {
+      clearLiveDongdongData();
+    }
+    const prevMeta = prevEnvelope?.meta ?? createEmptySlotSummary(currentSlot);
     return { ...prevMeta, persisted: false };
   }
 

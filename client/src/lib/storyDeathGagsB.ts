@@ -2743,8 +2743,8 @@ export function drawMoshiDeathGag(
   const ty = Number.isFinite(gag.targetY) ? gag.targetY : STAGE_H * 0.72;
   const safeTime = Number.isFinite(time) ? Math.max(0, time) : 0;
 
-  ctx.save();
   let matched = true;
+  ctx.save();
   try {
     switch (id) {
       case 'moshi_oversleep_doom':

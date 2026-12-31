@@ -9,6 +9,7 @@ import {
   setActiveArcadeCoinScope,
 } from '../lib/townEconomy';
 import {
+  ARCADE_META_STORAGE_KEY,
   ARCADE_META_UPDATED_EVENT,
   DAILY_ARCADE_CHALLENGE_REWARD,
   claimDailyArcadeChallenge,
@@ -720,6 +721,47 @@ function readArcadeBestChip(id: PixelArcadeIconId): string | null {
   }
 }
 
+const ARCADE_WALLET_STORAGE_KEYS = new Set<string>([
+  'dongdong_lying_flat_v1',
+  'dongdong_town_meta_v1',
+  'dongdong_town_honey_coins_v1',
+  'furry_town_active_slot_v1',
+]);
+
+const ARCADE_RECORD_STORAGE_KEYS = new Set<string>([
+  ARCADE_META_STORAGE_KEY,
+  'furry_town_active_slot_v1',
+  'dongdong_dungeon_clear_records_v1',
+  'dongdong_lying_flat_v1',
+  'dongdong_anomaly_train_v1',
+  'dongdong_skyrunner3d_best_v1',
+  'dongdong_rhythm_best_v1',
+  'dongdong_breakout_best_v1',
+  'dongdong_pinball_best',
+  'dongdong_cipher_vault_v1',
+  'dongdong_spooky_pacman_best_v1',
+  'dongdong_furry2048_best_v1',
+  'dongdong_neonsnake_best_v1',
+  'dongdong_memory_best_v1',
+  'dongdong_galaga_best_v1',
+  'dongdong_tetris_best_v1',
+  'dongdong_archery_best_v1',
+  'dongdong_whack_best_v1',
+  'dongdong_racer_best_v1',
+  'dongdong_bubble_best_v1',
+  'dongdong_gomoku_stats_v1',
+  'dongdong_landlord_stats_v1',
+  'dongdong_blackjack_best_v1',
+  'dongdong_gaokao_academy_v1',
+  'dongdong_demidovich_progress_v1',
+  'dongdong_lc100_save_v1',
+  'dongdong_csquiz_best_v1',
+  'dongdong_monopoly_best_v1',
+  'dongdong_liars_bar_stats_v1',
+  'dongdong_mahjong_best_v1',
+  'dongdong_minesweeper_best_v1',
+]);
+
 export function FurryArcadeHubModal({
   open,
   character,
@@ -786,11 +828,26 @@ export function FurryArcadeHubModal({
     if (!open) return;
     const onMetaUpdated = () => setRecordRev((v) => v + 1);
     const onCoinsChanged = () => setCoins(getTownHoneyCoins());
+    const onStorage = (ev: StorageEvent) => {
+      try {
+        if (ev.storageArea && ev.storageArea !== window.localStorage) return;
+      } catch {
+        return;
+      }
+      if (ev.key === null || ARCADE_WALLET_STORAGE_KEYS.has(ev.key)) {
+        setCoins(getTownHoneyCoins());
+      }
+      if (ev.key === null || ARCADE_RECORD_STORAGE_KEYS.has(ev.key)) {
+        setRecordRev((v) => v + 1);
+      }
+    };
     window.addEventListener(ARCADE_META_UPDATED_EVENT, onMetaUpdated);
     window.addEventListener('dongdong:coins-changed', onCoinsChanged);
+    window.addEventListener('storage', onStorage);
     return () => {
       window.removeEventListener(ARCADE_META_UPDATED_EVENT, onMetaUpdated);
       window.removeEventListener('dongdong:coins-changed', onCoinsChanged);
+      window.removeEventListener('storage', onStorage);
     };
   }, [open]);
 

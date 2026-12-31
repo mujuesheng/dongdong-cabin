@@ -671,6 +671,23 @@ export function FishingMiniGameModal({
         setCoins(getTownHoneyCoins());
         setMeta(loadTownMeta());
       };
+      const onStorage = (ev: StorageEvent) => {
+        try {
+          if (ev.storageArea && ev.storageArea !== window.localStorage) return;
+        } catch {
+          return;
+        }
+        if (
+          ev.key !== null &&
+          ev.key !== 'dongdong_town_meta_v1' &&
+          ev.key !== 'dongdong_lying_flat_v1' &&
+          ev.key !== 'dongdong_town_honey_coins_v1' &&
+          ev.key !== 'furry_town_active_slot_v1'
+        ) {
+          return;
+        }
+        syncWalletAndCodex();
+      };
       syncWalletAndCodex();
       setPhase('idle');
       setActiveFish(null);
@@ -681,10 +698,10 @@ export function FishingMiniGameModal({
       setMilestoneNotice(null);
       koiParticlesRef.current = [];
       window.addEventListener('dongdong:coins-changed', syncWalletAndCodex);
-      window.addEventListener('storage', syncWalletAndCodex);
+      window.addEventListener('storage', onStorage);
       return () => {
         window.removeEventListener('dongdong:coins-changed', syncWalletAndCodex);
-        window.removeEventListener('storage', syncWalletAndCodex);
+        window.removeEventListener('storage', onStorage);
       };
     } else {
       clearAllTimers();

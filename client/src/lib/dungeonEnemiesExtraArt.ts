@@ -51,11 +51,14 @@ function drawGroundShadow(
   const scale = Math.max(0.42, 1 - heightGap / 145);
   const rx = Math.max(6, Math.round(w * 0.52 * scale));
   ctx.save();
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.36)';
-  ctx.beginPath();
-  ctx.ellipse(x, shadowY - 1, rx, 3, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
+  try {
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.36)';
+    ctx.beginPath();
+    ctx.ellipse(x, shadowY - 1, rx, 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } finally {
+    ctx.restore();
+  }
 }
 
 /** Crisp dark-ink-backed 4-point pixel sparkle glint (pure integer pixels, zero blur/allocations). */
@@ -101,27 +104,30 @@ function drawLaserSight(
   const ey = oy + Math.sin(angle) * len;
 
   ctx.save();
-  ctx.strokeStyle = urgent
-    ? `rgba(255, 255, 255, ${pulse.toFixed(3)})`
-    : `rgba(${primaryRgb}, ${(0.85 * pulse).toFixed(3)})`;
-  ctx.lineWidth = urgent ? 2.2 : 1.5;
-  ctx.setLineDash(DASH_7_4);
-  ctx.beginPath();
-  ctx.moveTo(ox, oy);
-  ctx.lineTo(ex, ey);
-  ctx.stroke();
-
-  // Thin crisp inner lock core when imminent
-  if (urgent) {
-    ctx.setLineDash(DASH_EMPTY);
-    ctx.strokeStyle = `rgba(${primaryRgb}, 0.55)`;
-    ctx.lineWidth = 4;
+  try {
+    ctx.strokeStyle = urgent
+      ? `rgba(255, 255, 255, ${pulse.toFixed(3)})`
+      : `rgba(${primaryRgb}, ${(0.85 * pulse).toFixed(3)})`;
+    ctx.lineWidth = urgent ? 2.2 : 1.5;
+    ctx.setLineDash(DASH_7_4);
     ctx.beginPath();
     ctx.moveTo(ox, oy);
     ctx.lineTo(ex, ey);
     ctx.stroke();
+
+    // Thin crisp inner lock core when imminent
+    if (urgent) {
+      ctx.setLineDash(DASH_EMPTY);
+      ctx.strokeStyle = `rgba(${primaryRgb}, 0.55)`;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(ox, oy);
+      ctx.lineTo(ex, ey);
+      ctx.stroke();
+    }
+  } finally {
+    ctx.restore();
   }
-  ctx.restore();
 
   // Muzzle lock flare
   drawGlintStar(ctx, ox, oy, urgent ? 5 : 3, urgent ? '#ffffff' : '#f43f5e');
@@ -146,15 +152,18 @@ function drawLightningArc(
   const j2 = Math.cos(seed * 2.3) * 4;
 
   ctx.save();
-  ctx.strokeStyle = col;
-  ctx.lineWidth = 1.6;
-  ctx.beginPath();
-  ctx.moveTo(x1, y1);
-  ctx.lineTo(x1 + dx * 0.35 + nx * j1, y1 + dy * 0.35 + ny * j1);
-  ctx.lineTo(x1 + dx * 0.7 + nx * j2, y1 + dy * 0.7 + ny * j2);
-  ctx.lineTo(x2, y2);
-  ctx.stroke();
-  ctx.restore();
+  try {
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x1 + dx * 0.35 + nx * j1, y1 + dy * 0.35 + ny * j1);
+    ctx.lineTo(x1 + dx * 0.7 + nx * j2, y1 + dy * 0.7 + ny * j2);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+  } finally {
+    ctx.restore();
+  }
 }
 
 // ============================================================================
@@ -249,15 +258,18 @@ function drawBoarCharger(
     const snX = mx(x, f, 22 + puff * 3, 4);
     const snY = hy + 3 - puff * 2;
     ctx.save();
-    ctx.fillStyle = 'rgba(248, 250, 252, 0.85)';
-    ctx.beginPath();
-    ctx.arc(snX + 2, snY, 4 + puff, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(251, 146, 60, 0.72)';
-    ctx.beginPath();
-    ctx.arc(snX + f * 4, snY - 3, 3, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+    try {
+      ctx.fillStyle = 'rgba(248, 250, 252, 0.85)';
+      ctx.beginPath();
+      ctx.arc(snX + 2, snY, 4 + puff, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(251, 146, 60, 0.72)';
+      ctx.beginPath();
+      ctx.arc(snX + f * 4, snY - 3, 3, 0, Math.PI * 2);
+      ctx.fill();
+    } finally {
+      ctx.restore();
+    }
     // Stomping ground dust puff behind front hoof
     rect(ctx, mx(x, f, 1, 4), y - 4 - (puff % 2) * 2, 4, 3, '#fed7aa');
     rect(ctx, mx(x, f, -3, 3), y - 3, 3, 2, '#f97316');
@@ -296,16 +308,19 @@ function drawMantisAssassin(
   if (isTel) {
     const pulse = 0.65 + 0.35 * Math.sin(now * 0.028);
     ctx.save();
-    ctx.fillStyle = `rgba(168, 85, 247, ${(0.28 * pulse).toFixed(3)})`;
-    ctx.beginPath();
-    ctx.ellipse(x, y - 17 + crouch, 19, 17, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = `rgba(216, 180, 254, ${(0.85 * pulse).toFixed(3)})`;
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.ellipse(x, y - 17 + crouch, 17, 15, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
+    try {
+      ctx.fillStyle = `rgba(168, 85, 247, ${(0.28 * pulse).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.ellipse(x, y - 17 + crouch, 19, 17, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = `rgba(216, 180, 254, ${(0.85 * pulse).toFixed(3)})`;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(x, y - 17 + crouch, 17, 15, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    } finally {
+      ctx.restore();
+    }
     drawLightningArc(ctx, x - 16, y - 28, x - 6, y - 10, now * 0.04, '#e879f9');
     drawLightningArc(ctx, x + 16, y - 26, x + 7, y - 8, now * 0.04 + 2, '#34d399');
   }
@@ -349,12 +364,15 @@ function drawMantisAssassin(
     rect(ctx, mx(x, f, 8, 16), y - 24, 16, 2, '#ffffff');
     bevelRect(ctx, mx(x, f, 6, 16), y - 16, 16, 4, bladeEdge, INK);
     ctx.save();
-    ctx.strokeStyle = 'rgba(192, 132, 252, 0.85)';
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.arc(x + f * 8, y - 19, 15, f === 1 ? -1.1 : Math.PI - 1.1, f === 1 ? 1.1 : Math.PI + 1.1);
-    ctx.stroke();
-    ctx.restore();
+    try {
+      ctx.strokeStyle = 'rgba(192, 132, 252, 0.85)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(x + f * 8, y - 19, 15, f === 1 ? -1.1 : Math.PI - 1.1, f === 1 ? 1.1 : Math.PI + 1.1);
+      ctx.stroke();
+    } finally {
+      ctx.restore();
+    }
   } else if (isTel) {
     // Raised crossed neon scythes ready to blink-slash!
     bevelRect(ctx, mx(x, f, 3, 6), y - 34 + crouch, 6, 16, blade, INK);
@@ -445,16 +463,19 @@ function drawShieldKnight(
   if (blocking && !flash) {
     const sheen = 0.45 + 0.4 * Math.sin(now * 0.012);
     ctx.save();
-    ctx.strokeStyle = isTel
-      ? `rgba(250, 204, 21, ${(0.95 * sheen).toFixed(3)})`
-      : `rgba(186, 230, 253, ${(0.72 * sheen).toFixed(3)})`;
-    ctx.lineWidth = isTel ? 2.6 : 1.8;
-    ctx.beginPath();
-    const edgeX = f === 1 ? shX + 13 : shX - 1;
-    ctx.moveTo(edgeX, shY - 1);
-    ctx.lineTo(edgeX, shY + 27);
-    ctx.stroke();
-    ctx.restore();
+    try {
+      ctx.strokeStyle = isTel
+        ? `rgba(250, 204, 21, ${(0.95 * sheen).toFixed(3)})`
+        : `rgba(186, 230, 253, ${(0.72 * sheen).toFixed(3)})`;
+      ctx.lineWidth = isTel ? 2.6 : 1.8;
+      ctx.beginPath();
+      const edgeX = f === 1 ? shX + 13 : shX - 1;
+      ctx.moveTo(edgeX, shY - 1);
+      ctx.lineTo(edgeX, shY + 27);
+      ctx.stroke();
+    } finally {
+      ctx.restore();
+    }
   }
 
   // Tower shield body with golden border & golden crest
@@ -473,12 +494,15 @@ function drawShieldKnight(
   if (isTel) {
     const arcX = f === 1 ? shX + 14 : shX - 2;
     ctx.save();
-    ctx.strokeStyle = '#fde047';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(arcX, shY + 13, 8 + (Math.floor(now / 60) % 3) * 2, f === 1 ? -0.9 : Math.PI - 0.9, f === 1 ? 0.9 : Math.PI + 0.9);
-    ctx.stroke();
-    ctx.restore();
+    try {
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(arcX, shY + 13, 8 + (Math.floor(now / 60) % 3) * 2, f === 1 ? -0.9 : Math.PI - 0.9, f === 1 ? 0.9 : Math.PI + 0.9);
+      ctx.stroke();
+    } finally {
+      ctx.restore();
+    }
     drawGlintStar(ctx, shX + 6, shY + 11, 5, '#fef08a');
   }
 }
@@ -516,14 +540,17 @@ function drawYetiCrusher(
   if (isTel) {
     const p = 0.6 + 0.4 * Math.sin(now * 0.025);
     ctx.save();
-    ctx.strokeStyle = isStone
-      ? `rgba(251, 146, 60, ${p.toFixed(3)})`
-      : `rgba(56, 189, 248, ${p.toFixed(3)})`;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.ellipse(x, y - 2, 22 + p * 4, 6, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
+    try {
+      ctx.strokeStyle = isStone
+        ? `rgba(251, 146, 60, ${p.toFixed(3)})`
+        : `rgba(56, 189, 248, ${p.toFixed(3)})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(x, y - 2, 22 + p * 4, 6, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    } finally {
+      ctx.restore();
+    }
   }
 
   // Thick furry pillar legs
@@ -715,73 +742,88 @@ function drawSawDrone(
   // Whirling sawtooth blur ring during telegraph / saw-charge!
   if (isTel || isAtk) {
     ctx.save();
-    ctx.strokeStyle = isTel ? 'rgba(244, 63, 94, 0.72)' : 'rgba(248, 250, 252, 0.8)';
-    ctx.lineWidth = 3.5;
-    ctx.setLineDash(DASH_5_4);
-    ctx.beginPath();
-    ctx.arc(x, cy, 16, spin, spin + Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
+    try {
+      ctx.strokeStyle = isTel ? 'rgba(244, 63, 94, 0.72)' : 'rgba(248, 250, 252, 0.8)';
+      ctx.lineWidth = 3.5;
+      ctx.setLineDash(DASH_5_4);
+      ctx.beginPath();
+      ctx.arc(x, cy, 16, spin, spin + Math.PI * 2);
+      ctx.stroke();
+    } finally {
+      ctx.restore();
+    }
   }
 
   // 8 Rotating Razor Saw Teeth!
   ctx.save();
-  ctx.translate(x, cy);
-  ctx.rotate(spin);
-  for (let i = 0; i < 8; i++) {
-    const a = (i * Math.PI) / 4;
-    ctx.save();
-    ctx.rotate(a);
-    ctx.fillStyle = INK;
-    ctx.beginPath();
-    ctx.moveTo(9, -3);
-    ctx.lineTo(17, -1);
-    ctx.lineTo(14, 4);
-    ctx.lineTo(9, 3);
-    ctx.closePath();
-    ctx.fill();
+  try {
+    ctx.translate(x, cy);
+    ctx.rotate(spin);
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4;
+      ctx.save();
+      try {
+        ctx.rotate(a);
+        ctx.fillStyle = INK;
+        ctx.beginPath();
+        ctx.moveTo(9, -3);
+        ctx.lineTo(17, -1);
+        ctx.lineTo(14, 4);
+        ctx.lineTo(9, 3);
+        ctx.closePath();
+        ctx.fill();
 
-    ctx.fillStyle = fc(flash, isTel && i % 2 === 0 ? '#fda4af' : '#e2e8f0');
-    ctx.beginPath();
-    ctx.moveTo(10, -2);
-    ctx.lineTo(15.5, -0.5);
-    ctx.lineTo(13, 2.5);
-    ctx.lineTo(10, 2);
-    ctx.closePath();
-    ctx.fill();
+        ctx.fillStyle = fc(flash, isTel && i % 2 === 0 ? '#fda4af' : '#e2e8f0');
+        ctx.beginPath();
+        ctx.moveTo(10, -2);
+        ctx.lineTo(15.5, -0.5);
+        ctx.lineTo(13, 2.5);
+        ctx.lineTo(10, 2);
+        ctx.closePath();
+        ctx.fill();
+      } finally {
+        ctx.restore();
+      }
+    }
+  } finally {
     ctx.restore();
   }
-  ctx.restore();
 
   // Circular steampunk brass & gunmetal core housing
   ctx.save();
-  ctx.fillStyle = INK;
-  ctx.beginPath();
-  ctx.arc(x, cy, 11, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = fc(flash, '#334155');
-  ctx.beginPath();
-  ctx.arc(x, cy, 9.5, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = fc(flash, '#f59e0b');
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.arc(x, cy, 7.5, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.restore();
+  try {
+    ctx.fillStyle = INK;
+    ctx.beginPath();
+    ctx.arc(x, cy, 11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = fc(flash, '#334155');
+    ctx.beginPath();
+    ctx.arc(x, cy, 9.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = fc(flash, '#f59e0b');
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(x, cy, 7.5, 0, Math.PI * 2);
+    ctx.stroke();
+  } finally {
+    ctx.restore();
+  }
 
   // Central glowing red optic sensor lens
   const eyeX = x + f * 2;
   ctx.save();
-  ctx.fillStyle = INK;
-  ctx.beginPath();
-  ctx.arc(eyeX, cy, 4.5, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = isTel && Math.floor(now / 50) % 2 === 0 ? '#ffffff' : '#ef4444';
-  ctx.beginPath();
-  ctx.arc(eyeX, cy, 3.2, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
+  try {
+    ctx.fillStyle = INK;
+    ctx.beginPath();
+    ctx.arc(eyeX, cy, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = isTel && Math.floor(now / 50) % 2 === 0 ? '#ffffff' : '#ef4444';
+    ctx.beginPath();
+    ctx.arc(eyeX, cy, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+  } finally {
+    ctx.restore();
+  }
   rect(ctx, eyeX - 1, cy - 2, 2, 1, '#fecaca');
 
   if (isTel) {
@@ -949,38 +991,41 @@ function drawCandyBazooka(
   // HUGE PEPPERMINT-STRIPED BAZOOKA TUBE hoisted on shoulder!
   const aim = en.aimAngle ?? (f === 1 ? -0.18 : Math.PI + 0.18);
   ctx.save();
-  ctx.translate(x + f * recoil, y - 20 + bob);
-  ctx.rotate(aim);
-  // Rear exhaust bell
-  bevelRect(ctx, -14, -5, 5, 10, gold, INK);
-  // Main oversized peppermint tube
-  bevelRect(ctx, -10, -4, 25, 8, white, INK);
-  for (let s = -8; s <= 10; s += 6) {
-    rect(ctx, s, -3, 3, 6, red);
-  }
-  // Golden flared muzzle ring
-  bevelRect(ctx, 13, -6, 5, 12, gold, INK);
-  rect(ctx, 16, -4, 2, 8, INK);
+  try {
+    ctx.translate(x + f * recoil, y - 20 + bob);
+    ctx.rotate(aim);
+    // Rear exhaust bell
+    bevelRect(ctx, -14, -5, 5, 10, gold, INK);
+    // Main oversized peppermint tube
+    bevelRect(ctx, -10, -4, 25, 8, white, INK);
+    for (let s = -8; s <= 10; s += 6) {
+      rect(ctx, s, -3, 3, 6, red);
+    }
+    // Golden flared muzzle ring
+    bevelRect(ctx, 13, -6, 5, 12, gold, INK);
+    rect(ctx, 16, -4, 2, 8, INK);
 
-  // Telegraph: giant pulsing rainbow gumdrop bomb charging in muzzle!
-  if (isTel) {
-    const p = 1 + Math.sin(now * 0.03) * 0.25;
-    const cCol = CANDY_CHARGE_COLS[Math.floor(now / 65) % CANDY_CHARGE_COLS.length];
-    ctx.fillStyle = cCol;
-    ctx.beginPath();
-    ctx.arc(20, 0, 5.5 * p, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(19, -1, 2, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (isAtk) {
-    ctx.fillStyle = 'rgba(250, 204, 21, 0.85)';
-    ctx.beginPath();
-    ctx.arc(21, 0, 6, 0, Math.PI * 2);
-    ctx.fill();
+    // Telegraph: giant pulsing rainbow gumdrop bomb charging in muzzle!
+    if (isTel) {
+      const p = 1 + Math.sin(now * 0.03) * 0.25;
+      const cCol = CANDY_CHARGE_COLS[Math.floor(now / 65) % CANDY_CHARGE_COLS.length];
+      ctx.fillStyle = cCol;
+      ctx.beginPath();
+      ctx.arc(20, 0, 5.5 * p, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(19, -1, 2, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (isAtk) {
+      ctx.fillStyle = 'rgba(250, 204, 21, 0.85)';
+      ctx.beginPath();
+      ctx.arc(21, 0, 6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } finally {
+    ctx.restore();
   }
-  ctx.restore();
 
   if (isTel) {
     drawGlintStar(
@@ -1071,18 +1116,21 @@ function drawChalkSniper(
 
   // Sleek Chalk-Rail Sniper Rifle (rotates to aimAngle!)
   ctx.save();
-  ctx.translate(x, y - 18 + bob);
-  ctx.rotate(aim);
-  // Wooden stock + dark receiver
-  bevelRect(ctx, -6, -2, 10, 5, '#78350f', INK);
-  bevelRect(ctx, 2, -3, 12, 5, '#334155', INK);
-  // Long sleek white chalk rail barrel
-  bevelRect(ctx, 11, -2, 12, 3, '#e2e8f0', INK);
-  rect(ctx, 13, -1, 9, 1, '#ffffff');
-  // Sniper scope on top
-  bevelRect(ctx, 4, -6, 9, 3, '#475569', INK);
-  rect(ctx, 11, -5, 2, 2, isTel ? '#f43f5e' : '#38bdf8');
-  ctx.restore();
+  try {
+    ctx.translate(x, y - 18 + bob);
+    ctx.rotate(aim);
+    // Wooden stock + dark receiver
+    bevelRect(ctx, -6, -2, 10, 5, '#78350f', INK);
+    bevelRect(ctx, 2, -3, 12, 5, '#334155', INK);
+    // Long sleek white chalk rail barrel
+    bevelRect(ctx, 11, -2, 12, 3, '#e2e8f0', INK);
+    rect(ctx, 13, -1, 9, 1, '#ffffff');
+    // Sniper scope on top
+    bevelRect(ctx, 4, -6, 9, 3, '#475569', INK);
+    rect(ctx, 11, -5, 2, 2, isTel ? '#f43f5e' : '#38bdf8');
+  } finally {
+    ctx.restore();
+  }
 }
 
 // ============================================================================
@@ -1117,16 +1165,19 @@ function drawMortarTurtle(
     const cx = x + (idx === 0 ? -4 : 4) * f;
     const cy = y - 21 + recoil;
     ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(cannonAngle + (idx === 0 ? -0.14 : 0.14) * f);
-    bevelRect(ctx, -2, -4, 15, 7, brass, INK);
-    rect(ctx, 2, -3, 10, 2, brassHi);
-    bevelRect(ctx, 10, -5, 5, 9, fc(flash, '#b45309'), INK);
-    if (isTel) {
-      const glow = Math.floor(now / 55) % 2 === 0 ? '#fef08a' : '#f97316';
-      rect(ctx, 14, -3, 4, 5, glow);
+    try {
+      ctx.translate(cx, cy);
+      ctx.rotate(cannonAngle + (idx === 0 ? -0.14 : 0.14) * f);
+      bevelRect(ctx, -2, -4, 15, 7, brass, INK);
+      rect(ctx, 2, -3, 10, 2, brassHi);
+      bevelRect(ctx, 10, -5, 5, 9, fc(flash, '#b45309'), INK);
+      if (isTel) {
+        const glow = Math.floor(now / 55) % 2 === 0 ? '#fef08a' : '#f97316';
+        rect(ctx, 14, -3, 4, 5, glow);
+      }
+    } finally {
+      ctx.restore();
     }
-    ctx.restore();
   }
 
   // Stout scaly tortoise legs + iron toe claws
@@ -1233,38 +1284,41 @@ function drawFlamethrowerImp(
   // Brass flamethrower nozzle spitting sparks!
   const aim = en.aimAngle ?? (f === 1 ? 0.08 : Math.PI - 0.08);
   ctx.save();
-  ctx.translate(x, cy);
-  ctx.rotate(aim);
-  bevelRect(ctx, 2, -3, 14, 6, brass, INK);
-  rect(ctx, 5, -2, 9, 2, '#fde047');
-  bevelRect(ctx, 14, -4, 4, 8, '#334155', INK);
+  try {
+    ctx.translate(x, cy);
+    ctx.rotate(aim);
+    bevelRect(ctx, 2, -3, 14, 6, brass, INK);
+    rect(ctx, 5, -2, 9, 2, '#fde047');
+    bevelRect(ctx, 14, -4, 4, 8, '#334155', INK);
 
-  // Pilot flame / roaring telegraph fire cone!
-  if (isTel || isAtk) {
-    const fLen = isTel ? 13 + (Math.floor(now / 50) % 4) * 3 : 16;
-    ctx.fillStyle = 'rgba(249, 115, 22, 0.88)';
-    ctx.beginPath();
-    ctx.moveTo(18, -3);
-    ctx.lineTo(18 + fLen, -7);
-    ctx.lineTo(18 + fLen + 3, 0);
-    ctx.lineTo(18 + fLen, 7);
-    ctx.lineTo(18, 3);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = '#fef08a';
-    ctx.beginPath();
-    ctx.moveTo(18, -1.5);
-    ctx.lineTo(18 + fLen * 0.65, -3.5);
-    ctx.lineTo(18 + fLen * 0.65, 3.5);
-    ctx.lineTo(18, 1.5);
-    ctx.closePath();
-    ctx.fill();
-  } else {
-    // Small flickering sparks
-    rect(ctx, 19, -2, 3, 4, flameA);
-    rect(ctx, 21, -1, 2, 2, flameB);
+    // Pilot flame / roaring telegraph fire cone!
+    if (isTel || isAtk) {
+      const fLen = isTel ? 13 + (Math.floor(now / 50) % 4) * 3 : 16;
+      ctx.fillStyle = 'rgba(249, 115, 22, 0.88)';
+      ctx.beginPath();
+      ctx.moveTo(18, -3);
+      ctx.lineTo(18 + fLen, -7);
+      ctx.lineTo(18 + fLen + 3, 0);
+      ctx.lineTo(18 + fLen, 7);
+      ctx.lineTo(18, 3);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.moveTo(18, -1.5);
+      ctx.lineTo(18 + fLen * 0.65, -3.5);
+      ctx.lineTo(18 + fLen * 0.65, 3.5);
+      ctx.lineTo(18, 1.5);
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      // Small flickering sparks
+      rect(ctx, 19, -2, 3, 4, flameA);
+      rect(ctx, 21, -1, 2, 2, flameB);
+    }
+  } finally {
+    ctx.restore();
   }
-  ctx.restore();
 
   if (isTel) {
     drawGlintStar(ctx, x + Math.cos(aim) * 18, cy + Math.sin(aim) * 18, 5, '#ff2e55');
@@ -1303,48 +1357,54 @@ function drawLaserTurret(
 
   // Glowing rotating outer plasma ring + 4 orbital stabilizers
   ctx.save();
-  ctx.translate(x, cy);
-  ctx.rotate(rot);
-  ctx.strokeStyle = ringCol;
-  ctx.lineWidth = isTel ? 2.2 : 1.5;
-  ctx.beginPath();
-  ctx.arc(0, 0, 14, 0, Math.PI * 2);
-  ctx.stroke();
+  try {
+    ctx.translate(x, cy);
+    ctx.rotate(rot);
+    ctx.strokeStyle = ringCol;
+    ctx.lineWidth = isTel ? 2.2 : 1.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, 14, 0, Math.PI * 2);
+    ctx.stroke();
 
-  for (let i = 0; i < 4; i++) {
-    const a = (i * Math.PI) / 2;
-    const px = Math.cos(a) * 14;
-    const py = Math.sin(a) * 14;
-    bevelRect(ctx, px - 2.5, py - 2.5, 5, 5, hullHi, INK);
-    rect(ctx, px - 1, py - 1, 2, 2, ringCol);
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2;
+      const px = Math.cos(a) * 14;
+      const py = Math.sin(a) * 14;
+      bevelRect(ctx, px - 2.5, py - 2.5, 5, 5, hullHi, INK);
+      rect(ctx, px - 1, py - 1, 2, 2, ringCol);
+    }
+  } finally {
+    ctx.restore();
   }
-  ctx.restore();
 
   // Octagonal / triangular sci-fi armored chassis
   ctx.save();
-  ctx.translate(x, cy);
-  ctx.fillStyle = INK;
-  ctx.beginPath();
-  for (let i = 0; i < 8; i++) {
-    const a = (i * Math.PI) / 4 + Math.PI / 8;
-    const r = 11.5;
-    if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
-    else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-  }
-  ctx.closePath();
-  ctx.fill();
+  try {
+    ctx.translate(x, cy);
+    ctx.fillStyle = INK;
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4 + Math.PI / 8;
+      const r = 11.5;
+      if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+      else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    ctx.closePath();
+    ctx.fill();
 
-  ctx.fillStyle = hull;
-  ctx.beginPath();
-  for (let i = 0; i < 8; i++) {
-    const a = (i * Math.PI) / 4 + Math.PI / 8;
-    const r = 9.5;
-    if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
-    else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    ctx.fillStyle = hull;
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4 + Math.PI / 8;
+      const r = 9.5;
+      if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+      else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    ctx.closePath();
+    ctx.fill();
+  } finally {
+    ctx.restore();
   }
-  ctx.closePath();
-  ctx.fill();
-  ctx.restore();
 
   // Armor bevel plates top & bottom
   rect(ctx, x - 5, cy - 8, 10, 2, hullHi);
@@ -1354,19 +1414,22 @@ function drawLaserTurret(
   const lx = x + Math.cos(aim) * 4;
   const ly = cy + Math.sin(aim) * 4;
   ctx.save();
-  ctx.fillStyle = INK;
-  ctx.beginPath();
-  ctx.arc(lx, ly, 5.5, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = isAtk ? '#ffffff' : isTel ? '#ef4444' : '#38bdf8';
-  ctx.beginPath();
-  ctx.arc(lx, ly, isTel ? 4.2 : 3.4, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#ffffff';
-  ctx.beginPath();
-  ctx.arc(lx - 1, ly - 1, 1.5, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
+  try {
+    ctx.fillStyle = INK;
+    ctx.beginPath();
+    ctx.arc(lx, ly, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = isAtk ? '#ffffff' : isTel ? '#ef4444' : '#38bdf8';
+    ctx.beginPath();
+    ctx.arc(lx, ly, isTel ? 4.2 : 3.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(lx - 1, ly - 1, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+  } finally {
+    ctx.restore();
+  }
 }
 
 // ============================================================================
@@ -1440,37 +1503,40 @@ function drawBoomerangFox(
   const shSpin = now * (isTel ? 0.036 : 0.015) * f;
 
   ctx.save();
-  ctx.translate(shX, shY);
-  if (isTel) {
-    ctx.strokeStyle = 'rgba(226, 232, 240, 0.85)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(0, 0, 8, 0, Math.PI * 2);
-    ctx.stroke();
+  try {
+    ctx.translate(shX, shY);
+    if (isTel) {
+      ctx.strokeStyle = 'rgba(226, 232, 240, 0.85)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 8, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.rotate(shSpin);
+    for (let i = 0; i < 4; i++) {
+      ctx.rotate(Math.PI / 2);
+      ctx.fillStyle = INK;
+      ctx.beginPath();
+      ctx.moveTo(0, -2);
+      ctx.lineTo(8, -1);
+      ctx.lineTo(5, 3);
+      ctx.lineTo(0, 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = i % 2 === 0 ? '#f8fafc' : '#cbd5e1';
+      ctx.beginPath();
+      ctx.moveTo(1, -1);
+      ctx.lineTo(6.5, -0.5);
+      ctx.lineTo(4, 1.8);
+      ctx.lineTo(1, 1);
+      ctx.closePath();
+      ctx.fill();
+    }
+    rect(ctx, -2, -2, 4, 4, INK);
+    rect(ctx, -1, -1, 2, 2, isTel ? '#f43f5e' : '#38bdf8');
+  } finally {
+    ctx.restore();
   }
-  ctx.rotate(shSpin);
-  for (let i = 0; i < 4; i++) {
-    ctx.rotate(Math.PI / 2);
-    ctx.fillStyle = INK;
-    ctx.beginPath();
-    ctx.moveTo(0, -2);
-    ctx.lineTo(8, -1);
-    ctx.lineTo(5, 3);
-    ctx.lineTo(0, 2);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = i % 2 === 0 ? '#f8fafc' : '#cbd5e1';
-    ctx.beginPath();
-    ctx.moveTo(1, -1);
-    ctx.lineTo(6.5, -0.5);
-    ctx.lineTo(4, 1.8);
-    ctx.lineTo(1, 1);
-    ctx.closePath();
-    ctx.fill();
-  }
-  rect(ctx, -2, -2, 4, 4, INK);
-  rect(ctx, -1, -1, 2, 2, isTel ? '#f43f5e' : '#38bdf8');
-  ctx.restore();
 
   if (isTel) {
     drawGlintStar(ctx, shX, shY, 5, '#e0f2fe');
@@ -1497,52 +1563,55 @@ function drawSpiralWeaver(
 
   // Rotating 6-orb arcane ring + Telegraph rotating arcane hex halo behind back!
   ctx.save();
-  ctx.translate(x, cy - 2);
-  ctx.rotate(ringRot);
-  const orbR = isTel ? 19 : isCast ? 18 : 15;
+  try {
+    ctx.translate(x, cy - 2);
+    ctx.rotate(ringRot);
+    const orbR = isTel ? 19 : isCast ? 18 : 15;
 
-  // Telegraph: unmistakable rotating arcane hexagram halo!
-  if (isTel) {
-    ctx.strokeStyle = 'rgba(250, 204, 21, 0.92)';
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
+    // Telegraph: unmistakable rotating arcane hexagram halo!
+    if (isTel) {
+      ctx.strokeStyle = 'rgba(250, 204, 21, 0.92)';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3;
+        const px = Math.cos(a) * orbR;
+        const py = Math.sin(a) * orbR;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.stroke();
+      // Inner counter-rotated hex triangle lines
+      ctx.strokeStyle = 'rgba(192, 132, 252, 0.85)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3;
+        const b = ((i + 2) * Math.PI) / 3;
+        ctx.moveTo(Math.cos(a) * orbR, Math.sin(a) * orbR);
+        ctx.lineTo(Math.cos(b) * orbR, Math.sin(b) * orbR);
+      }
+      ctx.stroke();
+    } else {
+      ctx.strokeStyle = 'rgba(167, 139, 250, 0.55)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(0, 0, orbR, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // 6 orbiting arcane orbs
     for (let i = 0; i < 6; i++) {
       const a = (i * Math.PI) / 3;
-      const px = Math.cos(a) * orbR;
-      const py = Math.sin(a) * orbR;
-      if (i === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
+      const ox = Math.cos(a) * orbR;
+      const oy = Math.sin(a) * orbR;
+      bevelRect(ctx, ox - 2.5, oy - 2.5, 5, 5, isTel ? '#ffffff' : SPIRAL_ORB_COLS[i], INK);
+      rect(ctx, ox - 1, oy - 1, 2, 2, isTel ? '#fde047' : '#ffffff');
     }
-    ctx.closePath();
-    ctx.stroke();
-    // Inner counter-rotated hex triangle lines
-    ctx.strokeStyle = 'rgba(192, 132, 252, 0.85)';
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    for (let i = 0; i < 6; i++) {
-      const a = (i * Math.PI) / 3;
-      const b = ((i + 2) * Math.PI) / 3;
-      ctx.moveTo(Math.cos(a) * orbR, Math.sin(a) * orbR);
-      ctx.lineTo(Math.cos(b) * orbR, Math.sin(b) * orbR);
-    }
-    ctx.stroke();
-  } else {
-    ctx.strokeStyle = 'rgba(167, 139, 250, 0.55)';
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.arc(0, 0, orbR, 0, Math.PI * 2);
-    ctx.stroke();
+  } finally {
+    ctx.restore();
   }
-
-  // 6 orbiting arcane orbs
-  for (let i = 0; i < 6; i++) {
-    const a = (i * Math.PI) / 3;
-    const ox = Math.cos(a) * orbR;
-    const oy = Math.sin(a) * orbR;
-    bevelRect(ctx, ox - 2.5, oy - 2.5, 5, 5, isTel ? '#ffffff' : SPIRAL_ORB_COLS[i], INK);
-    rect(ctx, ox - 1, oy - 1, 2, 2, isTel ? '#fde047' : '#ffffff');
-  }
-  ctx.restore();
 
   const cloak = fc(flash, '#1e1b4b');
   const cloakMid = fc(flash, '#312e81');
@@ -1605,22 +1674,25 @@ function drawFrostWisp(
 
   // Translucent cyan aura & telegraph 8-way snowflake diamond lattice
   ctx.save();
-  ctx.fillStyle = isTel ? 'rgba(186, 230, 253, 0.38)' : 'rgba(56, 189, 248, 0.22)';
-  ctx.beginPath();
-  ctx.arc(x, cy, isTel ? 19 : 14, 0, Math.PI * 2);
-  ctx.fill();
-  if (isTel) {
-    ctx.strokeStyle = 'rgba(224, 242, 254, 0.9)';
-    ctx.lineWidth = 1.6;
+  try {
+    ctx.fillStyle = isTel ? 'rgba(186, 230, 253, 0.38)' : 'rgba(56, 189, 248, 0.22)';
     ctx.beginPath();
-    for (let i = 0; i < 8; i++) {
-      const a = (i * Math.PI) / 4 + orbitRot;
-      ctx.moveTo(x + Math.cos(a) * 9, cy + Math.sin(a) * 9);
-      ctx.lineTo(x + Math.cos(a) * 19, cy + Math.sin(a) * 19);
+    ctx.arc(x, cy, isTel ? 19 : 14, 0, Math.PI * 2);
+    ctx.fill();
+    if (isTel) {
+      ctx.strokeStyle = 'rgba(224, 242, 254, 0.9)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const a = (i * Math.PI) / 4 + orbitRot;
+        ctx.moveTo(x + Math.cos(a) * 9, cy + Math.sin(a) * 9);
+        ctx.lineTo(x + Math.cos(a) * 19, cy + Math.sin(a) * 19);
+      }
+      ctx.stroke();
     }
-    ctx.stroke();
+  } finally {
+    ctx.restore();
   }
-  ctx.restore();
 
   // Trailing icicle wisps below crystal body
   const wispShift = Math.round(Math.sin(now * 0.015) * 2);
@@ -1630,42 +1702,45 @@ function drawFrostWisp(
 
   // Translucent crystalline diamond body
   ctx.save();
-  ctx.globalAlpha = flash ? 1 : 0.9;
-  ctx.fillStyle = INK;
-  ctx.beginPath();
-  ctx.moveTo(x, cy - 13);
-  ctx.lineTo(x + 11, cy);
-  ctx.lineTo(x, cy + 11);
-  ctx.lineTo(x - 11, cy);
-  ctx.closePath();
-  ctx.fill();
+  try {
+    ctx.globalAlpha = flash ? 1 : 0.9;
+    ctx.fillStyle = INK;
+    ctx.beginPath();
+    ctx.moveTo(x, cy - 13);
+    ctx.lineTo(x + 11, cy);
+    ctx.lineTo(x, cy + 11);
+    ctx.lineTo(x - 11, cy);
+    ctx.closePath();
+    ctx.fill();
 
-  ctx.fillStyle = iceBase;
-  ctx.beginPath();
-  ctx.moveTo(x, cy - 11);
-  ctx.lineTo(x + 9, cy);
-  ctx.lineTo(x, cy + 9);
-  ctx.lineTo(x - 9, cy);
-  ctx.closePath();
-  ctx.fill();
+    ctx.fillStyle = iceBase;
+    ctx.beginPath();
+    ctx.moveTo(x, cy - 11);
+    ctx.lineTo(x + 9, cy);
+    ctx.lineTo(x, cy + 9);
+    ctx.lineTo(x - 9, cy);
+    ctx.closePath();
+    ctx.fill();
 
-  // Crystalline facet highlight & shadow
-  ctx.fillStyle = iceHi;
-  ctx.beginPath();
-  ctx.moveTo(x, cy - 10);
-  ctx.lineTo(x - 7, cy - 1);
-  ctx.lineTo(x, cy - 2);
-  ctx.closePath();
-  ctx.fill();
+    // Crystalline facet highlight & shadow
+    ctx.fillStyle = iceHi;
+    ctx.beginPath();
+    ctx.moveTo(x, cy - 10);
+    ctx.lineTo(x - 7, cy - 1);
+    ctx.lineTo(x, cy - 2);
+    ctx.closePath();
+    ctx.fill();
 
-  ctx.fillStyle = iceDeep;
-  ctx.beginPath();
-  ctx.moveTo(x, cy + 9);
-  ctx.lineTo(x + 8, cy);
-  ctx.lineTo(x, cy + 2);
-  ctx.closePath();
-  ctx.fill();
-  ctx.restore();
+    ctx.fillStyle = iceDeep;
+    ctx.beginPath();
+    ctx.moveTo(x, cy + 9);
+    ctx.lineTo(x + 8, cy);
+    ctx.lineTo(x, cy + 2);
+    ctx.closePath();
+    ctx.fill();
+  } finally {
+    ctx.restore();
+  }
 
   // Expressive glowing cyan-white spirit eyes
   rect(ctx, x + f * 1 - 4, cy - 2, 3, 3, INK);
@@ -1787,79 +1862,88 @@ function drawAcidPuffer(
   if (isTel) {
     const p = 0.65 + 0.35 * Math.sin(now * 0.03);
     ctx.save();
-    ctx.fillStyle = `rgba(163, 230, 53, ${(0.28 * p).toFixed(3)})`;
-    ctx.beginPath();
-    ctx.arc(x, cy, 22 * p, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = `rgba(217, 249, 157, ${(0.92 * p).toFixed(3)})`;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(x, cy, 20, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
+    try {
+      ctx.fillStyle = `rgba(163, 230, 53, ${(0.28 * p).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(x, cy, 22 * p, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = `rgba(217, 249, 157, ${(0.92 * p).toFixed(3)})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(x, cy, 20, 0, Math.PI * 2);
+      ctx.stroke();
+    } finally {
+      ctx.restore();
+    }
   }
 
   ctx.save();
-  ctx.translate(x, cy);
-  ctx.scale(scale, scale);
+  try {
+    ctx.translate(x, cy);
+    ctx.scale(scale, scale);
 
-  // 8 Radial Toxic Spines!
-  const spineLen = isTel ? 15.5 : 13;
-  for (let i = 0; i < 8; i++) {
-    const a = (i * Math.PI) / 4 + 0.2;
-    ctx.save();
-    ctx.rotate(a);
+    // 8 Radial Toxic Spines!
+    const spineLen = isTel ? 15.5 : 13;
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4 + 0.2;
+      ctx.save();
+      try {
+        ctx.rotate(a);
+        ctx.fillStyle = INK;
+        ctx.beginPath();
+        ctx.moveTo(8, -2.5);
+        ctx.lineTo(spineLen + 1.5, 0);
+        ctx.lineTo(8, 2.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = spineCol;
+        ctx.beginPath();
+        ctx.moveTo(8.5, -1.4);
+        ctx.lineTo(spineLen, 0);
+        ctx.lineTo(8.5, 1.4);
+        ctx.closePath();
+        ctx.fill();
+      } finally {
+        ctx.restore();
+      }
+    }
+
+    // Fluttering tiny side fins & tail fin
+    const finFlap = Math.round(Math.sin(now * 0.025) * 2);
+    bevelRect(ctx, f === 1 ? -13 : 9, -2 + finFlap, 4, 5, '#14b8a6', INK);
+
+    // Plump round pufferfish body (teal top + glowing toxic green belly)
     ctx.fillStyle = INK;
     ctx.beginPath();
-    ctx.moveTo(8, -2.5);
-    ctx.lineTo(spineLen + 1.5, 0);
-    ctx.lineTo(8, 2.5);
-    ctx.closePath();
+    ctx.arc(0, 0, 11, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = spineCol;
+
+    ctx.fillStyle = backCol;
     ctx.beginPath();
-    ctx.moveTo(8.5, -1.4);
-    ctx.lineTo(spineLen, 0);
-    ctx.lineTo(8.5, 1.4);
-    ctx.closePath();
+    ctx.arc(0, 0, 9.5, 0, Math.PI * 2);
     ctx.fill();
+
+    // Glowing toxic lime-green belly hemisphere
+    ctx.fillStyle = bellyCol;
+    ctx.beginPath();
+    ctx.arc(0, 2, 8.2, 0.12 * Math.PI, 0.88 * Math.PI);
+    ctx.fill();
+
+    // Specular highlight & toxic spots
+    rect(ctx, -5, -7, 4, 2, '#5eead4');
+    rect(ctx, -3, 4, 3, 2, '#ecfccb');
+    rect(ctx, 2, 5, 2, 2, '#ecfccb');
+
+    // Expressive wide puffer eyes + pouty mouth
+    const ex = f * 3;
+    rect(ctx, ex - 4, -4, 4, 4, '#ffffff');
+    rect(ctx, ex + 2, -4, 4, 4, '#ffffff');
+    rect(ctx, ex - 2 + (f === 1 ? 0 : -1), -3, 2, 2, isTel ? '#ef4444' : INK);
+    rect(ctx, ex + 3 + (f === 1 ? 0 : -1), -3, 2, 2, isTel ? '#ef4444' : INK);
+    rect(ctx, ex, 1, 3, 2, '#042f2e');
+  } finally {
     ctx.restore();
   }
-
-  // Fluttering tiny side fins & tail fin
-  const finFlap = Math.round(Math.sin(now * 0.025) * 2);
-  bevelRect(ctx, f === 1 ? -13 : 9, -2 + finFlap, 4, 5, '#14b8a6', INK);
-
-  // Plump round pufferfish body (teal top + glowing toxic green belly)
-  ctx.fillStyle = INK;
-  ctx.beginPath();
-  ctx.arc(0, 0, 11, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = backCol;
-  ctx.beginPath();
-  ctx.arc(0, 0, 9.5, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Glowing toxic lime-green belly hemisphere
-  ctx.fillStyle = bellyCol;
-  ctx.beginPath();
-  ctx.arc(0, 2, 8.2, 0.12 * Math.PI, 0.88 * Math.PI);
-  ctx.fill();
-
-  // Specular highlight & toxic spots
-  rect(ctx, -5, -7, 4, 2, '#5eead4');
-  rect(ctx, -3, 4, 3, 2, '#ecfccb');
-  rect(ctx, 2, 5, 2, 2, '#ecfccb');
-
-  // Expressive wide puffer eyes + pouty mouth
-  const ex = f * 3;
-  rect(ctx, ex - 4, -4, 4, 4, '#ffffff');
-  rect(ctx, ex + 2, -4, 4, 4, '#ffffff');
-  rect(ctx, ex - 2 + (f === 1 ? 0 : -1), -3, 2, 2, isTel ? '#ef4444' : INK);
-  rect(ctx, ex + 3 + (f === 1 ? 0 : -1), -3, 2, 2, isTel ? '#ef4444' : INK);
-  rect(ctx, ex, 1, 3, 2, '#042f2e');
-  ctx.restore();
 
   if (isTel) {
     drawGlintStar(ctx, x, cy - 16, 5, '#ff2e55');
@@ -1892,12 +1976,15 @@ function drawNecroAcolyte(
   if (isTel) {
     const p = 0.6 + 0.4 * Math.sin(now * 0.028);
     ctx.save();
-    ctx.strokeStyle = `rgba(74, 222, 128, ${p.toFixed(3)})`;
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.ellipse(x, y - 3, 15 + p * 3, 4.5, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
+    try {
+      ctx.strokeStyle = `rgba(74, 222, 128, ${p.toFixed(3)})`;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.ellipse(x, y - 3, 15 + p * 3, 4.5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    } finally {
+      ctx.restore();
+    }
   }
 
   // Wispy floating tattered shadow robes
@@ -1973,11 +2060,14 @@ function drawMagmaElemental(
   // Molten ground fissure warning glow under feet during telegraph!
   if (isTel) {
     ctx.save();
-    ctx.fillStyle = 'rgba(249, 115, 22, 0.42)';
-    ctx.beginPath();
-    ctx.ellipse(x, y - 2, 24, 5, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+    try {
+      ctx.fillStyle = 'rgba(249, 115, 22, 0.42)';
+      ctx.beginPath();
+      ctx.ellipse(x, y - 2, 24, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } finally {
+      ctx.restore();
+    }
     rect(ctx, x - 18, y - 3, 10, 2, '#fef08a');
     rect(ctx, x + 8, y - 3, 10, 2, '#fef08a');
   }
@@ -2055,11 +2145,14 @@ function drawCyberHacker(
 
   // Holographic Hoverboard + antigrav glow rings underneath!
   ctx.save();
-  ctx.fillStyle = 'rgba(34, 211, 238, 0.34)';
-  ctx.beginPath();
-  ctx.ellipse(x, by + 4, 15, 3.5, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
+  try {
+    ctx.fillStyle = 'rgba(34, 211, 238, 0.34)';
+    ctx.beginPath();
+    ctx.ellipse(x, by + 4, 15, 3.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } finally {
+    ctx.restore();
+  }
   bevelRect(ctx, x - 13, by - 2, 26, 5, '#1e293b', INK);
   rect(ctx, x - 11, by - 1, 22, 2, neon);
   rect(ctx, x - 8, by + 3, 5, 2, magenta);
@@ -2100,14 +2193,17 @@ function drawCyberHacker(
   const scrBob = Math.round(Math.sin(now * 0.012) * 2);
   const drawHoloScreen = (sx: number, sy: number, phase: number) => {
     ctx.save();
-    ctx.fillStyle = isTel ? 'rgba(244, 63, 94, 0.28)' : 'rgba(34, 211, 238, 0.24)';
-    ctx.fillRect(sx, sy, 10, 11);
-    ctx.fillStyle = isTel ? '#f43f5e' : cyan;
-    ctx.fillRect(sx, sy, 10, 1);
-    ctx.fillRect(sx, sy + 10, 10, 1);
-    ctx.fillRect(sx, sy + 1, 1, 9);
-    ctx.fillRect(sx + 9, sy + 1, 1, 9);
-    ctx.restore();
+    try {
+      ctx.fillStyle = isTel ? 'rgba(244, 63, 94, 0.28)' : 'rgba(34, 211, 238, 0.24)';
+      ctx.fillRect(sx, sy, 10, 11);
+      ctx.fillStyle = isTel ? '#f43f5e' : cyan;
+      ctx.fillRect(sx, sy, 10, 1);
+      ctx.fillRect(sx, sy + 10, 10, 1);
+      ctx.fillRect(sx, sy + 1, 1, 9);
+      ctx.fillRect(sx + 9, sy + 1, 1, 9);
+    } finally {
+      ctx.restore();
+    }
     // Crisp tiny pixel "0" and "1" matrix bits!
     const bitCol = isTel ? '#fda4af' : '#4ade80';
     const flip = (Math.floor(now / 180) + phase) % 2;

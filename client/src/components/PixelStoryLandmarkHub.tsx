@@ -71,7 +71,10 @@ import {
 } from '../lib/externalDialogTracker';
 import { worldBgmEngine, type WorldBgmStatus } from '../lib/worldBgm';
 import { disposeFoliageCache } from '../lib/pixelFoliageEngine';
-import { disposePixelcoreLightingResources } from '../lib/pixelcoreLighting2D';
+import {
+  disposePixelcoreLightingResources,
+  isPixelcoreReducedMotion,
+} from '../lib/pixelcoreLighting2D';
 import { getActiveStoryCutscene } from '../lib/storyArcs/worldOverlayHelper';
 
 const LANDMARK_STORY_BOOKS: Record<StoryLandmarkZone, StoryBookDef> = {
@@ -970,10 +973,52 @@ export function PixelStoryLandmarkHub({
       pathQueueRef.current = [];
       pendingHotspotRef.current = null;
     };
+    const onStorage = (ev: StorageEvent) => {
+      try {
+        if (ev.storageArea && ev.storageArea !== window.localStorage) return;
+      } catch {
+        return;
+      }
+      const key = ev.key;
+      if (
+        key === null ||
+        key === HUB_EXPLORE_KEY ||
+        key === 'furry_town_active_slot_v1'
+      ) {
+        const nextExplore = loadHubExploreState();
+        hubExploreRef.current = nextExplore;
+        setHubExplore((prev) =>
+          JSON.stringify(prev) === JSON.stringify(nextExplore) ? prev : nextExplore
+        );
+      }
+      if (
+        key === null ||
+        key === 'dongdong_lying_flat_v1' ||
+        key === 'dongdong_town_meta_v1' ||
+        key === 'furry_town_active_slot_v1'
+      ) {
+        onCoinsChanged();
+      }
+      if (
+        key === null ||
+        key === 'dongdong_town_season_v1' ||
+        key === 'furry_town_active_slot_v1'
+      ) {
+        onSeasonChanged();
+      }
+      if (
+        key === null ||
+        key === 'dongdong_story_theater_save_v1' ||
+        key === 'furry_town_active_slot_v1'
+      ) {
+        onStoryChanged();
+      }
+    };
     window.addEventListener('dongdong:coins-changed', onCoinsChanged);
     window.addEventListener('dongdong:season-changed', onSeasonChanged);
     window.addEventListener('dongdong:story-theater-changed', onStoryChanged);
     window.addEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+    window.addEventListener('storage', onStorage);
     window.addEventListener('focus', onStoryChanged);
     const interval = window.setInterval(() => {
       if (document.hidden || document.documentElement.dataset.titleScreenOpen === 'true') {
@@ -987,6 +1032,7 @@ export function PixelStoryLandmarkHub({
       window.removeEventListener('dongdong:season-changed', onSeasonChanged);
       window.removeEventListener('dongdong:story-theater-changed', onStoryChanged);
       window.removeEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+      window.removeEventListener('storage', onStorage);
       window.removeEventListener('focus', onStoryChanged);
       window.clearInterval(interval);
       if (toastTimerRef.current !== null) {
@@ -2035,10 +2081,12 @@ export function PixelStoryLandmarkHub({
           try {
             const ctx = shot?.ctx ?? canvas.getContext('2d');
             if (ctx && ctx.canvas && ctx.canvas.width > 0 && ctx.canvas.height > 0) {
+              const reducedMotion = isPixelcoreReducedMotion();
+              const fxTimeMs = reducedMotion ? 0 : now;
               ctx.setTransform(2, 0, 0, 2, 0, 0);
               renderStoryLandmarkScene(ctx, {
                 landmark: curZone,
-                timeMs: now,
+                timeMs: fxTimeMs,
                 skyMode: skyModeRef.current,
                 season: seasonRef.current,
                 playerX: shot ? -200 : av.x,
@@ -2060,7 +2108,7 @@ export function PixelStoryLandmarkHub({
               ctx.save();
               try {
                 ctx.imageSmoothingEnabled = false;
-                vfxRef.current.render(ctx, now / 1000);
+                vfxRef.current.render(ctx, fxTimeMs / 1000);
               } finally {
                 ctx.restore();
               }

@@ -130,6 +130,7 @@ export function drawPetSpeechBubble(
     .trim();
   if (!text) return;
   ctx.save();
+  try {
   ctx.globalAlpha = isHeart ? 0.94 : 0.84;
   ctx.font = 'bold 5.2px "Microsoft YaHei", "PingFang SC", sans-serif';
   const metrics = ctx.measureText(text);
@@ -166,6 +167,7 @@ export function drawPetSpeechBubble(
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(text, bx + boxW / 2, by + boxH / 2 + 0.4);
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }

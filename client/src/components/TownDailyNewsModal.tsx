@@ -1106,11 +1106,31 @@ export function TownDailyNewsModal({
     setSecretOffset(0);
 
     const onSync = () => refreshLive();
+    const onStorage = (ev: StorageEvent) => {
+      try {
+        if (ev.storageArea && ev.storageArea !== window.localStorage) return;
+      } catch {
+        return;
+      }
+      if (
+        ev.key !== null &&
+        ((!ev.key.startsWith('dongdong_') && !ev.key.startsWith('furry_town_')) ||
+          ev.key === 'furry_town_settings_v1' ||
+          ev.key === 'dongdong_audio_prefs_v1' ||
+          ev.key === 'dongdong_world_bgm_v1' ||
+          ev.key === 'dongdong_jukebox_mode_v1' ||
+          ev.key === 'dongdong_gacha_lighting_v1' ||
+          ev.key === 'dongdong_demidovich_ai_cfg_v1')
+      ) {
+        return;
+      }
+      refreshLive();
+    };
     const onSaveSlotChanged = () => {
       backdropDownRef.current = false;
       refreshLive();
     };
-    window.addEventListener('storage', onSync);
+    window.addEventListener('storage', onStorage);
     window.addEventListener('focus', onSync);
     window.addEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, onSync);
     window.addEventListener(FRIEND_BOND_CHANGED_EVENT, onSync);
@@ -1122,7 +1142,7 @@ export function TownDailyNewsModal({
     window.addEventListener('dongdong:photo-album-changed', onSync);
     window.addEventListener('dongdong:equipped-title-changed', onSync);
     return () => {
-      window.removeEventListener('storage', onSync);
+      window.removeEventListener('storage', onStorage);
       window.removeEventListener('focus', onSync);
       window.removeEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, onSync);
       window.removeEventListener(FRIEND_BOND_CHANGED_EVENT, onSync);

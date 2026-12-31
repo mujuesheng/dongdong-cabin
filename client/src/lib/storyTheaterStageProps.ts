@@ -162,19 +162,22 @@ function drawTinyStencil(
   outlineColor = OUTLINE
 ): void {
   ctx.save();
-  ctx.font = 'bold 8px "Microsoft YaHei", "PingFang SC", monospace';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  const rx = Math.round(x);
-  const ry = Math.round(y);
-  ctx.fillStyle = outlineColor;
-  ctx.fillText(text, rx - 1, ry);
-  ctx.fillText(text, rx + 1, ry);
-  ctx.fillText(text, rx, ry - 1);
-  ctx.fillText(text, rx, ry + 1);
-  ctx.fillStyle = color;
-  ctx.fillText(text, rx, ry);
-  ctx.restore();
+  try {
+    ctx.font = 'bold 8px "Microsoft YaHei", "PingFang SC", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const rx = Math.round(x);
+    const ry = Math.round(y);
+    ctx.fillStyle = outlineColor;
+    ctx.fillText(text, rx - 1, ry);
+    ctx.fillText(text, rx + 1, ry);
+    ctx.fillText(text, rx, ry - 1);
+    ctx.fillText(text, rx, ry + 1);
+    ctx.fillStyle = color;
+    ctx.fillText(text, rx, ry);
+  } finally {
+    ctx.restore();
+  }
 }
 
 // ============================================================================
@@ -1367,6 +1370,7 @@ export function drawStageAtmosphereLayer(
   bookId?: StoryBookId
 ): void {
   ctx.save();
+  try {
 
   switch (stage) {
     case 'bedroom_night': {
@@ -1732,6 +1736,7 @@ export function drawStageAtmosphereLayer(
       return _exhaustive;
     }
   }
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }

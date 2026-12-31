@@ -5747,20 +5747,20 @@ export function LyingFlatGame({
                     ctx.fillRect(x0 + TILE_SIZE - 4, y0 + TILE_SIZE - 8, 2, 6);
 
                     // Crisp integer-pixel "+ 建塔" pill tag
-                    const pillX = x0 + 1;
-                    const pillY = y0 + 10 + bobY;
-                    const pillW = TILE_SIZE - 2;
-                    const pillH = 12;
+                    const pillX = x0;
+                    const pillY = y0 + 9 + bobY;
+                    const pillW = TILE_SIZE;
+                    const pillH = 14;
                     ctx.globalAlpha = 0.92;
                     ctx.fillStyle = '#34d399';
                     ctx.fillRect(pillX, pillY, pillW, pillH);
                     ctx.fillStyle = '#052e16';
                     ctx.fillRect(pillX + 1, pillY + 1, pillW - 2, pillH - 2);
-                    ctx.font = 'bold 8px monospace';
+                    ctx.font = 'bold 10px monospace';
                     ctx.textAlign = 'center';
                     ctx.textBaseline = 'middle';
                     ctx.fillStyle = '#fef08a';
-                    ctx.fillText('+ 建塔', x0 + Math.round(TILE_SIZE / 2), pillY + 6);
+                    ctx.fillText('+ 建塔', x0 + Math.round(TILE_SIZE / 2), pillY + 7);
                   }
                   ctx.globalAlpha = 1;
                 }
@@ -5884,8 +5884,8 @@ export function LyingFlatGame({
                 if (doorCriticalUnderAttack && pRoom) {
                   const dCenter = tileToWorldCenter(pRoom.doorTx, pRoom.doorTy);
                   const bob = reducedFlash ? 0 : Math.round(Math.sin(now * 0.012) * 2);
-                  const tagW = 68;
-                  const tagH = 14;
+                  const tagW = 78;
+                  const tagH = 16;
                   const tagX = Math.round(dCenter.x - tagW / 2);
                   const tagY = Math.round(dCenter.y - TILE_SIZE * 1.48 - tagH / 2 - bob);
                   ctx.globalAlpha = 0.94;
@@ -5893,11 +5893,11 @@ export function LyingFlatGame({
                   ctx.fillRect(tagX, tagY, tagW, tagH);
                   ctx.fillStyle = '#1f0710';
                   ctx.fillRect(tagX + 1, tagY + 1, tagW - 2, tagH - 2);
-                  ctx.font = 'bold 8px monospace';
+                  ctx.font = 'bold 10px monospace';
                   ctx.textAlign = 'center';
                   ctx.textBaseline = 'middle';
                   ctx.fillStyle = '#fff1f2';
-                  ctx.fillText('◆ 房门告急!', Math.round(dCenter.x), tagY + 7);
+                  ctx.fillText('◆ 房门告急!', Math.round(dCenter.x), tagY + 8);
                 }
 
                 ctx.globalAlpha = 1;

@@ -63,6 +63,7 @@ export function drawBiomeEliteAuraRing(
   const pipCol = accentColor || (step8 % 2 === 0 ? '#fef08a' : '#e879f9');
 
   ctx.save();
+  try {
   ctx.imageSmoothingEnabled = false;
 
   // Translucent stepped inner rune floor fill
@@ -105,8 +106,9 @@ export function drawBiomeEliteAuraRing(
     ctx.fillStyle = i % 2 === 0 ? pipCol : '#ffffff';
     ctx.fillRect(px, py, 2, 2);
   }
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 /**
@@ -133,6 +135,7 @@ export function drawBiomeTelegraphRuneWarning(
   const bracketCol = peakFlash ? '#fef08a' : accentColor || '#f43f5e';
 
   ctx.save();
+  try {
   ctx.imageSmoothingEnabled = false;
 
   // Converging stepped chevron brackets (<   !   >)
@@ -174,8 +177,9 @@ export function drawBiomeTelegraphRuneWarning(
     ctx.fillRect(cx - sp, cy + sp - 2, 2, 2);
     ctx.fillRect(cx + sp - 2, cy + sp - 2, 2, 2);
   }
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 /**
@@ -213,10 +217,13 @@ export function drawBiomeEnemyBackLayer(
   const lagY = Math.round(vyLag + stateLagY + BACK_PULSE_Y[step8]);
 
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
-  ctx.translate(lagX, lagY);
-  rawDrawBiomeEnemyBackLayer(ctx, en, spec, qNow);
-  ctx.restore();
+  try {
+    ctx.imageSmoothingEnabled = false;
+    ctx.translate(lagX, lagY);
+    rawDrawBiomeEnemyBackLayer(ctx, en, spec, qNow);
+  } finally {
+    ctx.restore();
+  }
 
   // 3) Crisp 8-step kinetic trailing pixel motes when dashing/moving fast
   if (Math.abs(en.vx) > 0.65 || en.aiState === 'attack') {
@@ -224,14 +231,17 @@ export function drawBiomeEnemyBackLayer(
     const tx = Math.round(en.x + trailDir * (Math.round(en.w * 0.48) + 2 + (step8 & 3) * 2));
     const ty = Math.round(en.y - en.h * 0.45 + BACK_PULSE_Y[step8] * 2);
     ctx.save();
-    ctx.imageSmoothingEnabled = false;
-    ctx.globalAlpha = 0.72;
-    ctx.fillStyle = spec.skin.glow;
-    ctx.fillRect(tx, ty, 2, 2);
-    ctx.globalAlpha = 0.42;
-    ctx.fillStyle = spec.skin.accent;
-    ctx.fillRect(tx + trailDir * 4, ty + 2, 2, 1);
-    ctx.restore();
+    try {
+      ctx.imageSmoothingEnabled = false;
+      ctx.globalAlpha = 0.72;
+      ctx.fillStyle = spec.skin.glow;
+      ctx.fillRect(tx, ty, 2, 2);
+      ctx.globalAlpha = 0.42;
+      ctx.fillStyle = spec.skin.accent;
+      ctx.fillRect(tx + trailDir * 4, ty + 2, 2, 1);
+    } finally {
+      ctx.restore();
+    }
   }
 }
 
@@ -264,10 +274,13 @@ export function drawBiomeEnemyFrontLayer(
   const lagY = Math.round(vyLag + stateShiftY + FRONT_PULSE_Y[step8]);
 
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
-  ctx.translate(lagX, lagY);
-  rawDrawBiomeEnemyFrontLayer(ctx, en, spec, qNow);
-  ctx.restore();
+  try {
+    ctx.imageSmoothingEnabled = false;
+    ctx.translate(lagX, lagY);
+    rawDrawBiomeEnemyFrontLayer(ctx, en, spec, qNow);
+  } finally {
+    ctx.restore();
+  }
 
   // Clear 8-step pixel Telegraph Rune Warning above enemy head!
   if (en.aiState === 'telegraph') {

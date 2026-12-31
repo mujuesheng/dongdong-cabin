@@ -165,6 +165,7 @@ interface SettlementSummary {
   actualDelta: number;
   coinsAfter: number;
   coinSaveFailed?: boolean;
+  statsSaveFailed?: boolean;
 }
 
 interface LandlordPersistentStats {
@@ -209,12 +210,13 @@ function loadLandlordStats(): LandlordPersistentStats {
   }
 }
 
-function saveLandlordStats(stats: LandlordPersistentStats): void {
+function saveLandlordStats(stats: LandlordPersistentStats): boolean {
   try {
-    if (typeof window === 'undefined' || !window.localStorage) return;
+    if (typeof window === 'undefined' || !window.localStorage) return false;
     window.localStorage.setItem(LANDLORD_STATS_STORAGE_KEY, JSON.stringify(stats));
+    return true;
   } catch {
-    // Ignore private-mode / quota errors
+    return false;
   }
 }
 
@@ -1673,8 +1675,14 @@ export function FurryLandlordModal({
   const [turnTransitioning, setTurnTransitioning] = useState<boolean>(false);
   const [confirmExit, setConfirmExit] = useState<boolean>(false);
   const [isOccluded, setIsOccluded] = useState<boolean>(false);
+  const [isTabHidden, setIsTabHidden] = useState<boolean>(
+    () => typeof document !== 'undefined' && document.hidden
+  );
 
   // Refs for timers, drag selection & stale-callback prevention
+  const continueMatchBtnRef = useRef<HTMLButtonElement | null>(null);
+  const prevFocusBeforeConfirmRef = useRef<HTMLElement | null>(null);
+  const wasConfirmExitOpenRef = useRef<boolean>(false);
   const timersRef = useRef<number[]>([]);
   const matchIdRef = useRef<number>(0);
   const settledAtRef = useRef<number>(0);
@@ -1846,11 +1854,16 @@ export function FurryLandlordModal({
       wins: prevStats.wins + (playerWon ? 1 : 0),
       games: prevStats.games + 1,
     };
-    saveLandlordStats(nextStats);
+    const statsSaved = saveLandlordStats(nextStats);
 
     if (!isUnmounting) {
       setCoins(coinsAfter);
-      setLandlordStats(nextStats);
+      if (statsSaved) {
+        setLandlordStats(nextStats);
+      } else {
+        setLandlordStats(prevStats);
+        flashToast('浏览器存储空间不足，本局连胜与战绩统计未能写入本地存档！', 3400);
+      }
       setSessionStats((prev) => ({
         games: prev.games + 1,
         wins: prev.wins + (playerWon ? 1 : 0),
@@ -1962,27 +1975,67 @@ export function FurryLandlordModal({
       setTurnTransitioning(false);
       setConfirmExit(false);
     };
+    const handleStorage = (ev: StorageEvent) => {
+      if (ev.storageArea !== window.localStorage) return;
+      if (ev.key === null || ev.key === LANDLORD_STATS_STORAGE_KEY) {
+        setLandlordStats(loadLandlordStats());
+      }
+      if (ev.key === null || ev.key === 'dongdong_lying_flat_v1') {
+        setCoins(getTownHoneyCoins());
+      }
+    };
     window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+    window.addEventListener('storage', handleStorage);
     return () => {
       window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+      window.removeEventListener('storage', handleStorage);
     };
   }, [clearTimers]);
 
-  // Track whether another visible dialog occludes this modal so AI timers pause while covered
+  // Track whether another visible dialog occludes this modal or tab is hidden so AI timers pause cleanly
   useEffect(() => {
     if (!open) {
       setIsOccluded(false);
+      setIsTabHidden(false);
       return;
     }
     const syncOccluded = () => {
       setIsOccluded(isElementOccludedByBlockingDialog(modalRef.current));
     };
+    const syncVisibility = () => {
+      setIsTabHidden(typeof document !== 'undefined' && document.hidden);
+    };
     syncOccluded();
+    syncVisibility();
     const unsubscribe = subscribeVisibleDialogs(syncOccluded);
+    document.addEventListener('visibilitychange', syncVisibility);
     return () => {
       unsubscribe();
+      document.removeEventListener('visibilitychange', syncVisibility);
     };
   }, [open]);
+
+  // Ref focus handoff for confirmExit bar: focus "继续对局" on open, restore previous focus on dismiss
+  useEffect(() => {
+    if (confirmExit) {
+      wasConfirmExitOpenRef.current = true;
+      const activeEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      if (activeEl && activeEl !== continueMatchBtnRef.current) {
+        prevFocusBeforeConfirmRef.current = activeEl;
+      }
+      const rafId = window.requestAnimationFrame(() => {
+        continueMatchBtnRef.current?.focus();
+      });
+      return () => window.cancelAnimationFrame(rafId);
+    } else if (wasConfirmExitOpenRef.current) {
+      wasConfirmExitOpenRef.current = false;
+      const prevEl = prevFocusBeforeConfirmRef.current;
+      prevFocusBeforeConfirmRef.current = null;
+      if (open && prevEl && prevEl.isConnected) {
+        prevEl.focus();
+      }
+    }
+  }, [confirmExit, open]);
 
   // Global pointer-up / cancel / blur listener to end drag-select cleanly
   useEffect(() => {
@@ -2260,6 +2313,7 @@ export function FurryLandlordModal({
       const actualDelta = credit.ok ? credit.appliedDelta : 0;
 
       setCoins(coinsAfter);
+      let statsSaveFailed = false;
       if (credit.ok) {
         const freshPrev = loadLandlordStats();
         const nextStreak = playerWon ? freshPrev.currentStreak + 1 : 0;
@@ -2269,8 +2323,14 @@ export function FurryLandlordModal({
           wins: freshPrev.wins + (playerWon ? 1 : 0),
           games: freshPrev.games + 1,
         };
-        saveLandlordStats(nextStats);
-        setLandlordStats(nextStats);
+        const statsSaved = saveLandlordStats(nextStats);
+        if (statsSaved) {
+          setLandlordStats(nextStats);
+        } else {
+          statsSaveFailed = true;
+          setLandlordStats(freshPrev);
+          flashToast('浏览器存储空间不足，本局连胜与战绩统计未能写入本地存档！', 3400);
+        }
         setSessionStats((prev) => ({
           games: prev.games + 1,
           wins: prev.wins + (playerWon ? 1 : 0),
@@ -2317,6 +2377,7 @@ export function FurryLandlordModal({
         actualDelta,
         coinsAfter,
         coinSaveFailed: !credit.ok,
+        statsSaveFailed,
       });
       setTurnTransitioning(false);
       setConfirmExit(false);
@@ -2491,7 +2552,7 @@ export function FurryLandlordModal({
   // ==========================================================================
 
   useEffect(() => {
-    if (!open || turnTransitioning || confirmExit || showRules || isOccluded) return;
+    if (!open || turnTransitioning || confirmExit || showRules || isOccluded || isTabHidden) return;
     if (phase !== 'bidding' && phase !== 'playing') return;
     if (currentTurn === 0) return; // Player's turn
 
@@ -2534,6 +2595,7 @@ export function FurryLandlordModal({
     confirmExit,
     showRules,
     isOccluded,
+    isTabHidden,
     phase,
     currentTurn,
     hands,
@@ -3079,6 +3141,7 @@ export function FurryLandlordModal({
             </div>
             <div className="flex shrink-0 items-center gap-2">
               <button
+                ref={continueMatchBtnRef}
                 type="button"
                 onClick={() => {
                   soundEngine.playClick();
@@ -4083,6 +4146,14 @@ export function FurryLandlordModal({
                         <PixelUiIcon name="honey" size={14} />
                       </span>
                     </div>
+                    {settlement.statsSaveFailed && (
+                      <div
+                        role="alert"
+                        className="mt-2 border border-amber-700/60 bg-amber-100 px-2 py-1 text-center text-[11px] font-bold text-amber-900"
+                      >
+                        ⚠ 浏览器存储空间不足，本次连胜与战绩统计未能写入本地存档
+                      </div>
+                    )}
                   </div>
 
                   {/* Reveal Remaining AI Cards */}

@@ -64,6 +64,7 @@ import {
 } from '../lib/externalDialogTracker';
 import { getActiveStoryCutscene } from '../lib/storyArcs/worldOverlayHelper';
 import { worldBgmEngine, type WorldBgmStatus } from '../lib/worldBgm';
+import { isPixelcoreReducedMotion } from '../lib/pixelcoreLighting2D';
 import { EDITION } from '../lib/editionConfig';
 
 export interface PixelArcadeHallProps {
@@ -424,7 +425,6 @@ export function PixelArcadeHall({
   const petPauseUntilRef = useRef<number>(monotonicNow() + 1200);
   const petHeartUntilRef = useRef<number>(0);
   const activeEmoteRef = useRef<ActivePlayerEmote | null>(null);
-  const reducedMotionRef = useRef<boolean>(false);
   const featuredStationId = getDailyFeaturedArcadeStationId();
 
   const stateRef = useRef({
@@ -468,30 +468,32 @@ export function PixelArcadeHall({
     };
   }, []);
 
-  // Keep BGM status, reduced-motion preference & honey coins synced
+  // Keep BGM status & honey coins synced
   useEffect(() => {
     return worldBgmEngine.subscribe((st) => setBgmStatus(st));
-  }, []);
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || !window.matchMedia) return;
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    reducedMotionRef.current = mq.matches;
-    const onChange = (ev: MediaQueryListEvent) => {
-      reducedMotionRef.current = ev.matches;
-    };
-    if (typeof mq.addEventListener === 'function') {
-      mq.addEventListener('change', onChange);
-      return () => mq.removeEventListener('change', onChange);
-    }
-    mq.addListener(onChange);
-    return () => mq.removeListener(onChange);
   }, []);
 
   useEffect(() => {
     const refresh = () => {
       setCoins(getTownHoneyCoins());
       setHasTrophyKiosk(loadGameplayLoopState().builtProjects.includes('arcade_neon_arch'));
+    };
+    const onStorage = (ev: StorageEvent) => {
+      try {
+        if (ev.storageArea && ev.storageArea !== window.localStorage) return;
+      } catch {
+        return;
+      }
+      const key = ev.key;
+      if (
+        key === null ||
+        key === 'dongdong_lying_flat_v1' ||
+        key === 'dongdong_town_meta_v1' ||
+        key === 'furry_town_gameplay_loop_v1' ||
+        key === 'furry_town_active_slot_v1'
+      ) {
+        refresh();
+      }
     };
     const handleSaveSlotChanged = () => {
       refresh();
@@ -528,12 +530,14 @@ export function PixelArcadeHall({
     window.addEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, refresh);
     window.addEventListener('dongdong:coins-changed', refresh);
     window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+    window.addEventListener('storage', onStorage);
     return () => {
       window.clearInterval(id);
       window.removeEventListener('focus', refresh);
       window.removeEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, refresh);
       window.removeEventListener('dongdong:coins-changed', refresh);
       window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+      window.removeEventListener('storage', onStorage);
       if (kioskToastTimerRef.current !== null) {
         window.clearTimeout(kioskToastTimerRef.current);
         kioskToastTimerRef.current = null;
@@ -1543,7 +1547,7 @@ export function PixelArcadeHall({
                 }
               },
               s.hasTrophyKiosk,
-              reducedMotionRef.current
+              isPixelcoreReducedMotion()
             );
           }
         } finally {
