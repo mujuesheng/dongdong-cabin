@@ -3,6 +3,7 @@ import { ChevronDown, X } from 'lucide-react';
 import {
   DEFAULT_CHARACTER_NAMES,
   HAIR_FUR_PALETTE,
+  MAX_CHARACTER_NICKNAME_LEN,
   OUTFIT_OPTIONS,
   PET_OUTFIT_OPTIONS,
   PET_SPECIES_OPTIONS,
@@ -12,6 +13,7 @@ import {
   getSpeciesOutfitMeta,
   isSpeciesNicknameLocked,
   resolveSpeciesNickname,
+  sanitizeCharacterConfig,
   updateSpeciesNickname,
   type CharacterConfig,
   type CharacterSpecies,
@@ -94,6 +96,53 @@ function isValidOutfitStyle(v: unknown): v is OutfitStyle {
   return typeof v === 'string' && BLIND_BOX_OUTFITS.includes(v as OutfitStyle);
 }
 
+function sanitizeWardrobeConfig(
+  rawCfg: Partial<CharacterConfig>,
+  sp: CharacterSpecies,
+  outfitStyle: OutfitStyle,
+  migratedFromHuman: boolean
+): CharacterConfig {
+  const native = SPECIES_NB3_ANCHORS[sp];
+  const rawNickname = typeof rawCfg.nickname === 'string' ? rawCfg.nickname.trim() : '';
+  const effectiveNickname =
+    migratedFromHuman && (!rawNickname || rawNickname === DEFAULT_CHARACTER_NAMES.human)
+      ? DEFAULT_CHARACTER_NAMES[sp]
+      : rawNickname.slice(0, MAX_CHARACTER_NICKNAME_LEN);
+  const rawMap =
+    rawCfg.speciesNicknames &&
+    typeof rawCfg.speciesNicknames === 'object' &&
+    !Array.isArray(rawCfg.speciesNicknames)
+      ? { ...rawCfg.speciesNicknames }
+      : undefined;
+  if (rawMap && !isSpeciesNicknameLocked(sp) && effectiveNickname) {
+    if (effectiveNickname === DEFAULT_CHARACTER_NAMES[sp]) {
+      delete rawMap[sp];
+    } else {
+      rawMap[sp] = effectiveNickname;
+    }
+  }
+  const sanitized = sanitizeCharacterConfig({
+    ...rawCfg,
+    species: sp,
+    outfitStyle,
+    nickname: effectiveNickname,
+    speciesNicknames: rawMap,
+  });
+  return {
+    ...sanitized,
+    mode: 'procedural',
+    species: sp,
+    hairStyle: 'short',
+    hairColor: native.nativeHair,
+    skinColor: native.nativeSkin,
+    outfitStyle,
+    outfitColor: 'native',
+    pantsColor: 'native',
+    accessory: 'none',
+    customSpriteDataUrl: null,
+  };
+}
+
 function loadWardrobeSlots(): (SavedWardrobeSlot | null)[] {
   const empty: (SavedWardrobeSlot | null)[] = Array.from({ length: WARDROBE_SLOT_COUNT }, () => null);
   try {
@@ -116,7 +165,6 @@ function loadWardrobeSlots(): (SavedWardrobeSlot | null)[] {
       }
       const migratedFromHuman = cfg.species === 'human';
       const sp: CharacterSpecies = migratedFromHuman ? 'fox' : (cfg.species as CharacterSpecies);
-      const native = SPECIES_NB3_ANCHORS[sp];
       const spMeta = SPECIES_OPTIONS.find((s) => s.id === sp);
       const speciesLabel =
         !migratedFromHuman && typeof entry.speciesLabel === 'string' && entry.speciesLabel.trim()
@@ -127,38 +175,12 @@ function loadWardrobeSlots(): (SavedWardrobeSlot | null)[] {
         !migratedFromHuman && typeof entry.outfitName === 'string' && entry.outfitName.trim()
           ? entry.outfitName
           : getSpeciesOutfitMeta(sp, outfitStyle).name;
-      const normalizedSpeciesNicknames =
-        cfg.speciesNicknames && typeof cfg.speciesNicknames === 'object'
-          ? { ...cfg.speciesNicknames }
-          : undefined;
-      if (normalizedSpeciesNicknames && 'human' in normalizedSpeciesNicknames) {
-        delete normalizedSpeciesNicknames.human;
-      }
-      const rawNickname =
-        typeof cfg.nickname === 'string' && cfg.nickname.trim() ? cfg.nickname.trim() : '';
-      const migratedNickname =
-        migratedFromHuman && (!rawNickname || rawNickname === DEFAULT_CHARACTER_NAMES.human)
-          ? DEFAULT_CHARACTER_NAMES[sp]
-          : rawNickname || DEFAULT_CHARACTER_NAMES[sp];
-      const normalizedConfig: CharacterConfig = {
-        nickname: migratedNickname,
-        speciesNicknames: normalizedSpeciesNicknames,
-        mode: 'procedural',
-        species: sp,
-        hairStyle: 'short',
-        hairColor: native.nativeHair,
-        skinColor: native.nativeSkin,
-        outfitStyle,
-        outfitColor: 'native',
-        pantsColor: 'native',
-        accessory: 'none',
-        customSpriteDataUrl: null,
-      };
+      const normalizedConfig = sanitizeWardrobeConfig(cfg, sp, outfitStyle, migratedFromHuman);
       const displayName =
         isSpeciesNicknameLocked(sp)
           ? resolveSpeciesNickname(sp, normalizedConfig.speciesNicknames)
           : !migratedFromHuman && typeof entry.displayName === 'string' && entry.displayName.trim()
-            ? entry.displayName
+            ? entry.displayName.trim().slice(0, MAX_CHARACTER_NICKNAME_LEN)
             : normalizedConfig.nickname.trim() || DEFAULT_CHARACTER_NAMES[sp];
       return {
         savedAt: typeof entry.savedAt === 'number' ? entry.savedAt : Date.now(),
@@ -917,32 +939,32 @@ export function CharacterStudioModal({
 
   const handleSaveWardrobeSlot = useCallback(
     (slotIdx: number) => {
+      const migratedFromHuman = character.species === 'human';
+      const sp: CharacterSpecies = migratedFromHuman ? 'fox' : character.species;
+      const outfitStyle: OutfitStyle = isValidOutfitStyle(character.outfitStyle)
+        ? character.outfitStyle
+        : 'hoodie';
+      const sanitizedConfig = sanitizeWardrobeConfig(
+        character,
+        sp,
+        outfitStyle,
+        migratedFromHuman
+      );
       const spMeta =
-        SPECIES_OPTIONS.find((s) => s.id === character.species) ?? SPECIES_OPTIONS[0];
-      const native = SPECIES_NB3_ANCHORS[character.species];
+        SPECIES_OPTIONS.find((s) => s.id === sanitizedConfig.species) ?? SPECIES_OPTIONS[0];
       const speciesLabel = spMeta.label.replace('(福瑞)', '');
-      const displayName = isSpeciesNicknameLocked(character.species)
-        ? resolveSpeciesNickname(character.species, character.speciesNicknames)
-        : character.nickname.trim() || DEFAULT_CHARACTER_NAMES[character.species];
-      const outfitName = getSpeciesOutfitMeta(character.species, character.outfitStyle).name;
+      const displayName = sanitizedConfig.nickname;
+      const outfitName = getSpeciesOutfitMeta(
+        sanitizedConfig.species,
+        sanitizedConfig.outfitStyle
+      ).name;
 
       const snapshot: SavedWardrobeSlot = {
         savedAt: Date.now(),
         speciesLabel,
         displayName,
         outfitName,
-        config: {
-          ...character,
-          hairStyle: 'short',
-          hairColor: native.nativeHair,
-          skinColor: native.nativeSkin,
-          outfitColor: 'native',
-          pantsColor: 'native',
-          accessory: 'none',
-          speciesNicknames: character.speciesNicknames
-            ? { ...character.speciesNicknames }
-            : undefined,
-        },
+        config: sanitizedConfig,
       };
 
       const next = [...wardrobeSlots];
@@ -973,23 +995,26 @@ export function CharacterStudioModal({
       }
       const migratedFromHuman = cfg.species === 'human';
       const sp: CharacterSpecies = migratedFromHuman ? 'fox' : cfg.species;
-      const native = SPECIES_NB3_ANCHORS[sp];
-      preloadPlayerOutfit(sp, cfg.outfitStyle);
-      const mergedNicknames: Partial<Record<CharacterSpecies, string>> = {
-        ...(character.speciesNicknames ?? {}),
-        ...(cfg.speciesNicknames ?? {}),
-      };
-      delete mergedNicknames.human;
+      const outfitStyle: OutfitStyle = isValidOutfitStyle(cfg.outfitStyle)
+        ? cfg.outfitStyle
+        : 'hoodie';
+      preloadPlayerOutfit(sp, outfitStyle);
 
-      const rawSlotName = cfg.nickname.trim();
+      const sanitizedCurrent = sanitizeCharacterConfig(character);
+      const sanitizedSlot = sanitizeWardrobeConfig(cfg, sp, outfitStyle, migratedFromHuman);
+      const mergedNicknames: Partial<Record<CharacterSpecies, string>> = {
+        ...(sanitizedCurrent.speciesNicknames ?? {}),
+        ...(sanitizedSlot.speciesNicknames ?? {}),
+      };
+
+      const rawSlotName = sanitizedSlot.nickname.trim().slice(0, MAX_CHARACTER_NICKNAME_LEN);
       const slotHasCustomName =
-        Boolean(rawSlotName) &&
-        rawSlotName !== DEFAULT_CHARACTER_NAMES[sp] &&
-        !(migratedFromHuman && rawSlotName === DEFAULT_CHARACTER_NAMES.human);
+        Boolean(rawSlotName) && rawSlotName !== DEFAULT_CHARACTER_NAMES[sp];
 
       let resolvedNickname: string;
       if (isSpeciesNicknameLocked(sp)) {
         resolvedNickname = resolveSpeciesNickname(sp, mergedNicknames);
+        delete mergedNicknames[sp];
       } else if (slotHasCustomName) {
         resolvedNickname = rawSlotName;
         mergedNicknames[sp] = resolvedNickname;
@@ -998,26 +1023,24 @@ export function CharacterStudioModal({
         delete mergedNicknames[sp];
       }
 
-      onChangeCharacter({
-        ...cfg,
-        mode: 'procedural',
-        species: sp,
-        hairStyle: 'short',
-        hairColor: native.nativeHair,
-        skinColor: native.nativeSkin,
-        outfitColor: 'native',
-        pantsColor: 'native',
-        accessory: 'none',
-        customSpriteDataUrl: null,
-        nickname: resolvedNickname,
-        speciesNicknames: mergedNicknames,
-      });
+      const nextConfig = sanitizeWardrobeConfig(
+        {
+          ...sanitizedSlot,
+          nickname: resolvedNickname,
+          speciesNicknames: mergedNicknames,
+        },
+        sp,
+        outfitStyle,
+        false
+      );
+
+      onChangeCharacter(nextConfig);
       setLastLoadedSlot(slotIdx);
       setLastInspirationNote(null);
       soundEngine.playSecretUnlock();
       notify(`已一键换装：造型槽 ${slotIdx + 1}（${slot.displayName} · ${slot.outfitName}）`, 'success');
     },
-    [character.speciesNicknames, notify, onChangeCharacter, wardrobeSlots]
+    [character, notify, onChangeCharacter, wardrobeSlots]
   );
 
   const handleClearWardrobeSlot = useCallback(
@@ -1070,12 +1093,18 @@ export function CharacterStudioModal({
         dataUrl = offscreen.toDataURL('image/png');
       }
     } catch {
+      soundEngine.playHurt();
+      notify('像素头像导出失败，请稍后重试。', 'error');
       return;
     } finally {
       offscreen.width = 0;
       offscreen.height = 0;
     }
-    if (!ok || !dataUrl.startsWith('data:image/png')) return;
+    if (!ok || !dataUrl.startsWith('data:image/png')) {
+      soundEngine.playHurt();
+      notify('像素头像导出失败，请稍后重试。', 'error');
+      return;
+    }
 
     const link = document.createElement('a');
     link.href = dataUrl;

@@ -2,7 +2,12 @@ import type { PoseBackdrop } from '../lib/photoCapture';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Download, X } from 'lucide-react';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
-import type { CharacterConfig, CharacterSpecies, PetConfig } from '../lib/character';
+import {
+  loadOrCreatePet,
+  type CharacterConfig,
+  type CharacterSpecies,
+  type PetConfig,
+} from '../lib/character';
 import {
   drawNb3ActionPose,
   drawNb3Sprite,
@@ -556,8 +561,7 @@ async function downloadDataUrlAsPng(dataUrl: string, filename: string) {
     el.src = dataUrl;
   });
   if (!img.complete || img.naturalWidth <= 0 || img.naturalHeight <= 0) {
-    triggerPngDownload(dataUrl, filename);
-    return;
+    throw new Error('PNG export failed');
   }
   const canvas = document.createElement('canvas');
   canvas.width = CANVAS_W;
@@ -565,13 +569,15 @@ async function downloadDataUrlAsPng(dataUrl: string, filename: string) {
   try {
     const ctx = canvas.getContext('2d');
     if (!ctx) {
-      triggerPngDownload(dataUrl, filename);
-      return;
+      throw new Error('PNG export failed');
     }
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(img, 0, 0, CANVAS_W, CANVAS_H);
     const pngUrl = canvas.toDataURL('image/png');
-    triggerPngDownload(pngUrl.startsWith('data:image/png') ? pngUrl : dataUrl, filename);
+    if (!pngUrl.startsWith('data:image/png')) {
+      throw new Error('PNG export failed');
+    }
+    triggerPngDownload(pngUrl, filename);
   } finally {
     canvas.width = 0;
     canvas.height = 0;
@@ -1611,6 +1617,8 @@ export function PixelPhotoStudioModal({
     () => clampCaption(`在${cleanZoneName}和${petName}散步中`),
     [cleanZoneName, petName]
   );
+  const defaultCaptionRef = useRef<string>(defaultCaption);
+  defaultCaptionRef.current = defaultCaption;
 
   const quickCaptions = useMemo<readonly { text: string; icon: PixelUiIconName }[]>(
     () => [
@@ -1676,6 +1684,7 @@ export function PixelPhotoStudioModal({
   // Reset studio state when modal opens
   useEffect(() => {
     if (!open) {
+      backdropDownRef.current = false;
       if (noticeTimerRef.current !== null) {
         window.clearTimeout(noticeTimerRef.current);
         noticeTimerRef.current = null;
@@ -1688,6 +1697,7 @@ export function PixelPhotoStudioModal({
       setShutterFlash(false);
       return;
     }
+    backdropDownRef.current = false;
     if (noticeTimerRef.current !== null) {
       window.clearTimeout(noticeTimerRef.current);
       noticeTimerRef.current = null;
@@ -1698,7 +1708,7 @@ export function PixelPhotoStudioModal({
     setTownSeason(loadTownSeason());
     setLightboxPhoto(null);
     setCaptureDate(new Date());
-    setCaption(defaultCaption);
+    setCaption(defaultCaptionRef.current);
     setStudioPose('none');
     setCoStars([]);
     setPoseFrozen(false);
@@ -1740,7 +1750,7 @@ export function PixelPhotoStudioModal({
         flashTimerRef.current = null;
       }
     };
-  }, [open, snapshotDataUrl, defaultCaption]);
+  }, [open, snapshotDataUrl]);
 
   // Measure preview stage cleanly with ResizeObserver (avoids container-query 0px collapse!)
   useEffect(() => {
@@ -1790,6 +1800,8 @@ export function PixelPhotoStudioModal({
       setTownSeason(loadTownSeason());
     };
     const onSaveSlotChanged = () => {
+      backdropDownRef.current = false;
+      lightboxBackdropDownRef.current = false;
       if (noticeTimerRef.current !== null) {
         window.clearTimeout(noticeTimerRef.current);
         noticeTimerRef.current = null;
@@ -1799,7 +1811,8 @@ export function PixelPhotoStudioModal({
       setLightboxPhoto(null);
       setIsSavedCurrent(false);
       setSavedNotice(null);
-      setCaption(defaultCaption);
+      const nextPetName = loadOrCreatePet().name?.trim() || '小伙伴';
+      setCaption(clampCaption(`在${cleanZoneName}和${nextPetName}散步中`));
       setStudioPose('none');
       setCoStars([]);
       setPoseFrozen(false);
@@ -1816,7 +1829,7 @@ export function PixelPhotoStudioModal({
       window.removeEventListener('storage', syncSeason);
       window.removeEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
     };
-  }, [open, defaultCaption, snapshotDataUrl, onClose]);
+  }, [open, cleanZoneName, snapshotDataUrl, onClose]);
 
   // Reset lightbox backdrop pointer guard whenever the lightbox or studio closes
   useEffect(() => {
@@ -2214,8 +2227,13 @@ export function PixelPhotoStudioModal({
       soundEngine.playClick();
       const currentAlbum = loadPhotoAlbum();
       const next = currentAlbum.filter((p) => p.id !== id);
-      const { savedList } = persistPhotoAlbum(next);
+      const { savedList, ok } = persistPhotoAlbum(next);
       setAlbum(savedList);
+      if (!ok) {
+        soundEngine.playHurt();
+        showNotice('删除失败：本地存储写入受限，请稍后重试');
+        return;
+      }
       window.dispatchEvent(new Event('dongdong:photo-album-changed'));
       if (lightboxPhoto?.id === id) {
         setLightboxPhoto(null);

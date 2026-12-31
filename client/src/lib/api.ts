@@ -27,6 +27,7 @@ export const IS_STATIC_MODE =
   isNativeCapacitor;
 
 const BACKEND_OFFLINE_BREAKER_MS = 60_000;
+const REQUEST_TIMEOUT_MS = 15_000;
 const UNREACHABLE_NON_JSON_STATUSES: ReadonlySet<number> = new Set([200, 404, 405, 500, 502, 503, 504]);
 
 let backendOfflineUntil = 0;
@@ -156,49 +157,109 @@ async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
     headers.set('Content-Type', 'application/json');
   }
 
-  const res = await fetch(url, {
-    credentials: 'include',
-    ...options,
-    headers,
-  });
+  const externalSignal = options.signal;
+  const useTimeout = !isFormData && typeof AbortController !== 'undefined';
+  let controller: AbortController | null = null;
+  let timedOut = false;
+  let timeoutId: ReturnType<typeof setTimeout> | null = null;
+  let onExternalAbort: (() => void) | null = null;
 
-  const contentType = res.headers.get('content-type') || '';
-  const isJson = contentType.toLowerCase().includes('application/json');
-
-  if (!res.ok) {
-    const errData = isJson
-      ? ((await res.json().catch((parseErr) => {
-          if (isAbortError(parseErr) || options.signal?.aborted) {
-            throw parseErr;
-          }
-          return {};
-        })) as { error?: string })
-      : {};
-    if (res.status === 401 && url !== '/api/auth/login') {
-      lastKnownAuthenticated = false;
-      if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('pkb:auth-expired'));
+  if (useTimeout) {
+    controller = new AbortController();
+    if (externalSignal) {
+      if (externalSignal.aborted) {
+        controller.abort(externalSignal.reason);
+      } else {
+        onExternalAbort = () => {
+          controller?.abort(externalSignal.reason);
+        };
+        externalSignal.addEventListener('abort', onExternalAbort, { once: true });
       }
     }
-    throw new ApiError(errData.error || `请求失败 (${res.status})`, res.status, isJson);
-  }
-
-  if (res.status === 204) {
-    clearBackendOffline();
-    return undefined as T;
-  }
-
-  let data: unknown;
-  try {
-    data = await res.json();
-  } catch (parseErr) {
-    if (isAbortError(parseErr) || options.signal?.aborted) {
-      throw parseErr;
+    if (!externalSignal?.aborted) {
+      timeoutId = setTimeout(() => {
+        timedOut = true;
+        controller?.abort();
+      }, REQUEST_TIMEOUT_MS);
     }
-    throw new ApiError('服务器返回了无效的 JSON 响应', res.status, false);
   }
-  clearBackendOffline();
-  return data as T;
+
+  try {
+    let res: Response;
+    try {
+      res = await fetch(url, {
+        credentials: 'include',
+        ...options,
+        headers,
+        signal: controller ? controller.signal : externalSignal,
+      });
+    } catch (fetchErr) {
+      if (timedOut && !externalSignal?.aborted) {
+        throw new ApiError('请求超时，后端服务无响应', 504, false);
+      }
+      throw fetchErr;
+    }
+
+    const contentType = res.headers.get('content-type') || '';
+    const isJson = contentType.toLowerCase().includes('application/json');
+
+    if (!res.ok) {
+      let errData: { error?: string } = {};
+      let parsedJson = false;
+      if (isJson) {
+        try {
+          const rawErr: unknown = await res.json();
+          if (rawErr !== null && typeof rawErr === 'object' && !Array.isArray(rawErr)) {
+            errData = rawErr as { error?: string };
+            parsedJson = true;
+          }
+        } catch (parseErr) {
+          if (timedOut && !externalSignal?.aborted) {
+            throw new ApiError('请求超时，后端服务无响应', 504, false);
+          }
+          if (isAbortError(parseErr) || externalSignal?.aborted) {
+            throw parseErr;
+          }
+        }
+      }
+      if (res.status === 401 && url !== '/api/auth/login') {
+        lastKnownAuthenticated = false;
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('pkb:auth-expired'));
+        }
+      }
+      throw new ApiError(errData.error || `请求失败 (${res.status})`, res.status, parsedJson);
+    }
+
+    if (res.status === 204) {
+      clearBackendOffline();
+      return undefined as T;
+    }
+
+    let data: unknown;
+    try {
+      data = await res.json();
+    } catch (parseErr) {
+      if (timedOut && !externalSignal?.aborted) {
+        throw new ApiError('请求超时，后端服务无响应', 504, false);
+      }
+      if (isAbortError(parseErr) || externalSignal?.aborted) {
+        throw parseErr;
+      }
+      throw new ApiError('服务器返回了无效的 JSON 响应', res.status, false);
+    }
+    clearBackendOffline();
+    return data as T;
+  } finally {
+    if (timeoutId !== null) {
+      clearTimeout(timeoutId);
+      timeoutId = null;
+    }
+    if (externalSignal && onExternalAbort) {
+      externalSignal.removeEventListener('abort', onExternalAbort);
+      onExternalAbort = null;
+    }
+  }
 }
 
 const serverApi = {

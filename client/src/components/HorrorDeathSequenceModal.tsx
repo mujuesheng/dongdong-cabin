@@ -75,16 +75,24 @@ function recordSeenHorrorDeath(id: HorrorDeathId): { deaths: HorrorDeathId[]; is
   for (let i = 0; i < theaterRec.deaths.length; i++) {
     merged.add(theaterRec.deaths[i]);
   }
-  merged.add(id);
-  const next = Array.from(merged);
+  const candidate = Array.from(new Set<HorrorDeathId>([...merged, id]));
+  let legacyPersisted = false;
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
-      window.localStorage.setItem(HORROR_DEATHS_SEEN_KEY, JSON.stringify(next));
+      window.localStorage.setItem(HORROR_DEATHS_SEEN_KEY, JSON.stringify(candidate));
+      legacyPersisted = true;
     }
   } catch {
     // ignore storage quota / private mode errors
   }
-  return { deaths: next, isNew: !wasSeenBefore || theaterRec.isNew };
+  const persisted = theaterRec.isNew || legacyPersisted;
+  if (persisted) {
+    merged.add(id);
+  }
+  return {
+    deaths: Array.from(merged),
+    isNew: !wasSeenBefore && persisted,
+  };
 }
 
 // ============================================================================

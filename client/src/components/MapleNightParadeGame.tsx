@@ -80,6 +80,7 @@ import {
   approachMechanismProgress,
   cancelCinematicShot,
   createCinematicCameraState,
+  screenToCinematicWorld,
   stepCinematicCamera,
   triggerCinematicShot,
   type CinematicCameraState,
@@ -2738,10 +2739,9 @@ export function MapleNightParadeGame({
     if (!canvas) return null;
     const rect = canvas.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return null;
-    return {
-      x: ((e.clientX - rect.left) / rect.width) * MAPLE_W,
-      y: ((e.clientY - rect.top) / rect.height) * MAPLE_H,
-    };
+    const sx = ((e.clientX - rect.left) / rect.width) * MAPLE_W;
+    const sy = ((e.clientY - rect.top) / rect.height) * MAPLE_H;
+    return screenToCinematicWorld(liveRef.current.cinematicCam, sx, sy, MAPLE_W, MAPLE_H);
   };
 
   // ---- Priority-Aware 2D Canvas Hit Resolver (Unsolved Mechanisms & Mini-Games Always Win Overlaps!) ----

@@ -43,6 +43,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const mountedRef = useRef(true);
   const authSeqRef = useRef(0);
   const settingsSeqRef = useRef(0);
+  const toastSeqRef = useRef(0);
+  const darkModeRef = useRef(darkMode);
   const toastTimersRef = useRef<Map<number, number>>(new Map());
   const navigationGuardRef = useRef<(() => boolean) | null>(null);
 
@@ -69,17 +71,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    const root = document.documentElement;
-    if (darkMode) {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
-    try {
-      localStorage.setItem('pkb_theme', darkMode ? 'dark' : 'light');
-    } catch {
-      // Ignore storage access errors in restricted contexts
-    }
+    darkModeRef.current = darkMode;
+    document.documentElement.classList.toggle('dark', darkMode);
   }, [darkMode]);
 
   const refreshSettings = useCallback(async (signal?: AbortSignal) => {
@@ -150,8 +143,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const notify = useCallback((message: string, type: 'success' | 'error' | 'info' = 'success') => {
     if (!mountedRef.current) return;
-    const id = Date.now() + Math.random();
-    setToasts((prev) => [...prev, { id, message, type }]);
+    const id = ++toastSeqRef.current;
     const timerId = window.setTimeout(() => {
       toastTimersRef.current.delete(id);
       if (mountedRef.current) {
@@ -159,9 +151,31 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
     }, 3200);
     toastTimersRef.current.set(id, timerId);
+    setToasts((prev) => {
+      const next = [...prev, { id, message, type }];
+      if (next.length <= 5) return next;
+      const evicted = next.slice(0, next.length - 5);
+      for (const old of evicted) {
+        const oldTimer = toastTimersRef.current.get(old.id);
+        if (oldTimer !== undefined) {
+          window.clearTimeout(oldTimer);
+          toastTimersRef.current.delete(old.id);
+        }
+      }
+      return next.slice(-5);
+    });
   }, []);
 
-  const toggleDarkMode = useCallback(() => setDarkMode((d) => !d), []);
+  const toggleDarkMode = useCallback(() => {
+    const next = !darkModeRef.current;
+    darkModeRef.current = next;
+    try {
+      localStorage.setItem('pkb_theme', next ? 'dark' : 'light');
+    } catch {
+      // Ignore storage access errors in restricted contexts
+    }
+    setDarkMode(next);
+  }, []);
 
   return (
     <AppContext.Provider

@@ -71,6 +71,7 @@ export function lazyWithRetry<T extends ComponentType<any>>(
   let failedLazy: LazyExoticComponent<T> | null = null;
   let activeResetter: (() => void) | null = null;
   let resetScheduled = false;
+  let resetTimer: ReturnType<typeof setTimeout> | null = null;
 
   const createLazy = (): LazyExoticComponent<T> => {
     let current: LazyExoticComponent<T> | null = null;
@@ -79,6 +80,11 @@ export function lazyWithRetry<T extends ComponentType<any>>(
       if (activeResetter === clearIfCurrent) {
         activeResetter = null;
       }
+      if (resetTimer !== null) {
+        clearTimeout(resetTimer);
+        resetTimer = null;
+      }
+      resetScheduled = false;
       if (LazyComp === current) {
         LazyComp = null;
         failedLazy = null;
@@ -114,14 +120,15 @@ export function lazyWithRetry<T extends ComponentType<any>>(
       if (failedLazy && target === failedLazy && !resetScheduled) {
         resetScheduled = true;
         const stale = failedLazy;
-        queueMicrotask(() => {
+        resetTimer = setTimeout(() => {
+          resetTimer = null;
           resetScheduled = false;
           if (LazyComp === stale) {
             activeResetter?.();
             LazyComp = null;
             failedLazy = null;
           }
-        });
+        }, 0);
       }
       const mergedProps = ref
         ? { ...(props as Record<string, unknown>), ref }

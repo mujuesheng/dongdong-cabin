@@ -126,6 +126,14 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   private mounted = false;
   private rescueGen = 0;
   private overlayRef = createRef<HTMLDivElement>();
+  private hashResetCleanup: (() => void) | null = null;
+
+  private clearPendingHashReset() {
+    if (this.hashResetCleanup) {
+      this.hashResetCleanup();
+      this.hashResetCleanup = null;
+    }
+  }
 
   static getDerivedStateFromError(error: Error): Partial<ErrorBoundaryState> {
     return { hasError: true, error };
@@ -143,6 +151,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   componentDidUpdate(prevProps: ErrorBoundaryProps) {
     if (this.state.hasError && prevProps.resetKey !== this.props.resetKey) {
       this.rescueGen += 1;
+      this.clearPendingHashReset();
       resetFailedLazyComponents();
       this.setState((prev) => ({
         hasError: false,
@@ -158,6 +167,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   componentWillUnmount() {
     this.mounted = false;
     this.rescueGen += 1;
+    this.clearPendingHashReset();
     if (typeof window !== 'undefined' && this.escapeListenerAttached) {
       window.removeEventListener('keydown', this.handleEscapeKeyDown);
       this.escapeListenerAttached = false;
@@ -197,6 +207,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
   private handleRetry = () => {
     this.rescueGen += 1;
+    this.clearPendingHashReset();
     resetFailedLazyComponents();
     this.setState((prev) => ({
       hasError: false,
@@ -210,13 +221,15 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
   private handleReturnCabin = () => {
     this.rescueGen += 1;
+    this.clearPendingHashReset();
     resetFailedLazyComponents();
-    this.setState({ hasError: false, error: null, rescueBusy: false, rescueStatus: null });
     if (this.props.onClose) {
+      this.setState({ hasError: false, error: null, rescueBusy: false, rescueStatus: null });
       this.props.onClose();
       return;
     }
     if (this.props.onReset) {
+      this.setState({ hasError: false, error: null, rescueBusy: false, rescueStatus: null });
       this.props.onReset();
       return;
     }
@@ -224,11 +237,33 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       const isHashRouted = IS_STATIC_MODE || window.location.hash.startsWith('#/');
       if (isHashRouted) {
         const currentHash = window.location.hash;
-        const alreadyAtHashRoot =
-          currentHash === '' || currentHash === '#' || currentHash === '#/';
+        const hashPathname = currentHash.replace(/^#/, '').split(/[?#]/, 1)[0];
+        const alreadyAtHashRoot = hashPathname === '' || hashPathname === '/';
         if (!alreadyAtHashRoot) {
           window.location.hash = '#/';
+          if (this.props.resetKey === undefined) {
+            const resetAfterHash = () => {
+              this.clearPendingHashReset();
+              if (!this.mounted || this.props.resetKey !== undefined) return;
+              this.setState({
+                hasError: false,
+                error: null,
+                rescueBusy: false,
+                rescueStatus: null,
+              });
+            };
+            const onHashChange = () => resetAfterHash();
+            const fallbackTimer = window.setTimeout(resetAfterHash, 0);
+            this.hashResetCleanup = () => {
+              window.removeEventListener('hashchange', onHashChange);
+              window.clearTimeout(fallbackTimer);
+            };
+            window.addEventListener('hashchange', onHashChange, { once: true });
+          }
         } else {
+          if (currentHash !== '' && currentHash !== '#' && currentHash !== '#/') {
+            window.location.hash = '#/';
+          }
           window.location.reload();
         }
         return;

@@ -1362,6 +1362,12 @@ export function K404LuxuryLoungeModal({
       setActiveDrink(null);
       setDrinkBanner(null);
       setLoungeToast(null);
+      actorRef.current.seated = null;
+      setSeatedSpot(null);
+      pathQueueRef.current = [];
+      pendingSpotRef.current = null;
+      celebrateUntilRef.current = 0;
+      drinkCycleIdxRef.current = 0;
       if (toastTimerRef.current !== null) {
         window.clearTimeout(toastTimerRef.current);
         toastTimerRef.current = null;

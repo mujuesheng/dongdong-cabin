@@ -92,6 +92,7 @@ import {
   approachMechanismProgress,
   cancelCinematicShot,
   createCinematicCameraState,
+  screenToCinematicWorld,
   stepCinematicCamera,
   triggerCinematicShot,
   type CinematicCameraState,
@@ -3003,10 +3004,9 @@ export function LighthouseMysteryGame({
     if (!canvas) return null;
     const rect = canvas.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return null;
-    return {
-      x: ((e.clientX - rect.left) / rect.width) * LIGHTHOUSE_W,
-      y: ((e.clientY - rect.top) / rect.height) * LIGHTHOUSE_H,
-    };
+    const sx = ((e.clientX - rect.left) / rect.width) * LIGHTHOUSE_W;
+    const sy = ((e.clientY - rect.top) / rect.height) * LIGHTHOUSE_H;
+    return screenToCinematicWorld(liveRef.current.cinematicCam, sx, sy, LIGHTHOUSE_W, LIGHTHOUSE_H);
   };
 
   // ---- Priority-Ranked Canvas Hit-Testing (Unsolved Mechanisms & Mini-Games > Clues > Traps > Exits/NPCs > Resolved Props; Ties Broken by Closest Euclidean Center Distance) ----

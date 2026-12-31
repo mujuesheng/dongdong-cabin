@@ -48,10 +48,19 @@ function isValidGuestbookEntry(raw: unknown): raw is GuestbookEntry {
   const obj = raw as Record<string, unknown>;
   return (
     typeof obj.id === 'number' &&
-    Number.isFinite(obj.id) &&
+    Number.isInteger(obj.id) &&
+    obj.id >= 0 &&
     typeof obj.nickname === 'string' &&
     typeof obj.message === 'string'
   );
+}
+
+function normalizeGuestbookEntry(entry: GuestbookEntry): GuestbookEntry {
+  const likes =
+    typeof entry.likes === 'number' && Number.isFinite(entry.likes)
+      ? Math.max(0, Math.floor(entry.likes))
+      : 0;
+  return likes === entry.likes ? entry : { ...entry, likes };
 }
 
 function cloneStarterGuestbookEntries(): GuestbookEntry[] {
@@ -71,7 +80,7 @@ function loadLocalGuestbookEntries(): GuestbookEntry[] {
     if (!Array.isArray(parsed)) {
       return cloneStarterGuestbookEntries();
     }
-    const valid = parsed.filter(isValidGuestbookEntry);
+    const valid = parsed.filter(isValidGuestbookEntry).map(normalizeGuestbookEntry);
     if (valid.length === 0) {
       return cloneStarterGuestbookEntries();
     }
@@ -548,7 +557,9 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
       const data = await api.getGuestbook({ signal: controller.signal });
       if (!isMountedRef.current || seq !== fetchSeqRef.current) return;
       offlineFallbackRef.current = isBackendOfflineFallbackActive();
-      const valid = Array.isArray(data) ? data.filter(isValidGuestbookEntry) : [];
+      const valid = Array.isArray(data)
+        ? data.filter(isValidGuestbookEntry).map(normalizeGuestbookEntry)
+        : [];
       entriesRef.current = valid;
       setEntries(valid);
     } catch (err: unknown) {
@@ -758,7 +769,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
         return;
       }
       offlineFallbackRef.current = isBackendOfflineFallbackActive();
-      commitCreated(created, false);
+      commitCreated(normalizeGuestbookEntry(created), false);
     } catch (err: unknown) {
       if (!isMountedRef.current || !openRef.current || gen !== sessionGenRef.current) return;
       if (!IS_STATIC_MODE && isBackendUnreachableError(err)) {
@@ -800,6 +811,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
     if (likedIdsRef.current.has(entryId) || likingIdsRef.current.has(entryId)) return;
 
     const gen = sessionGenRef.current;
+    const startFetchSeq = fetchSeqRef.current;
     soundEngine.playClick();
     likingIdsRef.current.add(entryId);
     setLikingIds(new Set(likingIdsRef.current));
@@ -824,8 +836,9 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
       if (!isMountedRef.current || !openRef.current || gen !== sessionGenRef.current) return;
       offlineFallbackRef.current = isBackendOfflineFallbackActive();
       if (isValidGuestbookEntry(updated)) {
+        const normalizedUpdated = normalizeGuestbookEntry(updated);
         const syncedEntries = entriesRef.current.map((item) =>
-          item.id === entryId ? updated : item
+          item.id === entryId ? normalizedUpdated : item
         );
         entriesRef.current = syncedEntries;
         setEntries(syncedEntries);
@@ -839,12 +852,14 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
         persistLiked();
         return;
       }
-      // Server rejected (e.g. 400 / 404 / 429): rollback optimistic increment and surface error
-      const rolledBack = entriesRef.current.map((item) =>
-        item.id === entryId ? { ...item, likes: Math.max(0, item.likes - 1) } : item
-      );
-      entriesRef.current = rolledBack;
-      setEntries(rolledBack);
+      // Server rejected (e.g. 400 / 404 / 429): rollback optimistic increment only if no refresh replaced entries
+      if (fetchSeqRef.current === startFetchSeq) {
+        const rolledBack = entriesRef.current.map((item) =>
+          item.id === entryId ? { ...item, likes: Math.max(0, item.likes - 1) } : item
+        );
+        entriesRef.current = rolledBack;
+        setEntries(rolledBack);
+      }
       setSubmitError(err instanceof Error ? err.message : '点赞失败，请稍后重试');
     } finally {
       if (gen === sessionGenRef.current) {
@@ -1356,7 +1371,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
                   <div className="grid grid-cols-1 gap-3 pb-1 sm:grid-cols-2 group-data-[px-fullscreen=true]/modal:gap-3.5 group-data-[px-fullscreen=true]/modal:xl:grid-cols-3">
                     {displayedEntries.map((entry) => {
                       const paper = PAPER_THEME_MAP[entry.card_color] || PAPER_THEME_MAP.cream;
-                      const pin = PIN_STYLES[entry.id % PIN_STYLES.length];
+                      const pin = PIN_STYLES[Math.abs(Math.trunc(entry.id)) % PIN_STYLES.length];
                       const isLiked = likedIds.has(entry.id);
                       const isLiking = likingIds.has(entry.id);
                       const isFresh = justPinnedId === entry.id;

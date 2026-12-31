@@ -104,6 +104,7 @@ import {
   approachMechanismProgress,
   cancelCinematicShot,
   createCinematicCameraState,
+  screenToCinematicWorld,
   stepCinematicCamera,
   triggerCinematicShot,
   type CinematicCameraState,
@@ -1840,7 +1841,7 @@ export function GhostShipMysteryGame({
       setActiveMinigame(null);
 
       if (gameId === 'ship_morse_lamp') {
-        const firstSolve = !morseLampSolvedRef.current;
+        const firstSolve = !loadMorseLampSolved() && !morseLampSolvedRef.current;
         let awardedCoins = 0;
         if (firstSolve) {
           const prevRaw = readMorseLampRaw();
@@ -3168,10 +3169,9 @@ export function GhostShipMysteryGame({
     if (!canvas) return null;
     const rect = canvas.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return null;
-    return {
-      x: ((e.clientX - rect.left) / rect.width) * SHIP_W,
-      y: ((e.clientY - rect.top) / rect.height) * SHIP_H,
-    };
+    const sx = ((e.clientX - rect.left) / rect.width) * SHIP_W;
+    const sy = ((e.clientY - rect.top) / rect.height) * SHIP_H;
+    return screenToCinematicWorld(liveRef.current.cinematicCam, sx, sy, SHIP_W, SHIP_H);
   };
 
   // ---- Unified Priority Pointer Hit-Testing (Unsolved Mechanisms & Active Mini-Games ALWAYS Win!) ----

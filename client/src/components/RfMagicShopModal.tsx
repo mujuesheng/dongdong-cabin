@@ -787,7 +787,7 @@ export function startMagicShopBardBgm(songIdx?: number): void {
       });
     }
   } catch {
-    worldBgmEngine.setExternalMute(false, 'rf_bard');
+    stopMagicShopBardBgm();
     playBardHealingMelody(song.notes);
   }
   broadcastBardStatus();

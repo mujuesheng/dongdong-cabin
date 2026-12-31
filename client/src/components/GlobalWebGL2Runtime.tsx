@@ -937,12 +937,10 @@ export const GlobalWebGL2Runtime: React.FC = () => {
     const syncOverlayVisibility = () => {
       activeOverlayScope = getTopmostFullscreenOverlay();
       const hidden = isBlockingOverlayOpen();
-      setHiddenByOverlay((prev) => {
-        if (prev !== hidden && hidden) {
-          setPanelOpen(false);
-        }
-        return prev === hidden ? prev : hidden;
-      });
+      if (hidden) {
+        setPanelOpen(false);
+      }
+      setHiddenByOverlay((prev) => (prev === hidden ? prev : hidden));
     };
 
     const renderExtras: {

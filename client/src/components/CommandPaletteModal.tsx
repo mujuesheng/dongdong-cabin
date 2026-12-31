@@ -947,6 +947,9 @@ export function CommandPaletteModal({
     };
     const handleSaveSlotChanged = () => {
       backdropDownRef.current = false;
+      setQuery('');
+      setCategoryFilter('all');
+      setSelectedIndex(0);
       handleLiveRefresh();
     };
     window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);

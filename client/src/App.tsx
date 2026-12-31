@@ -114,12 +114,25 @@ function AppShell() {
 }
 
 export default function App() {
-  const RouterComp = IS_STATIC_MODE ? HashRouter : BrowserRouter;
+  if (IS_STATIC_MODE) {
+    return (
+      <AppProvider>
+        <HashRouter>
+          <AppShell />
+        </HashRouter>
+      </AppProvider>
+    );
+  }
+  const base = import.meta.env.BASE_URL || '/';
+  const basename =
+    base !== './' && base !== '/' && !base.startsWith('.')
+      ? base.replace(/\/+$/, '') || undefined
+      : undefined;
   return (
     <AppProvider>
-      <RouterComp>
+      <BrowserRouter basename={basename}>
         <AppShell />
-      </RouterComp>
+      </BrowserRouter>
     </AppProvider>
   );
 }

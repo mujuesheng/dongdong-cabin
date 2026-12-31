@@ -11,7 +11,11 @@ import {
   type TownAchievementDef,
 } from '../lib/townAchievements';
 import { soundEngine } from '../lib/sound';
-import { getActiveSaveSlotMeta, hasAnyPopulatedSaveSlot } from '../lib/saveSlotManager';
+import {
+  getActiveSaveSlotMeta,
+  getActiveSlotId,
+  hasAnyPopulatedSaveSlot,
+} from '../lib/saveSlotManager';
 import { syncAchievementsToSteam } from '../lib/steamBridge';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
@@ -149,20 +153,54 @@ function writeSeenUnlockedIds(ids: Set<string>): void {
 export function SteamAchievementToast() {
   const [queue, setQueue] = useState<TownAchievementDef[]>([]);
   const [active, setActive] = useState<TownAchievementDef | null>(null);
+  const activeRef = useRef<TownAchievementDef | null>(null);
+  const activeSlotIdRef = useRef(getActiveSlotId());
   const seenRef = useRef<Set<string> | null>(null);
   const timerRef = useRef<number | null>(null);
+  const deferredStorageScanTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    activeRef.current = active;
+  }, [active]);
 
   const enqueueToast = useCallback((defs: TownAchievementDef[]) => {
     if (defs.length === 0) return;
     setQueue((prev) => {
       const existingIds = new Set(prev.map((d) => d.id));
-      const fresh = defs.filter((d) => !existingIds.has(d.id));
+      const activeId = activeRef.current?.id;
+      const fresh: TownAchievementDef[] = [];
+      for (const d of defs) {
+        if (d.id === activeId || existingIds.has(d.id)) continue;
+        existingIds.add(d.id);
+        fresh.push(d);
+      }
       return fresh.length > 0 ? [...prev, ...fresh] : prev;
     });
   }, []);
 
   const scanAchievements = useCallback(() => {
     try {
+      const currentSlotId = getActiveSlotId();
+      if (currentSlotId !== activeSlotIdRef.current) {
+        activeSlotIdRef.current = currentSlotId;
+        if (deferredStorageScanTimerRef.current !== null) {
+          window.clearTimeout(deferredStorageScanTimerRef.current);
+          deferredStorageScanTimerRef.current = null;
+        }
+        setQueue([]);
+        activeRef.current = null;
+        setActive(null);
+        const statuses = getAllAchievementStatuses();
+        const baseline = new Set(
+          statuses.filter((s) => s.unlocked).map((s) => s.def.id)
+        );
+        seenRef.current = baseline;
+        if (hasAnyPopulatedSaveSlot() && getActiveSaveSlotMeta().empty === false) {
+          writeSeenUnlockedIds(baseline);
+        }
+        return;
+      }
+
       const statuses = getAllAchievementStatuses();
       const unlockedDefs = statuses.filter((s) => s.unlocked).map((s) => s.def);
 
@@ -172,7 +210,9 @@ export function SteamAchievementToast() {
           // First run on this browser: baseline existing unlocks silently.
           const initial = new Set(unlockedDefs.map((d) => d.id));
           seenRef.current = initial;
-          writeSeenUnlockedIds(initial);
+          if (hasAnyPopulatedSaveSlot() && getActiveSaveSlotMeta().empty === false) {
+            writeSeenUnlockedIds(initial);
+          }
           return;
         }
         seenRef.current = stored;
@@ -199,15 +239,28 @@ export function SteamAchievementToast() {
   useEffect(() => {
     scanAchievements();
 
+    const cancelDeferredStorageScan = () => {
+      if (deferredStorageScanTimerRef.current !== null) {
+        window.clearTimeout(deferredStorageScanTimerRef.current);
+        deferredStorageScanTimerRef.current = null;
+      }
+    };
+
     const handleTrigger = () => scanAchievements();
     const handleStorage = (ev: StorageEvent) => {
+      if (ev.storageArea && ev.storageArea !== window.localStorage) {
+        return;
+      }
       if (
         ev.key === 'furry_town_active_slot_v1' ||
         ev.key === null ||
         ev.key === SEEN_UNLOCKED_STORAGE_KEY
       ) {
         if (ev.key === 'furry_town_active_slot_v1' || ev.key === null) {
+          cancelDeferredStorageScan();
+          activeSlotIdRef.current = getActiveSlotId();
           setQueue([]);
+          activeRef.current = null;
           setActive(null);
         }
         try {
@@ -225,10 +278,17 @@ export function SteamAchievementToast() {
         }
         return;
       }
-      scanAchievements();
+      cancelDeferredStorageScan();
+      deferredStorageScanTimerRef.current = window.setTimeout(() => {
+        deferredStorageScanTimerRef.current = null;
+        scanAchievements();
+      }, 0);
     };
     const handleSaveSlotChanged = () => {
+      cancelDeferredStorageScan();
+      activeSlotIdRef.current = getActiveSlotId();
       setQueue([]);
+      activeRef.current = null;
       setActive(null);
       try {
         const statuses = getAllAchievementStatuses();
@@ -283,6 +343,7 @@ export function SteamAchievementToast() {
       window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
       window.removeEventListener('dongdong:achievement-toast-preview', handlePreview);
       window.clearInterval(intervalId);
+      cancelDeferredStorageScan();
     };
   }, [enqueueToast, scanAchievements]);
 
@@ -290,6 +351,7 @@ export function SteamAchievementToast() {
   useEffect(() => {
     if (active || queue.length === 0) return;
     const [next, ...rest] = queue;
+    activeRef.current = next;
     setActive(next);
     setQueue(rest);
     soundEngine.playLevelUp();
@@ -301,6 +363,7 @@ export function SteamAchievementToast() {
       window.clearTimeout(timerRef.current);
     }
     timerRef.current = window.setTimeout(() => {
+      activeRef.current = null;
       setActive(null);
       timerRef.current = null;
     }, TOAST_DURATION_MS);

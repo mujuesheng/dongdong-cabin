@@ -516,6 +516,8 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
     );
   }, []);
 
+  const lastEntryId = entries[entries.length - 1]?.id ?? '';
+
   // Auto-scroll to the most recent line when opening the backlog or new lines arrive
   useEffect(() => {
     if (!open) return;
@@ -526,7 +528,7 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
       }
     });
     return () => window.cancelAnimationFrame(raf);
-  }, [open, entries.length, syncScrollState]);
+  }, [open, lastEntryId, syncScrollState]);
 
   // Smoothly scroll to a target chapter anchor when jumping into the full timeline
   useEffect(() => {

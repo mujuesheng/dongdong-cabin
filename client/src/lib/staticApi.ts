@@ -139,10 +139,6 @@ function awaitWithSignal<T>(promise: Promise<T>, signal?: AbortSignal): Promise<
 const STATIC_READONLY_MSG =
   '当前为 GitHub Pages 纯静态托管版：添加或修改笔记请直接编辑仓库内 content/notes/*.md 并推送至 GitHub，或启动本地 Express 后台管理。';
 
-const IS_PURE_GAME_BUILD =
-  import.meta.env.VITE_APP_TARGET === 'steam' ||
-  import.meta.env.VITE_APP_TARGET === 'mobile-game';
-
 let cachedIndexPromise: Promise<StaticIndexPayload> | null = null;
 const MAX_CACHED_NOTE_DETAILS = 24;
 const cachedNoteDetails = new Map<number, NoteDetail>();
@@ -191,9 +187,11 @@ function inferEffectiveFileType(resource: ResourceItem): FileType {
 
 export function resolveStaticAssetUrl(relPath: string | null | undefined): string {
   if (!relPath) return '';
-  if (/^(https?:|data:|blob:|\/)/i.test(relPath)) return relPath;
+  const trimmed = relPath.trim();
+  if (!trimmed || trimmed.startsWith('//')) return '';
+  if (/^(?:https?:|data:|blob:|file:|\/(?!\/))/i.test(trimmed)) return trimmed;
   const base = import.meta.env.BASE_URL || './';
-  return `${base.endsWith('/') ? base : `${base}/`}${relPath.replace(/^\.?\//, '')}`;
+  return `${base.endsWith('/') ? base : `${base}/`}${trimmed.replace(/^(?:\.\/)+/, '')}`;
 }
 
 function resolveNoteContentAssetUrls(content: string): string {
@@ -212,7 +210,7 @@ function resolveNoteContentAssetUrls(content: string): string {
 }
 
 async function loadStaticIndex(): Promise<StaticIndexPayload> {
-  if (IS_PURE_GAME_BUILD) {
+  if (EDITION.isPureGame) {
     return {
       generated_at: '',
       settings: {
@@ -252,12 +250,12 @@ async function loadStaticIndex(): Promise<StaticIndexPayload> {
         if (!raw || typeof raw !== 'object') {
           throw new ApiError('静态数据格式无效', res.status || 500, false);
         }
-        raw.resources = (raw.resources || []).map((r) => ({
+        raw.resources = (Array.isArray(raw.resources) ? raw.resources : []).map((r) => ({
           ...r,
           view_url: resolveStaticAssetUrl(r.view_url),
           download_url: resolveStaticAssetUrl(r.download_url),
         }));
-        raw.games = (raw.games || []).map((g) => ({
+        raw.games = (Array.isArray(raw.games) ? raw.games : []).map((g) => ({
           ...g,
           screenshot_url: g.screenshot_url ? resolveStaticAssetUrl(g.screenshot_url) : null,
           screenshot_download_url: g.screenshot_download_url
@@ -604,7 +602,7 @@ export const staticApi = {
       throw createAbortError();
     }
 
-    if (IS_PURE_GAME_BUILD) {
+    if (EDITION.isPureGame) {
       throw new ApiError('未找到该篇笔记', 404, true);
     }
 

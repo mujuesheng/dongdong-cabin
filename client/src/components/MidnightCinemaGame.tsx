@@ -392,6 +392,19 @@ const ReelSpliceMinigameModal: React.FC<{
     []
   );
 
+  useEffect(() => {
+    if (!solved) return;
+    const onCaptureEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation?.();
+      }
+    };
+    window.addEventListener('keydown', onCaptureEscape, true);
+    return () => window.removeEventListener('keydown', onCaptureEscape, true);
+  }, [solved]);
+
   const handleLockSplice = () => {
     if (!isCorrect || solved || submittedRef.current) return;
     submittedRef.current = true;
@@ -421,7 +434,14 @@ const ReelSpliceMinigameModal: React.FC<{
               35mm 胶片剪辑拼帧台
             </h2>
           </div>
-          <button type="button" onClick={onCancel} className="px-btn shrink-0 !px-2 !py-1">
+          <button
+            type="button"
+            disabled={solved}
+            onClick={() => {
+              if (!solved) onCancel();
+            }}
+            className="px-btn shrink-0 !px-2 !py-1 disabled:opacity-45"
+          >
             <X className="h-3.5 w-3.5" />
             <span>关闭</span>
           </button>
@@ -635,6 +655,19 @@ const PrismSyncMinigameModal: React.FC<{
     []
   );
 
+  useEffect(() => {
+    if (!locked) return;
+    const onCaptureEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation?.();
+      }
+    };
+    window.addEventListener('keydown', onCaptureEscape, true);
+    return () => window.removeEventListener('keydown', onCaptureEscape, true);
+  }, [locked]);
+
   const handleConfirmSync = () => {
     if (!allSynced || locked || submittedRef.current) return;
     submittedRef.current = true;
@@ -664,7 +697,14 @@ const PrismSyncMinigameModal: React.FC<{
               三色放映棱镜同步机
             </h2>
           </div>
-          <button type="button" onClick={onCancel} className="px-btn shrink-0 !px-2 !py-1">
+          <button
+            type="button"
+            disabled={locked}
+            onClick={() => {
+              if (!locked) onCancel();
+            }}
+            className="px-btn shrink-0 !px-2 !py-1 disabled:opacity-45"
+          >
             <X className="h-3.5 w-3.5" />
             <span>关闭</span>
           </button>
@@ -2386,6 +2426,7 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
 
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (modalOpenRef.current) return;
+    if (finaleTimerRef.current !== null || liveRef.current.finaleAnimating) return;
     if (stageModeRef.current === 'cutscene') {
       advanceBeat();
       return;

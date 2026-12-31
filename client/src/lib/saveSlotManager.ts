@@ -956,8 +956,10 @@ export function duplicateSaveSlot(
  * Removes `furry_town_slot_data_<slotId>_v1`. If `slotId` is currently active,
  * clears live `dongdong_*` keys so the slot stays cleanly empty until the user
  * creates a new save or switches to another slot. When promoting a fallback
- * populated slot, confirms live writes succeed before advancing the active
- * slot pointer so quota errors can never overwrite an intact slot.
+ * populated slot, advances the active slot pointer before writing live keys
+ * (matching `switchToSaveSlot` so other tabs never observe Slot B's keys under
+ * Slot A's pointer) and atomically rolls back both live data and the pointer on
+ * any write/quota failure so intact slots are never overwritten.
  */
 export function deleteSaveSlot(slotId: SaveSlotId): boolean {
   if (!isValidSaveSlotId(slotId) || !hasLocalStorage()) return false;
@@ -970,24 +972,31 @@ export function deleteSaveSlot(slotId: SaveSlotId): boolean {
 
   if (getActiveSlotId() === slotId) {
     clearLiveDongdongData();
-    // If another populated slot exists, restore its live keys FIRST and ONLY advance
-    // the active slot pointer once live writes succeed so a quota error can never
-    // leave ACTIVE_SLOT_STORAGE_KEY pointing at an intact slot with empty live data.
+    // Advance ACTIVE_SLOT_STORAGE_KEY before applying candidateId's live keys so
+    // another tab never observes candidateId's `dongdong_*` keys under slotId's
+    // pointer; roll back both live keys and the pointer if live writes fail.
     for (const candidateId of SLOT_IDS) {
       if (candidateId === slotId) continue;
       const fallbackEnv = readSlotEnvelope(candidateId);
       if (!fallbackEnv) continue;
-      const applied = applyDongdongDataToLive(fallbackEnv.data, { clearExisting: true });
+      if (!setActiveSlotPointer(candidateId)) {
+        clearLiveDongdongData();
+        return false;
+      }
+      let applied = false;
+      try {
+        applied = applyDongdongDataToLive(fallbackEnv.data, { clearExisting: true });
+      } catch {
+        applied = false;
+      }
       if (!applied) {
+        clearLiveDongdongData();
+        setActiveSlotPointer(slotId);
         if (typeof console !== 'undefined' && typeof console.warn === 'function') {
           console.warn(
             `[saveSlotManager] Failed to apply fallback slot ${candidateId} after deleting slot ${slotId}; preserving active pointer on empty slot ${slotId} to protect slot ${candidateId}.`
           );
         }
-        return false;
-      }
-      if (!setActiveSlotPointer(candidateId)) {
-        clearLiveDongdongData();
         return false;
       }
       break;

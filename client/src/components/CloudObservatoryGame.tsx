@@ -348,6 +348,19 @@ const ClockGearSyncModal: React.FC<GearSyncModalProps> = ({ muted, onSolve, onCl
   );
 
   useEffect(() => {
+    if (!solved) return;
+    const onCaptureEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation?.();
+      }
+    };
+    window.addEventListener('keydown', onCaptureEscape, true);
+    return () => window.removeEventListener('keydown', onCaptureEscape, true);
+  }, [solved]);
+
+  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (!isElementTopmostDialog(modalRef.current)) return;
@@ -412,9 +425,12 @@ const ClockGearSyncModal: React.FC<GearSyncModalProps> = ({ muted, onSolve, onCl
           </div>
           <button
             type="button"
-            onClick={onClose}
+            disabled={solved}
+            onClick={() => {
+              if (!solved) onClose();
+            }}
             aria-label="关闭"
-            className="px-btn !min-h-[28px] !px-2 !py-1 !text-xs"
+            className="px-btn !min-h-[28px] !px-2 !py-1 !text-xs disabled:opacity-45"
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -644,6 +660,19 @@ const StarPrismAlignModal: React.FC<StarPrismAlignModalProps> = ({
   );
 
   useEffect(() => {
+    if (!solved) return;
+    const onCaptureEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation?.();
+      }
+    };
+    window.addEventListener('keydown', onCaptureEscape, true);
+    return () => window.removeEventListener('keydown', onCaptureEscape, true);
+  }, [solved]);
+
+  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (!isElementTopmostDialog(modalRef.current)) return;
@@ -728,9 +757,12 @@ const StarPrismAlignModal: React.FC<StarPrismAlignModalProps> = ({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            disabled={solved}
+            onClick={() => {
+              if (!solved) onClose();
+            }}
             aria-label="关闭"
-            className="px-btn !min-h-[28px] !px-2 !py-1 !text-xs"
+            className="px-btn !min-h-[28px] !px-2 !py-1 !text-xs disabled:opacity-45"
           >
             <X className="h-3.5 w-3.5" />
           </button>

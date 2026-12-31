@@ -26,39 +26,39 @@ import {
   saveLyingFlatSave,
   type DormSkinId,
 } from '../lib/lyingFlatTypes';
-import { loadFarmSave, saveFarmSave } from '../lib/farmState';
-import { loadPetBondState, savePetBondState } from '../lib/petBonding';
+import { loadFarmSave, trySaveFarmSave } from '../lib/farmState';
+import { loadPetBondState, trySavePetBondState } from '../lib/petBonding';
 import {
   isSnowstormManorCleared,
   loadSnowstormManorSave,
-  saveSnowstormManorSave,
+  trySaveSnowstormManorSave,
 } from '../lib/snowstormManorScript';
 import {
   isLighthouseMysteryCleared,
   loadLighthouseMysterySave,
-  saveLighthouseMysterySave,
+  trySaveLighthouseMysterySave,
 } from '../lib/lighthouseStoryScript';
 import {
   isMapleParadeCleared,
   loadMapleParadeSave,
-  saveMapleParadeSave,
+  trySaveMapleParadeSave,
 } from '../lib/mapleParadeScript';
 import {
   isMidnightZooCleared,
   loadMidnightZooSave,
-  saveMidnightZooSave,
+  trySaveMidnightZooSave,
 } from '../lib/midnightZooScript';
 import {
   isGhostShipCleared,
   loadGhostShipSave,
-  saveGhostShipSave,
+  trySaveGhostShipSave,
 } from '../lib/ghostShipScript';
 import {
   ANOMALY_TRAIN_STORAGE_KEY,
   invalidateAnomalyTrainSaveCache,
   isRailwayUnlocked,
   loadAnomalyTrainSave,
-  saveAnomalyTrainSave,
+  trySaveAnomalyTrainSave,
 } from '../lib/anomalyTrainData';
 import {
   isCloudObservatoryCleared,
@@ -359,14 +359,15 @@ export function AdminCheatPanel({ onNotify }: AdminCheatPanelProps) {
       refreshAll();
       flash(`已全解锁地牢 ${allIds.length} 把武器图鉴！`);
     } catch {
-      flash('写入地牢图鉴存档失败');
+      soundEngine.playHurt();
+      flash('写入地牢图鉴存档失败，本地存储空间不足或受限');
     }
   };
 
   const handleMaxPetAndFarm = () => {
     const xp = Math.max(0, Math.floor(Number(petXpInput) || 9999));
     const pet = loadPetBondState();
-    savePetBondState({
+    const petSaved = trySavePetBondState({
       ...pet,
       xp: Math.max(xp, 5000),
       level: 10,
@@ -375,76 +376,100 @@ export function AdminCheatPanel({ onNotify }: AdminCheatPanelProps) {
       brushesCount: Math.max(pet.brushesCount, 50),
     });
     const farm = loadFarmSave();
-    saveFarmSave({
+    const farmSaved = trySaveFarmSave({
       ...farm,
       hasSprinkler: true,
       autoManaged: true,
       plots: farm.plots.map((p) => ({ ...p, stage: 2 })),
     });
-    soundEngine.playSecretUnlock();
     refreshAll();
+    if (!petSaved.ok || !farmSaved.ok) {
+      soundEngine.playHurt();
+      flash(
+        !petSaved.ok && !farmSaved.ok
+          ? '写入萌宠与农场存档失败，本地存储空间不足或受限'
+          : !petSaved.ok
+            ? '写入萌宠亲密度存档失败，本地存储空间不足或受限'
+            : '写入农场存档失败，本地存储空间不足或受限'
+      );
+      return;
+    }
+    soundEngine.playSecretUnlock();
     flash('已拉满萌宠亲密度并催熟农场全 6 块菜地！');
   };
 
-  const setMysteryClearFlag = (id: keyof typeof clears, nextVal: boolean) => {
+  const setMysteryClearFlag = (id: keyof typeof clears, nextVal: boolean): boolean => {
     if (id === 'manor') {
       const s = loadSnowstormManorSave();
-      saveSnowstormManorSave({ ...s, cleared: nextVal });
+      return trySaveSnowstormManorSave({ ...s, cleared: nextVal }).persisted;
     } else if (id === 'lighthouse') {
       const s = loadLighthouseMysterySave();
-      saveLighthouseMysterySave({ ...s, cleared: nextVal });
+      return trySaveLighthouseMysterySave({ ...s, cleared: nextVal }).persisted;
     } else if (id === 'maple') {
       const s = loadMapleParadeSave();
-      saveMapleParadeSave({ ...s, cleared: nextVal });
+      return trySaveMapleParadeSave({ ...s, cleared: nextVal }).persisted;
     } else if (id === 'zoo') {
       const s = loadMidnightZooSave();
-      saveMidnightZooSave({ ...s, cleared: nextVal });
+      return trySaveMidnightZooSave({ ...s, cleared: nextVal }).persisted;
     } else if (id === 'ship') {
       const s = loadGhostShipSave();
-      saveGhostShipSave({ ...s, cleared: nextVal });
+      return trySaveGhostShipSave({ ...s, cleared: nextVal }).persisted;
     } else if (id === 'train') {
       const s = loadAnomalyTrainSave();
-      saveAnomalyTrainSave({ ...s, clearedTrueEnding: nextVal });
+      return trySaveAnomalyTrainSave({ ...s, clearedTrueEnding: nextVal });
     } else if (id === 'cloud_observatory') {
       const s = loadCloudObservatorySave();
-      trySaveCloudObservatorySave({ ...s, cleared: nextVal });
+      return trySaveCloudObservatorySave({ ...s, cleared: nextVal }).persisted;
     } else if (id === 'amber_museum') {
       const s = loadAmberMuseumSave();
-      trySaveAmberMuseumSave({ ...s, cleared: nextVal });
+      return trySaveAmberMuseumSave({ ...s, cleared: nextVal }).persisted;
     } else if (id === 'midnight_cinema') {
       const s = loadMidnightCinemaSave();
-      trySaveMidnightCinemaSave({ ...s, cleared: nextVal });
+      return trySaveMidnightCinemaSave({ ...s, cleared: nextVal }).persisted;
     } else if (id === 'honey_mill') {
       const s = loadHoneyMillSave();
-      trySaveHoneyMillSave({ ...s, cleared: nextVal });
+      return trySaveHoneyMillSave({ ...s, cleared: nextVal }).persisted;
     }
+    return false;
   };
 
   const toggleMysteryClear = (id: keyof typeof clears, nextVal: boolean) => {
-    setMysteryClearFlag(id, nextVal);
-    soundEngine.playClick();
+    const ok = setMysteryClearFlag(id, nextVal);
     refreshAll();
+    if (!ok) {
+      soundEngine.playHurt();
+      flash('写入副本净化状态失败，本地存储空间不足或受限');
+      return;
+    }
+    soundEngine.playClick();
     flash(`副本状态已切换为：${nextVal ? '已净化' : '未净化'}`);
   };
 
   const handleSetAllMysteries = (nextVal: boolean) => {
-    (
-      [
-        'manor',
-        'lighthouse',
-        'maple',
-        'zoo',
-        'ship',
-        'train',
-        'cloud_observatory',
-        'amber_museum',
-        'midnight_cinema',
-        'honey_mill',
-      ] as const
-    ).forEach((k) => {
-      setMysteryClearFlag(k, nextVal);
-    });
+    const keys = [
+      'manor',
+      'lighthouse',
+      'maple',
+      'zoo',
+      'ship',
+      'train',
+      'cloud_observatory',
+      'amber_museum',
+      'midnight_cinema',
+      'honey_mill',
+    ] as const;
+    let failedCount = 0;
+    for (const k of keys) {
+      if (!setMysteryClearFlag(k, nextVal)) {
+        failedCount += 1;
+      }
+    }
     refreshAll();
+    if (failedCount > 0) {
+      soundEngine.playHurt();
+      flash(`有 ${failedCount}/${keys.length} 个副本状态写入失败，本地存储空间不足或受限`);
+      return;
+    }
     soundEngine.playSecretUnlock();
     flash(nextVal ? '全部 10 大副本已设为【已净化】状态！' : '全部 10 大副本已重置为【未净化】状态！');
   };

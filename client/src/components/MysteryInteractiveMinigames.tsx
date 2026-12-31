@@ -28,9 +28,17 @@ import {
 } from '../lib/externalDialogTracker';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
-const DEFAULT_OCCLUDED_REF: { readonly current: boolean } = { current: false };
+interface MinigameOcclusionHandle {
+  readonly current: boolean;
+  sync: () => boolean;
+}
+
+const DEFAULT_OCCLUDED_REF: MinigameOcclusionHandle = {
+  current: false,
+  sync: () => false,
+};
 const MysteryMinigameOccludedContext =
-  createContext<{ readonly current: boolean }>(DEFAULT_OCCLUDED_REF);
+  createContext<MinigameOcclusionHandle>(DEFAULT_OCCLUDED_REF);
 
 // ============================================================================
 // Public Types & Exports
@@ -1142,11 +1150,7 @@ export const GhostHelmWheelGame: React.FC<MinigameInnerProps> = ({ onSuccess }) 
       rafId = 0;
       if (disposed || document.hidden || completedRef.current) return;
       if (isOccludedRef.current) {
-        lastTime = now;
         holdDirRef.current = 0;
-        if (!disposed && !document.hidden && !completedRef.current) {
-          rafId = window.requestAnimationFrame(tick);
-        }
         return;
       }
       const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
@@ -1182,34 +1186,53 @@ export const GhostHelmWheelGame: React.FC<MinigameInnerProps> = ({ onSuccess }) 
         }
       }
 
-      if (!disposed && !document.hidden && !completedRef.current) {
+      if (!disposed && !document.hidden && !isOccludedRef.current && !completedRef.current) {
         rafId = window.requestAnimationFrame(tick);
       }
     };
 
+    const stopLoop = () => {
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
     const startLoop = () => {
-      if (disposed || document.hidden || completedRef.current || rafId !== 0) return;
+      if (
+        disposed ||
+        document.hidden ||
+        isOccludedRef.current ||
+        completedRef.current ||
+        rafId !== 0
+      ) {
+        return;
+      }
       lastTime = performance.now();
       rafId = window.requestAnimationFrame(tick);
     };
 
-    const onVisibilityChange = () => {
-      if (document.hidden) {
-        if (rafId !== 0) {
-          window.cancelAnimationFrame(rafId);
-          rafId = 0;
+    const syncLoop = () => {
+      if (disposed) return;
+      const occluded = isOccludedRef.sync();
+      if (document.hidden || occluded || completedRef.current) {
+        if (occluded) {
+          holdDirRef.current = 0;
         }
+        stopLoop();
       } else {
         startLoop();
       }
     };
 
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    startLoop();
+    const unsubscribeDialogs = subscribeVisibleDialogs(syncLoop);
+    document.addEventListener('visibilitychange', syncLoop);
+    syncLoop();
     return () => {
       disposed = true;
-      document.removeEventListener('visibilitychange', onVisibilityChange);
-      if (rafId !== 0) window.cancelAnimationFrame(rafId);
+      unsubscribeDialogs();
+      document.removeEventListener('visibilitychange', syncLoop);
+      stopLoop();
     };
   }, [applyDelta, onSuccess, scheduleTimeout, isOccludedRef]);
 
@@ -1855,14 +1878,7 @@ export const LighthouseClockworkGame: React.FC<MinigameInnerProps> = ({ onSucces
 
     const tick = (now: number) => {
       rafId = 0;
-      if (disposed || document.hidden || completedRef.current) return;
-      if (isOccludedRef.current) {
-        lastTime = now;
-        if (!disposed && !document.hidden && !completedRef.current) {
-          rafId = window.requestAnimationFrame(tick);
-        }
-        return;
-      }
+      if (disposed || document.hidden || isOccludedRef.current || completedRef.current) return;
       const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
       lastTime = now;
       elapsedSec += dt;
@@ -1870,34 +1886,50 @@ export const LighthouseClockworkGame: React.FC<MinigameInnerProps> = ({ onSucces
       pendulumRef.current = deg;
       setPendulumDeg(deg);
       setGearSpinAngle((elapsedSec * 36) % 360);
-      if (!disposed && !document.hidden && !completedRef.current) {
+      if (!disposed && !document.hidden && !isOccludedRef.current && !completedRef.current) {
         rafId = window.requestAnimationFrame(tick);
       }
     };
 
+    const stopLoop = () => {
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
     const startLoop = () => {
-      if (disposed || document.hidden || completedRef.current || rafId !== 0) return;
+      if (
+        disposed ||
+        document.hidden ||
+        isOccludedRef.current ||
+        completedRef.current ||
+        rafId !== 0
+      ) {
+        return;
+      }
       lastTime = performance.now();
       rafId = window.requestAnimationFrame(tick);
     };
 
-    const onVisibilityChange = () => {
-      if (document.hidden) {
-        if (rafId !== 0) {
-          window.cancelAnimationFrame(rafId);
-          rafId = 0;
-        }
+    const syncLoop = () => {
+      if (disposed) return;
+      const occluded = isOccludedRef.sync();
+      if (document.hidden || occluded || completedRef.current) {
+        stopLoop();
       } else {
         startLoop();
       }
     };
 
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    startLoop();
+    const unsubscribeDialogs = subscribeVisibleDialogs(syncLoop);
+    document.addEventListener('visibilitychange', syncLoop);
+    syncLoop();
     return () => {
       disposed = true;
-      document.removeEventListener('visibilitychange', onVisibilityChange);
-      if (rafId !== 0) window.cancelAnimationFrame(rafId);
+      unsubscribeDialogs();
+      document.removeEventListener('visibilitychange', syncLoop);
+      stopLoop();
     };
   }, [stage, isOccludedRef]);
 
@@ -2653,14 +2685,7 @@ export const ZooWhaleSonarGame: React.FC<MinigameInnerProps> = ({ onSuccess }) =
 
     const tick = (now: number) => {
       rafId = 0;
-      if (disposed || document.hidden || completedRef.current) return;
-      if (isOccludedRef.current) {
-        lastTime = now;
-        if (!disposed && !document.hidden && !completedRef.current) {
-          rafId = window.requestAnimationFrame(tick);
-        }
-        return;
-      }
+      if (disposed || document.hidden || isOccludedRef.current || completedRef.current) return;
       const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
       lastTime = now;
       setPhase((p) => (p + dt * 3.4) % (Math.PI * 2));
@@ -2686,34 +2711,50 @@ export const ZooWhaleSonarGame: React.FC<MinigameInnerProps> = ({ onSuccess }) =
         }
       }
 
-      if (!disposed && !document.hidden && !completedRef.current) {
+      if (!disposed && !document.hidden && !isOccludedRef.current && !completedRef.current) {
         rafId = window.requestAnimationFrame(tick);
       }
     };
 
+    const stopLoop = () => {
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
     const startLoop = () => {
-      if (disposed || document.hidden || completedRef.current || rafId !== 0) return;
+      if (
+        disposed ||
+        document.hidden ||
+        isOccludedRef.current ||
+        completedRef.current ||
+        rafId !== 0
+      ) {
+        return;
+      }
       lastTime = performance.now();
       rafId = window.requestAnimationFrame(tick);
     };
 
-    const onVisibilityChange = () => {
-      if (document.hidden) {
-        if (rafId !== 0) {
-          window.cancelAnimationFrame(rafId);
-          rafId = 0;
-        }
+    const syncLoop = () => {
+      if (disposed) return;
+      const occluded = isOccludedRef.sync();
+      if (document.hidden || occluded || completedRef.current) {
+        stopLoop();
       } else {
         startLoop();
       }
     };
 
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    startLoop();
+    const unsubscribeDialogs = subscribeVisibleDialogs(syncLoop);
+    document.addEventListener('visibilitychange', syncLoop);
+    syncLoop();
     return () => {
       disposed = true;
-      document.removeEventListener('visibilitychange', onVisibilityChange);
-      if (rafId !== 0) window.cancelAnimationFrame(rafId);
+      unsubscribeDialogs();
+      document.removeEventListener('visibilitychange', syncLoop);
+      stopLoop();
     };
   }, [onSuccess, isOccludedRef]);
 
@@ -3788,14 +3829,7 @@ export const ManorRadioTunerGame: React.FC<MinigameInnerProps> = ({ onSuccess })
 
     const tick = (now: number) => {
       rafId = 0;
-      if (disposed || document.hidden || completedRef.current) return;
-      if (isOccludedRef.current) {
-        last = now;
-        if (!disposed && !document.hidden && !completedRef.current) {
-          rafId = window.requestAnimationFrame(tick);
-        }
-        return;
-      }
+      if (disposed || document.hidden || isOccludedRef.current || completedRef.current) return;
       const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
       last = now;
 
@@ -3816,34 +3850,50 @@ export const ManorRadioTunerGame: React.FC<MinigameInnerProps> = ({ onSuccess })
         }
       }
 
-      if (!disposed && !document.hidden && !completedRef.current) {
+      if (!disposed && !document.hidden && !isOccludedRef.current && !completedRef.current) {
         rafId = window.requestAnimationFrame(tick);
       }
     };
 
+    const stopLoop = () => {
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
     const startLoop = () => {
-      if (disposed || document.hidden || completedRef.current || rafId !== 0) return;
+      if (
+        disposed ||
+        document.hidden ||
+        isOccludedRef.current ||
+        completedRef.current ||
+        rafId !== 0
+      ) {
+        return;
+      }
       last = performance.now();
       rafId = window.requestAnimationFrame(tick);
     };
 
-    const onVisibilityChange = () => {
-      if (document.hidden) {
-        if (rafId !== 0) {
-          window.cancelAnimationFrame(rafId);
-          rafId = 0;
-        }
+    const syncLoop = () => {
+      if (disposed) return;
+      const occluded = isOccludedRef.sync();
+      if (document.hidden || occluded || completedRef.current) {
+        stopLoop();
       } else {
         startLoop();
       }
     };
 
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    startLoop();
+    const unsubscribeDialogs = subscribeVisibleDialogs(syncLoop);
+    document.addEventListener('visibilitychange', syncLoop);
+    syncLoop();
     return () => {
       disposed = true;
-      document.removeEventListener('visibilitychange', onVisibilityChange);
-      if (rafId !== 0) window.cancelAnimationFrame(rafId);
+      unsubscribeDialogs();
+      document.removeEventListener('visibilitychange', syncLoop);
+      stopLoop();
     };
   }, [wired, onSuccess, isOccludedRef]);
 
@@ -5936,12 +5986,12 @@ export const ZhenjiaVaultEquityGame: React.FC<MinigameInnerProps> = ({ onSuccess
 
     const loop = (now: number) => {
       rafId = 0;
-      if (disposed || document.hidden || stepIdxRef.current >= VAULT_TARGETS.length) return;
-      if (isOccludedRef.current) {
-        last = now;
-        if (!disposed && !document.hidden && stepIdxRef.current < VAULT_TARGETS.length) {
-          rafId = window.requestAnimationFrame(loop);
-        }
+      if (
+        disposed ||
+        document.hidden ||
+        isOccludedRef.current ||
+        stepIdxRef.current >= VAULT_TARGETS.length
+      ) {
         return;
       }
       const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
@@ -5973,36 +6023,55 @@ export const ZhenjiaVaultEquityGame: React.FC<MinigameInnerProps> = ({ onSuccess
         }
       }
 
-      if (!disposed && !document.hidden && stepIdxRef.current < VAULT_TARGETS.length) {
+      if (
+        !disposed &&
+        !document.hidden &&
+        !isOccludedRef.current &&
+        stepIdxRef.current < VAULT_TARGETS.length
+      ) {
         rafId = window.requestAnimationFrame(loop);
       }
     };
 
+    const stopLoop = () => {
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
     const startLoop = () => {
-      if (disposed || document.hidden || stepIdxRef.current >= VAULT_TARGETS.length || rafId !== 0) {
+      if (
+        disposed ||
+        document.hidden ||
+        isOccludedRef.current ||
+        stepIdxRef.current >= VAULT_TARGETS.length ||
+        rafId !== 0
+      ) {
         return;
       }
       last = performance.now();
       rafId = window.requestAnimationFrame(loop);
     };
 
-    const onVisibilityChange = () => {
-      if (document.hidden) {
-        if (rafId !== 0) {
-          window.cancelAnimationFrame(rafId);
-          rafId = 0;
-        }
+    const syncLoop = () => {
+      if (disposed) return;
+      const occluded = isOccludedRef.sync();
+      if (document.hidden || occluded || stepIdxRef.current >= VAULT_TARGETS.length) {
+        stopLoop();
       } else {
         startLoop();
       }
     };
 
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    startLoop();
+    const unsubscribeDialogs = subscribeVisibleDialogs(syncLoop);
+    document.addEventListener('visibilitychange', syncLoop);
+    syncLoop();
     return () => {
       disposed = true;
-      document.removeEventListener('visibilitychange', onVisibilityChange);
-      if (rafId !== 0) window.cancelAnimationFrame(rafId);
+      unsubscribeDialogs();
+      document.removeEventListener('visibilitychange', syncLoop);
+      stopLoop();
     };
   }, [stage, scheduleTimeout, isOccludedRef]);
 
@@ -6506,14 +6575,7 @@ export const MoshiBunkerSealGame: React.FC<MinigameInnerProps> = ({ onSuccess })
 
     const tick = (now: number) => {
       rafId = 0;
-      if (disposed || document.hidden || completedRef.current) return;
-      if (isOccludedRef.current) {
-        last = now;
-        if (!disposed && !document.hidden && !completedRef.current) {
-          rafId = window.requestAnimationFrame(tick);
-        }
-        return;
-      }
+      if (disposed || document.hidden || isOccludedRef.current || completedRef.current) return;
       const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
       last = now;
 
@@ -6535,34 +6597,50 @@ export const MoshiBunkerSealGame: React.FC<MinigameInnerProps> = ({ onSuccess })
         }
       }
 
-      if (!disposed && !document.hidden && !completedRef.current) {
+      if (!disposed && !document.hidden && !isOccludedRef.current && !completedRef.current) {
         rafId = window.requestAnimationFrame(tick);
       }
     };
 
+    const stopLoop = () => {
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
     const startLoop = () => {
-      if (disposed || document.hidden || completedRef.current || rafId !== 0) return;
+      if (
+        disposed ||
+        document.hidden ||
+        isOccludedRef.current ||
+        completedRef.current ||
+        rafId !== 0
+      ) {
+        return;
+      }
       last = performance.now();
       rafId = window.requestAnimationFrame(tick);
     };
 
-    const onVisibilityChange = () => {
-      if (document.hidden) {
-        if (rafId !== 0) {
-          window.cancelAnimationFrame(rafId);
-          rafId = 0;
-        }
+    const syncLoop = () => {
+      if (disposed) return;
+      const occluded = isOccludedRef.sync();
+      if (document.hidden || occluded || completedRef.current) {
+        stopLoop();
       } else {
         startLoop();
       }
     };
 
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    startLoop();
+    const unsubscribeDialogs = subscribeVisibleDialogs(syncLoop);
+    document.addEventListener('visibilitychange', syncLoop);
+    syncLoop();
     return () => {
       disposed = true;
-      document.removeEventListener('visibilitychange', onVisibilityChange);
-      if (rafId !== 0) window.cancelAnimationFrame(rafId);
+      unsubscribeDialogs();
+      document.removeEventListener('visibilitychange', syncLoop);
+      stopLoop();
     };
   }, [stage, onSuccess, isOccludedRef]);
 
@@ -7414,6 +7492,16 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
   const dialogRootRef = useRef<HTMLDivElement | null>(null);
   const modalRef = useRef<HTMLDivElement | null>(null);
   const occludedRef = useRef(false);
+  const occlusionHandleRef = useRef<MinigameOcclusionHandle>({
+    get current() {
+      return occludedRef.current;
+    },
+    sync: () => {
+      const next = isElementOccludedByBlockingDialog(dialogRootRef.current);
+      occludedRef.current = next;
+      return next;
+    },
+  });
   const firedRef = useRef(false);
   const onCloseRef = useRef(onClose);
   const onCompleteRef = useRef(onComplete);
@@ -7454,7 +7542,7 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
     };
   }, [gameId, muted]);
 
-  // Reset per game open & reveal subtle accessibility assist after 35s
+  // Reset per game open & reveal subtle accessibility assist after 35s of active un-hidden & un-occluded time
   useEffect(() => {
     clearAllTimeouts();
     firedRef.current = false;
@@ -7466,9 +7554,73 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
       minigameAudio.suspend();
       return;
     }
-    const t = window.setTimeout(() => setShowAssist(true), 35000);
+
+    const ASSIST_DELAY_MS = 35000;
+    let remainingMs = ASSIST_DELAY_MS;
+    let runningSince: number | null = null;
+    let timerId: number | null = null;
+    let disposed = false;
+
+    const clearAssistTimer = () => {
+      if (timerId !== null) {
+        window.clearTimeout(timerId);
+        timerId = null;
+      }
+    };
+
+    const isPaused = () =>
+      (typeof document !== 'undefined' && document.hidden) ||
+      isElementOccludedByBlockingDialog(dialogRootRef.current);
+
+    const syncAssistTimer = () => {
+      if (disposed) return;
+      if (isPaused()) {
+        if (runningSince !== null) {
+          const elapsed = Math.max(0, performance.now() - runningSince);
+          remainingMs = Math.max(0, remainingMs - elapsed);
+          runningSince = null;
+        }
+        clearAssistTimer();
+        return;
+      }
+      if (remainingMs <= 0) {
+        clearAssistTimer();
+        runningSince = null;
+        setShowAssist(true);
+        return;
+      }
+      if (timerId !== null) return;
+      runningSince = performance.now();
+      timerId = window.setTimeout(() => {
+        timerId = null;
+        if (disposed) return;
+        if (isPaused()) {
+          if (runningSince !== null) {
+            const elapsed = Math.max(0, performance.now() - runningSince);
+            remainingMs = Math.max(0, remainingMs - elapsed);
+            runningSince = null;
+          }
+          return;
+        }
+        remainingMs = 0;
+        runningSince = null;
+        setShowAssist(true);
+      }, remainingMs);
+    };
+
+    const unsubscribeDialogs = subscribeVisibleDialogs(syncAssistTimer);
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', syncAssistTimer);
+    }
+    syncAssistTimer();
+
     return () => {
-      window.clearTimeout(t);
+      disposed = true;
+      clearAssistTimer();
+      unsubscribeDialogs();
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', syncAssistTimer);
+      }
       minigameAudio.suspend();
     };
   }, [gameId, clearAllTimeouts]);
@@ -7661,7 +7813,7 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
           <div className="mb-2 text-center text-[11px] font-medium leading-snug text-slate-300/90">
             {meta.subtitle}
           </div>
-          <MysteryMinigameOccludedContext.Provider value={occludedRef}>
+          <MysteryMinigameOccludedContext.Provider value={occlusionHandleRef.current}>
             {renderGame()}
           </MysteryMinigameOccludedContext.Provider>
         </div>

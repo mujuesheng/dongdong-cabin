@@ -428,12 +428,13 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
 
   showHintsRef.current = showHints;
   climaxSolvedRef.current = climaxSolvedThisRun;
-  modalOpenRef.current =
+  const isAnyOverlayModalOpen =
     showBacklog ||
     showDeathGallery ||
     showActDrawer ||
     mobileMenuOpen ||
     activeMinigame !== null;
+  modalOpenRef.current = isAnyOverlayModalOpen;
 
   const climaxSpec = CLIMAX_MINIGAME_MAP[book.id];
 
@@ -930,6 +931,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
 
   useEffect(() => {
     if (!currentBeat || phase !== 'playing' || isTabHidden) return;
+    if (!isDialogTopmost || isAnyOverlayModalOpen) return;
     if (typedChars >= fullBeatText.length) return;
 
     const charDelayMs = autoPlay ? Math.max(10, Math.round(24 / autoSpeed)) : 24;
@@ -937,7 +939,17 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
       setTypedChars((c) => Math.min(fullBeatText.length, c + 1));
     }, charDelayMs);
     return () => window.clearTimeout(timer);
-  }, [currentBeat, phase, isTabHidden, typedChars, fullBeatText, autoPlay, autoSpeed]);
+  }, [
+    currentBeat,
+    phase,
+    isTabHidden,
+    isDialogTopmost,
+    isAnyOverlayModalOpen,
+    typedChars,
+    fullBeatText,
+    autoPlay,
+    autoSpeed,
+  ]);
 
   // ---- Transition after reaching Walk Objective (with Climax Tactile Mini-Game Hook!) ----
   const proceedAfterWalk = useCallback(() => {
@@ -1199,13 +1211,6 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
   ]);
 
   // ---- Persisted VN Auto-Play Dwell Timer (1x / 1.5x / 2x) ----
-  const isAnyOverlayModalOpen =
-    showBacklog ||
-    showDeathGallery ||
-    showActDrawer ||
-    mobileMenuOpen ||
-    activeMinigame !== null;
-
   useEffect(() => {
     if (
       !autoPlay ||
