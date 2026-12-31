@@ -142,6 +142,55 @@ export function getKeybindPreset(presetId: KeybindPresetId): KeybindPreset {
 const STORAGE_KEY = 'dongdong_dungeon_keybinds_v1';
 export const KEYBINDS_CHANGED_EVENT = 'dongdong:keybinds-changed';
 
+let memoryOverrideActive = false;
+let memoryKeybinds: KeybindMap | null = null;
+let keybindCacheInvalidationBound = false;
+
+const handleKeybindStorageInvalidation = (ev: StorageEvent) => {
+  try {
+    if (ev.storageArea && ev.storageArea !== window.localStorage) {
+      return;
+    }
+  } catch {
+    return;
+  }
+  if (!ev.key || ev.key === STORAGE_KEY) {
+    invalidateKeybindsMemoryFallback();
+  }
+};
+
+const handleKeybindSlotInvalidation = () => {
+  invalidateKeybindsMemoryFallback();
+};
+
+function detachKeybindCacheInvalidationListeners(): void {
+  if (!keybindCacheInvalidationBound) return;
+  keybindCacheInvalidationBound = false;
+  if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+    window.removeEventListener('storage', handleKeybindStorageInvalidation);
+    window.removeEventListener('furrytown:save-slot-changed', handleKeybindSlotInvalidation);
+  }
+}
+
+export function invalidateKeybindsMemoryFallback(): void {
+  memoryOverrideActive = false;
+  memoryKeybinds = null;
+  detachKeybindCacheInvalidationListeners();
+}
+
+function ensureKeybindCacheInvalidationListeners(): void {
+  if (
+    keybindCacheInvalidationBound ||
+    typeof window === 'undefined' ||
+    typeof window.addEventListener !== 'function'
+  ) {
+    return;
+  }
+  keybindCacheInvalidationBound = true;
+  window.addEventListener('storage', handleKeybindStorageInvalidation);
+  window.addEventListener('furrytown:save-slot-changed', handleKeybindSlotInvalidation);
+}
+
 const RESERVED_INPUT_CODES = new Set<string>([
   '1',
   '2',
@@ -315,6 +364,9 @@ function sanitizeKeybindMap(
 }
 
 export function loadKeybinds(): KeybindMap {
+  if (memoryOverrideActive && memoryKeybinds) {
+    return cloneKeybinds(memoryKeybinds);
+  }
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
@@ -333,13 +385,19 @@ export function saveKeybinds(map: KeybindMap) {
   const saved = sanitizeKeybindMap(map);
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+    invalidateKeybindsMemoryFallback();
   } catch {
-    // ignore storage errors
+    // Retain user's bindings in-session when localStorage quota is exceeded or blocked
+    memoryOverrideActive = true;
+    memoryKeybinds = cloneKeybinds(saved);
+    ensureKeybindCacheInvalidationListeners();
   }
   if (typeof window !== 'undefined') {
     try {
       window.dispatchEvent(
-        new CustomEvent<KeybindMap>(KEYBINDS_CHANGED_EVENT, { detail: saved }),
+        new CustomEvent<KeybindMap>(KEYBINDS_CHANGED_EVENT, {
+          detail: cloneKeybinds(saved),
+        }),
       );
     } catch {
       // ignore event dispatch errors in restricted environments

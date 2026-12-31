@@ -730,6 +730,7 @@ const INDOOR_SEASON_PARTICLES: readonly IndoorSeasonParticleSpec[] = Array.from(
 // ---------------------------------------------------------------------------
 
 function clamp01(v: number): number {
+  if (!Number.isFinite(v)) return 0;
   return v < 0 ? 0 : v > 1 ? 1 : v;
 }
 
@@ -832,6 +833,16 @@ function drawRadialGlow(
   outerColor: string,
   alphaScale = 1
 ): void {
+  if (
+    !Number.isFinite(cx) ||
+    !Number.isFinite(cy) ||
+    !Number.isFinite(radius) ||
+    !Number.isFinite(alphaScale) ||
+    radius <= 0 ||
+    alphaScale <= 0
+  ) {
+    return;
+  }
   const r = Math.max(1, radius);
   const p0 = parseRgbaColor(innerColor);
   const p1 = parseRgbaColor(midColor);
@@ -853,14 +864,17 @@ function drawRadialGlow(
       return g;
     });
     ctx.save();
-    ctx.globalAlpha = drawAlpha;
-    ctx.translate(cx, cy);
-    ctx.scale(r, r);
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.arc(0, 0, 1, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+    try {
+      ctx.globalAlpha = drawAlpha;
+      ctx.translate(cx, cy);
+      ctx.scale(r, r);
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(0, 0, 1, 0, Math.PI * 2);
+      ctx.fill();
+    } finally {
+      ctx.restore();
+    }
     return;
   }
 
@@ -874,14 +888,17 @@ function drawRadialGlow(
     return g;
   });
   ctx.save();
-  ctx.globalAlpha = clamp01(alphaScale);
-  ctx.translate(cx, cy);
-  ctx.scale(r, r);
-  ctx.fillStyle = grad;
-  ctx.beginPath();
-  ctx.arc(0, 0, 1, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
+  try {
+    ctx.globalAlpha = clamp01(alphaScale);
+    ctx.translate(cx, cy);
+    ctx.scale(r, r);
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(0, 0, 1, 0, Math.PI * 2);
+    ctx.fill();
+  } finally {
+    ctx.restore();
+  }
 }
 
 function drawLightShaft(
@@ -899,6 +916,20 @@ function drawLightShaft(
   c2: string,
   alphaScale = 1
 ): void {
+  if (
+    !Number.isFinite(x0) ||
+    !Number.isFinite(y0) ||
+    !Number.isFinite(x1) ||
+    !Number.isFinite(y1) ||
+    !Number.isFinite(x2) ||
+    !Number.isFinite(y2) ||
+    !Number.isFinite(x3) ||
+    !Number.isFinite(y3) ||
+    !Number.isFinite(alphaScale) ||
+    alphaScale <= 0
+  ) {
+    return;
+  }
   ctx.globalAlpha = 1;
   const gx0 = (x0 + x1) * 0.5;
   const gy0 = (y0 + y1) * 0.5;
@@ -906,7 +937,7 @@ function drawLightShaft(
   const gy1 = (y2 + y3) * 0.5;
   const dx = gx1 - gx0;
   const dy = gy1 - gy0;
-  if (dx * dx + dy * dy < 1e-4) return;
+  if (!Number.isFinite(dx) || !Number.isFinite(dy) || dx * dx + dy * dy < 1e-4) return;
 
   const p0 = parseRgbaColor(c0);
   const p1 = parseRgbaColor(c1);
@@ -935,11 +966,14 @@ function drawLightShaft(
       return g;
     });
     ctx.save();
-    ctx.globalAlpha = drawAlpha;
-    ctx.transform(dx, dy, -dy, dx, gx0, gy0);
-    ctx.fillStyle = grad;
-    ctx.fill();
-    ctx.restore();
+    try {
+      ctx.globalAlpha = drawAlpha;
+      ctx.transform(dx, dy, -dy, dx, gx0, gy0);
+      ctx.fillStyle = grad;
+      ctx.fill();
+    } finally {
+      ctx.restore();
+    }
     return;
   }
 
@@ -948,10 +982,13 @@ function drawLightShaft(
   grad.addColorStop(0.55, c1);
   grad.addColorStop(1, c2);
   ctx.save();
-  ctx.globalAlpha = clamp01(alphaScale);
-  ctx.fillStyle = grad;
-  ctx.fill();
-  ctx.restore();
+  try {
+    ctx.globalAlpha = clamp01(alphaScale);
+    ctx.fillStyle = grad;
+    ctx.fill();
+  } finally {
+    ctx.restore();
+  }
 }
 
 /**
@@ -1787,27 +1824,30 @@ function renderOutdoorSkyLayer(
 
   // Delicate upper-sky constellations (crisp starlight lines + bright star nodes)
   ctx.save();
-  ctx.lineWidth = 1;
-  for (let c = 0; c < NIGHT_CONSTELLATIONS.length; c++) {
-    const pts = NIGHT_CONSTELLATIONS[c];
-    const linePulse = 0.1 + 0.06 * Math.sin(t * 0.9 + c * 2.1);
-    ctx.strokeStyle = `rgba(186, 230, 253, ${linePulse.toFixed(3)})`;
-    ctx.beginPath();
-    for (let i = 0; i < pts.length; i++) {
-      const [px, py] = pts[i];
-      if (i === 0) ctx.moveTo(px + 0.5, py + 0.5);
-      else ctx.lineTo(px + 0.5, py + 0.5);
-    }
-    ctx.globalAlpha = 1;
-    ctx.stroke();
+  try {
+    ctx.lineWidth = 1;
+    for (let c = 0; c < NIGHT_CONSTELLATIONS.length; c++) {
+      const pts = NIGHT_CONSTELLATIONS[c];
+      const linePulse = 0.1 + 0.06 * Math.sin(t * 0.9 + c * 2.1);
+      ctx.strokeStyle = `rgba(186, 230, 253, ${linePulse.toFixed(3)})`;
+      ctx.beginPath();
+      for (let i = 0; i < pts.length; i++) {
+        const [px, py] = pts[i];
+        if (i === 0) ctx.moveTo(px + 0.5, py + 0.5);
+        else ctx.lineTo(px + 0.5, py + 0.5);
+      }
+      ctx.globalAlpha = 1;
+      ctx.stroke();
 
-    for (let i = 0; i < pts.length; i++) {
-      const [px, py] = pts[i];
-      const tw = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * 2.3 + c * 3 + i * 1.4));
-      drawPixelSparkle(ctx, px, py, 2 + tw * 2.5, '#bae6fd', '#ffffff', tw * 0.9);
+      for (let i = 0; i < pts.length; i++) {
+        const [px, py] = pts[i];
+        const tw = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * 2.3 + c * 3 + i * 1.4));
+        drawPixelSparkle(ctx, px, py, 2 + tw * 2.5, '#bae6fd', '#ffffff', tw * 0.9);
+      }
     }
+  } finally {
+    ctx.restore();
   }
-  ctx.restore();
 
   // Deep field twinkling 1px/2px pixel stars
   for (let i = 0; i < 64; i++) {
@@ -2011,66 +2051,68 @@ function drawPixelKoi(
   const clampedY = Math.max(418, Math.min(576, y));
 
   ctx.save();
-  ctx.translate(Math.round(clampedX), Math.round(clampedY));
-  ctx.rotate(angle);
-  ctx.scale(sc, sc);
+  try {
+    ctx.translate(Math.round(clampedX), Math.round(clampedY));
+    ctx.rotate(angle);
+    ctx.scale(sc, sc);
 
-  const depthAlpha = skyMode === 'night' ? 0.78 : 0.9;
+    const depthAlpha = skyMode === 'night' ? 0.78 : 0.9;
 
-  // Soft underwater shadow beneath koi
-  ctx.globalAlpha = 0.22;
-  ctx.fillStyle = '#082f49';
-  ctx.fillRect(-13, 3, 22, 6);
-  ctx.fillRect(-20, 4 + Math.round(wag * 0.4), 7, 4);
+    // Soft underwater shadow beneath koi
+    ctx.globalAlpha = 0.22;
+    ctx.fillStyle = '#082f49';
+    ctx.fillRect(-13, 3, 22, 6);
+    ctx.fillRect(-20, 4 + Math.round(wag * 0.4), 7, 4);
 
-  // Pectoral side fins (translucent fluttering)
-  const finFlutter = Math.round(Math.sin(t * 5.2 + koi.phase) * 1.2);
-  ctx.globalAlpha = depthAlpha * 0.72;
-  ctx.fillStyle = koi.finCol;
-  ctx.fillRect(0, -6 - finFlutter, 5, 3);
-  ctx.fillRect(0, 4 + finFlutter, 5, 3);
+    // Pectoral side fins (translucent fluttering)
+    const finFlutter = Math.round(Math.sin(t * 5.2 + koi.phase) * 1.2);
+    ctx.globalAlpha = depthAlpha * 0.72;
+    ctx.fillStyle = koi.finCol;
+    ctx.fillRect(0, -6 - finFlutter, 5, 3);
+    ctx.fillRect(0, 4 + finFlutter, 5, 3);
 
-  // Wagging 2-segment crisp pixel tail
-  const wag1 = Math.round(wag * 0.55);
-  const wag2 = Math.round(wag);
-  ctx.globalAlpha = depthAlpha * 0.85;
-  ctx.fillStyle = koi.finCol;
-  ctx.fillRect(-15, -2 + wag1, 5, 5);
-  ctx.fillRect(-20, -4 + wag2, 5, 3);
-  ctx.fillRect(-20, 2 + wag2, 5, 3);
-  ctx.fillRect(-22, -5 + wag2, 2, 2);
-  ctx.fillRect(-22, 4 + wag2, 2, 2);
+    // Wagging 2-segment crisp pixel tail
+    const wag1 = Math.round(wag * 0.55);
+    const wag2 = Math.round(wag);
+    ctx.globalAlpha = depthAlpha * 0.85;
+    ctx.fillStyle = koi.finCol;
+    ctx.fillRect(-15, -2 + wag1, 5, 5);
+    ctx.fillRect(-20, -4 + wag2, 5, 3);
+    ctx.fillRect(-20, 2 + wag2, 5, 3);
+    ctx.fillRect(-22, -5 + wag2, 2, 2);
+    ctx.fillRect(-22, 4 + wag2, 2, 2);
 
-  // Tapered koi body
-  ctx.globalAlpha = depthAlpha;
-  ctx.fillStyle = koi.baseCol;
-  ctx.fillRect(-10, -3, 18, 7);
-  ctx.fillRect(-6, -4, 14, 9);
-  ctx.fillRect(8, -3, 5, 7);
-  ctx.fillRect(13, -2, 2, 5);
+    // Tapered koi body
+    ctx.globalAlpha = depthAlpha;
+    ctx.fillStyle = koi.baseCol;
+    ctx.fillRect(-10, -3, 18, 7);
+    ctx.fillRect(-6, -4, 14, 9);
+    ctx.fillRect(8, -3, 5, 7);
+    ctx.fillRect(13, -2, 2, 5);
 
-  // Koi dorsal markings (Kohaku / Yamabuki / Sanke)
-  ctx.fillStyle = koi.spotCol;
-  ctx.fillRect(-5, -3, 6, 5);
-  ctx.fillRect(4, -2, 6, 5);
-  ctx.fillRect(-10, -2, 4, 3);
-  if (koi.accentCol) {
-    ctx.fillStyle = koi.accentCol;
-    ctx.fillRect(-2, -1, 3, 3);
-    ctx.fillRect(6, -3, 3, 2);
+    // Koi dorsal markings (Kohaku / Yamabuki / Sanke)
+    ctx.fillStyle = koi.spotCol;
+    ctx.fillRect(-5, -3, 6, 5);
+    ctx.fillRect(4, -2, 6, 5);
+    ctx.fillRect(-10, -2, 4, 3);
+    if (koi.accentCol) {
+      ctx.fillStyle = koi.accentCol;
+      ctx.fillRect(-2, -1, 3, 3);
+      ctx.fillRect(6, -3, 3, 2);
+    }
+
+    // Tiny crisp eyes near nose
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(10, -3, 2, 1);
+    ctx.fillRect(10, 3, 2, 1);
+
+    // Water surface refraction highlight over dorsal spine
+    ctx.globalAlpha = 0.28;
+    ctx.fillStyle = skyMode === 'sunset' ? '#fef08a' : '#bae6fd';
+    ctx.fillRect(-4, -2, 12, 2);
+  } finally {
+    ctx.restore();
   }
-
-  // Tiny crisp eyes near nose
-  ctx.fillStyle = '#0f172a';
-  ctx.fillRect(10, -3, 2, 1);
-  ctx.fillRect(10, 3, 2, 1);
-
-  // Water surface refraction highlight over dorsal spine
-  ctx.globalAlpha = 0.28;
-  ctx.fillStyle = skyMode === 'sunset' ? '#fef08a' : '#bae6fd';
-  ctx.fillRect(-4, -2, 12, 2);
-
-  ctx.restore();
 }
 
 function drawDragonfly(
@@ -2508,61 +2550,65 @@ function renderPondEcology(
   t: number,
   season: TownSeason
 ): void {
+  const rippleCol =
+    skyMode === 'sunset' ? '#fde68a' : skyMode === 'night' ? '#93c5fd' : '#e0f2fe';
+
   // Even-odd clip excluding the dry wooden fishing pier rect (688, 486, 300, 62) so underwater koi,
   // tree reflections, caustics, and water ripples never overlap the dry pier planks.
   ctx.save();
-  ctx.beginPath();
-  ctx.rect(0, 0, HIRES_W, HIRES_H);
-  ctx.rect(688, 486, 300, 62);
-  ctx.clip('evenodd');
+  try {
+    ctx.beginPath();
+    ctx.rect(0, 0, HIRES_W, HIRES_H);
+    ctx.rect(688, 486, 300, 62);
+    ctx.clip('evenodd');
 
-  // 0. Soft shimmering Bayer-dithered surface reflections of shoreline willow & north bank trees
-  renderPondTreeReflections(ctx, skyMode, t, season);
+    // 0. Soft shimmering Bayer-dithered surface reflections of shoreline willow & north bank trees
+    renderPondTreeReflections(ctx, skyMode, t, season);
 
-  // 1. Five animated Koi fish gracefully swimming inside pond water (x: 90..860, y: 400..590)
-  for (let i = 0; i < KOI_LIST.length; i++) {
-    drawPixelKoi(ctx, KOI_LIST[i], t, skyMode);
-  }
+    // 1. Five animated Koi fish gracefully swimming inside pond water (x: 90..860, y: 400..590)
+    for (let i = 0; i < KOI_LIST.length; i++) {
+      drawPixelKoi(ctx, KOI_LIST[i], t, skyMode);
+    }
 
-  // 1b. Crisp pixel-dithered shimmering sunlight / golden-sunset / moonlight reflection ribbons
-  renderPondReflectionRibbons(ctx, skyMode, t);
+    // 1b. Crisp pixel-dithered shimmering sunlight / golden-sunset / moonlight reflection ribbons
+    renderPondReflectionRibbons(ctx, skyMode, t);
 
-  // 1c. Shimmering animated golden/aqua water caustic ribbons weaving across the pond
-  renderPondCausticRibbons(ctx, skyMode, t);
+    // 1c. Shimmering animated golden/aqua water caustic ribbons weaving across the pond
+    renderPondCausticRibbons(ctx, skyMode, t);
 
-  // 1d. Delicate waterfall / brook entry spray mist droplets & foam ripples at upper-left bank
-  renderPondWaterfallMist(ctx, skyMode, t);
+    // 1d. Delicate waterfall / brook entry spray mist droplets & foam ripples at upper-left bank
+    renderPondWaterfallMist(ctx, skyMode, t);
 
-  // 2. Concentric expanding water ripple rings + surfacing koi / water strider micro-ecology
-  const rippleCol =
-    skyMode === 'sunset' ? '#fde68a' : skyMode === 'night' ? '#93c5fd' : '#e0f2fe';
-  for (let i = 0; i < POND_RIPPLE_ANCHORS.length; i++) {
-    const r = POND_RIPPLE_ANCHORS[i];
-    const p1 = ((t + r.offset) % r.period) / r.period;
-    const p2 = ((t + r.offset + r.period * 0.45) % r.period) / r.period;
-    drawPixelEllipseRing(ctx, r.x, r.y, 6 + p1 * 34, 2 + p1 * 11, rippleCol, (1 - p1) * 0.55);
-    drawPixelEllipseRing(ctx, r.x, r.y, 4 + p2 * 24, 1.5 + p2 * 8, '#ffffff', (1 - p2) * 0.35);
-  }
-  renderPondWaterStridersAndSurfacing(ctx, skyMode, t, season);
+    // 2. Concentric expanding water ripple rings + surfacing koi / water strider micro-ecology
+    for (let i = 0; i < POND_RIPPLE_ANCHORS.length; i++) {
+      const r = POND_RIPPLE_ANCHORS[i];
+      const p1 = ((t + r.offset) % r.period) / r.period;
+      const p2 = ((t + r.offset + r.period * 0.45) % r.period) / r.period;
+      drawPixelEllipseRing(ctx, r.x, r.y, 6 + p1 * 34, 2 + p1 * 11, rippleCol, (1 - p1) * 0.55);
+      drawPixelEllipseRing(ctx, r.x, r.y, 4 + p2 * 24, 1.5 + p2 * 8, '#ffffff', (1 - p2) * 0.35);
+    }
+    renderPondWaterStridersAndSurfacing(ctx, skyMode, t, season);
 
-  // 3. Shimmering pixel water highlights & caustics
-  const glintCol =
-    skyMode === 'sunset' ? '#fef08a' : skyMode === 'night' ? '#bae6fd' : '#ffffff';
-  for (let i = 0; i < 32; i++) {
-    const h1 = hash2d(i, 411);
-    const h2 = hash2d(i, 412);
-    const wx = 112 + h1 * 810 + Math.sin(t * 1.4 + i) * 14;
-    const wy = 418 + h2 * 164;
-    const tw = Math.pow(0.5 + 0.5 * Math.sin(t * (2.4 + h1 * 2) + i * 2.1), 3);
-    if (tw > 0.25) {
-      const w = 4 + Math.round(tw * 12);
-      pRect(ctx, wx, wy, w, 1, glintCol, tw * 0.65);
-      if (tw > 0.72) {
-        drawPixelSparkle(ctx, wx + w * 0.5, wy, 2.5, glintCol, '#ffffff', tw * 0.75);
+    // 3. Shimmering pixel water highlights & caustics
+    const glintCol =
+      skyMode === 'sunset' ? '#fef08a' : skyMode === 'night' ? '#bae6fd' : '#ffffff';
+    for (let i = 0; i < 32; i++) {
+      const h1 = hash2d(i, 411);
+      const h2 = hash2d(i, 412);
+      const wx = 112 + h1 * 810 + Math.sin(t * 1.4 + i) * 14;
+      const wy = 418 + h2 * 164;
+      const tw = Math.pow(0.5 + 0.5 * Math.sin(t * (2.4 + h1 * 2) + i * 2.1), 3);
+      if (tw > 0.25) {
+        const w = 4 + Math.round(tw * 12);
+        pRect(ctx, wx, wy, w, 1, glintCol, tw * 0.65);
+        if (tw > 0.72) {
+          drawPixelSparkle(ctx, wx + w * 0.5, wy, 2.5, glintCol, '#ffffff', tw * 0.75);
+        }
       }
     }
+  } finally {
+    ctx.restore();
   }
-  ctx.restore();
 
   // Warm pier lantern halo & shimmering water reflection at sunset / night
   if (skyMode !== 'day') {
@@ -2903,10 +2949,13 @@ function renderFarmEcology(
       const bx = bf.cx + Math.cos(phase) * bf.rx;
       const by = bf.cy + Math.sin(phase * 2) * bf.ry;
       ctx.save();
-      ctx.globalAlpha = bfVisibility;
-      pRect(ctx, bx - 2, by + 13, 5, 1, '#142614', 0.2 * bfVisibility);
-      drawButterfly(ctx, bx, by, bf.m, bf.tr, bf.d, t * 14.5 + bf.ph * 3, bf.m2);
-      ctx.restore();
+      try {
+        ctx.globalAlpha = bfVisibility;
+        pRect(ctx, bx - 2, by + 13, 5, 1, '#142614', 0.2 * bfVisibility);
+        drawButterfly(ctx, bx, by, bf.m, bf.tr, bf.d, t * 14.5 + bf.ph * 3, bf.m2);
+      } finally {
+        ctx.restore();
+      }
     }
   }
 
@@ -3604,19 +3653,22 @@ function renderStationEcology(
     const st = STATION_PENNANT_STRINGS[s];
     // Catenary support cord
     ctx.save();
-    ctx.strokeStyle = skyMode === 'night' ? 'rgba(30, 41, 59, 0.85)' : 'rgba(51, 35, 24, 0.78)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    for (let step = 0; step <= 12; step++) {
-      const u = step / 12;
-      const cx = st.x0 + (st.x1 - st.x0) * u;
-      const cy = st.y0 + (st.y1 - st.y0) * u + Math.sin(u * Math.PI) * st.sag;
-      if (step === 0) ctx.moveTo(cx, cy);
-      else ctx.lineTo(cx, cy);
+    try {
+      ctx.strokeStyle = skyMode === 'night' ? 'rgba(30, 41, 59, 0.85)' : 'rgba(51, 35, 24, 0.78)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let step = 0; step <= 12; step++) {
+        const u = step / 12;
+        const cx = st.x0 + (st.x1 - st.x0) * u;
+        const cy = st.y0 + (st.y1 - st.y0) * u + Math.sin(u * Math.PI) * st.sag;
+        if (step === 0) ctx.moveTo(cx, cy);
+        else ctx.lineTo(cx, cy);
+      }
+      ctx.globalAlpha = 1;
+      ctx.stroke();
+    } finally {
+      ctx.restore();
     }
-    ctx.globalAlpha = 1;
-    ctx.stroke();
-    ctx.restore();
 
     // Wind-rippled triangular pixel pennants along the string
     for (let p = 0; p < st.count; p++) {
@@ -3824,19 +3876,22 @@ function renderHotspringEcology(
   // 1. Twinkling mountain constellations over the alpine horizon
   const constIntensity = skyMode === 'night' ? 0.95 : skyMode === 'sunset' ? 0.5 : 0.16;
   ctx.save();
-  ctx.lineWidth = 1;
-  ctx.strokeStyle = `rgba(224, 242, 254, ${(0.14 * constIntensity).toFixed(3)})`;
-  ctx.beginPath();
-  ctx.moveTo(168.5, 128.5);
-  ctx.lineTo(232.5, 96.5);
-  ctx.lineTo(296.5, 134.5);
-  ctx.lineTo(354.5, 108.5);
-  ctx.moveTo(940.5, 112.5);
-  ctx.lineTo(1002.5, 86.5);
-  ctx.lineTo(1066.5, 120.5);
-  ctx.lineTo(1132.5, 92.5);
-  ctx.stroke();
-  ctx.restore();
+  try {
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = `rgba(224, 242, 254, ${(0.14 * constIntensity).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.moveTo(168.5, 128.5);
+    ctx.lineTo(232.5, 96.5);
+    ctx.lineTo(296.5, 134.5);
+    ctx.lineTo(354.5, 108.5);
+    ctx.moveTo(940.5, 112.5);
+    ctx.lineTo(1002.5, 86.5);
+    ctx.lineTo(1066.5, 120.5);
+    ctx.lineTo(1132.5, 92.5);
+    ctx.stroke();
+  } finally {
+    ctx.restore();
+  }
 
   for (let i = 0; i < ONSEN_RIDGE_STARS.length; i++) {
     const [sx, sy] = ONSEN_RIDGE_STARS[i];
@@ -4558,73 +4613,76 @@ export function renderOutdoorHiResOverlay(
   opts: OutdoorHiResOptions
 ): void {
   const { zone, skyMode, timeMs, musicPlaying, season = 'spring' } = opts;
+  const safeTimeMs = Number.isFinite(timeMs) ? Math.max(0, timeMs) : 0;
   // Permanent Night Market is strictly locked to night lighting so day/sunset sunbeams never bleed over it
   const effectiveSkyMode: HiResSkyMode = zone === 'market' ? 'night' : skyMode;
   const reducedMotion = opts.reducedMotion ?? isPixelcoreReducedMotion();
-  const effectiveTimeMs = reducedMotion ? 0 : timeMs;
+  const effectiveTimeMs = reducedMotion ? 0 : safeTimeMs;
   const t = effectiveTimeMs * 0.001;
 
   ctx.save();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.imageSmoothingEnabled = false;
+  try {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.imageSmoothingEnabled = false;
 
-  // 1. Sky & atmospheric lighting layer (season-aware!)
-  renderOutdoorSkyLayer(ctx, zone, effectiveSkyMode, effectiveTimeMs, season, reducedMotion);
+    // 1. Sky & atmospheric lighting layer (season-aware!)
+    renderOutdoorSkyLayer(ctx, zone, effectiveSkyMode, effectiveTimeMs, season, reducedMotion);
 
-  // 2. Zone-specific native 1280x720 living micro-ecology (season-aware!)
-  switch (zone) {
-    case 'pond':
-      renderPondEcology(ctx, effectiveSkyMode, t, season);
-      break;
-    case 'farm':
-      renderFarmEcology(ctx, effectiveSkyMode, t, season);
-      break;
-    case 'yard':
-      renderYardEcology(ctx, effectiveSkyMode, t, season);
-      break;
-    case 'station':
-      renderStationEcology(ctx, effectiveSkyMode, t, season);
-      break;
-    case 'hotspring':
-      renderHotspringEcology(ctx, effectiveSkyMode, t, season);
-      break;
-    case 'market':
-      renderMarketEcology(ctx, effectiveSkyMode, t, season);
-      break;
-  }
-
-  // 3. 4-Season atmospheric veil & shimmer layer (spring / summer / autumn / winter)
-  if (loadGameSettings().weatherParticlesEnabled) {
-    renderOutdoorSeasonAtmosphere(ctx, zone, effectiveSkyMode, season, t);
-  }
-
-  // 4. Gentle floating ambient music notes when BGM is playing outdoors
-  if (musicPlaying) {
-    for (let i = 0; i < 4; i++) {
-      const prog = (t * 0.24 + i * 0.25) % 1;
-      const nx = 1140 + (i % 2) * 44 + Math.sin(prog * 6 + i * 2) * 18;
-      const ny = 152 - prog * 96;
-      const alpha = Math.sin(prog * Math.PI) * 0.85;
-      drawPixelMusicNote(
-        ctx,
-        nx,
-        ny,
-        i % 2 === 1,
-        OUTDOOR_NOTE_COLS[i % OUTDOOR_NOTE_COLS.length],
-        '#ffffff',
-        alpha
-      );
+    // 2. Zone-specific native 1280x720 living micro-ecology (season-aware!)
+    switch (zone) {
+      case 'pond':
+        renderPondEcology(ctx, effectiveSkyMode, t, season);
+        break;
+      case 'farm':
+        renderFarmEcology(ctx, effectiveSkyMode, t, season);
+        break;
+      case 'yard':
+        renderYardEcology(ctx, effectiveSkyMode, t, season);
+        break;
+      case 'station':
+        renderStationEcology(ctx, effectiveSkyMode, t, season);
+        break;
+      case 'hotspring':
+        renderHotspringEcology(ctx, effectiveSkyMode, t, season);
+        break;
+      case 'market':
+        renderMarketEcology(ctx, effectiveSkyMode, t, season);
+        break;
     }
+
+    // 3. 4-Season atmospheric veil & shimmer layer (spring / summer / autumn / winter)
+    if (loadGameSettings().weatherParticlesEnabled) {
+      renderOutdoorSeasonAtmosphere(ctx, zone, effectiveSkyMode, season, t);
+    }
+
+    // 4. Gentle floating ambient music notes when BGM is playing outdoors
+    if (musicPlaying) {
+      for (let i = 0; i < 4; i++) {
+        const prog = (t * 0.24 + i * 0.25) % 1;
+        const nx = 1140 + (i % 2) * 44 + Math.sin(prog * 6 + i * 2) * 18;
+        const ny = 152 - prog * 96;
+        const alpha = Math.sin(prog * Math.PI) * 0.85;
+        drawPixelMusicNote(
+          ctx,
+          nx,
+          ny,
+          i % 2 === 1,
+          OUTDOOR_NOTE_COLS[i % OUTDOOR_NOTE_COLS.length],
+          '#ffffff',
+          alpha
+        );
+      }
+    }
+
+    // 5. Subtle crisp diorama edge framing
+    drawCrispVignette(
+      ctx,
+      effectiveSkyMode === 'night' ? '8, 12, 28' : effectiveSkyMode === 'sunset' ? '40, 18, 28' : '18, 28, 22',
+      effectiveSkyMode === 'day' ? 0.11 : 0.15
+    );
+  } finally {
+    ctx.restore();
   }
-
-  // 5. Subtle crisp diorama edge framing
-  drawCrispVignette(
-    ctx,
-    effectiveSkyMode === 'night' ? '8, 12, 28' : effectiveSkyMode === 'sunset' ? '40, 18, 28' : '18, 28, 22',
-    effectiveSkyMode === 'day' ? 0.11 : 0.15
-  );
-
-  ctx.restore();
 }
 
 // ---------------------------------------------------------------------------
@@ -4643,44 +4701,47 @@ function renderLivingRoomOverlay(
   const winPal = LIVING_WIN_PALS[skyMode];
   const shaftBreath = resting ? 0.65 : 0.92 + 0.08 * Math.sin(t * 0.7);
   ctx.save();
-  // Twin windowpane shafts separated cleanly by the center mullion (x ~ 596)
-  drawLightShaft(
-    ctx,
-    508,
-    98,
-    590,
-    98,
-    546,
-    604,
-    388,
-    586,
-    winPal.c0,
-    winPal.c1,
-    winPal.c2,
-    shaftBreath
-  );
-  drawLightShaft(
-    ctx,
-    602,
-    98,
-    684,
-    98,
-    662,
-    616,
-    556,
-    606,
-    winPal.c0,
-    winPal.c1,
-    winPal.c2,
-    shaftBreath
-  );
-  // Crisp Bayer-dithered pixel beam volume layered inside both angled shafts
-  const ditherBeamA = (skyMode === 'night' ? 0.075 : 0.115) * shaftBreath;
-  drawBayerLightShaft(ctx, 510, 102, 588, 102, 544, 594, 394, 578, winPal.ditherCol, ditherBeamA, 4);
-  drawBayerLightShaft(ctx, 604, 102, 682, 102, 658, 606, 558, 596, winPal.ditherCol, ditherBeamA, 4);
-  // Soft sunlit / moonlit reflection pool on the center rug
-  drawRadialGlow(ctx, 530, 560, 132, winPal.floor, winPal.c1, winPal.c2, shaftBreath);
-  ctx.restore();
+  try {
+    // Twin windowpane shafts separated cleanly by the center mullion (x ~ 596)
+    drawLightShaft(
+      ctx,
+      508,
+      98,
+      590,
+      98,
+      546,
+      604,
+      388,
+      586,
+      winPal.c0,
+      winPal.c1,
+      winPal.c2,
+      shaftBreath
+    );
+    drawLightShaft(
+      ctx,
+      602,
+      98,
+      684,
+      98,
+      662,
+      616,
+      556,
+      606,
+      winPal.c0,
+      winPal.c1,
+      winPal.c2,
+      shaftBreath
+    );
+    // Crisp Bayer-dithered pixel beam volume layered inside both angled shafts
+    const ditherBeamA = (skyMode === 'night' ? 0.075 : 0.115) * shaftBreath;
+    drawBayerLightShaft(ctx, 510, 102, 588, 102, 544, 594, 394, 578, winPal.ditherCol, ditherBeamA, 4);
+    drawBayerLightShaft(ctx, 604, 102, 682, 102, 658, 606, 558, 596, winPal.ditherCol, ditherBeamA, 4);
+    // Soft sunlit / moonlit reflection pool on the center rug
+    drawRadialGlow(ctx, 530, 560, 132, winPal.floor, winPal.c1, winPal.c2, shaftBreath);
+  } finally {
+    ctx.restore();
+  }
 
   // 28 lazily drifting golden dust specks illuminated inside the window light shaft
   for (let i = 0; i < 28; i++) {
@@ -4853,38 +4914,41 @@ function renderLoftOverlay(
   const beamVis = resting ? 0.7 : breath;
 
   ctx.save();
-  drawLightShaft(
-    ctx,
-    700,
-    92,
-    868,
-    92,
-    936,
-    568,
-    632,
-    556,
-    skyBeam.c0,
-    skyBeam.c1,
-    skyBeam.c2,
-    beamVis
-  );
-  drawBayerLightShaft(
-    ctx,
-    704,
-    96,
-    864,
-    96,
-    928,
-    556,
-    640,
-    546,
-    skyBeam.ditherCol,
-    (skyMode === 'night' ? 0.11 : 0.095) * beamVis,
-    4
-  );
-  // Subtle glow pool around the brass telescope eyepiece & loft floor
-  drawRadialGlow(ctx, 784, 300, 118, skyBeam.c1, skyBeam.c1, skyBeam.c2, beamVis);
-  ctx.restore();
+  try {
+    drawLightShaft(
+      ctx,
+      700,
+      92,
+      868,
+      92,
+      936,
+      568,
+      632,
+      556,
+      skyBeam.c0,
+      skyBeam.c1,
+      skyBeam.c2,
+      beamVis
+    );
+    drawBayerLightShaft(
+      ctx,
+      704,
+      96,
+      864,
+      96,
+      928,
+      556,
+      640,
+      546,
+      skyBeam.ditherCol,
+      (skyMode === 'night' ? 0.11 : 0.095) * beamVis,
+      4
+    );
+    // Subtle glow pool around the brass telescope eyepiece & loft floor
+    drawRadialGlow(ctx, 784, 300, 118, skyBeam.c1, skyBeam.c1, skyBeam.c2, beamVis);
+  } finally {
+    ctx.restore();
+  }
 
   // Twinkling skylight stars & 26 softly pulsing cosmic star-motes drifting through skylight & around telescope
   for (let i = 0; i < 10; i++) {
@@ -5028,36 +5092,39 @@ function renderSunroomOverlay(
     const b = SUNROOM_ROOF_BEAMS[i];
     const breath = (resting ? 0.65 : 1.0) * (0.86 + 0.14 * Math.sin(t * 0.75 + b.ph));
     ctx.save();
-    drawLightShaft(
-      ctx,
-      b.x,
-      16,
-      b.x + b.w,
-      16,
-      b.x + b.w - 190,
-      b.botY,
-      b.x - 190,
-      b.botY,
-      pal.c0,
-      pal.c1,
-      pal.c2,
-      breath
-    );
-    drawBayerLightShaft(
-      ctx,
-      b.x + 6,
-      22,
-      b.x + b.w - 6,
-      22,
-      b.x + b.w - 196,
-      b.botY - 12,
-      b.x - 184,
-      b.botY - 12,
-      pal.ditherCol,
-      ditherBeamBase * breath,
-      6
-    );
-    ctx.restore();
+    try {
+      drawLightShaft(
+        ctx,
+        b.x,
+        16,
+        b.x + b.w,
+        16,
+        b.x + b.w - 190,
+        b.botY,
+        b.x - 190,
+        b.botY,
+        pal.c0,
+        pal.c1,
+        pal.c2,
+        breath
+      );
+      drawBayerLightShaft(
+        ctx,
+        b.x + 6,
+        22,
+        b.x + b.w - 6,
+        22,
+        b.x + b.w - 196,
+        b.botY - 12,
+        b.x - 184,
+        b.botY - 12,
+        pal.ditherCol,
+        ditherBeamBase * breath,
+        6
+      );
+    } finally {
+      ctx.restore();
+    }
   }
 
   // Subtle glass roof specular glint stripes
@@ -5362,216 +5429,218 @@ function renderIndoorWindowSeasonAtmosphere(
   }
 
   ctx.save();
-  ctx.beginPath();
-  if (isCircleLiving) {
-    const cx = 596;
-    const cy = theme === 'space' ? 164 : 160;
-    const r = theme === 'space' ? 62 : 56;
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  } else {
-    for (let i = 0; i < panes.length; i++) {
-      const p = panes[i];
-      ctx.rect(p.x, p.y, p.w, p.h);
-    }
-  }
-  ctx.clip();
-
-  if (season === 'winter') {
-    // 1. Subtle crisp icy glass wash outside the warm cabin
-    const frostTint = (skyMode === 'night' ? 0.08 : skyMode === 'sunset' ? 0.055 : 0.07) * dim;
-    pRect(ctx, minX, minY, spanW, spanH, '#bae6fd', frostTint);
-
-    // 2. Gentle crisp white pixel snowflakes drifting past the glass roof & windows
-    const count = isSunroom ? 36 : 20;
-    const snowBright = (skyMode === 'night' ? 0.94 : skyMode === 'sunset' ? 0.88 : 0.9) * dim;
-    // Normalize horizontal drift speed so sunroom doesn't streak too fast across 1264px
-    const xSpeedScale = isSunroom ? 0.32 : 1.1;
-    const ySpeedScale = isSunroom ? 0.85 : 1.05;
-
-    for (let i = 0; i < count; i++) {
-      const p = INDOOR_SEASON_PARTICLES[i];
-      const u = (((p.u0 - t * p.speedU * xSpeedScale) % 1) + 1) % 1;
-      const v = (((p.v0 + t * p.speedV * ySpeedScale) % 1) + 1) % 1;
-      const sx = Math.round(
-        minX + u * spanW + Math.sin(t * p.swaySpd + p.phase) * (isSunroom ? 14 : 7)
-      );
-      const sy = Math.round(minY + v * spanH);
-
-      if (p.depth === 2) {
-        // Crisp 3x3 pixel cross-flake
-        ctx.globalAlpha = 0.88 * snowBright;
-        ctx.fillStyle = '#e0f2fe';
-        ctx.fillRect(sx - 1, sy, 3, 1);
-        ctx.fillRect(sx, sy - 1, 1, 3);
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(sx, sy, 1, 1);
-      } else if (p.depth === 1) {
-        // Crisp 2x2 flake
-        pRect(ctx, sx, sy, 2, 2, i % 3 === 0 ? '#e0f2fe' : '#ffffff', 0.78 * snowBright);
-      } else {
-        // Fine 1x1 distant snow powder
-        pRect(ctx, sx, sy, 1, 1, i % 2 === 0 ? '#ffffff' : '#bae6fd', 0.56 * snowBright);
+  try {
+    ctx.beginPath();
+    if (isCircleLiving) {
+      const cx = 596;
+      const cy = theme === 'space' ? 164 : 160;
+      const r = theme === 'space' ? 62 : 56;
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    } else {
+      for (let i = 0; i < panes.length; i++) {
+        const p = panes[i];
+        ctx.rect(p.x, p.y, p.w, p.h);
       }
     }
+    ctx.clip();
 
-    // 3. Faint frosty window-corner ice crystals & twinkling corner sparkles
-    const frostCorners = isSunroom
-      ? SUNROOM_FROST_CORNERS
-      : isLoft
-      ? LOFT_FROST_CORNERS
-      : isCircleLiving
-      ? null
-      : LIVING_FROST_CORNERS;
+    if (season === 'winter') {
+      // 1. Subtle crisp icy glass wash outside the warm cabin
+      const frostTint = (skyMode === 'night' ? 0.08 : skyMode === 'sunset' ? 0.055 : 0.07) * dim;
+      pRect(ctx, minX, minY, spanW, spanH, '#bae6fd', frostTint);
 
-    if (frostCorners) {
-      for (let i = 0; i < frostCorners.length; i++) {
-        const fc = frostCorners[i];
-        const tw = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * 2.1 + fc.phase));
-        const baseA = 0.34 * dim;
-        // Delicate 3-pixel frost filigree tucked cleanly into the glass corner
-        pRect(ctx, fc.x, fc.y, 4, 2, '#e0f2fe', baseA);
-        pRect(ctx, fc.x, fc.y + fc.dy * 2, 2, 4, '#e0f2fe', baseA * 0.85);
-        pRect(ctx, fc.x + fc.dx * 4, fc.y, 3, 1, '#bae6fd', baseA * 0.72);
-        pRect(ctx, fc.x, fc.y + fc.dy * 6, 1, 3, '#bae6fd', baseA * 0.65);
-        if (tw > 0.62) {
-          drawPixelSparkle(
-            ctx,
-            fc.x + fc.dx * 3,
-            fc.y + fc.dy * 3,
-            2,
-            '#bae6fd',
-            '#ffffff',
-            (tw - 0.55) * 1.45 * dim
-          );
+      // 2. Gentle crisp white pixel snowflakes drifting past the glass roof & windows
+      const count = isSunroom ? 36 : 20;
+      const snowBright = (skyMode === 'night' ? 0.94 : skyMode === 'sunset' ? 0.88 : 0.9) * dim;
+      // Normalize horizontal drift speed so sunroom doesn't streak too fast across 1264px
+      const xSpeedScale = isSunroom ? 0.32 : 1.1;
+      const ySpeedScale = isSunroom ? 0.85 : 1.05;
+
+      for (let i = 0; i < count; i++) {
+        const p = INDOOR_SEASON_PARTICLES[i];
+        const u = (((p.u0 - t * p.speedU * xSpeedScale) % 1) + 1) % 1;
+        const v = (((p.v0 + t * p.speedV * ySpeedScale) % 1) + 1) % 1;
+        const sx = Math.round(
+          minX + u * spanW + Math.sin(t * p.swaySpd + p.phase) * (isSunroom ? 14 : 7)
+        );
+        const sy = Math.round(minY + v * spanH);
+
+        if (p.depth === 2) {
+          // Crisp 3x3 pixel cross-flake
+          ctx.globalAlpha = 0.88 * snowBright;
+          ctx.fillStyle = '#e0f2fe';
+          ctx.fillRect(sx - 1, sy, 3, 1);
+          ctx.fillRect(sx, sy - 1, 1, 3);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(sx, sy, 1, 1);
+        } else if (p.depth === 1) {
+          // Crisp 2x2 flake
+          pRect(ctx, sx, sy, 2, 2, i % 3 === 0 ? '#e0f2fe' : '#ffffff', 0.78 * snowBright);
+        } else {
+          // Fine 1x1 distant snow powder
+          pRect(ctx, sx, sy, 1, 1, i % 2 === 0 ? '#ffffff' : '#bae6fd', 0.56 * snowBright);
+        }
+      }
+
+      // 3. Faint frosty window-corner ice crystals & twinkling corner sparkles
+      const frostCorners = isSunroom
+        ? SUNROOM_FROST_CORNERS
+        : isLoft
+        ? LOFT_FROST_CORNERS
+        : isCircleLiving
+        ? null
+        : LIVING_FROST_CORNERS;
+
+      if (frostCorners) {
+        for (let i = 0; i < frostCorners.length; i++) {
+          const fc = frostCorners[i];
+          const tw = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * 2.1 + fc.phase));
+          const baseA = 0.34 * dim;
+          // Delicate 3-pixel frost filigree tucked cleanly into the glass corner
+          pRect(ctx, fc.x, fc.y, 4, 2, '#e0f2fe', baseA);
+          pRect(ctx, fc.x, fc.y + fc.dy * 2, 2, 4, '#e0f2fe', baseA * 0.85);
+          pRect(ctx, fc.x + fc.dx * 4, fc.y, 3, 1, '#bae6fd', baseA * 0.72);
+          pRect(ctx, fc.x, fc.y + fc.dy * 6, 1, 3, '#bae6fd', baseA * 0.65);
+          if (tw > 0.62) {
+            drawPixelSparkle(
+              ctx,
+              fc.x + fc.dx * 3,
+              fc.y + fc.dy * 3,
+              2,
+              '#bae6fd',
+              '#ffffff',
+              (tw - 0.55) * 1.45 * dim
+            );
+          }
+        }
+      } else {
+        // Subtle frost rim sparkles along circular window perimeter (sakura / space)
+        const cx = 596;
+        const cy = theme === 'space' ? 164 : 160;
+        const r = (theme === 'space' ? 56 : 50);
+        for (let i = 0; i < 6; i++) {
+          const ang = (i / 6) * Math.PI * 2 + 0.4;
+          const tw = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * 2.0 + i * 1.3));
+          if (tw > 0.6) {
+            drawPixelSparkle(
+              ctx,
+              cx + Math.cos(ang) * r,
+              cy + Math.sin(ang) * r,
+              2,
+              '#bae6fd',
+              '#ffffff',
+              (tw - 0.52) * 1.35 * dim
+            );
+          }
+        }
+      }
+    } else if (season === 'autumn') {
+      // 1. Subtle golden-amber autumn air glow visible outside the glass
+      const amberTint = (skyMode === 'sunset' ? 0.075 : skyMode === 'day' ? 0.055 : 0.03) * dim;
+      pRect(ctx, minX, minY, spanW, spanH, '#f59e0b', amberTint);
+
+      // 2. Occasional warm orange/crimson/gold pixel maple & ginkgo leaves gliding past the panes
+      const count = isSunroom ? 24 : 10;
+      const leafAlpha = (skyMode === 'night' ? 0.68 : skyMode === 'sunset' ? 0.92 : 0.88) * dim;
+      const xSpeedScale = isSunroom ? 0.34 : 1.05;
+      const ySpeedScale = isSunroom ? 0.72 : 0.95;
+
+      for (let i = 0; i < count; i++) {
+        const p = INDOOR_SEASON_PARTICLES[i];
+        const u = (((p.u0 + t * p.speedU * xSpeedScale) % 1) + 1) % 1;
+        const v = (((p.v0 + t * p.speedV * ySpeedScale) % 1) + 1) % 1;
+        const lx =
+          minX + u * spanW + Math.sin(t * p.swaySpd + p.phase) * (isSunroom ? 16 : 8);
+        const ly =
+          minY + v * spanH + Math.cos(t * (p.swaySpd * 0.8) + p.phase) * (isSunroom ? 6 : 3);
+        const col = AUTUMN_LEAF_COLS[p.colIdx % AUTUMN_LEAF_COLS.length];
+        drawAutumnLeaf(ctx, lx, ly, t * p.tumbleSpd + p.phase, col, p.isGinkgo, leafAlpha);
+      }
+    } else if (season === 'spring') {
+      // Delicate pink/white sakura petals drifting past the sunroom roof, skylight & cabin window
+      const count = isSunroom ? 26 : 12;
+      const petalAlpha = (skyMode === 'night' ? 0.58 : skyMode === 'sunset' ? 0.84 : 0.88) * dim;
+      const hiCol = skyMode === 'sunset' ? '#fef08a' : '#fff1f2';
+      const xSpeedScale = isSunroom ? 0.34 : 1.05;
+      const ySpeedScale = isSunroom ? 0.64 : 0.85;
+
+      for (let i = 0; i < count; i++) {
+        const p = INDOOR_SEASON_PARTICLES[i];
+        const u = (((p.u0 - t * p.speedU * xSpeedScale) % 1) + 1) % 1;
+        const v = (((p.v0 + t * p.speedV * ySpeedScale) % 1) + 1) % 1;
+        const px =
+          minX + u * spanW + Math.sin(t * p.swaySpd + p.phase) * (isSunroom ? 15 : 7);
+        const py = minY + v * spanH;
+        const col = SPRING_PETAL_COLS[p.colIdx % SPRING_PETAL_COLS.length];
+
+        if (p.depth === 0) {
+          const flip = Math.sin(t * p.tumbleSpd + p.phase) >= 0;
+          pRect(ctx, px, py, flip ? 3 : 2, 2, col, petalAlpha * 0.8);
+          pRect(ctx, px + (flip ? 1 : 0), py, 1, 1, hiCol, petalAlpha * 0.85);
+        } else {
+          drawBlossomPetal(ctx, px, py, t * p.tumbleSpd + p.phase, col, hiCol, petalAlpha);
         }
       }
     } else {
-      // Subtle frost rim sparkles along circular window perimeter (sakura / space)
-      const cx = 596;
-      const cy = theme === 'space' ? 164 : 160;
-      const r = (theme === 'space' ? 56 : 50);
-      for (let i = 0; i < 6; i++) {
-        const ang = (i / 6) * Math.PI * 2 + 0.4;
-        const tw = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * 2.0 + i * 1.3));
-        if (tw > 0.6) {
-          drawPixelSparkle(
-            ctx,
-            cx + Math.cos(ang) * r,
-            cy + Math.sin(ang) * r,
-            2,
-            '#bae6fd',
-            '#ffffff',
-            (tw - 0.52) * 1.35 * dim
-          );
+      // Summer: warm golden sunlit motes & twilight/night fireflies visible outside the glass
+      const moteCount = isSunroom ? 24 : 12;
+      const ffCount = isSunroom ? 16 : 7;
+      const xSpeedScale = isSunroom ? 0.16 : 0.55;
+
+      // 1. Warm golden sunlit dust/pollen motes shimmering outside the panes
+      const moteScale = (skyMode === 'day' ? 0.82 : skyMode === 'sunset' ? 0.9 : 0.48) * dim;
+      for (let i = 0; i < moteCount; i++) {
+        const p = INDOOR_SEASON_PARTICLES[i];
+        const u = (((p.u0 + t * p.speedU * xSpeedScale) % 1) + 1) % 1;
+        const mx = minX + u * spanW;
+        const my =
+          minY + p.v0 * spanH + Math.sin(t * p.swaySpd + p.phase) * (isSunroom ? 10 : 5);
+        const tw = 0.5 + 0.5 * Math.sin(t * p.tumbleSpd + p.phase);
+        const glint = tw * tw;
+        const col = SUMMER_POLLEN_COLS[p.colIdx % SUMMER_POLLEN_COLS.length];
+
+        if (skyMode === 'day' && i % 3 === 0 && glint > 0.35) {
+          drawPixelSparkle(ctx, mx, my, 2 + glint * 1.5, '#fef08a', '#ffffff', (glint - 0.25) * moteScale);
+        } else {
+          const sz = p.depth === 2 ? 2 : 1;
+          pRect(ctx, mx, my, sz, sz, col, (0.22 + glint * 0.64) * moteScale);
+        }
+      }
+
+      // 2. Twilight & night fireflies bobbing gently outside the window / glass conservatory roof
+      const ffIntensity = (skyMode === 'night' ? 1.0 : skyMode === 'sunset' ? 0.86 : 0.28) * dim;
+      for (let i = 0; i < ffCount; i++) {
+        const p = INDOOR_SEASON_PARTICLES[(i + 12) % INDOOR_SEASON_PARTICLES.length];
+        const pal = SUMMER_FIREFLY_PALETTES[i % SUMMER_FIREFLY_PALETTES.length];
+        const fx =
+          minX +
+          (0.08 + p.u0 * 0.84) * spanW +
+          Math.sin(t * (0.55 + p.speedU * 4) + p.phase) * (isSunroom ? 24 : 10);
+        const fy =
+          minY +
+          (0.14 + p.v0 * 0.76) * spanH +
+          Math.cos(t * (0.62 + p.speedV * 3) + p.phase * 1.3) * (isSunroom ? 14 : 7);
+        const wave = 0.5 + 0.5 * Math.sin(t * (1.6 + p.swaySpd * 0.6) + p.phase);
+        const pulse = wave * wave;
+        const a = (0.22 + 0.78 * pulse) * ffIntensity;
+
+        if (skyMode === 'day') {
+          pRect(ctx, fx, fy, 2, 2, pal.mid, a * 0.85);
+          pRect(ctx, fx, fy, 1, 1, '#ffffff', a);
+        } else {
+          // Crisp layered pixel firefly halo (no blur filters, zero per-frame allocations)
+          pRect(ctx, fx - 3, fy - 3, 8, 8, pal.outer, a * 0.16);
+          pRect(ctx, fx - 1, fy - 1, 4, 4, pal.mid, a * 0.48);
+          pRect(ctx, fx, fy, 2, 2, pal.core, a * 0.96);
+          if (pulse > 0.72) {
+            drawPixelSparkle(ctx, fx, fy, 2.5, pal.sparkle, '#ffffff', (pulse - 0.72) * 2.5 * ffIntensity);
+          }
         }
       }
     }
-  } else if (season === 'autumn') {
-    // 1. Subtle golden-amber autumn air glow visible outside the glass
-    const amberTint = (skyMode === 'sunset' ? 0.075 : skyMode === 'day' ? 0.055 : 0.03) * dim;
-    pRect(ctx, minX, minY, spanW, spanH, '#f59e0b', amberTint);
-
-    // 2. Occasional warm orange/crimson/gold pixel maple & ginkgo leaves gliding past the panes
-    const count = isSunroom ? 24 : 10;
-    const leafAlpha = (skyMode === 'night' ? 0.68 : skyMode === 'sunset' ? 0.92 : 0.88) * dim;
-    const xSpeedScale = isSunroom ? 0.34 : 1.05;
-    const ySpeedScale = isSunroom ? 0.72 : 0.95;
-
-    for (let i = 0; i < count; i++) {
-      const p = INDOOR_SEASON_PARTICLES[i];
-      const u = (((p.u0 + t * p.speedU * xSpeedScale) % 1) + 1) % 1;
-      const v = (((p.v0 + t * p.speedV * ySpeedScale) % 1) + 1) % 1;
-      const lx =
-        minX + u * spanW + Math.sin(t * p.swaySpd + p.phase) * (isSunroom ? 16 : 8);
-      const ly =
-        minY + v * spanH + Math.cos(t * (p.swaySpd * 0.8) + p.phase) * (isSunroom ? 6 : 3);
-      const col = AUTUMN_LEAF_COLS[p.colIdx % AUTUMN_LEAF_COLS.length];
-      drawAutumnLeaf(ctx, lx, ly, t * p.tumbleSpd + p.phase, col, p.isGinkgo, leafAlpha);
-    }
-  } else if (season === 'spring') {
-    // Delicate pink/white sakura petals drifting past the sunroom roof, skylight & cabin window
-    const count = isSunroom ? 26 : 12;
-    const petalAlpha = (skyMode === 'night' ? 0.58 : skyMode === 'sunset' ? 0.84 : 0.88) * dim;
-    const hiCol = skyMode === 'sunset' ? '#fef08a' : '#fff1f2';
-    const xSpeedScale = isSunroom ? 0.34 : 1.05;
-    const ySpeedScale = isSunroom ? 0.64 : 0.85;
-
-    for (let i = 0; i < count; i++) {
-      const p = INDOOR_SEASON_PARTICLES[i];
-      const u = (((p.u0 - t * p.speedU * xSpeedScale) % 1) + 1) % 1;
-      const v = (((p.v0 + t * p.speedV * ySpeedScale) % 1) + 1) % 1;
-      const px =
-        minX + u * spanW + Math.sin(t * p.swaySpd + p.phase) * (isSunroom ? 15 : 7);
-      const py = minY + v * spanH;
-      const col = SPRING_PETAL_COLS[p.colIdx % SPRING_PETAL_COLS.length];
-
-      if (p.depth === 0) {
-        const flip = Math.sin(t * p.tumbleSpd + p.phase) >= 0;
-        pRect(ctx, px, py, flip ? 3 : 2, 2, col, petalAlpha * 0.8);
-        pRect(ctx, px + (flip ? 1 : 0), py, 1, 1, hiCol, petalAlpha * 0.85);
-      } else {
-        drawBlossomPetal(ctx, px, py, t * p.tumbleSpd + p.phase, col, hiCol, petalAlpha);
-      }
-    }
-  } else {
-    // Summer: warm golden sunlit motes & twilight/night fireflies visible outside the glass
-    const moteCount = isSunroom ? 24 : 12;
-    const ffCount = isSunroom ? 16 : 7;
-    const xSpeedScale = isSunroom ? 0.16 : 0.55;
-
-    // 1. Warm golden sunlit dust/pollen motes shimmering outside the panes
-    const moteScale = (skyMode === 'day' ? 0.82 : skyMode === 'sunset' ? 0.9 : 0.48) * dim;
-    for (let i = 0; i < moteCount; i++) {
-      const p = INDOOR_SEASON_PARTICLES[i];
-      const u = (((p.u0 + t * p.speedU * xSpeedScale) % 1) + 1) % 1;
-      const mx = minX + u * spanW;
-      const my =
-        minY + p.v0 * spanH + Math.sin(t * p.swaySpd + p.phase) * (isSunroom ? 10 : 5);
-      const tw = 0.5 + 0.5 * Math.sin(t * p.tumbleSpd + p.phase);
-      const glint = tw * tw;
-      const col = SUMMER_POLLEN_COLS[p.colIdx % SUMMER_POLLEN_COLS.length];
-
-      if (skyMode === 'day' && i % 3 === 0 && glint > 0.35) {
-        drawPixelSparkle(ctx, mx, my, 2 + glint * 1.5, '#fef08a', '#ffffff', (glint - 0.25) * moteScale);
-      } else {
-        const sz = p.depth === 2 ? 2 : 1;
-        pRect(ctx, mx, my, sz, sz, col, (0.22 + glint * 0.64) * moteScale);
-      }
-    }
-
-    // 2. Twilight & night fireflies bobbing gently outside the window / glass conservatory roof
-    const ffIntensity = (skyMode === 'night' ? 1.0 : skyMode === 'sunset' ? 0.86 : 0.28) * dim;
-    for (let i = 0; i < ffCount; i++) {
-      const p = INDOOR_SEASON_PARTICLES[(i + 12) % INDOOR_SEASON_PARTICLES.length];
-      const pal = SUMMER_FIREFLY_PALETTES[i % SUMMER_FIREFLY_PALETTES.length];
-      const fx =
-        minX +
-        (0.08 + p.u0 * 0.84) * spanW +
-        Math.sin(t * (0.55 + p.speedU * 4) + p.phase) * (isSunroom ? 24 : 10);
-      const fy =
-        minY +
-        (0.14 + p.v0 * 0.76) * spanH +
-        Math.cos(t * (0.62 + p.speedV * 3) + p.phase * 1.3) * (isSunroom ? 14 : 7);
-      const wave = 0.5 + 0.5 * Math.sin(t * (1.6 + p.swaySpd * 0.6) + p.phase);
-      const pulse = wave * wave;
-      const a = (0.22 + 0.78 * pulse) * ffIntensity;
-
-      if (skyMode === 'day') {
-        pRect(ctx, fx, fy, 2, 2, pal.mid, a * 0.85);
-        pRect(ctx, fx, fy, 1, 1, '#ffffff', a);
-      } else {
-        // Crisp layered pixel firefly halo (no blur filters, zero per-frame allocations)
-        pRect(ctx, fx - 3, fy - 3, 8, 8, pal.outer, a * 0.16);
-        pRect(ctx, fx - 1, fy - 1, 4, 4, pal.mid, a * 0.48);
-        pRect(ctx, fx, fy, 2, 2, pal.core, a * 0.96);
-        if (pulse > 0.72) {
-          drawPixelSparkle(ctx, fx, fy, 2.5, pal.sparkle, '#ffffff', (pulse - 0.72) * 2.5 * ffIntensity);
-        }
-      }
-    }
+  } finally {
+    ctx.restore();
   }
-
-  ctx.restore();
 }
 
 // ---------------------------------------------------------------------------
@@ -5594,79 +5663,82 @@ export function renderIndoorHiResOverlay(
     windowTheme,
     season = 'spring',
   } = opts;
+  const safeTimeMs = Number.isFinite(timeMs) ? Math.max(0, timeMs) : 0;
   const reducedMotion = opts.reducedMotion ?? isPixelcoreReducedMotion();
-  const t = reducedMotion ? 0 : timeMs * 0.001;
+  const t = reducedMotion ? 0 : safeTimeMs * 0.001;
 
   ctx.save();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.imageSmoothingEnabled = false;
+  try {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.imageSmoothingEnabled = false;
 
-  // 0. 4-Season outdoor weather visible strictly through indoor window panes, skylight & glass conservatory
-  if (loadGameSettings().weatherParticlesEnabled) {
-    renderIndoorWindowSeasonAtmosphere(ctx, room, skyMode, season, resting, windowTheme ?? theme, t);
-  }
+    // 0. 4-Season outdoor weather visible strictly through indoor window panes, skylight & glass conservatory
+    if (loadGameSettings().weatherParticlesEnabled) {
+      renderIndoorWindowSeasonAtmosphere(ctx, room, skyMode, season, resting, windowTheme ?? theme, t);
+    }
 
-  // 1. Room-specific volumetric shafts, hearth/lamp pools & micro-details
-  if (room === 'living') {
-    renderLivingRoomOverlay(ctx, skyMode, lampOn, fireOn, resting, t);
-  } else if (room === 'loft') {
-    renderLoftOverlay(ctx, skyMode, resting, t);
-  } else {
-    renderSunroomOverlay(ctx, skyMode, resting, t);
-  }
-
-  // 1b. Theme-reactive native 1280x720 atmospheric particles (sakura / cyber / space / candy / magic)
-  if (theme) {
-    renderIndoorThemeAtmosphere(ctx, theme, skyMode, resting, t);
-  }
-
-  // 2. Live Music Visualizer Notes when musicPlaying === true
-  if (musicPlaying) {
+    // 1. Room-specific volumetric shafts, hearth/lamp pools & micro-details
     if (room === 'living') {
-      // Rising playfully from the vinyl record player (HiRes x: 136, y: 500)
-      for (let i = 0; i < 7; i++) {
-        const prog = (t * 0.32 + i / 7) % 1;
-        const nx = 122 + (i % 3) * 14 + Math.sin(prog * 6.8 + i * 1.9) * 18;
-        const ny = 496 - prog * 148;
-        const alpha = Math.sin(prog * Math.PI) * 0.94;
-        drawPixelMusicNote(
-          ctx,
-          nx,
-          ny,
-          i % 2 === 1,
-          INDOOR_NOTE_COLS[i % INDOOR_NOTE_COLS.length],
-          '#ffffff',
-          alpha
-        );
-      }
-      // Subtle vinyl beat shimmer right on the turntable
-      const beat = 0.5 + 0.5 * Math.sin(t * 6.2);
-      drawPixelSparkle(ctx, 136, 514, 3, '#fef08a', '#ffffff', beat * 0.72);
+      renderLivingRoomOverlay(ctx, skyMode, lampOn, fireOn, resting, t);
+    } else if (room === 'loft') {
+      renderLoftOverlay(ctx, skyMode, resting, t);
     } else {
-      // Ambient top-right corner visualizer notes for loft & sunroom
-      for (let i = 0; i < 6; i++) {
-        const prog = (t * 0.28 + i / 6) % 1;
-        const nx = 1134 + (i % 3) * 34 + Math.sin(prog * 5.6 + i * 2.2) * 14;
-        const ny = 164 - prog * 112;
-        const alpha = Math.sin(prog * Math.PI) * 0.88;
-        drawPixelMusicNote(
-          ctx,
-          nx,
-          ny,
-          i % 2 === 0,
-          INDOOR_NOTE_COLS[i % INDOOR_NOTE_COLS.length],
-          '#ffffff',
-          alpha
-        );
+      renderSunroomOverlay(ctx, skyMode, resting, t);
+    }
+
+    // 1b. Theme-reactive native 1280x720 atmospheric particles (sakura / cyber / space / candy / magic)
+    if (theme) {
+      renderIndoorThemeAtmosphere(ctx, theme, skyMode, resting, t);
+    }
+
+    // 2. Live Music Visualizer Notes when musicPlaying === true
+    if (musicPlaying) {
+      if (room === 'living') {
+        // Rising playfully from the vinyl record player (HiRes x: 136, y: 500)
+        for (let i = 0; i < 7; i++) {
+          const prog = (t * 0.32 + i / 7) % 1;
+          const nx = 122 + (i % 3) * 14 + Math.sin(prog * 6.8 + i * 1.9) * 18;
+          const ny = 496 - prog * 148;
+          const alpha = Math.sin(prog * Math.PI) * 0.94;
+          drawPixelMusicNote(
+            ctx,
+            nx,
+            ny,
+            i % 2 === 1,
+            INDOOR_NOTE_COLS[i % INDOOR_NOTE_COLS.length],
+            '#ffffff',
+            alpha
+          );
+        }
+        // Subtle vinyl beat shimmer right on the turntable
+        const beat = 0.5 + 0.5 * Math.sin(t * 6.2);
+        drawPixelSparkle(ctx, 136, 514, 3, '#fef08a', '#ffffff', beat * 0.72);
+      } else {
+        // Ambient top-right corner visualizer notes for loft & sunroom
+        for (let i = 0; i < 6; i++) {
+          const prog = (t * 0.28 + i / 6) % 1;
+          const nx = 1134 + (i % 3) * 34 + Math.sin(prog * 5.6 + i * 2.2) * 14;
+          const ny = 164 - prog * 112;
+          const alpha = Math.sin(prog * Math.PI) * 0.88;
+          drawPixelMusicNote(
+            ctx,
+            nx,
+            ny,
+            i % 2 === 0,
+            INDOOR_NOTE_COLS[i % INDOOR_NOTE_COLS.length],
+            '#ffffff',
+            alpha
+          );
+        }
       }
     }
+
+    // 3. Subtle crisp warm-dark diorama vignette (strictly alpha <= 0.18)
+    const vigRgb =
+      room === 'loft' && skyMode === 'night' ? '14, 12, 32' : '24, 14, 10';
+    const vigAlpha = resting ? 0.18 : skyMode === 'night' ? 0.16 : 0.13;
+    drawCrispVignette(ctx, vigRgb, vigAlpha);
+  } finally {
+    ctx.restore();
   }
-
-  // 3. Subtle crisp warm-dark diorama vignette (strictly alpha <= 0.18)
-  const vigRgb =
-    room === 'loft' && skyMode === 'night' ? '14, 12, 32' : '24, 14, 10';
-  const vigAlpha = resting ? 0.18 : skyMode === 'night' ? 0.16 : 0.13;
-  drawCrispVignette(ctx, vigRgb, vigAlpha);
-
-  ctx.restore();
 }

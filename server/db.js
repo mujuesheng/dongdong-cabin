@@ -233,29 +233,33 @@ function createSampleGameCardSvg(filePath, title, subtitle, uid, color1, color2)
 }
 
 function seedDefaults() {
-  const defaults = {
-    site_title: '东东的小屋',
-    site_subtitle: '推开门进来坐坐——逛书架下资料、看学习笔记、点游戏机加好友，或者躺床休息一会儿',
-    owner_name: '东东',
-    footer_text: '东东的小屋 · 记录笔记、分享资料与游戏日常，欢迎常来串门！',
-    is_default_password: process.env.ADMIN_PASSWORD ? '0' : '1',
-  };
+  const createdFiles = [];
+  const insertSettingIfMissing = db.prepare(
+    'INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)'
+  );
 
-  for (const [k, v] of Object.entries(defaults)) {
-    const existing = db.prepare('SELECT 1 FROM settings WHERE key = ?').get(k);
-    if (!existing) {
-      setSetting(k, v);
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const defaults = {
+      site_title: '东东的小屋',
+      site_subtitle: '推开门进来坐坐——逛书架下资料、看学习笔记、点游戏机加好友，或者躺床休息一会儿',
+      owner_name: '东东',
+      footer_text: '东东的小屋 · 记录笔记、分享资料与游戏日常，欢迎常来串门！',
+      is_default_password: process.env.ADMIN_PASSWORD ? '0' : '1',
+    };
+
+    for (const [k, v] of Object.entries(defaults)) {
+      insertSettingIfMissing.run(k, String(v));
     }
-  }
 
-  if (!db.prepare('SELECT 1 FROM settings WHERE key = ?').get('admin_password_hash')) {
-    const initialPassword = process.env.ADMIN_PASSWORD || 'admin123';
-    setSetting('admin_password_hash', hashPassword(initialPassword));
-  }
+    if (!db.prepare('SELECT 1 FROM settings WHERE key = ?').get('admin_password_hash')) {
+      const initialPassword = process.env.ADMIN_PASSWORD || 'admin123';
+      insertSettingIfMissing.run('admin_password_hash', hashPassword(initialPassword));
+    }
 
-  if (!db.prepare('SELECT 1 FROM settings WHERE key = ?').get('session_secret')) {
-    setSetting('session_secret', crypto.randomBytes(32).toString('hex'));
-  }
+    if (!db.prepare('SELECT 1 FROM settings WHERE key = ?').get('session_secret')) {
+      insertSettingIfMissing.run('session_secret', crypto.randomBytes(32).toString('hex'));
+    }
 
   const categoryCount = db.prepare('SELECT COUNT(*) AS count FROM categories').get().count;
   if (categoryCount === 0) {
@@ -346,6 +350,7 @@ def organize_notes(items):
     // Seed one real valid PDF file so inline PDF preview & download work out of the box
     const sampleStoredName = `${crypto.randomUUID()}.pdf`;
     const samplePath = path.join(UPLOADS_DIR, sampleStoredName);
+    createdFiles.push(samplePath);
     const sampleSize = createMinimalSamplePdf(samplePath);
 
     db.prepare(`
@@ -414,6 +419,7 @@ def organize_notes(items):
     sampleGames.forEach((g, idx) => {
       const stored = `${crypto.randomUUID()}.svg`;
       const fullPath = path.join(UPLOADS_DIR, stored);
+      createdFiles.push(fullPath);
       const size = createSampleGameCardSvg(fullPath, g.name, g.server_info, g.account_id, g.c1, g.c2);
       const resId = insertAsset.run(
         `${g.name} 账号名片`,
@@ -490,6 +496,25 @@ def organize_notes(items):
         card.created_at
       );
     }
+  }
+
+    db.exec('COMMIT');
+  } catch (err) {
+    try {
+      db.exec('ROLLBACK');
+    } catch {
+      // Ignore rollback failure if transaction is already closed
+    }
+    for (const filePath of createdFiles) {
+      try {
+        if (fs.existsSync(filePath)) {
+          fs.unlinkSync(filePath);
+        }
+      } catch {
+        // Ignore cleanup error during rollback
+      }
+    }
+    throw err;
   }
 }
 

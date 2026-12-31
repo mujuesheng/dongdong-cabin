@@ -342,12 +342,11 @@ function normalizeFileType(fileType) {
   return fileType || 'other';
 }
 
-function formatResource(row, { includeStoredName = false } = {}) {
+function formatResource(row) {
   if (!row) return null;
-  const { stored_name, ...publicFields } = row;
+  const { stored_name: _storedName, ...publicFields } = row;
   return {
     ...publicFields,
-    ...(includeStoredName ? { stored_name } : {}),
     file_type: normalizeFileType(row.file_type),
     is_public: Boolean(row.is_public),
     is_inline_asset: Boolean(row.is_inline_asset),
@@ -583,7 +582,7 @@ router.post('/upload', requireAdmin, handleResourceUpload, (req, res) => {
       );
 
       const row = selectStmt.get(result.lastInsertRowid);
-      created.push(formatResource(row, { includeStoredName: true }));
+      created.push(formatResource(row));
     }
     db.exec('COMMIT');
   } catch (err) {

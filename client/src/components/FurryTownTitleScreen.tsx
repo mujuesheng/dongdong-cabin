@@ -391,6 +391,10 @@ export function FurryTownTitleScreen({
   const fullscreenBusyRef = useRef(false);
   const prevModalOpenRef = useRef(false);
   const safeFocusedIdxRef = useRef(0);
+  const deleteBtnRefs = useRef<Partial<Record<SaveSlotId, HTMLButtonElement | null>>>({});
+  const cancelDeleteBtnRefs = useRef<Partial<Record<SaveSlotId, HTMLButtonElement | null>>>({});
+  const prevConfirmDeleteSlotRef = useRef<SaveSlotId | null>(null);
+  const restoreDeleteFocusSlotRef = useRef<SaveSlotId | null>(null);
 
   const [season, setSeason] = useState<TownSeason>(() => loadTownSeason());
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -455,32 +459,57 @@ export function FurryTownTitleScreen({
     return () => window.clearTimeout(t);
   }, [statusToast]);
 
-  const refreshSlots = useCallback(() => {
-    setSlots(listSaveSlots({ readOnly: true }));
+  const refreshSlots = useCallback((opts?: { clearDeleteConfirm?: boolean }) => {
+    const nextSlots = listSaveSlots({ readOnly: true });
+    setSlots(nextSlots);
     setActiveSlotId(getActiveSlotId());
     setSeason(loadTownSeason());
     setSaveRevision((prev) => prev + 1);
+    setConfirmDeleteSlot((prev) => {
+      if (prev === null) return null;
+      if (opts?.clearDeleteConfirm) {
+        restoreDeleteFocusSlotRef.current = null;
+        return null;
+      }
+      const target = nextSlots[prev - 1];
+      if (!target || target.empty) {
+        restoreDeleteFocusSlotRef.current = null;
+        return null;
+      }
+      return prev;
+    });
   }, []);
 
   // Keep live save slots & summary plaque in sync with backup imports, storage/focus, and story/bond updates
   useEffect(() => {
     const bump = () => setSaveRevision((prev) => prev + 1);
-    const onSlotsSync = () => refreshSlots();
+    const onSaveSlotChangedEvent = () => refreshSlots({ clearDeleteConfirm: true });
+    const onFocusSync = () => refreshSlots();
+    const onStorageSync = (ev: StorageEvent) => {
+      if (!ev.key || ev.key === 'dongdong_webgl2_prefs_v1') {
+        setCrtLevel(loadWebGL2Prefs().crtLevel ?? 'off');
+      }
+      const isExternalSlotKey =
+        !ev.key ||
+        ev.key.startsWith('furry_town_slot') ||
+        ev.key === 'furry_town_active_slot_v1';
+      refreshSlots({ clearDeleteConfirm: isExternalSlotKey });
+    };
     const onSeasonChanged = (ev: Event) => {
       const detail = (ev as CustomEvent<TownSeason> | undefined)?.detail;
       setSeason(detail || loadTownSeason());
     };
-    window.addEventListener('furrytown:save-slot-changed', onSlotsSync);
+    window.addEventListener('furrytown:save-slot-changed', onSaveSlotChangedEvent);
     window.addEventListener('dongdong:season-changed', onSeasonChanged);
-    window.addEventListener('storage', onSlotsSync);
-    window.addEventListener('focus', onSlotsSync);
+    window.addEventListener('storage', onStorageSync);
+    window.addEventListener('focus', onFocusSync);
     window.addEventListener(MAIN_STORY_CHANGED_EVENT, bump);
     window.addEventListener(FRIEND_BOND_CHANGED_EVENT, bump);
     return () => {
-      window.removeEventListener('furrytown:save-slot-changed', onSlotsSync);
+      window.removeEventListener('furrytown:save-slot-changed', onSaveSlotChangedEvent);
       window.removeEventListener('dongdong:season-changed', onSeasonChanged);
-      window.removeEventListener('storage', onSlotsSync);
-      window.removeEventListener('focus', onSlotsSync);
+      window.removeEventListener('storage', onStorageSync);
+      window.removeEventListener('focus', onFocusSync);
       window.removeEventListener(MAIN_STORY_CHANGED_EVENT, bump);
       window.removeEventListener(FRIEND_BOND_CHANGED_EVENT, bump);
     };
@@ -1000,6 +1029,7 @@ export function FurryTownTitleScreen({
   const handleConfirmDeleteSlot = useCallback(
     (slotId: SaveSlotId) => {
       if (enteringRef.current || cloudBusyRef.current) return;
+      restoreDeleteFocusSlotRef.current = null;
       const ok = deleteSaveSlot(slotId);
       setConfirmDeleteSlot(null);
       refreshSlots();
@@ -1014,6 +1044,40 @@ export function FurryTownTitleScreen({
     },
     [refreshSlots, onSaveSlotChanged, showToast]
   );
+
+  // Move focus onto the safe "取消" button when confirm-delete opens, and restore focus to "删除" on cancel
+  useEffect(() => {
+    const prevSlot = prevConfirmDeleteSlotRef.current;
+    prevConfirmDeleteSlotRef.current = confirmDeleteSlot;
+    if (!saveSlotsOpen || suspended) {
+      restoreDeleteFocusSlotRef.current = null;
+      return;
+    }
+    if (confirmDeleteSlot !== null) {
+      restoreDeleteFocusSlotRef.current = null;
+      const targetSlot = confirmDeleteSlot;
+      const rafId = window.requestAnimationFrame(() => {
+        if (suspendedRef.current) return;
+        const cancelBtn = cancelDeleteBtnRefs.current[targetSlot];
+        if (cancelBtn && cancelBtn.isConnected && !cancelBtn.disabled) {
+          cancelBtn.focus({ preventScroll: true });
+        }
+      });
+      return () => window.cancelAnimationFrame(rafId);
+    }
+    const restoreSlot = restoreDeleteFocusSlotRef.current;
+    restoreDeleteFocusSlotRef.current = null;
+    if (prevSlot !== null && restoreSlot === prevSlot) {
+      const rafId = window.requestAnimationFrame(() => {
+        if (suspendedRef.current) return;
+        const deleteBtn = deleteBtnRefs.current[restoreSlot];
+        if (deleteBtn && deleteBtn.isConnected && !deleteBtn.disabled) {
+          deleteBtn.focus({ preventScroll: true });
+        }
+      });
+      return () => window.cancelAnimationFrame(rafId);
+    }
+  }, [confirmDeleteSlot, saveSlotsOpen, suspended]);
 
   const menuActions = useMemo(() => {
     const items: Array<{
@@ -1240,6 +1304,7 @@ export function FurryTownTitleScreen({
           e.stopImmediatePropagation();
           if (confirmDeleteSlot !== null) {
             soundEngine.playClick();
+            restoreDeleteFocusSlotRef.current = confirmDeleteSlot;
             setConfirmDeleteSlot(null);
             return;
           }
@@ -1988,10 +2053,14 @@ export function FurryTownTitleScreen({
                                   <span>确认删除</span>
                                 </button>
                                 <button
+                                  ref={(el) => {
+                                    cancelDeleteBtnRefs.current[slot.slotId] = el;
+                                  }}
                                   type="button"
                                   disabled={entering || cloudSyncing || cloudPulling}
                                   onClick={() => {
                                     soundEngine.playClick();
+                                    restoreDeleteFocusSlotRef.current = slot.slotId;
                                     setConfirmDeleteSlot(null);
                                   }}
                                   className="px-touch-pill px-touch-parchment flex items-center justify-center !py-1 text-[11px] font-black"
@@ -2014,6 +2083,9 @@ export function FurryTownTitleScreen({
                                   </button>
                                 )}
                                 <button
+                                  ref={(el) => {
+                                    deleteBtnRefs.current[slot.slotId] = el;
+                                  }}
                                   type="button"
                                   disabled={entering || cloudSyncing || cloudPulling}
                                   onClick={() => {

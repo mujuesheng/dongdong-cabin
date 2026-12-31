@@ -255,6 +255,81 @@ export const TOUCH_LAYOUT_PRESETS: Array<{
 const STORAGE_KEY = 'dongdong_touch_controls_layout_v1';
 const LAYOUT_CHANGE_EVENT = 'dongdong-touch-layout-changed';
 
+let memoryOverrideLayouts: StoredTouchLayouts | null = null;
+let touchLayoutCacheInvalidationBound = false;
+
+function cloneTouchLayoutConfig<TId extends string>(
+  layout: TouchLayoutConfig<TId>
+): TouchLayoutConfig<TId> {
+  const clonedItems = {} as Record<TId, TouchControlSlot>;
+  if (isPlainObject(layout.items)) {
+    for (const [k, v] of Object.entries(layout.items) as Array<[TId, TouchControlSlot]>) {
+      if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+      if (isPlainObject(v)) {
+        clonedItems[k] = { ...v };
+      }
+    }
+  }
+  return {
+    version: 1,
+    opacity: layout.opacity,
+    customized: layout.customized,
+    items: clonedItems,
+  };
+}
+
+function cloneStoredTouchLayouts(stored: StoredTouchLayouts): StoredTouchLayouts {
+  return {
+    version: 1,
+    dungeon: stored.dungeon ? cloneTouchLayoutConfig(stored.dungeon) : undefined,
+    dorm: stored.dorm ? cloneTouchLayoutConfig(stored.dorm) : undefined,
+  };
+}
+
+const handleTouchLayoutStorageInvalidation = (ev: StorageEvent) => {
+  try {
+    if (ev.storageArea && ev.storageArea !== window.localStorage) {
+      return;
+    }
+  } catch {
+    return;
+  }
+  if (!ev.key || ev.key === STORAGE_KEY) {
+    invalidateTouchLayoutMemoryFallback();
+  }
+};
+
+const handleTouchLayoutSlotInvalidation = () => {
+  invalidateTouchLayoutMemoryFallback();
+};
+
+function detachTouchLayoutCacheInvalidationListeners(): void {
+  if (!touchLayoutCacheInvalidationBound) return;
+  touchLayoutCacheInvalidationBound = false;
+  if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+    window.removeEventListener('storage', handleTouchLayoutStorageInvalidation);
+    window.removeEventListener('furrytown:save-slot-changed', handleTouchLayoutSlotInvalidation);
+  }
+}
+
+export function invalidateTouchLayoutMemoryFallback(): void {
+  memoryOverrideLayouts = null;
+  detachTouchLayoutCacheInvalidationListeners();
+}
+
+function ensureTouchLayoutCacheInvalidationListeners(): void {
+  if (
+    touchLayoutCacheInvalidationBound ||
+    typeof window === 'undefined' ||
+    typeof window.addEventListener !== 'function'
+  ) {
+    return;
+  }
+  touchLayoutCacheInvalidationBound = true;
+  window.addEventListener('storage', handleTouchLayoutStorageInvalidation);
+  window.addEventListener('furrytown:save-slot-changed', handleTouchLayoutSlotInvalidation);
+}
+
 export function clampNumber(value: number, min: number, max: number): number {
   const safeMin = Number.isFinite(min) ? min : 0;
   const safeMax = Number.isFinite(max) ? max : safeMin;
@@ -396,25 +471,30 @@ export function resolveSlotCenterPx(
 ): { cx: number; cy: number; x: number; y: number } {
   const safeW = Math.max(320, sanitizeViewportDim(vw, 1024));
   const safeH = Math.max(320, sanitizeViewportDim(vh, 640));
+  const safeSlot: TouchControlSlot = isPlainObject(slot)
+    ? (slot as TouchControlSlot)
+    : { x: 0.5, y: 0.5, scale: 1 };
   const vScale = getViewportMetricScale(safeW, safeH);
-  const effScale = resolveAccessibleControlScale(meta, slot.scale, vScale);
+  const effScale = resolveAccessibleControlScale(meta, safeSlot.scale, vScale);
   const effW = meta.baseWidth * effScale;
   const effH = meta.baseHeight * effScale;
 
-  let rawCx = slot.x * safeW;
-  let rawCy = slot.y * safeH;
+  let rawCx =
+    (typeof safeSlot.x === 'number' && Number.isFinite(safeSlot.x) ? safeSlot.x : 0.5) * safeW;
+  let rawCy =
+    (typeof safeSlot.y === 'number' && Number.isFinite(safeSlot.y) ? safeSlot.y : 0.5) * safeH;
   if (
-    (slot.anchorX === 'left' || slot.anchorX === 'right') &&
-    (slot.anchorY === 'top' || slot.anchorY === 'bottom') &&
-    typeof slot.offsetX === 'number' &&
-    Number.isFinite(slot.offsetX) &&
-    typeof slot.offsetY === 'number' &&
-    Number.isFinite(slot.offsetY)
+    (safeSlot.anchorX === 'left' || safeSlot.anchorX === 'right') &&
+    (safeSlot.anchorY === 'top' || safeSlot.anchorY === 'bottom') &&
+    typeof safeSlot.offsetX === 'number' &&
+    Number.isFinite(safeSlot.offsetX) &&
+    typeof safeSlot.offsetY === 'number' &&
+    Number.isFinite(safeSlot.offsetY)
   ) {
-    const scaledOffX = slot.offsetX * vScale;
-    const scaledOffY = slot.offsetY * vScale;
-    rawCx = slot.anchorX === 'left' ? scaledOffX : safeW - scaledOffX;
-    rawCy = slot.anchorY === 'top' ? scaledOffY : safeH - scaledOffY;
+    const scaledOffX = safeSlot.offsetX * vScale;
+    const scaledOffY = safeSlot.offsetY * vScale;
+    rawCx = safeSlot.anchorX === 'left' ? scaledOffX : safeW - scaledOffX;
+    rawCy = safeSlot.anchorY === 'top' ? scaledOffY : safeH - scaledOffY;
   }
 
   return clampControlCenterPx(rawCx, rawCy, effW, effH, safeW, safeH, safeArea);
@@ -691,6 +771,18 @@ export function mirrorTouchLayoutHorizontally<TId extends AnyTouchControlId>(
   const safeH = Math.max(320, sanitizeViewportDim(vh, 640));
   const metaMap = mode === 'dorm' ? DORM_CONTROL_META : DUNGEON_CONTROL_META;
   const nextItems = {} as Record<TId, TouchControlSlot>;
+  let defaultItemsCache: Record<string, TouchControlSlot> | null = null;
+  const getDefaultSlotForId = (controlId: string): TouchControlSlot => {
+    if (!defaultItemsCache) {
+      defaultItemsCache =
+        mode === 'dorm'
+          ? createDormPresetLayout('classic', safeW, safeH, 88, safeArea).items
+          : createDungeonPresetLayout('classic', safeW, safeH, 14, safeArea).items;
+    }
+    return Object.prototype.hasOwnProperty.call(defaultItemsCache, controlId)
+      ? defaultItemsCache[controlId]
+      : { x: 0.5, y: 0.5, scale: 1 };
+  };
 
   for (const [id, slot] of Object.entries(layout.items) as Array<[TId, TouchControlSlot]>) {
     const rawKey: string = id;
@@ -701,41 +793,48 @@ export function mirrorTouchLayoutHorizontally<TId extends AnyTouchControlId>(
       ? (metaMap[id as keyof typeof metaMap] as TouchControlMeta)
       : undefined;
     if (!meta) {
+      const rawSlot = isPlainObject(slot) ? (slot as Partial<TouchControlSlot>) : undefined;
       const safeX =
-        typeof slot?.x === 'number' && Number.isFinite(slot.x)
-          ? clampNumber(slot.x, 0.04, 0.96)
+        typeof rawSlot?.x === 'number' && Number.isFinite(rawSlot.x)
+          ? clampNumber(rawSlot.x, 0.04, 0.96)
           : 0.5;
       const safeY =
-        typeof slot?.y === 'number' && Number.isFinite(slot.y)
-          ? clampNumber(slot.y, 0.06, 0.94)
+        typeof rawSlot?.y === 'number' && Number.isFinite(rawSlot.y)
+          ? clampNumber(rawSlot.y, 0.06, 0.94)
           : 0.5;
       const safeScale =
-        typeof slot?.scale === 'number' && Number.isFinite(slot.scale)
-          ? clampNumber(slot.scale, TOUCH_CONTROL_SCALE_MIN, TOUCH_CONTROL_SCALE_MAX)
+        typeof rawSlot?.scale === 'number' && Number.isFinite(rawSlot.scale)
+          ? clampNumber(rawSlot.scale, TOUCH_CONTROL_SCALE_MIN, TOUCH_CONTROL_SCALE_MAX)
           : 1;
       const mirroredSlot: TouchControlSlot = {
         x: Math.round((1 - safeX) * 10000) / 10000,
         y: Math.round(safeY * 10000) / 10000,
         scale: safeScale,
-        anchorX: slot?.anchorX === 'left' ? 'right' : slot?.anchorX === 'right' ? 'left' : undefined,
+        anchorX:
+          rawSlot?.anchorX === 'left'
+            ? 'right'
+            : rawSlot?.anchorX === 'right'
+              ? 'left'
+              : undefined,
       };
-      if (slot?.anchorY === 'top' || slot?.anchorY === 'bottom') {
-        mirroredSlot.anchorY = slot.anchorY;
+      if (rawSlot?.anchorY === 'top' || rawSlot?.anchorY === 'bottom') {
+        mirroredSlot.anchorY = rawSlot.anchorY;
       }
-      if (typeof slot?.offsetX === 'number' && Number.isFinite(slot.offsetX)) {
-        mirroredSlot.offsetX = clampNumber(slot.offsetX, 12, 1400);
+      if (typeof rawSlot?.offsetX === 'number' && Number.isFinite(rawSlot.offsetX)) {
+        mirroredSlot.offsetX = clampNumber(rawSlot.offsetX, 12, 1400);
       }
-      if (typeof slot?.offsetY === 'number' && Number.isFinite(slot.offsetY)) {
-        mirroredSlot.offsetY = clampNumber(slot.offsetY, 12, 1200);
+      if (typeof rawSlot?.offsetY === 'number' && Number.isFinite(rawSlot.offsetY)) {
+        mirroredSlot.offsetY = clampNumber(rawSlot.offsetY, 12, 1200);
       }
       nextItems[id] = mirroredSlot;
       continue;
     }
-    const resolved = resolveSlotCenterPx(slot, meta, safeW, safeH, safeArea);
+    const validSlot = isPlainObject(slot) ? (slot as TouchControlSlot) : getDefaultSlotForId(rawKey);
+    const resolved = resolveSlotCenterPx(validSlot, meta, safeW, safeH, safeArea);
     nextItems[id] = buildAnchoredSlotFromPx(
       safeW - resolved.cx,
       resolved.cy,
-      slot.scale,
+      validSlot.scale,
       meta,
       safeW,
       safeH,
@@ -755,6 +854,9 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
 }
 
 function readRawStored(): StoredTouchLayouts {
+  if (memoryOverrideLayouts !== null) {
+    return cloneStoredTouchLayouts(memoryOverrideLayouts);
+  }
   if (typeof window === 'undefined') return { version: 1 };
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
@@ -1016,53 +1118,94 @@ export function applyTouchLayoutPreset(
 export function saveTouchLayout(
   mode: 'dungeon',
   layout: TouchLayoutConfig<DungeonTouchControlId>
-): void;
+): boolean;
 export function saveTouchLayout(
   mode: 'dorm',
   layout: TouchLayoutConfig<DormTouchControlId>
-): void;
+): boolean;
 export function saveTouchLayout(
   mode: TouchLayoutMode,
   layout: TouchLayoutConfig<DungeonTouchControlId> | TouchLayoutConfig<DormTouchControlId>
-): void {
-  if (typeof window === 'undefined') return;
-  try {
-    const existing = readRawStored();
-    if (mode === 'dungeon') {
-      existing.dungeon = layout as TouchLayoutConfig<DungeonTouchControlId>;
-    } else {
-      existing.dorm = layout as TouchLayoutConfig<DormTouchControlId>;
-    }
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(existing));
-    window.dispatchEvent(new CustomEvent(LAYOUT_CHANGE_EVENT, { detail: { mode } }));
-  } catch {
-    // Ignore private-mode storage errors
+): boolean {
+  const existing = readRawStored();
+  if (mode === 'dungeon') {
+    existing.dungeon = cloneTouchLayoutConfig(
+      layout as TouchLayoutConfig<DungeonTouchControlId>
+    );
+  } else {
+    existing.dorm = cloneTouchLayoutConfig(layout as TouchLayoutConfig<DormTouchControlId>);
   }
+
+  let persisted = false;
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(existing));
+      invalidateTouchLayoutMemoryFallback();
+      persisted = true;
+    } catch {
+      memoryOverrideLayouts = cloneStoredTouchLayouts(existing);
+      ensureTouchLayoutCacheInvalidationListeners();
+      persisted = false;
+    }
+    try {
+      window.dispatchEvent(new CustomEvent(LAYOUT_CHANGE_EVENT, { detail: { mode } }));
+    } catch {
+      // Ignore event dispatch errors in restricted environments
+    }
+  } else {
+    memoryOverrideLayouts = cloneStoredTouchLayouts(existing);
+  }
+  return persisted;
 }
 
-export function resetTouchLayoutStorage(mode: TouchLayoutMode): void {
-  if (typeof window === 'undefined') return;
-  try {
-    const existing = readRawStored();
-    if (mode === 'dungeon') {
-      delete existing.dungeon;
-    } else {
-      delete existing.dorm;
-    }
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(existing));
-    window.dispatchEvent(new CustomEvent(LAYOUT_CHANGE_EVENT, { detail: { mode } }));
-  } catch {
-    // Ignore storage errors
+export function resetTouchLayoutStorage(mode: TouchLayoutMode): boolean {
+  const existing = readRawStored();
+  if (mode === 'dungeon') {
+    delete existing.dungeon;
+  } else {
+    delete existing.dorm;
   }
+
+  let persisted = false;
+  if (typeof window !== 'undefined') {
+    try {
+      if (!existing.dungeon && !existing.dorm) {
+        window.localStorage.removeItem(STORAGE_KEY);
+      } else {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(existing));
+      }
+      invalidateTouchLayoutMemoryFallback();
+      persisted = true;
+    } catch {
+      memoryOverrideLayouts = cloneStoredTouchLayouts(existing);
+      ensureTouchLayoutCacheInvalidationListeners();
+      persisted = false;
+    }
+    try {
+      window.dispatchEvent(new CustomEvent(LAYOUT_CHANGE_EVENT, { detail: { mode } }));
+    } catch {
+      // Ignore event dispatch errors in restricted environments
+    }
+  } else {
+    memoryOverrideLayouts = cloneStoredTouchLayouts(existing);
+  }
+  return persisted;
 }
 
 export function subscribeTouchLayoutChanges(listener: () => void): () => void {
   if (typeof window === 'undefined') return () => {};
   const handler = () => listener();
+  const onStorage = (ev: StorageEvent) => {
+    if (!ev.key || ev.key === STORAGE_KEY) {
+      listener();
+    }
+  };
   window.addEventListener(LAYOUT_CHANGE_EVENT, handler);
-  window.addEventListener('storage', handler);
+  window.addEventListener('storage', onStorage);
+  window.addEventListener('furrytown:save-slot-changed', handler);
   return () => {
     window.removeEventListener(LAYOUT_CHANGE_EVENT, handler);
-    window.removeEventListener('storage', handler);
+    window.removeEventListener('storage', onStorage);
+    window.removeEventListener('furrytown:save-slot-changed', handler);
   };
 }

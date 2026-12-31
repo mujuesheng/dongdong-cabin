@@ -71,7 +71,7 @@ export interface ResourceItem {
   title: string;
   description: string;
   original_name: string;
-  stored_name: string;
+  stored_name?: string;
   mime_type: string;
   file_ext: string;
   file_size: number;

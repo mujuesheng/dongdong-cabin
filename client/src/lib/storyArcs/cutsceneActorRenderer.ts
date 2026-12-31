@@ -104,7 +104,10 @@ function findStageSpot(
   }
   // Pass 3: Guaranteed walkable fallback near anchor
   const safe = findNearestWalkable(anchorX, anchorY, colMap, 96);
-  return safe ?? { x: Math.max(28, Math.min(612, anchorX)), y: Math.max(200, Math.min(340, anchorY)) };
+  if (safe && Number.isFinite(safe.x) && Number.isFinite(safe.y)) {
+    return safe;
+  }
+  return { x: Math.max(28, Math.min(612, anchorX)), y: Math.max(200, Math.min(340, anchorY)) };
 }
 
 /**
@@ -130,14 +133,20 @@ export function buildCutsceneStageEntities(opts: {
     return [];
   }
 
-  const rawAnchorX = cutscene.zone ? cutscene.triggerX : opts.playerX;
-  const rawAnchorY = cutscene.zone ? cutscene.triggerY : opts.playerY;
-  const anchorX = Number.isFinite(rawAnchorX) ? rawAnchorX : 320;
-  const anchorY = Number.isFinite(rawAnchorY) ? rawAnchorY : 274;
+  const safePlayerX = Number.isFinite(opts.playerX) ? opts.playerX : 320;
+  const safePlayerY = Number.isFinite(opts.playerY) ? opts.playerY : 274;
+  const safeTimeMs = Number.isFinite(opts.timeMs) ? Math.max(0, opts.timeMs) : 0;
+
+  const rawAnchorX = cutscene.zone ? cutscene.triggerX : safePlayerX;
+  const rawAnchorY = cutscene.zone ? cutscene.triggerY : safePlayerY;
+  const anchorX = Number.isFinite(rawAnchorX) ? rawAnchorX : safePlayerX;
+  const anchorY = Number.isFinite(rawAnchorY) ? rawAnchorY : safePlayerY;
 
   const occupied: { x: number; y: number }[] = [
-    { x: opts.playerX, y: opts.playerY },
-    ...opts.existingActors.map((a) => ({ x: a.x, y: a.y })),
+    { x: safePlayerX, y: safePlayerY },
+    ...opts.existingActors
+      .filter((a) => Number.isFinite(a.x) && Number.isFinite(a.y))
+      .map((a) => ({ x: a.x, y: a.y })),
   ];
   const reportedPos: Record<string, { x: number; y: number }> = Object.create(null);
   const extras: StagedCutsceneExtra[] = [];
@@ -184,7 +193,7 @@ export function buildCutsceneStageEntities(opts: {
 
     // 1. If the player themselves IS this character species, anchor bubble directly to player (ZERO clone!)
     if (spec.playerSpecies && spec.playerSpecies === opts.playerSpecies) {
-      reportedPos[sp.speakerId] = { x: opts.playerX, y: opts.playerY };
+      reportedPos[sp.speakerId] = { x: safePlayerX, y: safePlayerY };
       continue;
     }
 
@@ -200,7 +209,10 @@ export function buildCutsceneStageEntities(opts: {
       }
     }
     if (resident) {
-      reportedPos[sp.speakerId] = { x: resident.x, y: resident.y };
+      reportedPos[sp.speakerId] =
+        Number.isFinite(resident.x) && Number.isFinite(resident.y)
+          ? { x: resident.x, y: resident.y }
+          : { x: anchorX, y: anchorY };
       continue;
     }
 
@@ -219,7 +231,7 @@ export function buildCutsceneStageEntities(opts: {
       spriteId: spec.spriteId,
       x: pt.x,
       y: pt.y,
-      facing: opts.playerX < pt.x ? 'left' : 'right',
+      facing: safePlayerX < pt.x ? 'left' : 'right',
       isSpeaking: cutscene.activeSpeakerId === sp.speakerId,
     });
   }
@@ -230,17 +242,19 @@ export function buildCutsceneStageEntities(opts: {
 
   reportCutsceneSpeakerPositions(reportedPos);
 
-  const tSec = opts.timeMs / 1000;
+  const tSec = safeTimeMs / 1000;
   return extras.map((actor) => ({
     y: actor.y,
     draw: (ctx: CanvasRenderingContext2D) => {
+      if (!Number.isFinite(actor.x) || !Number.isFinite(actor.y)) return;
       const cx = Math.round(actor.x);
       const by = Math.round(actor.y);
       ctx.save();
       try {
         // Gentle golden highlight ring underfoot when this actor is currently speaking
         if (actor.isSpeaking) {
-          const pulse = 0.65 + 0.35 * Math.sin(tSec * 5.2);
+          const rawPulse = 0.65 + 0.35 * Math.sin(tSec * 5.2);
+          const pulse = Number.isFinite(rawPulse) ? rawPulse : 0.65;
           ctx.fillStyle = `rgba(250, 204, 21, ${(0.22 * pulse).toFixed(2)})`;
           ctx.beginPath();
           ctx.ellipse(cx, by, 16, 6, 0, 0, Math.PI * 2);
@@ -256,7 +270,7 @@ export function buildCutsceneStageEntities(opts: {
         drawNb3Sprite(ctx, actor.spriteId, cx, by, {
           facing: actor.facing,
           moving: false,
-          timeMs: opts.timeMs,
+          timeMs: safeTimeMs,
         });
 
         // Crisp 16-bit name pill above head (warm amber highlight when speaking!)

@@ -65,6 +65,81 @@ export const DEFAULT_WEBGL2_PREFS: WebGL2UserPrefs = {
   crtLevel: 'off',
 };
 
+let memoryOverrideActive = false;
+let memoryPrefs: WebGL2UserPrefs | null = null;
+let cacheInvalidationListenersBound = false;
+
+function sanitizeWebGL2Prefs(raw: unknown): WebGL2UserPrefs {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { ...DEFAULT_WEBGL2_PREFS };
+  }
+  const obj = raw as Partial<WebGL2UserPrefs>;
+  const mode: WebGL2QualityMode =
+    obj.mode === 'cinematic' || obj.mode === 'crisp' || obj.mode === 'hd2d'
+      ? obj.mode
+      : 'hd2d';
+  const crtLevel: WebGL2CrtLevel =
+    obj.crtLevel === 'subtle' || obj.crtLevel === 'classic' || obj.crtLevel === 'off'
+      ? obj.crtLevel
+      : 'off';
+  return {
+    enabled: typeof obj.enabled === 'boolean' ? obj.enabled : true,
+    mode,
+    crtLevel,
+  };
+}
+
+export function invalidateWebGL2PrefsCache(): void {
+  memoryOverrideActive = false;
+  memoryPrefs = null;
+}
+
+function ensureWebGL2PrefsListeners(): void {
+  if (
+    cacheInvalidationListenersBound ||
+    typeof window === 'undefined' ||
+    typeof window.addEventListener !== 'function'
+  ) {
+    return;
+  }
+  cacheInvalidationListenersBound = true;
+  window.addEventListener('storage', (ev: StorageEvent) => {
+    try {
+      if (ev.storageArea && ev.storageArea !== window.localStorage) {
+        return;
+      }
+    } catch {
+      return;
+    }
+    if (ev.key === null || ev.key === WEBGL2_PREFS_KEY) {
+      invalidateWebGL2PrefsCache();
+      try {
+        window.dispatchEvent(
+          new CustomEvent<WebGL2UserPrefs>(WEBGL2_PREFS_EVENT, {
+            detail: loadWebGL2Prefs(),
+          })
+        );
+      } catch {
+        // Ignore restricted event dispatch
+      }
+    }
+  });
+  window.addEventListener('furrytown:save-slot-changed', () => {
+    invalidateWebGL2PrefsCache();
+    try {
+      window.dispatchEvent(
+        new CustomEvent<WebGL2UserPrefs>(WEBGL2_PREFS_EVENT, {
+          detail: loadWebGL2Prefs(),
+        })
+      );
+    } catch {
+      // Ignore restricted event dispatch
+    }
+  });
+}
+
+ensureWebGL2PrefsListeners();
+
 export function resolveCrtStrength(level?: WebGL2CrtLevel): number {
   if (level === 'classic') return 0.85;
   if (level === 'subtle') return 0.42;
@@ -72,41 +147,52 @@ export function resolveCrtStrength(level?: WebGL2CrtLevel): number {
 }
 
 export function loadWebGL2Prefs(): WebGL2UserPrefs {
-  if (typeof window === 'undefined') return DEFAULT_WEBGL2_PREFS;
+  ensureWebGL2PrefsListeners();
+  if (memoryOverrideActive && memoryPrefs) {
+    return { ...memoryPrefs };
+  }
+  if (typeof window === 'undefined') return { ...DEFAULT_WEBGL2_PREFS };
   try {
-    const raw = window.localStorage.getItem(WEBGL2_PREFS_KEY);
-    if (!raw) return DEFAULT_WEBGL2_PREFS;
+    const storage = window.localStorage;
+    if (!storage) return { ...DEFAULT_WEBGL2_PREFS };
+    const raw = storage.getItem(WEBGL2_PREFS_KEY);
+    if (!raw) return { ...DEFAULT_WEBGL2_PREFS };
     const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      return DEFAULT_WEBGL2_PREFS;
-    }
-    const obj = parsed as Partial<WebGL2UserPrefs>;
-    const mode: WebGL2QualityMode =
-      obj.mode === 'cinematic' || obj.mode === 'crisp' || obj.mode === 'hd2d'
-        ? obj.mode
-        : 'hd2d';
-    const crtLevel: WebGL2CrtLevel =
-      obj.crtLevel === 'subtle' || obj.crtLevel === 'classic' || obj.crtLevel === 'off'
-        ? obj.crtLevel
-        : 'off';
-    return {
-      enabled: typeof obj.enabled === 'boolean' ? obj.enabled : true,
-      mode,
-      crtLevel,
-    };
+    return sanitizeWebGL2Prefs(parsed);
   } catch {
-    return DEFAULT_WEBGL2_PREFS;
+    return { ...DEFAULT_WEBGL2_PREFS };
   }
 }
 
 export function saveWebGL2Prefs(next: WebGL2UserPrefs): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(WEBGL2_PREFS_KEY, JSON.stringify(next));
-  } catch {
-    // Ignore restricted storage
+  ensureWebGL2PrefsListeners();
+  const sanitized = sanitizeWebGL2Prefs(next);
+  if (typeof window === 'undefined') {
+    memoryPrefs = sanitized;
+    memoryOverrideActive = true;
+    return;
   }
-  window.dispatchEvent(new CustomEvent(WEBGL2_PREFS_EVENT, { detail: next }));
+  try {
+    if (window.localStorage) {
+      window.localStorage.setItem(WEBGL2_PREFS_KEY, JSON.stringify(sanitized));
+      memoryOverrideActive = false;
+      memoryPrefs = null;
+    } else {
+      memoryPrefs = sanitized;
+      memoryOverrideActive = true;
+    }
+  } catch {
+    // Preserve in-session prefs when localStorage quota is exceeded or restricted
+    memoryPrefs = sanitized;
+    memoryOverrideActive = true;
+  }
+  try {
+    window.dispatchEvent(
+      new CustomEvent<WebGL2UserPrefs>(WEBGL2_PREFS_EVENT, { detail: sanitized })
+    );
+  } catch {
+    // Ignore restricted event dispatch
+  }
 }
 
 export const WEBGL2_SCENE_PROFILES: Record<WebGL2SceneProfileId, WebGL2SceneShaderParams> = {

@@ -247,7 +247,7 @@ void main() {
   if (uBloomSteps > 1.5) {
     float bLuma = max(0.0001, lumaOf(bloom));
     float stepped = floor((bLuma * uBloomSteps) + bDith * 0.65 + 0.5) / uBloomSteps;
-    bloom *= (stepped / bLuma);
+    bloom *= min(2.5, stepped / bLuma);
   }
   // Screen-like gentle additive blend so bloom never blows out highlights to ugly flat white
   // Gate by srcAlpha so transparent pixels remain strictly transparent
@@ -508,6 +508,8 @@ export class WebGL2PixelEngine {
   private contextLost = false;
   private disposed = false;
   private maxTexSize = 2048;
+  private maxViewportW = 2048;
+  private maxViewportH = 2048;
   public rendererName = 'WebGL2 GPU';
 
   constructor(outputCanvas: HTMLCanvasElement) {
@@ -567,6 +569,17 @@ export class WebGL2PixelEngine {
         typeof rawMaxTex === 'number' && Number.isFinite(rawMaxTex) && rawMaxTex >= 256
           ? Math.floor(rawMaxTex)
           : 2048;
+      const rawMaxVp = gl.getParameter(gl.MAX_VIEWPORT_DIMS);
+      const vpW =
+        rawMaxVp && typeof rawMaxVp.length === 'number' && rawMaxVp.length >= 2
+          ? Number(rawMaxVp[0])
+          : NaN;
+      const vpH =
+        rawMaxVp && typeof rawMaxVp.length === 'number' && rawMaxVp.length >= 2
+          ? Number(rawMaxVp[1])
+          : NaN;
+      this.maxViewportW = Number.isFinite(vpW) && vpW >= 16 ? Math.floor(vpW) : this.maxTexSize;
+      this.maxViewportH = Number.isFinite(vpH) && vpH >= 16 ? Math.floor(vpH) : this.maxTexSize;
       const dbg = gl.getExtension('WEBGL_debug_renderer_info');
       if (dbg) {
         const rawName = gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL);
@@ -728,14 +741,17 @@ export class WebGL2PixelEngine {
       const cssW = displayWidth && displayWidth > 0 ? displayWidth : this.canvas.offsetWidth || sw;
       const cssH = displayHeight && displayHeight > 0 ? displayHeight : this.canvas.offsetHeight || sh;
       const dpr = Math.min(2, window.devicePixelRatio || 1);
-      const maxW = Math.min(2560, this.maxTexSize);
-      const maxH = Math.min(1440, this.maxTexSize);
+      const maxW = Math.min(2560, this.maxTexSize, this.maxViewportW);
+      const maxH = Math.min(1440, this.maxTexSize, this.maxViewportH);
       const targetW = Math.min(maxW, Math.max(Math.min(sw, maxW), Math.round(cssW * dpr)));
       const targetH = Math.min(maxH, Math.max(Math.min(sh, maxH), Math.round(cssH * dpr)));
       if (this.canvas.width !== targetW || this.canvas.height !== targetH) {
         this.canvas.width = targetW;
         this.canvas.height = targetH;
       }
+      const outW = gl.drawingBufferWidth;
+      const outH = gl.drawingBufferHeight;
+      if (outW <= 0 || outH <= 0) return false;
 
       // Upload Canvas2D pixel buffer to WebGL2 RGBA8 texture
       gl.activeTexture(gl.TEXTURE0);
@@ -801,7 +817,7 @@ export class WebGL2PixelEngine {
 
       // ---- PASS 3: Pixelcore Master HD-2D Composite -> Screen ----
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+      gl.viewport(0, 0, outW, outH);
       gl.useProgram(this.compositeProg);
 
       gl.activeTexture(gl.TEXTURE0);
@@ -813,7 +829,7 @@ export class WebGL2PixelEngine {
       gl.uniform1i(this.uCompBloom, 1);
 
       gl.uniform2f(this.uCompSrcSize, sw, sh);
-      gl.uniform2f(this.uCompOutSize, this.canvas.width, this.canvas.height);
+      gl.uniform2f(this.uCompOutSize, outW, outH);
       const rawUvRect = extras?.uvRect;
       const uvX = rawUvRect ? safeFinite(rawUvRect[0], 0) : 0;
       const uvY = rawUvRect ? safeFinite(rawUvRect[1], 0) : 0;
@@ -831,9 +847,9 @@ export class WebGL2PixelEngine {
       );
       gl.uniform3f(
         this.uCompShadowTint,
-        safeFinite(params.shadowTint[0], 1),
-        safeFinite(params.shadowTint[1], 1),
-        safeFinite(params.shadowTint[2], 1)
+        safeFinite(params.shadowTint[0], 0),
+        safeFinite(params.shadowTint[1], 0),
+        safeFinite(params.shadowTint[2], 0)
       );
       gl.uniform3f(
         this.uCompHighlightTint,

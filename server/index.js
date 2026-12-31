@@ -114,9 +114,9 @@ const STATE_CHANGING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 app.use('/api', (req, res, next) => {
   if (req.method === 'GET' || req.method === 'HEAD') {
     res.vary('Cookie');
-    if (isAdminRequest(req)) {
-      res.setHeader('Cache-Control', 'private, no-store');
-    }
+  }
+  if (isAdminRequest(req)) {
+    res.setHeader('Cache-Control', 'private, no-store');
   }
   if (!STATE_CHANGING_METHODS.has(req.method)) {
     return next();
@@ -177,33 +177,105 @@ app.use('/api', (req, res, next) => {
 
 // Serve custom Suno / ACE-Step 1.5 BGM audio files directly from client/public/bgm (no rebuild needed!)
 const BGM_AUDIO_EXTS = new Set(['.mp3', '.ogg', '.wav', '.m4a', '.webm']);
-app.use(
-  '/bgm',
-  (req, res, next) => {
-    if (!BGM_AUDIO_EXTS.has(path.extname(req.path).toLowerCase())) {
-      return res.status(404).end();
+const BGM_DIRS = [CLIENT_PUBLIC_BGM, path.join(CLIENT_DIST, 'bgm')];
+
+function resolveSafeBgmFile(dir, filename) {
+  if (
+    typeof filename !== 'string' ||
+    !filename ||
+    filename.startsWith('.') ||
+    filename.includes('/') ||
+    filename.includes('\\') ||
+    filename.includes('\0') ||
+    filename.includes('..') ||
+    path.basename(filename) !== filename
+  ) {
+    return null;
+  }
+  const ext = path.extname(filename).toLowerCase();
+  if (!BGM_AUDIO_EXTS.has(ext)) {
+    return null;
+  }
+  try {
+    const realDir = fs.realpathSync(dir);
+    const candidate = path.join(realDir, filename);
+    const lst = fs.lstatSync(candidate);
+    if (!lst.isFile()) {
+      return null;
     }
-    return next();
-  },
-  express.static(CLIENT_PUBLIC_BGM)
-);
+    const realPath = fs.realpathSync(candidate);
+    const dirPrefix = realDir.endsWith(path.sep) ? realDir : `${realDir}${path.sep}`;
+    if (!realPath.startsWith(dirPrefix)) {
+      return null;
+    }
+    const rel = path.relative(realDir, realPath);
+    if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) {
+      return null;
+    }
+    if (!fs.statSync(realPath).isFile()) {
+      return null;
+    }
+    return realPath;
+  } catch {
+    return null;
+  }
+}
+
+app.get('/bgm/:filename', (req, res, next) => {
+  const filename = req.params.filename;
+  let resolvedPath = null;
+  for (const dir of BGM_DIRS) {
+    const candidate = resolveSafeBgmFile(dir, filename);
+    if (candidate) {
+      resolvedPath = candidate;
+      break;
+    }
+  }
+  if (!resolvedPath) {
+    return res.status(404).end();
+  }
+  return res.sendFile(
+    path.basename(resolvedPath),
+    { root: path.dirname(resolvedPath), dotfiles: 'deny', cacheControl: true },
+    (err) => {
+      if (!err) return;
+      if (err.code === 'ECONNABORTED' || err.code === 'EPIPE' || err.code === 'ECANCELED') {
+        return;
+      }
+      if (!res.headersSent) {
+        if (err.code === 'ENOENT' || err.status === 404 || err.statusCode === 404) {
+          res.status(404).end();
+          return;
+        }
+        if (err.status === 416 || err.statusCode === 416) {
+          const contentRange = err.headers?.['Content-Range'];
+          if (contentRange) {
+            res.setHeader('Content-Range', contentRange);
+          }
+          res.setHeader('Accept-Ranges', 'bytes');
+          res.status(416).end();
+          return;
+        }
+        next(err);
+      }
+    }
+  );
+});
+
+app.use('/bgm', (_req, res) => {
+  res.status(404).end();
+});
 
 app.get('/api/bgm/list', (_req, res) => {
   const tracks = Object.create(null);
-  const dirs = [CLIENT_PUBLIC_BGM, path.join(CLIENT_DIST, 'bgm')];
-  for (const dir of dirs) {
+  for (const dir of BGM_DIRS) {
     if (!fs.existsSync(dir)) continue;
     try {
       for (const file of fs.readdirSync(dir)) {
+        if (!resolveSafeBgmFile(dir, file)) continue;
         const rawExt = path.extname(file);
-        const ext = rawExt.toLowerCase();
-        if (!BGM_AUDIO_EXTS.has(ext)) continue;
-        try {
-          if (!fs.statSync(path.join(dir, file)).isFile()) continue;
-        } catch {
-          continue;
-        }
         const base = path.basename(file, rawExt);
+        if (!base) continue;
         if (!tracks[base]) {
           tracks[base] = `/bgm/${encodeURIComponent(file)}`;
         }

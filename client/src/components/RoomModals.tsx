@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import {
+  AlertCircle,
   BookOpen,
   Check,
   Copy,
@@ -11,18 +12,19 @@ import {
   FolderDown,
   Gamepad2,
   Paperclip,
+  RotateCcw,
   Search,
   Sparkles,
   X,
 } from 'lucide-react';
-import { api, FILE_TYPE_META, formatBytes, formatDate, getNoteDownloadUrl } from '../lib/api';
+import { api, FILE_TYPE_META, formatBytes, formatDate, getNoteDownloadUrl, isAbortError } from '../lib/api';
 import { EDITION } from '../lib/editionConfig';
 import { isElementTopmostDialog } from '../lib/externalDialogTracker';
 import { useApp } from '../context/AppContext';
 import type { Category, GameItem, NoteSummary, ResourceItem } from '../types';
 import { FileIcon } from './FileIcon';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
-import { PreviewModal } from './PreviewModal';
+import { PreviewModal, sanitizeSafeResourceUrl } from './PreviewModal';
 import { inferEffectiveFileType } from './ResourceCard';
 
 export type ActiveRoomModal = null | 'bookshelf' | 'desk' | 'games';
@@ -92,6 +94,16 @@ function getGradePrefixIcon(categoryName: string): PixelUiIconName | null {
   return null;
 }
 
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), iframe, [tabindex]:not([tabindex="-1"])';
+
+function getFocusableElements(container: HTMLElement | null): HTMLElement[] {
+  if (!container) return [];
+  return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+    (el) => !el.hidden && el.getClientRects().length > 0 && el.tabIndex >= 0
+  );
+}
+
 interface RoomModalsProps {
   active: ActiveRoomModal;
   onClose: () => void;
@@ -101,11 +113,14 @@ interface RoomModalsProps {
 
 export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: RoomModalsProps) {
   const { notify } = useApp();
+  const isOpen = Boolean(active);
   const [notes, setNotes] = useState<NoteSummary[]>([]);
   const [resources, setResources] = useState<ResourceItem[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [games, setGames] = useState<GameItem[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
 
   const [query, setQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState('all');
@@ -116,14 +131,18 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
   const [previewImage, setPreviewImage] = useState<{ src: string; alt?: string } | null>(null);
   const dialogRootRef = useRef<HTMLDivElement | null>(null);
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
   const backdropDownRef = useRef(false);
   const copyTimerRef = useRef<number | null>(null);
+  const copySeqRef = useRef(0);
   const mountedRef = useRef(true);
 
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      copySeqRef.current += 1;
       if (copyTimerRef.current !== null) {
         window.clearTimeout(copyTimerRef.current);
         copyTimerRef.current = null;
@@ -132,15 +151,67 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
   }, []);
 
   useEffect(() => {
+    if (!isOpen) return;
+    const prevEl =
+      typeof document !== 'undefined' && document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    previousFocusRef.current = prevEl;
+
+    const focusInitial = () => {
+      const focusables = getFocusableElements(dialogRootRef.current);
+      const target = closeButtonRef.current ?? focusables[0] ?? dialogRootRef.current;
+      target?.focus({ preventScroll: true });
+    };
+    const rafId = window.requestAnimationFrame(focusInitial);
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      const restoreTarget = previousFocusRef.current;
+      previousFocusRef.current = null;
+      if (restoreTarget && restoreTarget.isConnected) {
+        restoreTarget.focus({ preventScroll: true });
+      }
+    };
+  }, [isOpen]);
+
+  useEffect(() => {
     if (!active) {
       backdropDownRef.current = false;
       return;
     }
     const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) {
+        return;
+      }
+      if (e.key === 'Tab' && !previewResource && !previewImage) {
+        if (e.altKey || e.ctrlKey || e.metaKey) return;
+        const ownDialog = dialogRootRef.current;
+        if (!ownDialog || !isElementTopmostDialog(ownDialog)) return;
+        const focusables = getFocusableElements(ownDialog);
+        if (focusables.length === 0) {
+          e.preventDefault();
+          ownDialog.focus({ preventScroll: true });
+          return;
+        }
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const activeEl = document.activeElement as HTMLElement | null;
+        if (!activeEl || !ownDialog.contains(activeEl)) {
+          e.preventDefault();
+          (e.shiftKey ? last : first).focus();
+          return;
+        }
+        if (e.shiftKey && (activeEl === first || activeEl === ownDialog)) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && activeEl === last) {
+          e.preventDefault();
+          first.focus();
+        }
+        return;
+      }
       if (
-        e.defaultPrevented ||
-        e.isComposing ||
-        e.keyCode === 229 ||
         e.repeat ||
         e.altKey ||
         e.ctrlKey ||
@@ -194,65 +265,99 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
   }, [active, onClose, previewResource, previewImage, query]);
 
   useEffect(() => {
+    if (active !== 'games') {
+      copySeqRef.current += 1;
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = null;
+      }
+      setCopiedId(null);
+    }
     if (!active) {
       setPreviewResource(null);
       setPreviewImage(null);
+      setLoadError(null);
       return;
     }
-    let cancelled = false;
     setQuery('');
     setTypeFilter('all');
     setGradeFilter('all');
     setCategoryFilter('all');
     setPreviewResource(null);
     setPreviewImage(null);
+  }, [active]);
+
+  useEffect(() => {
+    if (!active) return;
+    const controller = new AbortController();
     setLoading(true);
+    setLoadError(null);
 
     if (active === 'bookshelf') {
       Promise.all([
-        api.getResources().catch(() => [] as ResourceItem[]),
-        api.getCategories().catch(() => [] as Category[]),
+        api.getResources({}, { signal: controller.signal }),
+        api.getCategories({ publicOnly: true, signal: controller.signal }).catch((err: unknown) => {
+          if (controller.signal.aborted || isAbortError(err)) throw err;
+          return [] as Category[];
+        }),
       ])
         .then(([resList, catList]) => {
-          if (cancelled) return;
+          if (controller.signal.aborted) return;
           setResources(resList);
           setCategories(catList);
         })
+        .catch((err: unknown) => {
+          if (controller.signal.aborted || isAbortError(err)) return;
+          setResources([]);
+          setCategories([]);
+          setLoadError(err instanceof Error ? err.message : '加载书架资料失败，请稍后重试');
+        })
         .finally(() => {
-          if (!cancelled) setLoading(false);
+          if (!controller.signal.aborted) setLoading(false);
         });
     } else if (active === 'desk') {
       Promise.all([
-        api.getNotes({ status: 'published' }).catch(() => [] as NoteSummary[]),
-        api.getCategories().catch(() => [] as Category[]),
+        api.getNotes({ status: 'published' }, { signal: controller.signal }),
+        api.getCategories({ publicOnly: true, signal: controller.signal }).catch((err: unknown) => {
+          if (controller.signal.aborted || isAbortError(err)) throw err;
+          return [] as Category[];
+        }),
       ])
         .then(([noteList, catList]) => {
-          if (cancelled) return;
+          if (controller.signal.aborted) return;
           setNotes(noteList);
           setCategories(catList);
         })
+        .catch((err: unknown) => {
+          if (controller.signal.aborted || isAbortError(err)) return;
+          setNotes([]);
+          setCategories([]);
+          setLoadError(err instanceof Error ? err.message : '加载学习笔记失败，请稍后重试');
+        })
         .finally(() => {
-          if (!cancelled) setLoading(false);
+          if (!controller.signal.aborted) setLoading(false);
         });
     } else if (active === 'games') {
       api
-        .getGames()
+        .getGames({ signal: controller.signal })
         .then((gameList) => {
-          if (cancelled) return;
+          if (controller.signal.aborted) return;
           setGames(gameList);
         })
-        .catch(() => {
-          if (!cancelled) setGames([]);
+        .catch((err: unknown) => {
+          if (controller.signal.aborted || isAbortError(err)) return;
+          setGames([]);
+          setLoadError(err instanceof Error ? err.message : '加载游戏账号名片失败，请稍后重试');
         })
         .finally(() => {
-          if (!cancelled) setLoading(false);
+          if (!controller.signal.aborted) setLoading(false);
         });
     }
 
     return () => {
-      cancelled = true;
+      controller.abort();
     };
-  }, [active]);
+  }, [active, reloadTick]);
 
   const categoryNameById = useMemo(() => {
     const map = new Map<number, string>();
@@ -352,9 +457,38 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
 
   const handleCopyAccount = async (game: GameItem) => {
     if (!game.account_id) return;
-    try {
-      await navigator.clipboard.writeText(game.account_id);
-      if (!mountedRef.current) return;
+    const seq = ++copySeqRef.current;
+    let copied = false;
+    if (navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(game.account_id);
+        copied = true;
+      } catch {
+        copied = false;
+      }
+    }
+    if (!mountedRef.current || seq !== copySeqRef.current) return;
+    if (!copied) {
+      const textarea = document.createElement('textarea');
+      try {
+        textarea.value = game.account_id;
+        textarea.setAttribute('readonly', '');
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        textarea.style.pointerEvents = 'none';
+        document.body.appendChild(textarea);
+        textarea.select();
+        copied = document.execCommand('copy');
+      } catch {
+        copied = false;
+      } finally {
+        if (textarea.parentNode) {
+          textarea.parentNode.removeChild(textarea);
+        }
+      }
+    }
+    if (!mountedRef.current || seq !== copySeqRef.current) return;
+    if (copied) {
       setCopiedId(game.id);
       notify(`已复制 ${game.name} 账号：${game.account_id}`);
       if (copyTimerRef.current !== null) {
@@ -362,12 +496,11 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
       }
       copyTimerRef.current = window.setTimeout(() => {
         copyTimerRef.current = null;
-        if (mountedRef.current) {
+        if (mountedRef.current && seq === copySeqRef.current) {
           setCopiedId(null);
         }
       }, 2000);
-    } catch {
-      if (!mountedRef.current) return;
+    } else {
       notify('复制失败，请手动选中复制', 'error');
     }
   };
@@ -407,12 +540,13 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
     <>
       <div
         ref={dialogRootRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label={modalHeader.title}
         data-room-inline-dialog="room-modals"
         data-px-theme="cabin"
-        className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-black/58"
+        className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-black/58 outline-none"
         onMouseDown={(e) => {
           backdropDownRef.current =
             e.button === 0 &&
@@ -490,6 +624,7 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
                 </Link>
               )}
               <button
+                ref={closeButtonRef}
                 type="button"
                 onClick={onClose}
                 aria-label="关闭"
@@ -680,6 +815,29 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
                   />
                 ))}
               </div>
+            ) : loadError ? (
+              <div
+                role="alert"
+                className="mx-auto my-6 max-w-md border-2 border-[#c2594b] bg-[#FFF5F3] p-6 text-center text-[#5c1e16]"
+              >
+                <AlertCircle className="mx-auto h-9 w-9 text-[#b93829]" aria-hidden="true" />
+                <p className="mt-2.5 text-sm font-black">
+                  {active === 'bookshelf'
+                    ? '书架资料加载失败'
+                    : active === 'desk'
+                      ? '学习笔记加载失败'
+                      : '游戏名片加载失败'}
+                </p>
+                <p className="mt-1 text-xs text-[#7a362c]">{loadError}</p>
+                <button
+                  type="button"
+                  onClick={() => setReloadTick((t) => t + 1)}
+                  className="px-btn px-btn-accent mt-4 inline-flex items-center gap-1.5"
+                >
+                  <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>重新加载</span>
+                </button>
+              </div>
             ) : active === 'bookshelf' ? (
               filteredResources.length === 0 ? (
                 <div className="py-12 text-center text-sm text-[#6b5a46]">
@@ -703,8 +861,12 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
                   {filteredResources.map((res) => {
                     const effectiveType = inferEffectiveFileType(res);
                     const meta = FILE_TYPE_META[effectiveType] || FILE_TYPE_META.other;
-                    const canPreview = Boolean(res.view_url) && meta.canPreview;
-                    const hasDownloadUrl = Boolean(res.download_url);
+                    const safeViewUrl = sanitizeSafeResourceUrl(res.view_url, {
+                      allowDataImage: effectiveType === 'image',
+                    });
+                    const safeDownloadUrl = sanitizeSafeResourceUrl(res.download_url);
+                    const canPreview = Boolean(safeViewUrl) && meta.canPreview;
+                    const hasDownloadUrl = Boolean(safeDownloadUrl);
                     return (
                       <div
                         key={res.id}
@@ -753,7 +915,7 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
                           )}
                           {hasDownloadUrl ? (
                             <a
-                              href={res.download_url}
+                              href={safeDownloadUrl}
                               download={res.original_name || true}
                               className="px-btn px-btn-accent flex-1 justify-center"
                             >
@@ -851,24 +1013,28 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
               </div>
             ) : (
               <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                {games.map((game) => (
+                {games.map((game) => {
+                  const safeScreenshotUrl = sanitizeSafeResourceUrl(game.screenshot_url, {
+                    allowDataImage: true,
+                  });
+                  return (
                   <div
                     key={game.id}
                     className="overflow-hidden border-2 border-[#cbb899] bg-[#FFFDF8] text-[#1F1B16] transition-colors hover:border-[#593318]"
                   >
-                    {game.screenshot_url ? (
+                    {safeScreenshotUrl ? (
                       <button
                         type="button"
                         onClick={() =>
                           setPreviewImage({
-                            src: game.screenshot_url!,
+                            src: safeScreenshotUrl,
                             alt: `${game.name} 账号截图`,
                           })
                         }
                         className="group relative block h-44 w-full overflow-hidden bg-[#1F1B16]"
                       >
                         <img
-                          src={game.screenshot_url}
+                          src={safeScreenshotUrl}
                           alt={game.name}
                           className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                         />
@@ -936,7 +1102,8 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
                       )}
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>

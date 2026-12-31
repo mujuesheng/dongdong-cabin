@@ -238,13 +238,19 @@ function hasBlockedAncestor(
   return false;
 }
 
-function isElementVisible(el: FocusableEl, boundary?: HTMLElement | null): boolean {
+function isElementVisible(
+  el: FocusableEl,
+  boundary?: HTMLElement | null,
+  opts?: { allowNegativeTabIndex?: boolean }
+): boolean {
   if (!el.isConnected) return false;
   if (isElementDisabledOrInert(el)) return false;
-  const rawTabIndex = el.getAttribute('tabindex');
-  const parsedTabIndex = rawTabIndex !== null ? Number.parseInt(rawTabIndex, 10) : el.tabIndex;
-  const effectiveTabIndex = Number.isFinite(parsedTabIndex) ? parsedTabIndex : el.tabIndex;
-  if (effectiveTabIndex < 0) return false;
+  if (!opts?.allowNegativeTabIndex) {
+    const rawTabIndex = el.getAttribute('tabindex');
+    const parsedTabIndex = rawTabIndex !== null ? Number.parseInt(rawTabIndex, 10) : el.tabIndex;
+    const effectiveTabIndex = Number.isFinite(parsedTabIndex) ? parsedTabIndex : el.tabIndex;
+    if (effectiveTabIndex < 0) return false;
+  }
   if (!(el instanceof SVGElement) && el.getClientRects().length === 0) return false;
   const style = window.getComputedStyle(el);
   if (
@@ -463,25 +469,49 @@ function pickSpatialNext(
   return candidates[(idx + step + candidates.length) % candidates.length] ?? current;
 }
 
-function cycleModalTab(scope: HTMLElement, delta: -1 | 1): boolean {
-  const activeTab = scope.querySelector<HTMLElement>('button[data-active="true"], [role="tab"][aria-selected="true"]');
-  if (!activeTab || !activeTab.parentElement) return false;
+function cycleModalTab(
+  scope: HTMLElement,
+  delta: -1 | 1,
+  opts?: {
+    currentFocus?: FocusableEl | null;
+    onTransferFocus?: (next: FocusableEl) => void;
+  }
+): boolean {
+  const activeTab =
+    scope.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]') ??
+    scope.querySelector<HTMLElement>('button[data-active="true"]');
+  const tabContainer =
+    activeTab?.closest<HTMLElement>('[role="tablist"]') ?? activeTab?.parentElement;
+  if (!activeTab || !tabContainer) return false;
   const higherOverlays = getHigherModalOverlays(scope);
-  const siblings = Array.from(
-    activeTab.parentElement.querySelectorAll<Element>(
-      'button:not([disabled]):not([aria-disabled="true"]):not([aria-hidden="true"]):not([inert]), [role="tab"]:not([disabled]):not([aria-disabled="true"]):not([aria-hidden="true"]):not([inert])'
-    )
-  ).filter(
+  const isAriaTab = activeTab.getAttribute('role') === 'tab';
+  const tabSelector = isAriaTab
+    ? '[role="tab"]:not([disabled]):not([aria-disabled="true"]):not([aria-hidden="true"]):not([inert])'
+    : 'button:not([disabled]):not([aria-disabled="true"]):not([aria-hidden="true"]):not([inert]), [role="tab"]:not([disabled]):not([aria-disabled="true"]):not([aria-hidden="true"]):not([inert])';
+  const siblings = Array.from(tabContainer.querySelectorAll<Element>(tabSelector)).filter(
     (el): el is FocusableEl =>
-      isFocusableDomEl(el) && isElementVisible(el, scope) && !isOccludedByHigherModal(el, higherOverlays)
+      isFocusableDomEl(el) &&
+      isElementVisible(el, scope, { allowNegativeTabIndex: true }) &&
+      !isOccludedByHigherModal(el, higherOverlays)
   );
   if (siblings.length < 2) return false;
   const curIdx = siblings.indexOf(activeTab);
   if (curIdx < 0) return false;
   const next = siblings[(curIdx + delta + siblings.length) % siblings.length];
   if (!next) return false;
+  const wasFocusedOnActiveTab =
+    opts?.currentFocus === activeTab || document.activeElement === activeTab;
   soundEngine.playClick();
   activateFocusTarget(next);
+  if (wasFocusedOnActiveTab) {
+    activeTab.removeAttribute('data-gp-focus');
+    if (opts?.onTransferFocus) {
+      opts.onTransferFocus(next);
+    } else {
+      next.setAttribute('data-gp-focus', 'true');
+      next.focus({ preventScroll: true });
+    }
+  }
   return true;
 }
 
@@ -587,6 +617,13 @@ export function GlobalGamepadFocusNavigator() {
       document.querySelector(CUSTOM_GAMEPAD_SCOPE_SELECTOR) !== null;
     let scopeDirty = true;
     let cancelFallbackRafId: number | null = null;
+    let modalPromptShown = false;
+
+    const updateHasModalScope = (next: boolean) => {
+      if (modalPromptShown === next) return;
+      modalPromptShown = next;
+      setHasModalScope(next);
+    };
 
     const refreshCustomGamepadScopeFlag = () => {
       hasCustomGamepadScope =
@@ -634,7 +671,8 @@ export function GlobalGamepadFocusNavigator() {
             } else if (
               rec.attributeName === 'data-gamepad-owned' ||
               rec.attributeName === 'data-px-fullscreen' ||
-              rec.attributeName === 'aria-modal'
+              rec.attributeName === 'aria-modal' ||
+              rec.attributeName === 'aria-busy'
             ) {
               dirty = true;
             } else if (
@@ -645,14 +683,21 @@ export function GlobalGamepadFocusNavigator() {
               dirty = true;
             }
           } else if (rec.type === 'childList') {
-            for (let j = 0; j < rec.addedNodes.length; j++) {
+            if (
+              lastScopeRef.current &&
+              lastScopeRef.current.getAttribute('aria-busy') === 'true' &&
+              (rec.target === lastScopeRef.current || lastScopeRef.current.contains(rec.target))
+            ) {
+              dirty = true;
+            }
+            for (let j = 0; !customChanged && j < rec.addedNodes.length; j++) {
               if (nodeTouchesGamepadScope(rec.addedNodes[j])) {
                 customChanged = true;
                 dirty = true;
                 break;
               }
             }
-            if (!dirty) {
+            if (!customChanged) {
               for (let j = 0; j < rec.removedNodes.length; j++) {
                 const removed = rec.removedNodes[j];
                 if (
@@ -686,6 +731,7 @@ export function GlobalGamepadFocusNavigator() {
           'data-gamepad-owned',
           'data-px-fullscreen',
           'aria-modal',
+          'aria-busy',
           'hidden',
           'aria-hidden',
           'inert',
@@ -732,7 +778,8 @@ export function GlobalGamepadFocusNavigator() {
           }
           return;
         }
-        if (el === scope || !isElementVisible(el, scope)) {
+        const allowNegativeTab = el.getAttribute('role') === 'tab';
+        if (el === scope || !isElementVisible(el, scope, { allowNegativeTabIndex: allowNegativeTab })) {
           if (focusedRef.current && focusedRef.current !== el) {
             focusedRef.current.removeAttribute('data-gp-focus');
           }
@@ -774,7 +821,7 @@ export function GlobalGamepadFocusNavigator() {
         if (lastScopeRef.current !== null) {
           lastScopeRef.current = null;
           clearFocusRing();
-          setHasModalScope(false);
+          updateHasModalScope(false);
         }
         scopeDirty = false;
         return;
@@ -805,14 +852,15 @@ export function GlobalGamepadFocusNavigator() {
         if (lastScopeRef.current !== null) {
           lastScopeRef.current = null;
           clearFocusRing();
-          setHasModalScope(false);
+          updateHasModalScope(false);
         }
         return;
       }
 
+      const isBusyScope = scope.getAttribute('aria-busy') === 'true';
+
       if (lastScopeRef.current !== scope) {
         lastScopeRef.current = scope;
-        setHasModalScope(true);
         suppressHeldGamepadNavUntilRelease();
         if (
           document.activeElement instanceof HTMLElement &&
@@ -821,13 +869,21 @@ export function GlobalGamepadFocusNavigator() {
         ) {
           clearFocusRing();
           focusedRef.current = document.activeElement;
+          updateHasModalScope(true);
           return;
         }
         if (scope.getAttribute('aria-modal') === 'false' && !hasGamepadInput) {
           clearFocusRing();
+          updateHasModalScope(!isBusyScope || getFocusableElements(scope, scope).length > 0);
           return;
         }
         const focusables = getFocusableElements(scope, scope);
+        const isBusyEmpty = isBusyScope && focusables.length === 0;
+        updateHasModalScope(!isBusyEmpty);
+        if (isBusyEmpty) {
+          clearFocusRing();
+          return;
+        }
         const preferred = pickPreferredInitialFocus(focusables);
         applyFocus(preferred, scope);
         return;
@@ -864,8 +920,17 @@ export function GlobalGamepadFocusNavigator() {
       }
 
       const needFocusScan =
-        hasGamepadInput || focusDetached || (!activeEditableInScope && !current);
+        hasGamepadInput ||
+        focusDetached ||
+        (!activeEditableInScope && !current) ||
+        (isBusyScope && scopeNeedsRefresh);
       const focusables = needFocusScan ? getFocusableElements(scope, scope) : null;
+      const isBusyEmpty = Boolean(isBusyScope && focusables !== null && focusables.length === 0);
+      if (focusables !== null) {
+        updateHasModalScope(!isBusyEmpty);
+      } else if (!isBusyScope) {
+        updateHasModalScope(true);
+      }
 
       if (activeEditableInScope) {
         // Keep focus on active editable inputs/textareas/selects/contentEditable inside the modal
@@ -902,15 +967,29 @@ export function GlobalGamepadFocusNavigator() {
       const isCapturingKeybind =
         scope.getAttribute('data-keybind-capturing') === 'true' ||
         Boolean(scope.closest('[data-keybind-capturing="true"]')) ||
-        Boolean(document.querySelector('[data-keybind-capturing="true"]'));
+        Boolean(scope.querySelector('[data-keybind-capturing="true"]'));
 
       if (!isCapturingKeybind && focusables && focusables.length > 0) {
         if (!activeEditableInScope) {
           if (snap.justPressed.lb) {
-            if (cycleModalTab(scope, -1)) return;
+            if (
+              cycleModalTab(scope, -1, {
+                currentFocus: focusedRef.current,
+                onTransferFocus: (next) => applyFocus(next, scope),
+              })
+            ) {
+              return;
+            }
           }
           if (snap.justPressed.rb) {
-            if (cycleModalTab(scope, 1)) return;
+            if (
+              cycleModalTab(scope, 1, {
+                currentFocus: focusedRef.current,
+                onTransferFocus: (next) => applyFocus(next, scope),
+              })
+            ) {
+              return;
+            }
           }
         }
 
@@ -971,6 +1050,9 @@ export function GlobalGamepadFocusNavigator() {
       }
 
       if (snap.justPressed.cancel) {
+        if (isBusyEmpty) {
+          return;
+        }
         if (typeof document !== 'undefined' && document.fullscreenElement) {
           document.exitFullscreen?.().catch(() => {});
           return;
@@ -1068,6 +1150,7 @@ export function GlobalGamepadFocusNavigator() {
       document.removeEventListener('focusin', handleFocusIn, true);
       clearFocusRing();
       lastScopeRef.current = null;
+      modalPromptShown = false;
       setHasModalScope(false);
     };
   }, [connected]);

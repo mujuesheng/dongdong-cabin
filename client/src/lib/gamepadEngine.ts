@@ -505,10 +505,6 @@ class GamepadEngine {
       this.suppressedUntilRelease.clear();
       this.suppressedActionsUntilRelease.clear();
       this.suppressedNavDirsUntilRelease.clear();
-      if (this.isDocumentVisible() && (this.isDocumentFocused() || hasActiveVirtualGamepad())) {
-        this.suppressEdgesOnNextResume = false;
-        this.suppressSynthEdgesOnNextResume = false;
-      }
       if (this.synthStarted) {
         this.startSynthLoopIfNeeded();
       }

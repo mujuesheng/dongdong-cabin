@@ -788,7 +788,8 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
   ctx.imageSmoothingEnabled = false;
   const season: TownSeason = s.season ?? 'spring';
   const reducedMotion = s.reducedMotion ?? isPixelcoreReducedMotion();
-  const fxTimeMs = reducedMotion ? 0 : s.timeMs;
+  const safeTimeMs = Number.isFinite(s.timeMs) ? Math.max(0, s.timeMs) : 0;
+  const fxTimeMs = reducedMotion ? 0 : safeTimeMs;
   const weatherParticlesEnabled = loadGameSettings().weatherParticlesEnabled;
   const outdoorSceneId: HdSceneId = resolveSeasonalOutdoorSceneId(s.zone, season);
   // Preload spring fallback & current seasonal plate; fall back cleanly to spring while a seasonal plate loads
@@ -933,7 +934,7 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
       // Preload pixel-exact foreground station plate (snow-capped winter version in winter!)
       const stationFgId: HdSceneId = season === 'winter' ? 'outdoor_station_fg_winter' : 'outdoor_station_fg';
       const stationFgImg = getLoadedHdSceneImage(stationFgId) ?? getLoadedHdSceneImage('outdoor_station_fg');
-      if (s.trainProgress !== null) {
+      if (s.trainProgress !== null && Number.isFinite(s.trainProgress)) {
         // Layer 1: Live canonical HD train (Normal Vintage / K404 Cursed / K404 Astral) flush on the LOWER front steel rail (bottomY = 244)
         const trainVis = resolveCanonicalTrainVisuals(s.skyMode);
         const tx = Math.round(s.trainProgress * 2);
@@ -1208,7 +1209,7 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
       skyMode: s.skyMode,
       soaking: Boolean(s.soaking),
       season,
-      timeMs: s.timeMs,
+      timeMs: safeTimeMs,
       reducedMotion: s.reducedMotion,
       weatherParticlesEnabled,
     });
@@ -1219,7 +1220,7 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
       skyMode: 'night',
       gachaSpinning: Boolean(s.gachaSpinning),
       season,
-      timeMs: s.timeMs,
+      timeMs: safeTimeMs,
       reducedMotion: s.reducedMotion,
       weatherParticlesEnabled,
     });
@@ -1316,7 +1317,9 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
   } else if (s.zone === 'pond') {
     drawHiResPondScene(ctx, pal, s.fishing, fxTimeMs, season);
   } else if (s.zone === 'station') {
-    drawHiResStationScene(ctx, pal, s.trainProgress, fxTimeMs, season, s.skyMode, Boolean(s.trainDocked));
+    const safeTrainProgress =
+      s.trainProgress !== null && Number.isFinite(s.trainProgress) ? s.trainProgress : null;
+    drawHiResStationScene(ctx, pal, safeTrainProgress, fxTimeMs, season, s.skyMode, Boolean(s.trainDocked));
   }
 
   // 4. Ambient sky tint + crisp golden-hour rim warmth, evening lantern pools & layered seasonal weather particles
@@ -1390,7 +1393,8 @@ export function clearLivingMixPlateCache(): void {
 
 export function renderIndoorScene(ctx: CanvasRenderingContext2D, s: IndoorRenderState) {
   ctx.imageSmoothingEnabled = false;
-  const indoorFxTimeMs = (s.reducedMotion ?? isPixelcoreReducedMotion()) ? 0 : s.timeMs;
+  const safeTimeMs = Number.isFinite(s.timeMs) ? Math.max(0, s.timeMs) : 0;
+  const indoorFxTimeMs = (s.reducedMotion ?? isPixelcoreReducedMotion()) ? 0 : safeTimeMs;
   const targetSceneId: HdSceneId =
     s.room === 'living' ? getLivingThemeSceneId(s.decor.wallFloor) : ((`indoor_${s.room}`) as HdSceneId);
 

@@ -111,24 +111,34 @@ export function ResourceCard({
 
   return (
     <div className="group flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl border border-zinc-200/90 bg-white transition-all hover:border-indigo-300/80 hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-indigo-700/70">
-      {!compact && effectiveType === 'image' && Boolean(safeImageViewUrl) && (
-        <button
-          type="button"
-          onClick={() => onPreview?.(resource)}
-          className="relative h-40 w-full overflow-hidden border-b border-zinc-100 bg-zinc-100 text-left dark:border-zinc-800 dark:bg-zinc-950"
-        >
-          <img
-            src={safeImageViewUrl}
-            alt={resource.title}
-            loading="lazy"
-            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-          />
-          <span className="absolute right-2.5 bottom-2.5 inline-flex items-center gap-1 rounded-lg bg-black/65 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur-sm">
-            <Eye className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>点击预览</span>
-          </span>
-        </button>
-      )}
+      {!compact && effectiveType === 'image' && Boolean(safeImageViewUrl) &&
+        (onPreview ? (
+          <button
+            type="button"
+            onClick={() => onPreview(resource)}
+            className="relative h-40 w-full overflow-hidden border-b border-zinc-100 bg-zinc-100 text-left dark:border-zinc-800 dark:bg-zinc-950"
+          >
+            <img
+              src={safeImageViewUrl}
+              alt={resource.title}
+              loading="lazy"
+              className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+            />
+            <span className="absolute right-2.5 bottom-2.5 inline-flex items-center gap-1 rounded-lg bg-black/65 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur-sm">
+              <Eye className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>点击预览</span>
+            </span>
+          </button>
+        ) : (
+          <div className="relative h-40 w-full overflow-hidden border-b border-zinc-100 bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-950">
+            <img
+              src={safeImageViewUrl}
+              alt={resource.title}
+              loading="lazy"
+              className="h-full w-full object-cover"
+            />
+          </div>
+        ))}
 
       <div className="flex min-w-0 flex-1 flex-col p-4">
         <div className="flex min-w-0 items-start gap-3">

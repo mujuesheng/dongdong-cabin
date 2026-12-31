@@ -415,9 +415,20 @@ const CHAR_ACC_SLOT: Partial<Record<AccessoryType, number>> = {
 // =========================================================================
 // Color Math Helpers (Luminance-Preserving NB3 Shading Recolor!)
 // =========================================================================
-function hexToRgb(hex: string): [number, number, number] {
-  const clean = hex.replace('#', '');
-  if (clean.length !== 6) return [128, 128, 128];
+function normalizeHex(v: unknown): string {
+  return typeof v === 'string' ? v.trim().toLowerCase() : '';
+}
+
+function isValidHex6(v: unknown): v is string {
+  if (typeof v !== 'string') return false;
+  return /^#?[0-9a-f]{6}$/i.test(v.trim());
+}
+
+function hexToRgb(hex: unknown): [number, number, number] {
+  if (typeof hex !== 'string') return [128, 128, 128];
+  const trimmed = hex.trim();
+  const clean = trimmed.startsWith('#') ? trimmed.slice(1) : trimmed;
+  if (!/^[0-9a-f]{6}$/i.test(clean)) return [128, 128, 128];
   const n = parseInt(clean, 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
@@ -490,13 +501,22 @@ function recolorPixelPreserveShade(
   return hsvToRgb(th + hueShift, nextS, nextV);
 }
 
-function sameHex(a?: string, b?: string): boolean {
-  return (a || '').trim().toLowerCase() === (b || '').trim().toLowerCase();
+function sameHex(a?: unknown, b?: unknown): boolean {
+  const na = normalizeHex(a);
+  const nb = normalizeHex(b);
+  if (na === nb) return true;
+  const ca = na.startsWith('#') ? na.slice(1) : na;
+  const cb = nb.startsWith('#') ? nb.slice(1) : nb;
+  return /^[0-9a-f]{6}$/i.test(ca) && ca === cb;
 }
 
-function isNativeColor(val: string | undefined, nativeHex: string): boolean {
-  const clean = (val || '').trim().toLowerCase();
-  return !clean || clean === 'native' || clean === nativeHex.trim().toLowerCase();
+function isNativeColor(val: unknown, nativeHex: string): boolean {
+  const clean = normalizeHex(val);
+  return !clean || clean === 'native' || sameHex(clean, nativeHex);
+}
+
+function hasCustomPetOutfit(outfit: unknown): outfit is Exclude<PetOutfit, 'none'> {
+  return typeof outfit === 'string' && Object.prototype.hasOwnProperty.call(PET_ACC_SLOT, outfit);
 }
 
 // =========================================================================
@@ -1228,13 +1248,14 @@ export function getCustomizedNb3CharacterCanvas(
  * AFTER fur/belly recoloring so outfits are mathematically 100% immune to color bleed!
  */
 export function needsPetCustomization(config: PetConfig): boolean {
-  if (config.outfit !== 'none') return true;
+  if (!config || typeof config !== 'object') return false;
+  if (hasCustomPetOutfit(config.outfit)) return true;
   const meta = PET_SPECIES_OPTIONS.find((p) => p.id === config.species);
   if (!meta) return false;
-  return (
-    !sameHex(config.furColor, meta.defaultFur) ||
-    !sameHex(config.accentColor, meta.defaultAccent)
-  );
+  const furChanged = isValidHex6(config.furColor) && !sameHex(config.furColor, meta.defaultFur);
+  const accentChanged =
+    isValidHex6(config.accentColor) && !sameHex(config.accentColor, meta.defaultAccent);
+  return furChanged || accentChanged;
 }
 
 type PetPixelRole = 'fur' | 'accent' | 'keep';
@@ -1704,34 +1725,46 @@ export function getCustomizedNb3PetCanvas(
 ): HTMLCanvasElement | null {
   if (
     typeof document === 'undefined' ||
+    !config ||
+    typeof config !== 'object' ||
     !baseImg.complete ||
     baseImg.naturalWidth <= 0 ||
     baseImg.naturalHeight <= 0
   ) {
     return null;
   }
-  const bespokeBaked = Boolean(options?.bespokeOutfitBaked && config.outfit !== 'none');
+  const validOutfit: Exclude<PetOutfit, 'none'> | null = hasCustomPetOutfit(config.outfit)
+    ? config.outfit
+    : null;
+  const bespokeBaked = Boolean(options?.bespokeOutfitBaked && validOutfit !== null);
   const meta = PET_SPECIES_OPTIONS.find((p) => p.id === config.species);
-  const furChanged = meta ? !sameHex(config.furColor, meta.defaultFur) : false;
-  const accentChanged = meta ? !sameHex(config.accentColor, meta.defaultAccent) : false;
+  const furChanged = meta
+    ? isValidHex6(config.furColor) && !sameHex(config.furColor, meta.defaultFur)
+    : false;
+  const accentChanged = meta
+    ? isValidHex6(config.accentColor) && !sameHex(config.accentColor, meta.defaultAccent)
+    : false;
 
   if (bespokeBaked) {
     // Bespoke per-outfit walk sheet already has the outfit baked in! If colors are native, render pristine WebP directly.
     if (!furChanged && !accentChanged) return null;
-  } else if (!needsPetCustomization(config)) {
+  } else if (validOutfit === null && !furChanged && !accentChanged) {
     return null;
   }
 
   const anchor = PET_NB3_ANCHORS[config.species] ?? PET_NB3_ANCHORS.cat;
-  const accSheet = !bespokeBaked && config.outfit !== 'none' ? ensurePetAccSheet() : null;
+  const accSheet = !bespokeBaked && validOutfit !== null ? ensurePetAccSheet() : null;
   const accReady = Boolean(accSheet?.ready);
+  if (!furChanged && !accentChanged && (!accReady || !accSheet)) {
+    return null;
+  }
 
   const key = [
     bespokeBaked ? 'pet_hd256_bespoke_v1' : 'pet_hd256_v1',
     config.species,
-    config.outfit,
-    (config.furColor || '').trim().toLowerCase(),
-    (config.accentColor || '').trim().toLowerCase(),
+    validOutfit ?? 'none',
+    furChanged ? normalizeHex(config.furColor) : '',
+    accentChanged ? normalizeHex(config.accentColor) : '',
     accReady ? '1' : '0',
     baseImg.src,
     baseImg.naturalWidth,
@@ -1796,7 +1829,7 @@ export function getCustomizedNb3PetCanvas(
       const fx0 = f * cell;
       const bw = Math.max(1, x1 - x0);
       const bh = Math.max(1, y1 - y0);
-      const bakedOutfit = bespokeBaked ? config.outfit : 'none';
+      const bakedOutfit: PetOutfit = bespokeBaked && validOutfit ? validOutfit : 'none';
       const refBodyH =
         bakedOutfit !== 'none'
           ? Math.max(1, Math.min(bh, Math.round((PET_HD256_NATIVE_BODY_H[config.species] * cell) / 256)))
@@ -1914,7 +1947,7 @@ export function getCustomizedNb3PetCanvas(
   }
 
   // Layer 2: Composite fallback HD-256 pet accessory ONLY for species not yet migrated to bespoke per-outfit sheets
-  if (!bespokeBaked && config.outfit !== 'none' && accReady && accSheet) {
+  if (!bespokeBaked && validOutfit !== null && accReady && accSheet) {
     const out = document.createElement('canvas');
     out.width = w;
     out.height = h;
@@ -1941,14 +1974,14 @@ export function getCustomizedNb3PetCanvas(
           octx.clip();
           octx.translate(fx, 0);
 
-          if (config.outfit === 'wings') {
+          if (validOutfit === 'wings') {
             drawHd256PetAccessory(octx, accSheet.img, config.species, 'wings', anchor, frameDy, cell);
             octx.imageSmoothingEnabled = false;
             octx.drawImage(recolorCanvas, fx, 0, cell, cell, 0, 0, cell, cell);
           } else {
             octx.imageSmoothingEnabled = false;
             octx.drawImage(recolorCanvas, fx, 0, cell, cell, 0, 0, cell, cell);
-            drawHd256PetAccessory(octx, accSheet.img, config.species, config.outfit, anchor, frameDy, cell);
+            drawHd256PetAccessory(octx, accSheet.img, config.species, validOutfit, anchor, frameDy, cell);
           }
         } finally {
           octx.restore();

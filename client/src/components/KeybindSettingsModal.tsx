@@ -16,7 +16,10 @@ import {
   type DungeonActionId,
   type KeybindMap,
 } from '../lib/keybinds';
-import { isElementTopmostDialog } from '../lib/externalDialogTracker';
+import {
+  isElementTopmostDialog,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 import { soundEngine } from '../lib/sound';
 
 const ACTION_ICON_MAP: Record<DungeonActionId, PixelUiIconName> = {
@@ -413,6 +416,20 @@ export function KeybindSettingsModal({
       }
     };
 
+    const onFullscreenChange = () => {
+      if (typeof document !== 'undefined' && !document.fullscreenElement) {
+        setListening(null);
+        setNotice({ tone: 'info', text: '已退出全屏并自动取消本次按键录制' });
+      }
+    };
+
+    const unsubDialogs = subscribeVisibleDialogs(() => {
+      if (!isElementTopmostDialog(modalRef.current)) {
+        setListening(null);
+        setNotice({ tone: 'info', text: '已自动取消本次按键录制' });
+      }
+    });
+
     const onMouseDown = (e: MouseEvent) => {
       if (!armed) return;
       if (!isElementTopmostDialog(modalRef.current)) return;
@@ -452,14 +469,17 @@ export function KeybindSettingsModal({
     window.addEventListener('contextmenu', onContextMenu, true);
     window.addEventListener('blur', cancelCaptureOnFocusLoss);
     document.addEventListener('visibilitychange', onVisibilityChange);
+    document.addEventListener('fullscreenchange', onFullscreenChange);
 
     return () => {
       window.clearTimeout(armTimer);
+      unsubDialogs();
       window.removeEventListener('keydown', onKeyDown, true);
       window.removeEventListener('mousedown', onMouseDown, true);
       window.removeEventListener('contextmenu', onContextMenu, true);
       window.removeEventListener('blur', cancelCaptureOnFocusLoss);
       document.removeEventListener('visibilitychange', onVisibilityChange);
+      document.removeEventListener('fullscreenchange', onFullscreenChange);
     };
   }, [listening, syncedKeybinds, commitKeybinds, onClose, playTactileClick, playTactileSwitch]);
 

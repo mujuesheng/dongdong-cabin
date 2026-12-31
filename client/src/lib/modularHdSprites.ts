@@ -291,12 +291,31 @@ function computeKineticPose8(
   flash: boolean,
   isBoss: boolean
 ): KineticPose8 {
-  const phaseSeed = kinetic.phaseSeed ?? 0;
-  const timeMs = kinetic.timeMs + phaseSeed * 137;
-  const vx = kinetic.vx;
-  const vy = kinetic.vy;
+  const safeTimeBase = typeof kinetic.timeMs === 'number' && Number.isFinite(kinetic.timeMs) ? kinetic.timeMs : 0;
+  const phaseSeed =
+    typeof kinetic.phaseSeed === 'number' && Number.isFinite(kinetic.phaseSeed) ? kinetic.phaseSeed : 0;
+  const rawTimeSum = safeTimeBase + phaseSeed * 137;
+  const timeMs = Number.isFinite(rawTimeSum) ? rawTimeSum : safeTimeBase;
+  const vx = typeof kinetic.vx === 'number' && Number.isFinite(kinetic.vx) ? kinetic.vx : 0;
+  const vy = typeof kinetic.vy === 'number' && Number.isFinite(kinetic.vy) ? kinetic.vy : 0;
   const absVx = Math.abs(vx);
-  const enragedPhase = kinetic.enragedPhase ?? 1;
+  const hurtFlash =
+    typeof kinetic.hurtFlash === 'number' && Number.isFinite(kinetic.hurtFlash)
+      ? Math.max(0, kinetic.hurtFlash)
+      : undefined;
+  const enragedPhase =
+    typeof kinetic.enragedPhase === 'number' && Number.isFinite(kinetic.enragedPhase)
+      ? kinetic.enragedPhase
+      : 1;
+  const aiTimerMs =
+    typeof kinetic.aiTimerMs === 'number' && Number.isFinite(kinetic.aiTimerMs) && kinetic.aiTimerMs >= 0
+      ? kinetic.aiTimerMs
+      : undefined;
+  const _altitudePx =
+    typeof kinetic.altitudePx === 'number' && Number.isFinite(kinetic.altitudePx)
+      ? Math.max(0, kinetic.altitudePx)
+      : 0;
+  void _altitudePx;
   const bandMult = isBoss ? 1.45 : 1;
   const defaultAccent = isBoss
     ? enragedPhase >= 3
@@ -306,9 +325,9 @@ function computeKineticPose8(
   const rimColor = kinetic.accentColor || defaultAccent;
 
   // 1) Damped Elastic Hurt Knockback Recoil (60fps smooth spring instead of discrete step snap)
-  if (flash || (kinetic.hurtFlash ?? 0) > 0) {
-    const rawHurt = kinetic.hurtFlash ?? (flash ? 140 : 0);
-    const hurtNorm = rawHurt > 2 ? Math.min(1, rawHurt / 180) : Math.min(1, rawHurt);
+  if (flash || (hurtFlash ?? 0) > 0) {
+    const rawHurt = hurtFlash ?? (flash ? 140 : 0);
+    const hurtNorm = rawHurt > 2 ? Math.min(1, rawHurt / 180) : Math.max(0, Math.min(1, rawHurt));
     const springOsc = Math.cos((1 - hurtNorm) * Math.PI * 2.5) * hurtNorm;
     const squash = 1 - (isBoss ? 0.08 : 0.11) * hurtNorm;
     const stretch = 1 / Math.sqrt(squash);
@@ -338,10 +357,9 @@ function computeKineticPose8(
   // 2) Continuous Monotonic Telegraph Windup (smooth coil-back + rear lean + ramping micro-tremor + charge ring)
   if (kinetic.aiState === 'telegraph') {
     const windowMs = isBoss ? (enragedPhase >= 2 ? 520 : 660) : 520;
-    const rawTimer = kinetic.aiTimerMs;
     const charge =
-      rawTimer !== undefined && rawTimer >= 0
-        ? Math.max(0, Math.min(1, 1 - rawTimer / windowMs))
+      aiTimerMs !== undefined
+        ? Math.max(0, Math.min(1, 1 - aiTimerMs / windowMs))
         : 0.5 + 0.5 * Math.sin(timeMs * 0.011);
     const eased = 1 - (1 - charge) * (1 - charge); // smooth easeOutQuad coil
     const rageBoost = enragedPhase >= 2 ? 1.035 : 1.0;
@@ -376,11 +394,10 @@ function computeKineticPose8(
   // 3) Smooth Explosive Attack / OrbCast Lunge (continuous easeOutQuart lunge + dynamic lean + 2-step velocity smear)
   if (kinetic.aiState === 'attack' || kinetic.aiState === 'orbCast') {
     const windowMs = isBoss ? 480 : 380;
-    const rawTimer = kinetic.aiTimerMs;
     const progress =
-      rawTimer !== undefined && rawTimer >= 0
-        ? Math.max(0, Math.min(1, 1 - rawTimer / windowMs))
-        : ((timeMs % 420) / 420);
+      aiTimerMs !== undefined
+        ? Math.max(0, Math.min(1, 1 - aiTimerMs / windowMs))
+        : ((((timeMs % 420) + 420) % 420) / 420);
     // Peak burst early (progress 0..0.35), smooth elastic decay to neutral (0.35..1.0)
     const burst =
       progress < 0.28
@@ -473,11 +490,10 @@ function computeKineticPose8(
 
   // 5) Smooth Elastic Recover Settle (damped spring return from Attack into Idle)
   if (kinetic.aiState === 'recover') {
-    const rawTimer = kinetic.aiTimerMs;
     const tNorm =
-      rawTimer !== undefined && rawTimer >= 0
-        ? Math.max(0, Math.min(1, 1 - rawTimer / 450))
-        : ((timeMs % 500) / 500);
+      aiTimerMs !== undefined
+        ? Math.max(0, Math.min(1, 1 - aiTimerMs / 450))
+        : ((((timeMs % 500) + 500) % 500) / 500);
     const settle = Math.exp(-tNorm * 3.8) * Math.cos(tNorm * Math.PI * 2.2);
     const sx = 1.0 + 0.055 * settle;
     const sy = 1.0 / sx;
@@ -584,7 +600,7 @@ function drawPixelContactShadow(
   accentColor?: string,
   highlightPulse = false
 ): void {
-  const alt = Math.max(0, altitudePx);
+  const alt = Number.isFinite(altitudePx) ? Math.max(0, altitudePx) : 0;
   const altScale = Math.max(0.36, 1 - alt / 150);
   const rw = Math.max(10, Math.round(baseWidthPx * altScale * (0.86 + 0.14 * scaleX)));
   const halfW = Math.round(rw / 2);
@@ -716,7 +732,10 @@ function drawKineticBboxSprite(
   const ry = Math.round(bottomY + bobY + pose.offsetY + shadowFootOffset);
 
   // 1) Dynamic Ground Contact Shadow (anchored to floor using altitudePx!)
-  const rawAlt = Math.max(0, kinetic.altitudePx ?? 0);
+  const rawAlt =
+    typeof kinetic.altitudePx === 'number' && Number.isFinite(kinetic.altitudePx)
+      ? Math.max(0, kinetic.altitudePx)
+      : 0;
   const effectiveAlt = kinetic.grounded ? rawAlt : Math.max(rawAlt, 8);
   const shadowFloorY = Math.round(bottomY + effectiveAlt);
   const shadowBaseW = Math.max(isBoss ? 34 : 18, Math.round(baseDestW * (isBoss ? 0.68 : 0.72)));
@@ -920,7 +939,16 @@ function resolve8fActionOrder(
   flash: boolean,
   isBoss: boolean
 ): readonly Modular8fAction[] {
-  if (!isBoss && (flash || (kinetic.hurtFlash ?? 0) > 0 || frameIdx === 3)) {
+  const safeHurtFlash =
+    typeof kinetic.hurtFlash === 'number' && Number.isFinite(kinetic.hurtFlash)
+      ? kinetic.hurtFlash
+      : 0;
+  const safeEnragedPhase =
+    typeof kinetic.enragedPhase === 'number' && Number.isFinite(kinetic.enragedPhase)
+      ? kinetic.enragedPhase
+      : 1;
+  const safeVx = typeof kinetic.vx === 'number' && Number.isFinite(kinetic.vx) ? kinetic.vx : 0;
+  if (!isBoss && (flash || safeHurtFlash > 0 || frameIdx === 3)) {
     return ['hurt', 'idle'];
   }
   if (kinetic.aiState === 'telegraph' || frameIdx === 1) {
@@ -929,10 +957,10 @@ function resolve8fActionOrder(
   if (kinetic.aiState === 'attack' || kinetic.aiState === 'orbCast' || kinetic.aiState === 'jump' || frameIdx === 2) {
     return ['attack', 'idle'];
   }
-  if (isBoss && ((kinetic.enragedPhase ?? 1) >= 2 || frameIdx === 3)) {
-    return Math.abs(kinetic.vx) > 0.22 ? ['enraged', 'move', 'idle'] : ['enraged', 'idle'];
+  if (isBoss && (safeEnragedPhase >= 2 || frameIdx === 3)) {
+    return Math.abs(safeVx) > 0.22 ? ['enraged', 'move', 'idle'] : ['enraged', 'idle'];
   }
-  if (Math.abs(kinetic.vx) > 0.22 && kinetic.grounded) {
+  if (Math.abs(safeVx) > 0.22 && kinetic.grounded) {
     return ['move', 'idle'];
   }
   return ['idle'];
@@ -983,7 +1011,10 @@ function tryDrawTrue8fSheet(
   const dw = Math.max(1, Math.round(sw * pxScale));
   const dh = Math.max(1, Math.round(sh * pxScale));
 
-  const rawAlt = Math.max(0, kinetic.altitudePx ?? 0);
+  const rawAlt =
+    typeof kinetic.altitudePx === 'number' && Number.isFinite(kinetic.altitudePx)
+      ? Math.max(0, kinetic.altitudePx)
+      : 0;
   const effectiveAlt = kinetic.grounded ? rawAlt : Math.max(rawAlt, 8);
   const shadowFloorY = Math.round(bottomY + effectiveAlt);
   drawPixelContactShadow(

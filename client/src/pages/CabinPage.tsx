@@ -18,6 +18,7 @@ import { disposePixelcoreLightingResources } from '../lib/pixelcoreLighting2D';
 import { horrorAudio } from '../lib/horrorTheaterEngine';
 import { disposeHorrorChaseAudio } from '../lib/horrorChaseEngine';
 import { clearCompositedBackdropCache } from '../lib/hdSceneBackdrop';
+import { disposeNb3CustomizationCache } from '../lib/nb3Customization';
 import {
   PixelSceneTransition,
   getPixelTransitionKind,
@@ -672,6 +673,7 @@ export function CabinPage() {
       }
       if (next === 'dungeon') {
         clearCompositedBackdropCache();
+        disposeNb3CustomizationCache();
       }
       const prev = zoneRef.current;
       if (prev !== next) {
@@ -1779,6 +1781,7 @@ export function CabinPage() {
     });
     closeAllTransientModals();
     clearCompositedBackdropCache();
+    disposeNb3CustomizationCache();
     setShowTitleScreen(true);
   };
 
@@ -1936,6 +1939,8 @@ export function CabinPage() {
       disposePixelcoreLightingResources();
       horrorAudio.dispose();
       disposeHorrorChaseAudio();
+      clearCompositedBackdropCache();
+      disposeNb3CustomizationCache();
     };
   }, []);
 

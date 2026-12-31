@@ -544,16 +544,33 @@ function DraggableControlWrapper({
     startCy: number;
   } | null>(null);
 
+  const releaseDragCapture = useCallback(() => {
+    const active = dragStateRef.current;
+    if (!active || !wrapperRef.current) return;
+    try {
+      if (
+        typeof wrapperRef.current.hasPointerCapture !== 'function' ||
+        wrapperRef.current.hasPointerCapture(active.pointerId)
+      ) {
+        wrapperRef.current.releasePointerCapture(active.pointerId);
+      }
+    } catch {
+      // Ignore unsupported capture release
+    }
+  }, []);
+
   useEffect(() => {
     if (!editMode) {
+      releaseDragCapture();
       dragStateRef.current = null;
       setDragging(false);
     }
-  }, [editMode]);
+  }, [editMode, releaseDragCapture]);
 
   useEffect(() => {
     if (!editMode) return;
     const cancelDrag = () => {
+      releaseDragCapture();
       dragStateRef.current = null;
       setDragging(false);
     };
@@ -578,9 +595,10 @@ function DraggableControlWrapper({
       window.removeEventListener('pointerup', handleWindowPointerEnd, true);
       window.removeEventListener('pointercancel', handleWindowPointerEnd, true);
       document.removeEventListener('visibilitychange', handleVisibility);
+      releaseDragCapture();
       dragStateRef.current = null;
     };
-  }, [editMode]);
+  }, [editMode, releaseDragCapture]);
 
   const combinedScale = resolveAccessibleControlScale(meta, slot.scale, viewportScale);
   const clamped = resolveSlotCenterPx(slot, meta, viewport.w, viewport.h, safeArea);
@@ -599,6 +617,7 @@ function DraggableControlWrapper({
   const handleEditPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!editMode) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (dragStateRef.current !== null && dragStateRef.current.pointerId !== e.pointerId) return;
     e.preventDefault();
     e.stopPropagation();
     onSelect(id);
@@ -1361,12 +1380,17 @@ export function DungeonTouchControls({
       setTouchEnabled(true);
     }
     if (!draftLayout.customized) {
-      resetTouchLayoutStorage(mode);
+      const persisted = resetTouchLayoutStorage(mode);
       const resetCopy: TouchLayoutConfig<AnyTouchControlId> = {
         ...draftLayout,
         customized: false,
       };
       setSavedLayout(resetCopy);
+      if (!persisted) {
+        setPanelCollapsed(false);
+        setEditorNotice('浏览器存储空间已满或受限，默认布局重置仅在本次会话内生效');
+        return;
+      }
       onCloseEdit?.(true);
       return;
     }
@@ -1374,12 +1398,16 @@ export function DungeonTouchControls({
       ...draftLayout,
       customized: true,
     };
-    if (mode === 'dorm') {
-      saveTouchLayout('dorm', toSave as TouchLayoutConfig<DormTouchControlId>);
-    } else {
-      saveTouchLayout('dungeon', toSave as TouchLayoutConfig<DungeonTouchControlId>);
-    }
+    const persisted =
+      mode === 'dorm'
+        ? saveTouchLayout('dorm', toSave as TouchLayoutConfig<DormTouchControlId>)
+        : saveTouchLayout('dungeon', toSave as TouchLayoutConfig<DungeonTouchControlId>);
     setSavedLayout(toSave);
+    if (!persisted) {
+      setPanelCollapsed(false);
+      setEditorNotice('浏览器存储空间已满或受限，自定义布局已仅在本次会话内生效（刷新后可能无法保留）');
+      return;
+    }
     onCloseEdit?.(true);
   };
 
@@ -2103,7 +2131,11 @@ export function DungeonTouchControls({
               </div>
 
               {editorNotice && (
-                <div className="stardew-tag mt-1.5 px-2 py-0.5 text-[10px] font-black sm:mt-2 sm:px-2.5 sm:py-1 [@media(max-height:460px)]:mt-1 [@media(max-height:460px)]:py-0.5">
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="stardew-tag mt-1.5 px-2 py-0.5 text-[10px] font-black sm:mt-2 sm:px-2.5 sm:py-1 [@media(max-height:460px)]:mt-1 [@media(max-height:460px)]:py-0.5"
+                >
                   {editorNotice}
                 </div>
               )}

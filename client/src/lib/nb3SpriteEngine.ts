@@ -370,6 +370,16 @@ interface CachedSprite {
   retries?: number;
 }
 
+function isSpriteEntryDrawable(entry: CachedSprite | null): entry is CachedSprite {
+  return (
+    entry !== null &&
+    entry.status === 'ready' &&
+    entry.img.complete &&
+    entry.img.naturalWidth > 0 &&
+    entry.img.naturalHeight > 0
+  );
+}
+
 const spriteCache = new Map<string, CachedSprite>();
 
 function disposeCachedSprite(entry: CachedSprite): void {
@@ -844,7 +854,7 @@ export function drawNb3ActionPose(
     const key8f = `${skinKey}_${act8}`;
     if (READY_8F_ACTIONS.has(key8f)) {
       const cached8f = getOrLoadAction8f(key8f);
-      if (cached8f && cached8f.status === 'ready') {
+      if (isSpriteEntryDrawable(cached8f)) {
         const cell8 = Math.max(1, cached8f.img.naturalHeight);
         const cols8 = Math.max(1, Math.floor(cached8f.img.naturalWidth / cell8));
         const fIdx = resolveAction8fFrame(act8, tMs, cols8);
@@ -894,7 +904,7 @@ export function drawNb3ActionPose(
 
   if (!meta.actionsFile) return false;
   const cached = getOrLoadSprite(meta.actionsFile);
-  if (!cached || cached.status !== 'ready') return false;
+  if (!isSpriteEntryDrawable(cached)) return false;
 
   const totalCols = Math.max(1, Math.floor(cached.img.naturalWidth / meta.cell));
   let frameIdx = ACTION_POSE_INDEX[pose];
@@ -990,7 +1000,7 @@ export function drawNb3SleepingHead(
   const sleepSkinKey = resolveAction8fSkinKey(id, opts.characterConfig);
   if (sleepSkinKey && READY_8F_ACTIONS.has(`${sleepSkinKey}_sleep_breathe`)) {
     const cachedSleep = getOrLoadAction8f(`${sleepSkinKey}_sleep_breathe`);
-    if (cachedSleep && cachedSleep.status === 'ready') {
+    if (isSpriteEntryDrawable(cachedSleep)) {
       const cell8 = Math.max(1, cachedSleep.img.naturalHeight);
       const cols8 = Math.max(1, Math.floor(cachedSleep.img.naturalWidth / cell8));
       const fIdx = resolveAction8fFrame('sleep_breathe', tMs, cols8);
@@ -1023,7 +1033,7 @@ export function drawNb3SleepingHead(
   // Contains head (closed eyes) + clothed collar/shoulders + cozy chest paws, so the bed's REAL quilt covers the lower edge!
   if (meta.actionsFile) {
     const actCached = getOrLoadSprite(meta.actionsFile);
-    if (actCached && actCached.status === 'ready') {
+    if (isSpriteEntryDrawable(actCached)) {
       const actCols = Math.floor(actCached.img.naturalWidth / meta.cell);
       if (actCols >= 7) {
         const srcX = ACTION_POSE_INDEX.sleep_lie * meta.cell;
@@ -1054,7 +1064,7 @@ export function drawNb3SleepingHead(
   }
 
   const cached = getOrLoadSprite(meta.file);
-  if (!cached || cached.status !== 'ready') return false;
+  if (!isSpriteEntryDrawable(cached)) return false;
 
   const sourceImg: CanvasImageSource = opts.characterConfig
     ? (getCustomizedNb3CharacterCanvas(cached.img, opts.characterConfig, 'walk') ?? cached.img)
@@ -1106,7 +1116,7 @@ export function isNb3SpriteReady(id: string): boolean {
   const meta = getNb3SpriteMeta(id);
   if (!meta) return false;
   const cached = getOrLoadSprite(meta.file);
-  return cached !== null && cached.status === 'ready';
+  return isSpriteEntryDrawable(cached);
 }
 
 /** Returns true if the primary requested NB3 action pose (8f strip if registered, else actionsFile) is loaded and ready */
@@ -1123,12 +1133,12 @@ export function isNb3ActionPoseReady(
     const key8f = `${skinKey}_${act8}`;
     if (READY_8F_ACTIONS.has(key8f)) {
       const cached8f = getOrLoadAction8f(key8f);
-      return cached8f !== null && cached8f.status === 'ready';
+      return isSpriteEntryDrawable(cached8f);
     }
   }
   if (!meta.actionsFile) return false;
   const cached = getOrLoadSprite(meta.actionsFile);
-  return cached !== null && cached.status === 'ready';
+  return isSpriteEntryDrawable(cached);
 }
 
 /** Returns true if the primary requested NB3 sleeping head sheet is loaded and ready */
@@ -1141,11 +1151,11 @@ export function isNb3SleepingHeadReady(
   const sleepSkinKey = resolveAction8fSkinKey(id, characterConfig);
   if (sleepSkinKey && READY_8F_ACTIONS.has(`${sleepSkinKey}_sleep_breathe`)) {
     const cachedSleep = getOrLoadAction8f(`${sleepSkinKey}_sleep_breathe`);
-    return cachedSleep !== null && cachedSleep.status === 'ready';
+    return isSpriteEntryDrawable(cachedSleep);
   }
   if (meta.actionsFile) {
     const actCached = getOrLoadSprite(meta.actionsFile);
-    if (actCached && actCached.status === 'ready') {
+    if (isSpriteEntryDrawable(actCached)) {
       const actCols = Math.floor(actCached.img.naturalWidth / meta.cell);
       if (actCols >= 7) return true;
     }
@@ -1203,14 +1213,15 @@ export function drawNb3Sprite(
   if (!meta) return false;
   const isDeterministicStatic = Boolean(opts.deterministicStatic || opts.staticFrame !== undefined);
   const cached = getOrLoadSprite(meta.file);
-  if (!cached || cached.status !== 'ready') {
+  const isLoading = cached?.status === 'loading';
+  if (!isSpriteEntryDrawable(cached)) {
     // A cold outfit switch keeps this actor's last complete sheet and palette until ready.
     const previous =
       !isDeterministicStatic &&
       opts.entityKey &&
       opts.characterConfig &&
       gaitTracker.get(opts.entityKey)?.readyOutfit;
-    if (cached?.status === 'loading' && previous && previous.id !== id) {
+    if (isLoading && previous && previous.id !== id) {
       return drawNb3Sprite(ctx, previous.id, x, y, { ...opts, characterConfig: previous.config });
     }
     return false;
