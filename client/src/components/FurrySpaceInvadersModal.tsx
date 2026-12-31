@@ -452,6 +452,13 @@ function saveBestRecord(rec: GalagaBestRecord): boolean {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return false;
     window.localStorage.setItem(BEST_STORAGE_KEY, JSON.stringify(rec));
+    if (typeof window !== 'undefined') {
+      try {
+        window.dispatchEvent(new Event('dongdong:achievement-check'));
+      } catch {
+        // ignore dispatch errors
+      }
+    }
     return true;
   } catch {
     // ignore storage errors
@@ -1146,6 +1153,8 @@ export function FurrySpaceInvadersModal({
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   const backdropDownRef = useRef<boolean>(false);
   const activePointerIdRef = useRef<number | null>(null);
   const [muted, setMuted] = useState(false);
@@ -1605,12 +1614,12 @@ export function FurrySpaceInvadersModal({
 
   const pauseIfPlaying = useCallback(() => {
     const s = stateRef.current;
-    if (s.phase !== 'playing') return;
-    pausedFrameDrawnRef.current = false;
-    s.phase = 'paused';
     clearHeldKeys();
     activePointerIdRef.current = null;
     s.mouseDown = false;
+    if (s.phase !== 'playing') return;
+    pausedFrameDrawnRef.current = false;
+    s.phase = 'paused';
     syncHudNow();
     wakeLoopRef.current?.();
   }, [clearHeldKeys, syncHudNow]);
@@ -1924,7 +1933,7 @@ export function FurrySpaceInvadersModal({
           togglePause();
           return;
         }
-        onClose();
+        onCloseRef.current();
         return;
       }
 
@@ -2059,7 +2068,7 @@ export function FurrySpaceInvadersModal({
       window.removeEventListener('blur', onBlur);
       onBlur();
     };
-  }, [open, onClose, clearHeldKeys, playSfx, togglePause, startFreshRun, continueEndless, triggerSmartBomb]);
+  }, [open, clearHeldKeys, playSfx, togglePause, startFreshRun, continueEndless, triggerSmartBomb]);
 
   // Main 60fps Arcade Loop
   useEffect(() => {
@@ -3667,7 +3676,10 @@ export function FurrySpaceInvadersModal({
                     </strong>
                   </p>
                   {(hud.creditFailed || hud.storageWarning) && (
-                    <div className="mt-2 border border-rose-400/70 bg-rose-950/75 px-3 py-1.5 text-[11px] font-bold text-rose-200">
+                    <div
+                      role="alert"
+                      className="mt-2 border border-rose-400/70 bg-rose-950/75 px-3 py-1.5 text-[11px] font-bold text-rose-200"
+                    >
                       × 存储空间不足，{hud.creditFailed ? '部分蜜罐币或最高纪录未能保存' : '本局最高纪录未能保存'}，请释放空间后重试。
                     </div>
                   )}
@@ -3754,7 +3766,10 @@ export function FurrySpaceInvadersModal({
                     </div>
                   )}
                   {(hud.creditFailed || hud.storageWarning) && (
-                    <div className="mt-2 border border-rose-400/70 bg-rose-950/75 px-3 py-1.5 text-[11px] font-bold text-rose-200">
+                    <div
+                      role="alert"
+                      className="mt-2 border border-rose-400/70 bg-rose-950/75 px-3 py-1.5 text-[11px] font-bold text-rose-200"
+                    >
                       × 存储空间不足，{hud.creditFailed ? '部分蜜罐币或最高纪录未能保存' : '本局最高纪录未能保存'}，请释放空间后重试。
                     </div>
                   )}

@@ -1140,11 +1140,16 @@ export function AquariumModal({
     () => loadDailyFeedRecord().pelletsTowardsNext
   );
   const [tankBox, setTankBox] = useState<{ width: number; height: number } | null>(null);
-  const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
+  const [toast, setToast] = useState<{
+    id: number;
+    text: string;
+    tone: 'ok' | 'err';
+  } | null>(null);
 
   const dialogRootRef = useRef<HTMLDivElement | null>(null);
   const backdropDownRef = useRef<boolean>(false);
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const sprinkleBtnRef = useRef<HTMLButtonElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const themeRef = useRef<TankThemeId>(themeId);
@@ -1185,12 +1190,12 @@ export function AquariumModal({
   themeRef.current = themeId;
   selectedIdRef.current = selectedSpeciesId;
 
-  const showToast = useCallback((text: string) => {
+  const showToast = useCallback((text: string, tone: 'ok' | 'err' = 'ok') => {
     if (toastTimerRef.current !== null) {
       window.clearTimeout(toastTimerRef.current);
     }
     toastSeqRef.current += 1;
-    setToast({ id: toastSeqRef.current, text });
+    setToast({ id: toastSeqRef.current, text, tone });
     toastTimerRef.current = window.setTimeout(() => {
       setToast(null);
       toastTimerRef.current = null;
@@ -1256,10 +1261,28 @@ export function AquariumModal({
           (entry) => entry.milestone.id === tierId
         );
         const titleLabel = matched?.milestone.badgeTitle ?? '鱼种里程碑';
-        showToast(`里程碑达成！解锁「${titleLabel}」，获得 +${res.reward} 蜜罐币！`);
+        showToast(`里程碑达成！解锁「${titleLabel}」，获得 +${res.reward} 蜜罐币！`, 'ok');
+        window.requestAnimationFrame(() => {
+          const modalEl = modalRef.current;
+          const ownDialog = modalEl?.closest<HTMLElement>('[role="dialog"]') ?? modalEl;
+          if (!ownDialog || !ownDialog.isConnected || !isElementTopmostDialog(ownDialog)) return;
+          const active = document.activeElement;
+          const dropped =
+            !active ||
+            active === document.body ||
+            active === document.documentElement ||
+            !active.isConnected ||
+            (active instanceof HTMLButtonElement && active.disabled);
+          if (!dropped) return;
+          const nextClaimBtn = modalEl?.querySelector<HTMLButtonElement>(
+            'button[data-aquarium-milestone-claim="true"]:not(:disabled)'
+          );
+          const target = nextClaimBtn ?? sprinkleBtnRef.current ?? modalEl;
+          if (target && target.isConnected) target.focus({ preventScroll: true });
+        });
       } else {
         soundEngine.playHurt();
-        showToast(res.reason || '存档写入失败，请清理存储空间后重试');
+        showToast(res.reason || '存档写入失败，请清理存储空间后重试', 'err');
       }
     },
     [milestoneStatus.milestones, showToast]
@@ -1891,6 +1914,38 @@ export function AquariumModal({
     dropFoodPellets(randomCenter, WATER_TOP_Y + 12, 6);
   }, [dropFoodPellets]);
 
+  const closeInspectorAndRecoverFocus = useCallback(() => {
+    setInspectorVisible(false);
+    window.requestAnimationFrame(() => {
+      const modalEl = modalRef.current;
+      const ownDialog = modalEl?.closest<HTMLElement>('[role="dialog"]') ?? modalEl;
+      if (!ownDialog || !ownDialog.isConnected || !isElementTopmostDialog(ownDialog)) return;
+      const active = document.activeElement;
+      const dropped =
+        !active ||
+        active === document.body ||
+        active === document.documentElement ||
+        !active.isConnected ||
+        (active instanceof HTMLButtonElement && active.disabled);
+      if (!dropped) return;
+      const speciesId = selectedIdRef.current;
+      const speciesBtn = speciesId
+        ? modalEl?.querySelector<HTMLButtonElement>(
+            `button[data-aquarium-species="${speciesId}"]`
+          )
+        : null;
+      const target = speciesBtn ?? sprinkleBtnRef.current ?? modalEl;
+      if (target && target.isConnected) target.focus({ preventScroll: true });
+    });
+  }, []);
+
+  const inspectorVisibleRef = useRef(inspectorVisible);
+  inspectorVisibleRef.current = inspectorVisible;
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const handleSprinkleButtonRef = useRef(handleSprinkleButton);
+  handleSprinkleButtonRef.current = handleSprinkleButton;
+
   // Keyboard shortcuts: Topmost-dialog guarded, input-blur & fullscreen-first Escape, Space to quick-feed
   useEffect(() => {
     if (!open) return;
@@ -1938,11 +1993,11 @@ export function AquariumModal({
         e.preventDefault();
         e.stopPropagation();
         soundEngine.playClick();
-        if (inspectorVisible) {
-          setInspectorVisible(false);
+        if (inspectorVisibleRef.current) {
+          closeInspectorAndRecoverFocus();
           return;
         }
-        onClose();
+        onCloseRef.current();
         return;
       }
 
@@ -1955,13 +2010,13 @@ export function AquariumModal({
       if (e.code === 'Space') {
         e.preventDefault();
         if (!e.repeat) {
-          handleSprinkleButton();
+          handleSprinkleButtonRef.current();
         }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, inspectorVisible, onClose, handleSprinkleButton]);
+  }, [open]);
 
   const handlePelletEaten = useCallback(() => {
     const nextCount = pelletsEatenRef.current + 1;
@@ -2010,7 +2065,7 @@ export function AquariumModal({
           pelletsTowardsNext: 0,
         });
         if (!saved) {
-          showToast('水族馆存档写入失败，暂未发放观赏奖励，请稍后重试。');
+          showToast('水族馆存档写入失败，暂未发放观赏奖励，请稍后重试。', 'err');
           return;
         }
         const credit = tryAddTownHoneyCoins(REWARD_COINS, {
@@ -2020,7 +2075,7 @@ export function AquariumModal({
           saveDailyFeedRecord(prevRecord);
           setHoneyCoins(credit.coins);
           soundEngine.playHurt();
-          showToast('钱包存档写入失败，暂未发放观赏奖励，请清理存储空间后重试。');
+          showToast('钱包存档写入失败，暂未发放观赏奖励，请清理存储空间后重试。', 'err');
           return;
         }
         pelletsTowardsNextRef.current = 0;
@@ -2857,7 +2912,7 @@ export function AquariumModal({
       }}
     >
       {/* Nautical Wood & Brass Seaside Pixel RPG Frame (Fullscreenable .px-modal) */}
-      <div ref={modalRef} className="px-modal w-full max-w-5xl max-h-[96dvh] [@media(max-height:480px)]:h-full [@media(max-height:480px)]:max-h-full">
+      <div ref={modalRef} tabIndex={-1} className="px-modal w-full max-w-5xl max-h-[96dvh] outline-none [@media(max-height:480px)]:h-full [@media(max-height:480px)]:max-h-full">
         {/* ==================== Top Single-Line Header Bar ==================== */}
         <div className="px-modal-head flex-nowrap gap-1.5 sm:gap-2 !px-2.5 sm:!px-4 py-1.5 [@media(max-height:480px)]:py-1">
           {/* Title & Progress */}
@@ -3019,7 +3074,7 @@ export function AquariumModal({
                           type="button"
                           onClick={() => {
                             soundEngine.playClick();
-                            setInspectorVisible(false);
+                            closeInspectorAndRecoverFocus();
                           }}
                           title="收起游鱼观察卡"
                           aria-label="收起游鱼观察卡"
@@ -3077,7 +3132,13 @@ export function AquariumModal({
               {toast && (
                 <div
                   key={toast.id}
-                  className="pointer-events-none absolute top-2.5 right-2.5 z-20 max-w-[330px] truncate border-2 border-[#0a1f30] bg-[#fae094] px-3 py-1 text-xs font-black text-[#2b1806] shadow-[3px_3px_0_0_rgba(10,31,48,0.65)]"
+                  role={toast.tone === 'err' ? 'alert' : 'status'}
+                  aria-live={toast.tone === 'err' ? 'assertive' : 'polite'}
+                  className={`pointer-events-none absolute top-2.5 right-2.5 z-20 max-w-[330px] truncate border-2 border-[#0a1f30] px-3 py-1 text-xs font-black shadow-[3px_3px_0_0_rgba(10,31,48,0.65)] ${
+                    toast.tone === 'err'
+                      ? 'bg-[#fee2e2] text-[#7f1d1d]'
+                      : 'bg-[#fae094] text-[#2b1806]'
+                  }`}
                 >
                   {toast.text}
                 </div>
@@ -3133,6 +3194,7 @@ export function AquariumModal({
             <div className="px-card p-2 flex flex-col justify-between gap-1.5 shrink-0 [@media(max-height:480px)_and_(min-width:520px)]:grid [@media(max-height:480px)_and_(min-width:520px)]:grid-cols-2 [@media(max-height:480px)_and_(min-width:520px)]:gap-1 [@media(max-height:480px)_and_(min-width:520px)]:p-1">
               <div className="flex items-center gap-1.5">
                 <button
+                  ref={sprinkleBtnRef}
                   type="button"
                   onClick={handleSprinkleButton}
                   title="快捷键：空格键 (Space)"
@@ -3217,6 +3279,7 @@ export function AquariumModal({
                 {milestoneStatus.nextClaimable ? (
                   <button
                     type="button"
+                    data-aquarium-milestone-claim="true"
                     onClick={() =>
                       handleClaimFishingMilestone(milestoneStatus.nextClaimable!.milestone.id)
                     }
@@ -3244,6 +3307,7 @@ export function AquariumModal({
                       key={milestone.id}
                       type="button"
                       disabled={!claimable}
+                      data-aquarium-milestone-claim={claimable ? 'true' : undefined}
                       onClick={() => {
                         if (claimable) handleClaimFishingMilestone(milestone.id);
                       }}
@@ -3463,6 +3527,7 @@ export function AquariumModal({
                   <button
                     key={fish.id}
                     type="button"
+                    data-aquarium-species={fish.id}
                     aria-pressed={isSelected}
                     onClick={() => {
                       soundEngine.playClick();

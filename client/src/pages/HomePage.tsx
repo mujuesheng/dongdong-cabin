@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertCircle,
@@ -104,6 +104,7 @@ export function HomePage() {
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [selectedTag, setSelectedTag] = useState('');
   const [sortMode, setSortMode] = useState<SortMode>('default');
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedQuery(query.trim()), 220);
@@ -290,6 +291,7 @@ export function HomePage() {
     setSelectedCategory('all');
     setSelectedTag('');
     setSortMode('default');
+    searchInputRef.current?.focus({ preventScroll: true });
   };
 
   const hasFilter = Boolean(
@@ -334,6 +336,7 @@ export function HomePage() {
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-zinc-400" />
             <input
+              ref={searchInputRef}
               type="text"
               aria-label="搜索笔记"
               value={query}
@@ -344,7 +347,10 @@ export function HomePage() {
             {query && (
               <button
                 type="button"
-                onClick={() => setQuery('')}
+                onClick={() => {
+                  setQuery('');
+                  searchInputRef.current?.focus({ preventScroll: true });
+                }}
                 aria-label="清空搜索"
                 className="absolute top-1/2 right-2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
               >
@@ -398,6 +404,7 @@ export function HomePage() {
                   <button
                     key={grade.id}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => handleSelectGrade(grade.id)}
                     className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all sm:min-h-0 sm:gap-2 sm:px-3.5 sm:py-2 sm:text-sm ${
                       active
@@ -435,6 +442,7 @@ export function HomePage() {
                   </span>
                   <button
                     type="button"
+                    aria-pressed={selectedCategory === 'all'}
                     onClick={() => setSelectedCategory('all')}
                     className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors sm:min-h-0 sm:max-w-full sm:py-1 ${
                       selectedCategory === 'all'
@@ -449,6 +457,7 @@ export function HomePage() {
                     <button
                       key={cat.id}
                       type="button"
+                      aria-pressed={selectedCategory === String(cat.id)}
                       onClick={() => setSelectedCategory(String(cat.id))}
                       className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors sm:min-h-0 sm:max-w-full sm:py-1 ${
                         selectedCategory === String(cat.id)
@@ -524,7 +533,10 @@ export function HomePage() {
                   <button
                     type="button"
                     aria-label="移除标签筛选"
-                    onClick={() => setSelectedTag('')}
+                    onClick={() => {
+                      setSelectedTag('');
+                      searchInputRef.current?.focus({ preventScroll: true });
+                    }}
                   >
                     <X className="h-3 w-3" />
                   </button>
@@ -696,6 +708,7 @@ export function HomePage() {
                   <button
                     key={tag.name}
                     type="button"
+                    aria-pressed={selectedTag === tag.name}
                     onClick={() => setSelectedTag(selectedTag === tag.name ? '' : tag.name)}
                     className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
                       selectedTag === tag.name

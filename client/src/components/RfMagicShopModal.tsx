@@ -1131,9 +1131,12 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
   const dialogRootRef = useRef<HTMLDivElement | null>(null);
   const modalRef = useRef<HTMLDivElement | null>(null);
   const backdropPointerDownRef = useRef<boolean>(false);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   const [feedback, setFeedback] = useState<string>(
     '欢迎来到星弦魔法杂货铺！挑些好玩的魔法小玩意，或者坐下听我弹一首治愈吟游曲吧～'
   );
+  const [feedbackIsErr, setFeedbackIsErr] = useState<boolean>(false);
   const [activeSongIdx, setActiveSongIdx] = useState<number>(() => getSavedMagicShopSongIdx());
   const [playingSongIdx, setPlayingSongIdx] = useState<number | null>(() => {
     const st = getMagicShopBardStatus();
@@ -1176,6 +1179,7 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
       const st = getMagicShopBardStatus();
       setPlayingSongIdx(st.playing ? st.songIdx : null);
       setFeedback('欢迎来到星弦魔法杂货铺！挑些好玩的魔法小玩意，或者坐下听我弹一首治愈吟游曲吧～');
+      setFeedbackIsErr(false);
     };
     window.addEventListener('dongdong:coins-changed', syncCoins);
     window.addEventListener('storage', syncCoins);
@@ -1209,13 +1213,13 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
         e.preventDefault();
         e.stopPropagation();
         soundEngine.playClick();
-        onClose();
+        onCloseRef.current();
       }
     };
     window.addEventListener('keydown', onKey, false);
     // Notice: closing the modal intentionally KEEPS RF's chosen bard BGM playing in the Magic Shop!
     return () => window.removeEventListener('keydown', onKey, false);
-  }, [onClose]);
+  }, []);
 
   const handleBuyOrUse = (item: RfMagicTrinket) => {
     const latest = loadMagicShopSave();
@@ -1225,6 +1229,7 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
       setSave(latest);
       soundEngine.playSecretUnlock();
       setFeedback(item.castText);
+      setFeedbackIsErr(false);
       onCastVfx(item.castText, item.color, false);
       return;
     }
@@ -1235,6 +1240,7 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
       setCoins(curCoins);
       soundEngine.playClick();
       setFeedback(`蜜罐币还差 ${item.price - curCoins} 枚喔！可以先去听我唱治愈歌领每日赏金，或逛逛农场/夜市～`);
+      setFeedbackIsErr(true);
       return;
     }
     const nextSave: RfMagicShopSave = {
@@ -1244,6 +1250,7 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
     if (!saveMagicShopSave(nextSave)) {
       soundEngine.playHurt();
       setFeedback('本地存档写入失败（空间已满或无痕受限），未扣除蜜罐币，请清理空间后重试。');
+      setFeedbackIsErr(true);
       return;
     }
     const credit = tryAddTownHoneyCoins(-item.price, { skipArcadeMultiplier: true });
@@ -1259,6 +1266,7 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
       soundEngine.playHurt();
       setCoins(persistedCoins);
       setFeedback('蜜罐币扣款同步失败，本次购买已取消且未扣除费用，请重试。');
+      setFeedbackIsErr(true);
       return;
     }
     const nextCoins = credit.coins;
@@ -1268,6 +1276,7 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
     onCoinsChange(nextCoins);
     soundEngine.playSecretUnlock();
     setFeedback(`购入【${item.name}】！${item.castText}`);
+    setFeedbackIsErr(false);
     onCastVfx(`获得【${item.name}】！`, item.color, false);
   };
 
@@ -1302,6 +1311,7 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
       : baseRewardSuffix;
     const msg = `${song.title}：${song.lyric} ${rewardSuffix}`;
     setFeedback(msg);
+    setFeedbackIsErr(false);
     onCastVfx(`已点播 ${song.title} · 治愈祝福生效！`, '#34d399', true);
   };
 
@@ -1400,7 +1410,9 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
             <button
               type="button"
               role="tab"
+              id="rf-magic-tab-shop"
               aria-selected={tab === 'shop'}
+              aria-controls={tab === 'shop' ? 'rf-magic-panel-shop' : undefined}
               tabIndex={tab === 'shop' ? 0 : -1}
               onClick={() => {
                 soundEngine.playClick();
@@ -1417,7 +1429,9 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
             <button
               type="button"
               role="tab"
+              id="rf-magic-tab-bard"
               aria-selected={tab === 'bard'}
+              aria-controls={tab === 'bard' ? 'rf-magic-panel-bard' : undefined}
               tabIndex={tab === 'bard' ? 0 : -1}
               onClick={() => {
                 soundEngine.playClick();
@@ -1439,7 +1453,11 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
         </div>
 
         {/* RF Cui Dialogue Banner */}
-        <div className="shrink-0 border-b-2 border-[var(--px-ink)] bg-[#191638] px-3.5 py-2 text-xs leading-relaxed text-sky-100 [@media(max-height:460px)]:truncate [@media(max-height:460px)]:px-2.5 [@media(max-height:460px)]:py-1 [@media(max-height:460px)]:text-[11px] [@media(max-height:460px)]:leading-snug">
+        <div
+          role={feedbackIsErr ? 'alert' : 'status'}
+          aria-live={feedbackIsErr ? 'assertive' : 'polite'}
+          className="shrink-0 border-b-2 border-[var(--px-ink)] bg-[#191638] px-3.5 py-2 text-xs leading-relaxed text-sky-100 [@media(max-height:460px)]:truncate [@media(max-height:460px)]:px-2.5 [@media(max-height:460px)]:py-1 [@media(max-height:460px)]:text-[11px] [@media(max-height:460px)]:leading-snug"
+        >
           <span className="px-badge mr-1.5 inline-flex items-center gap-1 border-sky-400/70 bg-[#0d1430] text-[10px] text-sky-200">
             <PixelUiIcon name="paw" size={11} />
             <span>RF崔铭哲</span>
@@ -1450,7 +1468,12 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
         {/* Body */}
         <div className="min-h-0 flex-1 overflow-y-auto bg-[var(--px-bg)] p-3.5 [@media(max-height:460px)]:p-2">
           {tab === 'shop' ? (
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <div
+              id="rf-magic-panel-shop"
+              role="tabpanel"
+              aria-labelledby="rf-magic-tab-shop"
+              className="grid grid-cols-1 gap-2.5 sm:grid-cols-2"
+            >
               {RF_MAGIC_TRINKETS.map((item) => {
                 const owned = save.ownedIds.includes(item.id);
                 return (
@@ -1498,7 +1521,12 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
               })}
             </div>
           ) : (
-            <div className="flex flex-col gap-3">
+            <div
+              id="rf-magic-panel-bard"
+              role="tabpanel"
+              aria-labelledby="rf-magic-tab-bard"
+              className="flex flex-col gap-3"
+            >
               <div className="px-card !border-emerald-400/75 bg-[#17233b] p-3.5">
                 <div className="flex items-center gap-2 text-sm font-black text-emerald-200">
                   <PixelUiIcon name="heart" size={15} />

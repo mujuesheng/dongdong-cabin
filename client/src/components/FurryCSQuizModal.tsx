@@ -2392,6 +2392,13 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
           persistedOk = true;
         }
       }
+      if (persistedOk && typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+        try {
+          window.dispatchEvent(new Event('dongdong:achievement-check'));
+        } catch {
+          // Ignore event dispatch errors in restricted environments
+        }
+      }
       setBossBonusCoins(paidChestBonus);
       setEarnedCoins(instantAlreadyPaid + paidChestBonus);
       setMatchRewardCapped(!underCap);
@@ -2425,7 +2432,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
       if (isCorrect) {
         const speedBonus = untimedMode
           ? 20
-          : Math.round((Math.max(0, timeLeftMs) / (QUESTION_TIME_LIMIT_SEC * 1000)) * 40);
+          : Math.round((Math.max(0, timeLeftMsRef.current) / (QUESTION_TIME_LIMIT_SEC * 1000)) * 40);
         points = Math.round((100 + speedBonus) * mult);
         const isCrit = nextStreak >= 3;
         const dmg = isCrit ? 20 : 12;
@@ -2518,7 +2525,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
       setSessionAnswered((prev) => prev + 1);
       if (isCorrect) setSessionCorrect((prev) => prev + 1);
     },
-    [currentQuestion, currentAnswer, eliminatedIndices, streak, maxStreak, untimedMode, timeLeftMs]
+    [currentQuestion, currentAnswer, eliminatedIndices, streak, maxStreak, untimedMode]
   );
 
   const handleNextQuestion = useCallback(() => {
@@ -2642,6 +2649,23 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
     }
   }, [open, phase, untimedMode, currentAnswer, currentQuestion, timeLeftMs, submitAnswer]);
 
+  const keyDownStateRef = useRef({
+    submitAnswer,
+    handleNextQuestion,
+    onClose,
+    phase,
+    currentAnswer,
+    eliminatedIndices,
+  });
+  keyDownStateRef.current = {
+    submitAnswer,
+    handleNextQuestion,
+    onClose,
+    phase,
+    currentAnswer,
+    eliminatedIndices,
+  };
+
   // Keyboard shortcuts: Fullscreen-first Esc to close, 1/2/3/4 or A/B/C/D, Enter/Space for next
   useEffect(() => {
     if (!open || demidovichOpen || leetcodeOpen || gaokaoOpen) return;
@@ -2651,6 +2675,15 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
       const ownDialog =
         modalRef.current?.closest<HTMLElement>('[role="dialog"]') ?? modalRef.current;
       if (!isElementTopmostDialog(ownDialog)) return;
+
+      const {
+        submitAnswer: latestSubmitAnswer,
+        handleNextQuestion: latestHandleNextQuestion,
+        onClose: latestOnClose,
+        phase: latestPhase,
+        currentAnswer: latestCurrentAnswer,
+        eliminatedIndices: latestEliminatedIndices,
+      } = keyDownStateRef.current;
 
       const target = e.target as HTMLElement | null;
       const active = document.activeElement as HTMLElement | null;
@@ -2687,15 +2720,15 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
         e.preventDefault();
         e.stopPropagation();
         soundEngine.playClick();
-        onClose();
+        latestOnClose();
         return;
       }
 
       if (inInput || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
 
-      if (phase !== 'playing') return;
+      if (latestPhase !== 'playing') return;
 
-      if (currentAnswer === null) {
+      if (latestCurrentAnswer === null) {
         const keyLower = e.key.toLowerCase();
         let optIdx: number | null = null;
         if (keyLower === '1' || keyLower === 'a') optIdx = 0;
@@ -2705,21 +2738,21 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
 
         if (optIdx !== null) {
           e.preventDefault();
-          if (!eliminatedIndices.includes(optIdx)) {
-            submitAnswer(optIdx, false);
+          if (!latestEliminatedIndices.includes(optIdx)) {
+            latestSubmitAnswer(optIdx, false);
           }
           return;
         }
       } else if (e.key === 'Enter' || e.key === ' ') {
         if (target?.closest('button, a[href], summary, [role="button"], [role="tab"]')) return;
         e.preventDefault();
-        handleNextQuestion();
+        latestHandleNextQuestion();
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [open, demidovichOpen, leetcodeOpen, gaokaoOpen, phase, currentAnswer, eliminatedIndices, onClose, submitAnswer, handleNextQuestion]);
+  }, [open, demidovichOpen, leetcodeOpen, gaokaoOpen]);
 
   const overallAccuracy = useMemo(() => {
     if (saveData.totalAnswered === 0) return 0;
@@ -3367,7 +3400,10 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                   </div>
 
                   {storageError && (
-                    <div className="flex items-center justify-between gap-2 border border-[#dfb8b8] bg-[#fbeceb] px-3 py-2 text-xs font-medium text-[#8f2d2d]">
+                    <div
+                      role="alert"
+                      className="flex items-center justify-between gap-2 border border-[#dfb8b8] bg-[#fbeceb] px-3 py-2 text-xs font-medium text-[#8f2d2d]"
+                    >
                       <span>{storageError}</span>
                       <button
                         type="button"
@@ -3628,7 +3664,10 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                   </div>
 
                   {storageError && (
-                    <div className="mt-3 flex items-center justify-between gap-2 border border-[#dfb8b8] bg-[#fbeceb] px-3 py-2 text-xs font-medium text-[#8f2d2d]">
+                    <div
+                      role="alert"
+                      className="mt-3 flex items-center justify-between gap-2 border border-[#dfb8b8] bg-[#fbeceb] px-3 py-2 text-xs font-medium text-[#8f2d2d]"
+                    >
                       <span>{storageError}</span>
                       <button
                         type="button"

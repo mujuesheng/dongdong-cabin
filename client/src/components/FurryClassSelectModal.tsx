@@ -301,6 +301,7 @@ export function FurryClassSelectModal({
   };
   const dialogRootRef = useRef<HTMLDivElement | null>(null);
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const startRunBtnRef = useRef<HTMLButtonElement | null>(null);
   const onExitRef = useRef(onExitToCabin);
   onExitRef.current = onExitToCabin;
   const suspendedRef = useRef(suspended);
@@ -374,15 +375,48 @@ export function FurryClassSelectModal({
 
   const handleEquipMeal = (recipeId: string) => {
     const res = equipDungeonMealFromPantry(recipeId);
+    const nextBonuses = readTownDungeonBonuses();
     if (res.ok) {
       setMealError(null);
       soundEngine.playSecretUnlock();
-      setTownBonuses(readTownDungeonBonuses());
+      setTownBonuses(nextBonuses);
+      window.requestAnimationFrame(() => {
+        const modalEl = modalRef.current;
+        const ownDialog = modalEl?.closest<HTMLElement>('[role="dialog"]') ?? modalEl;
+        if (!ownDialog || !ownDialog.isConnected || !isElementTopmostDialog(ownDialog)) return;
+        const active = document.activeElement;
+        const dropped =
+          !active ||
+          active === document.body ||
+          active === document.documentElement ||
+          !active.isConnected ||
+          (active instanceof HTMLButtonElement && active.disabled);
+        if (!dropped) return;
+        const target = startRunBtnRef.current ?? modalEl;
+        if (target && target.isConnected) target.focus({ preventScroll: true });
+      });
       return;
     }
     soundEngine.playHurt();
-    setTownBonuses(readTownDungeonBonuses());
+    setTownBonuses(nextBonuses);
     setMealError('料理装配失败（库存不足或本地存储受限），已刷新食橱');
+    if (nextBonuses.equippedMeal || nextBonuses.pantry.length === 0) {
+      window.requestAnimationFrame(() => {
+        const modalEl = modalRef.current;
+        const ownDialog = modalEl?.closest<HTMLElement>('[role="dialog"]') ?? modalEl;
+        if (!ownDialog || !ownDialog.isConnected || !isElementTopmostDialog(ownDialog)) return;
+        const active = document.activeElement;
+        const dropped =
+          !active ||
+          active === document.body ||
+          active === document.documentElement ||
+          !active.isConnected ||
+          (active instanceof HTMLButtonElement && active.disabled);
+        if (!dropped) return;
+        const target = startRunBtnRef.current ?? modalEl;
+        if (target && target.isConnected) target.focus({ preventScroll: true });
+      });
+    }
   };
 
   const handleRandomClass = () => {
@@ -553,6 +587,7 @@ export function FurryClassSelectModal({
               <button
                 key={cls.id}
                 type="button"
+                aria-pressed={active}
                 onClick={() => {
                   soundEngine.playClick();
                   setSelected(cls.id);
@@ -700,6 +735,8 @@ export function FurryClassSelectModal({
             <div className="flex flex-wrap items-center justify-between gap-1.5">
               <button
                 type="button"
+                aria-expanded={bindingsExpanded}
+                aria-controls={bindingsExpanded ? 'furry-class-bindings-grid' : undefined}
                 onClick={() => {
                   soundEngine.playClick();
                   setBindingsExpanded((v) => !v);
@@ -780,13 +817,17 @@ export function FurryClassSelectModal({
             </div>
 
             {bindingsExpanded && (
-              <div className="mt-1.5 grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-6">
+              <div
+                id="furry-class-bindings-grid"
+                className="mt-1.5 grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-6"
+              >
                 {DUNGEON_BINDINGS.map((b) => {
                   const active = selectedBindings.includes(b.id);
                   return (
                     <button
                       key={b.id}
                       type="button"
+                      aria-pressed={active}
                       title={`${b.name}（+${b.rewardBonusPct}% 蜜罐币）：${b.detail}`}
                       onClick={() => {
                         soundEngine.playClick();
@@ -1048,6 +1089,7 @@ export function FurryClassSelectModal({
               </button>
             )}
             <button
+              ref={startRunBtnRef}
               type="button"
               title={savedRunSummary ? '开启新局将覆盖当前保存进度' : '以当前所选职业开启全新地牢冒险'}
               onClick={() => {

@@ -535,6 +535,25 @@ export function InstructorUpgradeModal({
     onCloseRef.current();
   };
 
+  const recoverFocusAfterUpgrade = () => {
+    window.requestAnimationFrame(() => {
+      const modalEl = modalRef.current;
+      if (!modalEl) return;
+      const active = document.activeElement as HTMLElement | null;
+      if (
+        !active ||
+        active === document.body ||
+        !modalEl.contains(active) ||
+        (active instanceof HTMLButtonElement && active.disabled)
+      ) {
+        const nextBtn = modalEl.querySelector<HTMLButtonElement>(
+          'button[data-talent-upgrade-btn="true"]:not([disabled])',
+        );
+        (nextBtn ?? modalEl).focus({ preventScroll: true });
+      }
+    });
+  };
+
   const renderTalentCard = (item: TalentDisplayMeta, featured: boolean) => {
     const lv = talents[item.key];
     const maxLv = getTalentMaxLevel(item.key);
@@ -663,18 +682,25 @@ export function InstructorUpgradeModal({
             {/* Right Upgrade CTA */}
             <div className="flex shrink-0 items-center justify-end sm:w-36">
               {isMaxed ? (
-                <div className="inline-flex w-full items-center justify-center gap-1.5 border-2 border-[var(--px-ink)] bg-[#1f633d] px-3 py-2.5 text-xs font-black text-[#ecfdf5]">
+                <button
+                  type="button"
+                  disabled
+                  aria-label={`${item.name} 已满级`}
+                  className="inline-flex w-full cursor-default items-center justify-center gap-1.5 border-2 border-[var(--px-ink)] bg-[#1f633d] px-3 py-2.5 text-xs font-black text-[#ecfdf5]"
+                >
                   <PixelUiIcon name="check" size={14} />
                   <span>已满级</span>
-                </div>
+                </button>
               ) : (
                 <button
                   type="button"
+                  data-talent-upgrade-btn="true"
                   disabled={!canAfford}
                   onClick={() => {
                     if (!canAfford) return;
                     soundEngine.playSecretUnlock();
                     onUpgrade(item.key, cost);
+                    recoverFocusAfterUpgrade();
                   }}
                   className={`px-btn w-full flex-col py-2 text-xs ${
                     canAfford ? 'px-btn-accent' : 'cursor-not-allowed opacity-60'
@@ -738,10 +764,15 @@ export function InstructorUpgradeModal({
                     </span>
                   </div>
                 ) : isMaxed ? (
-                  <div className="inline-flex w-full items-center justify-center gap-1 border-2 border-[var(--px-ink)] bg-[#1f633d] px-2 py-2 text-[11px] font-black text-[#ecfdf5]">
+                  <button
+                    type="button"
+                    disabled
+                    aria-label={`${item.name} 已满级`}
+                    className="inline-flex w-full cursor-default items-center justify-center gap-1 border-2 border-[var(--px-ink)] bg-[#1f633d] px-2 py-2 text-[11px] font-black text-[#ecfdf5]"
+                  >
                     <PixelUiIcon name="check" size={13} />
                     <span>已满级</span>
-                  </div>
+                  </button>
                 ) : blockedByFullHp ? (
                   <button
                     type="button"
@@ -758,11 +789,13 @@ export function InstructorUpgradeModal({
                 ) : (
                   <button
                     type="button"
+                    data-talent-upgrade-btn="true"
                     disabled={!canAfford}
                     onClick={() => {
                       if (!canAfford) return;
                       soundEngine.playSecretUnlock();
                       onUpgrade(item.key, cost);
+                      recoverFocusAfterUpgrade();
                     }}
                     className={`px-btn w-full flex-col !px-2 !py-1.5 text-[11px] leading-tight ${
                       canAfford ? 'px-btn-accent' : 'cursor-not-allowed opacity-60'

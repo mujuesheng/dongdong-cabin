@@ -303,6 +303,7 @@ const StudyMarkdownRenderer = React.memo(function StudyMarkdownRenderer({
               <img
                 src={src}
                 alt={alt || ''}
+                aria-label={alt ? `放大预览图片：${alt}` : '放大预览图片'}
                 loading="lazy"
                 role="button"
                 tabIndex={0}
@@ -384,6 +385,7 @@ export function NoteDetailPage() {
   const [mobileTocOpen, setMobileTocOpen] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const inlineTocRef = useRef<HTMLDivElement | null>(null);
+  const articleTitleRef = useRef<HTMLHeadingElement | null>(null);
   const drawerRootRef = useRef<HTMLDivElement | null>(null);
   const drawerCloseBtnRef = useRef<HTMLButtonElement | null>(null);
   const drawerPrevFocusRef = useRef<HTMLElement | null>(null);
@@ -706,6 +708,7 @@ export function NoteDetailPage() {
   };
 
   const handleScrollTop = () => {
+    articleTitleRef.current?.focus({ preventScroll: true });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -911,7 +914,11 @@ export function NoteDetailPage() {
                 ))}
               </div>
 
-              <h1 className="mt-3.5 break-words text-2xl font-extrabold tracking-tight text-zinc-900 sm:text-3xl dark:text-zinc-50">
+              <h1
+                ref={articleTitleRef}
+                tabIndex={-1}
+                className="mt-3.5 break-words rounded-md text-2xl font-extrabold tracking-tight text-zinc-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/50 sm:text-3xl dark:text-zinc-50"
+              >
                 {note.title}
               </h1>
 

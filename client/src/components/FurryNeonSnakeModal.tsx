@@ -533,6 +533,13 @@ function loadBestStore(): SnakeBestStore {
 function saveBestStore(store: SnakeBestStore): boolean {
   try {
     localStorage.setItem(BEST_STORAGE_KEY, JSON.stringify(store));
+    if (typeof window !== 'undefined') {
+      try {
+        window.dispatchEvent(new Event('dongdong:achievement-check'));
+      } catch {
+        // ignore dispatch errors
+      }
+    }
     return true;
   } catch {
     return false;
@@ -649,6 +656,8 @@ export function FurryNeonSnakeModal({
   onClose: () => void;
 }) {
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   const backdropDownRef = useRef<boolean>(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const pausedFrameDrawnRef = useRef(false);
@@ -1232,7 +1241,7 @@ export function FurryNeonSnakeModal({
         }
         e.preventDefault();
         e.stopPropagation();
-        onClose();
+        onCloseRef.current();
         return;
       }
 
@@ -1379,7 +1388,7 @@ export function FurryNeonSnakeModal({
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
     };
-  }, [open, onClose, playSfx, prepareArena, queueDirection, spawnPixelfx, togglePause]);
+  }, [open, playSfx, prepareArena, queueDirection, spawnPixelfx, togglePause]);
 
   // -------------------------------------------------------------------------
   // Main 60fps Game Loop + High-Juice Crisp Canvas Renderer

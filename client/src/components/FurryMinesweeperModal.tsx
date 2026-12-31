@@ -219,6 +219,11 @@ function saveBestTimes(records: BestTimesRecord): boolean {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return false;
     window.localStorage.setItem(BEST_TIMES_STORAGE_KEY, JSON.stringify(records));
+    if (typeof window !== 'undefined') {
+      try {
+        window.dispatchEvent(new Event('dongdong:achievement-check'));
+      } catch {}
+    }
     return true;
   } catch {
     // Ignore storage quota or private-browsing errors gracefully
@@ -482,6 +487,8 @@ function generateConfettiBurst(count = 44): ConfettiPiece[] {
 }
 
 export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalProps) {
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   const [difficultyId, setDifficultyId] = useState<DifficultyId>('easy');
   const difficultyIdRef = useRef<DifficultyId>(difficultyId);
   difficultyIdRef.current = difficultyId;
@@ -725,7 +732,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
         e.preventDefault();
         e.stopPropagation();
         soundEngine.playClick();
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -754,7 +761,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [open, onClose, resetGame, status]);
+  }, [open, resetGame, status]);
 
   // High-precision game timer while playing & modal is open; pauses cleanly on tab hidden, window blur, or external dialog occlusion
   useEffect(() => {
@@ -1783,6 +1790,8 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
 
             {/* Live Toast / Controls Hint */}
             <div
+              role="status"
+              aria-live="polite"
               className={`text-[11px] font-bold text-[#754822] ${
                 statusTip ? '' : '[@media(max-height:480px)]:hidden'
               }`}

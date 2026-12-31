@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertCircle,
@@ -77,6 +77,7 @@ export function ResourcesPage() {
   const [selectedType, setSelectedType] = useState('all');
   const [sortMode, setSortMode] = useState<SortMode>('default');
   const [previewResource, setPreviewResource] = useState<ResourceItem | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedQuery(query.trim()), 220);
@@ -268,6 +269,7 @@ export function ResourcesPage() {
     setSelectedCategory('all');
     setSelectedType('all');
     setSortMode('default');
+    searchInputRef.current?.focus({ preventScroll: true });
   };
 
   const hasFilter = Boolean(
@@ -320,6 +322,7 @@ export function ResourcesPage() {
             <div className="relative w-full md:w-72">
               <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-zinc-400" />
               <input
+                ref={searchInputRef}
                 type="text"
                 aria-label="搜索资料"
                 value={query}
@@ -330,7 +333,10 @@ export function ResourcesPage() {
               {query && (
                 <button
                   type="button"
-                  onClick={() => setQuery('')}
+                  onClick={() => {
+                    setQuery('');
+                    searchInputRef.current?.focus({ preventScroll: true });
+                  }}
                   aria-label="清空搜索"
                   className="absolute top-1/2 right-2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
                 >
@@ -350,6 +356,7 @@ export function ResourcesPage() {
                 <button
                   key={grade.id}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => handleSelectGrade(grade.id)}
                   className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all sm:min-h-0 sm:gap-2 sm:px-3.5 sm:py-2 sm:text-sm ${
                     active
@@ -386,6 +393,7 @@ export function ResourcesPage() {
                   </span>
                   <button
                     type="button"
+                    aria-pressed={selectedCategory === 'all'}
                     onClick={() => setSelectedCategory('all')}
                     className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium transition-colors sm:min-h-0 sm:max-w-full sm:py-1 ${
                       selectedCategory === 'all'
@@ -400,6 +408,7 @@ export function ResourcesPage() {
                     <button
                       key={cat.id}
                       type="button"
+                      aria-pressed={selectedCategory === String(cat.id)}
                       onClick={() => setSelectedCategory(String(cat.id))}
                       className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium transition-colors sm:min-h-0 sm:max-w-full sm:py-1 ${
                         selectedCategory === String(cat.id)
@@ -426,6 +435,7 @@ export function ResourcesPage() {
                   <button
                     key={t.id}
                     type="button"
+                    aria-pressed={selectedType === t.id}
                     onClick={() => setSelectedType(t.id)}
                     className={`min-h-[36px] shrink-0 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors sm:min-h-0 sm:px-3 sm:py-1 ${
                       selectedType === t.id

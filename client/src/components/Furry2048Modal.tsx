@@ -492,6 +492,11 @@ function persistSaveData(data: Furry2048SaveData): boolean {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return false;
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    if (typeof window !== 'undefined') {
+      try {
+        window.dispatchEvent(new Event('dongdong:achievement-check'));
+      } catch {}
+    }
     return true;
   } catch {
     // Ignore quota/private-mode errors gracefully
@@ -647,6 +652,8 @@ function executeSlide(
 }
 
 export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps) {
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   const nextTileIdRef = useRef<number>(1);
   const nextToastIdRef = useRef<number>(1);
   const pointerStartRef = useRef<{ pointerId: number; x: number; y: number } | null>(null);
@@ -1303,7 +1310,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
           setShowVictoryOverlay(false);
           return;
         }
-        onClose();
+        onCloseRef.current();
         return;
       }
 
@@ -1349,7 +1356,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose, handleMove]);
+  }, [open, handleMove]);
 
   const discoveredSet = useMemo(() => new Set<number>(saveData.discoveredTiers), [saveData.discoveredTiers]);
   const discoveredCoreCount = useMemo(
@@ -1498,6 +1505,8 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
             {toasts.map((toast) => (
               <div
                 key={toast.id}
+                role={toast.accent === 'rose' ? 'alert' : 'status'}
+                aria-live={toast.accent === 'rose' ? 'assertive' : 'polite'}
                 className={`f2048-toast flex items-center gap-2 border-2 px-3.5 py-1.5 text-xs sm:text-sm font-extrabold shadow-[4px_4px_0_0_#070412] ${
                   toast.accent === 'rose'
                     ? 'border-rose-300 bg-rose-950 text-rose-100'
@@ -1847,6 +1856,8 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
                       </span>
                     </div>
                     <div
+                      role={gameOverStorageFailed ? 'alert' : 'status'}
+                      aria-live={gameOverStorageFailed ? 'assertive' : 'polite'}
                       className={`mt-2.5 border-2 px-3 py-1.5 text-xs font-bold ${
                         gameOverStorageFailed
                           ? 'border-rose-400/80 bg-rose-950/90 text-rose-100'

@@ -829,6 +829,10 @@ function computeComboMultiplier(streak: number): number {
 }
 
 export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryMatchModalProps) {
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const victoryOverlayRef = useRef<HTMLDivElement | null>(null);
+  const victoryCtaRef = useRef<HTMLButtonElement | null>(null);
   const [difficultyId, setDifficultyId] = useState<DifficultyId>('cozy');
   const difficultyIdRef = useRef<DifficultyId>(difficultyId);
   difficultyIdRef.current = difficultyId;
@@ -1252,6 +1256,52 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
     backdropDownRef.current = false;
   }, [open]);
 
+  useEffect(() => {
+    if (!open || !victory) return;
+    const rafId = window.requestAnimationFrame(() => {
+      const modalEl = modalRef.current;
+      const ownDialog = modalEl?.closest<HTMLElement>('[role="dialog"]') ?? modalEl;
+      if (!ownDialog || !ownDialog.isConnected || !isElementTopmostDialog(ownDialog)) return;
+      const active = document.activeElement;
+      const dropped =
+        !active ||
+        active === document.body ||
+        active === document.documentElement ||
+        !active.isConnected ||
+        (active instanceof HTMLButtonElement && active.disabled);
+      if (!dropped) return;
+      const target =
+        victoryCtaRef.current &&
+        victoryCtaRef.current.isConnected &&
+        !victoryCtaRef.current.disabled
+          ? victoryCtaRef.current
+          : modalEl;
+      if (target && target.isConnected) {
+        target.focus({ preventScroll: true });
+      }
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [open, victory]);
+
+  const keydownStateRef = useRef({
+    peekCharges,
+    isPeeking,
+    isBusy,
+    status,
+    handleActivatePeek,
+    startBoard,
+    difficultyId,
+  });
+  keydownStateRef.current = {
+    peekCharges,
+    isPeeking,
+    isBusy,
+    status,
+    handleActivatePeek,
+    startBoard,
+    difficultyId,
+  };
+
   // Keyboard shortcuts: Fullscreen-first ESC, P/Space triggers Peek Vision, R restarts when not mid-run (Shift+R mid-run)
   useEffect(() => {
     if (!open) return;
@@ -1261,6 +1311,15 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
         modalRef.current?.closest<HTMLElement>('[role="dialog"]') ?? modalRef.current;
       if (!isElementTopmostDialog(ownDialog)) return;
       if (e.altKey || e.ctrlKey || e.metaKey) return;
+      const {
+        peekCharges,
+        isPeeking,
+        isBusy,
+        status,
+        handleActivatePeek,
+        startBoard,
+        difficultyId,
+      } = keydownStateRef.current;
       if (e.key === 'Escape') {
         if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (e.repeat) {
@@ -1281,7 +1340,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
         e.preventDefault();
         e.stopPropagation();
         soundEngine.playClick();
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -1311,7 +1370,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose, peekCharges, isPeeking, isBusy, status, handleActivatePeek, startBoard, difficultyId]);
+  }, [open]);
 
   const handleCardClick = useCallback(
     (cardUid: string) => {
@@ -1735,16 +1794,19 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
 
       <div
         ref={modalRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label="福瑞像素记忆翻牌大挑战"
-        className="px-modal relative w-full max-w-4xl h-[min(94dvh,720px)] max-h-full [@media(max-height:480px)]:h-full text-[var(--px-fg)]"
+        className="px-modal relative w-full max-w-4xl h-[min(94dvh,720px)] max-h-full [@media(max-height:480px)]:h-full text-[var(--px-fg)] outline-none"
       >
         <KoiParticleOverlay ref={koiRef} />
         {/* Floating Combo / Skill Toast */}
         {feedback && (
           <div
             key={feedback.id}
+            role={feedback.icon === 'warning' ? 'alert' : 'status'}
+            aria-live={feedback.icon === 'warning' ? 'assertive' : 'polite'}
             className="pointer-events-none absolute top-14 left-1/2 -translate-x-1/2 z-30 px-3"
           >
             <div
@@ -2220,7 +2282,10 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
         {/* Victory Celebration Overlay (hoisted to outer modalRef so cozy 4x3 never clips on mobile) */}
         {victory && (
           <div className="absolute inset-0 z-30 flex items-start sm:items-center justify-center overflow-y-auto bg-[#18120c]/75 p-3">
-            <div className="px-modal fmm-toast-in my-auto w-full max-w-md p-4 sm:p-5 text-center text-[#3b210e]">
+            <div
+              ref={victoryOverlayRef}
+              className="px-modal fmm-toast-in my-auto w-full max-w-md p-4 sm:p-5 text-center text-[#3b210e]"
+            >
               <div className="flex items-center justify-center gap-1.5 mb-1">
                 {[1, 2, 3].map((s) => (
                   <PixelUiIcon
@@ -2305,7 +2370,11 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
                     </span>
                   </div>
                 )}
-                <div className="pt-1 border-t border-[#d4a36a] flex items-center justify-between font-extrabold text-sm text-[#6e450d]">
+                <div
+                  role={victory.coinSaveFailed ? 'alert' : 'status'}
+                  aria-live={victory.coinSaveFailed ? 'assertive' : 'polite'}
+                  className="pt-1 border-t border-[#d4a36a] flex items-center justify-between font-extrabold text-sm text-[#6e450d]"
+                >
                   <span>
                     {victory.coinSaveFailed ? '存档写入失败（未入账）' : '已存入小镇钱包'}
                   </span>
@@ -2319,6 +2388,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
               {/* Next Actions */}
               <div className="mt-3.5 flex items-center justify-center gap-2">
                 <button
+                  ref={difficultyId === 'abyss' ? victoryCtaRef : undefined}
                   type="button"
                   onClick={() => {
                     soundEngine.playClick();
@@ -2331,6 +2401,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
                 </button>
                 {difficultyId !== 'abyss' && (
                   <button
+                    ref={victoryCtaRef}
                     type="button"
                     onClick={() => {
                       soundEngine.playClick();

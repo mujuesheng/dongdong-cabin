@@ -1023,6 +1023,8 @@ function LaserPuzzleCanvas({
   const [hoveringMirror, setHoveringMirror] = useState(false);
 
   const trace = useMemo(() => traceLaserBeam(level, mirrors), [level, mirrors]);
+  const renderStateRef = useRef({ level, mirrors, trace, hintMirrorId, solved });
+  renderStateRef.current = { level, mirrors, trace, hintMirrorId, solved };
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -1055,6 +1057,7 @@ function LaserPuzzleCanvas({
       if (disposed || document.hidden || occluded) return;
       syncDpr();
       if (canvas.width <= 0 || canvas.height <= 0) return;
+      const { level, mirrors, trace, hintMirrorId, solved } = renderStateRef.current;
       const t = now * 0.001;
       ctx.save();
       try {
@@ -1478,7 +1481,7 @@ function LaserPuzzleCanvas({
       document.removeEventListener('visibilitychange', syncLoopState);
       unsubDialogs();
     };
-  }, [level, mirrors, trace, hintMirrorId, solved]);
+  }, []);
 
   const findMirrorAtPointer = useCallback(
     (clientX: number, clientY: number): MirrorDef | null => {
@@ -1633,6 +1636,8 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
 
   const unlockSoundTimerRef = useRef<number | null>(null);
   const solvedChambersRef = useRef<Set<number>>(new Set());
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   const modalRef = useRef<HTMLDivElement | null>(null);
   const backdropDownRef = useRef<boolean>(false);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
@@ -1741,12 +1746,12 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
         e.preventDefault();
         e.stopPropagation();
         soundEngine.playClick();
-        onClose();
+        onCloseRef.current();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+  }, [open]);
 
   const currentMeta = useMemo(
     () => CHAMBERS.find((ch) => ch.id === activeChamber) ?? CHAMBERS[0],
@@ -1823,6 +1828,11 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
       }
 
       setVaultSave(nextSave);
+      if (typeof window !== 'undefined') {
+        try {
+          window.dispatchEvent(new Event('dongdong:achievement-check'));
+        } catch {}
+      }
       setClearBanner({
         chamberId,
         stars,
@@ -2829,7 +2839,10 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
               {/* Clear Celebration Banner */}
               {clearBanner && clearBanner.chamberId === activeChamber && (
                 clearBanner.storageError ? (
-                  <div className="border-2 border-[#b91c1c] bg-[#fef2f2] p-3 text-center">
+                  <div
+                    role="alert"
+                    className="border-2 border-[#b91c1c] bg-[#fef2f2] p-3 text-center"
+                  >
                     <div className="flex items-center justify-center gap-1.5 text-sm font-extrabold text-[#991b1b]">
                       <Lock className="h-4 w-4 text-[#b91c1c]" />
                       <span>存档写入失败</span>
@@ -2839,7 +2852,11 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
                     </p>
                   </div>
                 ) : (
-                  <div className="border-2 border-[#1e6b52] bg-[#e6f2ec] p-3 text-center">
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    className="border-2 border-[#1e6b52] bg-[#e6f2ec] p-3 text-center"
+                  >
                     <div className="flex items-center justify-center gap-1.5 text-sm font-extrabold text-[#14532d]">
                       <Unlock className="h-4 w-4 text-[#1e6b52]" />
                       <span>机关破译成功！</span>

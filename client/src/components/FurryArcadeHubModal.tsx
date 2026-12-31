@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Search, X } from 'lucide-react';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { PixelArcadeCartridgeIcon, type PixelArcadeIconId } from './PixelArcadeIcons';
@@ -786,6 +786,12 @@ export function FurryArcadeHubModal({
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const toolbarRef = useRef<HTMLDivElement | null>(null);
   const recentStripRef = useRef<HTMLDivElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const activeMiniRef = useRef<ActiveMiniGame>(activeMini);
+  activeMiniRef.current = activeMini;
+  const searchQueryRef = useRef(searchQuery);
+  searchQueryRef.current = searchQuery;
 
   const availableGameIds = useMemo(
     () => getCanonicalArcadeRosterIds(!EDITION.hasStudyFeatures),
@@ -826,9 +832,16 @@ export function FurryArcadeHubModal({
 
   useEffect(() => {
     if (!open) return;
-    const onMetaUpdated = () => setRecordRev((v) => v + 1);
-    const onCoinsChanged = () => setCoins(getTownHoneyCoins());
+    const onMetaUpdated = () => {
+      if (activeMiniRef.current !== null) return;
+      setRecordRev((v) => v + 1);
+    };
+    const onCoinsChanged = () => {
+      if (activeMiniRef.current !== null) return;
+      setCoins(getTownHoneyCoins());
+    };
     const onStorage = (ev: StorageEvent) => {
+      if (activeMiniRef.current !== null) return;
       try {
         if (ev.storageArea && ev.storageArea !== window.localStorage) return;
       } catch {
@@ -883,7 +896,7 @@ export function FurryArcadeHubModal({
         if (document.activeElement === searchInputRef.current) {
           e.preventDefault();
           e.stopPropagation();
-          if (searchQuery.length > 0) {
+          if (searchQueryRef.current.length > 0) {
             setSearchQuery('');
           } else {
             searchInputRef.current?.blur();
@@ -903,12 +916,12 @@ export function FurryArcadeHubModal({
         e.preventDefault();
         e.stopPropagation();
         soundEngine.playClick();
-        onClose();
+        onCloseRef.current();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, activeMini, onClose, searchQuery]);
+  }, [open, activeMini]);
 
   useEffect(() => {
     setActiveArcadeCoinScope(Boolean(open && activeMini));
@@ -1052,22 +1065,22 @@ export function FurryArcadeHubModal({
     };
   }, [open, activeMini, recentGames.length]);
 
+  const handleCloseMini = useCallback(() => {
+    setActiveMini(null);
+    setCoins(getTownHoneyCoins());
+    setRecordRev((v) => v + 1);
+    window.dispatchEvent(new Event('dongdong:achievement-check'));
+    if (directLaunchRef.current) {
+      directLaunchRef.current = false;
+      onCloseRef.current();
+    }
+  }, []);
+
   if (!open) return null;
 
   const arcadeBonusPct = Math.round((getArcadeCoinMultiplier() - 1) * 100);
 
   const refreshCoins = () => setCoins(getTownHoneyCoins());
-
-  const handleCloseMini = () => {
-    setActiveMini(null);
-    refreshCoins();
-    setRecordRev((v) => v + 1);
-    window.dispatchEvent(new Event('dongdong:achievement-check'));
-    if (directLaunchRef.current) {
-      directLaunchRef.current = false;
-      onClose();
-    }
-  };
 
   const handleCardClick = (id: (typeof ARCADE_GAMES)[number]['id']) => {
     soundEngine.playDoorOpen();

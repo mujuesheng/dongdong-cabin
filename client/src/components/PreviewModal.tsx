@@ -29,6 +29,8 @@ export function PreviewModal({ resource, imageUrl, onClose }: PreviewModalProps)
   const dialogRootRef = useRef<HTMLDivElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   const backdropDownRef = useRef(false);
   const [imgError, setImgError] = useState(false);
   const [imgRetryKey, setImgRetryKey] = useState(0);
@@ -109,12 +111,12 @@ export function PreviewModal({ resource, imageUrl, onClose }: PreviewModalProps)
         if (!isElementTopmostDialog(dialogRootRef.current)) return;
         e.preventDefault();
         e.stopPropagation();
-        onClose();
+        onCloseRef.current();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 

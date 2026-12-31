@@ -89,6 +89,7 @@ export function AdminPage() {
   const [creatingCategory, setCreatingCategory] = useState(false);
 
   // Settings form
+  const siteTitleInputRef = useRef<HTMLInputElement | null>(null);
   const [siteTitle, setSiteTitle] = useState('');
   const [siteSubtitle, setSiteSubtitle] = useState('');
   const [ownerName, setOwnerName] = useState('');
@@ -284,6 +285,13 @@ export function AdminPage() {
       setOwnerName(settings.owner_name);
       setFooterText(settings.footer_text);
     }
+    window.requestAnimationFrame(() => {
+      if (!mountedRef.current) return;
+      const target = siteTitleInputRef.current ?? document.getElementById('admin-site-title');
+      if (target && target.isConnected) {
+        target.focus();
+      }
+    });
   };
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -634,6 +642,8 @@ export function AdminPage() {
                 id="admin-static-password"
                 type="password"
                 value={staticPwd}
+                aria-invalid={Boolean(staticErr)}
+                aria-describedby={staticErr ? 'admin-static-error' : undefined}
                 onChange={(e) => {
                   setStaticPwd(e.target.value);
                   if (staticErr) setStaticErr(null);
@@ -642,7 +652,11 @@ export function AdminPage() {
                 className="w-full border-2 border-[#a88339] bg-[#0c0c12] px-3 py-2 text-sm font-bold text-[#f7df99] placeholder:text-[#b8a782]/85 outline-none focus:border-[#f2d27e]"
               />
               {staticErr && (
-                <div className="border border-rose-500/70 bg-rose-950/60 px-3 py-1.5 text-xs font-bold text-rose-200">
+                <div
+                  id="admin-static-error"
+                  role="alert"
+                  className="border border-rose-500/70 bg-rose-950/60 px-3 py-1.5 text-xs font-bold text-rose-200"
+                >
                   {staticErr}
                 </div>
               )}
@@ -809,12 +823,14 @@ export function AdminPage() {
           return (
             <button
               key={t.id}
+              id={`admin-tab-${t.id}`}
               ref={(el) => {
                 tabRefs.current[index] = el;
               }}
               type="button"
               role="tab"
               aria-selected={tab === t.id}
+              aria-controls="admin-tabpanel"
               tabIndex={tab === t.id ? 0 : -1}
               onClick={() => setTab(t.id)}
               onKeyDown={(e) => {
@@ -850,7 +866,12 @@ export function AdminPage() {
       </div>
 
       {/* Tab Content */}
-      <div className="mt-6">
+      <div
+        id="admin-tabpanel"
+        role="tabpanel"
+        aria-labelledby={`admin-tab-${tab}`}
+        className="mt-6"
+      >
         {tab === 'cheats' && <AdminCheatPanel onNotify={(m) => notify(m)} />}
 
         {tab === 'notes' && (
@@ -1435,6 +1456,7 @@ export function AdminPage() {
                 </label>
                 <input
                   id="admin-site-title"
+                  ref={siteTitleInputRef}
                   type="text"
                   value={siteTitle}
                   onChange={(e) => {

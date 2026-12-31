@@ -1051,7 +1051,10 @@ export function TownDailyNewsModal({
   );
   const [headlineTick, setHeadlineTick] = useState(0);
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const shuffleGameBtnRef = useRef<HTMLButtonElement | null>(null);
   const backdropDownRef = useRef<boolean>(false);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   const activeFeaturedPool = useMemo(() => {
     const allowedIds = new Set(
@@ -1179,11 +1182,11 @@ export function TownDailyNewsModal({
       e.preventDefault();
       e.stopPropagation();
       soundEngine.playClick();
-      onClose();
+      onCloseRef.current();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [open, onClose]);
+  }, [open]);
 
   const now = useMemo(() => new Date(), [open, snapshot.todayKey, headlineTick]);
   const formattedDate = useMemo(() => formatChineseDateWithWeekday(now), [now]);
@@ -1221,6 +1224,21 @@ export function TownDailyNewsModal({
   const handleResetTodayGame = () => {
     soundEngine.playClick();
     setGameOffset(0);
+    window.requestAnimationFrame(() => {
+      const modalEl = modalRef.current;
+      const ownDialog = modalEl?.closest<HTMLElement>('[role="dialog"]') ?? modalEl;
+      if (!ownDialog || !ownDialog.isConnected || !isElementTopmostDialog(ownDialog)) return;
+      const active = document.activeElement;
+      const dropped =
+        !active ||
+        active === document.body ||
+        active === document.documentElement ||
+        !active.isConnected ||
+        (active instanceof HTMLButtonElement && active.disabled);
+      if (!dropped) return;
+      const target = shuffleGameBtnRef.current;
+      if (target && target.isConnected) target.focus({ preventScroll: true });
+    });
   };
 
   const handleNextStudyTip = () => {
@@ -1632,6 +1650,7 @@ export function TownDailyNewsModal({
                         </button>
                       )}
                       <button
+                        ref={shuffleGameBtnRef}
                         type="button"
                         onClick={handleShuffleGame}
                         className="inline-flex cursor-pointer items-center gap-1 border border-[#d8cebc] bg-[#fffdf8] px-2.5 py-1 text-[11px] font-semibold text-[#1f1b16] transition-colors hover:border-[#1e6b52] hover:text-[#1e6b52]"
@@ -2214,9 +2233,11 @@ export function TownDailyNewsModal({
                       return (
                         <button
                           key={entry.id}
+                          id={`news-secret-tab-${entry.id}`}
                           type="button"
                           role="tab"
                           aria-selected={active}
+                          aria-controls="news-secret-panel"
                           aria-label={entry.title}
                           tabIndex={active ? 0 : -1}
                           data-active={active ? 'true' : undefined}
@@ -2235,7 +2256,12 @@ export function TownDailyNewsModal({
                   </div>
                 </div>
 
-                <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                <div
+                  id="news-secret-panel"
+                  role="tabpanel"
+                  aria-labelledby={`news-secret-tab-${currentSecret.id}`}
+                  className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center"
+                >
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <PixelUiIcon name={currentSecret.icon} size={15} />

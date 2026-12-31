@@ -289,6 +289,9 @@ export function PixelCanvasStudioModal({
   const backdropDownRef = useRef<boolean>(false);
   const editorCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const saveToWallBtnRef = useRef<HTMLButtonElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   // Refs for smooth drag-painting without stale closures
   const gridRef = useRef<string[]>(grid);
@@ -457,6 +460,11 @@ export function PixelCanvasStudioModal({
     soundEngine.playClick();
   }, [showToast]);
 
+  const handleUndoRef = useRef(handleUndo);
+  handleUndoRef.current = handleUndo;
+  const toggleMirrorModeRef = useRef(toggleMirrorMode);
+  toggleMirrorModeRef.current = toggleMirrorMode;
+
   // Fullscreen-first ESC, Ctrl/Cmd+Z Undo & M hotkey for Horizontal Mirror Symmetry
   useEffect(() => {
     if (!open) return;
@@ -484,7 +492,7 @@ export function PixelCanvasStudioModal({
         e.preventDefault();
         e.stopPropagation();
         soundEngine.playClick();
-        onClose();
+        onCloseRef.current();
         return;
       }
       const target = e.target as HTMLElement | null;
@@ -496,7 +504,7 @@ export function PixelCanvasStudioModal({
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z') {
         if (isEditableTarget) return;
         e.preventDefault();
-        handleUndo();
+        handleUndoRef.current();
         return;
       }
       if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === 'm') {
@@ -506,12 +514,12 @@ export function PixelCanvasStudioModal({
           return;
         }
         e.preventDefault();
-        toggleMirrorMode();
+        toggleMirrorModeRef.current();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose, handleUndo, toggleMirrorMode]);
+  }, [open]);
 
   // Render the main 16×16 interactive pixel editor canvas (zero shadowBlur!)
   useEffect(() => {
@@ -1199,6 +1207,21 @@ export function PixelCanvasStudioModal({
     setJustAppliedToCabin(false);
     soundEngine.playClick();
     showToast('已从客厅墙面取下挂画（当前画板内容保留）', 'info', 'decor');
+    window.requestAnimationFrame(() => {
+      const modalEl = modalRef.current;
+      const ownDialog = modalEl?.closest<HTMLElement>('[role="dialog"]') ?? modalEl;
+      if (!ownDialog || !ownDialog.isConnected || !isElementTopmostDialog(ownDialog)) return;
+      const active = document.activeElement;
+      const dropped =
+        !active ||
+        active === document.body ||
+        active === document.documentElement ||
+        !active.isConnected ||
+        (active instanceof HTMLButtonElement && active.disabled);
+      if (!dropped) return;
+      const target = saveToWallBtnRef.current ?? modalEl;
+      if (target && target.isConnected) target.focus({ preventScroll: true });
+    });
   };
 
   const handleExportPng = () => {
@@ -1311,7 +1334,8 @@ export function PixelCanvasStudioModal({
     >
       <div
         ref={modalRef}
-        className="px-modal h-[min(95dvh,760px)] max-h-[96dvh] w-full max-w-5xl [@media(max-height:480px)]:h-full [@media(max-height:480px)]:max-h-full"
+        tabIndex={-1}
+        className="px-modal h-[min(95dvh,760px)] max-h-[96dvh] w-full max-w-5xl outline-none [@media(max-height:480px)]:h-full [@media(max-height:480px)]:max-h-full"
       >
         {/* Warm Artist-Easel Header (strictly single-line) */}
         <div className="px-modal-head shrink-0 flex-nowrap gap-1.5 px-2.5 py-1.5 sm:gap-2 sm:px-4 sm:py-2 [@media(max-height:480px)]:py-1">
@@ -1357,8 +1381,8 @@ export function PixelCanvasStudioModal({
         {/* Status Toast Banner */}
         {statusToast && (
           <div
-            role="status"
-            aria-live="polite"
+            role={statusToast.tone === 'red' ? 'alert' : 'status'}
+            aria-live={statusToast.tone === 'red' ? 'assertive' : 'polite'}
             className={`flex shrink-0 items-center justify-between gap-2 border-b-2 border-[var(--px-ink)] px-4 py-1 text-xs font-black ${
               statusToast.tone === 'gold'
                 ? 'bg-[#fef08a] text-[#451a03]'
@@ -1375,7 +1399,26 @@ export function PixelCanvasStudioModal({
             </span>
             <button
               type="button"
-              onClick={() => setStatusToast(null)}
+              onClick={() => {
+                setStatusToast(null);
+                window.requestAnimationFrame(() => {
+                  const modalEl = modalRef.current;
+                  const ownDialog = modalEl?.closest<HTMLElement>('[role="dialog"]') ?? modalEl;
+                  if (!ownDialog || !ownDialog.isConnected || !isElementTopmostDialog(ownDialog)) {
+                    return;
+                  }
+                  const active = document.activeElement;
+                  const dropped =
+                    !active ||
+                    active === document.body ||
+                    active === document.documentElement ||
+                    !active.isConnected ||
+                    (active instanceof HTMLButtonElement && active.disabled);
+                  if (!dropped) return;
+                  const target = editorCanvasRef.current ?? modalEl;
+                  if (target && target.isConnected) target.focus({ preventScroll: true });
+                });
+              }}
               className="px-btn !min-h-0 !px-1 !py-0.5 shrink-0"
               aria-label="关闭提示"
             >
@@ -1773,6 +1816,7 @@ export function PixelCanvasStudioModal({
               {/* Compact Action Footer (in-flow on <lg, pinned via flex column on lg+) */}
               <div className="flex shrink-0 flex-col gap-1 border-t-2 border-[#b88246]/55 bg-[#ebd1a1] pt-1.5 [@media(max-height:480px)_and_(min-width:640px)]:grid [@media(max-height:480px)_and_(min-width:640px)]:grid-cols-2 [@media(max-height:480px)_and_(min-width:640px)]:gap-1 [@media(max-height:480px)_and_(min-width:640px)]:pt-1">
                 <button
+                  ref={saveToWallBtnRef}
                   type="button"
                   onClick={handleSaveToWall}
                   className={`px-btn w-full min-w-0 py-1.5 text-sm [@media(max-height:480px)_and_(min-width:640px)]:!min-h-[26px] [@media(max-height:480px)_and_(min-width:640px)]:!px-1.5 [@media(max-height:480px)_and_(min-width:640px)]:!py-0.5 [@media(max-height:480px)_and_(min-width:640px)]:!text-[10.5px] ${

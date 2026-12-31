@@ -1291,6 +1291,14 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
   } | null>(null);
 
   // Timers & session guard to prevent stale async callbacks
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const continueBtnRef = useRef<HTMLButtonElement | null>(null);
+  const prevFocusRef = useRef<HTMLElement | null>(null);
+  const wasConfirmExitOpenRef = useRef<boolean>(false);
+  const matchOverOverlayRef = useRef<HTMLDivElement | null>(null);
+  const matchOverCtaRef = useRef<HTMLButtonElement | null>(null);
+  const matchOverLobbyBtnRef = useRef<HTMLButtonElement | null>(null);
   const modalRef = useRef<HTMLDivElement | null>(null);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
   const historyIdRef = useRef(1);
@@ -1551,6 +1559,60 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
     };
   }, [clearAllTimers]);
 
+  // Ref focus handoff for confirmExitTarget bar: focus "继续对局" on open, restore previous focus on dismiss
+  useEffect(() => {
+    if (confirmExitTarget !== null) {
+      wasConfirmExitOpenRef.current = true;
+      const activeEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      if (activeEl && activeEl !== continueBtnRef.current) {
+        prevFocusRef.current = activeEl;
+      }
+      const rafId = window.requestAnimationFrame(() => {
+        continueBtnRef.current?.focus();
+      });
+      return () => window.cancelAnimationFrame(rafId);
+    } else if (wasConfirmExitOpenRef.current) {
+      wasConfirmExitOpenRef.current = false;
+      const prevEl = prevFocusRef.current;
+      prevFocusRef.current = null;
+      if (open && prevEl && prevEl.isConnected) {
+        prevEl.focus();
+      }
+    }
+  }, [confirmExitTarget, open]);
+
+  // Ref focus handoff when match_over overlay appears
+  useEffect(() => {
+    if (!open || phase !== 'match_over' || confirmExitTarget !== null || showRules) return;
+    const rafId = window.requestAnimationFrame(() => {
+      const modalEl = modalRef.current;
+      const ownDialog = modalEl?.closest<HTMLElement>('[role="dialog"]') ?? modalEl;
+      if (!ownDialog || !ownDialog.isConnected || !isElementTopmostDialog(ownDialog)) return;
+      const active = document.activeElement;
+      const dropped =
+        !active ||
+        active === document.body ||
+        active === document.documentElement ||
+        !active.isConnected ||
+        (active instanceof HTMLButtonElement && active.disabled);
+      if (!dropped) return;
+      const target =
+        matchOverCtaRef.current &&
+        matchOverCtaRef.current.isConnected &&
+        !matchOverCtaRef.current.disabled
+          ? matchOverCtaRef.current
+          : matchOverLobbyBtnRef.current &&
+              matchOverLobbyBtnRef.current.isConnected &&
+              !matchOverLobbyBtnRef.current.disabled
+            ? matchOverLobbyBtnRef.current
+            : modalEl;
+      if (target && target.isConnected) {
+        target.focus({ preventScroll: true });
+      }
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [open, phase, confirmExitTarget, showRules]);
+
   // Rules-first & Fullscreen-first Escape handler
   useEffect(() => {
     if (!open) return;
@@ -1600,12 +1662,12 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
           setConfirmExitTarget('close');
           return;
         }
-        onClose();
+        onCloseRef.current();
       }
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [open, onClose, showRules, confirmExitTarget]);
+  }, [open, showRules, confirmExitTarget]);
 
   const buildInitialSeats = useCallback((): SeatState[] => {
     const playerName = character.nickname?.trim() || '小镇旅人';
@@ -2558,8 +2620,9 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
       {/* Main Dark-Wood Candlelit Tavern Frame */}
       <div
         ref={modalRef}
+        tabIndex={-1}
         data-esc-substate={confirmExitTarget !== null || showRules ? 'true' : undefined}
-        className="px-modal relative w-full max-w-5xl h-[min(96dvh,780px)] sm:h-[min(95dvh,760px)] max-h-full bg-gradient-to-b from-[#23120b] via-[#1a0d08] to-[#120805] text-amber-50 [@media(max-height:480px)]:!h-full"
+        className="px-modal relative w-full max-w-5xl h-[min(96dvh,780px)] sm:h-[min(95dvh,760px)] max-h-full bg-gradient-to-b from-[#23120b] via-[#1a0d08] to-[#120805] text-amber-50 outline-none [@media(max-height:480px)]:!h-full"
       >
         {/* Flickering ambient warm candlelight radial */}
         <div
@@ -2661,6 +2724,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <button
+                ref={continueBtnRef}
                 type="button"
                 onClick={() => {
                   soundEngine.playClick();
@@ -3138,7 +3202,10 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                     )}
 
                     {phase === 'match_over' && (
-                      <div className="flex flex-col items-center text-center gap-2 liars-pop-in px-2">
+                      <div
+                        ref={matchOverOverlayRef}
+                        className="flex flex-col items-center text-center gap-2 liars-pop-in px-2"
+                      >
                         <div className="flex items-center gap-2 text-lg sm:text-xl font-black">
                           {matchWinnerIdx === 0 ? (
                             <>
@@ -3180,6 +3247,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
 
                         <div className="flex flex-wrap items-center justify-center gap-2 mt-0.5">
                           <button
+                            ref={matchOverCtaRef}
                             type="button"
                             disabled={!isFreePractice && coins < activeTable.entryFee}
                             onClick={() => {
@@ -3208,6 +3276,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                           </button>
 
                           <button
+                            ref={matchOverLobbyBtnRef}
                             type="button"
                             onClick={handleBackToLobby}
                             className="px-btn text-xs sm:text-sm"

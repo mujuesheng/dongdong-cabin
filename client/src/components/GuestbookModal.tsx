@@ -466,6 +466,9 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
 
   const modalRef = useRef<HTMLDivElement | null>(null);
   const backdropDownRef = useRef<boolean>(false);
+  const allFilterBtnRef = useRef<HTMLButtonElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   const messageTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const justPinnedTimerRef = useRef<number | null>(null);
   const isMountedRef = useRef(true);
@@ -691,11 +694,11 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
       e.preventDefault();
       e.stopPropagation();
       soundEngine.playClick();
-      onClose();
+      onCloseRef.current();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [open, onClose]);
+  }, [open]);
 
   const charCount = useMemo(() => Array.from(message).length, [message]);
   const activePaper = PAPER_THEME_MAP[cardColor];
@@ -1222,7 +1225,10 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
                 </div>
 
                 {submitError && (
-                  <div className="mt-2 flex items-center gap-1 border-2 border-[#991b1b] bg-rose-100 px-2 py-1 text-[11px] font-bold text-rose-800">
+                  <div
+                    role="alert"
+                    className="mt-2 flex items-center gap-1 border-2 border-[#991b1b] bg-rose-100 px-2 py-1 text-[11px] font-bold text-rose-800"
+                  >
                     <PixelUiIcon name="warning" size={13} />
                     <span>{submitError}</span>
                   </div>
@@ -1236,6 +1242,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
               <div className="mb-2.5 flex shrink-0 flex-wrap items-center justify-between gap-1.5 [@media(max-height:480px)]:mb-1.5">
                 <div className="flex flex-wrap items-center gap-1">
                   <button
+                    ref={allFilterBtnRef}
                     type="button"
                     aria-pressed={colorFilter === 'all'}
                     onClick={() => {
@@ -1333,7 +1340,10 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
                     <p className="text-xs font-bold">正在擦拭软木墙、整理访客明信片...</p>
                   </div>
                 ) : loadError ? (
-                  <div className="px-card flex flex-col items-center justify-center border-[#991b1b] bg-[#fef2f2] p-5 text-center text-[#991b1b]">
+                  <div
+                    role="alert"
+                    className="px-card flex flex-col items-center justify-center border-[#991b1b] bg-[#fef2f2] p-5 text-center text-[#991b1b]"
+                  >
                     <p className="mb-3 inline-flex items-center gap-1.5 text-xs font-bold">
                       <PixelUiIcon name="warning" size={15} />
                       <span>{loadError}</span>
@@ -1361,6 +1371,30 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
                       onClick={() => {
                         soundEngine.playClick();
                         setColorFilter('all');
+                        window.requestAnimationFrame(() => {
+                          const modalEl = modalRef.current;
+                          const ownDialog =
+                            modalEl?.closest<HTMLElement>('[role="dialog"]') ?? modalEl;
+                          if (
+                            !ownDialog ||
+                            !ownDialog.isConnected ||
+                            !isElementTopmostDialog(ownDialog)
+                          ) {
+                            return;
+                          }
+                          const active = document.activeElement;
+                          const dropped =
+                            !active ||
+                            active === document.body ||
+                            active === document.documentElement ||
+                            !active.isConnected ||
+                            (active instanceof HTMLButtonElement && active.disabled);
+                          if (!dropped) return;
+                          const target = allFilterBtnRef.current;
+                          if (target && target.isConnected) {
+                            target.focus({ preventScroll: true });
+                          }
+                        });
                       }}
                       className="px-btn text-xs"
                     >

@@ -1784,6 +1784,9 @@ export function PomodoroStudyModal({
     onClose();
   }, [onClose]);
 
+  const handleCloseRef = useRef(handleClose);
+  handleCloseRef.current = handleClose;
+
   // Guarded Fullscreen-First ESC key handling (topmost stacking-context dialog guard, IME & editable inputs)
   useEffect(() => {
     if (!open) return;
@@ -1846,7 +1849,7 @@ export function PomodoroStudyModal({
 
       e.preventDefault();
       e.stopPropagation();
-      handleClose();
+      handleCloseRef.current();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => {
@@ -1856,7 +1859,7 @@ export function PomodoroStudyModal({
         resizeRafId = null;
       }
     };
-  }, [open, handleClose]);
+  }, [open]);
 
   // Cozy Pixel Study Desk Companion Canvas (340 x 168, Crisp Pixel Art)
   // Pauses cleanly when tab is hidden and renders a single static frame on prefers-reduced-motion: reduce.
@@ -2438,6 +2441,7 @@ export function PomodoroStudyModal({
       ...prev,
       todos: prev.todos.filter((t) => !t.done),
     }));
+    todoInputRef.current?.focus();
   };
 
   const handleApplyGradeTemplate = (tpl: GradeReviewTemplateDef) => {
@@ -2524,7 +2528,8 @@ export function PomodoroStudyModal({
     >
       <div
         ref={modalRef}
-        className="px-modal max-h-full w-full max-w-[940px]"
+        tabIndex={-1}
+        className="px-modal max-h-full w-full max-w-[940px] focus:outline-none"
       >
         {/* Single-line Cozy Oak Library Header */}
         <div className="px-modal-head flex shrink-0 flex-nowrap items-center justify-between gap-2 px-3 py-1.5 sm:px-4">
@@ -2601,7 +2606,10 @@ export function PomodoroStudyModal({
               </span>
               <button
                 type="button"
-                onClick={() => setStorageError(null)}
+                onClick={() => {
+                  setStorageError(null);
+                  modalRef.current?.focus();
+                }}
                 className="shrink-0 border border-[var(--px-ink)] bg-[#fecaca] p-0.5 text-[#7f1d1d] hover:brightness-105 cursor-pointer"
                 aria-label="关闭存储警告"
               >
@@ -2640,6 +2648,8 @@ export function PomodoroStudyModal({
             {/* Celebration / Storage Error Banner */}
             {celebration && (
               <div
+                role={celebration.isError ? 'alert' : 'status'}
+                aria-live={celebration.isError ? 'assertive' : 'polite'}
                 className={`px-card flex items-center gap-2 px-2.5 py-1.5 ${
                   celebration.isError
                     ? '!bg-[#fee2e2] text-[#7f1d1d]'
@@ -2668,7 +2678,10 @@ export function PomodoroStudyModal({
                 </div>
                 <button
                   type="button"
-                  onClick={() => setCelebration(null)}
+                  onClick={() => {
+                    setCelebration(null);
+                    modalRef.current?.focus();
+                  }}
                   className={`border border-[var(--px-ink)] p-0.5 hover:brightness-105 ${
                     celebration.isError
                       ? 'bg-[#fecaca] text-[#7f1d1d]'
@@ -2945,7 +2958,11 @@ export function PomodoroStudyModal({
                     <span>计科年级复习模板（一键导入）</span>
                   </span>
                   {templateNotice && (
-                    <span className="truncate text-[10px] font-bold text-[#c2410c]">
+                    <span
+                      role="status"
+                      aria-live="polite"
+                      className="truncate text-[10px] font-bold text-[#c2410c]"
+                    >
                       {templateNotice}
                     </span>
                   )}

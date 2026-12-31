@@ -515,6 +515,8 @@ export function FurryLeetCode100Modal({
   const backdropDownRef = useRef<boolean>(false);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
   const editorRef = useRef<HTMLTextAreaElement | null>(null);
+  const desktopSearchInputRef = useRef<HTMLInputElement | null>(null);
+  const mobileSearchInputRef = useRef<HTMLInputElement | null>(null);
   const copyResetTimerRef = useRef<number | null>(null);
   const caretRafRef = useRef<number | null>(null);
   const mountedRef = useRef(true);
@@ -1347,16 +1349,21 @@ export function FurryLeetCode100Modal({
     [currentCode, updateCode, handleRunJudge],
   );
 
+  const keyDownStateRef = useRef({ onClose, sidebarOpenMobile });
+  keyDownStateRef.current = { onClose, sidebarOpenMobile };
+
   // Fullscreen-first Escape handling (canonical topmost dialog guard, IME & editable inputs)
   useEffect(() => {
     if (!open) return;
 
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      const { onClose: latestOnClose, sidebarOpenMobile: latestSidebarOpenMobile } =
+        keyDownStateRef.current;
       const ownDialog =
         modalRef.current?.closest<HTMLElement>('[role="dialog"]') ?? modalRef.current;
       const activeOwnedDialog =
-        sidebarOpenMobile && mobileDrawerRef.current ? mobileDrawerRef.current : ownDialog;
+        latestSidebarOpenMobile && mobileDrawerRef.current ? mobileDrawerRef.current : ownDialog;
       if (!isElementTopmostDialog(activeOwnedDialog)) return;
       if (e.key !== 'Escape') return;
       if (e.altKey || e.ctrlKey || e.metaKey) return;
@@ -1378,7 +1385,7 @@ export function FurryLeetCode100Modal({
         active?.blur();
         return;
       }
-      if (sidebarOpenMobile) {
+      if (latestSidebarOpenMobile) {
         e.preventDefault();
         e.stopPropagation();
         setSidebarOpenMobile(false);
@@ -1399,11 +1406,11 @@ export function FurryLeetCode100Modal({
       e.preventDefault();
       e.stopPropagation();
       soundEngine.playClick();
-      onClose();
+      latestOnClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose, sidebarOpenMobile]);
+  }, [open]);
 
   if (!open) return null;
 
@@ -1503,13 +1510,14 @@ export function FurryLeetCode100Modal({
     };
   })();
 
-  const sidebarContent = (
+  const renderSidebarContent = (searchInputRef: React.RefObject<HTMLInputElement | null>) => (
     <div className="flex h-full flex-col bg-[#f4eee2] [@media(max-height:500px)]:overflow-y-auto">
       {/* Search + Filters */}
       <div className="shrink-0 space-y-2 border-b border-[#dfd6c5] p-2.5 [[data-px-fullscreen=true]_&]:lg:p-3">
         <div className="relative">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8a7f6f]" />
           <input
+            ref={searchInputRef}
             type="text"
             value={searchText}
             onChange={(e) => setSearchText(e.target.value)}
@@ -1520,7 +1528,10 @@ export function FurryLeetCode100Modal({
           {searchText && (
             <button
               type="button"
-              onClick={() => setSearchText('')}
+              onClick={() => {
+                setSearchText('');
+                searchInputRef.current?.focus();
+              }}
               aria-label="清空搜索"
               className="absolute right-2 top-1/2 -translate-y-1/2 text-[#8a7f6f] hover:text-[#1f1b16] cursor-pointer"
             >
@@ -1894,7 +1905,7 @@ export function FurryLeetCode100Modal({
           <div className="relative flex min-h-0 flex-1 overflow-hidden">
             {/* Desktop Left Sidebar */}
             <aside className="hidden lg:flex w-64 xl:w-[272px] [[data-px-fullscreen=true]_&]:lg:w-72 [[data-px-fullscreen=true]_&]:xl:w-80 shrink-0 flex-col border-r border-[#dfd6c5]">
-              {sidebarContent}
+              {renderSidebarContent(desktopSearchInputRef)}
             </aside>
 
             {/* Mobile Drawer Sidebar */}
@@ -1928,7 +1939,7 @@ export function FurryLeetCode100Modal({
                       <X className="h-4 w-4" />
                     </button>
                   </div>
-                  <div className="min-h-0 flex-1">{sidebarContent}</div>
+                  <div className="min-h-0 flex-1">{renderSidebarContent(mobileSearchInputRef)}</div>
                 </div>
                 <button
                   type="button"
@@ -2356,8 +2367,28 @@ export function FurryLeetCode100Modal({
                     </div>
                   </div>
 
-                  {/* Bottom Panel: Non-JS notice / Judge Result / AI Review */}
+                  {/* Bottom Panel: Storage Error / Non-JS notice / Judge Result / AI Review */}
                   <div className="max-h-[45%] min-h-[135px] [@media(min-height:481px)_and_(max-height:540px)]:min-h-[105px] [@media(min-height:481px)_and_(max-height:540px)]:p-2 [@media(max-height:480px)]:min-h-[72px] [@media(max-height:480px)]:max-h-none [@media(max-height:480px)]:shrink-0 [@media(max-height:480px)]:overflow-visible [@media(max-height:480px)]:p-1.5 [@media(max-height:480px)]:space-y-1.5 [[data-px-fullscreen=true]_&]:lg:max-h-[48%] [[data-px-fullscreen=true]_&]:lg:min-h-[195px] overflow-y-auto bg-[#faf6ee] p-3 [[data-px-fullscreen=true]_&]:lg:p-4 space-y-2.5">
+                    {storageError && (
+                      <div
+                        role="alert"
+                        className="flex items-center justify-between gap-2 border border-[#e0b8b5] bg-[#fbeceb] px-2.5 py-1.5 text-xs font-medium text-[#8f2d2d]"
+                      >
+                        <span>{storageError}</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setStorageError(null);
+                            editorRef.current?.focus();
+                          }}
+                          className="shrink-0 text-[#8f2d2d] hover:opacity-75 cursor-pointer"
+                          aria-label="关闭存储提示"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    )}
+
                     {nonJsNotice && (
                       <div className="flex flex-wrap items-center justify-between gap-2 border border-[#d9c193] bg-[#f6ebd4] px-3 py-2 text-xs text-[#57360a]">
                         <span className="inline-flex items-center gap-1.5 flex-wrap">
@@ -2425,20 +2456,6 @@ export function FurryLeetCode100Modal({
                               </span>
                             </div>
                           </div>
-
-                          {storageError && (
-                            <div className="mt-2 flex items-center justify-between gap-2 border border-[#e0b8b5] bg-[#fbeceb] px-2.5 py-1.5 text-xs font-medium text-[#8f2d2d]">
-                              <span>{storageError}</span>
-                              <button
-                                type="button"
-                                onClick={() => setStorageError(null)}
-                                className="shrink-0 text-[#8f2d2d] hover:opacity-75 cursor-pointer"
-                                aria-label="关闭存储提示"
-                              >
-                                <X className="h-3.5 w-3.5" />
-                              </button>
-                            </div>
-                          )}
 
                           {assistedAcNotice && (
                             <div className="mt-2 border-t border-[#c4dfd1] pt-2 text-xs font-medium text-[#175440]">
@@ -2611,20 +2628,6 @@ export function FurryLeetCode100Modal({
                             <X className="h-3.5 w-3.5" />
                           </button>
                         </div>
-
-                        {storageError && !judgeResult && (
-                          <div className="flex items-center justify-between gap-2 border border-[#e0b8b5] bg-[#fbeceb] px-2.5 py-1.5 text-xs font-medium text-[#8f2d2d]">
-                            <span>{storageError}</span>
-                            <button
-                              type="button"
-                              onClick={() => setStorageError(null)}
-                              className="shrink-0 text-[#8f2d2d] hover:opacity-75 cursor-pointer"
-                              aria-label="关闭存储提示"
-                            >
-                              <X className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                        )}
 
                         <p className="text-xs text-[#2a251f] leading-relaxed">{aiReview.summary}</p>
                         <div className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#1e6b52]">

@@ -615,6 +615,11 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
   const modalRef = useRef<HTMLDivElement | null>(null);
   const stoveSectionRef = useRef<HTMLDivElement | null>(null);
   const pantrySectionRef = useRef<HTMLDivElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const firstRarityTabRef = useRef<HTMLButtonElement | null>(null);
+  const cookStartBtnRef = useRef<HTMLButtonElement | null>(null);
+  const pantryDishesRef = useRef(pantryDishes);
+  pantryDishesRef.current = pantryDishes;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const phaseRef = useRef<KitchenPhase>('idle');
   const lockedGradeRef = useRef<CookGrade | null>(null);
@@ -1200,8 +1205,49 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
     onClose();
   }, [handleResolveDish, onClose, showToast]);
 
+  const recoverPantryFocus = useCallback(
+    (consumedRecipeId: string, prevList: typeof pantryDishes, nextList: typeof pantryDishes) => {
+      if (nextList.some((item) => item.recipe.id === consumedRecipeId)) return;
+      window.requestAnimationFrame(() => {
+        const modalEl = modalRef.current;
+        const ownDialog = modalEl?.closest<HTMLElement>('[role="dialog"]') ?? modalEl;
+        if (!ownDialog || !ownDialog.isConnected || !isElementTopmostDialog(ownDialog)) return;
+        const active = document.activeElement;
+        const dropped =
+          !active ||
+          active === document.body ||
+          active === document.documentElement ||
+          !active.isConnected ||
+          (active instanceof HTMLButtonElement && active.disabled);
+        if (!dropped) return;
+        let nextBtn: HTMLButtonElement | null = null;
+        if (nextList.length > 0) {
+          const prevIdx = prevList.findIndex((item) => item.recipe.id === consumedRecipeId);
+          const nextId =
+            nextList[Math.min(Math.max(prevIdx, 0), nextList.length - 1)]?.recipe.id;
+          nextBtn = nextId
+            ? pantrySectionRef.current?.querySelector<HTMLButtonElement>(
+                `[data-pantry-equip="${nextId}"]`
+              ) ?? null
+            : null;
+        }
+        const target =
+          nextBtn ??
+          (cookStartBtnRef.current && !cookStartBtnRef.current.disabled
+            ? cookStartBtnRef.current
+            : null) ??
+          firstRarityTabRef.current ??
+          modalEl?.querySelector<HTMLElement>('.px-close') ??
+          modalEl;
+        if (target && target.isConnected) target.focus({ preventScroll: true });
+      });
+    },
+    []
+  );
+
   const handleEquipPantryDish = useCallback(
     (recipeId: string) => {
+      const prevPantry = pantryDishesRef.current;
       const res = equipDungeonMealFromPantry(recipeId);
       if (!res.ok || !res.buff) {
         soundEngine.playHurt();
@@ -1220,12 +1266,14 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
         `已设「${res.recipeName}」为地牢便当`,
         `${res.buff.name}（${res.buff.shortLabel}）将在下次进入地牢冒险时自动生效！`
       );
+      recoverPantryFocus(recipeId, prevPantry, nextPantry);
     },
-    [showToast]
+    [recoverPantryFocus, showToast]
   );
 
   const handleGiftPantryDish = useCallback(
     (friendId: FriendBondId, recipeId: string) => {
+      const prevPantry = pantryDishesRef.current;
       const prevLevel = getFriendBondInfo(friendId).level;
       const res = giftCookedDishToFriend(friendId, recipeId);
       if (!res.ok) {
@@ -1254,9 +1302,19 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
         `已赠「${res.recipeName}」给${friendName}（${res.isFavorite ? '偏爱料理 ' : ''}+${res.xpGained} 羁绊${levelNote}）`,
         stripKitchenEmojis(res.reply)
       );
+      recoverPantryFocus(recipeId, prevPantry, nextPantry);
     },
-    [showToast]
+    [recoverPantryFocus, showToast]
   );
+
+  const giftingRecipeIdRef = useRef(giftingRecipeId);
+  giftingRecipeIdRef.current = giftingRecipeId;
+  const handleCloseRef = useRef(handleClose);
+  handleCloseRef.current = handleClose;
+  const handleLiftPotRef = useRef(handleLiftPot);
+  handleLiftPotRef.current = handleLiftPot;
+  const handleStartCookRef = useRef(handleStartCook);
+  handleStartCookRef.current = handleStartCook;
 
   // Keyboard shortcuts: Topmost-dialog guarded, Escape blurs inputs / exits fullscreen first, then closes modal; Space / Enter locks fire heat or starts cook
   useEffect(() => {
@@ -1281,7 +1339,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
           active.blur();
           return;
         }
-        if (giftingRecipeId) {
+        if (giftingRecipeIdRef.current) {
           e.preventDefault();
           e.stopPropagation();
           soundEngine.playClick();
@@ -1301,7 +1359,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
         }
         e.preventDefault();
         e.stopPropagation();
-        handleClose();
+        handleCloseRef.current();
         return;
       }
       const target = e.target as HTMLElement | null;
@@ -1321,7 +1379,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
       if (phaseRef.current === 'cooking') {
         if (e.repeat) return;
         e.preventDefault();
-        handleLiftPot();
+        handleLiftPotRef.current();
         return;
       }
 
@@ -1343,12 +1401,12 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
           return;
         }
         e.preventDefault();
-        handleStartCook();
+        handleStartCookRef.current();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, giftingRecipeId, handleClose, handleLiftPot, handleStartCook]);
+  }, [open]);
 
   // 60fps Pixel Hearth + Timing Bar Canvas Loop (zero blur, dt-normalized, pauses on hidden tab, window blur, or dialog occlusion)
   useEffect(() => {
@@ -1711,8 +1769,9 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
     >
       <div
         ref={modalRef}
+        tabIndex={-1}
         data-esc-substate={giftingRecipeId ? 'true' : undefined}
-        className="px-modal h-[min(100%,760px)] max-h-full w-full max-w-5xl"
+        className="px-modal h-[min(100%,760px)] max-h-full w-full max-w-5xl outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Compact Single-Line Brick-Hearth & Copper Header (zero subtitles) */}
@@ -1822,6 +1881,8 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
         {toast && (
           <div
             key={toast.id}
+            role={toast.kind === 'warn' ? 'alert' : 'status'}
+            aria-live={toast.kind === 'warn' ? 'assertive' : 'polite'}
             className={`px-card mx-3 mt-1.5 flex shrink-0 items-center justify-between gap-2 px-3 py-1.5 text-[11px] sm:mx-4 [[data-px-fullscreen=true]_&]:mx-5 ${
               toast.kind === 'perfect'
                 ? '!bg-[#fef3c7] !text-[#451a03]'
@@ -1858,7 +1919,32 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
             <button
               type="button"
               data-kitchen-control="true"
-              onClick={() => setToast(null)}
+              onClick={() => {
+                setToast(null);
+                window.requestAnimationFrame(() => {
+                  const modalEl = modalRef.current;
+                  const ownDialog = modalEl?.closest<HTMLElement>('[role="dialog"]') ?? modalEl;
+                  if (!ownDialog || !ownDialog.isConnected || !isElementTopmostDialog(ownDialog)) {
+                    return;
+                  }
+                  const active = document.activeElement;
+                  const dropped =
+                    !active ||
+                    active === document.body ||
+                    active === document.documentElement ||
+                    !active.isConnected ||
+                    (active instanceof HTMLButtonElement && active.disabled);
+                  if (!dropped) return;
+                  const target =
+                    (cookStartBtnRef.current && !cookStartBtnRef.current.disabled
+                      ? cookStartBtnRef.current
+                      : null) ??
+                    firstRarityTabRef.current ??
+                    modalEl?.querySelector<HTMLElement>('.px-close') ??
+                    modalEl;
+                  if (target && target.isConnected) target.focus({ preventScroll: true });
+                });
+              }}
               aria-label="关闭提示"
               className="shrink-0 border border-[#2a170b]/40 bg-white/50 px-1.5 py-0.5 text-[10px] font-black hover:bg-white/80"
             >
@@ -1943,9 +2029,12 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                   return (
                     <button
                       key={tab.id}
+                      id={`kitchen-rarity-tab-${tab.id}`}
+                      ref={tab.id === 'all' ? firstRarityTabRef : undefined}
                       type="button"
                       role="tab"
                       aria-selected={active}
+                      aria-controls="kitchen-recipe-panel"
                       tabIndex={active ? 0 : -1}
                       data-kitchen-control="true"
                       data-active={active}
@@ -1965,7 +2054,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
             {/* Compact Recipe Search + Mastery Filter Pills */}
             <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 [@media(max-height:480px)_and_(min-width:520px)]:hidden">
               <div
-                role="tablist"
+                role="group"
                 aria-label="料理熟练度筛选"
                 onKeyDown={(e) => {
                   if (e.defaultPrevented || e.nativeEvent.isComposing || e.keyCode === 229) return;
@@ -1976,10 +2065,10 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                     'threeStar',
                     'uncooked',
                   ];
-                  const tabs = Array.from(
-                    e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+                  const btns = Array.from(
+                    e.currentTarget.querySelectorAll<HTMLButtonElement>('button')
                   );
-                  const focusedIdx = tabs.findIndex((btn) => btn === document.activeElement);
+                  const focusedIdx = btns.findIndex((btn) => btn === document.activeElement);
                   const curIdx = focusedIdx >= 0 ? focusedIdx : order.indexOf(masteryFilter);
                   let nextIdx: number | null = null;
                   if (e.key === 'ArrowRight') {
@@ -1996,7 +2085,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                   e.stopPropagation();
                   soundEngine.playClick();
                   setMasteryFilter(order[nextIdx]);
-                  tabs[nextIdx]?.focus({ preventScroll: true });
+                  btns[nextIdx]?.focus({ preventScroll: true });
                 }}
                 className="flex flex-wrap items-center gap-1"
               >
@@ -2013,9 +2102,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                     <button
                       key={pill.id}
                       type="button"
-                      role="tab"
-                      aria-selected={active}
-                      tabIndex={active ? 0 : -1}
+                      aria-pressed={active}
                       data-kitchen-control="true"
                       data-active={active}
                       onClick={() => {
@@ -2034,6 +2121,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
               <div className="relative flex items-center">
                 <Search className="pointer-events-none absolute left-1.5 h-3 w-3 text-[#754a26]" />
                 <input
+                  ref={searchInputRef}
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
@@ -2045,7 +2133,31 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                   <button
                     type="button"
                     data-kitchen-control="true"
-                    onClick={() => setSearchQuery('')}
+                    onClick={() => {
+                      setSearchQuery('');
+                      window.requestAnimationFrame(() => {
+                        const modalEl = modalRef.current;
+                        const ownDialog =
+                          modalEl?.closest<HTMLElement>('[role="dialog"]') ?? modalEl;
+                        if (
+                          !ownDialog ||
+                          !ownDialog.isConnected ||
+                          !isElementTopmostDialog(ownDialog)
+                        ) {
+                          return;
+                        }
+                        const active = document.activeElement;
+                        const dropped =
+                          !active ||
+                          active === document.body ||
+                          active === document.documentElement ||
+                          !active.isConnected ||
+                          (active instanceof HTMLButtonElement && active.disabled);
+                        if (!dropped) return;
+                        const target = searchInputRef.current;
+                        if (target && target.isConnected) target.focus({ preventScroll: true });
+                      });
+                    }}
                     aria-label="清空食谱搜索"
                     className="absolute right-1 text-[11px] font-black leading-none text-[#754a26] hover:text-[#3b210e]"
                   >
@@ -2056,7 +2168,12 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
             </div>
 
             {/* Scrollable Recipe Grid */}
-            <div className="grid min-h-0 flex-1 grid-cols-1 content-start gap-2 pr-0.5 sm:grid-cols-2 lg:max-h-none lg:overflow-y-auto [@media(max-height:480px)_and_(min-width:520px)]:!flex-none [@media(max-height:480px)_and_(min-width:520px)]:!overflow-visible [@media(max-height:480px)_and_(min-width:520px)]:gap-1.5 [[data-px-fullscreen=true]_&]:grid-cols-3 [[data-px-fullscreen=true]_&]:gap-2.5">
+            <div
+              id="kitchen-recipe-panel"
+              role="tabpanel"
+              aria-labelledby={`kitchen-rarity-tab-${rarityFilter}`}
+              className="grid min-h-0 flex-1 grid-cols-1 content-start gap-2 pr-0.5 sm:grid-cols-2 lg:max-h-none lg:overflow-y-auto [@media(max-height:480px)_and_(min-width:520px)]:!flex-none [@media(max-height:480px)_and_(min-width:520px)]:!overflow-visible [@media(max-height:480px)_and_(min-width:520px)]:gap-1.5 [[data-px-fullscreen=true]_&]:grid-cols-3 [[data-px-fullscreen=true]_&]:gap-2.5"
+            >
               {filteredRecipes.length === 0 ? (
                 <div className="px-card col-span-full flex flex-col items-center justify-center gap-2 p-5 text-center">
                   <div className="text-xs font-black text-[#3b210e]">
@@ -2075,6 +2192,28 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                       setRarityFilter('all');
                       setMasteryFilter('all');
                       setSearchQuery('');
+                      window.requestAnimationFrame(() => {
+                        const modalEl = modalRef.current;
+                        const ownDialog =
+                          modalEl?.closest<HTMLElement>('[role="dialog"]') ?? modalEl;
+                        if (
+                          !ownDialog ||
+                          !ownDialog.isConnected ||
+                          !isElementTopmostDialog(ownDialog)
+                        ) {
+                          return;
+                        }
+                        const active = document.activeElement;
+                        const dropped =
+                          !active ||
+                          active === document.body ||
+                          active === document.documentElement ||
+                          !active.isConnected ||
+                          (active instanceof HTMLButtonElement && active.disabled);
+                        if (!dropped) return;
+                        const target = firstRarityTabRef.current;
+                        if (target && target.isConnected) target.focus({ preventScroll: true });
+                      });
                     }}
                     className="px-btn !px-3 !py-1 !text-[11px]"
                   >
@@ -2318,6 +2457,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                             <button
                               type="button"
                               data-kitchen-control="true"
+                              data-pantry-equip={recipe.id}
                               onClick={() => handleEquipPantryDish(recipe.id)}
                               className="px-btn !bg-[#6d48c7] !bg-none !px-2 !py-0.5 !text-[10px] !text-white"
                               title={`${buff.name}：${buff.desc}`}
@@ -2601,6 +2741,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
               </div>
 
               <button
+                ref={cookStartBtnRef}
                 type="button"
                 data-cook-start="true"
                 disabled={!canStartCook}

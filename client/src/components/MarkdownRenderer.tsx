@@ -363,6 +363,9 @@ export function MarkdownRenderer({ content, onImageClick }: MarkdownRendererProp
               <img
                 src={src}
                 alt={alt || ''}
+                aria-label={
+                  clickable ? (alt ? `放大预览图片：${alt}` : '放大预览图片') : undefined
+                }
                 loading="lazy"
                 role={clickable ? 'button' : undefined}
                 tabIndex={clickable ? 0 : undefined}
@@ -371,7 +374,17 @@ export function MarkdownRenderer({ content, onImageClick }: MarkdownRendererProp
                   clickable
                     ? (e) => {
                         onKeyDown?.(e);
-                        if (e.defaultPrevented) return;
+                        if (
+                          e.defaultPrevented ||
+                          e.repeat ||
+                          e.altKey ||
+                          e.ctrlKey ||
+                          e.metaKey ||
+                          e.nativeEvent.isComposing ||
+                          e.keyCode === 229
+                        ) {
+                          return;
+                        }
                         if (e.key === 'Enter' || e.key === ' ') {
                           e.preventDefault();
                           onImageClick!(src, alt);

@@ -1094,6 +1094,11 @@ function saveBestScore(score: number): boolean {
   if (typeof window === 'undefined' || !window.localStorage) return false;
   try {
     window.localStorage.setItem(BEST_STORAGE_KEY, String(Math.floor(score)));
+    try {
+      window.dispatchEvent(new Event('dongdong:achievement-check'));
+    } catch {
+      // ignore dispatch errors
+    }
     return true;
   } catch {
     // ignore storage errors
@@ -1421,6 +1426,9 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
   const themeRef = useRef<TableThemeId>('cyber');
   const mutedRef = useRef<boolean>(false);
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const gameOverOverlayRef = useRef<HTMLDivElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   const backdropDownRef = useRef<boolean>(false);
   const kbLeftFlipperRef = useRef<Set<string>>(new Set());
   const ptrLeftFlipperRef = useRef<Set<number>>(new Set());
@@ -1843,11 +1851,11 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
     clearAllInputSets();
     stateRef.current = createInitialState(loadBestScore());
     setWalletCoins(getTownHoneyCoins());
-    if (!muted) soundEngine.playClick();
+    if (!mutedRef.current) soundEngine.playClick();
     syncHud();
     pausedFrameDrawnRef.current = false;
     wakeLoopRef.current?.();
-  }, [clearAllInputSets, muted, syncHud]);
+  }, [clearAllInputSets, syncHud]);
 
   const pauseIfPlaying = useCallback(() => {
     const s = stateRef.current;
@@ -1864,14 +1872,14 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
     pausedFrameDrawnRef.current = false;
     if (s.phase === 'playing') {
       pauseIfPlaying();
-      if (!muted) soundEngine.playClick();
+      if (!mutedRef.current) soundEngine.playClick();
     } else if (s.phase === 'paused') {
       s.phase = 'playing';
-      if (!muted) soundEngine.playClick();
+      if (!mutedRef.current) soundEngine.playClick();
       syncHud();
       wakeLoopRef.current?.();
     }
-  }, [muted, pauseIfPlaying, syncHud]);
+  }, [pauseIfPlaying, syncHud]);
 
   useVisibilityPause(pauseIfPlaying, open, { includeBlur: true });
 
@@ -1995,7 +2003,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
           togglePause();
           return;
         }
-        onClose();
+        onCloseRef.current();
         return;
       }
 
@@ -2120,7 +2128,33 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
       window.removeEventListener('keyup', handleKeyUp);
       window.removeEventListener('blur', handleBlur);
     };
-  }, [clearAllInputSets, open, onClose, pressPlungerSource, releasePlungerSource, restartGame, syncLeftFlipper, syncRightFlipper, togglePause, triggerNudge]);
+  }, [clearAllInputSets, open, pressPlungerSource, releasePlungerSource, restartGame, syncLeftFlipper, syncRightFlipper, togglePause, triggerNudge]);
+
+  // Hand off focus to the game-over overlay if mobile flipper/plunger buttons unmount while focused
+  useEffect(() => {
+    if (!open || hud.phase !== 'gameover') return;
+    const rafId = window.requestAnimationFrame(() => {
+      const modalEl = modalRef.current;
+      const ownDialog = modalEl?.closest<HTMLElement>('[role="dialog"]') ?? modalEl;
+      if (!ownDialog || !ownDialog.isConnected || !isElementTopmostDialog(ownDialog)) return;
+      const active = document.activeElement;
+      const dropped =
+        !active ||
+        active === document.body ||
+        active === document.documentElement ||
+        !active.isConnected ||
+        (active instanceof HTMLButtonElement && active.disabled);
+      if (!dropped) return;
+      const target =
+        gameOverOverlayRef.current && gameOverOverlayRef.current.isConnected
+          ? gameOverOverlayRef.current
+          : modalEl;
+      if (target && target.isConnected) {
+        target.focus({ preventScroll: true });
+      }
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [open, hud.phase]);
 
   // Main Physics + Rendering Animation Loop
   useEffect(() => {
@@ -3908,7 +3942,8 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
     >
       <div
         ref={modalRef}
-        className="px-modal relative h-[min(94dvh,740px)] max-h-[96dvh] w-full max-w-[820px] bg-[#080718] text-slate-100 [@media(max-height:480px)]:h-full [@media(max-height:480px)]:max-h-full"
+        tabIndex={-1}
+        className="px-modal relative h-[min(94dvh,740px)] max-h-[96dvh] w-full max-w-[820px] bg-[#080718] text-slate-100 outline-none [@media(max-height:480px)]:h-full [@media(max-height:480px)]:max-h-full"
       >
         {/* Top Bar: Title, 3 Theme Switchers, Coins & Actions */}
         <div
@@ -4120,7 +4155,11 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
 
               {/* Game Over Summary Overlay */}
               {hud.phase === 'gameover' && (
-                <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#09061a]/94 px-3.5 py-3 text-center">
+                <div
+                  ref={gameOverOverlayRef}
+                  tabIndex={-1}
+                  className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#09061a]/94 px-3.5 py-3 text-center outline-none"
+                >
                   <div className="my-auto flex w-full flex-col items-center">
                   <div className="flex items-center justify-center gap-2">
                     {hud.isNewRecord ? (
@@ -4196,7 +4235,10 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                     </div>
                   )}
                   {(hud.creditFailed || hud.storageWarning) && (
-                    <div className="mt-2 border border-rose-400/70 bg-rose-950/75 px-3 py-1.5 text-[11px] font-bold text-rose-200">
+                    <div
+                      role="alert"
+                      className="mt-2 border border-rose-400/70 bg-rose-950/75 px-3 py-1.5 text-[11px] font-bold text-rose-200"
+                    >
                       × 存储空间不足，{hud.creditFailed ? '本局蜜罐币或最高纪录未能保存' : '本局最高纪录未能保存'}，请释放空间后重试。
                     </div>
                   )}

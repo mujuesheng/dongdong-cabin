@@ -757,12 +757,14 @@ export function HallOfGodsModal({
                   return (
                     <button
                       key={tab.id}
+                      id={`hog-stage-tab-${tab.id}`}
                       ref={(el) => {
                         stageTabRefs.current[idx] = el;
                       }}
                       type="button"
                       role="tab"
                       aria-selected={active}
+                      aria-controls="hog-statue-panel"
                       tabIndex={active ? 0 : -1}
                       onKeyDown={(e) => {
                         if (
@@ -837,7 +839,12 @@ export function HallOfGodsModal({
             </div>
 
             {/* 24 Boss Statue Cards Grid */}
-            <div className="p-2.5 sm:p-3.5 [[data-px-fullscreen=true]_&]:p-5 [@media(max-height:480px)]:p-2">
+            <div
+              id="hog-statue-panel"
+              role="tabpanel"
+              aria-labelledby={`hog-stage-tab-${stageFilter}`}
+              className="p-2.5 sm:p-3.5 [[data-px-fullscreen=true]_&]:p-5 [@media(max-height:480px)]:p-2"
+            >
             {filteredBiomes.length === 0 ? (
               <div className="mx-auto my-8 flex max-w-md flex-col items-center gap-2.5 border border-dashed border-[#C8BEA9] bg-[#FFFDF8] p-6 text-center">
                 <PixelUiIcon name="crown" size={28} />
@@ -853,6 +860,30 @@ export function HallOfGodsModal({
                     soundEngine.playClick();
                     setStageFilter('all');
                     setMedalFilter('all');
+                    window.requestAnimationFrame(() => {
+                      const modalEl = modalRef.current;
+                      const ownDialog =
+                        modalEl?.closest<HTMLElement>('[role="dialog"]') ?? modalEl;
+                      if (
+                        !ownDialog ||
+                        !ownDialog.isConnected ||
+                        !isElementTopmostDialog(ownDialog)
+                      ) {
+                        return;
+                      }
+                      const active = document.activeElement;
+                      const dropped =
+                        !active ||
+                        active === document.body ||
+                        active === document.documentElement ||
+                        !active.isConnected ||
+                        (active instanceof HTMLButtonElement && active.disabled);
+                      if (!dropped) return;
+                      const target = stageTabRefs.current[0];
+                      if (target && target.isConnected) {
+                        target.focus({ preventScroll: true });
+                      }
+                    });
                   }}
                   className="mt-1 cursor-pointer border border-[#1E6B52] bg-[#1E6B52] px-4 py-1.5 text-xs font-semibold text-[#FAF6EE] hover:bg-[#175540]"
                 >
@@ -891,14 +922,7 @@ export function HallOfGodsModal({
                       ref={(el) => {
                         cardRefs.current[biome.id] = el;
                       }}
-                      onClick={() => {
-                        if (selectedBiomeId !== biome.id) {
-                          soundEngine.playClick();
-                          setSelectedBiomeId(biome.id);
-                        }
-                      }}
-                      onDoubleClick={() => launchBossDuel(biome.id)}
-                      className={`relative flex cursor-pointer flex-col justify-between gap-2.5 border p-3 transition [@media(max-height:480px)]:gap-1.5 [@media(max-height:480px)]:p-2 ${cardBorderClass} ${
+                      className={`relative flex flex-col justify-between gap-2.5 border p-3 transition [@media(max-height:480px)]:gap-1.5 [@media(max-height:480px)]:p-2 ${cardBorderClass} ${
                         isSelected
                           ? 'ring-2 ring-[#1E6B52] ring-offset-1 ring-offset-[#F8F3E8]'
                           : 'hover:border-[#8C5A14]'
@@ -917,6 +941,7 @@ export function HallOfGodsModal({
                             setSelectedBiomeId(biome.id);
                           }
                         }}
+                        onDoubleClick={() => launchBossDuel(biome.id)}
                         className="block w-full cursor-pointer space-y-2 text-left focus-visible:outline-2 focus-visible:outline-amber-400 focus-visible:outline-offset-2 [@media(max-height:480px)]:space-y-1"
                       >
                         <div className="flex items-start justify-between gap-2">

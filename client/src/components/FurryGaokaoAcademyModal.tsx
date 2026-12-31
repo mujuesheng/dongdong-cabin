@@ -1709,16 +1709,68 @@ export function FurryGaokaoAcademyModal({
     showToast(`今日打卡宝箱已领取：+${res.appliedDelta} 蜜罐币 · +${DAILY_CHEST_XP} XP`);
   }, [commitRewardedSave, showToast]);
 
+  const keyDownStateRef = useRef({
+    activeTab,
+    battleEliminated,
+    battleSelectedOpt,
+    blitzEliminated,
+    blitzPhase,
+    blitzSelectedOpt,
+    chapterDrawerOpen,
+    currentBattleQuestion,
+    currentBlitzQ,
+    currentWrongQ,
+    handleBattleAnswer,
+    handleBattleNext,
+    handleBlitzAnswer,
+    handleBlitzNext,
+    handleWrongBattleAnswer,
+    handleWrongBattleNext,
+    isBattleFinished,
+    mobilePane,
+    handleRequestClose,
+    quizCheatCardOpen,
+    viewMode,
+    wrongBattleActive,
+    wrongBattleSelected,
+  });
+  keyDownStateRef.current = {
+    activeTab,
+    battleEliminated,
+    battleSelectedOpt,
+    blitzEliminated,
+    blitzPhase,
+    blitzSelectedOpt,
+    chapterDrawerOpen,
+    currentBattleQuestion,
+    currentBlitzQ,
+    currentWrongQ,
+    handleBattleAnswer,
+    handleBattleNext,
+    handleBlitzAnswer,
+    handleBlitzNext,
+    handleWrongBattleAnswer,
+    handleWrongBattleNext,
+    isBattleFinished,
+    mobilePane,
+    handleRequestClose,
+    quizCheatCardOpen,
+    viewMode,
+    wrongBattleActive,
+    wrongBattleSelected,
+  };
+
   // Keyboard Shortcuts (bubble phase + canonical topmost dialog guard)
   useEffect(() => {
     if (!open) return;
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      const s = keyDownStateRef.current;
       const ownDialog =
         modalRef.current?.closest<HTMLElement>('[role="dialog"]') ?? modalRef.current;
       const activeOwnedDialog =
-        chapterDrawerOpen && chapterDrawerRef.current ? chapterDrawerRef.current : ownDialog;
+        s.chapterDrawerOpen && chapterDrawerRef.current ? chapterDrawerRef.current : ownDialog;
       if (!isElementTopmostDialog(activeOwnedDialog)) return;
       const target = e.target as HTMLElement | null;
       const active = document.activeElement as HTMLElement | null;
@@ -1742,14 +1794,14 @@ export function FurryGaokaoAcademyModal({
           active?.blur();
           return;
         }
-        if (chapterDrawerOpen) {
+        if (s.chapterDrawerOpen) {
           e.preventDefault();
           e.stopPropagation();
           setChapterDrawerOpen(false);
           soundEngine.playClick();
           return;
         }
-        if (activeTab === 'study' && viewMode === 'quiz' && quizCheatCardOpen) {
+        if (s.activeTab === 'study' && s.viewMode === 'quiz' && s.quizCheatCardOpen) {
           e.preventDefault();
           e.stopPropagation();
           setQuizCheatCardOpen(false);
@@ -1769,7 +1821,7 @@ export function FurryGaokaoAcademyModal({
         e.preventDefault();
         e.stopPropagation();
         soundEngine.playClick();
-        handleRequestClose();
+        s.handleRequestClose();
         return;
       }
 
@@ -1783,69 +1835,44 @@ export function FurryGaokaoAcademyModal({
       else if (key === '4' || key === 'd') optIdx = 3;
 
       if (
-        activeTab === 'study' &&
-        currentBattleQuestion &&
-        !isBattleFinished &&
-        !chapterDrawerOpen &&
-        viewMode !== 'lesson' &&
-        (window.innerWidth >= 1024 || mobilePane === 'quiz')
+        s.activeTab === 'study' &&
+        s.currentBattleQuestion &&
+        !s.isBattleFinished &&
+        !s.chapterDrawerOpen &&
+        s.viewMode !== 'lesson' &&
+        (window.innerWidth >= 1024 || s.mobilePane === 'quiz')
       ) {
-        if (optIdx !== null && battleSelectedOpt === null && !battleEliminated.includes(optIdx)) {
+        if (optIdx !== null && s.battleSelectedOpt === null && !s.battleEliminated.includes(optIdx)) {
           e.preventDefault();
-          handleBattleAnswer(optIdx);
-        } else if (e.key === 'Enter' && battleSelectedOpt !== null) {
+          s.handleBattleAnswer(optIdx);
+        } else if (e.key === 'Enter' && s.battleSelectedOpt !== null) {
           if (target?.closest('button, a[href], summary, [role="button"], [role="tab"]')) return;
           e.preventDefault();
-          handleBattleNext();
+          s.handleBattleNext();
         }
-      } else if (activeTab === 'blitz' && blitzPhase === 'playing' && currentBlitzQ) {
-        if (optIdx !== null && blitzSelectedOpt === null && !blitzEliminated.includes(optIdx)) {
+      } else if (s.activeTab === 'blitz' && s.blitzPhase === 'playing' && s.currentBlitzQ) {
+        if (optIdx !== null && s.blitzSelectedOpt === null && !s.blitzEliminated.includes(optIdx)) {
           e.preventDefault();
-          handleBlitzAnswer(optIdx);
-        } else if (e.key === 'Enter' && blitzSelectedOpt !== null) {
+          s.handleBlitzAnswer(optIdx);
+        } else if (e.key === 'Enter' && s.blitzSelectedOpt !== null) {
           if (target?.closest('button, a[href], summary, [role="button"], [role="tab"]')) return;
           e.preventDefault();
-          handleBlitzNext();
+          s.handleBlitzNext();
         }
-      } else if (activeTab === 'wrong' && wrongBattleActive && currentWrongQ) {
-        if (optIdx !== null && wrongBattleSelected === null) {
+      } else if (s.activeTab === 'wrong' && s.wrongBattleActive && s.currentWrongQ) {
+        if (optIdx !== null && s.wrongBattleSelected === null) {
           e.preventDefault();
-          handleWrongBattleAnswer(optIdx);
-        } else if (e.key === 'Enter' && wrongBattleSelected !== null) {
+          s.handleWrongBattleAnswer(optIdx);
+        } else if (e.key === 'Enter' && s.wrongBattleSelected !== null) {
           if (target?.closest('button, a[href], summary, [role="button"], [role="tab"]')) return;
           e.preventDefault();
-          handleWrongBattleNext();
+          s.handleWrongBattleNext();
         }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [
-    activeTab,
-    battleEliminated,
-    battleSelectedOpt,
-    blitzEliminated,
-    blitzPhase,
-    blitzSelectedOpt,
-    chapterDrawerOpen,
-    currentBattleQuestion,
-    currentBlitzQ,
-    currentWrongQ,
-    handleBattleAnswer,
-    handleBattleNext,
-    handleBlitzAnswer,
-    handleBlitzNext,
-    handleWrongBattleAnswer,
-    handleWrongBattleNext,
-    isBattleFinished,
-    mobilePane,
-    handleRequestClose,
-    open,
-    quizCheatCardOpen,
-    viewMode,
-    wrongBattleActive,
-    wrongBattleSelected,
-  ]);
+  }, [open]);
 
   useEffect(() => {
     if (activeTab !== 'study' || viewMode !== 'quiz') {
@@ -1916,11 +1943,18 @@ export function FurryGaokaoAcademyModal({
         <KoiParticleOverlay ref={koiRef} />
 
         {/* Calm Editorial Toast */}
-        {toastMsg && (
-          <div className="editorial-surface pointer-events-none absolute top-12 left-1/2 z-50 -translate-x-1/2 border border-[#1e6b52] bg-[#1e6b52] px-4 py-1.5 text-xs font-medium text-[#faf6ee] shadow-md gk-pop">
-            {toastMsg}
-          </div>
-        )}
+        {toastMsg && (() => {
+          const isErr = /失败|回滚|错误/.test(toastMsg);
+          return (
+            <div
+              role={isErr ? 'alert' : 'status'}
+              aria-live={isErr ? 'assertive' : 'polite'}
+              className="editorial-surface pointer-events-none absolute top-12 left-1/2 z-50 -translate-x-1/2 border border-[#1e6b52] bg-[#1e6b52] px-4 py-1.5 text-xs font-medium text-[#faf6ee] shadow-md gk-pop"
+            >
+              {toastMsg}
+            </div>
+          );
+        })()}
 
         {/* ==================== HANDCRAFTED OAK HEADER (Game World Identity) ==================== */}
         <div className="px-modal-head flex shrink-0 flex-nowrap items-center justify-between gap-2 px-3.5 py-1.5 sm:px-4 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-0.5">
@@ -2030,12 +2064,14 @@ export function FurryGaokaoAcademyModal({
                 return (
                   <button
                     key={tab.id}
+                    id={`gaokao-tab-${tab.id}`}
                     ref={(el) => {
                       modeTabRefs.current[idx] = el;
                     }}
                     type="button"
                     role="tab"
                     aria-selected={active}
+                    aria-controls={active ? `gaokao-panel-${tab.id}` : undefined}
                     tabIndex={active ? 0 : -1}
                     data-active={active ? 'true' : undefined}
                     onClick={() => {
@@ -2119,7 +2155,12 @@ export function FurryGaokaoAcademyModal({
           {/* TAB 1: 边学边刷 (WARM EDITORIAL DESK · 2-COL SPLIT DEFAULT)     */}
           {/* ============================================================== */}
           {activeTab === 'study' && (
-            <div className="min-h-0 flex-1 flex flex-col overflow-hidden relative">
+            <div
+              role="tabpanel"
+              id="gaokao-panel-study"
+              aria-labelledby="gaokao-tab-study"
+              className="min-h-0 flex-1 flex flex-col overflow-hidden relative"
+            >
               {/* Subject Underline Strip + Collapsible Chapter Picker */}
               <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-[#dfd6c5] bg-[#f8f3e8] px-4 py-1.5 [@media(max-height:480px)_and_(max-width:519px)]:px-2.5 [@media(max-height:480px)_and_(max-width:519px)]:py-1 [@media(max-height:480px)_and_(max-width:519px)]:gap-1.5 [@media(max-height:480px)_and_(min-width:520px)]:flex-nowrap [@media(max-height:480px)_and_(min-width:520px)]:items-center [@media(max-height:480px)_and_(min-width:520px)]:gap-1.5 [@media(max-height:480px)_and_(min-width:520px)]:py-0.5 [@media(max-height:480px)_and_(min-width:520px)]:px-2">
                 <div className="no-scrollbar grid w-full grid-cols-3 gap-1 min-[480px]:grid-cols-6 lg:flex lg:w-auto lg:min-w-0 lg:flex-1 lg:flex-nowrap lg:items-center lg:gap-2 lg:overflow-x-auto [@media(max-height:480px)_and_(min-width:520px)]:flex [@media(max-height:480px)_and_(min-width:520px)]:w-auto [@media(max-height:480px)_and_(min-width:520px)]:shrink-0 [@media(max-height:480px)_and_(min-width:520px)]:gap-0.5">
@@ -2921,7 +2962,12 @@ export function FurryGaokaoAcademyModal({
           {/* TAB 2: 学习方案 (WARM EDITORIAL PLANNER)                        */}
           {/* ============================================================== */}
           {activeTab === 'plan' && (
-            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6 space-y-5 gk-pop">
+            <div
+              role="tabpanel"
+              id="gaokao-panel-plan"
+              aria-labelledby="gaokao-tab-plan"
+              className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6 space-y-5 gk-pop"
+            >
               {/* Daily 3-Step Check-in Bar */}
               <div className="border border-[#d8cebc] bg-[#fffdf8] p-4 space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
@@ -3159,7 +3205,12 @@ export function FurryGaokaoAcademyModal({
           {/* TAB 3: 六科闪电战 (CLEAN EDITORIAL TIMED QUIZ)                  */}
           {/* ============================================================== */}
           {activeTab === 'blitz' && (
-            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6 gk-pop">
+            <div
+              role="tabpanel"
+              id="gaokao-panel-blitz"
+              aria-labelledby="gaokao-tab-blitz"
+              className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6 gk-pop"
+            >
               {blitzPhase === 'ready' && (
                 <div className="mx-auto max-w-2xl border border-[#d8cebc] bg-[#fffdf8] p-6 text-center space-y-4">
                   <div className="text-xs font-semibold tracking-wider text-[#1e6b52]">
@@ -3399,7 +3450,12 @@ export function FurryGaokaoAcademyModal({
           {/* TAB 4: 错题本 (CLEAN EDITORIAL REVIEW)                          */}
           {/* ============================================================== */}
           {activeTab === 'wrong' && (
-            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6 space-y-4 gk-pop">
+            <div
+              role="tabpanel"
+              id="gaokao-panel-wrong"
+              aria-labelledby="gaokao-tab-wrong"
+              className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6 space-y-4 gk-pop"
+            >
               {wrongBattleActive && currentWrongQ ? (
                 <div className="mx-auto max-w-3xl space-y-4 gk-pop" key={currentWrongQ.id}>
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#dfd6c5] pb-3 text-xs">

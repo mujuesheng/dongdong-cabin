@@ -835,28 +835,48 @@ function hasOuterExploreProgress(key: string): boolean {
   }
 }
 
+function hasValidNpcGiftEntry(value: unknown, depth = 0): boolean {
+  if (value === true) return true;
+  if (typeof value === 'number' && Number.isFinite(value) && value > 0) return true;
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.trim())) return true;
+  if (depth < 1 && value && typeof value === 'object' && !Array.isArray(value)) {
+    return Object.values(value as Record<string, unknown>).some((v) =>
+      hasValidNpcGiftEntry(v, depth + 1),
+    );
+  }
+  return false;
+}
+
+function hasValidNpcGiftRecord(): boolean {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return false;
+    const rawGift = window.localStorage.getItem('dongdong_npc_gift_v1');
+    if (!rawGift) return false;
+    const trimmed = rawGift.trim();
+    if (!trimmed) return false;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return true;
+    const parsed: unknown = JSON.parse(trimmed);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return false;
+    return hasValidNpcGiftEntry(parsed, 0);
+  } catch {
+    return false;
+  }
+}
+
 export function isStoryNodeGateSatisfied(node: StoryQuestNode): boolean {
   if (node.gate.type === 'none') return true;
   if (node.gate.type === 'gameplay_milestone') {
     switch (node.gate.milestoneId) {
       case 'valley_hearth': {
         const cooked = loadCookingState().totalCooked >= 1;
-        const harvested = loadFarmSave().totalHarvested >= 1;
+        const harvested = Math.max(loadTownMeta().farmHarvests, loadFarmSave().totalHarvested) >= 1;
         const fished = Object.keys(loadTownMeta().caughtFish).length >= 1;
         return cooked || harvested || fished || isRailwayUnlocked();
       }
       case 'valley_bond': {
         const hasBond = Object.values(loadFriendBondState()).some((b) => b.xp > 0);
         const explored = loadExplorationProgress().length >= 3;
-        let hasNpcGift = false;
-        try {
-          if (typeof window !== 'undefined' && window.localStorage) {
-            const rawGift = window.localStorage.getItem('dongdong_npc_gift_v1');
-            hasNpcGift = rawGift !== null && rawGift.length > 0;
-          }
-        } catch {
-          hasNpcGift = false;
-        }
+        const hasNpcGift = hasValidNpcGiftRecord();
         return hasBond || explored || hasNpcGift || isRailwayUnlocked();
       }
       case 'seaside_explore':

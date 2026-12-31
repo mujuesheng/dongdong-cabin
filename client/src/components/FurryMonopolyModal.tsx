@@ -720,6 +720,11 @@ function saveMonopolySave(data: MonopolySaveData): boolean {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return false;
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    if (typeof window !== 'undefined') {
+      try {
+        window.dispatchEvent(new Event('dongdong:achievement-check'));
+      } catch {}
+    }
     return true;
   } catch {
     // ignore quota errors
@@ -1023,6 +1028,10 @@ export function FurryMonopolyModal({
   const [inspectedTile, setInspectedTile] = useState<number | null>(null);
 
   // Authoritative refs for race-free async turn orchestration
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const gameoverOverlayRef = useRef<HTMLDivElement | null>(null);
+  const gameoverCtaRef = useRef<HTMLButtonElement | null>(null);
   const modalRef = useRef<HTMLDivElement | null>(null);
   const backdropDownRef = useRef(false);
   const splitContainerRef = useRef<HTMLDivElement | null>(null);
@@ -1484,6 +1493,33 @@ export function FurryMonopolyModal({
     };
   }, [open, isCompactBoard, measureBoardSize]);
 
+  useEffect(() => {
+    if (!open || game.phase !== 'gameover') return;
+    const rafId = window.requestAnimationFrame(() => {
+      const modalEl = modalRef.current;
+      const ownDialog = modalEl?.closest<HTMLElement>('[role="dialog"]') ?? modalEl;
+      if (!ownDialog || !ownDialog.isConnected || !isElementTopmostDialog(ownDialog)) return;
+      const active = document.activeElement;
+      const dropped =
+        !active ||
+        active === document.body ||
+        active === document.documentElement ||
+        !active.isConnected ||
+        (active instanceof HTMLButtonElement && active.disabled);
+      if (!dropped) return;
+      const target =
+        gameoverCtaRef.current &&
+        gameoverCtaRef.current.isConnected &&
+        !gameoverCtaRef.current.disabled
+          ? gameoverCtaRef.current
+          : modalEl;
+      if (target && target.isConnected) {
+        target.focus({ preventScroll: true });
+      }
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [open, game.phase]);
+
   // Fullscreen-first ESC handler
   useEffect(() => {
     if (!open) return;
@@ -1515,12 +1551,12 @@ export function FurryMonopolyModal({
           setInspectedTile(null);
           return;
         }
-        onClose();
+        onCloseRef.current();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose, inspectedTile]);
+  }, [open, inspectedTile]);
 
   // Helper: settle cash deduction with automatic property liquidation if needed
   const applyCashCharge = useCallback(
@@ -2965,6 +3001,7 @@ export function FurryMonopolyModal({
     ) : game.phase === 'gameover' ? (
       /* Game Over Podium Inside Courtyard */
       <div
+        ref={gameoverOverlayRef}
         className={`flex ${isCompactBoard ? 'h-auto' : 'min-h-full'} flex-col justify-between gap-1`}
       >
         <div className="shrink-0 text-center">
@@ -2979,6 +3016,8 @@ export function FurryMonopolyModal({
             </h3>
           </div>
           <div
+            role={game.rewardStorageFailed ? 'alert' : 'status'}
+            aria-live="polite"
             className={`mt-1 inline-flex items-center gap-1 border-2 px-2.5 py-0.5 text-[11px] font-extrabold ${
               game.rewardStorageFailed
                 ? 'border-rose-400 bg-[#3a1218] text-rose-200'
@@ -3036,6 +3075,7 @@ export function FurryMonopolyModal({
 
         <div className="grid shrink-0 grid-cols-2 gap-1.5">
           <button
+            ref={gameoverCtaRef}
             type="button"
             onClick={() => startNewGame(game.difficulty)}
             className="flex items-center justify-center gap-1 border-2 border-amber-200 bg-gradient-to-r from-amber-500 to-orange-500 py-1.5 text-xs font-black text-[#1e1008] hover:brightness-110 cursor-pointer"

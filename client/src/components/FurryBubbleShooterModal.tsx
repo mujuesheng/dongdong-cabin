@@ -487,6 +487,13 @@ function loadBestRecord(): BubbleBestRecord {
 function saveBestRecord(rec: BubbleBestRecord): boolean {
   try {
     window.localStorage.setItem(BEST_STORAGE_KEY, JSON.stringify(rec));
+    if (typeof window !== 'undefined') {
+      try {
+        window.dispatchEvent(new Event('dongdong:achievement-check'));
+      } catch {
+        // ignore dispatch errors
+      }
+    }
     return true;
   } catch {
     return false;
@@ -976,6 +983,8 @@ export function FurryBubbleShooterModal({
   onClose: () => void;
 }) {
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   const backdropDownRef = useRef<boolean>(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const activePointerIdRef = useRef<number | null>(null);
@@ -1597,7 +1606,7 @@ export function FurryBubbleShooterModal({
         }
         e.preventDefault();
         e.stopPropagation();
-        onClose();
+        onCloseRef.current();
         return;
       }
 
@@ -1737,7 +1746,7 @@ export function FurryBubbleShooterModal({
       window.removeEventListener('pointercancel', onWindowPointerEnd);
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  }, [advanceNextStage, fireBubble, onClose, open, playSfx, startEndlessRun, startStageRun, swapBubbles, togglePause]);
+  }, [advanceNextStage, fireBubble, open, playSfx, startEndlessRun, startStageRun, swapBubbles, togglePause]);
 
   // Main 60fps Game Loop & Renderer
   useEffect(() => {

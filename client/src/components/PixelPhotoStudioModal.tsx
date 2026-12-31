@@ -1644,7 +1644,7 @@ export function PixelPhotoStudioModal({
   const [townSeason, setTownSeason] = useState<TownSeason>(() => loadTownSeason());
   const [caption, setCaption] = useState<string>(defaultCaption);
   const [album, setAlbum] = useState<SavedPhotoItem[]>(() => loadPhotoAlbum());
-  const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [savedNotice, setSavedNotice] = useState<{ text: string; tone: 'ok' | 'err' } | null>(null);
   const [isSavedCurrent, setIsSavedCurrent] = useState(false);
   const [shutterFlash, setShutterFlash] = useState(false);
   const [lightboxPhoto, setLightboxPhoto] = useState<SavedPhotoItem | null>(null);
@@ -1657,6 +1657,12 @@ export function PixelPhotoStudioModal({
   const lightboxBackdropDownRef = useRef<boolean>(false);
   const modalRef = useRef<HTMLDivElement | null>(null);
   const lightboxModalRef = useRef<HTMLDivElement | null>(null);
+  const studioTabRef = useRef<HTMLButtonElement | null>(null);
+  const albumTabRef = useRef<HTMLButtonElement | null>(null);
+  const firstCoStarBtnRef = useRef<HTMLButtonElement | null>(null);
+  const albumEmptyCtaRef = useRef<HTMLButtonElement | null>(null);
+  const albumCardThumbRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const lightboxTriggerRef = useRef<HTMLElement | null>(null);
   const previewStageRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const loadedImageRef = useRef<HTMLImageElement | null>(null);
@@ -1667,13 +1673,41 @@ export function PixelPhotoStudioModal({
   const mountedRef = useRef<boolean>(true);
   const isOpenRef = useRef<boolean>(open);
   isOpenRef.current = open;
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const lightboxPhotoRef = useRef<SavedPhotoItem | null>(lightboxPhoto);
+  lightboxPhotoRef.current = lightboxPhoto;
 
-  const showNotice = useCallback((text: string) => {
+  const closeLightbox = useCallback(() => {
+    setLightboxPhoto(null);
+    const trigger = lightboxTriggerRef.current;
+    lightboxTriggerRef.current = null;
+    window.requestAnimationFrame(() => {
+      if (!mountedRef.current || !isOpenRef.current) return;
+      const modalEl = modalRef.current;
+      const ownDialog = modalEl?.closest<HTMLElement>('[role="dialog"]') ?? modalEl;
+      if (!ownDialog || !ownDialog.isConnected || !isElementTopmostDialog(ownDialog)) return;
+      const active = document.activeElement;
+      const dropped =
+        !active ||
+        active === document.body ||
+        active === document.documentElement ||
+        !active.isConnected ||
+        (active instanceof HTMLButtonElement && active.disabled);
+      if (!dropped) return;
+      const target = trigger && trigger.isConnected ? trigger : (albumTabRef.current ?? modalEl);
+      if (target && target.isConnected) target.focus({ preventScroll: true });
+    });
+  }, []);
+  const closeLightboxRef = useRef(closeLightbox);
+  closeLightboxRef.current = closeLightbox;
+
+  const showNotice = useCallback((text: string, tone: 'ok' | 'err' = 'ok') => {
     if (!mountedRef.current || !isOpenRef.current) return;
     if (noticeTimerRef.current !== null) {
       window.clearTimeout(noticeTimerRef.current);
     }
-    setSavedNotice(text);
+    setSavedNotice({ text, tone });
     noticeTimerRef.current = window.setTimeout(() => {
       noticeTimerRef.current = null;
       if (!mountedRef.current) return;
@@ -2071,7 +2105,7 @@ export function PixelPhotoStudioModal({
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
-      const activeDialog = lightboxPhoto
+      const activeDialog = lightboxPhotoRef.current
         ? (lightboxModalRef.current ?? modalRef.current)
         : (modalRef.current ?? dialogRootRef.current);
       if (!isElementTopmostDialog(activeDialog)) return;
@@ -2093,11 +2127,11 @@ export function PixelPhotoStudioModal({
         activeEl.blur();
         return;
       }
-      if (lightboxPhoto) {
+      if (lightboxPhotoRef.current) {
         e.preventDefault();
         e.stopPropagation();
         soundEngine.playClick();
-        setLightboxPhoto(null);
+        closeLightboxRef.current();
         return;
       }
       const modalEl = modalRef.current;
@@ -2114,13 +2148,13 @@ export function PixelPhotoStudioModal({
       e.preventDefault();
       e.stopPropagation();
       soundEngine.playClick();
-      onClose();
+      onCloseRef.current();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [open, lightboxPhoto, onClose]);
+  }, [open]);
 
   // Cleanup timers on unmount
   useEffect(() => {
@@ -2145,7 +2179,7 @@ export function PixelPhotoStudioModal({
     const compressedDataUrl = encodeCompressedThumbnail(canvas, 1, 0.82);
     if (!compressedDataUrl) {
       soundEngine.playHurt();
-      showNotice('当前照片画面无法编码保存，请稍后重试');
+      showNotice('当前照片画面无法编码保存，请稍后重试', 'err');
       return;
     }
     const newItem: SavedPhotoItem = {
@@ -2181,7 +2215,7 @@ export function PixelPhotoStudioModal({
       }
     } else {
       soundEngine.playHurt();
-      showNotice('浏览器本地存储空间不足，请先清理几张旧照片或直接下载 PNG');
+      showNotice('浏览器本地存储空间不足，请先清理几张旧照片或直接下载 PNG', 'err');
     }
   }, [
     caption,
@@ -2200,14 +2234,14 @@ export function PixelPhotoStudioModal({
     const canvas = canvasRef.current;
     if (!canvas || canvas.width <= 0 || canvas.height <= 0) {
       soundEngine.playHurt();
-      showNotice('高清 PNG 导出失败，请稍后重试');
+      showNotice('高清 PNG 导出失败，请稍后重试', 'err');
       return;
     }
     try {
       const pngUrl = canvas.toDataURL('image/png');
       if (!pngUrl.startsWith('data:image/png')) {
         soundEngine.playHurt();
-        showNotice('高清 PNG 导出失败，请稍后重试');
+        showNotice('高清 PNG 导出失败，请稍后重试', 'err');
         return;
       }
       soundEngine.playHeal();
@@ -2218,7 +2252,7 @@ export function PixelPhotoStudioModal({
       showNotice('高清 760×520 PNG 已开始下载');
     } catch {
       soundEngine.playHurt();
-      showNotice('高清 PNG 导出失败，请稍后重试');
+      showNotice('高清 PNG 导出失败，请稍后重试', 'err');
     }
   }, [formattedDates.fileStamp, frame, showNotice]);
 
@@ -2226,21 +2260,47 @@ export function PixelPhotoStudioModal({
     (id: string) => {
       soundEngine.playClick();
       const currentAlbum = loadPhotoAlbum();
+      const prevIdx = currentAlbum.findIndex((p) => p.id === id);
       const next = currentAlbum.filter((p) => p.id !== id);
       const { savedList, ok } = persistPhotoAlbum(next);
       setAlbum(savedList);
       if (!ok) {
         soundEngine.playHurt();
-        showNotice('删除失败：本地存储写入受限，请稍后重试');
+        showNotice('删除失败：本地存储写入受限，请稍后重试', 'err');
         return;
       }
       window.dispatchEvent(new Event('dongdong:photo-album-changed'));
-      if (lightboxPhoto?.id === id) {
+      if (lightboxPhotoRef.current?.id === id) {
+        lightboxTriggerRef.current = null;
         setLightboxPhoto(null);
       }
       showNotice('已从相册移除该照片');
+      const nextTarget =
+        prevIdx >= 0 ? (savedList[prevIdx] ?? savedList[prevIdx - 1] ?? null) : (savedList[0] ?? null);
+      window.requestAnimationFrame(() => {
+        if (!mountedRef.current || !isOpenRef.current) return;
+        const modalEl = modalRef.current;
+        const ownDialog = modalEl?.closest<HTMLElement>('[role="dialog"]') ?? modalEl;
+        if (!ownDialog || !ownDialog.isConnected || !isElementTopmostDialog(ownDialog)) return;
+        const active = document.activeElement;
+        const dropped =
+          !active ||
+          active === document.body ||
+          active === document.documentElement ||
+          !active.isConnected ||
+          (active instanceof HTMLButtonElement && active.disabled);
+        if (!dropped) return;
+        const targetBtn = nextTarget ? albumCardThumbRefs.current[nextTarget.id] : null;
+        const target =
+          targetBtn && targetBtn.isConnected
+            ? targetBtn
+            : albumEmptyCtaRef.current?.isConnected
+              ? albumEmptyCtaRef.current
+              : (albumTabRef.current ?? modalEl);
+        if (target && target.isConnected) target.focus({ preventScroll: true });
+      });
     },
-    [lightboxPhoto, showNotice]
+    [showNotice]
   );
 
   const handleDownloadSavedPhoto = useCallback(
@@ -2257,7 +2317,7 @@ export function PixelPhotoStudioModal({
       } catch {
         if (!mountedRef.current || !isOpenRef.current) return;
         soundEngine.playHurt();
-        showNotice('相册照片 PNG 导出失败，请稍后重试');
+        showNotice('相册照片 PNG 导出失败，请稍后重试', 'err');
       }
     },
     [showNotice]
@@ -2296,7 +2356,8 @@ export function PixelPhotoStudioModal({
     >
       <div
         ref={modalRef}
-        className="px-modal h-[min(95dvh,760px)] max-h-full w-full max-w-5xl [@media(max-height:480px)]:h-full"
+        tabIndex={-1}
+        className="px-modal h-[min(95dvh,760px)] max-h-full w-full max-w-5xl outline-none [@media(max-height:480px)]:h-full"
       >
         {/* ==================== Cozy Camera Studio Header (strictly single-line) ==================== */}
         <div className="px-modal-head shrink-0 flex-nowrap gap-2 px-3.5 py-2 sm:px-4 [@media(max-height:480px)]:py-0.5">
@@ -2369,9 +2430,12 @@ export function PixelPhotoStudioModal({
             className="flex flex-wrap items-center gap-1.5"
           >
             <button
+              ref={studioTabRef}
               type="button"
               role="tab"
+              id="photo-studio-tab-studio"
               aria-selected={activeTab === 'studio'}
+              aria-controls={activeTab === 'studio' ? 'photo-studio-panel-studio' : undefined}
               tabIndex={activeTab === 'studio' ? 0 : -1}
               data-active={activeTab === 'studio'}
               onClick={() => {
@@ -2384,9 +2448,12 @@ export function PixelPhotoStudioModal({
               <span>刚拍的留念</span>
             </button>
             <button
+              ref={albumTabRef}
               type="button"
               role="tab"
+              id="photo-studio-tab-album"
               aria-selected={activeTab === 'album'}
+              aria-controls={activeTab === 'album' ? 'photo-studio-panel-album' : undefined}
               tabIndex={activeTab === 'album' ? 0 : -1}
               data-active={activeTab === 'album'}
               onClick={() => {
@@ -2418,14 +2485,42 @@ export function PixelPhotoStudioModal({
 
         {/* Floating Toast Notice */}
         {savedNotice && (
-          <div className="shrink-0 px-4 py-1.5 bg-[#fef3c7] border-b-2 border-[#2a170b] text-[#3b210e] text-xs font-black flex items-center justify-between gap-2">
+          <div
+            role={savedNotice.tone === 'err' ? 'alert' : 'status'}
+            aria-live={savedNotice.tone === 'err' ? 'assertive' : 'polite'}
+            className={`shrink-0 px-4 py-1.5 border-b-2 text-xs font-black flex items-center justify-between gap-2 ${
+              savedNotice.tone === 'err'
+                ? 'bg-[#fee2e2] border-[#991b1b] text-[#7f1d1d]'
+                : 'bg-[#fef3c7] border-[#2a170b] text-[#3b210e]'
+            }`}
+          >
             <span className="inline-flex items-center gap-1.5">
-              <PixelUiIcon name="sparkle" size={14} />
-              <span>{savedNotice}</span>
+              <PixelUiIcon name={savedNotice.tone === 'err' ? 'warning' : 'sparkle'} size={14} />
+              <span>{savedNotice.text}</span>
             </span>
             <button
               type="button"
-              onClick={() => setSavedNotice(null)}
+              onClick={() => {
+                setSavedNotice(null);
+                window.requestAnimationFrame(() => {
+                  const modalEl = modalRef.current;
+                  const ownDialog = modalEl?.closest<HTMLElement>('[role="dialog"]') ?? modalEl;
+                  if (!ownDialog || !ownDialog.isConnected || !isElementTopmostDialog(ownDialog)) {
+                    return;
+                  }
+                  const active = document.activeElement;
+                  const dropped =
+                    !active ||
+                    active === document.body ||
+                    active === document.documentElement ||
+                    !active.isConnected ||
+                    (active instanceof HTMLButtonElement && active.disabled);
+                  if (!dropped) return;
+                  const target =
+                    (activeTab === 'album' ? albumTabRef.current : studioTabRef.current) ?? modalEl;
+                  if (target && target.isConnected) target.focus({ preventScroll: true });
+                });
+              }}
               className="px-btn !min-h-0 !px-1.5 !py-0.5 cursor-pointer"
               aria-label="关闭提示"
             >
@@ -2443,7 +2538,12 @@ export function PixelPhotoStudioModal({
           }
         >
           {activeTab === 'studio' ? (
-            <div className="grid grid-cols-1 min-[520px]:grid-cols-[1.15fr_1fr] md:grid-cols-[1.28fr_1fr] [[data-px-fullscreen=true]_&]:md:grid-cols-[1.52fr_1fr] gap-2.5 [@media(max-height:480px)]:gap-1.5 [[data-px-fullscreen=true]_&]:lg:gap-4 items-start min-[520px]:h-full min-[520px]:min-h-0 min-[520px]:grid-rows-[minmax(0,1fr)] min-[520px]:items-stretch">
+            <div
+              id="photo-studio-panel-studio"
+              role="tabpanel"
+              aria-labelledby="photo-studio-tab-studio"
+              className="grid grid-cols-1 min-[520px]:grid-cols-[1.15fr_1fr] md:grid-cols-[1.28fr_1fr] [[data-px-fullscreen=true]_&]:md:grid-cols-[1.52fr_1fr] gap-2.5 [@media(max-height:480px)]:gap-1.5 [[data-px-fullscreen=true]_&]:lg:gap-4 items-start min-[520px]:h-full min-[520px]:min-h-0 min-[520px]:grid-rows-[minmax(0,1fr)] min-[520px]:items-stretch"
+            >
               {/* Left Column: Live 760x520 Crisp Pixel Polaroid Canvas Preview */}
               <div className="flex flex-col gap-2 [@media(max-height:480px)]:gap-1 min-[520px]:h-full min-[520px]:min-h-0">
                 <div className="relative flex flex-col p-2 [@media(max-height:480px)]:p-1 bg-[#3b2110] border-2 border-[#2a170b] shadow-[inset_0_0_0_2px_#6b3d1e,3px_3px_0_0_rgba(10,6,4,0.45)] min-[520px]:flex-1 min-[520px]:min-h-0">
@@ -2803,6 +2903,30 @@ export function PixelPhotoStudioModal({
                             soundEngine.playClick();
                             setCoStars([]);
                             setIsSavedCurrent(false);
+                            window.requestAnimationFrame(() => {
+                              const modalEl = modalRef.current;
+                              const ownDialog =
+                                modalEl?.closest<HTMLElement>('[role="dialog"]') ?? modalEl;
+                              if (
+                                !ownDialog ||
+                                !ownDialog.isConnected ||
+                                !isElementTopmostDialog(ownDialog)
+                              ) {
+                                return;
+                              }
+                              const active = document.activeElement;
+                              const dropped =
+                                !active ||
+                                active === document.body ||
+                                active === document.documentElement ||
+                                !active.isConnected ||
+                                (active instanceof HTMLButtonElement && active.disabled);
+                              if (!dropped) return;
+                              const target = firstCoStarBtnRef.current;
+                              if (target && target.isConnected) {
+                                target.focus({ preventScroll: true });
+                              }
+                            });
                           }}
                           className="text-[10px] font-black text-[#9a3412] hover:underline cursor-pointer"
                         >
@@ -2811,11 +2935,12 @@ export function PixelPhotoStudioModal({
                       )}
                     </div>
                     <div className="flex flex-wrap gap-1">
-                      {PHOTO_COSTAR_OPTIONS.filter((c) => c.species !== character.species).map((friend) => {
+                      {PHOTO_COSTAR_OPTIONS.filter((c) => c.species !== character.species).map((friend, idx) => {
                         const picked = coStars.includes(friend.species);
                         return (
                           <button
                             key={friend.species}
+                            ref={idx === 0 ? firstCoStarBtnRef : undefined}
                             type="button"
                             aria-pressed={picked}
                             onClick={() => {
@@ -2848,7 +2973,12 @@ export function PixelPhotoStudioModal({
             </div>
           ) : (
             /* ==================== Persistent Town Photo Album Tab ==================== */
-            <div className="flex flex-col gap-3">
+            <div
+              id="photo-studio-panel-album"
+              role="tabpanel"
+              aria-labelledby="photo-studio-tab-album"
+              className="flex flex-col gap-3"
+            >
               <div className="flex flex-wrap items-center justify-between gap-2 px-1">
                 <div>
                   <h3 className="flex items-center gap-1.5 text-sm font-black text-[#3b210e]">
@@ -2891,6 +3021,7 @@ export function PixelPhotoStudioModal({
                     </p>
                   </div>
                   <button
+                    ref={albumEmptyCtaRef}
                     type="button"
                     onClick={() => {
                       soundEngine.playClick();
@@ -2911,9 +3042,17 @@ export function PixelPhotoStudioModal({
                     >
                       {/* Thumbnail Preview */}
                       <button
+                        ref={(el) => {
+                          if (el) {
+                            albumCardThumbRefs.current[item.id] = el;
+                          } else {
+                            delete albumCardThumbRefs.current[item.id];
+                          }
+                        }}
                         type="button"
-                        onClick={() => {
+                        onClick={(e) => {
                           soundEngine.playClick();
+                          lightboxTriggerRef.current = e.currentTarget;
                           setLightboxPhoto(item);
                         }}
                         className="relative w-full aspect-[760/520] overflow-hidden bg-[#1c130d] border-2 border-[#2a170b] cursor-pointer block"
@@ -3004,7 +3143,7 @@ export function PixelPhotoStudioModal({
               if (startedOnBackdrop && e.target === e.currentTarget) {
                 e.stopPropagation();
                 soundEngine.playClick();
-                setLightboxPhoto(null);
+                closeLightbox();
               }
             }}
           >
@@ -3035,7 +3174,7 @@ export function PixelPhotoStudioModal({
                   type="button"
                   onClick={() => {
                     soundEngine.playClick();
-                    setLightboxPhoto(null);
+                    closeLightbox();
                   }}
                   className="px-close self-start sm:self-center"
                   aria-label="关闭大图预览"

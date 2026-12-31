@@ -478,6 +478,9 @@ export function PetCareModal({
   const dialogRootRef = useRef<HTMLDivElement | null>(null);
   const backdropDownRef = useRef<boolean>(false);
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const firstCareActionBtnRef = useRef<HTMLButtonElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const particlesRef = useRef<FloatingParticle[]>([]);
   const celebrateUntilRef = useRef<number>(0);
@@ -754,12 +757,12 @@ export function PetCareModal({
         event.preventDefault();
         event.stopPropagation();
         soundEngine.playClick();
-        onClose();
+        onCloseRef.current();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [open, onClose]);
+  }, [open]);
 
   useEffect(() => {
     return () => {
@@ -1226,9 +1229,12 @@ export function PetCareModal({
       return;
     }
 
+    const prevPantry = pantryDishes;
+    const prevIdx = prevPantry.findIndex((entry) => entry.recipe.id === dish.id);
     const consumed = consumeCookedPantryDish(dish.id);
+    const nextPantry = getPantryDishList();
     setCookingState(consumed.state);
-    setPantryDishes(getPantryDishList());
+    setPantryDishes(nextPantry);
     if (!consumed.ok) {
       soundEngine.playHurt();
       const emptyLine = `「${dish.name}」的食橱库存已吃完，去像素厨房烹制并装盘入库就能继续投喂啦！`;
@@ -1353,6 +1359,34 @@ export function PetCareModal({
         `投喂亲手料理「${dish.name}」· +${xpGained} XP`,
         `${pet.name}幸福地转起了圈圈${perfectTag}（剩余库存 ×${consumed.remaining}）`
       );
+    }
+
+    if (!nextPantry.some((entry) => entry.recipe.id === dish.id)) {
+      window.requestAnimationFrame(() => {
+        const modalEl = modalRef.current;
+        const ownDialog = modalEl?.closest<HTMLElement>('[role="dialog"]') ?? modalEl;
+        if (!ownDialog || !ownDialog.isConnected || !isElementTopmostDialog(ownDialog)) return;
+        const active = document.activeElement;
+        const dropped =
+          !active ||
+          active === document.body ||
+          active === document.documentElement ||
+          !active.isConnected ||
+          (active instanceof HTMLButtonElement && active.disabled);
+        if (!dropped) return;
+        let nextBtn: HTMLButtonElement | null = null;
+        if (nextPantry.length > 0) {
+          const nextId =
+            nextPantry[Math.min(Math.max(prevIdx, 0), nextPantry.length - 1)]?.recipe.id;
+          nextBtn = nextId
+            ? modalEl?.querySelector<HTMLButtonElement>(
+                `[data-homemade-dish="${nextId}"]`
+              ) ?? null
+            : null;
+        }
+        const target = nextBtn ?? firstCareActionBtnRef.current ?? modalEl;
+        if (target && target.isConnected) target.focus({ preventScroll: true });
+      });
     }
   };
 
@@ -1479,7 +1513,8 @@ export function PetCareModal({
     >
       <div
         ref={modalRef}
-        className="px-modal max-h-[96dvh] w-full max-w-5xl !bg-[#f6e6c4] [@media(max-height:480px)]:h-full [@media(max-height:480px)]:max-h-full"
+        tabIndex={-1}
+        className="px-modal max-h-[96dvh] w-full max-w-5xl !bg-[#f6e6c4] outline-none [@media(max-height:480px)]:h-full [@media(max-height:480px)]:max-h-full"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Crisp Single-Line Header */}
@@ -1524,6 +1559,8 @@ export function PetCareModal({
           {toast && (
             <div
               key={toast.id}
+              role={toast.kind === 'warn' ? 'alert' : 'status'}
+              aria-live={toast.kind === 'warn' ? 'assertive' : 'polite'}
               className={`pointer-events-none absolute top-2 right-3 z-20 max-w-sm border-2 border-[#2a170b] px-3 py-2 text-xs shadow-[3px_3px_0_0_rgba(42,23,11,0.55)] ${
                 toast.kind === 'levelup'
                   ? 'bg-[#fae094] text-[#351b09]'
@@ -1786,7 +1823,7 @@ export function PetCareModal({
                 </div>
 
                 <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 [[data-px-fullscreen=true]_&]:gap-2.5">
-                  {PET_CARE_ACTIONS.map((action) => {
+                  {PET_CARE_ACTIONS.map((action, actionIdx) => {
                     const isBrush = action.id === 'brush';
                     const isBrushCapped = isBrush && brushXpCapReached;
                     const effectiveXp = isBrushCapped
@@ -1799,6 +1836,7 @@ export function PetCareModal({
                     return (
                       <button
                         key={action.id}
+                        ref={actionIdx === 0 ? firstCareActionBtnRef : undefined}
                         type="button"
                         onClick={() => handleCareAction(action.id)}
                         className={`px-card group flex cursor-pointer flex-col justify-between gap-1 px-2 py-1 text-left transition-transform motion-reduce:transition-none motion-reduce:transform-none [[data-px-fullscreen=true]_&]:gap-1.5 [[data-px-fullscreen=true]_&]:p-2 ${
@@ -1989,6 +2027,7 @@ export function PetCareModal({
                         <button
                           key={dish.id}
                           type="button"
+                          data-homemade-dish={dish.id}
                           onClick={() => handleFeedHomemadeDish(dish)}
                           className={`px-card group flex flex-col justify-between px-2 py-1.5 text-left transition-transform motion-reduce:transition-none motion-reduce:transform-none [[data-px-fullscreen=true]_&]:p-2 ${
                             coolingDown

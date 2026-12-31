@@ -284,6 +284,7 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
 
   const dialogRootRef = useRef<HTMLDivElement | null>(null);
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const setsToggleBtnRef = useRef<HTMLButtonElement | null>(null);
   const timersRef = useRef<number[]>([]);
   const setBonusToastTimerRef = useRef<number | null>(null);
   const openRef = useRef(open);
@@ -374,6 +375,40 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
     };
   }, [clearAllTimers, clearSetBonusToastTimer]);
 
+  const selectedShelfItemRef = useRef(selectedShelfItem);
+  selectedShelfItemRef.current = selectedShelfItem;
+  const gachaOwnedRef = useRef(meta.gachaOwned);
+  gachaOwnedRef.current = meta.gachaOwned;
+  const handleCloseRef = useRef(handleClose);
+  handleCloseRef.current = handleClose;
+
+  const closeShelfDetailAndRecoverFocus = useCallback((itemId?: string | null) => {
+    setSelectedShelfItem(null);
+    window.requestAnimationFrame(() => {
+      const modalEl = modalRef.current;
+      const ownDialog = modalEl?.closest<HTMLElement>('[role="dialog"]') ?? modalEl;
+      if (!ownDialog || !ownDialog.isConnected || !isElementTopmostDialog(ownDialog)) return;
+      const active = document.activeElement;
+      const dropped =
+        !active ||
+        active === document.body ||
+        active === document.documentElement ||
+        !active.isConnected ||
+        (active instanceof HTMLButtonElement && active.disabled);
+      if (!dropped) return;
+      const targetBtn = itemId
+        ? modalEl?.querySelector<HTMLButtonElement>(
+            `[data-gacha-shelf-item="${itemId}"]`
+          )
+        : null;
+      const target =
+        targetBtn ??
+        modalEl?.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]') ??
+        modalEl;
+      if (target && target.isConnected) target.focus({ preventScroll: true });
+    });
+  }, []);
+
   // Escape key closes modal (native-fullscreen-first, canonical topmost check, bubble phase)
   useEffect(() => {
     if (!open) return;
@@ -399,21 +434,22 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
           window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
           return;
         }
-        if (selectedShelfItem && (meta.gachaOwned[selectedShelfItem.id] ?? 0) > 0) {
+        const curShelfItem = selectedShelfItemRef.current;
+        if (curShelfItem && (gachaOwnedRef.current[curShelfItem.id] ?? 0) > 0) {
           e.preventDefault();
           e.stopPropagation();
           soundEngine.playClick();
-          setSelectedShelfItem(null);
+          closeShelfDetailAndRecoverFocus(curShelfItem.id);
           return;
         }
         e.preventDefault();
         e.stopPropagation();
-        handleClose();
+        handleCloseRef.current();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, selectedShelfItem, meta.gachaOwned, handleClose]);
+  }, [open]);
 
   const triggerSpin = useCallback(
     (mode: 'single' | 'multi') => {
@@ -627,6 +663,24 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
         setSetBonusToast(null);
         setBonusToastTimerRef.current = null;
       }, 3200);
+      window.requestAnimationFrame(() => {
+        const modalEl = modalRef.current;
+        const ownDialog = modalEl?.closest<HTMLElement>('[role="dialog"]') ?? modalEl;
+        if (!ownDialog || !ownDialog.isConnected || !isElementTopmostDialog(ownDialog)) return;
+        const active = document.activeElement;
+        const dropped =
+          !active ||
+          active === document.body ||
+          active === document.documentElement ||
+          !active.isConnected ||
+          (active instanceof HTMLButtonElement && active.disabled);
+        if (!dropped) return;
+        const nextClaimBtn = modalEl?.querySelector<HTMLButtonElement>(
+          'button[data-gacha-set-claim="true"]'
+        );
+        const target = nextClaimBtn ?? setsToggleBtnRef.current ?? modalEl;
+        if (target && target.isConnected) target.focus({ preventScroll: true });
+      });
     },
     [clearSetBonusToastTimer]
   );
@@ -731,7 +785,8 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
 
       <div
         ref={modalRef}
-        className="px-modal max-h-full w-full max-w-4xl"
+        tabIndex={-1}
+        className="px-modal max-h-full w-full max-w-4xl outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -858,7 +913,10 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
             {/* Right: Prize Reveal Showcase */}
             <div className="px-card flex min-w-0 flex-col justify-between p-4 [@media(max-height:480px)_and_(min-width:640px)]:p-2.5">
               {lowCoinNotice && (
-                <div className="mb-3 flex items-center gap-2 border-2 border-[var(--px-ink)] bg-[#fde68a] px-3 py-2 text-xs font-black text-[#3b210e]">
+                <div
+                  role="alert"
+                  className="mb-3 flex items-center gap-2 border-2 border-[var(--px-ink)] bg-[#fde68a] px-3 py-2 text-xs font-black text-[#3b210e]"
+                >
                   <PixelUiIcon name="warning" size={14} />
                   <span>{lowCoinNotice}</span>
                 </div>
@@ -1215,9 +1273,11 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
                 ).map((f) => (
                   <button
                     key={f.id}
+                    id={`gacha-shelf-tab-${f.id}`}
                     type="button"
                     role="tab"
                     aria-selected={filter === f.id}
+                    aria-controls="gacha-shelf-panel"
                     tabIndex={filter === f.id ? 0 : -1}
                     data-active={filter === f.id ? 'true' : undefined}
                     onClick={() => {
@@ -1243,6 +1303,7 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
             {/* 4 Themed Gachapon Collection Sets Bonus Strip (+315 Coins Total) */}
             <div className="mt-3 border-2 border-[var(--px-card-border)] bg-[#fff9ea]">
               <button
+                ref={setsToggleBtnRef}
                 type="button"
                 aria-expanded={setsExpanded}
                 onClick={() => {
@@ -1353,6 +1414,7 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
                             ) : entry.claimable ? (
                               <button
                                 type="button"
+                                data-gacha-set-claim="true"
                                 onClick={() =>
                                   handleClaimCollectionSet(entry.set.id, entry.set.title)
                                 }
@@ -1425,7 +1487,7 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
                 </div>
                 <button
                   type="button"
-                  onClick={() => setSelectedShelfItem(null)}
+                  onClick={() => closeShelfDetailAndRecoverFocus(selectedShelfItem.id)}
                   className="px-btn px-btn-icon text-xs"
                   aria-label="收起藏品详情"
                 >
@@ -1435,7 +1497,12 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
             )}
 
             {/* 16-Item Plushie & Souvenir Cabinet Grid */}
-            <div className="mt-3.5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            <div
+              id="gacha-shelf-panel"
+              role="tabpanel"
+              aria-labelledby={`gacha-shelf-tab-${filter}`}
+              className="mt-3.5 grid grid-cols-2 gap-2.5 sm:grid-cols-4"
+            >
               {filteredShelfItems.map((item) => {
                 const count = meta.gachaOwned[item.id] ?? 0;
                 const owned = count > 0;
@@ -1446,6 +1513,7 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
                   <button
                     key={item.id}
                     type="button"
+                    data-gacha-shelf-item={item.id}
                     aria-pressed={isSelected}
                     onClick={() => {
                       if (owned) {

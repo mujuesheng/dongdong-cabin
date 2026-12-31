@@ -534,6 +534,12 @@ function PixelPlayingCard({
 export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjackModalProps) {
   const modalRef = useRef<HTMLDivElement | null>(null);
   const confirmExitRef = useRef<HTMLDivElement | null>(null);
+  const continueBtnRef = useRef<HTMLButtonElement | null>(null);
+  const prevFocusRef = useRef<HTMLElement | null>(null);
+  const wasConfirmExitOpenRef = useRef<boolean>(false);
+  const dealBtnRef = useRef<HTMLButtonElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   const backdropDownRef = useRef<boolean>(false);
   const shoeRef = useRef<PlayingCard[]>(createShuffledShoe());
   const timersRef = useRef<number[]>([]);
@@ -1465,14 +1471,91 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
       return;
     }
     setConfirmExit(false);
-    onClose();
-  }, [hasActivePaidRound, onClose]);
+    onCloseRef.current();
+  }, [hasActivePaidRound]);
 
   const handleConfirmExit = useCallback(() => {
     soundEngine.playClick();
     setConfirmExit(false);
-    onClose();
-  }, [onClose]);
+    onCloseRef.current();
+  }, []);
+
+  // Ref focus handoff for confirmExit bar: focus "继续本局" on open, restore previous focus on dismiss
+  useEffect(() => {
+    if (confirmExit) {
+      wasConfirmExitOpenRef.current = true;
+      const activeEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      if (activeEl && activeEl !== continueBtnRef.current) {
+        prevFocusRef.current = activeEl;
+      }
+      const rafId = window.requestAnimationFrame(() => {
+        continueBtnRef.current?.focus();
+      });
+      return () => window.cancelAnimationFrame(rafId);
+    } else if (wasConfirmExitOpenRef.current) {
+      wasConfirmExitOpenRef.current = false;
+      const prevEl = prevFocusRef.current;
+      prevFocusRef.current = null;
+      if (open && prevEl && prevEl.isConnected) {
+        prevEl.focus();
+      }
+    }
+  }, [confirmExit, open]);
+
+  // Ref focus handoff when round settles (player_turn buttons unmounted during dealer_turn)
+  useEffect(() => {
+    if (!open || phase !== 'settled' || confirmExit || showRules) return;
+    const rafId = window.requestAnimationFrame(() => {
+      const modalEl = modalRef.current;
+      const ownDialog = modalEl?.closest<HTMLElement>('[role="dialog"]') ?? modalEl;
+      if (!ownDialog || !ownDialog.isConnected || !isElementTopmostDialog(ownDialog)) return;
+      const active = document.activeElement;
+      const dropped =
+        !active ||
+        active === document.body ||
+        active === document.documentElement ||
+        !active.isConnected ||
+        (active instanceof HTMLButtonElement && active.disabled);
+      if (!dropped) return;
+      const target =
+        dealBtnRef.current && dealBtnRef.current.isConnected && !dealBtnRef.current.disabled
+          ? dealBtnRef.current
+          : modalEl;
+      if (target && target.isConnected) {
+        target.focus({ preventScroll: true });
+      }
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [open, phase, confirmExit, showRules]);
+
+  const keydownStateRef = useRef({
+    showRules,
+    confirmExit,
+    phase,
+    coins,
+    canDoubleDown,
+    handleHit,
+    handleStand,
+    handleDoubleDown,
+    handleDeal,
+    handleSelectStake,
+    handleManualReshuffle,
+    handleRequestClose,
+  });
+  keydownStateRef.current = {
+    showRules,
+    confirmExit,
+    phase,
+    coins,
+    canDoubleDown,
+    handleHit,
+    handleStand,
+    handleDoubleDown,
+    handleDeal,
+    handleSelectStake,
+    handleManualReshuffle,
+    handleRequestClose,
+  };
 
   // Guarded keyboard shortcuts: Fullscreen-first Esc, H/Space Hit, S Stand, D Double, Space/Enter Deal, 1-4 Stake, R Reshuffle
   useEffect(() => {
@@ -1480,6 +1563,20 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      const {
+        showRules,
+        confirmExit,
+        phase,
+        coins,
+        canDoubleDown,
+        handleHit,
+        handleStand,
+        handleDoubleDown,
+        handleDeal,
+        handleSelectStake,
+        handleManualReshuffle,
+        handleRequestClose,
+      } = keydownStateRef.current;
       const topmostTarget =
         confirmExit && confirmExitRef.current ? confirmExitRef.current : modalRef.current;
       if (!isElementTopmostDialog(topmostTarget)) return;
@@ -1570,21 +1667,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [
-    open,
-    showRules,
-    confirmExit,
-    phase,
-    coins,
-    canDoubleDown,
-    handleHit,
-    handleStand,
-    handleDoubleDown,
-    handleDeal,
-    handleSelectStake,
-    handleManualReshuffle,
-    handleRequestClose,
-  ]);
+  }, [open]);
 
   const playerEval = useMemo(() => evaluateHand(playerHand), [playerHand]);
   const dealerEval = useMemo(() => evaluateHand(dealerHand), [dealerHand]);
@@ -1624,8 +1707,9 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
     >
       <div
         ref={modalRef}
+        tabIndex={-1}
         data-esc-substate={showRules || confirmExit ? 'true' : undefined}
-        className="px-modal relative w-full max-w-4xl h-[min(95dvh,760px)] max-h-full [@media(max-height:480px)]:h-full bg-[#2a150a] text-[#fef3c7]"
+        className="px-modal relative w-full max-w-4xl h-[min(95dvh,760px)] max-h-full [@media(max-height:480px)]:h-full bg-[#2a150a] text-[#fef3c7] outline-none"
       >
         <KoiParticleOverlay ref={koiRef} />
         {/* ================================================================ */}
@@ -1728,6 +1812,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
             </div>
             <div className="flex shrink-0 items-center gap-2">
               <button
+                ref={continueBtnRef}
                 type="button"
                 onClick={(e) => {
                   if (e.detail > 0) e.currentTarget.blur();
@@ -1875,6 +1960,8 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
             <section className="relative z-10 my-1 [@media(max-height:480px)]:my-0.5 [@media(max-height:480px)_and_(min-width:500px)]:col-span-2 [@media(max-height:480px)_and_(min-width:500px)]:order-last flex items-center justify-center min-h-[46px] [@media(max-height:480px)]:min-h-[24px]">
               {outcome ? (
                 <div
+                  role="status"
+                  aria-live="polite"
                   className={`w-full max-w-xl border-2 px-3.5 py-1.5 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-0.5 text-center transition-all shadow-[3px_3px_0_rgba(0,0,0,0.55)] ${
                     showBlackjackGold
                       ? 'bg-gradient-to-r from-[#78350f] via-[#b45309] to-[#78350f] border-[#fde047] text-[#fef9c3]'
@@ -2107,6 +2194,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
 
               {/* Deal / Next Hand Button */}
               <button
+                ref={dealBtnRef}
                 type="button"
                 onClick={handleDeal}
                 className="w-full justify-center sm:w-auto px-5 py-2 [@media(max-height:480px)]:px-3.5 [@media(max-height:480px)]:py-1 [@media(max-height:480px)]:text-xs border-2 border-[#fef08a] bg-gradient-to-b from-[#fbbf24] to-[#d97706] hover:from-[#fde047] hover:to-[#f59e0b] text-[#2a150a] font-black text-sm flex items-center gap-2 shadow-[0_3px_0_#2a150a] transition-transform active:translate-y-0.5 cursor-pointer"

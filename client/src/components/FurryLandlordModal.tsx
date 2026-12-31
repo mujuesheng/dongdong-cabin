@@ -1680,6 +1680,10 @@ export function FurryLandlordModal({
   );
 
   // Refs for timers, drag selection & stale-callback prevention
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const settledOverlayRef = useRef<HTMLDivElement | null>(null);
+  const settledCtaRef = useRef<HTMLButtonElement | null>(null);
   const continueMatchBtnRef = useRef<HTMLButtonElement | null>(null);
   const prevFocusBeforeConfirmRef = useRef<HTMLElement | null>(null);
   const wasConfirmExitOpenRef = useRef<boolean>(false);
@@ -2759,6 +2763,70 @@ export function FurryLandlordModal({
     backdropDownRef.current = false;
   }, [open]);
 
+  useEffect(() => {
+    if (!open || phase !== 'settled' || !settlement) return;
+    const rafId = window.requestAnimationFrame(() => {
+      const modalEl = modalRef.current;
+      const ownDialog = modalEl?.closest<HTMLElement>('[role="dialog"]') ?? modalEl;
+      if (!ownDialog || !ownDialog.isConnected || !isElementTopmostDialog(ownDialog)) return;
+      const active = document.activeElement;
+      const dropped =
+        !active ||
+        active === document.body ||
+        active === document.documentElement ||
+        !active.isConnected ||
+        (active instanceof HTMLButtonElement && active.disabled);
+      if (!dropped) return;
+      const target =
+        settledCtaRef.current &&
+        settledCtaRef.current.isConnected &&
+        !settledCtaRef.current.disabled
+          ? settledCtaRef.current
+          : modalEl;
+      if (target && target.isConnected) {
+        target.focus({ preventScroll: true });
+      }
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [open, phase, settlement]);
+
+  const keydownStateRef = useRef({
+    confirmExit,
+    isActivePlayingForfeit,
+    showRules,
+    phase,
+    arenaId,
+    isPlayerTurn,
+    highestBid,
+    canPass,
+    selectedIdsSize: selectedIds.size,
+    selectedCardsLength: selectedCards.length,
+    playerHintOptionsLength: playerHintOptions.length,
+    startNewMatch,
+    handleBidAction,
+    handleSmartHint,
+    handlePlayerPlayClick,
+    executePass,
+  });
+  keydownStateRef.current = {
+    confirmExit,
+    isActivePlayingForfeit,
+    showRules,
+    phase,
+    arenaId,
+    isPlayerTurn,
+    highestBid,
+    canPass,
+    selectedIdsSize: selectedIds.size,
+    selectedCardsLength: selectedCards.length,
+    playerHintOptionsLength: playerHintOptions.length,
+    startNewMatch,
+    handleBidAction,
+    handleSmartHint,
+    handlePlayerPlayClick,
+    executePass,
+  };
+
   // Guarded keyboard shortcuts (Fullscreen-first Esc, Space/Enter Deal/Play, H Hint, P Pass, 0-3 Bid, C/Backspace Clear)
   useEffect(() => {
     if (!open) return;
@@ -2766,6 +2834,24 @@ export function FurryLandlordModal({
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (!isElementTopmostDialog(modalRef.current)) return;
       if (e.altKey || e.ctrlKey || e.metaKey) return;
+      const {
+        confirmExit,
+        isActivePlayingForfeit,
+        showRules,
+        phase,
+        arenaId,
+        isPlayerTurn,
+        highestBid,
+        canPass,
+        selectedIdsSize,
+        selectedCardsLength,
+        playerHintOptionsLength,
+        startNewMatch,
+        handleBidAction,
+        handleSmartHint,
+        handlePlayerPlayClick,
+        executePass,
+      } = keydownStateRef.current;
       if (e.key === 'Escape') {
         if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (e.repeat) {
@@ -2799,7 +2885,7 @@ export function FurryLandlordModal({
           return;
         }
         soundEngine.playClick();
-        onClose();
+        onCloseRef.current();
         return;
       }
 
@@ -2856,16 +2942,16 @@ export function FurryLandlordModal({
             e.preventDefault();
             executePass(0);
           }
-        } else if ((e.code === 'KeyC' || lower === 'c' || e.key === 'Backspace') && selectedIds.size > 0) {
+        } else if ((e.code === 'KeyC' || lower === 'c' || e.key === 'Backspace') && selectedIdsSize > 0) {
           e.preventDefault();
           soundEngine.playClick();
           setSelectedIds(new Set());
         } else if (e.code === 'Space' || e.key === 'Enter') {
           if (target?.closest?.('button, a, [role="button"]')) return;
           e.preventDefault();
-          if (selectedCards.length > 0) {
+          if (selectedCardsLength > 0) {
             handlePlayerPlayClick();
-          } else if (playerHintOptions.length > 0) {
+          } else if (playerHintOptionsLength > 0) {
             handleSmartHint();
           }
         }
@@ -2874,26 +2960,7 @@ export function FurryLandlordModal({
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [
-    open,
-    onClose,
-    confirmExit,
-    isActivePlayingForfeit,
-    showRules,
-    phase,
-    arenaId,
-    isPlayerTurn,
-    highestBid,
-    canPass,
-    selectedIds.size,
-    selectedCards.length,
-    playerHintOptions.length,
-    startNewMatch,
-    handleBidAction,
-    handleSmartHint,
-    handlePlayerPlayClick,
-    executePass,
-  ]);
+  }, [open]);
 
   // Dynamic card sizing + negative overlap so all 17-20 cards fit cleanly inside the table with ZERO horizontal scrollbar
   const isNarrowHand = handContainerWidth < 440;
@@ -3001,8 +3068,9 @@ export function FurryLandlordModal({
 
       <div
         ref={modalRef}
+        tabIndex={-1}
         data-esc-substate={confirmExit || showRules ? 'true' : undefined}
-        className={`px-modal h-[min(95dvh,760px)] max-h-[96dvh] [@media(max-height:480px)]:h-full [@media(max-height:480px)]:max-h-full w-full max-w-5xl text-amber-50 ${
+        className={`px-modal h-[min(95dvh,760px)] max-h-[96dvh] [@media(max-height:480px)]:h-full [@media(max-height:480px)]:max-h-full w-full max-w-5xl text-amber-50 outline-none ${
           tableShaking ? 'landlord-table-shake' : ''
         }`}
       >
@@ -4024,6 +4092,7 @@ export function FurryLandlordModal({
             {phase === 'settled' && settlement && (
               <div className="absolute inset-0 z-40 flex items-start justify-center overflow-y-auto bg-[#090814]/88 p-3">
                 <div
+                  ref={settledOverlayRef}
                   role="region"
                   aria-label="斗地主对局结算"
                   className="stardew-wood my-auto w-full max-w-lg p-4 text-[#3d2210]"
@@ -4209,6 +4278,7 @@ export function FurryLandlordModal({
                         换场馆
                       </button>
                       <button
+                        ref={settledCtaRef}
                         type="button"
                         onClick={() => startNewMatch(arenaId)}
                         className="stardew-btn inline-flex items-center gap-1.5 px-4 py-1.5 text-sm font-black"

@@ -261,6 +261,7 @@ interface HudSnapshot {
   medalIcon: PixelUiIconName;
   medalColor: string;
   isNewBestScore: boolean;
+  storageFailed: boolean;
 }
 
 interface EngineState {
@@ -279,6 +280,7 @@ interface EngineState {
   matchCoins: number;
   previousBest: number;
   isNewBestScore: boolean;
+  storageFailed: boolean;
 
   aimAngle: number;
   isCharging: boolean;
@@ -766,6 +768,7 @@ function createInitialEngine(): EngineState {
     matchCoins: 0,
     previousBest: 0,
     isNewBestScore: false,
+    storageFailed: false,
 
     aimAngle: -0.36,
     isCharging: false,
@@ -1571,6 +1574,8 @@ export function FurryArcheryModal({
   onClose: () => void;
 }) {
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   const backdropDownRef = useRef<boolean>(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const activePointerIdRef = useRef<number | null>(null);
@@ -1610,6 +1615,7 @@ export function FurryArcheryModal({
     medalIcon: 'bow',
     medalColor: '#fb923c',
     isNewBestScore: false,
+    storageFailed: false,
   }));
 
   const syncHudFromEngine = useCallback((st: EngineState) => {
@@ -1636,6 +1642,7 @@ export function FurryArcheryModal({
       medalIcon: medal.icon,
       medalColor: medal.color,
       isNewBestScore: st.isNewBestScore,
+      storageFailed: st.storageFailed,
     });
   }, []);
 
@@ -1986,7 +1993,7 @@ export function FurryArcheryModal({
           togglePause();
           return;
         }
-        onClose();
+        onCloseRef.current();
         return;
       }
 
@@ -2165,7 +2172,7 @@ export function FurryArcheryModal({
       window.removeEventListener('blur', handleBlur);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [open, onClose, startFreshMatch, advanceToNextRound, fireArrow, playSfx, togglePause]);
+  }, [open, startFreshMatch, advanceToNextRound, fireArrow, playSfx, togglePause]);
 
   // Main requestAnimationFrame loop (physics + 60fps pixel rendering)
   useEffect(() => {
@@ -2218,8 +2225,16 @@ export function FurryArcheryModal({
           }
         }
       }
+      st.storageFailed = storageFailed;
       if (bestSaved && !storageFailed) {
         st.isNewBestScore = st.score > 0 && st.score > st.previousBest;
+        if (typeof window !== 'undefined') {
+          try {
+            window.dispatchEvent(new Event('dongdong:achievement-check'));
+          } catch {
+            // ignore dispatch errors
+          }
+        }
       }
       st.matchCoins = grantedSettlementCoins;
 
@@ -3451,6 +3466,14 @@ export function FurryArcheryModal({
                         : ''}
                     </span>
                   </div>
+                  {hud.storageFailed && (
+                    <div
+                      role="alert"
+                      className="mt-2 border border-rose-400/70 bg-rose-950/75 px-3 py-1.5 text-[11px] font-bold text-rose-200"
+                    >
+                      × 本地存储空间不足，本局最高纪录或结算蜜罐币未能保存，请释放空间后重试。
+                    </div>
+                  )}
                   <div className="mt-3 flex gap-2.5">
                     <button
                       type="button"
@@ -3477,7 +3500,11 @@ export function FurryArcheryModal({
             </div>
 
             {/* Live Callout Bar directly under canvas */}
-            <div className="px-fs-expand flex w-full max-w-[680px] shrink-0 items-center justify-between border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2.5 py-1 text-[11px] [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[10px]">
+            <div
+              role="status"
+              aria-live="polite"
+              className="px-fs-expand flex w-full max-w-[680px] shrink-0 items-center justify-between border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2.5 py-1 text-[11px] [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[10px]"
+            >
               <span className="inline-flex min-w-0 items-center gap-1.5 truncate font-bold text-amber-200">
                 <PixelUiIcon name="bow" size={12} className="shrink-0" />
                 <span className="truncate">{hud.lastCallout}</span>

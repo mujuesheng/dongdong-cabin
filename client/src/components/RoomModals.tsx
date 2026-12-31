@@ -132,7 +132,16 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
   const dialogRootRef = useRef<HTMLDivElement | null>(null);
   const modalRef = useRef<HTMLDivElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  const queryRef = useRef(query);
+  const previewResourceRef = useRef(previewResource);
+  const previewImageRef = useRef(previewImage);
+  onCloseRef.current = onClose;
+  queryRef.current = query;
+  previewResourceRef.current = previewResource;
+  previewImageRef.current = previewImage;
   const backdropDownRef = useRef(false);
   const copyTimerRef = useRef<number | null>(null);
   const copySeqRef = useRef(0);
@@ -176,7 +185,7 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
   }, [isOpen]);
 
   useEffect(() => {
-    if (!active) {
+    if (!isOpen) {
       backdropDownRef.current = false;
       return;
     }
@@ -184,7 +193,7 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) {
         return;
       }
-      if (e.key === 'Tab' && !previewResource && !previewImage) {
+      if (e.key === 'Tab' && !previewResourceRef.current && !previewImageRef.current) {
         if (e.altKey || e.ctrlKey || e.metaKey) return;
         const ownDialog = dialogRootRef.current;
         if (!ownDialog || !isElementTopmostDialog(ownDialog)) return;
@@ -220,7 +229,7 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
       ) {
         return;
       }
-      if (e.key === 'Escape' && !previewResource && !previewImage) {
+      if (e.key === 'Escape' && !previewResourceRef.current && !previewImageRef.current) {
         const ownDialog = dialogRootRef.current;
         if (ownDialog && !isElementTopmostDialog(ownDialog)) {
           return;
@@ -237,7 +246,7 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
         ) {
           e.preventDefault();
           e.stopPropagation();
-          if (query.length > 0) {
+          if (queryRef.current.length > 0) {
             setQuery('');
           } else {
             activeEl.blur();
@@ -257,12 +266,12 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
         }
         e.preventDefault();
         e.stopPropagation();
-        onClose();
+        onCloseRef.current();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [active, onClose, previewResource, previewImage, query]);
+  }, [isOpen]);
 
   useEffect(() => {
     if (active !== 'games') {
@@ -453,6 +462,7 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
     setTypeFilter('all');
     setGradeFilter('all');
     setCategoryFilter('all');
+    searchInputRef.current?.focus({ preventScroll: true });
   };
 
   const handleCopyAccount = async (game: GameItem) => {
@@ -700,6 +710,7 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
                 <div className="relative min-w-[190px] flex-1">
                   <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#7c5c39]" />
                   <input
+                    ref={searchInputRef}
                     type="text"
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}

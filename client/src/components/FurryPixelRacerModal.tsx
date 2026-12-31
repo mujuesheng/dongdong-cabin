@@ -493,6 +493,13 @@ function saveRacerBest(records: RacerBestRecords): boolean {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return false;
     window.localStorage.setItem(BEST_STORAGE_KEY, JSON.stringify(records));
+    if (typeof window !== 'undefined') {
+      try {
+        window.dispatchEvent(new Event('dongdong:achievement-check'));
+      } catch {
+        // ignore dispatch errors
+      }
+    }
     return true;
   } catch {
     // ignore storage errors
@@ -1725,6 +1732,8 @@ export function FurryPixelRacerModal({
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   const backdropDownRef = useRef<boolean>(false);
   const pausedFrameDrawnRef = useRef(false);
   const wakeLoopRef = useRef<(() => void) | null>(null);
@@ -1931,10 +1940,10 @@ export function FurryPixelRacerModal({
   }, [clearAllInputs, syncHudFromEngine]);
 
   const pauseIfPlaying = useCallback(() => {
+    clearAllInputs();
     const eng = engineRef.current;
     if (eng.phase !== 'playing' && eng.phase !== 'countdown') return;
     eng.phase = 'paused';
-    clearAllInputs();
     const isTouchOrNarrow =
       typeof window !== 'undefined' &&
       (window.innerWidth < 768 || Boolean(window.matchMedia?.('(pointer: coarse)').matches));
@@ -2204,7 +2213,7 @@ export function FurryPixelRacerModal({
           togglePause();
           return;
         }
-        onClose();
+        onCloseRef.current();
         return;
       }
 
@@ -2326,7 +2335,7 @@ export function FurryPixelRacerModal({
       window.removeEventListener('keyup', handleKeyUp);
       window.removeEventListener('blur', handleBlur);
     };
-  }, [clearAllInputs, onClose, open, startRace, syncInputAction, togglePause]);
+  }, [clearAllInputs, open, startRace, syncInputAction, togglePause]);
 
   // Main 60fps OutRun Pseudo-3D Loop
   useEffect(() => {
@@ -3535,7 +3544,10 @@ export function FurryPixelRacerModal({
                     </span>
                   </div>
                   {hud.creditFailed ? (
-                    <div className="px-plate mt-2 [@media(max-height:480px)]:mt-1 inline-flex flex-wrap items-center justify-center gap-1 border-rose-400 px-3.5 py-1.5 [@media(max-height:480px)]:py-0.5 text-xs text-rose-200">
+                    <div
+                      role="alert"
+                      className="px-plate mt-2 [@media(max-height:480px)]:mt-1 inline-flex flex-wrap items-center justify-center gap-1 border-rose-400 px-3.5 py-1.5 [@media(max-height:480px)]:py-0.5 text-xs text-rose-200"
+                    >
                       <span>× 账本存储写入失败，本局蜜罐币暂未入账，请释放存储空间后重试</span>
                     </div>
                   ) : (
@@ -3552,7 +3564,7 @@ export function FurryPixelRacerModal({
                     </div>
                   )}
                   {hud.recordSaveFailed && !hud.creditFailed && (
-                    <p className="mt-1 text-[11px] font-bold text-rose-200">
+                    <p role="alert" className="mt-1 text-[11px] font-bold text-rose-200">
                       × 本地存储空间不足，本局赛道纪录未能保存，请释放空间后重试。
                     </p>
                   )}

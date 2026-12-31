@@ -1459,12 +1459,16 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
   const [wheelNotice, setWheelNotice] = useState<string | null>(null);
 
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const spinBtnRef = useRef<HTMLButtonElement | null>(null);
   const openRef = useRef<boolean>(open);
   openRef.current = open;
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   const backdropDownRef = useRef<boolean>(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rafRef = useRef<number | null>(null);
   const shakeTimerRef = useRef<number | null>(null);
+  const focusRecoveryRafRef = useRef<number | null>(null);
   const isShakingRef = useRef<boolean>(false);
   const rattleTimersRef = useRef<number[]>([]);
   const noticeTimerRef = useRef<number | null>(null);
@@ -1640,6 +1644,10 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
       window.clearTimeout(shakeTimerRef.current);
       shakeTimerRef.current = null;
     }
+    if (focusRecoveryRafRef.current !== null) {
+      window.cancelAnimationFrame(focusRecoveryRafRef.current);
+      focusRecoveryRafRef.current = null;
+    }
     if (rattleTimersRef.current.length > 0) {
       for (const id of rattleTimersRef.current) {
         window.clearTimeout(id);
@@ -1800,12 +1808,12 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
         e.preventDefault();
         e.stopPropagation();
         soundEngine.playClick();
-        onClose();
+        onCloseRef.current();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+  }, [open]);
 
   // Canvas requestAnimationFrame loop (active only while open & animating; pauses on hidden/occluded and stops when settled)
   useEffect(() => {
@@ -2059,6 +2067,10 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
       window.clearTimeout(shakeTimerRef.current);
       shakeTimerRef.current = null;
     }
+    if (focusRecoveryRafRef.current !== null) {
+      window.cancelAnimationFrame(focusRecoveryRafRef.current);
+      focusRecoveryRafRef.current = null;
+    }
     for (const id of rattleTimersRef.current) {
       window.clearTimeout(id);
     }
@@ -2150,6 +2162,29 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
       setIsShaking(false);
       if (canPlayFortuneSfx()) soundEngine.playSecretUnlock();
       shakeTimerRef.current = null;
+      if (focusRecoveryRafRef.current !== null) {
+        window.cancelAnimationFrame(focusRecoveryRafRef.current);
+      }
+      focusRecoveryRafRef.current = window.requestAnimationFrame(() => {
+        focusRecoveryRafRef.current = null;
+        if (!openRef.current) return;
+        const modalEl = modalRef.current;
+        const ownDialog = modalEl?.closest<HTMLElement>('[role="dialog"]') ?? modalEl;
+        if (!ownDialog || !ownDialog.isConnected || !isElementTopmostDialog(ownDialog)) return;
+        const active = document.activeElement;
+        const dropped =
+          !active ||
+          active === document.body ||
+          active === document.documentElement ||
+          !active.isConnected ||
+          (active instanceof HTMLButtonElement && active.disabled);
+        if (!dropped) return;
+        const target =
+          (spinBtnRef.current && !spinBtnRef.current.disabled ? spinBtnRef.current : null) ??
+          modalEl?.querySelector<HTMLButtonElement>('.px-close') ??
+          modalEl;
+        if (target && target.isConnected) target.focus({ preventScroll: true });
+      });
     }, 680);
   }, [hasDrawnToday, isShaking, showNotice]);
 
@@ -2335,7 +2370,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
       `}</style>
 
       {/* Handcrafted 16-Bit Warm-Oak Shrine & Carnival Window (Fullscreenable .px-modal) */}
-      <div ref={modalRef} className="px-modal max-h-full w-full max-w-4xl">
+      <div ref={modalRef} tabIndex={-1} className="px-modal max-h-full w-full max-w-4xl outline-none">
         {/* ==================== Single-Line Header ==================== */}
         <div className="px-modal-head flex-nowrap gap-2 px-3 py-1.5 sm:px-4 [@media(max-height:480px)]:py-1">
           <div className="flex min-w-0 items-center gap-2">
@@ -2601,7 +2636,11 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
                     )}
 
                     {checkInRewardFlash && (
-                      <div className="flex flex-wrap items-center justify-between gap-1 border-2 border-[#2a170b] bg-[#fae094] px-2.5 py-1 text-[11px] font-black text-[#381e0c]">
+                      <div
+                        role="status"
+                        aria-live="polite"
+                        className="flex flex-wrap items-center justify-between gap-1 border-2 border-[#2a170b] bg-[#fae094] px-2.5 py-1 text-[11px] font-black text-[#381e0c]"
+                      >
                         <span className="inline-flex items-center gap-1">
                           <PixelUiIcon name="sparkle" size={12} />
                           <span>签到奖励已入账！</span>
@@ -2640,10 +2679,14 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
                     </span>
                   </button>
                 ) : (
-                  <div className="flex w-full items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-[#e9ce9c] px-3 py-1.5 text-center text-xs font-black text-[#593318]">
+                  <button
+                    type="button"
+                    disabled
+                    className="flex w-full cursor-not-allowed items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-[#e9ce9c] px-3 py-1.5 text-center text-xs font-black text-[#593318]"
+                  >
                     <PixelUiIcon name="clock" size={13} />
                     <span>今日已签 · 明日 00:00 刷新</span>
-                  </div>
+                  </button>
                 )}
               </div>
             </section>
@@ -2694,12 +2737,17 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
                 {/* Result Banner / Friendly Info */}
                 <div className="mt-2 flex min-h-[32px] items-center justify-center [@media(max-height:480px)]:mt-1 [@media(max-height:480px)]:min-h-[24px]">
                   {wheelNotice ? (
-                    <div className="flex w-full items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-[#ffe4e6] px-3 py-1 text-center text-xs font-black text-[#991b1b] [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[11px]">
+                    <div
+                      role="alert"
+                      className="flex w-full items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-[#ffe4e6] px-3 py-1 text-center text-xs font-black text-[#991b1b] [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[11px]"
+                    >
                       <PixelUiIcon name="warning" size={14} />
                       <span>{wheelNotice}</span>
                     </div>
                   ) : lastWheelWin ? (
                     <div
+                      role="status"
+                      aria-live="polite"
                       className={`flex w-full items-center justify-center gap-1.5 border-2 border-[#2a170b] px-3 py-1 text-center text-xs font-black [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[11px] ${
                         lastWheelWin.wedge.isJackpot
                           ? 'bg-[#fae094] text-[#991b1b]'
@@ -2734,6 +2782,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
               {/* Spin Button */}
               <div className="pt-1 [@media(max-height:480px)]:pt-0.5">
                 <button
+                  ref={spinBtnRef}
                   type="button"
                   disabled={
                     isSpinning ||

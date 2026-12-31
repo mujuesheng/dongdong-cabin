@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, Search, X } from 'lucide-react';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
@@ -975,6 +975,11 @@ export function DungeonCodexModal({
   const modalRef = useRef<HTMLDivElement | null>(null);
   const tablistRef = useRef<HTMLDivElement | null>(null);
   const careerScrollRef = useRef<HTMLDivElement | null>(null);
+  const bossSearchInputRef = useRef<HTMLInputElement | null>(null);
+  const weaponSearchInputRef = useRef<HTMLInputElement | null>(null);
+  const enemySearchInputRef = useRef<HTMLInputElement | null>(null);
+  const relicSearchInputRef = useRef<HTMLInputElement | null>(null);
+  const synergySearchInputRef = useRef<HTMLInputElement | null>(null);
   const backdropDownRef = useRef<boolean>(false);
   const [canScrollTabsLeft, setCanScrollTabsLeft] = useState(false);
   const [canScrollTabsRight, setCanScrollTabsRight] = useState(false);
@@ -983,6 +988,30 @@ export function DungeonCodexModal({
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+
+  const focusSearchInputOrActiveTab = useCallback((inputEl: HTMLInputElement | null) => {
+    window.requestAnimationFrame(() => {
+      const modalEl = modalRef.current;
+      const ownDialog = modalEl?.closest<HTMLElement>('[role="dialog"]') ?? modalEl;
+      if (!ownDialog || !ownDialog.isConnected || !isElementTopmostDialog(ownDialog)) return;
+      const active = document.activeElement;
+      const dropped =
+        !active ||
+        active === document.body ||
+        active === document.documentElement ||
+        !active.isConnected ||
+        (active instanceof HTMLButtonElement && active.disabled);
+      if (!dropped) return;
+      const activeTabEl = tablistRef.current?.querySelector<HTMLButtonElement>(
+        '[role="tab"][aria-selected="true"]'
+      );
+      const target =
+        inputEl && inputEl.isConnected && inputEl.offsetParent !== null
+          ? inputEl
+          : (activeTabEl ?? modalEl);
+      if (target && target.isConnected) target.focus({ preventScroll: true });
+    });
+  }, []);
 
   const handleSearchInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
@@ -1489,7 +1518,8 @@ export function DungeonCodexModal({
     >
       <div
         ref={modalRef}
-        className="px-modal flex h-full max-h-full w-full max-w-6xl flex-col overflow-hidden"
+        tabIndex={-1}
+        className="px-modal flex h-full max-h-full w-full max-w-6xl flex-col overflow-hidden outline-none"
       >
         {/* ======================== Header (Strictly Single-Line Warm-Oak) ======================== */}
         <div className="px-modal-head shrink-0 flex-nowrap px-3.5 py-2 sm:px-5 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1">
@@ -1771,9 +1801,11 @@ export function DungeonCodexModal({
               return (
                 <button
                   key={tab.id}
+                  id={`codex-tab-${tab.id}`}
                   type="button"
                   role="tab"
                   aria-selected={active}
+                  aria-controls={active ? `codex-panel-${tab.id}` : undefined}
                   tabIndex={active ? 0 : -1}
                   data-active={active ? 'true' : undefined}
                   onClick={(e) => {
@@ -1820,7 +1852,12 @@ export function DungeonCodexModal({
             <div className="px-3 py-2.5 max-sm:px-2.5 max-sm:py-1.5 sm:px-5 sm:py-3 [[data-px-fullscreen=true]_&]:px-6 [[data-px-fullscreen=true]_&]:py-4 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1.5">
             {/* ---------------- TAB 0: 24 BOSSES ENCYCLOPEDIA ---------------- */}
             {activeTab === 'bosses' && (
-              <div className="space-y-3.5 max-sm:space-y-2 [@media(max-height:480px)]:space-y-2">
+              <div
+                id="codex-panel-bosses"
+                role="tabpanel"
+                aria-labelledby="codex-tab-bosses"
+                className="space-y-3.5 max-sm:space-y-2 [@media(max-height:480px)]:space-y-2"
+              >
                 {/* Compact Mobile / Short-Viewport Filter Toggle */}
                 <div className="flex items-center justify-between gap-2 border border-[#D8CEBC] bg-[#FFFDF8] px-2.5 py-1 sm:hidden [@media(max-height:480px)]:!flex">
                   <span className="truncate text-[11px] font-medium text-[#5C5346]">
@@ -1877,6 +1914,7 @@ export function DungeonCodexModal({
                     <div className="relative min-w-[210px] flex-1 sm:max-w-xs">
                       <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6B6052]" />
                       <input
+                        ref={bossSearchInputRef}
                         type="text"
                         value={bossQuery}
                         onChange={(e) => setBossQuery(e.target.value)}
@@ -1888,7 +1926,10 @@ export function DungeonCodexModal({
                       {bossQuery && (
                         <button
                           type="button"
-                          onClick={() => setBossQuery('')}
+                          onClick={() => {
+                            setBossQuery('');
+                            focusSearchInputOrActiveTab(bossSearchInputRef.current);
+                          }}
                           aria-label="清空首领搜索"
                           className="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer text-[#6B6052] hover:text-[#1F1B16]"
                         >
@@ -1991,7 +2032,12 @@ export function DungeonCodexModal({
 
             {/* ---------------- TAB 1: WEAPONS ---------------- */}
             {activeTab === 'weapons' && (
-              <div className="space-y-3.5 max-sm:space-y-2 [@media(max-height:480px)]:space-y-2">
+              <div
+                id="codex-panel-weapons"
+                role="tabpanel"
+                aria-labelledby="codex-tab-weapons"
+                className="space-y-3.5 max-sm:space-y-2 [@media(max-height:480px)]:space-y-2"
+              >
                 {/* Compact Mobile / Short-Viewport Filter Toggle */}
                 <div className="flex items-center justify-between gap-2 border border-[#D8CEBC] bg-[#FFFDF8] px-2.5 py-1 sm:hidden [@media(max-height:480px)]:!flex">
                   <span className="truncate text-[11px] font-medium text-[#5C5346]">
@@ -2053,6 +2099,7 @@ export function DungeonCodexModal({
                     <div className="relative min-w-[210px] flex-1 sm:max-w-xs">
                       <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6B6052]" />
                       <input
+                        ref={weaponSearchInputRef}
                         type="text"
                         value={weaponQuery}
                         onChange={(e) => setWeaponQuery(e.target.value)}
@@ -2064,7 +2111,10 @@ export function DungeonCodexModal({
                       {weaponQuery && (
                         <button
                           type="button"
-                          onClick={() => setWeaponQuery('')}
+                          onClick={() => {
+                            setWeaponQuery('');
+                            focusSearchInputOrActiveTab(weaponSearchInputRef.current);
+                          }}
                           aria-label="清空武器搜索"
                           className="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer text-[#6B6052] hover:text-[#1F1B16]"
                         >
@@ -2195,7 +2245,12 @@ export function DungeonCodexModal({
 
             {/* ---------------- TAB 2: BIOME ENEMIES ---------------- */}
             {activeTab === 'enemies' && (
-              <div className="space-y-4 max-sm:space-y-2 [@media(max-height:480px)]:space-y-2">
+              <div
+                id="codex-panel-enemies"
+                role="tabpanel"
+                aria-labelledby="codex-tab-enemies"
+                className="space-y-4 max-sm:space-y-2 [@media(max-height:480px)]:space-y-2"
+              >
                 {/* Compact Mobile / Short-Viewport Filter Toggle */}
                 <div className="flex items-center justify-between gap-2 border border-[#D8CEBC] bg-[#FFFDF8] px-2.5 py-1 sm:hidden [@media(max-height:480px)]:!flex">
                   <span className="truncate text-[11px] font-medium text-[#5C5346]">
@@ -2229,6 +2284,7 @@ export function DungeonCodexModal({
                     <div className="relative min-w-[220px] flex-1 sm:max-w-xs">
                       <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6B6052]" />
                       <input
+                        ref={enemySearchInputRef}
                         type="text"
                         value={enemyQuery}
                         onChange={(e) => setEnemyQuery(e.target.value)}
@@ -2240,7 +2296,10 @@ export function DungeonCodexModal({
                       {enemyQuery && (
                         <button
                           type="button"
-                          onClick={() => setEnemyQuery('')}
+                          onClick={() => {
+                            setEnemyQuery('');
+                            focusSearchInputOrActiveTab(enemySearchInputRef.current);
+                          }}
                           aria-label="清空怪物搜索"
                           title="清空搜索"
                           className="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer text-[#6B6052] hover:text-[#1F1B16]"
@@ -2348,7 +2407,10 @@ export function DungeonCodexModal({
                     </span>
                     <button
                       type="button"
-                      onClick={() => setEnemyQuery('')}
+                      onClick={() => {
+                        setEnemyQuery('');
+                        focusSearchInputOrActiveTab(enemySearchInputRef.current);
+                      }}
                       className="cursor-pointer border border-[#1E6B52] bg-[#FFFDF8] px-2.5 py-1 text-xs font-semibold text-[#1E6B52] hover:bg-[#1E6B52] hover:text-[#FAF6EE]"
                     >
                       返回单生态视图
@@ -2379,7 +2441,12 @@ export function DungeonCodexModal({
 
             {/* ---------------- TAB 3: RELICS & LIVE DISCOVERY TRACKER ---------------- */}
             {activeTab === 'relics' && (
-              <div className="space-y-3 max-sm:space-y-2 [@media(max-height:480px)]:space-y-2">
+              <div
+                id="codex-panel-relics"
+                role="tabpanel"
+                aria-labelledby="codex-tab-relics"
+                className="space-y-3 max-sm:space-y-2 [@media(max-height:480px)]:space-y-2"
+              >
                 {/* Compact Mobile / Short-Viewport Filter Toggle */}
                 <div className="flex items-center justify-between gap-2 border border-[#D8CEBC] bg-[#FFFDF8] px-2.5 py-1 sm:hidden [@media(max-height:480px)]:!flex">
                   <span className="truncate text-[11px] font-medium text-[#5C5346]">
@@ -2568,6 +2635,7 @@ export function DungeonCodexModal({
                     <div className="relative min-w-[210px] flex-1 sm:max-w-xs">
                       <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6B6052]" />
                       <input
+                        ref={relicSearchInputRef}
                         type="text"
                         value={relicQuery}
                         onChange={(e) => setRelicQuery(e.target.value)}
@@ -2579,7 +2647,10 @@ export function DungeonCodexModal({
                       {relicQuery && (
                         <button
                           type="button"
-                          onClick={() => setRelicQuery('')}
+                          onClick={() => {
+                            setRelicQuery('');
+                            focusSearchInputOrActiveTab(relicSearchInputRef.current);
+                          }}
                           aria-label="清空遗物搜索"
                           className="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer text-[#6B6052] hover:text-[#1F1B16]"
                         >
@@ -2654,6 +2725,7 @@ export function DungeonCodexModal({
                         setRelicRarityFilter('all');
                         setRelicSynergyFilter('all');
                         setRelicQuery('');
+                        focusSearchInputOrActiveTab(relicSearchInputRef.current);
                       }}
                       className="mt-3 cursor-pointer border border-[#1E6B52] bg-[#1E6B52] px-4 py-1.5 text-xs font-semibold text-[#FAF6EE] hover:bg-[#175540]"
                     >
@@ -2762,7 +2834,12 @@ export function DungeonCodexModal({
 
             {/* ---------------- TAB 4: BUILD SYNERGIES CODEX ---------------- */}
             {activeTab === 'synergies' && (
-              <div className="space-y-3 max-sm:space-y-2 [@media(max-height:480px)]:space-y-2">
+              <div
+                id="codex-panel-synergies"
+                role="tabpanel"
+                aria-labelledby="codex-tab-synergies"
+                className="space-y-3 max-sm:space-y-2 [@media(max-height:480px)]:space-y-2"
+              >
                 {/* Compact Mobile / Short-Viewport Filter Toggle */}
                 <div className="flex items-center justify-between gap-2 border border-[#D8CEBC] bg-[#FFFDF8] px-2.5 py-1 sm:hidden [@media(max-height:480px)]:!flex">
                   <span className="truncate text-[11px] font-medium text-[#5C5346]">
@@ -2799,6 +2876,7 @@ export function DungeonCodexModal({
                     <div className="relative min-w-[210px] flex-1 sm:max-w-xs">
                       <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6B6052]" />
                       <input
+                        ref={synergySearchInputRef}
                         type="text"
                         value={synergyQuery}
                         onChange={(e) => setSynergyQuery(e.target.value)}
@@ -2810,7 +2888,10 @@ export function DungeonCodexModal({
                       {synergyQuery && (
                         <button
                           type="button"
-                          onClick={() => setSynergyQuery('')}
+                          onClick={() => {
+                            setSynergyQuery('');
+                            focusSearchInputOrActiveTab(synergySearchInputRef.current);
+                          }}
                           aria-label="清空流派搜索"
                           className="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer text-[#6B6052] hover:text-[#1F1B16]"
                         >
@@ -2911,6 +2992,7 @@ export function DungeonCodexModal({
                       onClick={() => {
                         setSynergyFilter('all');
                         setSynergyQuery('');
+                        focusSearchInputOrActiveTab(synergySearchInputRef.current);
                       }}
                       className="mt-3 cursor-pointer border border-[#1E6B52] bg-[#1E6B52] px-4 py-1.5 text-xs font-semibold text-[#FAF6EE] hover:bg-[#175540]"
                     >

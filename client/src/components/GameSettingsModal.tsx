@@ -77,7 +77,9 @@ function handleHorizontalOptionKeyDown<T>(
   const buttons = Array.from(
     e.currentTarget.querySelectorAll<HTMLButtonElement>('button:not([disabled])'),
   );
-  const focusedIdx = buttons.findIndex((btn) => btn === e.target);
+  const focusedIdx = buttons.findIndex(
+    (btn) => btn === e.target || btn.contains(e.target as Node),
+  );
   const baseIdx = focusedIdx >= 0 ? focusedIdx : currentIndex;
   if (baseIdx < 0) return;
 
@@ -575,6 +577,10 @@ export function GameSettingsModal({
       soundEngine.playClick();
     }
   }, []);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const playTactileClickRef = useRef(playTactileClick);
+  playTactileClickRef.current = playTactileClick;
 
   const playTactileSwitch = useCallback((enabled: boolean) => {
     if (soundEngine.getEffectiveSfxVolume() > 0.001) {
@@ -701,7 +707,7 @@ export function GameSettingsModal({
           fsBtn.click();
         } else {
           modalEl.removeAttribute('data-px-fullscreen');
-          playTactileClick();
+          playTactileClickRef.current();
           window.requestAnimationFrame(() => {
             window.dispatchEvent(new Event('resize'));
           });
@@ -711,12 +717,12 @@ export function GameSettingsModal({
       e.preventDefault();
       e.stopPropagation();
       e.stopImmediatePropagation();
-      playTactileClick();
-      onClose();
+      playTactileClickRef.current();
+      onCloseRef.current();
     };
     window.addEventListener('keydown', onKeyDown, false);
     return () => window.removeEventListener('keydown', onKeyDown, false);
-  }, [open, onClose, playTactileClick]);
+  }, [open]);
 
   const handleBgmVolumeChange = useCallback(
     (nextVol: number) => {
@@ -1008,6 +1014,7 @@ export function GameSettingsModal({
               role="tab"
               id="settings-tab-settings"
               aria-selected={activeTab === 'settings'}
+              aria-controls={activeTab === 'settings' ? 'settings-panel-settings' : undefined}
               tabIndex={activeTab === 'settings' ? 0 : -1}
               data-active={activeTab === 'settings' ? 'true' : 'false'}
               onClick={() => {
@@ -1025,6 +1032,7 @@ export function GameSettingsModal({
               role="tab"
               id="settings-tab-guide"
               aria-selected={activeTab === 'guide'}
+              aria-controls={activeTab === 'guide' ? 'settings-panel-guide' : undefined}
               tabIndex={activeTab === 'guide' ? 0 : -1}
               data-active={activeTab === 'guide' ? 'true' : 'false'}
               onClick={() => {
@@ -1040,7 +1048,12 @@ export function GameSettingsModal({
 
           {/* Scrollable Studio Control Sheet */}
           <div className="relative z-0 min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain p-4 sm:p-5 [@media(max-height:480px)]:!p-2">
-            <div className="mx-auto w-full min-w-0 max-w-5xl space-y-4 [@media(max-height:480px)]:space-y-2.5">
+            <div
+              id={`settings-panel-${activeTab}`}
+              role="tabpanel"
+              aria-labelledby={`settings-tab-${activeTab}`}
+              className="mx-auto w-full min-w-0 max-w-5xl space-y-4 [@media(max-height:480px)]:space-y-2.5"
+            >
               {activeTab === 'settings' ? (
                 <>
                   {/* SECTION 1: 3-Track Real-Time Audio Mixer */}
@@ -1356,6 +1369,7 @@ export function GameSettingsModal({
                               type="button"
                               role="radio"
                               aria-checked={active}
+                              tabIndex={active ? 0 : -1}
                               data-active={active ? 'true' : 'false'}
                               title={opt.hint}
                               onClick={() =>
@@ -1476,6 +1490,7 @@ export function GameSettingsModal({
                               type="button"
                               role="radio"
                               aria-checked={active}
+                              tabIndex={active ? 0 : -1}
                               data-active={active ? 'true' : 'false'}
                               title={opt.hint}
                               onClick={() =>

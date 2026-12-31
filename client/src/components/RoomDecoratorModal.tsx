@@ -318,12 +318,21 @@ export function RoomDecoratorModal({
     onChangeDecor(cloneRoomDecor(latest.snapshot));
   }, [onChangeDecor, undoStack]);
 
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const undoRef = useRef(handleUndoPreset);
+  undoRef.current = handleUndoPreset;
+  const undoCountRef = useRef(undoStack.length);
+  undoCountRef.current = undoStack.length;
+  const peekRef = useRef(isPeekPreview);
+  peekRef.current = isPeekPreview;
+
   useEffect(() => {
     if (!open) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.isComposing || e.keyCode === 229) return;
       if (e.defaultPrevented) return;
-      const activeDialog = isPeekPreview
+      const activeDialog = peekRef.current
         ? (dialogRootRef.current ?? modalRef.current)
         : (modalRef.current ?? dialogRootRef.current);
       if (!isElementTopmostDialog(activeDialog)) return;
@@ -333,7 +342,7 @@ export function RoomDecoratorModal({
           return;
         }
         if (typeof document !== 'undefined' && document.fullscreenElement) return;
-        if (isPeekPreview) {
+        if (peekRef.current) {
           e.preventDefault();
           e.stopPropagation();
           setIsPeekPreview(false);
@@ -355,10 +364,10 @@ export function RoomDecoratorModal({
         e.preventDefault();
         e.stopPropagation();
         soundEngine.playClick();
-        onClose();
+        onCloseRef.current();
         return;
       }
-      if (!e.repeat && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'z' && undoStack.length > 0) {
+      if (!e.repeat && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'z' && undoCountRef.current > 0) {
         const target = e.target as HTMLElement | null;
         if (
           target instanceof HTMLInputElement ||
@@ -369,12 +378,12 @@ export function RoomDecoratorModal({
           return;
         }
         e.preventDefault();
-        handleUndoPreset();
+        undoRef.current();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [open, onClose, undoStack.length, handleUndoPreset, isPeekPreview]);
+  }, [open]);
 
   const decorSummary = useMemo(() => {
     const counts = new Map<FurnitureStyleId, number>();
@@ -595,11 +604,18 @@ export function RoomDecoratorModal({
               </span>
             )}
             {statusToast && (
-              <span className="px-plate hidden max-w-[260px] shrink-0 truncate text-[10px] lg:inline-flex">
+              <span
+                role="status"
+                aria-live="polite"
+                className="px-plate hidden max-w-[260px] shrink-0 truncate text-[10px] lg:inline-flex"
+              >
                 <PixelUiIcon name="sparkle" size={11} />
                 <span className="truncate">{statusToast}</span>
               </span>
             )}
+            <span className="sr-only lg:hidden" role="status" aria-live="polite">
+              {statusToast ?? ''}
+            </span>
           </div>
 
           <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">

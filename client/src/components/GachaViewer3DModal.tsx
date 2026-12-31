@@ -2037,7 +2037,10 @@ export function GachaViewer3DModal({
   const [ownedOnly, setOwnedOnly] = useState<boolean>(false);
   const [townMeta, setTownMeta] = useState<TownMetaState>(() => loadTownMeta());
   const [honeyCoins, setHoneyCoins] = useState<number>(() => getTownHoneyCoins());
-  const [setBonusToast, setSetBonusToast] = useState<string | null>(null);
+  const [setBonusToast, setSetBonusToast] = useState<{
+    text: string;
+    tone: 'ok' | 'err';
+  } | null>(null);
   const [webglError, setWebglError] = useState<string | null>(null);
 
   const gachaOwned = townMeta.gachaOwned;
@@ -2045,6 +2048,7 @@ export function GachaViewer3DModal({
   const modalRef = useRef<HTMLDivElement | null>(null);
   const backdropDownRef = useRef<boolean>(false);
   const rarityTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const setInspectBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const stageRef = useRef<HTMLDivElement | null>(null);
   const setBonusToastTimerRef = useRef<number | null>(null);
   const autoSpinRef = useRef<boolean>(autoSpin);
@@ -2339,7 +2343,10 @@ export function GachaViewer3DModal({
         soundEngine.playHeal();
         const matched = collectionSetStatus.sets.find((s) => s.set.id === setId);
         const title = matched?.set.title ?? '主题套装';
-        setSetBonusToast(`已领取「${title}」集齐奖励 +${res.reward} 蜜罐币！`);
+        setSetBonusToast({
+          text: `已领取「${title}」集齐奖励 +${res.reward} 蜜罐币！`,
+          tone: 'ok',
+        });
         if (setBonusToastTimerRef.current !== null) {
           window.clearTimeout(setBonusToastTimerRef.current);
         }
@@ -2347,10 +2354,25 @@ export function GachaViewer3DModal({
           setSetBonusToast(null);
           setBonusToastTimerRef.current = null;
         }, 3200);
+        window.requestAnimationFrame(() => {
+          const modalEl = modalRef.current;
+          const ownDialog = modalEl?.closest<HTMLElement>('[role="dialog"]') ?? modalEl;
+          if (!ownDialog || !ownDialog.isConnected || !isElementTopmostDialog(ownDialog)) return;
+          const active = document.activeElement;
+          const dropped =
+            !active ||
+            active === document.body ||
+            active === document.documentElement ||
+            !active.isConnected ||
+            (active instanceof HTMLButtonElement && active.disabled);
+          if (!dropped) return;
+          const target = setInspectBtnRefs.current[setId];
+          if (target && target.isConnected) target.focus({ preventScroll: true });
+        });
       } else {
         soundEngine.playClick();
         if (res.reason) {
-          setSetBonusToast(res.reason);
+          setSetBonusToast({ text: res.reason, tone: 'err' });
           if (setBonusToastTimerRef.current !== null) {
             window.clearTimeout(setBonusToastTimerRef.current);
           }
@@ -3215,7 +3237,10 @@ export function GachaViewer3DModal({
 
                 {/* WebGL Fallback Notice */}
                 {webglError && (
-                  <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-[#15121d]/95 p-6 text-center">
+                  <div
+                    role="alert"
+                    className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-[#15121d]/95 p-6 text-center"
+                  >
                     <PixelUiIcon name="sparkle" size={28} />
                     <p className="mt-2 max-w-md text-xs font-semibold text-rose-300 sm:text-sm">
                       {webglError}
@@ -3253,8 +3278,12 @@ export function GachaViewer3DModal({
 
                 {/* Claimed Set Bonus Floating Toast */}
                 {setBonusToast && (
-                  <div className="pointer-events-none absolute right-2.5 bottom-2 z-20 border-2 border-amber-300 bg-[#2b1f47]/95 px-3 py-1 text-xs font-black text-amber-100 shadow-[3px_3px_0_#090714]">
-                    {setBonusToast}
+                  <div
+                    role={setBonusToast.tone === 'err' ? 'alert' : 'status'}
+                    aria-live={setBonusToast.tone === 'err' ? 'assertive' : 'polite'}
+                    className="pointer-events-none absolute right-2.5 bottom-2 z-20 border-2 border-amber-300 bg-[#2b1f47]/95 px-3 py-1 text-xs font-black text-amber-100 shadow-[3px_3px_0_#090714]"
+                  >
+                    {setBonusToast.text}
                   </div>
                 )}
               </div>
@@ -3303,37 +3332,8 @@ export function GachaViewer3DModal({
                   return (
                     <div
                       key={set.id}
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => {
-                        if (focusTargetId) {
-                          soundEngine.playClick();
-                          setSelectedId(focusTargetId);
-                        }
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.target !== e.currentTarget) return;
-                        if (
-                          e.defaultPrevented ||
-                          e.repeat ||
-                          e.altKey ||
-                          e.ctrlKey ||
-                          e.metaKey ||
-                          e.nativeEvent.isComposing ||
-                          e.keyCode === 229
-                        ) {
-                          return;
-                        }
-                        if (e.key === 'Enter' || e.key === ' ' || e.code === 'Space') {
-                          e.preventDefault();
-                          if (focusTargetId) {
-                            soundEngine.playClick();
-                            setSelectedId(focusTargetId);
-                          }
-                        }
-                      }}
                       title={`${set.title}：${set.subtitle}`}
-                      className={`flex cursor-pointer flex-col justify-between gap-1 border-2 px-2 py-1 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 [@media(max-height:480px)_and_(min-width:640px)]:gap-0.5 [@media(max-height:480px)_and_(min-width:640px)]:px-1.5 [@media(max-height:480px)_and_(min-width:640px)]:py-0.5 ${
+                      className={`flex flex-col justify-between gap-1 border-2 px-2 py-1 transition [@media(max-height:480px)_and_(min-width:640px)]:gap-0.5 [@media(max-height:480px)_and_(min-width:640px)]:px-1.5 [@media(max-height:480px)_and_(min-width:640px)]:py-0.5 ${
                         claimable
                           ? 'border-amber-300 bg-[#2a1f3f] shadow-[inset_0_1px_0_rgba(253,224,71,0.3)]'
                           : claimed
@@ -3341,28 +3341,40 @@ export function GachaViewer3DModal({
                             : 'border-[var(--px-ink)] bg-[#1c172b] hover:border-[#6f5ca3]'
                       }`}
                     >
-                      <div className="flex items-center justify-between gap-1 text-[10px] leading-tight">
-                        <span className="truncate font-black text-stone-100">{set.title}</span>
-                        <span className="shrink-0 font-black tabular-nums text-amber-200">
-                          {ownedCount}/{totalCount}
-                        </span>
-                      </div>
-                      <div className="h-1 w-full overflow-hidden border border-black/70 bg-[#090714]">
-                        <div
-                          className="h-full transition-all duration-300"
-                          style={{
-                            width: `${pct}%`,
-                            backgroundColor: claimed ? '#34d399' : set.accentColor,
-                          }}
-                        />
-                      </div>
+                      <button
+                        ref={(el) => {
+                          setInspectBtnRefs.current[set.id] = el;
+                        }}
+                        type="button"
+                        onClick={() => {
+                          if (focusTargetId) {
+                            soundEngine.playClick();
+                            setSelectedId(focusTargetId);
+                          }
+                        }}
+                        aria-label={`查看套装「${set.title}」（${ownedCount}/${totalCount}）`}
+                        className="flex w-full cursor-pointer flex-col gap-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 [@media(max-height:480px)_and_(min-width:640px)]:gap-0.5"
+                      >
+                        <div className="flex w-full items-center justify-between gap-1 text-[10px] leading-tight">
+                          <span className="truncate font-black text-stone-100">{set.title}</span>
+                          <span className="shrink-0 font-black tabular-nums text-amber-200">
+                            {ownedCount}/{totalCount}
+                          </span>
+                        </div>
+                        <div className="h-1 w-full overflow-hidden border border-black/70 bg-[#090714]">
+                          <div
+                            className="h-full transition-all duration-300"
+                            style={{
+                              width: `${pct}%`,
+                              backgroundColor: claimed ? '#34d399' : set.accentColor,
+                            }}
+                          />
+                        </div>
+                      </button>
                       {claimable ? (
                         <button
                           type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleClaimSetBonus(set.id);
-                          }}
+                          onClick={() => handleClaimSetBonus(set.id)}
                           className="px-btn px-btn-accent w-full justify-center !px-1 !py-0.5 !text-[10px] tabular-nums [@media(max-height:480px)_and_(min-width:640px)]:!min-h-[20px]"
                         >
                           <PixelUiIcon name="honey" size={10} />
@@ -3639,12 +3651,14 @@ export function GachaViewer3DModal({
                   return (
                     <button
                       key={opt.id}
+                      id={`gacha3d-tab-${opt.id}`}
                       ref={(el) => {
                         rarityTabRefs.current[idx] = el;
                       }}
                       type="button"
                       role="tab"
                       aria-selected={active}
+                      aria-controls="gacha3d-shelf-panel"
                       tabIndex={active ? 0 : -1}
                       title={`${opt.label}（已收集 ${stat.owned}/${stat.total}）`}
                       onClick={() => {
@@ -3701,7 +3715,12 @@ export function GachaViewer3DModal({
             </div>
 
             {/* Scrollable Figurine Shelf */}
-            <div className="max-h-[340px] space-y-1.5 overflow-y-auto p-2 md:max-h-none md:min-h-0 md:flex-1 [@media(max-height:480px)]:space-y-1 [@media(max-height:480px)]:p-1.5 [[data-px-fullscreen=true]_&]:lg:p-3">
+            <div
+              id="gacha3d-shelf-panel"
+              role="tabpanel"
+              aria-labelledby={`gacha3d-tab-${rarityFilter}`}
+              className="max-h-[340px] space-y-1.5 overflow-y-auto p-2 md:max-h-none md:min-h-0 md:flex-1 [@media(max-height:480px)]:space-y-1 [@media(max-height:480px)]:p-1.5 [[data-px-fullscreen=true]_&]:lg:p-3"
+            >
               {filteredItems.length === 0 ? (
                 <div className="border-2 border-dashed border-[#4d3f70] bg-[#1c172b] px-3 py-8 text-center text-xs text-stone-300">
                   还没有扭到该分类的手办哦，快去风语酒馆的幸运扭蛋机试试手气吧！

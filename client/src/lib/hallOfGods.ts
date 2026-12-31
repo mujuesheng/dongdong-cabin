@@ -273,6 +273,13 @@ export function recordHallOfGodsClear(
 
   all[canonical] = next;
   const saved = saveHallOfGodsRecords(all);
+  if (saved && typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+    try {
+      window.dispatchEvent(new Event('dongdong:achievement-check'));
+    } catch {
+      // Ignore event dispatch errors in restricted environments
+    }
+  }
 
   return { record: next, newlyUnlockedTier, saved };
 }

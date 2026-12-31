@@ -532,6 +532,11 @@ function saveBestRecord(rec: WhackBestRecord): boolean {
         bestCombo: Math.max(0, Math.floor(rec.bestCombo)),
       })
     );
+    if (typeof window !== 'undefined') {
+      try {
+        window.dispatchEvent(new Event('dongdong:achievement-check'));
+      } catch {}
+    }
     return true;
   } catch {
     // ignore storage errors
@@ -1414,6 +1419,8 @@ export function FurryWhackMoleModal({
   onClose: () => void;
 }) {
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   const backdropDownRef = useRef<boolean>(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const engineRef = useRef<EngineState>(createInitialEngine('cozy'));
@@ -2122,7 +2129,7 @@ export function FurryWhackMoleModal({
           togglePause();
           return;
         }
-        onClose();
+        onCloseRef.current();
         return;
       }
 
@@ -2195,7 +2202,7 @@ export function FurryWhackMoleModal({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [open, onClose, playSfx, startRound, togglePause, whackBurrow]);
+  }, [open, playSfx, startRound, togglePause, whackBurrow]);
 
   // Main requestAnimationFrame loop (simulation + crisp pixel render)
   useEffect(() => {
@@ -2969,7 +2976,10 @@ export function FurryWhackMoleModal({
                     </span>
                   </div>
                   {hud.storageSaveFailed && (
-                    <div className="mt-1.5 border border-rose-400/70 bg-rose-950/75 px-2.5 py-1 text-[11px] font-bold text-rose-200">
+                    <div
+                      role="alert"
+                      className="mt-1.5 border border-rose-400/70 bg-rose-950/75 px-2.5 py-1 text-[11px] font-bold text-rose-200"
+                    >
                       × 存储空间不足，本局蜜罐币或最高纪录未能保存，请释放空间后重试。
                     </div>
                   )}

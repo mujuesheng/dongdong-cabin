@@ -543,6 +543,13 @@ function loadBestRecord(): BreakoutBestRecord {
 function saveBestRecord(rec: BreakoutBestRecord): boolean {
   try {
     localStorage.setItem(BEST_STORAGE_KEY, JSON.stringify(rec));
+    if (typeof window !== 'undefined') {
+      try {
+        window.dispatchEvent(new Event('dongdong:achievement-check'));
+      } catch {
+        // ignore dispatch errors
+      }
+    }
     return true;
   } catch {
     return false;
@@ -972,6 +979,8 @@ export function FurryNeonBreakoutModal({
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   const backdropDownRef = useRef(false);
   const [muted, setMuted] = useState(false);
   const mutedRef = useRef(false);
@@ -1654,7 +1663,7 @@ export function FurryNeonBreakoutModal({
           togglePause();
           return;
         }
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (e.code === 'KeyP' && !e.repeat) {
@@ -1751,7 +1760,7 @@ export function FurryNeonBreakoutModal({
       window.removeEventListener('blur', onBlur);
       clearHeldKeys();
     };
-  }, [open, onClose, clearHeldKeys, playSfx, togglePause, startFreshRun, handlePrimaryAction]);
+  }, [open, clearHeldKeys, playSfx, togglePause, startFreshRun, handlePrimaryAction]);
 
   // Main 60fps Game & Render Loop
   useEffect(() => {

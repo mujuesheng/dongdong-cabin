@@ -1060,6 +1060,8 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
   const [lastAiMs, setLastAiMs] = useState<number | null>(null);
 
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   const backdropDownRef = useRef<boolean>(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
@@ -1196,6 +1198,11 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
         setLastRewardEarned(0);
         setSpeech(pickRandom(oppCfg.speech.draw));
         soundEngine.playHeal();
+      }
+      if (typeof window !== 'undefined') {
+        try {
+          window.dispatchEvent(new Event('dongdong:achievement-check'));
+        } catch {}
       }
     },
     []
@@ -1453,12 +1460,12 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
         e.preventDefault();
         e.stopPropagation();
         soundEngine.playClick();
-        onClose();
+        onCloseRef.current();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+  }, [open]);
 
   const handlePlayerMove = useCallback(
     (row: number, col: number) => {
@@ -1588,6 +1595,27 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
     return { row, col };
   }, []);
 
+  const renderStateRef = useRef({
+    board,
+    isPlayerTurn,
+    lastMove,
+    moves,
+    playerStone,
+    status,
+    winAnimStart,
+    winningLine,
+  });
+  renderStateRef.current = {
+    board,
+    isPlayerTurn,
+    lastMove,
+    moves,
+    playerStone,
+    status,
+    winAnimStart,
+    winningLine,
+  };
+
   useEffect(() => {
     if (!open) return;
     let rafId = 0;
@@ -1622,6 +1650,16 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
     const render = (now: number) => {
       rafId = 0;
       if (disposed || document.hidden || occluded) return;
+      const {
+        board,
+        isPlayerTurn,
+        lastMove,
+        moves,
+        playerStone,
+        status,
+        winAnimStart,
+        winningLine,
+      } = renderStateRef.current;
       const canvas = canvasRef.current;
       if (!canvas) return;
       const ctx = canvas.getContext('2d');
@@ -2167,7 +2205,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
         rafId = 0;
       }
     };
-  }, [board, isPlayerTurn, lastMove, moves, open, playerStone, status, winAnimStart, winningLine]);
+  }, [open]);
 
   if (!open) return null;
 
@@ -2472,6 +2510,8 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
             {/* 4. Result Banner (only when game ended) OR Quick Tip Strip */}
             {status !== 'playing' ? (
               <div
+                role={storageError ? 'alert' : 'status'}
+                aria-live="polite"
                 className={`border-2 p-2 [@media(max-height:480px)_and_(min-width:640px)]:p-1.5 flex items-center justify-between gap-2 ${
                   status === 'player_won'
                     ? 'border-amber-300 bg-[#3a250d]'

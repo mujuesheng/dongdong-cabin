@@ -450,6 +450,13 @@ function saveBestRecords(records: BestRecordsMap): boolean {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return false;
     window.localStorage.setItem(BEST_SCORE_STORAGE_KEY, JSON.stringify(records));
+    if (typeof window !== 'undefined') {
+      try {
+        window.dispatchEvent(new Event('dongdong:achievement-check'));
+      } catch {
+        // ignore dispatch errors
+      }
+    }
     return true;
   } catch {
     // Ignore storage quota errors gracefully
@@ -2661,6 +2668,11 @@ export function FurryRhythmModal({
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const resultsOverlayRef = useRef<HTMLDivElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const characterRef = useRef<CharacterConfig>(character);
+  characterRef.current = character;
   const occludedRef = useRef<boolean>(false);
   const stopLoopRef = useRef<(() => void) | null>(null);
   const wakeLoopRef = useRef<(() => void) | null>(null);
@@ -3241,6 +3253,7 @@ export function FurryRhythmModal({
       fallbackStartPerfRef.current = performance.now() + LEAD_IN_SEC * 1000;
 
       syncHudFromRuntime(freshRt);
+      wakeLoopRef.current?.();
     },
     [clearAllLaneSources, stopAudioEngine, syncHudFromRuntime]
   );
@@ -3256,6 +3269,7 @@ export function FurryRhythmModal({
     const previewRt = createInitialRuntime(selectedSong, 'select', audioOffsetMsRef.current);
     runtimeRef.current = previewRt;
     syncHudFromRuntime(previewRt);
+    wakeLoopRef.current?.();
   }, [clearAllLaneSources, releaseRhythmBgmLock, selectedSong, stopAudioEngine, syncHudFromRuntime]);
 
   const togglePause = useCallback(() => {
@@ -3285,6 +3299,7 @@ export function FurryRhythmModal({
       audioRef.current?.resume(rt.songTimeMs);
       if (!mutedRef.current) soundEngine.playClick();
       syncHudFromRuntime(rt);
+      wakeLoopRef.current?.();
     }
   }, [clearAllLaneSources, syncHudFromRuntime]);
 
@@ -3450,6 +3465,7 @@ export function FurryRhythmModal({
       const previewRt = createInitialRuntime(songDef, 'select', nextOffset);
       runtimeRef.current = previewRt;
       syncHudFromRuntime(previewRt);
+      wakeLoopRef.current?.();
     };
     window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
     return () => {
@@ -3518,7 +3534,7 @@ export function FurryRhythmModal({
           return;
         }
         stopAudioEngine();
-        onClose();
+        onCloseRef.current();
         return;
       }
 
@@ -3632,7 +3648,33 @@ export function FurryRhythmModal({
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
     };
-  }, [open, cancelPendingCanvasTapTimer, clearAllLaneSources, handleLanePress, handleLaneRelease, togglePause, toggleMute, startSong, stopAudioEngine, onClose]);
+  }, [open, cancelPendingCanvasTapTimer, clearAllLaneSources, handleLanePress, handleLaneRelease, togglePause, toggleMute, startSong, stopAudioEngine]);
+
+  // Hand off focus to the results overlay if touch pads unmount while focused
+  useEffect(() => {
+    if (!open || hud.phase !== 'results') return;
+    const rafId = window.requestAnimationFrame(() => {
+      const modalEl = modalRef.current;
+      const ownDialog = modalEl?.closest<HTMLElement>('[role="dialog"]') ?? modalEl;
+      if (!ownDialog || !ownDialog.isConnected || !isElementTopmostDialog(ownDialog)) return;
+      const active = document.activeElement;
+      const dropped =
+        !active ||
+        active === document.body ||
+        active === document.documentElement ||
+        !active.isConnected ||
+        (active instanceof HTMLButtonElement && active.disabled);
+      if (!dropped) return;
+      const target =
+        resultsOverlayRef.current && resultsOverlayRef.current.isConnected
+          ? resultsOverlayRef.current
+          : modalEl;
+      if (target && target.isConnected) {
+        target.focus({ preventScroll: true });
+      }
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [open, hud.phase]);
 
   // 60 FPS Main Simulation, Audio Lookahead Scheduler, and Canvas Render Loop
   useEffect(() => {
@@ -3647,7 +3689,7 @@ export function FurryRhythmModal({
       const canvas = canvasRef.current;
       const ctx = canvas?.getContext('2d');
       if (ctx) {
-        renderRhythmCanvas(ctx, runtimeRef.current, character, pausedRenderNowRef.current || nowMs, {
+        renderRhythmCanvas(ctx, runtimeRef.current, characterRef.current, pausedRenderNowRef.current || nowMs, {
           compactStage: compactStageRef.current,
           hideKeyHints: hideKeyHintsRef.current,
         });
@@ -3843,7 +3885,7 @@ export function FurryRhythmModal({
       const canvas = canvasRef.current;
       const ctx = canvas?.getContext('2d');
       if (ctx) {
-        renderRhythmCanvas(ctx, rt, character, nowMs, {
+        renderRhythmCanvas(ctx, rt, characterRef.current, nowMs, {
           compactStage: compactStageRef.current,
           hideKeyHints: hideKeyHintsRef.current,
         });
@@ -3918,7 +3960,7 @@ export function FurryRhythmModal({
       }
       stopLoop();
     };
-  }, [open, hud.phase, character, finishSongAndAward, pauseOnVisibilityHide, spawnHitVfx, syncHudFromRuntime]);
+  }, [open, finishSongAndAward, pauseOnVisibilityHide, spawnHitVfx, syncHudFromRuntime]);
 
   useEffect(() => {
     if (!open || runtimeRef.current.phase !== 'paused') return;
@@ -3962,7 +4004,8 @@ export function FurryRhythmModal({
     >
       <div
         ref={modalRef}
-        className="px-modal h-[min(94dvh,720px)] max-h-[96dvh] w-full max-w-[820px] text-slate-100 [@media(max-height:480px)]:h-full [@media(max-height:480px)]:max-h-full"
+        tabIndex={-1}
+        className="px-modal h-[min(94dvh,720px)] max-h-[96dvh] w-full max-w-[820px] text-slate-100 outline-none [@media(max-height:480px)]:h-full [@media(max-height:480px)]:max-h-full"
       >
         {/* Top Arcade Header Bar */}
         <div className="px-modal-head shrink-0 flex-nowrap gap-1 px-2 py-1.5 sm:gap-2 sm:px-3 [@media(max-height:480px)]:!py-1">
@@ -4371,7 +4414,11 @@ export function FurryRhythmModal({
 
           {/* Results Overlay */}
           {hud.phase === 'results' && results && (
-            <div className="absolute inset-0 z-10 flex flex-col items-center overflow-y-auto bg-[#090814]/90 p-2.5 sm:p-5">
+            <div
+              ref={resultsOverlayRef}
+              tabIndex={-1}
+              className="absolute inset-0 z-10 flex flex-col items-center overflow-y-auto bg-[#090814]/90 p-2.5 outline-none sm:p-5"
+            >
               <div className="px-card my-auto w-full max-w-[540px] bg-[#0e0c1d]/95 p-3 sm:p-5">
                   <div className="flex items-center justify-between gap-3">
                     <div>
@@ -4460,11 +4507,17 @@ export function FurryRhythmModal({
                   </div>
 
                   {results.creditFailed ? (
-                    <div className="mt-2 border border-rose-400/60 bg-rose-950/60 px-3 py-1.5 text-center text-[11px] font-bold text-rose-200">
+                    <div
+                      role="alert"
+                      className="mt-2 border border-rose-400/60 bg-rose-950/60 px-3 py-1.5 text-center text-[11px] font-bold text-rose-200"
+                    >
                       × 账本存储写入失败，本局蜜罐币暂未入账，请释放存储空间后重试。
                     </div>
                   ) : results.recordSaveFailed ? (
-                    <div className="mt-2 border border-rose-400/60 bg-rose-950/60 px-3 py-1.5 text-center text-[11px] font-bold text-rose-200">
+                    <div
+                      role="alert"
+                      className="mt-2 border border-rose-400/60 bg-rose-950/60 px-3 py-1.5 text-center text-[11px] font-bold text-rose-200"
+                    >
                       × 本地存储空间不足，本局最佳纪录未能保存，请释放空间后重试。
                     </div>
                   ) : (

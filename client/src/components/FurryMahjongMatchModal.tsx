@@ -804,6 +804,11 @@ function saveMahjongBestSave(save: MahjongBestSave): boolean {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return false;
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(save));
+    if (typeof window !== 'undefined') {
+      try {
+        window.dispatchEvent(new Event('dongdong:achievement-check'));
+      } catch {}
+    }
     return true;
   } catch {
     // Ignore storage quota or private mode errors gracefully
@@ -1336,6 +1341,10 @@ export function FurryMahjongMatchModal({
 
   const boardWrapRef = useRef<HTMLDivElement | null>(null);
   const modalCardRef = useRef<HTMLDivElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const victoryOverlayRef = useRef<HTMLDivElement | null>(null);
+  const victoryCtaRef = useRef<HTMLButtonElement | null>(null);
   const backdropDownRef = useRef<boolean>(false);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
@@ -2165,6 +2174,50 @@ export function FurryMahjongMatchModal({
     backdropDownRef.current = false;
   }, [open]);
 
+  useEffect(() => {
+    if (!open || status !== 'won' || !victory) return;
+    const rafId = window.requestAnimationFrame(() => {
+      const modalEl = modalCardRef.current;
+      const ownDialog = modalEl?.closest<HTMLElement>('[role="dialog"]') ?? modalEl;
+      if (!ownDialog || !ownDialog.isConnected || !isElementTopmostDialog(ownDialog)) return;
+      const active = document.activeElement;
+      const dropped =
+        !active ||
+        active === document.body ||
+        active === document.documentElement ||
+        !active.isConnected ||
+        (active instanceof HTMLButtonElement && active.disabled);
+      if (!dropped) return;
+      const target =
+        victoryCtaRef.current &&
+        victoryCtaRef.current.isConnected &&
+        !victoryCtaRef.current.disabled
+          ? victoryCtaRef.current
+          : modalEl;
+      if (target && target.isConnected) {
+        target.focus({ preventScroll: true });
+      }
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [open, status, victory]);
+
+  const keydownStateRef = useRef({
+    handleHint,
+    handleShuffle,
+    handleUndo,
+    startNewGame,
+    layoutId,
+    status,
+  });
+  keydownStateRef.current = {
+    handleHint,
+    handleShuffle,
+    handleUndo,
+    startNewGame,
+    layoutId,
+    status,
+  };
+
   // Keyboard shortcuts: Fullscreen-first ESC, H = hint, S = shuffle, Z = undo, R = restart
   useEffect(() => {
     if (!open) return;
@@ -2174,6 +2227,8 @@ export function FurryMahjongMatchModal({
         modalCardRef.current?.closest<HTMLElement>('[role="dialog"]') ?? modalCardRef.current;
       if (!isElementTopmostDialog(ownDialog)) return;
       if (e.altKey || e.ctrlKey || e.metaKey) return;
+      const { handleHint, handleShuffle, handleUndo, startNewGame, layoutId, status } =
+        keydownStateRef.current;
       if (e.key === 'Escape') {
         if (typeof document !== 'undefined' && document.fullscreenElement) return;
         if (e.repeat) {
@@ -2194,7 +2249,7 @@ export function FurryMahjongMatchModal({
         e.preventDefault();
         e.stopPropagation();
         soundEngine.playClick();
-        onClose();
+        onCloseRef.current();
         return;
       }
       const target = e.target as HTMLElement | null;
@@ -2227,7 +2282,7 @@ export function FurryMahjongMatchModal({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose, handleHint, handleShuffle, handleUndo, startNewGame, layoutId, status]);
+  }, [open]);
 
   if (!open) return null;
 
@@ -2297,7 +2352,8 @@ export function FurryMahjongMatchModal({
 
       <div
         ref={modalCardRef}
-        className="px-modal relative w-full max-w-5xl h-[min(95dvh,720px)] max-h-[96dvh] text-amber-50 [@media(max-height:480px)]:h-full [@media(max-height:480px)]:max-h-full"
+        tabIndex={-1}
+        className="px-modal relative w-full max-w-5xl h-[min(95dvh,720px)] max-h-[96dvh] text-amber-50 outline-none [@media(max-height:480px)]:h-full [@media(max-height:480px)]:max-h-full"
       >
         <KoiParticleOverlay ref={koiRef} />
         {/* Strictly Single-Line Top Header Bar */}
@@ -2782,6 +2838,7 @@ export function FurryMahjongMatchModal({
         {status === 'won' && victory && (
           <div className="absolute inset-0 z-30 flex items-start sm:items-center justify-center overflow-y-auto bg-[#0b0a16]/88 p-2">
             <div
+              ref={victoryOverlayRef}
               role="region"
               aria-label="牌阵清空胜利结算"
               className="px-modal my-auto w-full max-w-md p-5 text-center [@media(max-height:480px)]:!p-3"
@@ -2859,7 +2916,10 @@ export function FurryMahjongMatchModal({
                   </span>
                 </div>
                 {(victory.coinSaveFailed || victory.recordSaveFailed) && (
-                  <div className="mt-1.5 border border-rose-400/60 bg-rose-950/70 px-2 py-1 text-[11px] font-bold text-rose-200">
+                  <div
+                    role="alert"
+                    className="mt-1.5 border border-rose-400/60 bg-rose-950/70 px-2 py-1 text-[11px] font-bold text-rose-200"
+                  >
                     × 浏览器存储空间不足，{victory.coinSaveFailed ? '本局蜜罐币与最佳纪录未能保存' : '本局最佳纪录未能保存'}，请释放空间后重试。
                   </div>
                 )}
@@ -2867,6 +2927,7 @@ export function FurryMahjongMatchModal({
 
               <div className="mt-4 flex flex-wrap justify-center gap-2 [@media(max-height:480px)]:!mt-2">
                 <button
+                  ref={victoryCtaRef}
                   type="button"
                   onClick={() => startNewGame(layoutId)}
                   className="px-btn px-btn-accent px-4 py-2 text-xs [@media(max-height:480px)]:!min-h-[28px] [@media(max-height:480px)]:!py-1"

@@ -1447,6 +1447,8 @@ export function PixelMusicBoxModal({
   const [canScrollStepsRight, setCanScrollStepsRight] = useState(false);
 
   // Modal ref for fullscreen-first Escape & safe backdrop click handling
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   const modalRef = useRef<HTMLDivElement | null>(null);
   const seqScrollRef = useRef<HTMLDivElement | null>(null);
   const backdropDownRef = useRef(false);
@@ -2056,7 +2058,7 @@ export function PixelMusicBoxModal({
         e.stopPropagation();
         soundEngine.playClick();
         stopPlayback(true);
-        onClose();
+        onCloseRef.current();
       } else if (e.code === 'Space' || e.key === ' ') {
         if (e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
         const target = e.target as HTMLElement | null;
@@ -2079,7 +2081,7 @@ export function PixelMusicBoxModal({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose, stopPlayback, togglePlayback]);
+  }, [open, stopPlayback, togglePlayback]);
 
   const handleCellKeyToggle = useCallback(
     (row: number, col: number) => {

@@ -533,6 +533,8 @@ export function FishingMiniGameModal({
   const dialogRootRef = useRef<HTMLDivElement | null>(null);
   const backdropDownRef = useRef<boolean>(false);
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const playTabRef = useRef<HTMLButtonElement | null>(null);
+  const codexTabRef = useRef<HTMLButtonElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const koiParticlesRef = useRef<KoiParticle[]>([]);
   const holdingRef = useRef<boolean>(false);
@@ -820,6 +822,26 @@ export function FishingMiniGameModal({
     [clearAllTimers, setKeyHoldState, setPointerHoldState, syncHoldState]
   );
 
+  // Synced refs for stable [open]-only global keyboard/pointer listener effect
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
+  const phaseRef = useRef(phase);
+  phaseRef.current = phase;
+  const selectedCodexFishRef = useRef(selectedCodexFish);
+  selectedCodexFishRef.current = selectedCodexFish;
+  const handleCloseRef = useRef(handleClose);
+  handleCloseRef.current = handleClose;
+  const hookBiteNowRef = useRef(hookBiteNow);
+  hookBiteNowRef.current = hookBiteNow;
+  const setKeyHoldStateRef = useRef(setKeyHoldState);
+  setKeyHoldStateRef.current = setKeyHoldState;
+  const setPointerHoldStateRef = useRef(setPointerHoldState);
+  setPointerHoldStateRef.current = setPointerHoldState;
+  const clearAllHoldStatesRef = useRef(clearAllHoldStates);
+  clearAllHoldStatesRef.current = clearAllHoldStates;
+  const castLineRef = useRef(castLine);
+  castLineRef.current = castLine;
+
   // Keyboard controls: Space / Enter / ArrowUp / W for full cast → bite hook → hold-to-reel → quick re-cast loop; Esc to close
   useEffect(() => {
     if (!open) return;
@@ -837,6 +859,9 @@ export function FishingMiniGameModal({
         target instanceof HTMLTextAreaElement ||
         target instanceof HTMLSelectElement ||
         Boolean(target?.isContentEditable);
+
+      const curTab = tabRef.current;
+      const curPhase = phaseRef.current;
 
       if (e.key === 'Escape' && !e.altKey && !e.ctrlKey && !e.metaKey) {
         if (e.repeat) {
@@ -856,7 +881,7 @@ export function FishingMiniGameModal({
           window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
           return;
         }
-        if (tab === 'codex' && selectedCodexFish) {
+        if (curTab === 'codex' && selectedCodexFishRef.current) {
           e.preventDefault();
           e.stopPropagation();
           soundEngine.playClick();
@@ -865,12 +890,12 @@ export function FishingMiniGameModal({
         }
         e.preventDefault();
         e.stopPropagation();
-        handleClose();
+        handleCloseRef.current();
         return;
       }
 
       if (inInput || e.altKey || e.ctrlKey || e.metaKey) return;
-      if (tab !== 'play') return;
+      if (curTab !== 'play') return;
 
       const focusedControl = target?.closest?.(
         'button, a, [role="button"], [role="tab"]'
@@ -881,7 +906,7 @@ export function FishingMiniGameModal({
       if (
         onInteractiveControl &&
         (e.code === 'Enter' ||
-          (e.code === 'Space' && phase !== 'reeling' && phase !== 'bite'))
+          (e.code === 'Space' && curPhase !== 'reeling' && curPhase !== 'bite'))
       ) {
         return;
       }
@@ -904,25 +929,25 @@ export function FishingMiniGameModal({
         e.code === 'KeyW';
       const isCastKey = e.code === 'Space' || e.code === 'Enter';
 
-      if (phase === 'bite' && isReelKey) {
+      if (curPhase === 'bite' && isReelKey) {
         e.preventDefault();
         if (!e.repeat) {
-          hookBiteNow({ kind: 'key', code: e.code });
+          hookBiteNowRef.current({ kind: 'key', code: e.code });
         } else {
-          setKeyHoldState(e.code, true);
+          setKeyHoldStateRef.current(e.code, true);
         }
-      } else if (phase === 'reeling' && isReelKey) {
+      } else if (curPhase === 'reeling' && isReelKey) {
         e.preventDefault();
-        setKeyHoldState(e.code, true);
-      } else if (phase === 'waiting' && isCastKey) {
+        setKeyHoldStateRef.current(e.code, true);
+      } else if (curPhase === 'waiting' && isCastKey) {
         e.preventDefault();
       } else if (
-        (phase === 'idle' || phase === 'caught' || phase === 'escaped') &&
+        (curPhase === 'idle' || curPhase === 'caught' || curPhase === 'escaped') &&
         isCastKey
       ) {
         e.preventDefault();
         if (!e.repeat) {
-          castLine();
+          castLineRef.current();
         }
       }
     };
@@ -934,12 +959,12 @@ export function FishingMiniGameModal({
         e.code === 'ArrowUp' ||
         e.code === 'KeyW'
       ) {
-        setKeyHoldState(e.code, false);
+        setKeyHoldStateRef.current(e.code, false);
       }
     };
 
-    const releasePointerHold = () => setPointerHoldState(false);
-    const releaseAllHolds = () => clearAllHoldStates();
+    const releasePointerHold = () => setPointerHoldStateRef.current(false);
+    const releaseAllHolds = () => clearAllHoldStatesRef.current();
 
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
@@ -953,18 +978,7 @@ export function FishingMiniGameModal({
       window.removeEventListener('pointerup', releasePointerHold);
       window.removeEventListener('pointercancel', releasePointerHold);
     };
-  }, [
-    open,
-    tab,
-    phase,
-    selectedCodexFish,
-    handleClose,
-    hookBiteNow,
-    setKeyHoldState,
-    setPointerHoldState,
-    clearAllHoldStates,
-    castLine,
-  ]);
+  }, [open]);
 
   // Draw peaceful idle/waiting tank preview when not actively reeling
   useEffect(() => {
@@ -1799,6 +1813,26 @@ export function FishingMiniGameModal({
         setMilestoneNotice(null);
         milestoneNoticeTimerRef.current = null;
       }, 3200);
+      window.requestAnimationFrame(() => {
+        const modalEl = modalRef.current;
+        const ownDialog = modalEl?.closest<HTMLElement>('[role="dialog"]') ?? modalEl;
+        if (!ownDialog || !ownDialog.isConnected || !isElementTopmostDialog(ownDialog)) return;
+        const active = document.activeElement;
+        const dropped =
+          !active ||
+          active === document.body ||
+          active === document.documentElement ||
+          !active.isConnected ||
+          (active instanceof HTMLButtonElement && active.disabled);
+        if (!dropped) return;
+        const nextClaimBtn = modalEl?.querySelector<HTMLButtonElement>(
+          'button[data-fishing-milestone-claim="true"]:not(:disabled)'
+        );
+        const activeTabEl =
+          tabRef.current === 'codex' ? codexTabRef.current : playTabRef.current;
+        const target = nextClaimBtn ?? activeTabEl ?? modalEl;
+        if (target && target.isConnected) target.focus({ preventScroll: true });
+      });
     } else {
       soundEngine.playHurt();
       setMilestoneNoticeTone('err');
@@ -1871,7 +1905,8 @@ export function FishingMiniGameModal({
     >
       <div
         ref={modalRef}
-        className="px-modal flex max-h-full w-full max-w-[820px] flex-col overflow-hidden [@media(max-height:480px)]:h-full [@media(max-height:480px)]:max-h-full"
+        tabIndex={-1}
+        className="px-modal flex max-h-full w-full max-w-[820px] flex-col overflow-hidden outline-none [@media(max-height:480px)]:h-full [@media(max-height:480px)]:max-h-full"
       >
         {/* Header (strict single-line, zero subtitle) */}
         <div className="px-modal-head shrink-0 flex-nowrap gap-2 px-2.5 py-1.5 sm:px-4 [@media(max-height:480px)]:py-1">
@@ -1951,9 +1986,12 @@ export function FishingMiniGameModal({
             className="flex gap-2"
           >
             <button
+              ref={playTabRef}
+              id="fishing-tab-play"
               type="button"
               role="tab"
               aria-selected={tab === 'play'}
+              aria-controls={tab === 'play' ? 'fishing-panel-play' : undefined}
               tabIndex={tab === 'play' ? 0 : -1}
               data-active={tab === 'play' ? 'true' : undefined}
               onClick={() => switchTab('play')}
@@ -1963,9 +2001,12 @@ export function FishingMiniGameModal({
               <span>垂钓挑战</span>
             </button>
             <button
+              ref={codexTabRef}
+              id="fishing-tab-codex"
               type="button"
               role="tab"
               aria-selected={tab === 'codex'}
+              aria-controls={tab === 'codex' ? 'fishing-panel-codex' : undefined}
               tabIndex={tab === 'codex' ? 0 : -1}
               data-active={tab === 'codex' ? 'true' : undefined}
               onClick={() => switchTab('codex')}
@@ -2000,7 +2041,12 @@ export function FishingMiniGameModal({
         {/* Body */}
         <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-2.5 text-[var(--px-fg)] sm:p-3 [@media(max-height:480px)]:p-1.5">
           {tab === 'play' ? (
-            <div className="grid grid-cols-1 gap-2.5 md:grid-cols-[232px_1fr] [@media(min-height:361px)_and_(max-height:480px)]:gap-1.5 [@media(max-height:360px)]:gap-1.5 [@media(max-height:360px)_and_(min-width:768px)]:grid-cols-[310px_1fr]">
+            <div
+              id="fishing-panel-play"
+              role="tabpanel"
+              aria-labelledby="fishing-tab-play"
+              className="grid grid-cols-1 gap-2.5 md:grid-cols-[232px_1fr] [@media(min-height:361px)_and_(max-height:480px)]:gap-1.5 [@media(max-height:360px)]:gap-1.5 [@media(max-height:360px)_and_(min-width:768px)]:grid-cols-[310px_1fr]"
+            >
               {/* Left Column: Vertical Water Tank + Progress Column */}
               <div className="px-card flex flex-col items-center bg-[var(--px-bg-2)] p-2.5 [@media(max-height:480px)]:p-1.5">
                 <div className="flex w-full flex-col items-center [@media(max-height:360px)]:flex-row [@media(max-height:360px)]:items-center [@media(max-height:360px)]:justify-center [@media(max-height:360px)]:gap-3">
@@ -2079,7 +2125,11 @@ export function FishingMiniGameModal({
                 {/* Status Banner + Progress Readout + Action CTA */}
                 <div className="mt-1.5 flex w-full flex-col items-center [@media(max-height:360px)]:mt-0 [@media(max-height:360px)]:min-w-0 [@media(max-height:360px)]:flex-1">
                 {/* Status Banner */}
-                <div className="mb-1.5 flex h-6 w-full items-center justify-center [@media(max-height:480px)]:mb-1 [@media(max-height:480px)]:h-5">
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="mb-1.5 flex h-6 w-full items-center justify-center [@media(max-height:480px)]:mb-1 [@media(max-height:480px)]:h-5"
+                >
                   {phase === 'idle' && (
                     <span className="px-badge border-[var(--px-ink)] bg-[#e0f2fe] text-xs text-[#0c4a6e]">
                       <PixelUiIcon name="rain" size={12} />
@@ -2551,6 +2601,7 @@ export function FishingMiniGameModal({
                       {milestoneStatus.nextClaimable ? (
                         <button
                           type="button"
+                          data-fishing-milestone-claim="true"
                           onClick={() =>
                             handleClaimMilestone(milestoneStatus.nextClaimable!.milestone.id)
                           }
@@ -2588,6 +2639,7 @@ export function FishingMiniGameModal({
                           key={milestone.id}
                           type="button"
                           disabled={!claimable}
+                          data-fishing-milestone-claim={claimable ? 'true' : undefined}
                           onClick={() => {
                             if (claimable) handleClaimMilestone(milestone.id);
                           }}
@@ -2654,7 +2706,12 @@ export function FishingMiniGameModal({
             </div>
           ) : (
             /* 鱼类图鉴 Tab (4x4 Illustrated Grid) */
-            <div className="space-y-3">
+            <div
+              id="fishing-panel-codex"
+              role="tabpanel"
+              aria-labelledby="fishing-tab-codex"
+              className="space-y-3"
+            >
               {/* Top Progress Banner */}
               <div className="px-card flex flex-wrap items-center justify-between gap-2 px-3.5 py-2">
                 <div className="flex flex-wrap items-center gap-2 text-sm font-black text-[var(--px-fg)]">
@@ -2713,6 +2770,7 @@ export function FishingMiniGameModal({
                       {claimable ? (
                         <button
                           type="button"
+                          data-fishing-milestone-claim="true"
                           onClick={() => handleClaimMilestone(milestone.id)}
                           className="px-btn px-btn-accent w-full justify-center !py-0.5 !text-[10px] tabular-nums"
                         >

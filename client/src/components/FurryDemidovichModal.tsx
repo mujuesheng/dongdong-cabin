@@ -1011,23 +1011,45 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
     return () => window.removeEventListener('resize', onResize);
   }, [open]);
 
+  const keyDownStateRef = useRef({
+    handleGrade,
+    onClose,
+    settingsOpen,
+    sidebarOpen,
+    isDesktopViewport,
+  });
+  keyDownStateRef.current = {
+    handleGrade,
+    onClose,
+    settingsOpen,
+    sidebarOpen,
+    isDesktopViewport,
+  };
+
   // Ctrl+Enter / Cmd+Enter shortcut to grade & Fullscreen-first Escape handling
   useEffect(() => {
     if (!open) return;
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      const {
+        handleGrade: latestHandleGrade,
+        onClose: latestOnClose,
+        settingsOpen: latestSettingsOpen,
+        sidebarOpen: latestSidebarOpen,
+        isDesktopViewport: latestIsDesktopViewport,
+      } = keyDownStateRef.current;
       const ownDialog =
         modalRef.current?.closest<HTMLElement>('[role="dialog"]') ?? modalRef.current;
       const activeOwnedDialog =
-        (settingsOpen ? settingsDialogRef.current : null) ??
-        (!isDesktopViewport && sidebarOpen ? sidebarDialogRef.current : null) ??
+        (latestSettingsOpen ? settingsDialogRef.current : null) ??
+        (!latestIsDesktopViewport && latestSidebarOpen ? sidebarDialogRef.current : null) ??
         ownDialog;
       if (!isElementTopmostDialog(activeOwnedDialog)) return;
       if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key === 'Enter') {
-        if (e.repeat || settingsOpen || (!isDesktopViewport && sidebarOpen)) return;
+        if (e.repeat || latestSettingsOpen || (!latestIsDesktopViewport && latestSidebarOpen)) return;
         e.preventDefault();
-        void handleGrade();
+        void latestHandleGrade();
         return;
       }
       if (e.key === 'Escape') {
@@ -1050,14 +1072,14 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
           active?.blur();
           return;
         }
-        if (settingsOpen) {
+        if (latestSettingsOpen) {
           e.preventDefault();
           e.stopPropagation();
           setSettingsOpen(false);
           soundEngine.playClick();
           return;
         }
-        if (sidebarOpen && typeof window !== 'undefined' && window.innerWidth < 1024) {
+        if (latestSidebarOpen && typeof window !== 'undefined' && window.innerWidth < 1024) {
           e.preventDefault();
           e.stopPropagation();
           setSidebarOpen(false);
@@ -1077,12 +1099,12 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
         e.preventDefault();
         e.stopPropagation();
         soundEngine.playClick();
-        onClose();
+        latestOnClose();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, handleGrade, settingsOpen, sidebarOpen, isDesktopViewport, onClose]);
+  }, [open]);
 
   // Memoized KaTeX HTML renderings (including inline-math problem titles)
   const problemTitleHtmlMap = useMemo(() => {
@@ -1846,6 +1868,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                         setReport(null);
                         setCoinReward(null);
                         updateDraft('');
+                        textareaRef.current?.focus();
                       }}
                       className="inline-flex items-center gap-1 border border-[#d8cebc] bg-[#fffdf8] px-2.5 py-1 text-xs font-medium text-[#5c5346] hover:border-[#b83b3b] hover:text-[#b83b3b] transition-colors cursor-pointer"
                     >
@@ -1855,9 +1878,14 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                   )}
 
                   {/* View Mode Switcher */}
-                  <div className="inline-flex border border-[#d8cebc] bg-[#fffdf8] text-xs">
+                  <div
+                    role="group"
+                    aria-label="编辑视图切换"
+                    className="inline-flex border border-[#d8cebc] bg-[#fffdf8] text-xs"
+                  >
                     <button
                       type="button"
+                      aria-pressed={editorMode === 'split'}
                       onClick={() => setEditorMode('split')}
                       className={`inline-flex items-center gap-1 px-2.5 py-1 font-medium transition-colors cursor-pointer ${
                         editorMode === 'split'
@@ -1870,6 +1898,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                     </button>
                     <button
                       type="button"
+                      aria-pressed={editorMode === 'edit'}
                       onClick={() => setEditorMode('edit')}
                       className={`border-l border-[#d8cebc] px-2.5 py-1 font-medium transition-colors cursor-pointer ${
                         editorMode === 'edit'
@@ -1881,6 +1910,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                     </button>
                     <button
                       type="button"
+                      aria-pressed={editorMode === 'preview'}
                       onClick={() => setEditorMode('preview')}
                       className={`inline-flex items-center gap-1 border-l border-[#d8cebc] px-2.5 py-1 font-medium transition-colors cursor-pointer ${
                         editorMode === 'preview'

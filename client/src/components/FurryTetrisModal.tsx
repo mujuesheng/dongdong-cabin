@@ -502,6 +502,13 @@ function saveTetrisBest(rec: TetrisBestRecord): boolean {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return false;
     window.localStorage.setItem(BEST_STORAGE_KEY, JSON.stringify(rec));
+    if (typeof window !== 'undefined') {
+      try {
+        window.dispatchEvent(new Event('dongdong:achievement-check'));
+      } catch {
+        // ignore dispatch errors
+      }
+    }
     return true;
   } catch {
     return false;
@@ -868,6 +875,8 @@ export function FurryTetrisModal({
   onClose: () => void;
 }) {
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   const backdropDownRef = useRef<boolean>(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const pausedFrameDrawnRef = useRef(false);
@@ -2184,7 +2193,7 @@ export function FurryTetrisModal({
         }
         e.preventDefault();
         e.stopPropagation();
-        onClose();
+        onCloseRef.current();
         return;
       }
 
@@ -2308,7 +2317,6 @@ export function FurryTetrisModal({
   }, [
     clearAllDirectionalHolds,
     open,
-    onClose,
     performHardDrop,
     performHold,
     playSfx,

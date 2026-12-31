@@ -1651,6 +1651,8 @@ export function SpookyPacManModal({
   onClose: () => void;
 }) {
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const lightCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const pausedFrameDrawnRef = useRef(false);
@@ -1918,7 +1920,7 @@ export function SpookyPacManModal({
           togglePause();
           return;
         }
-        onClose();
+        onCloseRef.current();
         return;
       }
 
@@ -2015,7 +2017,7 @@ export function SpookyPacManModal({
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose, queueDirection, togglePause, toggleMute, advanceToNextStage, initFreshGame, syncHudFromWorld]);
+  }, [open, queueDirection, togglePause, toggleMute, advanceToNextStage, initFreshGame, syncHudFromWorld]);
 
   // Main 60 FPS Simulation + Real-Time 2D Ray-Tracing Render Loop
   useEffect(() => {
@@ -3656,7 +3658,10 @@ export function SpookyPacManModal({
                   </div>
 
                   {(hud.bestRecordSaveFailed || hud.lastStageRewardFailed) && (
-                    <div className="mt-2.5 border border-rose-400/70 bg-rose-950/75 px-3 py-1.5 text-[11px] font-bold text-rose-200">
+                    <div
+                      role="alert"
+                      className="mt-2.5 border border-rose-400/70 bg-rose-950/75 px-3 py-1.5 text-[11px] font-bold text-rose-200"
+                    >
                       × 浏览器存储空间不足，本局最高纪录或部分蜜罐币未能保存，请释放空间后重试。
                     </div>
                   )}
