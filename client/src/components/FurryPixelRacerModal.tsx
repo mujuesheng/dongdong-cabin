@@ -36,6 +36,7 @@ import {
 } from '../lib/koiParticleEngine';
 import { soundEngine } from '../lib/sound';
 import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
+import { isPixelcoreReducedMotion } from '../lib/pixelcoreLighting2D';
 import {
   isElementOccludedByBlockingDialog,
   isElementTopmostDialog,
@@ -239,6 +240,7 @@ interface HudSnapshot {
   rankCoinsBonus: number;
   totalCoinsEarned: number;
   creditFailed: boolean;
+  recordSaveFailed: boolean;
   isNewBestTime: boolean;
 }
 
@@ -298,6 +300,7 @@ interface EngineState {
   rankCoinsBonus: number;
   totalCoinsEarned: number;
   creditFailed: boolean;
+  recordSaveFailed: boolean;
   isNewBestTime: boolean;
   nitroBurstTimer: number;
   finishCelebrationTimer: number;
@@ -486,12 +489,14 @@ function loadRacerBest(): RacerBestRecords {
   }
 }
 
-function saveRacerBest(records: RacerBestRecords): void {
+function saveRacerBest(records: RacerBestRecords): boolean {
   try {
-    if (typeof window === 'undefined' || !window.localStorage) return;
+    if (typeof window === 'undefined' || !window.localStorage) return false;
     window.localStorage.setItem(BEST_STORAGE_KEY, JSON.stringify(records));
+    return true;
   } catch {
     // ignore storage errors
+    return false;
   }
 }
 
@@ -839,6 +844,7 @@ function createInitialEngine(trackId: TrackId): EngineState {
     rankCoinsBonus: 0,
     totalCoinsEarned: 0,
     creditFailed: false,
+    recordSaveFailed: false,
     isNewBestTime: false,
     nitroBurstTimer: 0,
     finishCelebrationTimer: 0,
@@ -1297,7 +1303,7 @@ function drawCheckeredArch(
   if (spriteScale > 0.22) {
     ctx.save();
     try {
-      ctx.font = `900 ${Math.max(8, Math.round(14 * spriteScale))}px monospace`;
+      ctx.font = `900 ${Math.max(10, Math.round(14 * spriteScale))}px monospace`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = '#0f172a';
@@ -1774,6 +1780,7 @@ export function FurryPixelRacerModal({
     rankCoinsBonus: 0,
     totalCoinsEarned: 0,
     creditFailed: false,
+    recordSaveFailed: false,
     isNewBestTime: false,
   }));
 
@@ -1812,6 +1819,7 @@ export function FurryPixelRacerModal({
       rankCoinsBonus: eng.rankCoinsBonus,
       totalCoinsEarned: eng.totalCoinsEarned,
       creditFailed: eng.creditFailed,
+      recordSaveFailed: eng.recordSaveFailed,
       isNewBestTime: eng.isNewBestTime,
     });
   }, []);
@@ -2034,19 +2042,24 @@ export function FurryPixelRacerModal({
 
     // Persist best time & rank under 'dongdong_racer_best_v1' (skip on AFK zero-input runs)
     let isNewBestTime = false;
+    let recordSaveFailed = false;
     if (!isAfkZeroInput) {
       const currentRecords = loadRacerBest();
       const prev = currentRecords[eng.trackId];
       const finalScore = Math.floor(eng.score);
-      isNewBestTime = !prev || eng.elapsedSec < prev.bestTimeSec || finalScore > prev.bestScore;
+      const beatBest = !prev || eng.elapsedSec < prev.bestTimeSec || finalScore > prev.bestScore;
       const nextEntry: TrackBestEntry = {
         bestTimeSec: prev ? Math.min(prev.bestTimeSec, eng.elapsedSec) : eng.elapsedSec,
         bestScore: prev ? Math.max(prev.bestScore, finalScore) : finalScore,
         bestRank: prev && rankOrder(prev.bestRank) > rankOrder(rank) ? prev.bestRank : rank,
       };
       const nextRecords: RacerBestRecords = { ...currentRecords, [eng.trackId]: nextEntry };
-      saveRacerBest(nextRecords);
-      setBestRecords(nextRecords);
+      if (saveRacerBest(nextRecords)) {
+        isNewBestTime = beatBest;
+        setBestRecords(nextRecords);
+      } else {
+        recordSaveFailed = true;
+      }
     }
 
     eng.finalRank = rank;
@@ -2055,11 +2068,14 @@ export function FurryPixelRacerModal({
     eng.rankCoinsBonus = creditFailed ? 0 : rankBonus;
     eng.totalCoinsEarned = totalEarned;
     eng.creditFailed = creditFailed;
+    eng.recordSaveFailed = recordSaveFailed;
     eng.isNewBestTime = isNewBestTime;
     eng.lastCallout = isAfkZeroInput
       ? `自动巡航全程未操作，本局不发放蜜罐币且不计入纪录 · 用时 ${formatRaceTime(eng.elapsedSec)}`
       : creditFailed
       ? `冲线完赛！评级 ${rank} · 用时 ${formatRaceTime(eng.elapsedSec)} · 账本写入失败，蜜罐币暂未入账`
+      : recordSaveFailed
+      ? `冲线完赛！评级 ${rank} · 用时 ${formatRaceTime(eng.elapsedSec)} · 存储空间不足，赛道纪录未保存`
       : `冲线完赛！评级 ${rank} · 用时 ${formatRaceTime(eng.elapsedSec)} · +${totalEarned} 蜜罐币`;
 
     // Celebration confetti & starburst VFX!
@@ -2096,7 +2112,7 @@ export function FurryPixelRacerModal({
     syncHudFromEngine();
   }, [clearAllInputs, spawnVfx, syncHudFromEngine]);
 
-  // Reset wallet & engine cleanly when modal opens
+  // Reset wallet & engine cleanly when modal opens and sync across browser tabs
   useEffect(() => {
     if (!open) return;
     setWalletCoins(getTownHoneyCoins());
@@ -2105,6 +2121,22 @@ export function FurryPixelRacerModal({
     engineRef.current = fresh;
     clearAllInputs();
     syncHudFromEngine();
+    const handleStorage = (ev: StorageEvent) => {
+      if (ev.storageArea !== window.localStorage) return;
+      if (
+        ev.key !== null &&
+        ev.key !== BEST_STORAGE_KEY &&
+        ev.key !== 'dongdong_lying_flat_v1'
+      ) {
+        return;
+      }
+      setBestRecords(loadRacerBest());
+      setWalletCoins(getTownHoneyCoins());
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => {
+      window.removeEventListener('storage', handleStorage);
+    };
   }, [clearAllInputs, open, syncHudFromEngine]);
 
   // Reload wallet & best records and reset trackId/race unconditionally on save-slot switch (even when closed)
@@ -2698,7 +2730,7 @@ export function FurryPixelRacerModal({
         try {
 
           // Screen shake on bump or heavy nitro roar
-          if (eng.shakeTimer > 0) {
+          if (eng.shakeTimer > 0 && !isPixelcoreReducedMotion()) {
             const mag = eng.shakeIntensity * (eng.shakeTimer / 0.24);
             ctx.translate(
               Math.round((Math.random() - 0.5) * mag * 2),
@@ -3518,6 +3550,11 @@ export function FurryPixelRacerModal({
                         </span>
                       )}
                     </div>
+                  )}
+                  {hud.recordSaveFailed && !hud.creditFailed && (
+                    <p className="mt-1 text-[11px] font-bold text-rose-200">
+                      × 本地存储空间不足，本局赛道纪录未能保存，请释放空间后重试。
+                    </p>
                   )}
                   {hud.afkNoInputPenalty && (
                     <p className="mt-1 text-[11px] font-bold text-amber-300/90">

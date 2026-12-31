@@ -1,4 +1,5 @@
 import { rect, bevelRect, hash2d } from './pixelRenderer';
+import { isPixelcoreReducedMotion } from './pixelcoreLighting2D';
 import type { DungeonPlatform, RoguelikeRoomDef, RoomTheme } from './roguelikeDungeon';
 import type { BiomePalette } from './dungeonBiomes';
 
@@ -1260,16 +1261,20 @@ export function drawRoomProp(
   theme: RoomTheme,
   now: number
 ): void {
+  if (!Number.isFinite(prop.x) || !Number.isFinite(prop.y)) return;
+  const safeNow = Number.isFinite(now) ? Math.max(0, now) : 0;
+  now = safeNow;
   const pal = THEME_STYLES[theme];
   const x = Math.round(prop.x);
   const y = Math.round(prop.y);
-  const scale = prop.scale ?? 1;
+  const scale = typeof prop.scale === 'number' && Number.isFinite(prop.scale) && prop.scale > 0 ? prop.scale : 1;
   const phase = prop.x * 0.037 + prop.y * 0.019 + prop.variant * 1.7;
   const step2 = ((now >> 8) + prop.variant + (x & 3)) & 1;
   const step4 = ((now >> 8) + prop.variant + (x & 7)) & 3;
   const isFront = prop.layer === 'front';
 
   ctx.save();
+  try {
   if (isFront) {
     ctx.globalAlpha = 0.92;
   }
@@ -1955,58 +1960,66 @@ export function drawRoomProp(
     // 12. Palace Gear (slowly rotating White Palace clockwork cogwheel!)
     // ----------------------------------------------------------------------
     case 'palaceGear': {
-      const r = Math.round(24 * scale);
+      const gearScale = Math.max(0.45, scale);
+      const r = Math.max(10, Math.round(24 * gearScale));
       const dir = prop.variant % 2 === 0 ? 1 : -1;
       const angle = (now * 0.00055 * dir) + phase;
       const teeth = 10;
 
       const drawCog = (cx: number, cy: number, rad: number, rot: number, metal: string, rim: string) => {
+        const safeRad = Number.isFinite(rad) ? Math.max(6, rad) : 12;
         ctx.save();
-        ctx.translate(cx, cy);
-        ctx.rotate(rot);
+        try {
+          ctx.translate(cx, cy);
+          ctx.rotate(rot);
 
-        // Gear teeth
-        for (let i = 0; i < teeth; i++) {
-          const a = (i / teeth) * Math.PI * 2;
-          ctx.save();
-          ctx.rotate(a);
-          rect(ctx, rad - 3, -3, 7, 6, '#0f172a');
-          rect(ctx, rad - 2, -2, 5, 4, rim);
+          // Gear teeth
+          for (let i = 0; i < teeth; i++) {
+            const a = (i / teeth) * Math.PI * 2;
+            ctx.save();
+            try {
+              ctx.rotate(a);
+              rect(ctx, safeRad - 3, -3, 7, 6, '#0f172a');
+              rect(ctx, safeRad - 2, -2, 5, 4, rim);
+            } finally {
+              ctx.restore();
+            }
+          }
+
+          // Outer ring
+          ctx.beginPath();
+          ctx.arc(0, 0, Math.max(1, safeRad), 0, Math.PI * 2);
+          ctx.fillStyle = '#0f172a';
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.arc(0, 0, Math.max(1, safeRad - 1.5), 0, Math.PI * 2);
+          ctx.fillStyle = metal;
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.arc(0, 0, Math.max(1, safeRad - 5), 0, Math.PI * 2);
+          ctx.fillStyle = '#1e2433';
+          ctx.fill();
+
+          // Cross spokes
+          rect(ctx, -safeRad + 4, -2, (safeRad - 4) * 2, 4, metal);
+          rect(ctx, -2, -safeRad + 4, 4, (safeRad - 4) * 2, metal);
+          rect(ctx, -safeRad + 5, -1, (safeRad - 5) * 2, 1, rim);
+
+          // Inner riveted hub
+          ctx.beginPath();
+          ctx.arc(0, 0, Math.max(5, safeRad * 0.3), 0, Math.PI * 2);
+          ctx.fillStyle = rim;
+          ctx.fill();
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+
+          rect(ctx, -2, -2, 4, 4, '#0f172a');
+        } finally {
           ctx.restore();
         }
-
-        // Outer ring
-        ctx.beginPath();
-        ctx.arc(0, 0, rad, 0, Math.PI * 2);
-        ctx.fillStyle = '#0f172a';
-        ctx.fill();
-
-        ctx.beginPath();
-        ctx.arc(0, 0, rad - 1.5, 0, Math.PI * 2);
-        ctx.fillStyle = metal;
-        ctx.fill();
-
-        ctx.beginPath();
-        ctx.arc(0, 0, rad - 5, 0, Math.PI * 2);
-        ctx.fillStyle = '#1e2433';
-        ctx.fill();
-
-        // Cross spokes
-        rect(ctx, -rad + 4, -2, (rad - 4) * 2, 4, metal);
-        rect(ctx, -2, -rad + 4, 4, (rad - 4) * 2, metal);
-        rect(ctx, -rad + 5, -1, (rad - 5) * 2, 1, rim);
-
-        // Inner riveted hub
-        ctx.beginPath();
-        ctx.arc(0, 0, Math.max(5, rad * 0.3), 0, Math.PI * 2);
-        ctx.fillStyle = rim;
-        ctx.fill();
-        ctx.strokeStyle = '#0f172a';
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-
-        rect(ctx, -2, -2, 4, 4, '#0f172a');
-        ctx.restore();
       };
 
       ctx.globalAlpha = 0.58;
@@ -2130,8 +2143,9 @@ export function drawRoomProp(
       break;
     }
   }
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 // ============================================================================
@@ -2212,78 +2226,84 @@ export function drawRoomAtmosphere(
   const W = 800;
   const H = 450;
   const pal = THEME_STYLES[room.theme];
+  const safeCamX = Number.isFinite(camX) ? camX : 0;
+  const safeCamY = Number.isFinite(camY) ? camY : 0;
+  const safeNow = Number.isFinite(now) ? Math.max(0, now) : 0;
+  const reducedMotion = isPixelcoreReducedMotion();
+  const animNow = reducedMotion ? 0 : safeNow;
 
   ctx.save();
+  try {
+    // 1. Subtle Diagonal Volumetric Light Rays drifting gently across the room
+    const raySpan = 210;
+    const drift = reducedMotion ? 0 : Math.sin(animNow * 0.00045) * 18;
+    const rayOffset = wrapPos(-safeCamX * 0.45 + drift, raySpan);
 
-  // 1. Subtle Diagonal Volumetric Light Rays drifting gently across the room
-  const raySpan = 210;
-  const drift = Math.sin(now * 0.00045) * 18;
-  const rayOffset = wrapPos(-camX * 0.45 + drift, raySpan);
+    for (let i = -1; i <= Math.ceil(W / raySpan) + 1; i++) {
+      const rx = Math.round(rayOffset + i * raySpan);
+      const shimmer = reducedMotion ? 0.72 : 0.72 + 0.28 * Math.sin(animNow * 0.0012 + i * 1.8);
+      const topW = 36 + (Math.abs(i) % 2) * 18;
+      const slant = 95;
 
-  for (let i = -1; i <= Math.ceil(W / raySpan) + 1; i++) {
-    const rx = Math.round(rayOffset + i * raySpan);
-    const shimmer = 0.72 + 0.28 * Math.sin(now * 0.0012 + i * 1.8);
-    const topW = 36 + (Math.abs(i) % 2) * 18;
-    const slant = 95;
+      ctx.globalAlpha = shimmer;
+      ctx.fillStyle = i % 2 === 0 ? pal.rayColor : pal.rayAccent;
+      ctx.beginPath();
+      ctx.moveTo(rx, 0);
+      ctx.lineTo(rx + topW, 0);
+      ctx.lineTo(rx + topW - slant, H);
+      ctx.lineTo(rx - slant, H);
+      ctx.closePath();
+      ctx.fill();
 
-    ctx.globalAlpha = shimmer;
-    ctx.fillStyle = i % 2 === 0 ? pal.rayColor : pal.rayAccent;
-    ctx.beginPath();
-    ctx.moveTo(rx, 0);
-    ctx.lineTo(rx + topW, 0);
-    ctx.lineTo(rx + topW - slant, H);
-    ctx.lineTo(rx - slant, H);
-    ctx.closePath();
-    ctx.fill();
-
-    // Inner bright beam core
-    ctx.fillStyle = pal.rayAccent;
-    ctx.beginPath();
-    ctx.moveTo(rx + topW * 0.3, 0);
-    ctx.lineTo(rx + topW * 0.62, 0);
-    ctx.lineTo(rx + topW * 0.62 - slant, H);
-    ctx.lineTo(rx + topW * 0.3 - slant, H);
-    ctx.closePath();
-    ctx.fill();
-  }
-
-  ctx.globalAlpha = 1;
-
-  // 2. Subtle Edge Vignette (gentle framing so combat & platforming stay crystal-clear)
-  const { topGrad, botGrad, leftGrad, rightGrad } = getCachedEdgeVignetteGradients(ctx, W, H);
-  ctx.fillStyle = topGrad;
-  ctx.fillRect(0, 0, W, 54);
-
-  ctx.fillStyle = botGrad;
-  ctx.fillRect(0, H - 56, W, 56);
-
-  ctx.fillStyle = leftGrad;
-  ctx.fillRect(0, 0, 62, H);
-
-  ctx.fillStyle = rightGrad;
-  ctx.fillRect(W - 62, 0, 62, H);
-
-  // 3. Foreground Drifting Dust Motes / Fireflies at 1.25x Parallax Depth
-  const moteCount = 16;
-  for (let i = 0; i < moteCount; i++) {
-    const baseX = hash2d(i, 409) * 860;
-    const baseY = hash2d(i, 733) * 480;
-    const driftX = now * (0.014 + (i % 3) * 0.005) * (i % 2 === 0 ? 1 : -0.65);
-    const driftY = Math.sin(now * 0.0018 + i * 2.3) * 14 - now * 0.004;
-
-    const mx = Math.round(wrapPos(baseX + driftX - camX * 1.25, W + 32) - 16);
-    const my = Math.round(wrapPos(baseY + driftY - camY * 1.15, H + 32) - 16);
-    const twinkle = 0.28 + 0.52 * (0.5 + 0.5 * Math.sin(now * 0.0042 + i * 1.7));
-    const size = i % 4 === 0 ? 2 : 1;
-    const col = i % 2 === 0 ? pal.moteA : pal.moteB;
-
-    ctx.globalAlpha = twinkle * 0.45;
-    if (size === 2) {
-      rect(ctx, mx - 1, my - 1, 4, 4, col);
+      // Inner bright beam core
+      ctx.fillStyle = pal.rayAccent;
+      ctx.beginPath();
+      ctx.moveTo(rx + topW * 0.3, 0);
+      ctx.lineTo(rx + topW * 0.62, 0);
+      ctx.lineTo(rx + topW * 0.62 - slant, H);
+      ctx.lineTo(rx + topW * 0.3 - slant, H);
+      ctx.closePath();
+      ctx.fill();
     }
-    ctx.globalAlpha = twinkle;
-    rect(ctx, mx, my, size, size, col);
-  }
 
-  ctx.restore();
+    ctx.globalAlpha = 1;
+
+    // 2. Subtle Edge Vignette (gentle framing so combat & platforming stay crystal-clear)
+    const { topGrad, botGrad, leftGrad, rightGrad } = getCachedEdgeVignetteGradients(ctx, W, H);
+    ctx.fillStyle = topGrad;
+    ctx.fillRect(0, 0, W, 54);
+
+    ctx.fillStyle = botGrad;
+    ctx.fillRect(0, H - 56, W, 56);
+
+    ctx.fillStyle = leftGrad;
+    ctx.fillRect(0, 0, 62, H);
+
+    ctx.fillStyle = rightGrad;
+    ctx.fillRect(W - 62, 0, 62, H);
+
+    // 3. Foreground Drifting Dust Motes / Fireflies at 1.25x Parallax Depth
+    const moteCount = 16;
+    for (let i = 0; i < moteCount; i++) {
+      const baseX = hash2d(i, 409) * 860;
+      const baseY = hash2d(i, 733) * 480;
+      const driftX = reducedMotion ? 0 : animNow * (0.014 + (i % 3) * 0.005) * (i % 2 === 0 ? 1 : -0.65);
+      const driftY = reducedMotion ? 0 : Math.sin(animNow * 0.0018 + i * 2.3) * 14 - animNow * 0.004;
+
+      const mx = Math.round(wrapPos(baseX + driftX - safeCamX * 1.25, W + 32) - 16);
+      const my = Math.round(wrapPos(baseY + driftY - safeCamY * 1.15, H + 32) - 16);
+      const twinkle = reducedMotion ? 0.54 : 0.28 + 0.52 * (0.5 + 0.5 * Math.sin(animNow * 0.0042 + i * 1.7));
+      const size = i % 4 === 0 ? 2 : 1;
+      const col = i % 2 === 0 ? pal.moteA : pal.moteB;
+
+      ctx.globalAlpha = twinkle * 0.45;
+      if (size === 2) {
+        rect(ctx, mx - 1, my - 1, 4, 4, col);
+      }
+      ctx.globalAlpha = twinkle;
+      rect(ctx, mx, my, size, size, col);
+    }
+  } finally {
+    ctx.restore();
+  }
 }

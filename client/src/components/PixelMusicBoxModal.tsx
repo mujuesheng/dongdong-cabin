@@ -8,7 +8,11 @@ import {
 } from 'react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { EDITION } from '../lib/editionConfig';
-import { isElementTopmostDialog } from '../lib/externalDialogTracker';
+import {
+  isElementOccludedByBlockingDialog,
+  isElementTopmostDialog,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 import { soundEngine } from '../lib/sound';
 import { worldBgmEngine } from '../lib/worldBgm';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
@@ -1700,18 +1704,21 @@ export function PixelMusicBoxModal({
     schedulerTimerRef.current = window.setInterval(runScheduler, 25);
   }, [duckWorldBgm, getSynth]);
 
-  // Pause lookahead scheduler & suspend WebAudio context while tab is hidden, then realign cleanly on return
+  // Pause lookahead scheduler & suspend WebAudio context while tab is hidden or occluded by another blocking dialog, then realign cleanly on return
   useEffect(() => {
     if (!open || typeof document === 'undefined') return;
     let disposed = false;
     let suspendedByVisibility = false;
     let pendingResumeOnUnmute = false;
 
+    const isHiddenOrOccluded = () =>
+      document.hidden || isElementOccludedByBlockingDialog(modalRef.current);
+
     const resumeSchedulerIfAudible = () => {
       if (
         disposed ||
         !isPlayingRef.current ||
-        document.hidden ||
+        isHiddenOrOccluded() ||
         (synthRef.current?.computeMasterGain() ?? 0) <= 0.0001
       ) {
         return;
@@ -1725,7 +1732,7 @@ export function PixelMusicBoxModal({
           disposed ||
           session !== playbackSessionRef.current ||
           !isPlayingRef.current ||
-          document.hidden ||
+          isHiddenOrOccluded() ||
           (synthRef.current?.computeMasterGain() ?? 0) <= 0.0001
         ) {
           return;
@@ -1746,9 +1753,9 @@ export function PixelMusicBoxModal({
       }
     };
 
-    const onVisibilityChange = () => {
+    const syncVisibilityAndOcclusion = () => {
       const ctx = synthRef.current?.getContext() ?? null;
-      if (document.hidden) {
+      if (isHiddenOrOccluded()) {
         if (isPlayingRef.current) {
           if (schedulerTimerRef.current !== null) {
             window.clearInterval(schedulerTimerRef.current);
@@ -1764,7 +1771,7 @@ export function PixelMusicBoxModal({
             .then(() => {
               if (
                 !disposed &&
-                !document.hidden &&
+                !isHiddenOrOccluded() &&
                 isPlayingRef.current &&
                 synthRef.current?.getContext() === ctx
               ) {
@@ -1796,21 +1803,54 @@ export function PixelMusicBoxModal({
 
     const onAudioStateMaybeChanged = () => {
       if (disposed || (!pendingResumeOnUnmute && !suspendedByVisibility)) return;
-      if (!document.hidden && isPlayingRef.current && (synthRef.current?.computeMasterGain() ?? 0) > 0.0001) {
+      if (
+        !isHiddenOrOccluded() &&
+        isPlayingRef.current &&
+        (synthRef.current?.computeMasterGain() ?? 0) > 0.0001
+      ) {
         resumeSchedulerIfAudible();
       }
     };
 
-    document.addEventListener('visibilitychange', onVisibilityChange);
+    syncVisibilityAndOcclusion();
+    document.addEventListener('visibilitychange', syncVisibilityAndOcclusion);
+    const unsubDialogs = subscribeVisibleDialogs(syncVisibilityAndOcclusion);
     const unsubBgm = worldBgmEngine.subscribe(onAudioStateMaybeChanged);
     window.addEventListener('dongdong:sfx-volume-changed', onAudioStateMaybeChanged);
     return () => {
       disposed = true;
-      document.removeEventListener('visibilitychange', onVisibilityChange);
+      document.removeEventListener('visibilitychange', syncVisibilityAndOcclusion);
+      unsubDialogs();
       unsubBgm();
       window.removeEventListener('dongdong:sfx-volume-changed', onAudioStateMaybeChanged);
     };
   }, [open, clearVisualTimers]);
+
+  // Sync saved composition cleanly when another tab updates localStorage
+  useEffect(() => {
+    if (!open || typeof window === 'undefined') return;
+    const onStorage = (ev: StorageEvent) => {
+      if (ev.storageArea !== window.localStorage) return;
+      if (ev.key !== null && ev.key !== STORAGE_KEY) return;
+      const currentRaw = readRawSavedState();
+      if (currentRaw === lastStorageRawRef.current) return;
+      const fresh = loadSavedState();
+      lastStorageRawRef.current = currentRaw;
+      lastSyncedSerializedRef.current = serializeState(fresh);
+      gridRef.current = fresh.grid;
+      instrumentRef.current = fresh.instrument;
+      bpmRef.current = fresh.bpm;
+      setGrid(fresh.grid);
+      setInstrument(fresh.instrument);
+      setBpm(fresh.bpm);
+      setActivePresetId(fresh.activePresetId);
+      setSaveNotice('已自动保存');
+    };
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+    };
+  }, [open]);
 
   const togglePlayback = useCallback(() => {
     if (isPlayingRef.current) {

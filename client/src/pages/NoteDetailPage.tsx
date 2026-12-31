@@ -309,7 +309,17 @@ const StudyMarkdownRenderer = React.memo(function StudyMarkdownRenderer({
                 onClick={() => onImageClick(src, alt)}
                 onKeyDown={(e) => {
                   onKeyDown?.(e);
-                  if (e.defaultPrevented) return;
+                  if (
+                    e.defaultPrevented ||
+                    e.repeat ||
+                    e.altKey ||
+                    e.ctrlKey ||
+                    e.metaKey ||
+                    e.nativeEvent.isComposing ||
+                    e.keyCode === 229
+                  ) {
+                    return;
+                  }
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
                     onImageClick(src, alt);
@@ -589,6 +599,7 @@ export function NoteDetailPage() {
         return;
       }
       if (e.key === 'Tab') {
+        if (e.altKey || e.ctrlKey || e.metaKey) return;
         const container = drawerRootRef.current;
         if (!container || !isElementTopmostDialog(container)) return;
         const focusables = Array.from(

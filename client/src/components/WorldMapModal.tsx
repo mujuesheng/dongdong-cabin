@@ -1274,6 +1274,7 @@ export function WorldMapModal({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape') {
+        if (e.altKey || e.ctrlKey || e.metaKey) return;
         if (e.repeat) {
           e.preventDefault();
           return;
@@ -5172,6 +5173,7 @@ export function WorldMapModal({
 
   // Keep Tab focus cycling smoothly across all modal controls and focusable SVG <g role="button"> map pins
   const handleModalKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (e.defaultPrevented || e.nativeEvent.isComposing || e.keyCode === 229) return;
     if (e.key !== 'Tab' || e.altKey || e.ctrlKey || e.metaKey) return;
     const modalEl = modalRef.current;
     if (!modalEl) return;

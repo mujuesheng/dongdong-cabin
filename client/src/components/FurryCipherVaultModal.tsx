@@ -1057,14 +1057,15 @@ function LaserPuzzleCanvas({
       if (canvas.width <= 0 || canvas.height <= 0) return;
       const t = now * 0.001;
       ctx.save();
-      ctx.setTransform(
-        canvas.width / LASER_CANVAS_SIZE,
-        0,
-        0,
-        canvas.height / LASER_CANVAS_SIZE,
-        0,
-        0
-      );
+      try {
+        ctx.setTransform(
+          canvas.width / LASER_CANVAS_SIZE,
+          0,
+          0,
+          canvas.height / LASER_CANVAS_SIZE,
+          0,
+          0
+        );
 
       const n = level.gridSize;
       const cell = LASER_CANVAS_SIZE / n;
@@ -1136,13 +1137,16 @@ function LaserPuzzleCanvas({
             [1, 'rgba(139, 92, 246, 0)'],
           ]);
           ctx.save();
-          ctx.translate(cx, cy);
-          ctx.scale(pR, pR);
-          ctx.fillStyle = pGrad;
-          ctx.beginPath();
-          ctx.arc(0, 0, 1, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
+          try {
+            ctx.translate(cx, cy);
+            ctx.scale(pR, pR);
+            ctx.fillStyle = pGrad;
+            ctx.beginPath();
+            ctx.arc(0, 0, 1, 0, Math.PI * 2);
+            ctx.fill();
+          } finally {
+            ctx.restore();
+          }
 
           // Rotating arcane vortex arcs
           ctx.strokeStyle = '#c084fc';
@@ -1182,13 +1186,16 @@ function LaserPuzzleCanvas({
             [1, 'rgba(0, 0, 0, 0)'],
           ]);
           ctx.save();
-          ctx.translate(cx, cy);
-          ctx.scale(rR, rR);
-          ctx.fillStyle = rGrad;
-          ctx.beginPath();
-          ctx.arc(0, 0, 1, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
+          try {
+            ctx.translate(cx, cy);
+            ctx.scale(rR, rR);
+            ctx.fillStyle = rGrad;
+            ctx.beginPath();
+            ctx.arc(0, 0, 1, 0, Math.PI * 2);
+            ctx.fill();
+          } finally {
+            ctx.restore();
+          }
         }
 
         // Brass pedestal ring
@@ -1257,15 +1264,18 @@ function LaserPuzzleCanvas({
 
         // Animated flowing photon pulses
         ctx.save();
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
-        ctx.lineWidth = 2.2;
-        ctx.setLineDash(DASH_4_14);
-        ctx.lineDashOffset = -(t * 58);
-        ctx.beginPath();
-        ctx.moveTo(seg.x1, seg.y1);
-        ctx.lineTo(seg.x2, seg.y2);
-        ctx.stroke();
-        ctx.restore();
+        try {
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+          ctx.lineWidth = 2.2;
+          ctx.setLineDash(DASH_4_14);
+          ctx.lineDashOffset = -(t * 58);
+          ctx.beginPath();
+          ctx.moveTo(seg.x1, seg.y1);
+          ctx.lineTo(seg.x2, seg.y2);
+          ctx.stroke();
+        } finally {
+          ctx.restore();
+        }
       }
 
       // 6. Crisp Pixel Sparkles at every reflection vertex / portal / core hit
@@ -1311,13 +1321,16 @@ function LaserPuzzleCanvas({
           [1, 'rgba(0,0,0,0)'],
         ]);
         ctx.save();
-        ctx.translate(ex, ey);
-        ctx.scale(eR, eR);
-        ctx.fillStyle = eGrad;
-        ctx.beginPath();
-        ctx.arc(0, 0, 1, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
+        try {
+          ctx.translate(ex, ey);
+          ctx.scale(eR, eR);
+          ctx.fillStyle = eGrad;
+          ctx.beginPath();
+          ctx.arc(0, 0, 1, 0, Math.PI * 2);
+          ctx.fill();
+        } finally {
+          ctx.restore();
+        }
 
         // Brass housing
         ctx.fillStyle = '#3b2b16';
@@ -1425,8 +1438,9 @@ function LaserPuzzleCanvas({
         ctx.fillRect(0, ft, ft, LASER_CANVAS_SIZE - ft * 2);
         ctx.fillRect(LASER_CANVAS_SIZE - ft, ft, ft, LASER_CANVAS_SIZE - ft * 2);
       }
-
-      ctx.restore();
+      } finally {
+        ctx.restore();
+      }
       if (!disposed && !document.hidden && !occluded) {
         rafId = window.requestAnimationFrame(render);
       }
@@ -1635,7 +1649,18 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
     }
     setCoins(getTownHoneyCoins());
     setVaultSave(loadVaultSave());
+    const onStorage = (ev: StorageEvent) => {
+      if (ev.storageArea !== window.localStorage) return;
+      if (ev.key === null || ev.key === VAULT_STORAGE_KEY) {
+        setVaultSave(loadVaultSave());
+      }
+      if (ev.key === null || ev.key === 'dongdong_lying_flat_v1') {
+        setCoins(getTownHoneyCoins());
+      }
+    };
+    window.addEventListener('storage', onStorage);
     return () => {
+      window.removeEventListener('storage', onStorage);
       if (unlockSoundTimerRef.current !== null) {
         window.clearTimeout(unlockSoundTimerRef.current);
         unlockSoundTimerRef.current = null;

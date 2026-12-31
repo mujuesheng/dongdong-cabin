@@ -1,4 +1,5 @@
 import { rect } from './pixelRenderer';
+import { isPixelcoreReducedMotion } from './pixelcoreLighting2D';
 
 export type WeaponId =
   | 'terraBlade'
@@ -397,7 +398,17 @@ export function drawWeaponSlashVfx(
   se: WeaponSlashVfx,
   now: number
 ) {
-  const t = Math.max(0, Math.min(1, se.life / Math.max(1, se.maxLife)));
+  if (
+    !Number.isFinite(se.x) ||
+    !Number.isFinite(se.y) ||
+    !Number.isFinite(se.angle) ||
+    !Number.isFinite(se.life)
+  ) {
+    return;
+  }
+  const safeNow = Number.isFinite(now) ? Math.max(0, now) : 0;
+  const maxLife = Math.max(1, Number.isFinite(se.maxLife) ? se.maxLife : 1);
+  const t = Math.max(0, Math.min(1, se.life / maxLife));
   ctx.save();
   try {
     ctx.globalAlpha = Math.min(1, t * 1.25);
@@ -414,19 +425,19 @@ export function drawWeaponSlashVfx(
       ctx.strokeStyle = 'rgba(16, 185, 129, 0.5)';
       ctx.lineWidth = 18 * t;
       ctx.beginPath();
-      ctx.arc(cx, cy, radius, aStart, aEnd);
+      ctx.arc(cx, cy, Math.max(0.5, radius), aStart, aEnd);
       ctx.stroke();
 
       ctx.strokeStyle = '#34d399';
       ctx.lineWidth = 10 * t;
       ctx.beginPath();
-      ctx.arc(cx, cy, radius + 1, aStart, aEnd);
+      ctx.arc(cx, cy, Math.max(0.5, radius + 1), aStart, aEnd);
       ctx.stroke();
 
       ctx.strokeStyle = '#ecfdf5';
       ctx.lineWidth = 4 * t;
       ctx.beginPath();
-      ctx.arc(cx, cy, radius + 3, aStart, aEnd);
+      ctx.arc(cx, cy, Math.max(0.5, radius + 3), aStart, aEnd);
       ctx.stroke();
     } else if (se.weapon === 'meowmere') {
       // Multi-stripe rainbow crescent arc!
@@ -435,13 +446,13 @@ export function drawWeaponSlashVfx(
         ctx.strokeStyle = RAINBOW_COLORS[i];
         ctx.lineWidth = 3.2 * t;
         ctx.beginPath();
-        ctx.arc(cx, cy, baseR + i * 2.1, aStart, aEnd);
+        ctx.arc(cx, cy, Math.max(0.5, baseR + i * 2.1), aStart, aEnd);
         ctx.stroke();
       }
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 2.5 * t;
       ctx.beginPath();
-      ctx.arc(cx, cy, baseR + 12, aStart, aEnd);
+      ctx.arc(cx, cy, Math.max(0.5, baseR + 12), aStart, aEnd);
       ctx.stroke();
     } else if (se.weapon === 'starfury') {
       // Rose-gold glowing slash with golden star glints along the arc
@@ -449,13 +460,13 @@ export function drawWeaponSlashVfx(
       ctx.strokeStyle = '#ec4899';
       ctx.lineWidth = 13 * t;
       ctx.beginPath();
-      ctx.arc(cx, cy, radius, aStart, aEnd);
+      ctx.arc(cx, cy, Math.max(0.5, radius), aStart, aEnd);
       ctx.stroke();
 
       ctx.strokeStyle = '#fde047';
       ctx.lineWidth = 5 * t;
       ctx.beginPath();
-      ctx.arc(cx, cy, radius + 2, aStart, aEnd);
+      ctx.arc(cx, cy, Math.max(0.5, radius + 2), aStart, aEnd);
       ctx.stroke();
 
       // Little golden 4-point star sparkles along arc
@@ -469,23 +480,23 @@ export function drawWeaponSlashVfx(
     } else if (se.weapon === 'zenith') {
       // Cosmic dual-tone emerald + violet + white crescent
       const radius = 38;
-      const shift = Math.floor(now / 50) % 2 === 0;
+      const shift = isPixelcoreReducedMotion() ? true : Math.floor(safeNow / 50) % 2 === 0;
       ctx.strokeStyle = shift ? '#a855f7' : '#10b981';
       ctx.lineWidth = 14 * t;
       ctx.beginPath();
-      ctx.arc(cx, cy, radius, aStart, aEnd);
+      ctx.arc(cx, cy, Math.max(0.5, radius), aStart, aEnd);
       ctx.stroke();
 
       ctx.strokeStyle = shift ? '#34d399' : '#38bdf8';
       ctx.lineWidth = 7 * t;
       ctx.beginPath();
-      ctx.arc(cx, cy, radius + 2, aStart, aEnd);
+      ctx.arc(cx, cy, Math.max(0.5, radius + 2), aStart, aEnd);
       ctx.stroke();
 
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 3 * t;
       ctx.beginPath();
-      ctx.arc(cx, cy, radius + 4, aStart, aEnd);
+      ctx.arc(cx, cy, Math.max(0.5, radius + 4), aStart, aEnd);
       ctx.stroke();
     }
   } finally {
@@ -706,11 +717,26 @@ export function drawGatlingBullet(ctx: CanvasRenderingContext2D, b: GatlingBulle
  * Draws the 360° dazzling Prism Laser Cannon beam with pulsing rainbow aura & white core!
  */
 export function drawPrismLaser(ctx: CanvasRenderingContext2D, laser: PrismLaserBeam, now: number) {
-  const t = Math.max(0, Math.min(1, laser.life / Math.max(1, laser.maxLife)));
-  const pulse = 0.85 + Math.sin(now / 18) * 0.2;
-  const len = Math.max(6, Math.hypot(laser.x2 - laser.x1, laser.y2 - laser.y1));
-  const scaleW = (0.35 + 0.65 * Math.sin(Math.min(1, t * 1.4) * (Math.PI / 2))) * pulse;
-  const shift = Math.floor(now / 35) % RAINBOW_COLORS.length;
+  if (
+    !Number.isFinite(laser.x1) ||
+    !Number.isFinite(laser.y1) ||
+    !Number.isFinite(laser.x2) ||
+    !Number.isFinite(laser.y2) ||
+    !Number.isFinite(laser.angle) ||
+    !Number.isFinite(laser.life)
+  ) {
+    return;
+  }
+  const safeNow = Number.isFinite(now) ? Math.max(0, now) : 0;
+  const reducedMotion = isPixelcoreReducedMotion();
+  const maxLife = Math.max(1, Number.isFinite(laser.maxLife) ? laser.maxLife : 1);
+  const t = Math.max(0, Math.min(1, laser.life / maxLife));
+  const pulse = reducedMotion ? 0.92 : 0.85 + Math.sin(safeNow / 18) * 0.2;
+  const rawLen = Math.hypot(laser.x2 - laser.x1, laser.y2 - laser.y1);
+  const len = Number.isFinite(rawLen) ? Math.max(6, rawLen) : 6;
+  const scaleW = Math.max(0.1, (0.35 + 0.65 * Math.sin(Math.min(1, t * 1.4) * (Math.PI / 2))) * pulse);
+  const rcLen = RAINBOW_COLORS.length;
+  const shift = reducedMotion ? 0 : (((Math.floor(safeNow / 35) % rcLen) + rcLen) % rcLen);
 
   ctx.save();
   try {
@@ -721,8 +747,8 @@ export function drawPrismLaser(ctx: CanvasRenderingContext2D, laser: PrismLaserB
     ctx.globalAlpha = 0.28 * t;
     const outerH = 34 * scaleW;
     const grad = ctx.createLinearGradient(0, -outerH / 2, 0, outerH / 2);
-    for (let i = 0; i < RAINBOW_COLORS.length; i++) {
-      grad.addColorStop(i / (RAINBOW_COLORS.length - 1), RAINBOW_COLORS[(i + shift) % RAINBOW_COLORS.length]);
+    for (let i = 0; i < rcLen; i++) {
+      grad.addColorStop(i / (rcLen - 1), RAINBOW_COLORS[(i + shift) % rcLen]);
     }
     ctx.fillStyle = grad;
     ctx.fillRect(0, -outerH / 2, len, outerH);
@@ -730,9 +756,9 @@ export function drawPrismLaser(ctx: CanvasRenderingContext2D, laser: PrismLaserB
     // 2. Crisp vibrant rainbow spectrum bands
     ctx.globalAlpha = 0.92 * t;
     const bandTotalH = 20 * scaleW;
-    const bandH = bandTotalH / RAINBOW_COLORS.length;
-    for (let i = 0; i < RAINBOW_COLORS.length; i++) {
-      const col = RAINBOW_COLORS[(i + shift) % RAINBOW_COLORS.length];
+    const bandH = bandTotalH / rcLen;
+    for (let i = 0; i < rcLen; i++) {
+      const col = RAINBOW_COLORS[(i + shift) % rcLen];
       ctx.fillStyle = col;
       ctx.fillRect(0, -bandTotalH / 2 + i * bandH, len, bandH + 0.6);
     }
@@ -748,36 +774,37 @@ export function drawPrismLaser(ctx: CanvasRenderingContext2D, laser: PrismLaserB
     ctx.lineWidth = 2;
     ctx.globalAlpha = 0.7 * t;
     const spacing = 46;
-    const travel = (now * 0.55) % spacing;
+    const travel = reducedMotion ? 0 : (safeNow * 0.55) % spacing;
+    const ringRy = Math.max(0.5, 11 * scaleW);
     for (let rx = 14 + travel * 0.4; rx < len - 12; rx += spacing) {
       ctx.beginPath();
-      ctx.ellipse(rx, 0, 4, 11 * scaleW, 0, 0, Math.PI * 2);
+      ctx.ellipse(rx, 0, 4, ringRy, 0, 0, Math.PI * 2);
       ctx.stroke();
     }
 
     // 5. Starburst Muzzle Flare at origin (0, 0)
     ctx.globalAlpha = Math.min(1, t * 1.3);
-    const mfR = 16 * scaleW;
+    const mfR = Math.max(0.5, 16 * scaleW);
     ctx.fillStyle = RAINBOW_COLORS[shift];
     ctx.beginPath();
     ctx.arc(0, 0, mfR, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.arc(0, 0, mfR * 0.55, 0, Math.PI * 2);
+    ctx.arc(0, 0, Math.max(0.5, mfR * 0.55), 0, Math.PI * 2);
     ctx.fill();
     rect(ctx, -2, -mfR * 1.25, 4, mfR * 2.5, '#ffffff');
 
     // 6. Sizzling Wall Impact Burst at endpoint (len, 0)
     if (laser.hitWall) {
-      const impR = 19 * scaleW;
-      ctx.fillStyle = RAINBOW_COLORS[(shift + 3) % RAINBOW_COLORS.length];
+      const impR = Math.max(0.5, 19 * scaleW);
+      ctx.fillStyle = RAINBOW_COLORS[(shift + 3) % rcLen];
       ctx.beginPath();
       ctx.arc(len, 0, impR, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.arc(len, 0, impR * 0.52, 0, Math.PI * 2);
+      ctx.arc(len, 0, Math.max(0.5, impR * 0.52), 0, Math.PI * 2);
       ctx.fill();
     }
   } finally {
@@ -851,13 +878,24 @@ export function drawZenithSword(ctx: CanvasRenderingContext2D, sw: ZenithSword, 
  * Draws a crisp starburst muzzle flash rotated along the weapon aim angle.
  */
 export function drawMuzzleFlash(ctx: CanvasRenderingContext2D, mf: MuzzleFlash) {
-  const t = Math.max(0, Math.min(1, mf.life / Math.max(1, mf.maxLife)));
+  if (
+    !Number.isFinite(mf.x) ||
+    !Number.isFinite(mf.y) ||
+    !Number.isFinite(mf.angle) ||
+    !Number.isFinite(mf.size) ||
+    mf.size <= 0 ||
+    !Number.isFinite(mf.life)
+  ) {
+    return;
+  }
+  const maxLife = Math.max(1, Number.isFinite(mf.maxLife) ? mf.maxLife : 1);
+  const t = Math.max(0, Math.min(1, mf.life / maxLife));
   ctx.save();
   try {
     ctx.globalAlpha = t;
     ctx.translate(Math.round(mf.x), Math.round(mf.y));
     ctx.rotate(mf.angle);
-    const r = mf.size * (0.6 + 0.5 * t);
+    const r = Math.max(0.5, mf.size * (0.6 + 0.5 * t));
     ctx.fillStyle = mf.color;
     ctx.beginPath();
     ctx.arc(0, 0, r, 0, Math.PI * 2);
@@ -882,9 +920,11 @@ export function drawAimReticle(
   now: number,
   isFiring = false
 ) {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+  const safeNow = Number.isFinite(now) ? Math.max(0, now) : 0;
   const rx = Math.round(x);
   const ry = Math.round(y);
-  const spread = Math.round((isFiring ? 7 : 5) + Math.sin(now / 160) * 1.1);
+  const spread = Math.round((isFiring ? 7 : 5) + Math.sin(safeNow / 160) * 1.1);
 
   ctx.save();
   try {
@@ -893,7 +933,7 @@ export function drawAimReticle(
     ctx.globalAlpha = isFiring ? 0.85 : 0.55;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.arc(rx, ry, spread + 2, 0, Math.PI * 2);
+    ctx.arc(rx, ry, Math.max(0.5, spread + 2), 0, Math.PI * 2);
     ctx.stroke();
 
     // Dark outline + colored pixel crosshair ticks (N/S/E/W)

@@ -1,4 +1,5 @@
 import { rect } from './pixelRenderer';
+import { isPixelcoreReducedMotion } from './pixelcoreLighting2D';
 
 // ============================================================================
 // PIXELFX SHARED CONSTANTS & HELPERS
@@ -88,35 +89,38 @@ function drawPixelPetal(
 ): void {
   const s = Math.max(4, size);
   ctx.save();
-  ctx.translate(Math.round(x), Math.round(y));
-  ctx.rotate(angle);
+  try {
+    ctx.translate(Math.round(x), Math.round(y));
+    ctx.rotate(angle);
 
-  ctx.beginPath();
-  ctx.moveTo(s, 0);
-  ctx.lineTo(0, -s * 0.48);
-  ctx.lineTo(-s * 0.85, 0);
-  ctx.lineTo(0, s * 0.48);
-  ctx.closePath();
+    ctx.beginPath();
+    ctx.moveTo(s, 0);
+    ctx.lineTo(0, -s * 0.48);
+    ctx.lineTo(-s * 0.85, 0);
+    ctx.lineTo(0, s * 0.48);
+    ctx.closePath();
 
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 2.2;
-  ctx.lineJoin = 'round';
-  ctx.stroke();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.2;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
 
-  ctx.fillStyle = outerCol;
-  ctx.fill();
+    ctx.fillStyle = outerCol;
+    ctx.fill();
 
-  ctx.beginPath();
-  ctx.moveTo(s * 0.68, 0);
-  ctx.lineTo(0, -s * 0.24);
-  ctx.lineTo(-s * 0.45, 0);
-  ctx.lineTo(0, s * 0.24);
-  ctx.closePath();
-  ctx.fillStyle = coreCol;
-  ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(s * 0.68, 0);
+    ctx.lineTo(0, -s * 0.24);
+    ctx.lineTo(-s * 0.45, 0);
+    ctx.lineTo(0, s * 0.24);
+    ctx.closePath();
+    ctx.fillStyle = coreCol;
+    ctx.fill();
 
-  rect(ctx, Math.round(s * 0.25), -1, 2, 2, '#ffffff');
-  ctx.restore();
+    rect(ctx, Math.round(s * 0.25), -1, 2, 2, '#ffffff');
+  } finally {
+    ctx.restore();
+  }
 }
 
 /**
@@ -311,36 +315,38 @@ function drawSpearWindRing(
   tb: number
 ): void {
   ctx.save();
-  ctx.translate(cx, cy);
-  ctx.rotate(tilt);
+  try {
+    ctx.translate(cx, cy);
+    ctx.rotate(tilt);
 
-  ctx.beginPath();
-  ctx.ellipse(0, 0, Math.max(2, rx), Math.max(4, ry), 0, 0, Math.PI * 2);
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = Math.max(3, 5.2 * tb * t);
-  ctx.globalAlpha = Math.min(1, t * 1.05);
-  ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(0, 0, Math.max(2, rx), Math.max(4, ry), 0, 0, Math.PI * 2);
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = Math.max(3, 5.2 * tb * t);
+    ctx.globalAlpha = Math.min(1, t * 1.05);
+    ctx.stroke();
 
-  ctx.strokeStyle = outerCol;
-  ctx.lineWidth = Math.max(1.8, 3.1 * tb * t);
-  ctx.globalAlpha = Math.min(1, t * 1.1);
-  ctx.stroke();
+    ctx.strokeStyle = outerCol;
+    ctx.lineWidth = Math.max(1.8, 3.1 * tb * t);
+    ctx.globalAlpha = Math.min(1, t * 1.1);
+    ctx.stroke();
 
-  ctx.beginPath();
-  ctx.ellipse(0, 0, Math.max(1.5, rx * 0.92), Math.max(3, ry * 0.92), 0, -Math.PI * 0.6, Math.PI * 0.6);
-  ctx.strokeStyle = coreCol;
-  ctx.lineWidth = Math.max(1.2, 1.8 * tb * t);
-  ctx.globalAlpha = Math.min(1, t * 1.25);
-  ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(0, 0, Math.max(1.5, rx * 0.92), Math.max(3, ry * 0.92), 0, -Math.PI * 0.6, Math.PI * 0.6);
+    ctx.strokeStyle = coreCol;
+    ctx.lineWidth = Math.max(1.2, 1.8 * tb * t);
+    ctx.globalAlpha = Math.min(1, t * 1.25);
+    ctx.stroke();
 
-  ctx.beginPath();
-  ctx.ellipse(0, 0, Math.max(1.5, rx * 0.95), Math.max(3, ry * 0.95), 0, -Math.PI * 0.28, Math.PI * 0.28);
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = Math.max(1, 1.3 * tb * t);
-  ctx.globalAlpha = Math.min(1, t * 1.35);
-  ctx.stroke();
-
-  ctx.restore();
+    ctx.beginPath();
+    ctx.ellipse(0, 0, Math.max(1.5, rx * 0.95), Math.max(3, ry * 0.95), 0, -Math.PI * 0.28, Math.PI * 0.28);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = Math.max(1, 1.3 * tb * t);
+    ctx.globalAlpha = Math.min(1, t * 1.35);
+    ctx.stroke();
+  } finally {
+    ctx.restore();
+  }
 }
 
 // ============================================================================
@@ -397,6 +403,7 @@ export function drawExtraMeleeMovesetVfx(
   const cAccent = se.rainbow ? pickRainbow(now, 4) : cCore;
 
   ctx.save();
+  try {
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
@@ -454,23 +461,26 @@ export function drawExtraMeleeMovesetVfx(
         const beamCore = se.rainbow ? pickRainbow(now, b * 3 + 2) : cCore;
 
         ctx.save();
-        ctx.translate(stagger + progress * r * 0.14, offY);
-        ctx.rotate(tilt);
+        try {
+          ctx.translate(stagger + progress * r * 0.14, offY);
+          ctx.rotate(tilt);
 
-        drawSpearLanceCone(ctx, 0, 0, len * 0.94, 9 * tb * t, beamOuter, beamCore, t, tb);
-        drawSpearWindRing(
-          ctx,
-          len * (b === 0 ? 0.46 : 0.62),
-          0,
-          (4.5 + progress * 3.5) * tb,
-          (12 + progress * 9) * tb,
-          sgn * 0.16,
-          beamOuter,
-          beamCore,
-          t,
-          tb
-        );
-        ctx.restore();
+          drawSpearLanceCone(ctx, 0, 0, len * 0.94, 9 * tb * t, beamOuter, beamCore, t, tb);
+          drawSpearWindRing(
+            ctx,
+            len * (b === 0 ? 0.46 : 0.62),
+            0,
+            (4.5 + progress * 3.5) * tb,
+            (12 + progress * 9) * tb,
+            sgn * 0.16,
+            beamOuter,
+            beamCore,
+            t,
+            tb
+          );
+        } finally {
+          ctx.restore();
+        }
       }
 
       // Twin crossing pixel sparks at convergence zone
@@ -728,12 +738,15 @@ export function drawExtraMeleeMovesetVfx(
       const leadX = Math.cos(aEnd) * (r * 0.98);
       const leadY = Math.sin(aEnd) * (r * 0.98);
       ctx.save();
-      ctx.translate(leadX, leadY);
-      ctx.rotate(aEnd);
-      const faceH = 18 * tb * t;
-      rect(ctx, -faceH * 0.65 - 1, -4, faceH * 1.3 + 2, 8, INK);
-      rect(ctx, -faceH * 0.65, -3, faceH * 1.3, 6, '#ffffff');
-      ctx.restore();
+      try {
+        ctx.translate(leadX, leadY);
+        ctx.rotate(aEnd);
+        const faceH = 18 * tb * t;
+        rect(ctx, -faceH * 0.65 - 1, -4, faceH * 1.3 + 2, 8, INK);
+        rect(ctx, -faceH * 0.65, -3, faceH * 1.3, 6, '#ffffff');
+      } finally {
+        ctx.restore();
+      }
 
       // Chunky impact air-puff pixel blocks bursting off the blunt edge
       for (let i = 0; i < 5; i++) {
@@ -1059,45 +1072,48 @@ export function drawExtraMeleeMovesetVfx(
       const bCore = se.rainbow ? pickRainbow(now, i * 2 + 2) : cCore;
 
       ctx.save();
-      ctx.rotate(ang);
+      try {
+        ctx.rotate(ang);
 
-      // Lotus-leaf tapered blade polygon
-      ctx.beginPath();
-      ctx.moveTo(baseOff, 0);
-      ctx.quadraticCurveTo(baseOff + bladeLen * 0.45, -bladeHW, baseOff + bladeLen, 0);
-      ctx.quadraticCurveTo(baseOff + bladeLen * 0.45, bladeHW, baseOff, 0);
-      ctx.closePath();
+        // Lotus-leaf tapered blade polygon
+        ctx.beginPath();
+        ctx.moveTo(baseOff, 0);
+        ctx.quadraticCurveTo(baseOff + bladeLen * 0.45, -bladeHW, baseOff + bladeLen, 0);
+        ctx.quadraticCurveTo(baseOff + bladeLen * 0.45, bladeHW, baseOff, 0);
+        ctx.closePath();
 
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = Math.max(2.4, 3.4 * tb * Math.min(1, t * 1.2));
-      ctx.globalAlpha = Math.min(1, t * 1.15);
-      ctx.stroke();
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = Math.max(2.4, 3.4 * tb * Math.min(1, t * 1.2));
+        ctx.globalAlpha = Math.min(1, t * 1.15);
+        ctx.stroke();
 
-      ctx.fillStyle = bOuter;
-      ctx.globalAlpha = Math.min(1, t * 0.92);
-      ctx.fill();
+        ctx.fillStyle = bOuter;
+        ctx.globalAlpha = Math.min(1, t * 0.92);
+        ctx.fill();
 
-      // Inner glowing core leaf
-      ctx.beginPath();
-      ctx.moveTo(baseOff + bladeLen * 0.12, 0);
-      ctx.quadraticCurveTo(baseOff + bladeLen * 0.52, -bladeHW * 0.52, baseOff + bladeLen * 0.94, 0);
-      ctx.quadraticCurveTo(baseOff + bladeLen * 0.52, bladeHW * 0.52, baseOff + bladeLen * 0.12, 0);
-      ctx.closePath();
-      ctx.fillStyle = bCore;
-      ctx.globalAlpha = Math.min(1, t * 1.22);
-      ctx.fill();
+        // Inner glowing core leaf
+        ctx.beginPath();
+        ctx.moveTo(baseOff + bladeLen * 0.12, 0);
+        ctx.quadraticCurveTo(baseOff + bladeLen * 0.52, -bladeHW * 0.52, baseOff + bladeLen * 0.94, 0);
+        ctx.quadraticCurveTo(baseOff + bladeLen * 0.52, bladeHW * 0.52, baseOff + bladeLen * 0.12, 0);
+        ctx.closePath();
+        ctx.fillStyle = bCore;
+        ctx.globalAlpha = Math.min(1, t * 1.22);
+        ctx.fill();
 
-      // Pure white central vein & white-hot tip glint
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = Math.max(1.2, 2.0 * tb * t);
-      ctx.globalAlpha = Math.min(1, t * 1.35);
-      ctx.beginPath();
-      ctx.moveTo(baseOff + bladeLen * 0.2, 0);
-      ctx.lineTo(baseOff + bladeLen, 0);
-      ctx.stroke();
+        // Pure white central vein & white-hot tip glint
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = Math.max(1.2, 2.0 * tb * t);
+        ctx.globalAlpha = Math.min(1, t * 1.35);
+        ctx.beginPath();
+        ctx.moveTo(baseOff + bladeLen * 0.2, 0);
+        ctx.lineTo(baseOff + bladeLen, 0);
+        ctx.stroke();
 
-      drawPixelStarburst(ctx, baseOff + bladeLen + 2 * tb, 0, (6.5 + (idx === 0 ? 2.5 : 0)) * tb * t, '#ffffff', bOuter);
-      ctx.restore();
+        drawPixelStarburst(ctx, baseOff + bladeLen + 2 * tb, 0, (6.5 + (idx === 0 ? 2.5 : 0)) * tb * t, '#ffffff', bOuter);
+      } finally {
+        ctx.restore();
+      }
     }
 
     // Trailing fluttering petals blooming outward around the 5 blades
@@ -1117,8 +1133,9 @@ export function drawExtraMeleeMovesetVfx(
     }
   }
   }
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
   return true;
 }
 
@@ -1150,11 +1167,15 @@ export function drawBoomerangShield(
   sh: BoomerangShieldEntity,
   now: number
 ): void {
-  const r = Math.max(10, sh.radius);
-  const lifeRatio = Math.max(0.15, Math.min(1, sh.life / Math.max(1, sh.maxLife)));
-  const spin = now * (sh.returning ? -0.024 : 0.019);
+  if (!Number.isFinite(sh.x) || !Number.isFinite(sh.y) || !Number.isFinite(sh.life)) return;
+  const safeNow = Number.isFinite(now) ? Math.max(0, now) : 0;
+  const r = Number.isFinite(sh.radius) ? Math.max(10, sh.radius) : 14;
+  const safeMaxLife = Math.max(1, Number.isFinite(sh.maxLife) ? sh.maxLife : 1);
+  const lifeRatio = Math.max(0.15, Math.min(1, sh.life / safeMaxLife));
+  const spin = safeNow * (sh.returning ? -0.024 : 0.019);
 
   ctx.save();
+  try {
   ctx.translate(Math.round(sh.x), Math.round(sh.y));
 
   // 2 spinning motion-arc streaks orbiting outside the shield
@@ -1272,8 +1293,9 @@ export function drawBoomerangShield(
   // Pure white boss core (pulses slightly larger when returning)
   const coreSz = sh.returning ? Math.max(4, Math.round(r * 0.28)) : Math.max(3, Math.round(r * 0.2));
   rect(ctx, -Math.floor(coreSz * 0.5), -Math.floor(coreSz * 0.5), coreSz, coreSz, '#ffffff');
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 export interface GrapplingHookState {
@@ -1314,7 +1336,7 @@ export function drawGrapplingHook(
   const ang = dist > 0.5 ? Math.atan2(dy, dx) : Math.atan2(hook.vy, hook.vx || 1);
 
   ctx.save();
-
+  try {
   // 1. Taut pixel chain links from launcher (ox, oy) to claw (hx, hy)
   if (dist > 4) {
     const linkStep = 7;
@@ -1332,20 +1354,23 @@ export function drawGrapplingHook(
       const ly = oy + dy * f + perpY * sway;
 
       ctx.save();
-      ctx.translate(Math.round(lx), Math.round(ly));
-      ctx.rotate(ang);
-      if (i % 2 === 0) {
-        // Metallic horizontal chain link with #0f172a outline
-        rect(ctx, -4, -3, 8, 6, INK);
-        rect(ctx, -3, -2, 6, 4, '#cbd5e1');
-        rect(ctx, -2, -1, 4, 2, INK);
-        rect(ctx, -3, -2, 5, 1, '#f8fafc');
-      } else {
-        // Energy-infused connector link
-        rect(ctx, -3, -2, 6, 4, INK);
-        rect(ctx, -2, -1, 4, 2, hook.state === 'pull' ? hook.colorCore : '#94a3b8');
+      try {
+        ctx.translate(Math.round(lx), Math.round(ly));
+        ctx.rotate(ang);
+        if (i % 2 === 0) {
+          // Metallic horizontal chain link with #0f172a outline
+          rect(ctx, -4, -3, 8, 6, INK);
+          rect(ctx, -3, -2, 6, 4, '#cbd5e1');
+          rect(ctx, -2, -1, 4, 2, INK);
+          rect(ctx, -3, -2, 5, 1, '#f8fafc');
+        } else {
+          // Energy-infused connector link
+          rect(ctx, -3, -2, 6, 4, INK);
+          rect(ctx, -2, -1, 4, 2, hook.state === 'pull' ? hook.colorCore : '#94a3b8');
+        }
+      } finally {
+        ctx.restore();
       }
-      ctx.restore();
     }
   }
 
@@ -1356,52 +1381,55 @@ export function drawGrapplingHook(
 
   // 2. Three-pronged pixel barbed grappling claw at (hx, hy)
   ctx.save();
-  ctx.translate(Math.round(hx), Math.round(hy));
-  ctx.rotate(ang);
+  try {
+    ctx.translate(Math.round(hx), Math.round(hy));
+    ctx.rotate(ang);
 
-  // Claw collar / shank
-  rect(ctx, -9, -4, 11, 8, INK);
-  rect(ctx, -8, -3, 9, 6, '#94a3b8');
-  rect(ctx, -7, -2, 3, 4, hook.colorOuter);
-  rect(ctx, -3, -2, 4, 2, '#f8fafc');
+    // Claw collar / shank
+    rect(ctx, -9, -4, 11, 8, INK);
+    rect(ctx, -8, -3, 9, 6, '#94a3b8');
+    rect(ctx, -7, -2, 3, 4, hook.colorOuter);
+    rect(ctx, -3, -2, 4, 2, '#f8fafc');
 
-  // Central forward barbed prong
-  ctx.beginPath();
-  ctx.moveTo(1, -3);
-  ctx.lineTo(13, 0);
-  ctx.lineTo(1, 3);
-  ctx.closePath();
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 2.4;
-  ctx.lineJoin = 'round';
-  ctx.stroke();
-  ctx.fillStyle = '#e2e8f0';
-  ctx.fill();
-  rect(ctx, 7, -1, 4, 2, '#ffffff');
-
-  // Upper & lower swept barbed grappling prongs
-  for (const sgn of [-1, 1]) {
+    // Central forward barbed prong
     ctx.beginPath();
-    ctx.moveTo(0, sgn * 2);
-    ctx.lineTo(7, sgn * 9);
-    ctx.lineTo(-1, sgn * 12);
-    ctx.lineTo(-3, sgn * 10);
-    ctx.lineTo(2, sgn * 7);
-    ctx.lineTo(-3, sgn * 3);
+    ctx.moveTo(1, -3);
+    ctx.lineTo(13, 0);
+    ctx.lineTo(1, 3);
     ctx.closePath();
-
     ctx.strokeStyle = INK;
     ctx.lineWidth = 2.4;
     ctx.lineJoin = 'round';
     ctx.stroke();
-    ctx.fillStyle = '#cbd5e1';
+    ctx.fillStyle = '#e2e8f0';
     ctx.fill();
+    rect(ctx, 7, -1, 4, 2, '#ffffff');
 
-    // Neon barb highlight edge
-    rect(ctx, 3, sgn > 0 ? 7 : -9, 3, 2, hook.colorCore);
-    rect(ctx, -1, sgn > 0 ? 10 : -11, 2, 2, '#ffffff');
+    // Upper & lower swept barbed grappling prongs
+    for (const sgn of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(0, sgn * 2);
+      ctx.lineTo(7, sgn * 9);
+      ctx.lineTo(-1, sgn * 12);
+      ctx.lineTo(-3, sgn * 10);
+      ctx.lineTo(2, sgn * 7);
+      ctx.lineTo(-3, sgn * 3);
+      ctx.closePath();
+
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.4;
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fill();
+
+      // Neon barb highlight edge
+      rect(ctx, 3, sgn > 0 ? 7 : -9, 3, 2, hook.colorCore);
+      rect(ctx, -1, sgn > 0 ? 10 : -11, 2, 2, '#ffffff');
+    }
+  } finally {
+    ctx.restore();
   }
-  ctx.restore();
 
   // 3. Bright anchor lock-on spark when pulling
   if (hook.state === 'pull') {
@@ -1433,8 +1461,9 @@ export function drawGrapplingHook(
     rect(ctx, ax + b - 3, ay - 2, 4, 4, INK);
     rect(ctx, ax + b - 2, ay - 1, 2, 2, '#ffffff');
   }
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 /**
@@ -1458,6 +1487,7 @@ export function drawRidingSkateboard(
   const speedAbs = Math.abs(vx);
 
   ctx.save();
+  try {
   ctx.translate(Math.round(px), Math.round(py));
 
   // Ground contact shadow when grounded
@@ -1581,16 +1611,20 @@ export function drawRidingSkateboard(
   const wheelSpin = now * (0.012 + Math.min(0.035, speedAbs * 0.00012)) * dir;
   for (const wx of [-9, 9]) {
     ctx.save();
-    ctx.translate(wx, 5);
-    rect(ctx, -3, -3, 6, 6, INK);
-    rect(ctx, -2, -2, 4, 4, turboActive ? colorCore : '#f8fafc');
-    ctx.rotate(wheelSpin);
-    rect(ctx, -2, 0, 4, 1, colorOuter);
-    rect(ctx, 0, -1, 1, 2, INK);
+    try {
+      ctx.translate(wx, 5);
+      rect(ctx, -3, -3, 6, 6, INK);
+      rect(ctx, -2, -2, 4, 4, turboActive ? colorCore : '#f8fafc');
+      ctx.rotate(wheelSpin);
+      rect(ctx, -2, 0, 4, 1, colorOuter);
+      rect(ctx, 0, -1, 1, 2, INK);
+    } finally {
+      ctx.restore();
+    }
+  }
+  } finally {
     ctx.restore();
   }
-
-  ctx.restore();
 }
 
 export interface CameraFlashConeVfx {
@@ -1613,16 +1647,29 @@ export function drawCameraFlashCone(
   fl: CameraFlashConeVfx,
   now: number
 ): void {
-  const maxLife = Math.max(1, fl.maxLife);
+  if (
+    !Number.isFinite(fl.x) ||
+    !Number.isFinite(fl.y) ||
+    !Number.isFinite(fl.angle) ||
+    !Number.isFinite(fl.life)
+  ) {
+    return;
+  }
+  const safeNow = Number.isFinite(now) ? Math.max(0, now) : 0;
+  const reducedMotion = isPixelcoreReducedMotion();
+  const maxLife = Math.max(1, Number.isFinite(fl.maxLife) ? fl.maxLife : 1);
   const t = Math.max(0, Math.min(1, fl.life / maxLife));
   if (t <= 0.01) return;
 
   const progress = 1 - t;
   // Strictly bounded cone radius (never full-screen)
-  const coneR = Math.max(36, Math.min(420, fl.radius)) * (0.86 + progress * 0.14);
+  const safeRadius = Number.isFinite(fl.radius) ? fl.radius : 120;
+  const coneR = Math.max(36, Math.min(420, safeRadius)) * (0.86 + progress * 0.14);
   const halfFov = 0.44; // ~50° directional camera flash fan
+  const flashGain = reducedMotion ? 0.55 : 1;
 
   ctx.save();
+  try {
   ctx.translate(fl.x, fl.y);
   ctx.rotate(fl.angle);
 
@@ -1632,7 +1679,7 @@ export function drawCameraFlashCone(
   ctx.arc(0, 0, coneR, -halfFov, halfFov);
   ctx.closePath();
   ctx.fillStyle = fl.colorOuter || '#f59e0b';
-  ctx.globalAlpha = t * 0.24;
+  ctx.globalAlpha = t * 0.24 * flashGain;
   ctx.fill();
 
   // Warm amber mid flash cone
@@ -1641,7 +1688,7 @@ export function drawCameraFlashCone(
   ctx.arc(0, 0, coneR * 0.88, -halfFov * 0.84, halfFov * 0.84);
   ctx.closePath();
   ctx.fillStyle = '#fef3c7';
-  ctx.globalAlpha = t * 0.34;
+  ctx.globalAlpha = t * 0.34 * flashGain;
   ctx.fill();
 
   // Bright white inner flash core concentrated near lens
@@ -1650,13 +1697,13 @@ export function drawCameraFlashCone(
   ctx.arc(0, 0, coneR * 0.64, -halfFov * 0.6, halfFov * 0.6);
   ctx.closePath();
   ctx.fillStyle = '#ffffff';
-  ctx.globalAlpha = t * 0.48;
+  ctx.globalAlpha = t * 0.48 * flashGain;
   ctx.fill();
 
   // Crisp cone edge rim lines & internal shutter light rays
   ctx.strokeStyle = '#ffffff';
   ctx.lineWidth = 1.6;
-  ctx.globalAlpha = t * 0.68;
+  ctx.globalAlpha = t * 0.68 * flashGain;
   for (const rayA of [-halfFov, -halfFov * 0.35, 0, halfFov * 0.35, halfFov]) {
     const rLen = rayA === 0 ? coneR * 0.96 : coneR * (Math.abs(rayA) >= halfFov ? 1.0 : 0.82);
     ctx.beginPath();
@@ -1673,43 +1720,46 @@ export function drawCameraFlashCone(
   const brThick = 2;
 
   ctx.save();
-  ctx.translate(Math.round(vfDist), 0);
-  ctx.globalAlpha = Math.min(1, t * 1.25);
+  try {
+    ctx.translate(Math.round(vfDist), 0);
+    ctx.globalAlpha = Math.min(1, t * 1.25);
 
-  // Four L-shaped viewfinder corners with dark #0f172a outline backing
-  for (const sx of [-1, 1]) {
-    for (const sy of [-1, 1]) {
-      const cx = Math.round(sx * vfHalfW);
-      const cy = Math.round(sy * vfHalfH);
-      const hx = sx < 0 ? cx : cx - brLen;
-      const vy = sy < 0 ? cy : cy - brLen;
+    // Four L-shaped viewfinder corners with dark #0f172a outline backing
+    for (const sx of [-1, 1]) {
+      for (const sy of [-1, 1]) {
+        const cx = Math.round(sx * vfHalfW);
+        const cy = Math.round(sy * vfHalfH);
+        const hx = sx < 0 ? cx : cx - brLen;
+        const vy = sy < 0 ? cy : cy - brLen;
 
-      // Ink backing
-      rect(ctx, hx - 1, cy - 1, brLen + 2, brThick + 2, INK);
-      rect(ctx, cx - 1, vy - 1, brThick + 2, brLen + 2, INK);
-      // Bright viewfinder bracket
-      rect(ctx, hx, cy, brLen, brThick, '#ffffff');
-      rect(ctx, cx, vy, brThick, brLen, '#ffffff');
+        // Ink backing
+        rect(ctx, hx - 1, cy - 1, brLen + 2, brThick + 2, INK);
+        rect(ctx, cx - 1, vy - 1, brThick + 2, brLen + 2, INK);
+        // Bright viewfinder bracket
+        rect(ctx, hx, cy, brLen, brThick, '#ffffff');
+        rect(ctx, cx, vy, brThick, brLen, '#ffffff');
+      }
     }
-  }
 
-  // Central viewfinder focus reticle [ + ]
-  rect(ctx, -6, -2, 12, 4, INK);
-  rect(ctx, -2, -6, 4, 12, INK);
-  rect(ctx, -5, -1, 10, 2, '#facc15');
-  rect(ctx, -1, -5, 2, 10, '#facc15');
-  rect(ctx, -1, -1, 2, 2, '#ffffff');
+    // Central viewfinder focus reticle [ + ]
+    rect(ctx, -6, -2, 12, 4, INK);
+    rect(ctx, -2, -6, 4, 12, INK);
+    rect(ctx, -5, -1, 10, 2, '#facc15');
+    rect(ctx, -1, -5, 2, 10, '#facc15');
+    rect(ctx, -1, -1, 2, 2, '#ffffff');
 
-  // Tiny AF-lock indicator pip on top-left corner of viewfinder
-  if (Math.floor(now / 65) % 2 === 0 || t > 0.6) {
-    rect(ctx, -vfHalfW + 3, -vfHalfH + 3, 4, 4, INK);
-    rect(ctx, -vfHalfW + 4, -vfHalfH + 4, 2, 2, fl.colorOuter || '#ef4444');
+    // Tiny AF-lock indicator pip on top-left corner of viewfinder (steady when reduced motion is enabled)
+    if (reducedMotion || Math.floor(safeNow / 65) % 2 === 0 || t > 0.6) {
+      rect(ctx, -vfHalfW + 3, -vfHalfH + 3, 4, 4, INK);
+      rect(ctx, -vfHalfW + 4, -vfHalfH + 4, 2, 2, fl.colorOuter || '#ef4444');
+    }
+  } finally {
+    ctx.restore();
   }
-  ctx.restore();
 
   // 3. Shutter flash starburst at the lens origin (0, 0)
   const starArm = Math.max(8, Math.round((14 + t * 14) * Math.min(1.4, coneR / 110)));
-  ctx.globalAlpha = Math.min(1, t * 1.35);
+  ctx.globalAlpha = Math.min(1, t * 1.35 * flashGain);
 
   // Diagonal amber starburst rays
   const diagLen = starArm * 0.72;
@@ -1728,6 +1778,7 @@ export function drawCameraFlashCone(
 
   // Crisp cardinal pixel starburst at lens
   drawPixelStarburst(ctx, 0, 0, starArm, '#ffffff', '#fde047');
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }

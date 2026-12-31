@@ -44,6 +44,7 @@ import {
   subscribeVisibleDialogs,
 } from '../lib/externalDialogTracker';
 import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
+import { isPixelcoreReducedMotion } from '../lib/pixelcoreLighting2D';
 
 // ---------------------------------------------------------------------------
 // Constants & Storage
@@ -231,6 +232,7 @@ interface HudSnapshot {
   completionCoins: number;
   isNewBestScore: boolean;
   isNewBestCombo: boolean;
+  storageSaveFailed: boolean;
   lastCallout: string;
   rankIcon: PixelUiIconName;
   rankTitle: string;
@@ -257,6 +259,7 @@ interface EngineState {
   previousBest: number;
   isNewBestScore: boolean;
   isNewBestCombo: boolean;
+  storageSaveFailed: boolean;
   lastCallout: string;
   spawnTimer: number;
   burrows: BurrowSlot[];
@@ -519,9 +522,9 @@ function loadBestRecord(): WhackBestRecord {
   }
 }
 
-function saveBestRecord(rec: WhackBestRecord): void {
+function saveBestRecord(rec: WhackBestRecord): boolean {
   try {
-    if (typeof window === 'undefined' || !window.localStorage) return;
+    if (typeof window === 'undefined' || !window.localStorage) return false;
     window.localStorage.setItem(
       BEST_STORAGE_KEY,
       JSON.stringify({
@@ -529,8 +532,10 @@ function saveBestRecord(rec: WhackBestRecord): void {
         bestCombo: Math.max(0, Math.floor(rec.bestCombo)),
       })
     );
+    return true;
   } catch {
     // ignore storage errors
+    return false;
   }
 }
 
@@ -581,6 +586,7 @@ function createInitialEngine(mode: WhackModeId): EngineState {
     previousBest: 0,
     isNewBestScore: false,
     isNewBestCombo: false,
+    storageSaveFailed: false,
     lastCallout:
       typeof window !== 'undefined' &&
       (window.innerWidth < 768 || Boolean(window.matchMedia?.('(pointer: coarse)').matches))
@@ -648,6 +654,7 @@ function makeHudSnapshot(eng: EngineState): HudSnapshot {
     completionCoins: eng.completionCoins,
     isNewBestScore: eng.isNewBestScore,
     isNewBestCombo: eng.isNewBestCombo,
+    storageSaveFailed: eng.storageSaveFailed,
     lastCallout: eng.lastCallout,
     rankIcon: rank.icon,
     rankTitle: rank.title,
@@ -1185,7 +1192,7 @@ function drawCritterSprite(
     const pulse = Math.floor(elapsed * 12) % 2 === 0;
     const wy = y - 62 - (pulse ? 2 : 0);
     bevelRect(ctx, x - 24, wy, 48, 15, pulse ? '#dc2626' : '#991b1b', '#fef08a');
-    ctx.font = 'bold 9px monospace';
+    ctx.font = 'bold 10px monospace';
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ffffff';
     ctx.fillText('▲ 别敲!', x, wy + 11);
@@ -1231,7 +1238,7 @@ function drawBurrowFront(ctx: CanvasRenderingContext2D, b: BurrowSlot): void {
     (window.innerWidth < 768 || Boolean(window.matchMedia?.('(pointer: coarse)').matches));
   if (!isMobileOrCoarse) {
     bevelRect(ctx, x - 20, y + 14, 40, 15, '#1e293b', '#0f172a');
-    ctx.font = 'bold 9px monospace';
+    ctx.font = 'bold 10px monospace';
     ctx.textAlign = 'center';
     ctx.fillStyle = '#fde68a';
     ctx.fillText(`${keyLabel}·${digitLabel}`, x, y + 25);
@@ -1525,25 +1532,32 @@ export function FurryWhackMoleModal({
     eng.completionCoins = grantedCompletionCoins;
 
     const prevBest = loadBestRecord();
-    const isNewBestScore = eng.score > 0 && eng.score > eng.previousBest;
-    const isNewBestCombo = eng.maxCombo > 0 && eng.maxCombo > prevBest.bestCombo;
-    eng.isNewBestScore = isNewBestScore;
-    eng.isNewBestCombo = isNewBestCombo;
+    const beatBestScore = eng.score > 0 && eng.score > eng.previousBest;
+    const beatBestCombo = eng.maxCombo > 0 && eng.maxCombo > prevBest.bestCombo;
+    let bestSaveFailed = false;
+    eng.isNewBestScore = false;
+    eng.isNewBestCombo = false;
 
-    if (isNewBestScore || isNewBestCombo) {
+    if (beatBestScore || beatBestCombo) {
       const updated: WhackBestRecord = {
         bestScore: Math.max(prevBest.bestScore, eng.score),
         bestCombo: Math.max(prevBest.bestCombo, eng.maxCombo),
       };
-      saveBestRecord(updated);
-      setBest(updated);
+      if (saveBestRecord(updated)) {
+        eng.isNewBestScore = beatBestScore;
+        eng.isNewBestCombo = beatBestCombo;
+        setBest(updated);
+      } else {
+        bestSaveFailed = true;
+      }
     }
+    eng.storageSaveFailed = coinSaveFailed || bestSaveFailed;
 
     eng.lastCallout =
-      grantedCompletionCoins > 0
+      grantedCompletionCoins > 0 && !bestSaveFailed
         ? `时间到！本局得分 ${eng.score} · 结算奖励 +${grantedCompletionCoins} 蜜罐币！`
-        : coinSaveFailed
-          ? `时间到！本局得分 ${eng.score} · 存档写入失败，蜜罐币未入账`
+        : coinSaveFailed || bestSaveFailed
+          ? `时间到！本局得分 ${eng.score} · 存储空间不足，${coinSaveFailed ? '蜜罐币或纪录未保存' : '最佳纪录未保存'}`
           : completionCoins > 0
             ? `时间到！本局得分 ${eng.score} · 蜜罐钱包已达上限`
             : `时间到！本局得分 ${eng.score} · 需命中且满 60 分才可获结算奖励`;
@@ -1552,7 +1566,7 @@ export function FurryWhackMoleModal({
         eng.koiParticles,
         CANVAS_W / 2,
         CANVAS_H * 0.44,
-        isNewBestScore ? 34 : 22
+        eng.isNewBestScore ? 34 : 22
       );
     }
     playSfx(() => soundEngine.playDoorOpen());
@@ -2050,9 +2064,27 @@ export function FurryWhackMoleModal({
       wakeLoopRef.current?.();
     };
     resetFromSave();
+    const handleStorage = (ev: StorageEvent) => {
+      if (ev.storageArea !== window.localStorage) return;
+      if (
+        ev.key !== null &&
+        ev.key !== BEST_STORAGE_KEY &&
+        ev.key !== 'dongdong_lying_flat_v1'
+      ) {
+        return;
+      }
+      const freshBest = loadBestRecord();
+      setBest(freshBest);
+      setWalletCoins(getTownHoneyCoins());
+      if (engineRef.current.phase === 'ready') {
+        engineRef.current.previousBest = freshBest.bestScore;
+      }
+    };
     window.addEventListener('furrytown:save-slot-changed', resetFromSave);
+    window.addEventListener('storage', handleStorage);
     return () => {
       window.removeEventListener('furrytown:save-slot-changed', resetFromSave);
+      window.removeEventListener('storage', handleStorage);
     };
   }, [open]);
 
@@ -2385,7 +2417,7 @@ export function FurryWhackMoleModal({
           ctx.save();
           try {
 
-          if (eng.shakeTimer > 0) {
+          if (eng.shakeTimer > 0 && !isPixelcoreReducedMotion()) {
             const amp = eng.shakeIntensity * (eng.shakeTimer / 0.34);
             const sx = Math.round((Math.random() - 0.5) * 2 * amp);
             const sy = Math.round((Math.random() - 0.5) * 2 * amp);
@@ -2451,7 +2483,7 @@ export function FurryWhackMoleModal({
           }
 
           // Brief screen flash tint on bomb or Fever trigger
-          if (eng.flashTimer > 0) {
+          if (eng.flashTimer > 0 && !isPixelcoreReducedMotion()) {
             ctx.save();
             try {
               ctx.globalAlpha = clamp((eng.flashTimer / 0.24) * 0.28, 0, 0.28);
@@ -2936,6 +2968,11 @@ export function FurryWhackMoleModal({
                         : ''}
                     </span>
                   </div>
+                  {hud.storageSaveFailed && (
+                    <div className="mt-1.5 border border-rose-400/70 bg-rose-950/75 px-2.5 py-1 text-[11px] font-bold text-rose-200">
+                      × 存储空间不足，本局蜜罐币或最高纪录未能保存，请释放空间后重试。
+                    </div>
+                  )}
                   <div className="mt-2 flex gap-2 sm:mt-3 sm:gap-2.5 [@media(max-height:480px)]:mt-1.5">
                     <button
                       type="button"

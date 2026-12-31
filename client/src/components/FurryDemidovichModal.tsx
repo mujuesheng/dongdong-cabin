@@ -509,6 +509,34 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
       setSessionGraded(0);
       setSessionPassed(0);
       const onCoinsChanged = () => setHoneyCoins(getTownHoneyCoins());
+      const onStorage = (ev: StorageEvent) => {
+        try {
+          if (ev.storageArea !== window.localStorage) return;
+        } catch {
+          return;
+        }
+        if (
+          ev.key === null ||
+          ev.key === PROGRESS_STORAGE_KEY ||
+          ev.key === 'furry_town_active_slot_v1'
+        ) {
+          const reloaded = loadProgressSave();
+          progressRef.current = reloaded;
+          setProgress(reloaded);
+        }
+        if (ev.key === null || ev.key === 'dongdong_demidovich_ai_cfg_v1') {
+          setAiConfig(loadAiGraderConfig());
+        }
+        if (
+          ev.key === null ||
+          ev.key === 'dongdong_lying_flat_v1' ||
+          ev.key === 'dongdong_town_meta_v1' ||
+          ev.key === 'dongdong_town_honey_coins_v1' ||
+          ev.key === 'furry_town_active_slot_v1'
+        ) {
+          setHoneyCoins(getTownHoneyCoins());
+        }
+      };
       const onSaveSlotChanged = () => {
         abortGrading();
         activeSubmissionSeqRef.current += 1;
@@ -536,6 +564,10 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
         progressRef.current = reloaded;
         setProgress(reloaded);
         setHoneyCoins(getTownHoneyCoins());
+        setSelectedChapter('all');
+        setDifficultyFilter(0);
+        setStatusFilter('all');
+        setSearchQuery('');
         setReport(null);
         setCoinReward(null);
         setShowHint(false);
@@ -546,9 +578,11 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
       };
       window.addEventListener('dongdong:coins-changed', onCoinsChanged);
       window.addEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+      window.addEventListener('storage', onStorage);
       return () => {
         window.removeEventListener('dongdong:coins-changed', onCoinsChanged);
         window.removeEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+        window.removeEventListener('storage', onStorage);
       };
     } else {
       abortGrading();
@@ -637,14 +671,18 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
 
   const updateDraft = useCallback(
     (nextText: string) => {
-      setProgress((prev) => {
-        const next: DemidovichProgressSave = {
-          ...prev,
-          drafts: { ...prev.drafts, [currentProblem.id]: nextText },
-        };
-        saveProgressSave(next);
-        return next;
-      });
+      const prev = progressRef.current;
+      const next: DemidovichProgressSave = {
+        ...prev,
+        drafts: { ...prev.drafts, [currentProblem.id]: nextText },
+      };
+      progressRef.current = next;
+      setProgress(next);
+      if (!saveProgressSave(next)) {
+        setStorageError('本地存档写入失败，当前答题草稿未能持久化，请检查浏览器存储空间');
+      } else {
+        setStorageError((cur) => (cur && cur.includes('草稿') ? null : cur));
+      }
     },
     [currentProblem.id]
   );
@@ -784,9 +822,6 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
       if (!mountedRef.current || seq !== activeSubmissionSeqRef.current) return;
       setReport(res);
       setSessionGraded((n) => n + 1);
-      if (res.passed) {
-        setSessionPassed((n) => n + 1);
-      }
 
       const prev = progressRef.current;
       const old = prev.records[currentProblem.id];
@@ -894,6 +929,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
         dailySolvedProblemIds: nextDailySolvedIds,
       };
       const totalEarned = rewardItems.reduce((sum, item) => sum + item.amount, 0);
+      let persistedOk = false;
       if (!saveProgressSave(nextSave)) {
         progressRef.current = prev;
         setProgress(prev);
@@ -917,17 +953,28 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
             setHoneyCoins(credit.coins);
             setCoinReward({ total: credit.appliedDelta, items: rewardItems });
             setStorageError(null);
+            persistedOk = true;
           }
+        } else {
+          setStorageError(null);
+          persistedOk = true;
         }
       }
 
-      if (res.totalScore >= 85) {
-        soundEngine.playSecretUnlock();
-        triggerCelebration();
-      } else if (res.passed) {
-        soundEngine.playHeal();
+      if (!persistedOk) {
+        soundEngine.playHurt();
       } else {
-        soundEngine.playHit();
+        if (res.passed) {
+          setSessionPassed((n) => n + 1);
+        }
+        if (res.totalScore >= 85) {
+          soundEngine.playSecretUnlock();
+          triggerCelebration();
+        } else if (res.passed) {
+          soundEngine.playHeal();
+        } else {
+          soundEngine.playHit();
+        }
       }
     } catch (err) {
       if (err instanceof Error && err.name === 'AbortError') return;
@@ -1963,6 +2010,26 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
               </div>
             </section>
 
+            {storageError && (
+              <div
+                role="alert"
+                className="flex items-center justify-between gap-2 border border-[#c86b6b] bg-[#fbeeed] px-3.5 py-2.5 text-xs font-medium text-[#8c2626]"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <AlertCircle className="h-4 w-4 shrink-0" />
+                  <span>{storageError}</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setStorageError(null)}
+                  className="shrink-0 text-[#8c2626] hover:opacity-75 cursor-pointer"
+                  aria-label="关闭存储提示"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
+
             {/* 3. AI Grading Report Card */}
             {report && (
               <section
@@ -1970,22 +2037,6 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                   report.passed ? 'border-[#1e6b52]/65' : 'border-[#c86b6b]/75'
                 }`}
               >
-                {storageError && (
-                  <div className="flex items-center justify-between gap-2 border border-[#c86b6b] bg-[#fbeeed] px-3.5 py-2.5 text-xs font-medium text-[#8c2626]">
-                    <span className="inline-flex items-center gap-2">
-                      <AlertCircle className="h-4 w-4 shrink-0" />
-                      <span>{storageError}</span>
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setStorageError(null)}
-                      className="shrink-0 text-[#8c2626] hover:opacity-75 cursor-pointer"
-                      aria-label="关闭存储提示"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                )}
 
                 {/* Honey Coin Reward Breakdown Banner */}
                 {coinReward !== null && coinReward.total > 0 && (

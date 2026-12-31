@@ -4,6 +4,8 @@
 // Pure crisp 2px pixel-art rendering — zero shadowBlur.
 // ============================================================================
 
+import { isPixelcoreReducedMotion } from './pixelcoreLighting2D';
+
 export interface SecretWallEntity {
   id: string;
   x: number;
@@ -305,11 +307,14 @@ function drawIntactSecretWall(
   const idHash = hashRoomId(sw.id);
 
   // Subtle physical hit-shake on impact or micro-tremor when 1 HP remains
-  const shakeX = hitFlash
-    ? (Math.floor(now / 28) % 2 === 0 ? 2 : -2) * roomDir
-    : damageStage >= 2 && Math.floor(now / 140) % 9 === 0
-      ? roomDir
-      : 0;
+  const safeNow = Number.isFinite(now) ? Math.max(0, now) : 0;
+  const shakeX = isPixelcoreReducedMotion()
+    ? 0
+    : hitFlash
+      ? (Math.floor(safeNow / 28) % 2 === 0 ? 2 : -2) * roomDir
+      : damageStage >= 2 && Math.floor(safeNow / 140) % 9 === 0
+        ? roomDir
+        : 0;
 
   const ox = Math.round(sw.x + shakeX);
   const oy = Math.round(sw.y);

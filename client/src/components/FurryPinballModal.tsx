@@ -12,6 +12,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
+import { isPixelcoreReducedMotion } from '../lib/pixelcoreLighting2D';
 import {
   isElementOccludedByBlockingDialog,
   isElementTopmostDialog,
@@ -990,6 +991,9 @@ interface PinballGameState {
 
   sessionCoinsAwarded: number;
   lastRewardedScore: boolean;
+  recordPersisted: boolean;
+  creditFailed: boolean;
+  storageWarning: boolean;
 }
 
 interface HudSnapshot {
@@ -1015,6 +1019,8 @@ interface HudSnapshot {
   leftPressed: boolean;
   rightPressed: boolean;
   sessionCoinsAwarded: number;
+  creditFailed: boolean;
+  storageWarning: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -1084,12 +1090,14 @@ function loadBestScore(): number {
   }
 }
 
-function saveBestScore(score: number): void {
-  if (typeof window === 'undefined') return;
+function saveBestScore(score: number): boolean {
+  if (typeof window === 'undefined' || !window.localStorage) return false;
   try {
     window.localStorage.setItem(BEST_STORAGE_KEY, String(Math.floor(score)));
+    return true;
   } catch {
     // ignore storage errors
+    return false;
   }
 }
 
@@ -1187,6 +1195,9 @@ function createInitialState(bestScore: number): PinballGameState {
 
     sessionCoinsAwarded: 0,
     lastRewardedScore: false,
+    recordPersisted: false,
+    creditFailed: false,
+    storageWarning: false,
   };
 }
 
@@ -1446,6 +1457,8 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
       leftPressed: false,
       rightPressed: false,
       sessionCoinsAwarded: 0,
+      creditFailed: false,
+      storageWarning: false,
     };
   });
 
@@ -1468,7 +1481,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
   const syncHud = useCallback(() => {
     const s = stateRef.current;
     const waitingLaunch = s.balls.some((b) => !b.inPlayfield);
-    const isNewRecord = s.score > 0 && s.score > s.previousBest;
+    const isNewRecord = s.recordPersisted && s.score > 0 && s.score > s.previousBest;
     const multiplier = MULTIPLIER_STEPS[s.multIndex];
     const activeBalls = s.balls.length;
     const isMultiball = s.balls.filter((b) => b.inPlayfield).length >= 2;
@@ -1507,7 +1520,9 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
         prev.waitingLaunch === waitingLaunch &&
         prev.leftPressed === s.leftFlipperPressed &&
         prev.rightPressed === s.rightFlipperPressed &&
-        prev.sessionCoinsAwarded === s.sessionCoinsAwarded
+        prev.sessionCoinsAwarded === s.sessionCoinsAwarded &&
+        prev.creditFailed === s.creditFailed &&
+        prev.storageWarning === s.storageWarning
       ) {
         return prev;
       }
@@ -1534,6 +1549,8 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
         leftPressed: s.leftFlipperPressed,
         rightPressed: s.rightFlipperPressed,
         sessionCoinsAwarded: s.sessionCoinsAwarded,
+        creditFailed: s.creditFailed,
+        storageWarning: s.storageWarning,
       };
     });
   }, []);
@@ -1614,8 +1631,14 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
       s.score += gained;
       const storedBest = loadBestScore();
       if (s.score > storedBest) {
-        s.bestScore = s.score;
-        saveBestScore(s.bestScore);
+        if (saveBestScore(s.score)) {
+          s.bestScore = s.score;
+          s.recordPersisted = true;
+        } else {
+          s.bestScore = storedBest;
+          s.recordPersisted = false;
+          s.storageWarning = true;
+        }
       } else if (storedBest !== s.bestScore) {
         s.bestScore = storedBest;
       }
@@ -1900,10 +1923,30 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
     };
 
     resetForActiveSlot();
+    const handleStorage = (ev: StorageEvent) => {
+      if (ev.storageArea !== window.localStorage) return;
+      if (
+        ev.key !== null &&
+        ev.key !== BEST_STORAGE_KEY &&
+        ev.key !== 'dongdong_lying_flat_v1'
+      ) {
+        return;
+      }
+      setWalletCoins(getTownHoneyCoins());
+      const storedBest = loadBestScore();
+      const s = stateRef.current;
+      s.bestScore = s.recordPersisted ? Math.max(s.score, storedBest) : storedBest;
+      if (s.score === 0) {
+        s.previousBest = storedBest;
+      }
+      syncHud();
+    };
     window.addEventListener('furrytown:save-slot-changed', resetForActiveSlot);
+    window.addEventListener('storage', handleStorage);
 
     return () => {
       window.removeEventListener('furrytown:save-slot-changed', resetForActiveSlot);
+      window.removeEventListener('storage', handleStorage);
       if (rafRef.current !== null) {
         cancelAnimationFrame(rafRef.current);
         rafRef.current = null;
@@ -2913,7 +2956,10 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                   if (!credit.ok) {
                     s.lastRewardedScore = false;
                     s.sessionCoinsAwarded = 0;
+                    s.creditFailed = true;
+                    s.storageWarning = true;
                   } else {
+                    s.creditFailed = false;
                     s.sessionCoinsAwarded = credit.appliedDelta;
                     if (credit.appliedDelta > 0 && !mutedRef.current) {
                       soundEngine.playSecretUnlock();
@@ -2921,6 +2967,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                   }
                 } else {
                   s.sessionCoinsAwarded = 0;
+                  s.creditFailed = false;
                   setWalletCoins(getTownHoneyCoins());
                 }
               }
@@ -2939,7 +2986,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
       try {
 
       // Micro screen shake
-      if (s.shakeTimer > 0) {
+      if (s.shakeTimer > 0 && !isPixelcoreReducedMotion()) {
         const intensity = s.shakeMag * (s.shakeTimer / 0.25);
         const sx = (Math.random() - 0.5) * 2 * intensity;
         const sy = (Math.random() - 0.5) * 2 * intensity;
@@ -3037,7 +3084,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
         ctx.fillStyle = mult >= 5 ? '#facc15' : mult >= 2 ? '#67e8f9' : 'rgba(148, 163, 184, 0.55)';
         ctx.font = '900 20px ui-monospace, SFMono-Regular, Menlo, monospace';
         ctx.fillText(`×${mult}`, PLAY_CENTER_X, 431);
-        ctx.font = '700 8px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.font = '700 10px ui-monospace, SFMono-Regular, Menlo, monospace';
         ctx.fillStyle = 'rgba(203, 213, 225, 0.65)';
         ctx.fillText('MULTIPLIER', PLAY_CENTER_X, 449);
       } finally {
@@ -3312,7 +3359,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
           ctx.stroke();
 
           ctx.fillStyle = 'rgba(250, 204, 21, 0.45)';
-          ctx.font = '900 9px ui-monospace, monospace';
+          ctx.font = '900 10px ui-monospace, monospace';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText('✓', dtg.x + dtg.normalX * 12, midY);
@@ -3455,7 +3502,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
           );
 
           ctx.fillStyle = '#e0f2fe';
-          ctx.font = '800 8px ui-monospace, monospace';
+          ctx.font = '800 10px ui-monospace, monospace';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText(
@@ -3620,7 +3667,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
         ctx.save();
         try {
           ctx.globalAlpha = alpha;
-          ctx.font = `900 ${Math.round(12 * pop.scale)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+          ctx.font = `900 ${Math.max(10, Math.round(12 * pop.scale))}px ui-monospace, SFMono-Regular, Menlo, monospace`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           // Crisp pixel outline
@@ -4146,6 +4193,11 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                     <div className="mt-2.5 inline-flex items-center gap-1.5 border-2 border-amber-400 bg-[#2b1908] px-3 py-1 text-xs font-black text-amber-200">
                       <PixelUiIcon name="honey" size={14} />
                       <span>获得 +{hud.sessionCoinsAwarded} 蜜罐币！</span>
+                    </div>
+                  )}
+                  {(hud.creditFailed || hud.storageWarning) && (
+                    <div className="mt-2 border border-rose-400/70 bg-rose-950/75 px-3 py-1.5 text-[11px] font-bold text-rose-200">
+                      × 存储空间不足，{hud.creditFailed ? '本局蜜罐币或最高纪录未能保存' : '本局最高纪录未能保存'}，请释放空间后重试。
                     </div>
                   )}
 

@@ -569,11 +569,22 @@ export function drawPixelfxSwordCombo(
   colCore: string,
   now: number
 ): void {
-  if (!Number.isFinite(se.maxLife) || se.maxLife <= 0 || !Number.isFinite(se.life)) return;
+  if (
+    !Number.isFinite(se.x) ||
+    !Number.isFinite(se.y) ||
+    !Number.isFinite(se.angle) ||
+    !Number.isFinite(se.maxLife) ||
+    se.maxLife <= 0 ||
+    !Number.isFinite(se.life)
+  ) {
+    return;
+  }
+  const safeNow = Number.isFinite(now) ? Math.max(0, now) : 0;
+  const safeRadius = Number.isFinite(se.radius) && se.radius > 0 ? se.radius : 42;
   const t = Math.max(0, Math.min(1, se.life / se.maxLife));
   const progress = 1 - t;
   const step = se.comboStep ?? 0;
-  const r = Math.max(32, se.radius * 0.88);
+  const r = Math.max(32, safeRadius * 0.88);
   const thickBoost = Math.min(2.0, Math.max(1, r / 66));
   const theme = resolveMeacElementTheme({
     weaponId: se.weaponId,
@@ -645,21 +656,29 @@ export function drawPixelfxSwordCombo(
       ctx.globalAlpha = Math.min(1, t * 1.15);
       ctx.lineWidth = Math.max(1.5, 2.6 * thickBoost * t);
       ctx.beginPath();
-      ctx.ellipse(len * rs.frac, 0, 4.5 * thickBoost, rs.ry * thickBoost * t, 0, 0, Math.PI * 2);
+      ctx.ellipse(
+        len * rs.frac,
+        0,
+        Math.max(0.5, 4.5 * thickBoost),
+        Math.max(0.5, rs.ry * thickBoost * t),
+        0,
+        0,
+        Math.PI * 2
+      );
       ctx.stroke();
     }
 
     // 6) Pixel-snapped trailing speed sparks bursting from the spearhead!
-    const seed = Math.floor(now / 36);
+    const sparkSeed = Math.floor(safeNow / 36);
     for (let i = 0; i < 6; i++) {
       const spX = Math.round(len * (0.35 + ((i * 0.13 + progress * 0.5) % 0.65)));
-      const spY = Math.round(((i % 2 === 0 ? -1 : 1) * (4 + ((i * 5 + seed) % 10))) * thickBoost);
+      const spY = Math.round(((i % 2 === 0 ? -1 : 1) * (4 + ((i * 5 + sparkSeed) % 10))) * thickBoost);
       const spW = Math.max(3, Math.round((7 - i * 0.6) * t));
       rect(ctx, spX, spY, spW, 2, i % 2 === 0 ? '#ffffff' : colCore);
     }
 
     // 7) MEAC SCCut.fx Spatial Dimension-Cut Flash right through the piercing lunge core!
-    drawMeacDimensionCut(ctx, len * 0.56, 0, 0, len * 1.05, 5.5 * thickBoost, colOuter, colCore, t, now);
+    drawMeacDimensionCut(ctx, len * 0.56, 0, 0, len * 1.05, 5.5 * thickBoost, colOuter, colCore, t, safeNow);
 
     // 8) Starburst glint right at the piercing tip
     const tipFlash = Math.round(11 * thickBoost * t);
@@ -693,7 +712,7 @@ export function drawPixelfxSwordCombo(
     colCore,
     lifeRatio: t,
     theme,
-    now,
+    now: safeNow,
     flipDir: dir,
     perspectiveY: step === 1 ? 0.78 : 0.88,
     planeAngle: step === 1 ? -0.18 : 0.15,
@@ -713,7 +732,7 @@ export function drawPixelfxSwordCombo(
       colCore: '#ffffff',
       lifeRatio: t * 0.78,
       theme,
-      now,
+      now: safeNow,
       flipDir: dir,
       perspectiveY: 0.72,
       planeAngle: 0.22,

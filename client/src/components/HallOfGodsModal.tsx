@@ -226,6 +226,9 @@ export function HallOfGodsModal({
     };
     const handleSaveSlotChanged = () => {
       backdropDownRef.current = false;
+      setStageFilter('all');
+      setMedalFilter('all');
+      setMobileFiltersOpen(false);
       refresh();
     };
     const handleKeyDown = (e: KeyboardEvent) => {

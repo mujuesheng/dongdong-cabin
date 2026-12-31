@@ -1,4 +1,5 @@
 import { rect, bevelRect } from './pixelRenderer';
+import { isPixelcoreReducedMotion } from './pixelcoreLighting2D';
 import type { BiomeDef, BiomeBackdropStyle } from './dungeonBiomes';
 
 // ============================================================================
@@ -1189,12 +1190,14 @@ export function drawBiomeSawblade(
   biome: BiomeDef,
   now: number
 ): void {
-  const r = Math.max(6, radius);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+  const safeNow = Number.isFinite(now) ? Math.max(0, now) : 0;
+  const r = Number.isFinite(radius) ? Math.max(6, radius) : 14;
   const skin = getBiomeTrapSkin(biome);
   const cx = Math.round(x);
   const cy = Math.round(y);
-  const spin = now * 0.0085;
-  const pulse = 0.5 + 0.5 * Math.sin(now * 0.009);
+  const spin = safeNow * 0.0085;
+  const pulse = 0.5 + 0.5 * Math.sin(safeNow * 0.009);
 
   ctx.save();
   try {
@@ -1436,12 +1439,20 @@ function drawPendulumTrap(
   skin: BiomeTrapSkin,
   now: number
 ) {
-  const pos = getPendulumBallPos(trap, now);
+  const safeNow = Number.isFinite(now) ? Math.max(0, now) : 0;
+  const reducedMotion = isPixelcoreReducedMotion();
+  const pos = getPendulumBallPos(trap, safeNow);
   const bx = Math.round(pos.x);
   const by = Math.round(pos.y);
-  const r = Math.max(8, trap.ballRadius);
-  const pulse = 0.5 + 0.5 * Math.sin(now * 0.008);
-  const swingArg = now * 0.001 * trap.speed + trap.phase;
+  const r = Number.isFinite(trap.ballRadius) ? Math.max(8, trap.ballRadius) : 14;
+  const safeSpeed = Number.isFinite(trap.speed) ? trap.speed : 0;
+  const safePhase = Number.isFinite(trap.phase) ? trap.phase : 0;
+  const safeMaxAngle = Number.isFinite(trap.maxAngle) ? trap.maxAngle : 0;
+  const safePivotX = Number.isFinite(trap.pivotX) ? trap.pivotX : 0;
+  const safePivotY = Number.isFinite(trap.pivotY) ? trap.pivotY : 0;
+  const safeArmLength = Number.isFinite(trap.armLength) ? trap.armLength : 0;
+  const pulse = reducedMotion ? 0.5 : 0.5 + 0.5 * Math.sin(safeNow * 0.008);
+  const swingArg = safeNow * 0.001 * safeSpeed + safePhase;
   const velCos = Math.cos(swingArg);
   const speedNorm = Math.abs(velCos); // 0 at apex turnaround, 1 at fastest bottom sweep
   const nearApex = speedNorm < 0.34;
@@ -1453,9 +1464,9 @@ function drawPendulumTrap(
     const arcSteps = 6;
     for (let i = 0; i <= arcSteps; i++) {
       const frac = i / arcSteps; // 0..1
-      const a = -trap.maxAngle + frac * (trap.maxAngle * 2);
-      const ax = Math.round(trap.pivotX + Math.sin(a) * trap.armLength);
-      const ay = Math.round(trap.pivotY + Math.cos(a) * trap.armLength);
+      const a = -safeMaxAngle + frac * (safeMaxAngle * 2);
+      const ax = Math.round(safePivotX + Math.sin(a) * safeArmLength);
+      const ay = Math.round(safePivotY + Math.cos(a) * safeArmLength);
       const isEnd = i === 0 || i === arcSteps;
       if (isEnd) {
         const approachingThisEnd =
@@ -1473,23 +1484,23 @@ function drawPendulumTrap(
   }
 
   // 1. Carved ceiling mount bracket + turnaround warning rim tick near apex
-  bevelRect(ctx, trap.pivotX - 10, trap.pivotY - 5, 20, 10, skin.metalMid, OUTLINE);
-  rect(ctx, trap.pivotX - 8, trap.pivotY - 3, 16, 2, skin.metalDark);
-  rect(ctx, trap.pivotX - 2, trap.pivotY - 2, 4, 4, nearApex ? '#ffffff' : skin.accent);
+  bevelRect(ctx, safePivotX - 10, safePivotY - 5, 20, 10, skin.metalMid, OUTLINE);
+  rect(ctx, safePivotX - 8, safePivotY - 3, 16, 2, skin.metalDark);
+  rect(ctx, safePivotX - 2, safePivotY - 2, 4, 4, nearApex ? '#ffffff' : skin.accent);
   if (nearApex) {
     drawPixelWarningRim(
       ctx,
-      trap.pivotX - 11,
-      trap.pivotY - 6,
+      safePivotX - 11,
+      safePivotY - 6,
       22,
       12,
-      Math.floor(now / 60) % 2 === 0 ? '#ffffff' : skin.glow,
+      reducedMotion || Math.floor(safeNow / 60) % 2 === 0 ? '#ffffff' : skin.glow,
       4
     );
   }
 
   // 2. Pixel chain links from pivot to wrecking ball
-  drawPixelChain(ctx, trap.pivotX, trap.pivotY + 2, bx, by, skin);
+  drawPixelChain(ctx, safePivotX, safePivotY + 2, bx, by, skin);
 
   // 3. Spiked biome wrecking ball
   ctx.save();
@@ -1856,11 +1867,13 @@ function drawFlameVentTrap(
   skin: BiomeTrapSkin,
   now: number
 ) {
-  const st = getFlameVentState(trap, now);
+  const safeNow = Number.isFinite(now) ? Math.max(0, now) : 0;
+  const reducedMotion = isPixelcoreReducedMotion();
+  const st = getFlameVentState(trap, safeNow);
   const pal = JET_PALETTES[skin.jetStyle];
-  const x = Math.round(trap.x);
-  const y = Math.round(trap.y);
-  const w = Math.max(10, Math.round(trap.width));
+  const x = Math.round(Number.isFinite(trap.x) ? trap.x : 0);
+  const y = Math.round(Number.isFinite(trap.y) ? trap.y : 0);
+  const w = Number.isFinite(trap.width) ? Math.max(10, Math.round(trap.width)) : 16;
   const nozzleH = 8;
   const nozzleY = trap.dir === 'up' ? y - nozzleH + 2 : y - 2;
   const mouthY = trap.dir === 'up' ? nozzleY : nozzleY + nozzleH;
@@ -1873,14 +1886,14 @@ function drawFlameVentTrap(
   if (st.telegraph) {
     const charge = st.ratio;
     const imminent = charge >= 0.78;
-    const strobe = Math.floor(now / 55) % 2 === 0;
-    const jetH = Math.max(12, Math.round(trap.jetHeight));
+    const strobe = reducedMotion ? true : Math.floor(safeNow / 55) % 2 === 0;
+    const jetH = Number.isFinite(trap.jetHeight) ? Math.max(12, Math.round(trap.jetHeight)) : 48;
     const tipY = mouthY + dirSign * jetH;
     const midX = x + Math.round(w * 0.5);
 
     // Crisp integer-pixel full-width danger corridor flank ticks (shows exact active hitbox)
     const tickSpacing = 10;
-    const marchPx = Math.floor((now * (0.045 + charge * 0.055)) % tickSpacing);
+    const marchPx = reducedMotion ? 0 : Math.floor((safeNow * (0.045 + charge * 0.055)) % tickSpacing);
     const railCol = imminent && strobe ? '#ffffff' : charge > 0.45 ? pal.core : pal.mid;
     ctx.globalAlpha = 0.32 + 0.58 * charge;
     for (let d = marchPx; d <= jetH; d += tickSpacing) {
@@ -1988,7 +2001,7 @@ function drawFlameVentTrap(
   // High-contrast warning rim & 3-beat countdown ticks on nozzle during wind-up telegraph
   if (st.telegraph) {
     const imminent = st.ratio >= 0.78;
-    const strobe = Math.floor(now / 55) % 2 === 0;
+    const strobe = reducedMotion ? true : Math.floor(safeNow / 55) % 2 === 0;
     const rimCol = imminent && strobe ? '#ffffff' : st.ratio >= 0.5 ? pal.core : pal.mid;
     drawPixelWarningRim(ctx, x - 3, nozzleY - 1, w + 6, nozzleH + 2, rimCol, imminent ? 0 : 4);
     // 3 sequential charge pips along nozzle housing
@@ -2012,11 +2025,13 @@ function drawLaserGateTrap(
   skin: BiomeTrapSkin,
   now: number
 ) {
-  const st = getLaserGateState(trap, now);
-  const x1 = Math.round(trap.x1);
-  const y1 = Math.round(trap.y1);
-  const x2 = Math.round(trap.x2);
-  const y2 = Math.round(trap.y2);
+  const safeNow = Number.isFinite(now) ? Math.max(0, now) : 0;
+  const reducedMotion = isPixelcoreReducedMotion();
+  const st = getLaserGateState(trap, safeNow);
+  const x1 = Math.round(Number.isFinite(trap.x1) ? trap.x1 : 0);
+  const y1 = Math.round(Number.isFinite(trap.y1) ? trap.y1 : 0);
+  const x2 = Math.round(Number.isFinite(trap.x2) ? trap.x2 : 0);
+  const y2 = Math.round(Number.isFinite(trap.y2) ? trap.y2 : 0);
 
   ctx.save();
   try {
@@ -2031,9 +2046,9 @@ function drawLaserGateTrap(
     const nx = -uy; // perpendicular unit normal for beam-width ticks
     const ny = ux;
     const imminent = st.ratio >= 0.78;
-    const strobe = Math.floor(now / 50) % 2 === 0;
+    const strobe = reducedMotion ? true : Math.floor(safeNow / 50) % 2 === 0;
     const step = 8;
-    const march = (now * (0.04 + st.ratio * 0.06)) % step;
+    const march = reducedMotion ? 0 : (safeNow * (0.04 + st.ratio * 0.06)) % step;
 
     // Crisp marching integer-pixel sightline ticks along exact beam vector
     ctx.globalAlpha = 0.35 + 0.6 * st.ratio;
@@ -2121,7 +2136,7 @@ function drawLaserGateTrap(
   // 3. Twin mounted emitter pylons
   ctx.globalAlpha = 1;
   const laserImminent = st.telegraph && st.ratio >= 0.78;
-  const laserStrobe = Math.floor(now / 50) % 2 === 0;
+  const laserStrobe = reducedMotion ? true : Math.floor(safeNow / 50) % 2 === 0;
   const drawEmitter = (ex: number, ey: number) => {
     bevelRect(ctx, ex - 6, ey - 6, 12, 12, skin.metalMid, OUTLINE);
     rect(ctx, ex - 4, ey - 4, 8, 8, skin.metalDark);
@@ -2167,20 +2182,23 @@ function drawCrusherTrap(
   skin: BiomeTrapSkin,
   now: number
 ) {
-  const cr = getCrusherRect(trap, now);
+  const safeNow = Number.isFinite(now) ? Math.max(0, now) : 0;
+  const reducedMotion = isPixelcoreReducedMotion();
+  const cr = getCrusherRect(trap, safeNow);
   // Sync exact shudder progress (0..1 across t in [0.30, 0.44)) for 3-beat telegraph ticks
-  const period = Math.max(600, trap.periodMs);
-  const cycle = (((now + trap.phaseMs) % period) + period) % period;
+  const period = Number.isFinite(trap.periodMs) ? Math.max(600, trap.periodMs) : 2000;
+  const safePhase = Number.isFinite(trap.phaseMs) ? trap.phaseMs : 0;
+  const cycle = (((safeNow + safePhase) % period) + period) % period;
   const phaseT = cycle / period;
   const shudderRatio = cr.shudder ? Math.max(0, Math.min(1, (phaseT - 0.3) / 0.14)) : 0;
   const crusherImminent = cr.shudder && shudderRatio >= 0.72;
-  const crusherStrobe = Math.floor(now / 50) % 2 === 0;
+  const crusherStrobe = reducedMotion ? true : Math.floor(safeNow / 50) % 2 === 0;
 
-  const tremorX = cr.shudder ? Math.round(Math.sin(now * 0.12) * (crusherImminent ? 3 : 2)) : 0;
+  const tremorX = !reducedMotion && cr.shudder ? Math.round(Math.sin(safeNow * 0.12) * (crusherImminent ? 3 : 2)) : 0;
   const bx = Math.round(cr.x) + tremorX;
   const by = Math.round(cr.y);
-  const bw = Math.max(16, Math.round(cr.w));
-  const bh = Math.max(16, Math.round(cr.h));
+  const bw = Number.isFinite(cr.w) ? Math.max(16, Math.round(cr.w)) : 32;
+  const bh = Number.isFinite(cr.h) ? Math.max(16, Math.round(cr.h)) : 28;
 
   ctx.save();
   try {

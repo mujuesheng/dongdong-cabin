@@ -163,6 +163,7 @@ export function drawSteppedPixelWaterSurface(
   const rawPx = rect.pxSize ?? 2;
   const p = Math.max(2, Math.round(Number.isFinite(rawPx) ? rawPx : 2));
   const safeSwashHeight = Number.isFinite(swashHeight) ? Math.max(0, swashHeight) : 0;
+  const safeFlowDir = Number.isFinite(flowDir) ? flowDir : 1;
   const pal = Object.prototype.hasOwnProperty.call(WATER_PALETTES, archetype)
     ? WATER_PALETTES[archetype]
     : WATER_PALETTES.ocean;
@@ -171,7 +172,7 @@ export function drawSteppedPixelWaterSurface(
   const stepIdx = isPixelcoreReducedMotion() ? 0 : Math.floor(safeTimeSec * calmFps);
   const tStep = isPixelcoreReducedMotion() ? 0 : stepIdx / calmFps;
 
-  const cacheKey = `${archetype}|${rw}x${rh}|${p}|${safeSwashHeight}|${flowDir}`;
+  const cacheKey = `${archetype}|${rw}x${rh}|${p}|${safeSwashHeight}|${safeFlowDir}`;
   const entry = getOrCreateWaterCache(cacheKey, rw, rh);
 
   if (entry) {
@@ -182,7 +183,7 @@ export function drawSteppedPixelWaterSurface(
 
       const cols = Math.ceil(rw / p);
       const rows = Math.ceil(rh / p);
-      const drift = flowDir * Math.floor(tStep * (archetype === 'ocean' ? 14 : 7));
+      const drift = safeFlowDir * Math.floor(tStep * (archetype === 'ocean' ? 14 : 7));
       const waveFreq = archetype === 'ocean' ? 0.16 : 0.22;
       const hiLen = (archetype === 'ocean' ? 3 : 2) * p;
       const segLen = 2 * p;
@@ -262,6 +263,7 @@ export function drawSteppedPixelWaterSurface(
       }
     }
 
+    if (!ctx.canvas || ctx.canvas.width <= 0 || ctx.canvas.height <= 0) return;
     ctx.drawImage(entry.canvas, rx, ry, rw, rh);
     return;
   }

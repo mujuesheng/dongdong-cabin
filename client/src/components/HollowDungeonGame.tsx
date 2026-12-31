@@ -101,6 +101,7 @@ const DungeonVictoryCertificateModal = lazy(() =>
 import {
   appendDungeonClearRecord,
   loadDungeonClearRecords,
+  wasLastDungeonClearRecordPersisted,
   type DungeonClearRecord,
 } from '../lib/dungeonClearRecords';
 import {
@@ -2245,8 +2246,9 @@ export function HollowDungeonGame({
     const applyGlobalShakeSetting = (enabled: boolean) => {
       screenShakeEnabledRef.current = enabled;
       setGlobalScreenShakeEnabled(enabled);
-      setCameraShakeStrength(simRef.current.cam, enabled ? shakeStrengthRef.current : 0);
-      if (!enabled) {
+      const effectiveEnabled = enabled && !isPixelcoreReducedMotion();
+      setCameraShakeStrength(simRef.current.cam, effectiveEnabled ? shakeStrengthRef.current : 0);
+      if (!effectiveEnabled) {
         simRef.current.shakeTrauma = 0;
         simRef.current.shakeOffsetX = 0;
         simRef.current.shakeOffsetY = 0;
@@ -2297,7 +2299,8 @@ export function HollowDungeonGame({
     saveWebGL2Prefs(nextPrefs);
   };
   useEffect(() => {
-    const effectiveShake = screenShakeEnabledRef.current ? shakeStrength : 0;
+    const effectiveShake =
+      screenShakeEnabledRef.current && !isPixelcoreReducedMotion() ? shakeStrength : 0;
     setCameraShakeStrength(simRef.current.cam, effectiveShake);
     if (effectiveShake <= 0) {
       simRef.current.shakeTrauma = 0;
@@ -2329,7 +2332,13 @@ export function HollowDungeonGame({
     dirX?: number,
     dirY?: number
   ): void => {
-    if (!screenShakeEnabledRef.current || power <= 0 || durationMs <= 0 || cam.shakeStrength <= 0) return;
+    if (
+      !screenShakeEnabledRef.current ||
+      isPixelcoreReducedMotion() ||
+      power <= 0 ||
+      durationMs <= 0 ||
+      cam.shakeStrength <= 0
+    ) return;
     const s = simRef.current;
     const durScale = Math.min(1.25, Math.max(0.45, durationMs / 160));
     const deltaTrauma = Math.min(0.62, (power / 12) * durScale);
@@ -2343,7 +2352,12 @@ export function HollowDungeonGame({
   const stepTraumaShake = (dtMs: number): { ox: number; oy: number } => {
     const s = simRef.current;
     const safeDtSec = Math.max(0, Math.min(0.1, dtMs / 1000));
-    if (!screenShakeEnabledRef.current || s.cam.shakeStrength <= 0 || s.shakeTrauma <= 0.005) {
+    if (
+      !screenShakeEnabledRef.current ||
+      isPixelcoreReducedMotion() ||
+      s.cam.shakeStrength <= 0 ||
+      s.shakeTrauma <= 0.005
+    ) {
       s.shakeTrauma = 0;
       s.shakeOffsetX = 0;
       s.shakeOffsetY = 0;
@@ -3081,10 +3095,59 @@ export function HollowDungeonGame({
       setShakeStrength(nextFeel.shakeStrength);
       setReduceFlash(nextFeel.reduceFlash);
     };
+    const onStorageChanged = (ev: StorageEvent) => {
+      if (ev.storageArea !== window.localStorage) return;
+      if (ev.key === null || ev.key === 'furry_town_active_slot_v1') {
+        onSaveSlotChanged();
+        return;
+      }
+      if (ev.key === 'dongdong_dungeon_clear_records_v1') {
+        const nextClearRecords = loadDungeonClearRecords();
+        setClearRecords(nextClearRecords);
+        setVictoryCertificate((prev) =>
+          prev && nextClearRecords.some((r) => r.id === prev.current.id) ? prev : null
+        );
+        return;
+      }
+      if (ev.key === 'dongdong_dungeon_keybinds_v1') {
+        const nextKb = loadKeybinds();
+        keybindsRef.current = nextKb;
+        setKeybinds(nextKb);
+        return;
+      }
+      if (ev.key === 'dongdong_dungeon_feel_v1') {
+        const nextFeel = loadDungeonFeelPrefs();
+        setShakeStrength(nextFeel.shakeStrength);
+        setReduceFlash(nextFeel.reduceFlash);
+        return;
+      }
+      if (ev.key === 'dongdong_dungeon_bindings_v1') {
+        const nextBindings = loadSavedBindingPrefs();
+        setHallOfGodsDraft((prev) => ({ ...prev, bindings: nextBindings }));
+        if (selectedClassRef.current === null) {
+          activeBindingsRef.current = nextBindings;
+          setActiveBindings(nextBindings);
+        }
+        return;
+      }
+      if (ev.key === 'dongdong_dungeon_endless_best_v1') {
+        const nextBest = loadEndlessBestFloor();
+        endlessTowerRef.current = {
+          ...endlessTowerRef.current,
+          bestFloor: Math.max(endlessTowerRef.current.bestFloor, nextBest),
+        };
+        setEndlessTowerInfo((prev) => ({
+          ...prev,
+          bestFloor: Math.max(prev.bestFloor, nextBest),
+        }));
+      }
+    };
     window.addEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+    window.addEventListener('storage', onStorageChanged);
     return () => {
       window.removeEventListener(KEYBINDS_CHANGED_EVENT, onKeybindsChanged);
       window.removeEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+      window.removeEventListener('storage', onStorageChanged);
     };
   }, []);
   const showKeybindsRef = useRef(showKeybinds);
@@ -14233,7 +14296,14 @@ export function HollowDungeonGame({
             biomes: biomeNames,
             bindings: [...activeBindingsRef.current],
           });
+          const clearRecordPersisted = wasLastDungeonClearRecordPersisted();
           setClearRecords(loadDungeonClearRecords());
+          if (!clearRecordPersisted) {
+            showLootBanner(
+              '存档写入失败',
+              '浏览器存储空间已满或受限，本次通关记录未能永久保存至本地存档，请清理空间后重试。'
+            );
+          }
           if (victoryCertTimerRef.current !== null) {
             window.clearTimeout(victoryCertTimerRef.current);
           }
@@ -18651,7 +18721,7 @@ export function HollowDungeonGame({
         ctx.save();
         ctx.globalAlpha = Math.sin(zPhase * Math.PI) * 0.9;
         ctx.fillStyle = '#fef3c7';
-        ctx.font = 'bold 9px monospace';
+        ctx.font = 'bold 10px monospace';
         ctx.textAlign = 'center';
         ctx.fillText('z', zx, zy);
         ctx.restore();
@@ -19672,7 +19742,7 @@ export function HollowDungeonGame({
         if (Math.abs(sc - 1) > 0.01) ctx.scale(sc, sc);
         ctx.font = ft.big
           ? '900 11px "Microsoft YaHei", "PingFang SC", sans-serif'
-          : '800 9px "Microsoft YaHei", "PingFang SC", sans-serif';
+          : '800 10px "Microsoft YaHei", "PingFang SC", sans-serif';
         ctx.textAlign = 'center';
         ctx.lineJoin = 'round';
         ctx.lineWidth = ft.big ? 2.4 : 1.8;
@@ -19780,7 +19850,7 @@ export function HollowDungeonGame({
             rect(ctx, ix - 17, iy - 4, 9, 3, chPal.lidHi);
             rect(ctx, ix - 13, iy - 2, 2, 3, chPal.trimHi);
             ctx.fillStyle = chPal.pillText;
-            ctx.font = 'bold 8px monospace';
+            ctx.font = 'bold 10px monospace';
             ctx.textAlign = 'left';
             ctx.fillText(`${distMeters}m`, ix - 5, iy + 3);
           } finally {

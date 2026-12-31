@@ -818,6 +818,7 @@ export function AdminPage() {
               tabIndex={tab === t.id ? 0 : -1}
               onClick={() => setTab(t.id)}
               onKeyDown={(e) => {
+                if (e.defaultPrevented || e.nativeEvent.isComposing || e.keyCode === 229) return;
                 if (e.altKey || e.ctrlKey || e.metaKey) return;
                 let nextIndex: number | null = null;
                 if (e.key === 'ArrowRight') {

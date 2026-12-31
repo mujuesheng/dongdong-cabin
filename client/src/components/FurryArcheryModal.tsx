@@ -39,6 +39,7 @@ import {
 } from '../lib/pixelRenderer';
 import { soundEngine } from '../lib/sound';
 import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
+import { isPixelcoreReducedMotion } from '../lib/pixelcoreLighting2D';
 import {
   isElementOccludedByBlockingDialog,
   isElementTopmostDialog,
@@ -1097,7 +1098,7 @@ function drawSkyAndScenery(
     [440, '50m'],
     [590, '75m'],
   ];
-  ctx.font = 'bold 9px monospace';
+  ctx.font = 'bold 10px monospace';
   ctx.textAlign = 'center';
   for (const [mx, label] of markers) {
     rect(ctx, mx - 1, GROUND_Y + 2, 2, 12, '#fef3c7');
@@ -1427,7 +1428,7 @@ function drawBonusProp(
     rect(ctx, cx - 1, cy - 13, 3, 5, '#78350f');
     rect(ctx, cx + 2, cy - 13, 6, 3, '#22c55e');
     // Mini tag
-    ctx.font = 'bold 9px monospace';
+    ctx.font = 'bold 10px monospace';
     ctx.textAlign = 'center';
     ctx.fillStyle = '#fef08a';
     ctx.fillText('+85', cx, cy + 23);
@@ -1481,7 +1482,7 @@ function drawBonusProp(
     rect(ctx, cx - 7, ky + 1, 3, 4, '#fef08a');
     rect(ctx, cx - 1, ky - 1, 3, 6, '#fef08a');
     rect(ctx, cx + 4, ky + 1, 3, 4, '#fef08a');
-    ctx.font = 'bold 9px monospace';
+    ctx.font = 'bold 10px monospace';
     ctx.textAlign = 'center';
     ctx.fillStyle = '#fde047';
     ctx.fillText('星光×1.5', cx, cy + p.radius + 13);
@@ -1926,9 +1927,27 @@ export function FurryArcheryModal({
       wakeLoopRef.current?.();
     };
     resetForActiveSlot();
+    const handleStorage = (ev: StorageEvent) => {
+      if (ev.storageArea !== window.localStorage) return;
+      if (
+        ev.key !== null &&
+        ev.key !== BEST_STORAGE_KEY &&
+        ev.key !== 'dongdong_lying_flat_v1'
+      ) {
+        return;
+      }
+      const freshBest = loadBestRecord();
+      setBest(freshBest);
+      if (engineRef.current.phase === 'ready') {
+        engineRef.current.previousBest = freshBest.bestScore;
+      }
+      syncHudFromEngine(engineRef.current);
+    };
     window.addEventListener('furrytown:save-slot-changed', resetForActiveSlot);
+    window.addEventListener('storage', handleStorage);
     return () => {
       window.removeEventListener('furrytown:save-slot-changed', resetForActiveSlot);
+      window.removeEventListener('storage', handleStorage);
     };
   }, [open, syncHudFromEngine]);
 
@@ -2797,7 +2816,8 @@ export function FurryArcheryModal({
         if (ctx) {
           ctx.imageSmoothingEnabled = false;
           ctx.save();
-          if (st.shakeTimer > 0) {
+          try {
+          if (st.shakeTimer > 0 && !isPixelcoreReducedMotion()) {
             const mag = st.shakeIntensity * (st.shakeTimer / 0.24);
             ctx.translate(
               Math.round((Math.random() - 0.5) * mag * 2),
@@ -2880,22 +2900,25 @@ export function FurryArcheryModal({
           for (const pop of st.popups) {
             const alpha = clamp(pop.life / 0.4, 0, 1);
             ctx.save();
-            ctx.globalAlpha = alpha;
-            ctx.textAlign = 'center';
-            ctx.font = 'bold 13px monospace';
-            ctx.fillStyle = '#0f172a';
-            ctx.fillText(pop.text, Math.round(pop.x) + 1, Math.round(pop.y) + 1);
-            ctx.fillText(pop.text, Math.round(pop.x) - 1, Math.round(pop.y) + 1);
-            ctx.fillStyle = pop.color;
-            ctx.fillText(pop.text, Math.round(pop.x), Math.round(pop.y));
-            if (pop.subtext) {
-              ctx.font = 'bold 10px monospace';
+            try {
+              ctx.globalAlpha = alpha;
+              ctx.textAlign = 'center';
+              ctx.font = 'bold 13px monospace';
               ctx.fillStyle = '#0f172a';
-              ctx.fillText(pop.subtext, Math.round(pop.x) + 1, Math.round(pop.y) + 14);
-              ctx.fillStyle = '#fef08a';
-              ctx.fillText(pop.subtext, Math.round(pop.x), Math.round(pop.y) + 13);
+              ctx.fillText(pop.text, Math.round(pop.x) + 1, Math.round(pop.y) + 1);
+              ctx.fillText(pop.text, Math.round(pop.x) - 1, Math.round(pop.y) + 1);
+              ctx.fillStyle = pop.color;
+              ctx.fillText(pop.text, Math.round(pop.x), Math.round(pop.y));
+              if (pop.subtext) {
+                ctx.font = 'bold 10px monospace';
+                ctx.fillStyle = '#0f172a';
+                ctx.fillText(pop.subtext, Math.round(pop.x) + 1, Math.round(pop.y) + 14);
+                ctx.fillStyle = '#fef08a';
+                ctx.fillText(pop.subtext, Math.round(pop.x), Math.round(pop.y) + 13);
+              }
+            } finally {
+              ctx.restore();
             }
-            ctx.restore();
           }
 
           // Top-left compact on-canvas round & streak banner
@@ -2931,7 +2954,9 @@ export function FurryArcheryModal({
             rect(ctx, ax - 1, 16, 3, 5, filled ? '#f43f5e' : '#1e293b');
           }
 
-          ctx.restore();
+          } finally {
+            ctx.restore();
+          }
         }
       }
 

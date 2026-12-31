@@ -955,7 +955,7 @@ export function GlobalModalFullscreenEnhancer() {
         if (topOverlay.getAttribute('data-esc-substate') === 'true') {
           return;
         }
-        if (isTextEditableElement(e.target) || isTextEditableElement(document.activeElement)) {
+        if (isEditableElement(e.target) || isEditableElement(document.activeElement)) {
           return;
         }
         suppressEscapeUntilKeyUp = true;

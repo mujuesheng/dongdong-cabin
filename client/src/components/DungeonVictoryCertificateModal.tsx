@@ -21,6 +21,7 @@ import {
   formatClearDate,
   formatRunDuration,
   getDungeonBestRunStats,
+  loadDungeonClearRecords,
   type DungeonClearRecord,
   type DungeonRunGradeTier,
 } from '../lib/dungeonClearRecords';
@@ -415,6 +416,11 @@ export function DungeonVictoryCertificateModal({
   const modalRef = useRef<HTMLDivElement | null>(null);
   const [selectedId, setSelectedId] = useState<string>(currentRecord.id);
   const [classFilter, setClassFilter] = useState<FurryClassId | 'all'>('all');
+  const [syncedRecords, setSyncedRecords] = useState<DungeonClearRecord[] | null>(null);
+
+  useEffect(() => {
+    setSyncedRecords(null);
+  }, [allRecords]);
 
   useEffect(() => {
     setSelectedId(currentRecord.id);
@@ -423,21 +429,39 @@ export function DungeonVictoryCertificateModal({
 
   useEffect(() => {
     const handleSaveSlotChanged = () => {
+      setSyncedRecords(loadDungeonClearRecords());
       setClassFilter('all');
       if (!isFreshVictory) {
         onClose?.();
       }
     };
+    const handleStorage = (ev: StorageEvent) => {
+      if (ev.storageArea !== window.localStorage) return;
+      if (
+        ev.key !== null &&
+        ev.key !== 'dongdong_dungeon_clear_records_v1' &&
+        ev.key !== 'furry_town_active_slot_v1'
+      ) {
+        return;
+      }
+      setSyncedRecords(loadDungeonClearRecords());
+      if (ev.key === null || ev.key === 'furry_town_active_slot_v1') {
+        handleSaveSlotChanged();
+      }
+    };
     window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+    window.addEventListener('storage', handleStorage);
     return () => {
       window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+      window.removeEventListener('storage', handleStorage);
     };
   }, [isFreshVictory, onClose]);
 
   const records = useMemo(() => {
-    const exists = allRecords.some((r) => r.id === currentRecord.id);
-    return exists ? allRecords : [currentRecord, ...allRecords];
-  }, [allRecords, currentRecord]);
+    const sourceRecords = syncedRecords ?? allRecords;
+    const exists = sourceRecords.some((r) => r.id === currentRecord.id);
+    return exists ? sourceRecords : [currentRecord, ...sourceRecords];
+  }, [allRecords, syncedRecords, currentRecord]);
 
   const clearedClassOptions = useMemo(() => {
     const map = new Map<

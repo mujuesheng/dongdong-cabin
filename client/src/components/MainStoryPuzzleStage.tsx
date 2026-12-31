@@ -45,23 +45,23 @@ const DASH_4_4: number[] = [4, 4];
 const DASH_EMPTY: number[] = [];
 
 function exitActiveModalFullscreen(modalEl: HTMLElement | null): boolean {
-  if (modalEl && modalEl.getAttribute('data-px-fullscreen') === 'true') {
-    modalEl.removeAttribute('data-px-fullscreen');
-    const fsBtn = modalEl.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
-    fsBtn?.setAttribute('aria-pressed', 'false');
-    soundEngine.playClick();
-    window.requestAnimationFrame(() => {
-      window.dispatchEvent(new Event('resize'));
-    });
-    return true;
+  if (!modalEl) return false;
+  const candidates: HTMLElement[] = [];
+  if (modalEl.matches('.px-modal[data-px-fullscreen="true"]')) {
+    candidates.push(modalEl);
   }
-  const fsModals = Array.from(
-    document.querySelectorAll<HTMLElement>('.px-modal[data-px-fullscreen="true"]'),
-  ).filter((el) => el.getClientRects().length > 0);
+  candidates.push(
+    ...Array.from(
+      modalEl.querySelectorAll<HTMLElement>('.px-modal[data-px-fullscreen="true"]'),
+    ),
+  );
+  const fsModals = candidates.filter((el) => el.getClientRects().length > 0);
   const topFs = fsModals[fsModals.length - 1];
   if (!topFs) return false;
   topFs.removeAttribute('data-px-fullscreen');
-  const fsBtn = topFs.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+  const fsBtn = topFs.querySelector<HTMLButtonElement>(
+    '[data-px-fullscreen-btn], .px-fullscreen-btn',
+  );
   fsBtn?.setAttribute('aria-pressed', 'false');
   soundEngine.playClick();
   window.requestAnimationFrame(() => {

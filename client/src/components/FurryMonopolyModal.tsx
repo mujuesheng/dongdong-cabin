@@ -21,7 +21,11 @@ import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { StorySpeakerPortrait, resolvePlayerPortraitSpeakerId } from './PixelPortrait';
 import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
-import { isElementTopmostDialog } from '../lib/externalDialogTracker';
+import {
+  isElementOccludedByBlockingDialog,
+  isElementTopmostDialog,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 
 export interface FurryMonopolyModalProps {
   open: boolean;
@@ -712,11 +716,14 @@ function loadMonopolySave(): MonopolySaveData {
   }
 }
 
-function saveMonopolySave(data: MonopolySaveData): void {
+function saveMonopolySave(data: MonopolySaveData): boolean {
   try {
+    if (typeof window === 'undefined' || !window.localStorage) return false;
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    return true;
   } catch {
     // ignore quota errors
+    return false;
   }
 }
 
@@ -728,11 +735,14 @@ function loadMonopolyFastMode(): boolean {
   }
 }
 
-function saveMonopolyFastMode(fast: boolean): void {
+function saveMonopolyFastMode(fast: boolean): boolean {
   try {
+    if (typeof window === 'undefined' || !window.localStorage) return false;
     window.localStorage.setItem(SPEED_STORAGE_KEY, fast ? '2x' : '1x');
+    return true;
   } catch {
     // ignore quota errors
+    return false;
   }
 }
 
@@ -1058,14 +1068,6 @@ export function FurryMonopolyModal({
     };
   }, []);
 
-  const toggleFastMode = useCallback(() => {
-    soundEngine.playClick();
-    const next = !fastModeRef.current;
-    fastModeRef.current = next;
-    saveMonopolyFastMode(next);
-    setFastMode(next);
-  }, []);
-
   const clearAllTimers = useCallback(() => {
     timersRef.current.forEach((id) => window.clearTimeout(id));
     timersRef.current.clear();
@@ -1126,6 +1128,25 @@ export function FurryMonopolyModal({
     []
   );
 
+  const toggleFastMode = useCallback(() => {
+    soundEngine.playClick();
+    const next = !fastModeRef.current;
+    fastModeRef.current = next;
+    const saved = saveMonopolyFastMode(next);
+    setFastMode(next);
+    if (!saved) {
+      commitState((prev) => ({
+        ...prev,
+        banner: makeBanner(
+          'warning',
+          '存储空间不足',
+          '倍速偏好未能持久化，仅本局生效',
+          'rose'
+        ),
+      }));
+    }
+  }, [commitState, makeBanner]);
+
   // Forward refs for recovering interrupted turn animations on modal reopen
   const advanceTurnRef = useRef<(runId: number) => void>(() => {});
   const resolveLandingRef = useRef<(runId: number, tileIndex: number, fromCardTeleport?: boolean) => void>(() => {});
@@ -1163,6 +1184,99 @@ export function FurryMonopolyModal({
     };
   }, []);
 
+  const recoverInterruptedTurn = useCallback(() => {
+    const cur = stateRef.current;
+    if (
+      cur.phase === 'rolling' ||
+      cur.phase === 'moving' ||
+      cur.phase === 'resolving'
+    ) {
+      const resumeRunId = ++runIdRef.current;
+      clearAllTimers();
+      const activePlayer = cur.players[cur.turnIndex];
+      if (!activePlayer || activePlayer.bankrupt) {
+        advanceTurnRef.current(resumeRunId);
+      } else if (
+        cur.pendingTargetTile !== null &&
+        cur.pendingTargetTile !== undefined
+      ) {
+        const targetTile = cur.pendingTargetTile;
+        const applyPassStart = Boolean(cur.pendingPassStartBonus);
+        commitState((prev) => {
+          const nextPlayers = prev.players.map((p, idx) =>
+            idx === prev.turnIndex
+              ? {
+                  ...p,
+                  pos: targetTile,
+                  cash: p.cash + (applyPassStart ? 300 : 0),
+                }
+              : p
+          );
+          return {
+            ...prev,
+            players: nextPlayers,
+            pendingTargetTile: null,
+            pendingPassStartBonus: false,
+            logs: applyPassStart
+              ? pushLogEntry(
+                  prev.logs,
+                  prev.round,
+                  'door',
+                  `${activePlayer.name} 经过起点小屋，领取 +300 金币津贴！`,
+                  'good'
+                )
+              : prev.logs,
+          };
+        });
+        resolveLandingRef.current(resumeRunId, targetTile, false);
+      } else if (cur.phase === 'resolving') {
+        advanceTurnRef.current(resumeRunId);
+      } else if (cur.phase === 'moving') {
+        resolveLandingRef.current(resumeRunId, activePlayer.pos, false);
+      } else {
+        // Interrupted mid-roll before movement started: restore ready_roll cleanly
+        commitState((prev) => ({
+          ...prev,
+          phase: 'ready_roll',
+          pendingDecision: null,
+          banner: activePlayer.isAI
+            ? makeBanner(
+                activePlayer.icon,
+                `继续 ${activePlayer.name} 的回合`,
+                `第 ${prev.round}/${prev.maxRounds} 回合 · 正在重新掷骰...`,
+                'sky'
+              )
+            : makeBanner(
+                activePlayer.icon,
+                '欢迎回到棋盘！轮到你掷骰',
+                `第 ${prev.round}/${prev.maxRounds} 回合 · ${
+                  isCoarseOrCompactViewport() ? '点击下方按钮掷骰子' : '点击掷骰子（或按空格键）'
+                }`,
+                'emerald'
+              ),
+        }));
+        if (activePlayer.isAI) {
+          schedule(
+            () => executeRollRef.current(resumeRunId),
+            fastModeRef.current ? 225 : 450,
+            resumeRunId
+          );
+        }
+      }
+    } else if (
+      cur.phase === 'ready_roll' &&
+      cur.players[cur.turnIndex]?.isAI
+    ) {
+      const resumeRunId = ++runIdRef.current;
+      clearAllTimers();
+      schedule(
+        () => executeRollRef.current(resumeRunId),
+        fastModeRef.current ? 225 : 450,
+        resumeRunId
+      );
+    }
+  }, [clearAllTimers, commitState, makeBanner, pushLogEntry, schedule]);
+
   // Sync wallet, character, and recover any interrupted animation strictly on open transitions
   useEffect(() => {
     backdropDownRef.current = false;
@@ -1180,99 +1294,84 @@ export function FurryMonopolyModal({
         const synced = createLobbyState(characterRef.current, selectedDifficultyRef.current);
         stateRef.current = synced;
         setGame(synced);
-      } else if (
-        cur.phase === 'rolling' ||
-        cur.phase === 'moving' ||
-        cur.phase === 'resolving'
-      ) {
-        const resumeRunId = ++runIdRef.current;
-        clearAllTimers();
-        const activePlayer = cur.players[cur.turnIndex];
-        if (!activePlayer || activePlayer.bankrupt) {
-          advanceTurnRef.current(resumeRunId);
-        } else if (
-          cur.pendingTargetTile !== null &&
-          cur.pendingTargetTile !== undefined
-        ) {
-          const targetTile = cur.pendingTargetTile;
-          const applyPassStart = Boolean(cur.pendingPassStartBonus);
-          commitState((prev) => {
-            const nextPlayers = prev.players.map((p, idx) =>
-              idx === prev.turnIndex
-                ? {
-                    ...p,
-                    pos: targetTile,
-                    cash: p.cash + (applyPassStart ? 300 : 0),
-                  }
-                : p
-            );
-            return {
-              ...prev,
-              players: nextPlayers,
-              pendingTargetTile: null,
-              pendingPassStartBonus: false,
-              logs: applyPassStart
-                ? pushLogEntry(
-                    prev.logs,
-                    prev.round,
-                    'door',
-                    `${activePlayer.name} 经过起点小屋，领取 +300 金币津贴！`,
-                    'good'
-                  )
-                : prev.logs,
-            };
-          });
-          resolveLandingRef.current(resumeRunId, targetTile, false);
-        } else if (cur.phase === 'resolving') {
-          advanceTurnRef.current(resumeRunId);
-        } else if (cur.phase === 'moving') {
-          resolveLandingRef.current(resumeRunId, activePlayer.pos, false);
-        } else {
-          // Interrupted mid-roll before movement started: restore ready_roll cleanly
-          commitState((prev) => ({
-            ...prev,
-            phase: 'ready_roll',
-            pendingDecision: null,
-            banner: activePlayer.isAI
-              ? makeBanner(
-                  activePlayer.icon,
-                  `继续 ${activePlayer.name} 的回合`,
-                  `第 ${prev.round}/${prev.maxRounds} 回合 · 正在重新掷骰...`,
-                  'sky'
-                )
-              : makeBanner(
-                  activePlayer.icon,
-                  '欢迎回到棋盘！轮到你掷骰',
-                  `第 ${prev.round}/${prev.maxRounds} 回合 · ${
-                    isCoarseOrCompactViewport() ? '点击下方按钮掷骰子' : '点击掷骰子（或按空格键）'
-                  }`,
-                  'emerald'
-                ),
-          }));
-          if (activePlayer.isAI) {
-            schedule(
-              () => executeRollRef.current(resumeRunId),
-              fastModeRef.current ? 225 : 450,
-              resumeRunId
-            );
-          }
-        }
-      } else if (
-        cur.phase === 'ready_roll' &&
-        cur.players[cur.turnIndex]?.isAI
-      ) {
-        const resumeRunId = ++runIdRef.current;
-        schedule(
-          () => executeRollRef.current(resumeRunId),
-          fastModeRef.current ? 225 : 450,
-          resumeRunId
-        );
+      } else {
+        recoverInterruptedTurn();
       }
     } else if (!open && wasOpen) {
       runIdRef.current += 1;
       clearAllTimers();
     }
-  }, [open, clearAllTimers, commitState, makeBanner, pushLogEntry, resetSplitScrollTop, schedule]);
+  }, [open, clearAllTimers, recoverInterruptedTurn, resetSplitScrollTop]);
+
+  // Unified pause/resume on tab hidden, window blur, or occlusion by another blocking dialog
+  useEffect(() => {
+    if (!open || typeof document === 'undefined') return;
+    let windowBlurred = false;
+    let wasBlocked = false;
+
+    const isBlocked = () =>
+      document.hidden ||
+      windowBlurred ||
+      isElementOccludedByBlockingDialog(modalRef.current);
+
+    const syncPauseState = () => {
+      const blocked = isBlocked();
+      if (blocked) {
+        if (!wasBlocked) {
+          wasBlocked = true;
+          runIdRef.current += 1;
+          clearAllTimers();
+        }
+      } else if (wasBlocked) {
+        wasBlocked = false;
+        recoverInterruptedTurn();
+      }
+    };
+
+    const handleWindowBlur = () => {
+      windowBlurred = true;
+      syncPauseState();
+    };
+    const handleWindowFocus = () => {
+      windowBlurred = false;
+      syncPauseState();
+    };
+
+    syncPauseState();
+    document.addEventListener('visibilitychange', syncPauseState);
+    window.addEventListener('blur', handleWindowBlur);
+    window.addEventListener('focus', handleWindowFocus);
+    const unsubDialogs = subscribeVisibleDialogs(syncPauseState);
+    return () => {
+      document.removeEventListener('visibilitychange', syncPauseState);
+      window.removeEventListener('blur', handleWindowBlur);
+      window.removeEventListener('focus', handleWindowFocus);
+      unsubDialogs();
+    };
+  }, [open, clearAllTimers, recoverInterruptedTurn]);
+
+  // Cross-tab storage sync for stats, speed preference, and Honey Coins while open
+  useEffect(() => {
+    if (!open || typeof window === 'undefined') return;
+    const onStorage = (ev: StorageEvent) => {
+      if (ev.storageArea !== window.localStorage) return;
+      if (ev.key === null || ev.key === STORAGE_KEY) {
+        setSaveData(loadMonopolySave());
+      }
+      if (ev.key === null || ev.key === SPEED_STORAGE_KEY) {
+        const nextFast = loadMonopolyFastMode();
+        fastModeRef.current = nextFast;
+        setFastMode(nextFast);
+      }
+      if (ev.key === null || ev.key === 'dongdong_lying_flat_v1') {
+        setHoneyCoins(getTownHoneyCoins());
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+    };
+  }, [open]);
 
   // Keep lobby preview synced when character or difficulty changes while idle in lobby
   useEffect(() => {
@@ -1533,6 +1632,7 @@ export function FurryMonopolyModal({
 
       let earned = current.rewardEarned;
       let storageFailed = Boolean(current.rewardStorageFailed);
+      let statsSaveFailed = false;
 
       if (!rewardGrantedRef.current) {
         const credit = tryAddTownHoneyCoins(reward);
@@ -1548,8 +1648,12 @@ export function FurryMonopolyModal({
             gamesPlayed: prevSave.gamesPlayed + 1,
             bestNetWorth: Math.max(prevSave.bestNetWorth, humanNetWorth),
           };
-          saveMonopolySave(nextSave);
-          setSaveData(nextSave);
+          if (saveMonopolySave(nextSave)) {
+            setSaveData(nextSave);
+          } else {
+            setSaveData(prevSave);
+            statsSaveFailed = true;
+          }
         } else {
           rewardGrantedRef.current = false;
           earned = 0;
@@ -1566,17 +1670,18 @@ export function FurryMonopolyModal({
 
       gameOverAtPerfMsRef.current = performance.now();
 
+      const statsFailSuffix = statsSaveFailed ? '（存储空间不足，战绩存档未能保存）' : '';
       const rewardSubtitle = storageFailed
         ? `${reasonText} · 本地存档写入失败，奖励暂未入账`
         : earned > 0
-          ? `${reasonText} · 获得 +${earned} 蜜罐币`
-          : `${reasonText} · 蜜罐钱包已达上限`;
+          ? `${reasonText} · 获得 +${earned} 蜜罐币${statsFailSuffix}`
+          : `${reasonText} · 蜜罐钱包已达上限${statsFailSuffix}`;
 
       const rewardLogText = storageFailed
         ? `${reasonText}！你获得第 ${placement} 名（本地存档写入失败，蜜罐币暂未入账）。`
         : earned > 0
-          ? `${reasonText}！你获得第 ${placement} 名，奖励 +${earned} 蜜罐币！`
-          : `${reasonText}！你获得第 ${placement} 名（蜜罐钱包已达上限）。`;
+          ? `${reasonText}！你获得第 ${placement} 名，奖励 +${earned} 蜜罐币！${statsFailSuffix}`
+          : `${reasonText}！你获得第 ${placement} 名（蜜罐钱包已达上限）。${statsFailSuffix}`;
 
       commitState((prev) => ({
         ...prev,
@@ -1589,14 +1694,14 @@ export function FurryMonopolyModal({
           placement === 1 ? 'trophy' : 'star',
           placement === 1 ? `恭喜荣登${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}首富！` : `环游赛结束 · 第 ${placement} 名`,
           rewardSubtitle,
-          storageFailed ? 'rose' : placement === 1 ? 'gold' : 'sky'
+          storageFailed || statsSaveFailed ? 'rose' : placement === 1 ? 'gold' : 'sky'
         ),
         logs: pushLogEntry(
           prev.logs,
           prev.round,
           'trophy',
           rewardLogText,
-          storageFailed ? 'bad' : 'gold'
+          storageFailed || statsSaveFailed ? 'bad' : 'gold'
         ),
       }));
     },

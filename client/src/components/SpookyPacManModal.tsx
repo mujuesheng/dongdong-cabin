@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import type { CharacterConfig } from '../lib/character';
 import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
+import { isPixelcoreReducedMotion } from '../lib/pixelcoreLighting2D';
 import {
   isElementOccludedByBlockingDialog,
   isElementTopmostDialog,
@@ -708,6 +709,8 @@ interface GameWorld {
   score: number;
   bestScore: number;
   previousBest: number;
+  bestRecordPersisted: boolean;
+  bestRecordSaveFailed: boolean;
   lives: number;
   pelletsLeft: number;
   totalPellets: number;
@@ -762,6 +765,7 @@ interface HudSnapshot {
   score: number;
   bestScore: number;
   isNewRecord: boolean;
+  bestRecordSaveFailed: boolean;
   lives: number;
   pelletsLeft: number;
   totalPellets: number;
@@ -922,21 +926,32 @@ function loadBestScore(): number {
   }
 }
 
-function saveBestScore(score: number): void {
+function saveBestScore(score: number): boolean {
   try {
-    if (typeof window === 'undefined' || !window.localStorage) return;
+    if (typeof window === 'undefined' || !window.localStorage) return false;
     window.localStorage.setItem(BEST_SCORE_KEY, String(Math.floor(score)));
+    return true;
   } catch {
     // Ignore storage errors
+    return false;
   }
 }
 
 function syncWorldBestScore(w: GameWorld): void {
   const storedBest = loadBestScore();
   const nextBest = Math.max(storedBest, w.score);
-  w.bestScore = nextBest;
   if (w.score > storedBest) {
-    saveBestScore(nextBest);
+    if (saveBestScore(nextBest)) {
+      w.bestScore = nextBest;
+      w.bestRecordPersisted = true;
+      w.bestRecordSaveFailed = false;
+    } else {
+      w.bestScore = storedBest;
+      w.bestRecordPersisted = false;
+      w.bestRecordSaveFailed = true;
+    }
+  } else {
+    w.bestScore = nextBest;
   }
 }
 
@@ -1030,6 +1045,8 @@ function buildStageWorld(
     score: number;
     bestScore: number;
     previousBest: number;
+    bestRecordPersisted?: boolean;
+    bestRecordSaveFailed?: boolean;
     lives: number;
     ghostsEatenTotal: number;
     coinsEarnedRun: number;
@@ -1103,6 +1120,8 @@ function buildStageWorld(
     score: carry.score,
     bestScore: carry.bestScore,
     previousBest: carry.previousBest,
+    bestRecordPersisted: Boolean(carry.bestRecordPersisted),
+    bestRecordSaveFailed: Boolean(carry.bestRecordSaveFailed),
     lives: carry.lives,
     pelletsLeft: totalPellets,
     totalPellets,
@@ -1656,6 +1675,7 @@ export function SpookyPacManModal({
       score: 0,
       bestScore: loadBestScore(),
       isNewRecord: false,
+      bestRecordSaveFailed: false,
       lives: 3,
       pelletsLeft: 0,
       totalPellets: 0,
@@ -1684,7 +1704,8 @@ export function SpookyPacManModal({
       stageSubtitle: w.config.subtitle,
       score: w.score,
       bestScore: w.bestScore,
-      isNewRecord: w.score > 0 && w.score > w.previousBest,
+      isNewRecord: w.bestRecordPersisted && w.score > 0 && w.score > w.previousBest,
+      bestRecordSaveFailed: w.bestRecordSaveFailed,
       lives: w.lives,
       pelletsLeft: w.pelletsLeft,
       totalPellets: w.totalPellets,
@@ -1729,6 +1750,8 @@ export function SpookyPacManModal({
       score: w.score,
       bestScore: w.bestScore,
       previousBest: w.previousBest,
+      bestRecordPersisted: w.bestRecordPersisted,
+      bestRecordSaveFailed: w.bestRecordSaveFailed,
       lives: Math.min(3, w.lives),
       ghostsEatenTotal: w.ghostsEatenTotal,
       coinsEarnedRun: w.coinsEarnedRun,
@@ -1816,17 +1839,39 @@ export function SpookyPacManModal({
     });
   }, []);
 
-  // Initialize fresh world when modal opens; dispose AudioContext on close/unmount
+  // Initialize fresh world when modal opens; dispose AudioContext on close/unmount; sync across tabs
   useEffect(() => {
     if (!open) {
       audioRef.current?.dispose();
       return;
     }
     initFreshGame(false);
+    const handleStorage = (ev: StorageEvent) => {
+      if (ev.storageArea !== window.localStorage) return;
+      if (
+        ev.key !== null &&
+        ev.key !== BEST_SCORE_KEY &&
+        ev.key !== 'dongdong_lying_flat_v1'
+      ) {
+        return;
+      }
+      setHoneyCoins(getTownHoneyCoins());
+      const w = worldRef.current;
+      if (w) {
+        const storedBest = loadBestScore();
+        w.bestScore = w.bestRecordPersisted ? Math.max(w.score, storedBest) : storedBest;
+        if (w.score === 0) {
+          w.previousBest = storedBest;
+        }
+        syncHudFromWorld(w);
+      }
+    };
+    window.addEventListener('storage', handleStorage);
     return () => {
+      window.removeEventListener('storage', handleStorage);
       audioRef.current?.dispose();
     };
-  }, [open, initFreshGame]);
+  }, [open, initFreshGame, syncHudFromWorld]);
 
   // Reload cleanly on save slot switch unconditionally (even when closed)
   useEffect(() => {
@@ -2651,8 +2696,8 @@ export function SpookyPacManModal({
         }
       }
 
-      // Stage 4+ tense horror flashlight flicker
-      if (w.config.flickerEnabled && w.powerTimer <= 0) {
+      // Stage 4+ tense horror flashlight flicker (disabled under reduced motion)
+      if (w.config.flickerEnabled && w.powerTimer <= 0 && !isPixelcoreReducedMotion()) {
         if (w.flickerTimer > 0) {
           w.flickerTimer -= dt;
           const wave = Math.sin(w.elapsed * 58);
@@ -2671,6 +2716,7 @@ export function SpookyPacManModal({
         }
       } else {
         w.flickerLevel = 1;
+        w.flickerTimer = 0;
       }
 
       const stepScale = dt * 60;
@@ -2689,7 +2735,7 @@ export function SpookyPacManModal({
       try {
 
       // Screen shake offset on chomp / hit
-      if (w.shakeTimer > 0) {
+      if (w.shakeTimer > 0 && !isPixelcoreReducedMotion()) {
         const mag = w.shakeIntensity * (w.shakeTimer / 0.35);
         ctx.translate((Math.random() - 0.5) * mag * 2, (Math.random() - 0.5) * mag * 2);
       }
@@ -2911,52 +2957,58 @@ export function SpookyPacManModal({
 
         // 6a. Personal 360° Lantern Polygon (pre-baked unit radial sprite)
         lightCtx.save();
-        lightCtx.beginPath();
-        for (let i = 0; i < LANTERN_RAYS; i++) {
-          const rx = OFFSET_X + w.lanternPoly[i].x;
-          const ry = OFFSET_Y + w.lanternPoly[i].y;
-          if (i === 0) lightCtx.moveTo(rx, ry);
-          else lightCtx.lineTo(rx, ry);
+        try {
+          lightCtx.beginPath();
+          for (let i = 0; i < LANTERN_RAYS; i++) {
+            const rx = OFFSET_X + w.lanternPoly[i].x;
+            const ry = OFFSET_Y + w.lanternPoly[i].y;
+            if (i === 0) lightCtx.moveTo(rx, ry);
+            else lightCtx.lineTo(rx, ry);
+          }
+          lightCtx.closePath();
+          if (lightSprites && lightSprites.lantern.width > 0 && lightSprites.lantern.height > 0) {
+            lightCtx.clip();
+            lightCtx.drawImage(
+              lightSprites.lantern,
+              screenPx - effectiveLanternRange,
+              screenPy - effectiveLanternRange,
+              effectiveLanternRange * 2,
+              effectiveLanternRange * 2
+            );
+          } else {
+            lightCtx.fillStyle = 'rgba(0,0,0,0.85)';
+            lightCtx.fill();
+          }
+        } finally {
+          lightCtx.restore();
         }
-        lightCtx.closePath();
-        if (lightSprites && lightSprites.lantern.width > 0 && lightSprites.lantern.height > 0) {
-          lightCtx.clip();
-          lightCtx.drawImage(
-            lightSprites.lantern,
-            screenPx - effectiveLanternRange,
-            screenPy - effectiveLanternRange,
-            effectiveLanternRange * 2,
-            effectiveLanternRange * 2
-          );
-        } else {
-          lightCtx.fillStyle = 'rgba(0,0,0,0.85)';
-          lightCtx.fill();
-        }
-        lightCtx.restore();
 
         // 6b. Directional Flashlight Cone Polygon (pre-baked unit radial sprite)
         lightCtx.save();
-        lightCtx.beginPath();
-        lightCtx.moveTo(screenPx, screenPy);
-        for (let i = 0; i < CONE_RAYS; i++) {
-          lightCtx.lineTo(OFFSET_X + w.conePoly[i].x, OFFSET_Y + w.conePoly[i].y);
+        try {
+          lightCtx.beginPath();
+          lightCtx.moveTo(screenPx, screenPy);
+          for (let i = 0; i < CONE_RAYS; i++) {
+            lightCtx.lineTo(OFFSET_X + w.conePoly[i].x, OFFSET_Y + w.conePoly[i].y);
+          }
+          lightCtx.closePath();
+          if (lightSprites && lightSprites.beamCutout.width > 0 && lightSprites.beamCutout.height > 0) {
+            lightCtx.clip();
+            lightCtx.globalAlpha = Math.min(1, Math.max(0.12, w.flickerLevel));
+            lightCtx.drawImage(
+              lightSprites.beamCutout,
+              screenPx - effectiveBeamRange,
+              screenPy - effectiveBeamRange,
+              effectiveBeamRange * 2,
+              effectiveBeamRange * 2
+            );
+          } else {
+            lightCtx.fillStyle = `rgba(0,0,0,${Math.min(1, 0.92 * w.flickerLevel).toFixed(2)})`;
+            lightCtx.fill();
+          }
+        } finally {
+          lightCtx.restore();
         }
-        lightCtx.closePath();
-        if (lightSprites && lightSprites.beamCutout.width > 0 && lightSprites.beamCutout.height > 0) {
-          lightCtx.clip();
-          lightCtx.globalAlpha = Math.min(1, Math.max(0.12, w.flickerLevel));
-          lightCtx.drawImage(
-            lightSprites.beamCutout,
-            screenPx - effectiveBeamRange,
-            screenPy - effectiveBeamRange,
-            effectiveBeamRange * 2,
-            effectiveBeamRange * 2
-          );
-        } else {
-          lightCtx.fillStyle = `rgba(0,0,0,${Math.min(1, 0.92 * w.flickerLevel).toFixed(2)})`;
-          lightCtx.fill();
-        }
-        lightCtx.restore();
 
         // 6c. Subtle distant glimmer cutouts for remaining Power Orbs (cached list + pre-baked sprite)
         for (let i = 0; i < w.powerOrbs.length; i++) {
@@ -3071,7 +3123,7 @@ export function SpookyPacManModal({
       ctx.textBaseline = 'middle';
       for (const pop of w.popups) {
         const alpha = Math.min(1, (pop.life / pop.maxLife) * 1.6);
-        const fontSize = Math.round(15 * pop.scale);
+        const fontSize = Math.max(10, Math.round(15 * pop.scale));
         ctx.font = `900 ${fontSize}px ui-monospace, SFMono-Regular, Menlo, monospace`;
         ctx.globalAlpha = alpha;
         ctx.fillStyle = '#09090b';
@@ -3081,9 +3133,10 @@ export function SpookyPacManModal({
       }
       ctx.globalAlpha = 1;
 
-      // 12. Red damage vignette flash
+      // 12. Red damage vignette flash (calm subtle tint under reduced motion)
       if (w.hurtFlash > 0) {
-        ctx.fillStyle = `rgba(220, 38, 38, ${(w.hurtFlash * 0.35).toFixed(3)})`;
+        const hurtAlpha = isPixelcoreReducedMotion() ? 0.12 : w.hurtFlash * 0.35;
+        ctx.fillStyle = `rgba(220, 38, 38, ${hurtAlpha.toFixed(3)})`;
         ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
       }
 
@@ -3601,6 +3654,12 @@ export function SpookyPacManModal({
                       </div>
                     </div>
                   </div>
+
+                  {(hud.bestRecordSaveFailed || hud.lastStageRewardFailed) && (
+                    <div className="mt-2.5 border border-rose-400/70 bg-rose-950/75 px-3 py-1.5 text-[11px] font-bold text-rose-200">
+                      × 浏览器存储空间不足，本局最高纪录或部分蜜罐币未能保存，请释放空间后重试。
+                    </div>
+                  )}
 
                   <div className="mt-3.5 flex items-center justify-center gap-2.5">
                     <button

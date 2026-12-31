@@ -111,6 +111,7 @@ interface VictorySummary {
   readonly totalCoins: number;
   readonly isNewBestTime: boolean;
   readonly coinSaveFailed?: boolean;
+  readonly recordSaveFailed?: boolean;
 }
 
 const STORAGE_KEY = 'dongdong_mahjong_best_v1';
@@ -799,12 +800,14 @@ function loadMahjongBestSave(): MahjongBestSave {
   }
 }
 
-function saveMahjongBestSave(save: MahjongBestSave): void {
+function saveMahjongBestSave(save: MahjongBestSave): boolean {
   try {
-    if (typeof window === 'undefined' || !window.localStorage) return;
+    if (typeof window === 'undefined' || !window.localStorage) return false;
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(save));
+    return true;
   } catch {
     // Ignore storage quota or private mode errors gracefully
+    return false;
   }
 }
 
@@ -1123,7 +1126,7 @@ function TileFaceArtwork({
         <span
           className={`absolute font-mono font-bold leading-none opacity-75 ${tiny ? 'right-0.5 top-0' : 'right-1 top-0.5'}`}
           style={{
-            fontSize: tiny ? '6px' : compact ? '8px' : '9px',
+            fontSize: '10px',
             color: kind.accentColor,
           }}
         >
@@ -1142,7 +1145,7 @@ function TileFaceArtwork({
         <span
           className={`absolute font-mono font-bold opacity-75 ${tiny ? 'right-0.5 top-0' : 'right-1 top-0.5'}`}
           style={{
-            fontSize: tiny ? '6px' : compact ? '8px' : '9px',
+            fontSize: '10px',
             color: kind.accentColor,
           }}
         >
@@ -1178,7 +1181,7 @@ function TileFaceArtwork({
         <span
           className={`absolute rounded px-0.5 font-bold leading-tight ${tiny ? 'left-0.5 top-0' : 'left-1 top-0.5'}`}
           style={{
-            fontSize: tiny ? '5.5px' : compact ? '7px' : '8px',
+            fontSize: '10px',
             backgroundColor: kind.badgeBg,
             color: kind.secondaryColor,
           }}
@@ -1217,7 +1220,7 @@ function TileFaceArtwork({
               <span
                 className="font-black"
                 style={{
-                  fontSize: tiny ? '9px' : compact ? '12px' : '14px',
+                  fontSize: tiny ? '10px' : compact ? '12px' : '14px',
                   color: kind.accentColor,
                 }}
               >
@@ -1266,7 +1269,7 @@ function TileFaceArtwork({
       <span
         className={`absolute rounded-sm px-0.5 font-extrabold leading-none ${tiny ? 'left-0.5 top-0' : 'left-1 top-0.5'}`}
         style={{
-          fontSize: tiny ? '5.5px' : compact ? '7px' : '8px',
+          fontSize: '10px',
           backgroundColor: kind.accentColor,
           color: '#fffdf7',
         }}
@@ -1285,7 +1288,7 @@ function TileFaceArtwork({
       <span
         className={`relative z-10 font-black leading-none tracking-tight ${tiny ? '' : 'mt-0.5'}`}
         style={{
-          fontSize: tiny ? '6.5px' : compact ? '9px' : '10px',
+          fontSize: '10px',
           color: kind.secondaryColor,
         }}
       >
@@ -1467,11 +1470,27 @@ export function FurryMahjongMatchModal({
     [clearPendingTimers, flushPendingMatch]
   );
 
-  // Sync wallet & best records when modal opens
+  // Sync wallet & best records when modal opens and across browser tabs
   useEffect(() => {
     if (!open) return;
     setHoneyCoins(getTownHoneyCoins());
     setBestSave(loadMahjongBestSave());
+    const handleStorage = (ev: StorageEvent) => {
+      if (ev.storageArea !== window.localStorage) return;
+      if (
+        ev.key !== null &&
+        ev.key !== STORAGE_KEY &&
+        ev.key !== 'dongdong_lying_flat_v1'
+      ) {
+        return;
+      }
+      setBestSave(loadMahjongBestSave());
+      setHoneyCoins(getTownHoneyCoins());
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => {
+      window.removeEventListener('storage', handleStorage);
+    };
   }, [open]);
 
   // Always isolate save slots even when closed so Slot A state never leaks into Slot B
@@ -1813,6 +1832,7 @@ export function FurryMahjongMatchModal({
       setHoneyCoins(credit.coins);
 
       let isNewBestTime = false;
+      let recordSaveFailed = false;
       if (credit.ok) {
         soundEngine.playSecretUnlock();
         koiRef.current?.victoryShower(0.3, 0.72, 28);
@@ -1821,18 +1841,24 @@ export function FurryMahjongMatchModal({
 
         const prevSave = loadMahjongBestSave();
         const prevRecord = prevSave[currentLayout.id];
-        isNewBestTime =
+        const beatBestTime =
           prevRecord.bestTime === null || elapsedSec < prevRecord.bestTime;
 
         const nextSave: MahjongBestSave = {
           ...prevSave,
           [currentLayout.id]: {
-            bestTime: isNewBestTime ? elapsedSec : prevRecord.bestTime,
+            bestTime: beatBestTime ? elapsedSec : prevRecord.bestTime,
             clears: prevRecord.clears + 1,
           },
         };
-        saveMahjongBestSave(nextSave);
-        setBestSave(nextSave);
+        const savedBest = saveMahjongBestSave(nextSave);
+        if (savedBest) {
+          isNewBestTime = beatBestTime;
+          setBestSave(nextSave);
+        } else {
+          recordSaveFailed = true;
+          showToast('最佳纪录写入失败，请检查浏览器存储空间！');
+        }
       } else {
         soundEngine.playHurt();
         showToast('存档写入失败，本局蜜罐币未能入账，请检查浏览器存储空间！');
@@ -1851,6 +1877,7 @@ export function FurryMahjongMatchModal({
         totalCoins: credit.ok ? credit.appliedDelta : 0,
         isNewBestTime,
         coinSaveFailed: !credit.ok,
+        recordSaveFailed,
       });
     },
     [currentLayout, elapsedSec, hintsUsed, shufflesUsed, showToast]
@@ -2831,6 +2858,11 @@ export function FurryMahjongMatchModal({
                     <PixelUiIcon name="honey" size={14} />
                   </span>
                 </div>
+                {(victory.coinSaveFailed || victory.recordSaveFailed) && (
+                  <div className="mt-1.5 border border-rose-400/60 bg-rose-950/70 px-2 py-1 text-[11px] font-bold text-rose-200">
+                    × 浏览器存储空间不足，{victory.coinSaveFailed ? '本局蜜罐币与最佳纪录未能保存' : '本局最佳纪录未能保存'}，请释放空间后重试。
+                  </div>
+                )}
               </div>
 
               <div className="mt-4 flex flex-wrap justify-center gap-2 [@media(max-height:480px)]:!mt-2">

@@ -760,6 +760,17 @@ export function DungeonMiniMap({
             onBlur={() => setHoveredRoomId((prev) => (prev === rm.id ? null : prev))}
             onClick={handleActivate}
             onKeyDown={(e) => {
+              if (
+                e.defaultPrevented ||
+                e.repeat ||
+                e.altKey ||
+                e.ctrlKey ||
+                e.metaKey ||
+                e.nativeEvent.isComposing ||
+                e.keyCode === 229
+              ) {
+                return;
+              }
               if (canFastTravel && (e.key === 'Enter' || e.key === ' ')) {
                 e.preventDefault();
                 handleActivate();

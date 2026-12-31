@@ -1005,11 +1005,24 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
     };
   }, [clearPendingTimers, startBoard]);
 
-  // Sync wallet & clean up timers safely when modal opens/closes
+  // Sync wallet & clean up timers safely when modal opens/closes; refresh across tabs while open
   useEffect(() => {
     if (open) {
       setHoneyCoins(getTownHoneyCoins());
       setBestSave(loadMemoryBestSave());
+      const onStorage = (ev: StorageEvent) => {
+        if (ev.storageArea !== window.localStorage) return;
+        if (ev.key === null || ev.key === STORAGE_KEY) {
+          setBestSave(loadMemoryBestSave());
+        }
+        if (ev.key === null || ev.key === 'dongdong_lying_flat_v1') {
+          setHoneyCoins(getTownHoneyCoins());
+        }
+      };
+      window.addEventListener('storage', onStorage);
+      return () => {
+        window.removeEventListener('storage', onStorage);
+      };
     } else {
       clearPendingTimers();
       setIsPeeking(false);

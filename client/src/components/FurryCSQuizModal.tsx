@@ -2187,6 +2187,29 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
     setSessionAnswered(0);
     setSessionCorrect(0);
     const onCoinsChanged = () => setHoneyCoins(getTownHoneyCoins());
+    const onStorage = (ev: StorageEvent) => {
+      try {
+        if (ev.storageArea !== window.localStorage) return;
+      } catch {
+        return;
+      }
+      if (
+        ev.key === null ||
+        ev.key === STORAGE_KEY ||
+        ev.key === 'furry_town_active_slot_v1'
+      ) {
+        setSaveData(loadQuizSave());
+      }
+      if (
+        ev.key === null ||
+        ev.key === 'dongdong_lying_flat_v1' ||
+        ev.key === 'dongdong_town_meta_v1' ||
+        ev.key === 'dongdong_town_honey_coins_v1' ||
+        ev.key === 'furry_town_active_slot_v1'
+      ) {
+        setHoneyCoins(getTownHoneyCoins());
+      }
+    };
     const onSaveSlotChanged = () => {
       matchRewardGrantedRef.current = false;
       questionAnsweredRef.current = false;
@@ -2222,9 +2245,11 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
     };
     window.addEventListener('dongdong:coins-changed', onCoinsChanged);
     window.addEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+    window.addEventListener('storage', onStorage);
     return () => {
       window.removeEventListener('dongdong:coins-changed', onCoinsChanged);
       window.removeEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+      window.removeEventListener('storage', onStorage);
     };
   }, [open]);
 
@@ -2337,12 +2362,15 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
       };
       // Persist match state BEFORE awarding coins to prevent double-claim on reload/crash
       let paidChestBonus = 0;
+      let persistedOk = false;
       if (!saveQuizSave(nextSave)) {
         setSaveData(prev);
         setHoneyCoins(getTownHoneyCoins());
-        if (chestBonus > 0) {
-          setStorageError('本地存档写入失败，本轮结算蜜罐币未发放，请检查浏览器存储空间');
-        }
+        setStorageError(
+          chestBonus > 0
+            ? '本地存档写入失败，本轮结算进度与蜜罐币未发放，请检查浏览器存储空间'
+            : '本地存档写入失败，本轮成绩记录未能保存，请检查浏览器存储空间'
+        );
       } else {
         setSaveData(nextSave);
         if (chestBonus > 0) {
@@ -2356,18 +2384,23 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
             paidChestBonus = credit.appliedDelta;
             setHoneyCoins(credit.coins);
             setStorageError(null);
+            persistedOk = true;
           }
         } else {
           setHoneyCoins(getTownHoneyCoins());
+          setStorageError(null);
+          persistedOk = true;
         }
       }
       setBossBonusCoins(paidChestBonus);
       setEarnedCoins(instantAlreadyPaid + paidChestBonus);
       setMatchRewardCapped(!underCap);
-      setIsNewBestScore(beatBest);
+      setIsNewBestScore(persistedOk && beatBest);
       setPhase('result');
 
-      if (accuracyPct >= 75) {
+      if (!persistedOk) {
+        soundEngine.playHurt();
+      } else if (accuracyPct >= 75) {
         soundEngine.playSecretUnlock();
         koiRef.current?.victoryShower(0.5, 0.72, 34);
       } else {

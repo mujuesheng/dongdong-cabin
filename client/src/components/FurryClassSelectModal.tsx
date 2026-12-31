@@ -293,6 +293,7 @@ export function FurryClassSelectModal({
   }, [statsRev]);
   const [careerStats, setCareerStats] = useState<AbyssCareerStats>(() => readAbyssCareerStats());
   const [townBonuses, setTownBonuses] = useState(() => readTownDungeonBonuses());
+  const [mealError, setMealError] = useState<string | null>(null);
 
   const updateBindings = (next: DungeonBindingId[]) => {
     setSelectedBindings(next);
@@ -319,11 +320,18 @@ export function FurryClassSelectModal({
   }, [suspended]);
 
   useEffect(() => {
+    if (!mealError) return;
+    const t = window.setTimeout(() => setMealError(null), 3500);
+    return () => window.clearTimeout(t);
+  }, [mealError]);
+
+  useEffect(() => {
     modalRef.current?.focus({ preventScroll: true });
     const refreshStats = () => {
       setSelectedBindings(loadSavedBindingPrefs());
       setCareerStats(readAbyssCareerStats());
       setTownBonuses(readTownDungeonBonuses());
+      setMealError(null);
       setStatsRev((v) => v + 1);
     };
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -367,9 +375,14 @@ export function FurryClassSelectModal({
   const handleEquipMeal = (recipeId: string) => {
     const res = equipDungeonMealFromPantry(recipeId);
     if (res.ok) {
+      setMealError(null);
       soundEngine.playSecretUnlock();
       setTownBonuses(readTownDungeonBonuses());
+      return;
     }
+    soundEngine.playHurt();
+    setTownBonuses(readTownDungeonBonuses());
+    setMealError('料理装配失败（库存不足或本地存储受限），已刷新食橱');
   };
 
   const handleRandomClass = () => {
@@ -866,6 +879,14 @@ export function FurryClassSelectModal({
                   <span className="inline-flex items-center gap-1 rounded-[2px] border border-amber-400/70 bg-amber-950/80 px-1.5 py-0.5 text-[10px] font-black text-amber-200">
                     <PixelUiIcon name="crown" size={11} />
                     <span>金像+1心/+10%金</span>
+                  </span>
+                )}
+                {mealError && (
+                  <span
+                    role="alert"
+                    className="inline-flex items-center gap-1 rounded-[2px] border border-rose-400/75 bg-rose-950/85 px-1.5 py-0.5 text-[10px] font-black text-rose-200"
+                  >
+                    <span>{mealError}</span>
                   </span>
                 )}
               </div>

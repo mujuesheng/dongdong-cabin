@@ -138,12 +138,14 @@ function loadLiarsBarStats(): LiarsBarPersistentStats {
   }
 }
 
-function saveLiarsBarStats(stats: LiarsBarPersistentStats): void {
+function saveLiarsBarStats(stats: LiarsBarPersistentStats): boolean {
   try {
-    if (typeof window === 'undefined' || !window.localStorage) return;
+    if (typeof window === 'undefined' || !window.localStorage) return false;
     window.localStorage.setItem(LIARS_BAR_STATS_STORAGE_KEY, JSON.stringify(stats));
+    return true;
   } catch {
     // Ignore private-mode / quota errors
+    return false;
   }
 }
 
@@ -1157,32 +1159,35 @@ function TavernParticleLayer({
         const alpha = p.alpha * (1 - t);
 
         ctx.save();
-        ctx.globalAlpha = Math.max(0, alpha);
-        ctx.translate(p.x, p.y);
-        ctx.rotate(p.rot);
-        ctx.fillStyle = p.color;
+        try {
+          ctx.globalAlpha = Math.max(0, alpha);
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.fillStyle = p.color;
 
-        if (p.shape === 'circle') {
-          ctx.beginPath();
-          ctx.arc(0, 0, p.size * 0.55, 0, Math.PI * 2);
-          ctx.fill();
-        } else if (p.shape === 'star') {
-          ctx.beginPath();
-          for (let s = 0; s < 4; s++) {
-            const a1 = (s * Math.PI) / 2;
-            const a2 = a1 + Math.PI / 4;
-            const r1 = p.size * 0.7;
-            const r2 = p.size * 0.26;
-            if (s === 0) ctx.moveTo(Math.cos(a1) * r1, Math.sin(a1) * r1);
-            else ctx.lineTo(Math.cos(a1) * r1, Math.sin(a1) * r1);
-            ctx.lineTo(Math.cos(a2) * r2, Math.sin(a2) * r2);
+          if (p.shape === 'circle') {
+            ctx.beginPath();
+            ctx.arc(0, 0, p.size * 0.55, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (p.shape === 'star') {
+            ctx.beginPath();
+            for (let s = 0; s < 4; s++) {
+              const a1 = (s * Math.PI) / 2;
+              const a2 = a1 + Math.PI / 4;
+              const r1 = p.size * 0.7;
+              const r2 = p.size * 0.26;
+              if (s === 0) ctx.moveTo(Math.cos(a1) * r1, Math.sin(a1) * r1);
+              else ctx.lineTo(Math.cos(a1) * r1, Math.sin(a1) * r1);
+              ctx.lineTo(Math.cos(a2) * r2, Math.sin(a2) * r2);
+            }
+            ctx.closePath();
+            ctx.fill();
+          } else {
+            ctx.fillRect(-p.size * 0.5, -p.size * 0.32, p.size, p.size * 0.64);
           }
-          ctx.closePath();
-          ctx.fill();
-        } else {
-          ctx.fillRect(-p.size * 0.5, -p.size * 0.32, p.size, p.size * 0.64);
+        } finally {
+          ctx.restore();
         }
-        ctx.restore();
       }
 
       if (!disposed && !document.hidden && !occluded) {
@@ -1243,6 +1248,12 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
   const [showRules, setShowRules] = useState(false);
   const [confirmExitTarget, setConfirmExitTarget] = useState<'close' | 'lobby' | null>(null);
   const [isOccluded, setIsOccluded] = useState(false);
+  const [isHidden, setIsHidden] = useState(false);
+  const [isBlurred, setIsBlurred] = useState(false);
+
+  const isPaused = isOccluded || isHidden || isBlurred || confirmExitTarget !== null || showRules;
+  const isPausedRef = useRef<boolean>(isPaused);
+  isPausedRef.current = isPaused;
 
   const [roundNumber, setRoundNumber] = useState(1);
   const [targetRank, setTargetRank] = useState<TargetRank>('K');
@@ -1283,10 +1294,23 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
   const modalRef = useRef<HTMLDivElement | null>(null);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
   const historyIdRef = useRef(1);
-  const timersRef = useRef<number[]>([]);
+  const managedTimersRef = useRef<
+    Map<
+      number,
+      {
+        timeoutId: number | null;
+        fn: () => void;
+        token: number;
+        remainingMs: number;
+        startedAt: number | null;
+      }
+    >
+  >(new Map());
+  const nextManagedTimerIdRef = useRef(1);
   const matchTokenRef = useRef(0);
   const winSettledRef = useRef(false);
   const matchStatsRecordedRef = useRef(false);
+  const statsSaveFailedRef = useRef(false);
   const entryCostPaidRef = useRef(0);
   const winPayoutRef = useRef(0);
   const phaseRef = useRef<GamePhase>(phase);
@@ -1322,22 +1346,58 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
   activeTableRef.current = activeTable;
 
   const clearAllTimers = useCallback(() => {
-    for (const id of timersRef.current) {
-      window.clearTimeout(id);
-      window.clearInterval(id);
+    for (const entry of managedTimersRef.current.values()) {
+      if (entry.timeoutId !== null) {
+        window.clearTimeout(entry.timeoutId);
+      }
     }
-    timersRef.current = [];
+    managedTimersRef.current.clear();
   }, []);
 
-  const scheduleTimeout = useCallback((fn: () => void, ms: number) => {
-    const token = matchTokenRef.current;
-    const id = window.setTimeout(() => {
-      if (matchTokenRef.current !== token) return;
-      fn();
-    }, ms);
-    timersRef.current.push(id);
-    return id;
+  const cancelManagedTimer = useCallback((id: number) => {
+    const entry = managedTimersRef.current.get(id);
+    if (!entry) return;
+    if (entry.timeoutId !== null) {
+      window.clearTimeout(entry.timeoutId);
+    }
+    managedTimersRef.current.delete(id);
   }, []);
+
+  const startManagedTimer = useCallback((id: number) => {
+    const entry = managedTimersRef.current.get(id);
+    if (!entry || entry.timeoutId !== null) return;
+    if (entry.token !== matchTokenRef.current) {
+      managedTimersRef.current.delete(id);
+      return;
+    }
+    entry.startedAt = performance.now();
+    entry.timeoutId = window.setTimeout(() => {
+      const latest = managedTimersRef.current.get(id);
+      if (!latest) return;
+      managedTimersRef.current.delete(id);
+      if (matchTokenRef.current !== latest.token) return;
+      latest.fn();
+    }, Math.max(0, entry.remainingMs));
+  }, []);
+
+  const scheduleTimeout = useCallback(
+    (fn: () => void, ms: number) => {
+      const id = nextManagedTimerIdRef.current++;
+      const entry = {
+        timeoutId: null as number | null,
+        fn,
+        token: matchTokenRef.current,
+        remainingMs: Math.max(0, ms),
+        startedAt: null as number | null,
+      };
+      managedTimersRef.current.set(id, entry);
+      if (!isPausedRef.current) {
+        startManagedTimer(id);
+      }
+      return id;
+    },
+    [startManagedTimer]
+  );
 
   const triggerBurst = useCallback((type: 'confetti' | 'pie' | 'sparkle' | 'puff') => {
     setBurstSignal({ id: Date.now() + Math.random(), type });
@@ -1364,6 +1424,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
       matchTokenRef.current += 1;
       winSettledRef.current = false;
       matchStatsRecordedRef.current = false;
+      statsSaveFailedRef.current = false;
       entryCostPaidRef.current = 0;
       winPayoutRef.current = 0;
       currentTurnRef.current = 0;
@@ -1381,6 +1442,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
       matchTokenRef.current += 1;
       winSettledRef.current = false;
       matchStatsRecordedRef.current = false;
+      statsSaveFailedRef.current = false;
       entryCostPaidRef.current = 0;
       winPayoutRef.current = 0;
       seatsRef.current = [];
@@ -1411,19 +1473,74 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
     };
   }, [clearAllTimers, setPhaseSync]);
 
-  // Track whether another visible dialog occludes this modal so AI timers pause while covered
+  // Track hidden tab, window blur, and blocking dialog occlusion while open
   useEffect(() => {
     if (!open) {
       setIsOccluded(false);
+      setIsHidden(false);
+      setIsBlurred(false);
       return;
     }
     const syncOccluded = () => {
       setIsOccluded(isElementOccludedByBlockingDialog(modalRef.current));
     };
+    const syncVisibility = () => {
+      setIsHidden(typeof document !== 'undefined' ? document.hidden : false);
+    };
+    const handleBlur = () => setIsBlurred(true);
+    const handleFocus = () => setIsBlurred(false);
+
     syncOccluded();
+    syncVisibility();
     const unsubscribe = subscribeVisibleDialogs(syncOccluded);
+    document.addEventListener('visibilitychange', syncVisibility);
+    window.addEventListener('blur', handleBlur);
+    window.addEventListener('focus', handleFocus);
     return () => {
       unsubscribe();
+      document.removeEventListener('visibilitychange', syncVisibility);
+      window.removeEventListener('blur', handleBlur);
+      window.removeEventListener('focus', handleFocus);
+    };
+  }, [open]);
+
+  // Pause & resume all pending scheduled phase transitions (round_intro, revealing, roulette, forced showdown)
+  useEffect(() => {
+    if (!open) return;
+    if (isPaused) {
+      const now = performance.now();
+      for (const entry of managedTimersRef.current.values()) {
+        if (entry.timeoutId !== null) {
+          window.clearTimeout(entry.timeoutId);
+          entry.timeoutId = null;
+          if (entry.startedAt !== null) {
+            entry.remainingMs = Math.max(0, entry.remainingMs - (now - entry.startedAt));
+            entry.startedAt = null;
+          }
+        }
+      }
+      return;
+    }
+    for (const id of Array.from(managedTimersRef.current.keys())) {
+      startManagedTimer(id);
+    }
+  }, [open, isPaused, startManagedTimer]);
+
+  // Cross-tab storage sync for career stats and Honey Coins while open
+  useEffect(() => {
+    if (!open || typeof window === 'undefined') return;
+    const onStorage = (ev: StorageEvent) => {
+      if (ev.storageArea !== window.localStorage) return;
+      if (ev.key === null || ev.key === LIARS_BAR_STATS_STORAGE_KEY) {
+        setCareerStats(loadLiarsBarStats());
+      }
+      if (ev.key === null || ev.key === 'dongdong_lying_flat_v1') {
+        setCoins(getTownHoneyCoins());
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('storage', onStorage);
     };
   }, [open]);
 
@@ -1646,6 +1763,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
       matchTokenRef.current += 1;
       winSettledRef.current = false;
       matchStatsRecordedRef.current = false;
+      statsSaveFailedRef.current = false;
       entryCostPaidRef.current = actualEntrySpent;
       winPayoutRef.current = 0;
 
@@ -1816,8 +1934,14 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
               matchesPlayed: prevCareer.matchesPlayed + 1,
               bestProfit: Math.max(prevCareer.bestProfit, netMatchProfit),
             };
-            saveLiarsBarStats(nextCareer);
-            setCareerStats(nextCareer);
+            if (saveLiarsBarStats(nextCareer)) {
+              statsSaveFailedRef.current = false;
+              setCareerStats(nextCareer);
+            } else {
+              statsSaveFailedRef.current = true;
+              setCareerStats(prevCareer);
+              setTableNotice('存储空间不足，酒馆战绩存档未能保存，请检查浏览器存储空间！');
+            }
           }
           return actualPayout;
         };
@@ -1831,8 +1955,14 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
             matchesPlayed: prevCareer.matchesPlayed + 1,
             bestProfit: prevCareer.bestProfit,
           };
-          saveLiarsBarStats(nextCareer);
-          setCareerStats(nextCareer);
+          if (saveLiarsBarStats(nextCareer)) {
+            statsSaveFailedRef.current = false;
+            setCareerStats(nextCareer);
+          } else {
+            statsSaveFailedRef.current = true;
+            setCareerStats(prevCareer);
+            setTableNotice('存储空间不足，酒馆战绩存档未能保存，请检查浏览器存储空间！');
+          }
         };
 
         // Settle player victory/defeat synchronously on elimination so closing during
@@ -1854,7 +1984,11 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
             setMatchWinnerIdx(alive[0]?.index ?? 1);
             setRewardJustWon(0);
             setPhaseSync('match_over');
-            setTableNotice('× 你糊了一脸甜丝丝的奶油派！擦干净脸再来复仇吧！');
+            setTableNotice(
+              statsSaveFailedRef.current
+                ? '× 你糊了一脸甜丝丝的奶油派！（存储空间不足，酒馆战绩未能保存）'
+                : '× 你糊了一脸甜丝丝的奶油派！擦干净脸再来复仇吧！'
+            );
             return;
           }
 
@@ -1862,6 +1996,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
             // Player is the Last Furry Standing!
             const actualPayout = settlePlayerWin();
             const payoutFailed = !isFreePracticeRef.current && !winSettledRef.current;
+            const statsWarn = statsSaveFailedRef.current ? '（存储空间不足，酒馆战绩未能保存）' : '';
             setMatchWinnerIdx(0);
             setPhaseSync('match_over');
             soundEngine.playSecretUnlock();
@@ -1871,8 +2006,8 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
               payoutFailed
                 ? '× 账本写入失败，胜利蜜罐币暂未入账，请释放存储空间后重试！'
                 : actualPayout > 0
-                ? `★ 大获全胜！你是最后的幸存福瑞，赢得 ${actualPayout} 蜜罐币！`
-                : '★ 大获全胜！你是免费体验桌的最终赢家！'
+                ? `★ 大获全胜！你是最后的幸存福瑞，赢得 ${actualPayout} 蜜罐币！${statsWarn}`
+                : `★ 大获全胜！你是免费体验桌的最终赢家！${statsWarn}`
             );
             return;
           }
@@ -2120,7 +2255,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
 
   /** AI Turn Decision Effect */
   useEffect(() => {
-    if (!open || phase !== 'playing' || isAutoResolving || confirmExitTarget !== null || isOccluded) return;
+    if (!open || phase !== 'playing' || isAutoResolving || isPaused) return;
     if (currentTurn === 0) return;
 
     const seat = seats[currentTurn];
@@ -2250,9 +2385,9 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
     }, thinkMs);
 
     return () => {
-      window.clearTimeout(timerId);
+      cancelManagedTimer(timerId);
     };
-  }, [open, phase, isAutoResolving, confirmExitTarget, isOccluded, currentTurn, seats, lastPlay, scheduleTimeout, resolveChallenge, executePlayCards]);
+  }, [open, phase, isAutoResolving, isPaused, currentTurn, seats, lastPlay, scheduleTimeout, cancelManagedTimer, resolveChallenge, executePlayCards]);
 
   // Derived player turn flags
   const playerSeat = seats[0];

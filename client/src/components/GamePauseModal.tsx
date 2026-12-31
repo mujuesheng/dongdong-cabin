@@ -187,6 +187,9 @@ export function GamePauseModal({
   const modalRef = useRef<HTMLDivElement | null>(null);
   const menuButtonRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const tabButtonRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const deleteTriggerRefs = useRef<Partial<Record<SaveSlotId, HTMLButtonElement | null>>>({});
+  const cancelDeleteBtnRef = useRef<HTMLButtonElement | null>(null);
+  const emptySlotInputRefs = useRef<Partial<Record<SaveSlotId, HTMLInputElement | null>>>({});
   const backdropDownRef = useRef(false);
   const mountedRef = useRef(true);
   const openRef = useRef(open);
@@ -278,6 +281,15 @@ export function GamePauseModal({
     }
   }, [open, view]);
 
+  // Focus the inline cancel button (safe default) when slot-delete confirmation opens
+  useEffect(() => {
+    if (!open || view !== 'slots' || confirmDeleteSlot === null) return;
+    const rafId = window.requestAnimationFrame(() => {
+      cancelDeleteBtnRef.current?.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [open, view, confirmDeleteSlot]);
+
   useEffect(() => {
     if (!open) return;
     return subscribeDesktopFullscreenChange((fs) => {
@@ -315,8 +327,20 @@ export function GamePauseModal({
       setKeybinds(detail ? cloneKeybinds(detail) : loadKeybinds());
     };
     const onStorageChange = (ev: StorageEvent) => {
-      if (!ev.key || ev.key === 'dongdong_dungeon_keybinds_v1') {
+      const key = ev.key;
+      if (!key || key === 'dongdong_dungeon_keybinds_v1') {
         setKeybinds(loadKeybinds());
+      }
+      if (!key || key === 'dongdong_webgl2_prefs_v1') {
+        setCrtLevel(loadWebGL2Prefs().crtLevel ?? 'off');
+      }
+      if (
+        !key ||
+        key === 'furry_town_active_slot_v1' ||
+        key.startsWith('furry_town_slot_')
+      ) {
+        refreshSlots();
+        setConfirmDeleteSlot(null);
       }
     };
     const onSaveSlotChangedEvent = () => {
@@ -484,11 +508,15 @@ export function GamePauseModal({
           return;
         }
         if (confirmDeleteSlot !== null) {
+          const cancelledSlot = confirmDeleteSlot;
           e.preventDefault();
           e.stopPropagation();
           e.stopImmediatePropagation();
           soundEngine.playClick();
           setConfirmDeleteSlot(null);
+          window.requestAnimationFrame(() => {
+            deleteTriggerRefs.current[cancelledSlot]?.focus({ preventScroll: true });
+          });
           return;
         }
         if (exitModalFullscreenIfNeeded()) {
@@ -716,9 +744,15 @@ export function GamePauseModal({
     if (!deleted) {
       soundEngine.playHurt();
       showToast(`删除 存档 ${slotId} 失败，本地存储不可用或受限，请稍后重试`);
+      window.requestAnimationFrame(() => {
+        deleteTriggerRefs.current[slotId]?.focus({ preventScroll: true });
+      });
       return;
     }
     showToast(`已清空 存档 ${slotId}`);
+    window.requestAnimationFrame(() => {
+      emptySlotInputRefs.current[slotId]?.focus({ preventScroll: true });
+    });
   };
 
   const handleToggleMute = () => {
@@ -964,6 +998,7 @@ export function GamePauseModal({
           role="tablist"
           aria-label="暂停菜单分页"
           onKeyDown={(e) => {
+            if (e.defaultPrevented || e.nativeEvent.isComposing || e.keyCode === 229) return;
             if (cloudBusyRef.current) return;
             if (e.altKey || e.ctrlKey || e.metaKey) return;
             const focusedTabIdx = tabButtonRefs.current.findIndex((btn) => btn === e.target);
@@ -1215,12 +1250,19 @@ export function GamePauseModal({
                                   确认删除
                                 </button>
                                 <button
+                                  ref={cancelDeleteBtnRef}
                                   type="button"
                                   disabled={cloudSyncing || cloudPulling}
                                   onClick={() => {
                                     if (cloudBusyRef.current) return;
+                                    const cancelledSlot = slot.slotId;
                                     soundEngine.playClick();
                                     setConfirmDeleteSlot(null);
+                                    window.requestAnimationFrame(() => {
+                                      deleteTriggerRefs.current[cancelledSlot]?.focus({
+                                        preventScroll: true,
+                                      });
+                                    });
                                   }}
                                   className="px-btn !min-h-[26px] !px-2 text-[11px] disabled:cursor-not-allowed disabled:opacity-50"
                                 >
@@ -1229,6 +1271,9 @@ export function GamePauseModal({
                               </>
                             ) : (
                               <button
+                                ref={(el) => {
+                                  deleteTriggerRefs.current[slot.slotId] = el;
+                                }}
                                 type="button"
                                 disabled={cloudSyncing || cloudPulling}
                                 onClick={() => {
@@ -1247,6 +1292,9 @@ export function GamePauseModal({
                       ) : (
                         <div className="mt-2 flex flex-wrap items-center gap-2 border-t-2 border-[#d4a96f] pt-2">
                           <input
+                            ref={(el) => {
+                              emptySlotInputRefs.current[slot.slotId] = el;
+                            }}
                             type="text"
                             maxLength={12}
                             value={newSlotNames[slot.slotId]}

@@ -141,6 +141,8 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
   const [welcomeOpen, setWelcomeOpen] = useState<boolean>(
     () => !isSuppressed && !hidden && shouldShowNewPlayerWelcome(),
   );
+  const [welcomeError, setWelcomeError] = useState<string | null>(null);
+  const [welcomePartialClaimed, setWelcomePartialClaimed] = useState<boolean>(false);
   const welcomeClaimedRef = useRef(false);
   const welcomeDismissedInSessionRef = useRef(false);
   const welcomeDialogRef = useRef<HTMLDivElement | null>(null);
@@ -190,6 +192,9 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
       welcomeClaimedRef.current = readWelcomeSeen();
       welcomeDismissedInSessionRef.current = false;
       setCollapsed(readInitialCollapsed());
+      setZoneCompactExpanded(false);
+      setWelcomeError(null);
+      setWelcomePartialClaimed(false);
       refreshState();
       setWelcomeOpen(!isSuppressed && !hidden && shouldShowNewPlayerWelcome());
     };
@@ -202,18 +207,34 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
   useEffect(() => {
     refreshState();
     const onSync = () => refreshState();
+    const onStorageSync = (ev: Event) => {
+      const key = 'key' in ev ? (ev as StorageEvent).key : null;
+      if (key === null || key === undefined || key === TRACKER_COLLAPSED_STORAGE_KEY) {
+        setCollapsed(readInitialCollapsed());
+      }
+      if (key === null || key === undefined || key === WELCOME_SEEN_STORAGE_KEY) {
+        if (readWelcomeSeen()) {
+          welcomeClaimedRef.current = true;
+          welcomeDismissedInSessionRef.current = true;
+          setWelcomeError(null);
+          setWelcomePartialClaimed(false);
+          setWelcomeOpen(false);
+        }
+      }
+      refreshState();
+    };
     window.addEventListener(MAIN_STORY_CHANGED_EVENT, onSync);
     window.addEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, onSync);
     window.addEventListener(FRIEND_BOND_CHANGED_EVENT, onSync);
     window.addEventListener('dongdong:coins-changed', onSync);
-    window.addEventListener('storage', onSync);
+    window.addEventListener('storage', onStorageSync);
     window.addEventListener('focus', onSync);
     return () => {
       window.removeEventListener(MAIN_STORY_CHANGED_EVENT, onSync);
       window.removeEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, onSync);
       window.removeEventListener(FRIEND_BOND_CHANGED_EVENT, onSync);
       window.removeEventListener('dongdong:coins-changed', onSync);
-      window.removeEventListener('storage', onSync);
+      window.removeEventListener('storage', onStorageSync);
       window.removeEventListener('focus', onSync);
     };
   }, [refreshState]);
@@ -247,17 +268,30 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
   };
 
   const handleAcceptWelcomeGift = useCallback(() => {
-    if (welcomeClaimedRef.current) return;
+    if (welcomeClaimedRef.current) {
+      if (welcomePartialClaimed) {
+        soundEngine.playClick();
+        setWelcomeError(null);
+        setWelcomePartialClaimed(false);
+        setWelcomeOpen(false);
+        if (!loadMainStoryState().completedNodeIds.includes('q01_1')) {
+          openMainStoryNode('q01_1');
+        }
+      }
+      return;
+    }
     if (readWelcomeSeen()) {
       welcomeClaimedRef.current = true;
       welcomeDismissedInSessionRef.current = true;
+      setWelcomeError(null);
+      setWelcomePartialClaimed(false);
       setWelcomeOpen(false);
       return;
     }
+    setWelcomeError(null);
     if (!persistWelcomeSeen()) {
-      welcomeDismissedInSessionRef.current = true;
       soundEngine.playHurt();
-      setWelcomeOpen(false);
+      setWelcomeError('本地存储空间已满，无法保存启程礼领取状态，请清理浏览器存储后重试。');
       return;
     }
     welcomeClaimedRef.current = true;
@@ -272,22 +306,37 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
       }
       welcomeClaimedRef.current = false;
       soundEngine.playHurt();
+      setWelcomeError('本地存储空间已满，无法写入蜜罐币启程礼，请清理浏览器存储后重试。');
       return;
     }
     welcomeDismissedInSessionRef.current = true;
-    addDishToPantry(WELCOME_GIFT_RECIPE_ID, 1, { recordDailyPillar: false });
-    soundEngine.playSecretUnlock();
-    setWelcomeOpen(false);
+    const pantryResult = addDishToPantry(WELCOME_GIFT_RECIPE_ID, 1, {
+      recordDailyPillar: false,
+    });
     refreshState();
+    if (!pantryResult.persisted) {
+      soundEngine.playHurt();
+      setWelcomePartialClaimed(true);
+      setWelcomeError(
+        `+${WELCOME_GIFT_COINS} 蜜罐币已发放，但本地存储空间不足，元气拉面便当未能写入食橱（清理空间后可在像素厨房补做）。`,
+      );
+      return;
+    }
+    soundEngine.playSecretUnlock();
+    setWelcomeError(null);
+    setWelcomePartialClaimed(false);
+    setWelcomeOpen(false);
     if (!loadMainStoryState().completedNodeIds.includes('q01_1')) {
       openMainStoryNode('q01_1');
     }
-  }, [refreshState]);
+  }, [refreshState, welcomePartialClaimed]);
 
   const handleSkipWelcome = useCallback(() => {
     welcomeDismissedInSessionRef.current = true;
     soundEngine.playClick();
     persistWelcomeSeen();
+    setWelcomeError(null);
+    setWelcomePartialClaimed(false);
     setWelcomeOpen(false);
   }, []);
 
@@ -779,6 +828,15 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
                 </div>
               </div>
 
+              {welcomeError && (
+                <div
+                  role="alert"
+                  className="border-2 border-[#991b1b] bg-[#fee2e2] px-2.5 py-1.5 text-[11px] leading-snug font-bold text-[#7f1d1d]"
+                >
+                  {welcomeError}
+                </div>
+              )}
+
               <div className="space-y-1.5">
                 <button
                   type="button"
@@ -786,7 +844,11 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
                   className="px-btn flex w-full justify-center !py-2 text-xs font-black"
                 >
                   <PixelUiIcon name="sparkle" size={13} />
-                  <span>收下启程礼 · 开启序章《十月十五日的早饭》</span>
+                  <span>
+                    {welcomePartialClaimed
+                      ? '知道了 · 开启序章《十月十五日的早饭》'
+                      : '收下启程礼 · 开启序章《十月十五日的早饭》'}
+                  </span>
                 </button>
                 <div className="text-center text-[10px] font-bold text-[#754a26]">
                   Enter / Space 领取并启程 · Esc 跳过

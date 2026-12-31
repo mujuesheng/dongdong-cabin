@@ -30,10 +30,17 @@ export interface DungeonClearRecord {
   biomes: string[];
   /** Active Godhome-style self-imposed bindings cleared on this run */
   bindings?: DungeonBindingId[];
+  /** Runtime persistence status returned by appendDungeonClearRecord (not serialized) */
+  persisted?: boolean;
 }
 
 const CLEAR_RECORDS_STORAGE_KEY = 'dongdong_dungeon_clear_records_v1';
 const MAX_STORED_RECORDS = 30;
+let lastClearRecordPersisted = true;
+
+export function wasLastDungeonClearRecordPersisted(): boolean {
+  return lastClearRecordPersisted;
+}
 const VALID_RELIC_IDS = new Set<string>(DUNGEON_RELICS.map((r) => r.id));
 const VALID_CLASS_IDS = new Set<FurryClassId>([
   'warrior',
@@ -219,13 +226,13 @@ export function appendDungeonClearRecord(
     runNumber: nextRunNumber,
   };
   const updated = [record, ...existing].slice(0, MAX_STORED_RECORDS);
+  let persisted = false;
   if (typeof window !== 'undefined') {
-    let persisted = false;
     try {
       window.localStorage.setItem(CLEAR_RECORDS_STORAGE_KEY, JSON.stringify(updated));
       persisted = true;
     } catch {
-      // Ignore private-mode storage quota errors
+      persisted = false;
     }
     if (persisted) {
       try {
@@ -235,6 +242,8 @@ export function appendDungeonClearRecord(
       }
     }
   }
+  lastClearRecordPersisted = persisted;
+  record.persisted = persisted;
   return record;
 }
 

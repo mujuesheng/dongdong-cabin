@@ -36,6 +36,7 @@ import {
 } from '../lib/koiParticleEngine';
 import { soundEngine } from '../lib/sound';
 import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
+import { isPixelcoreReducedMotion } from '../lib/pixelcoreLighting2D';
 import {
   isElementOccludedByBlockingDialog,
   isElementTopmostDialog,
@@ -227,6 +228,8 @@ interface HudSnapshot {
   sessionCoins: number;
   lastRewardCoins: number;
   victoryClearedWave: number;
+  creditFailed: boolean;
+  storageWarning: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -445,11 +448,14 @@ function loadBestRecord(): GalagaBestRecord {
   }
 }
 
-function saveBestRecord(rec: GalagaBestRecord): void {
+function saveBestRecord(rec: GalagaBestRecord): boolean {
   try {
+    if (typeof window === 'undefined' || !window.localStorage) return false;
     window.localStorage.setItem(BEST_STORAGE_KEY, JSON.stringify(rec));
+    return true;
   } catch {
     // ignore storage errors
+    return false;
   }
 }
 
@@ -1170,6 +1176,8 @@ export function FurrySpaceInvadersModal({
     sessionCoins: 0,
     lastRewardCoins: 0,
     victoryClearedWave: 5,
+    creditFailed: false,
+    storageWarning: false,
   });
 
   const stateRef = useRef({
@@ -1178,6 +1186,9 @@ export function FurrySpaceInvadersModal({
     waveNumber: 1,
     score: 0,
     previousBest: best.bestScore,
+    recordPersisted: false,
+    creditFailed: false,
+    storageWarning: false,
     lives: STARTING_LIVES,
     bombs: STARTING_BOMBS,
     combo: 0,
@@ -1325,7 +1336,7 @@ export function FurrySpaceInvadersModal({
   const syncHudNow = useCallback(() => {
     const s = stateRef.current;
     const boss = s.enemies.find((e) => e.kind === 'boss');
-    const isNewRecord = s.score > 0 && s.score > s.previousBest;
+    const isNewRecord = s.recordPersisted && s.score > 0 && s.score > s.previousBest;
     const laserTimer = Math.max(0, s.laserTimer);
     const enemiesRemaining = s.enemies.length;
     const bossHp = boss ? boss.hp : 0;
@@ -1351,7 +1362,9 @@ export function FurrySpaceInvadersModal({
         prev.bossPhase === bossPhase &&
         prev.sessionCoins === s.sessionCoins &&
         prev.lastRewardCoins === s.lastRewardCoins &&
-        prev.victoryClearedWave === s.victoryClearedWave
+        prev.victoryClearedWave === s.victoryClearedWave &&
+        prev.creditFailed === s.creditFailed &&
+        prev.storageWarning === s.storageWarning
       ) {
         return prev;
       }
@@ -1375,6 +1388,8 @@ export function FurrySpaceInvadersModal({
         sessionCoins: s.sessionCoins,
         lastRewardCoins: s.lastRewardCoins,
         victoryClearedWave: s.victoryClearedWave,
+        creditFailed: s.creditFailed,
+        storageWarning: s.storageWarning,
       };
     });
     pausedFrameDrawnRef.current = false;
@@ -1388,9 +1403,16 @@ export function FurrySpaceInvadersModal({
         bestScore: Math.max(fresh.bestScore, score),
         maxWave: Math.max(fresh.maxWave, waveNumber),
       };
-      bestRef.current = next;
-      setBest(next);
-      saveBestRecord(next);
+      if (saveBestRecord(next)) {
+        bestRef.current = next;
+        setBest(next);
+        if (score > stateRef.current.previousBest) {
+          stateRef.current.recordPersisted = true;
+        }
+      } else {
+        stateRef.current.recordPersisted = false;
+        stateRef.current.storageWarning = true;
+      }
     } else if (
       fresh.bestScore !== bestRef.current.bestScore ||
       fresh.maxWave !== bestRef.current.maxWave
@@ -1501,6 +1523,9 @@ export function FurrySpaceInvadersModal({
     (startWave = 1) => {
       const s = stateRef.current;
       s.previousBest = bestRef.current.bestScore;
+      s.recordPersisted = false;
+      s.creditFailed = false;
+      s.storageWarning = false;
       s.score = 0;
       s.lives = STARTING_LIVES;
       s.bombs = STARTING_BOMBS;
@@ -1800,6 +1825,9 @@ export function FurrySpaceInvadersModal({
 
       const s = stateRef.current;
       s.previousBest = fresh.bestScore;
+      s.recordPersisted = false;
+      s.creditFailed = false;
+      s.storageWarning = false;
       s.score = 0;
       s.lives = STARTING_LIVES;
       s.bombs = STARTING_BOMBS;
@@ -1834,9 +1862,28 @@ export function FurrySpaceInvadersModal({
     };
 
     resetToReadyPreview();
+    const handleStorage = (ev: StorageEvent) => {
+      if (ev.storageArea !== window.localStorage) return;
+      if (
+        ev.key !== null &&
+        ev.key !== BEST_STORAGE_KEY &&
+        ev.key !== 'dongdong_lying_flat_v1'
+      ) {
+        return;
+      }
+      const fresh = loadBestRecord();
+      bestRef.current = fresh;
+      setBest(fresh);
+      setWalletCoins(getTownHoneyCoins());
+      if (stateRef.current.score === 0) {
+        stateRef.current.previousBest = fresh.bestScore;
+      }
+    };
     window.addEventListener('furrytown:save-slot-changed', resetToReadyPreview);
+    window.addEventListener('storage', handleStorage);
     return () => {
       window.removeEventListener('furrytown:save-slot-changed', resetToReadyPreview);
+      window.removeEventListener('storage', handleStorage);
     };
   }, [open, clearHeldKeys, loadWave]);
 
@@ -2165,6 +2212,10 @@ export function FurrySpaceInvadersModal({
             s.lastRewardCoins = credit.appliedDelta;
           } else {
             s.lastRewardCoins = 0;
+            if (!credit.ok) {
+              s.creditFailed = true;
+              s.storageWarning = true;
+            }
           }
         }
         updateBestIfNeeded(s.score, s.waveNumber);
@@ -2838,6 +2889,10 @@ export function FurrySpaceInvadersModal({
         const credit = tryAddTownHoneyCoins(reward);
         setWalletCoins(credit.coins);
         const awardedCoins = credit.ok ? credit.appliedDelta : 0;
+        if (!credit.ok) {
+          s.creditFailed = true;
+          s.storageWarning = true;
+        }
         if (awardedCoins > 0) {
           s.sessionCoins += awardedCoins;
         }
@@ -2871,9 +2926,11 @@ export function FurrySpaceInvadersModal({
           s.waveBannerSub =
             awardedCoins > 0
               ? `获得 +${awardedCoins} 蜜罐币${bombMsg}`
-              : bombMsg
-                ? bombMsg.replace(/^ · /, '')
-                : '整备进入下一波！';
+              : !credit.ok
+                ? `存档写入失败，蜜罐币未入账${bombMsg}`
+                : bombMsg
+                  ? bombMsg.replace(/^ · /, '')
+                  : '整备进入下一波！';
           emitKoiVictoryShower(s.koiParticles, CANVAS_W / 2, CANVAS_H * 0.44, 26);
           if (awardedCoins > 0) {
             spawnFloater(
@@ -2969,7 +3026,7 @@ export function FurrySpaceInvadersModal({
       try {
 
       // Light arcade screen shake
-      if (s.shakeTime > 0 && s.shakeMag > 0) {
+      if (s.shakeTime > 0 && s.shakeMag > 0 && !isPixelcoreReducedMotion()) {
         const ox = Math.round((Math.random() - 0.5) * 2 * s.shakeMag);
         const oy = Math.round((Math.random() - 0.5) * 2 * s.shakeMag);
         ctx.translate(ox, oy);
@@ -3048,7 +3105,7 @@ export function FurrySpaceInvadersModal({
         ctx.save();
         try {
           ctx.globalAlpha = clamp(fl.life / fl.maxLife, 0, 1);
-          ctx.font = `bold ${Math.round(12 * fl.scale)}px monospace`;
+          ctx.font = `bold ${Math.max(10, Math.round(12 * fl.scale))}px monospace`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillStyle = '#090d1e';
@@ -3120,7 +3177,7 @@ export function FurrySpaceInvadersModal({
       }
 
       // 13. Brief Impact / Smart Bomb Screen Flash
-      if (s.flashAlpha > 0.01) {
+      if (s.flashAlpha > 0.01 && !isPixelcoreReducedMotion()) {
         ctx.save();
         try {
           ctx.globalAlpha = s.flashAlpha;
@@ -3609,6 +3666,11 @@ export function FurrySpaceInvadersModal({
                       <PixelUiIcon name="honey" size={13} />
                     </strong>
                   </p>
+                  {(hud.creditFailed || hud.storageWarning) && (
+                    <div className="mt-2 border border-rose-400/70 bg-rose-950/75 px-3 py-1.5 text-[11px] font-bold text-rose-200">
+                      × 存储空间不足，{hud.creditFailed ? '部分蜜罐币或最高纪录未能保存' : '本局最高纪录未能保存'}，请释放空间后重试。
+                    </div>
+                  )}
                   <div className="mt-3.5 flex flex-wrap justify-center gap-2">
                     <button
                       type="button"
@@ -3689,6 +3751,11 @@ export function FurrySpaceInvadersModal({
                     <div className="px-plate mt-2 inline-flex items-center gap-1 px-3 py-1 text-xs text-amber-200">
                       <PixelUiIcon name="honey" size={14} />
                       <span>本局共收获 +{hud.sessionCoins} 蜜罐币！</span>
+                    </div>
+                  )}
+                  {(hud.creditFailed || hud.storageWarning) && (
+                    <div className="mt-2 border border-rose-400/70 bg-rose-950/75 px-3 py-1.5 text-[11px] font-bold text-rose-200">
+                      × 存储空间不足，{hud.creditFailed ? '部分蜜罐币或最高纪录未能保存' : '本局最高纪录未能保存'}，请释放空间后重试。
                     </div>
                   )}
                   <div className="mt-3.5 flex gap-2.5">

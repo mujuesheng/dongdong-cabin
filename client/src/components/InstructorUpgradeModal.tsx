@@ -58,14 +58,22 @@ const TALENT_COST_CURVES: Record<TalentKey, number[]> = {
 };
 
 export function getTalentMaxLevel(key: TalentKey): number {
-  return TALENT_MAX_LEVELS[key];
+  return Object.prototype.hasOwnProperty.call(TALENT_MAX_LEVELS, key)
+    ? TALENT_MAX_LEVELS[key]
+    : 0;
 }
 
 export function getTalentCost(key: TalentKey, currentLevel: number): number {
-  const curve = TALENT_COST_CURVES[key];
-  if (currentLevel < 0) return curve[0];
-  if (currentLevel < curve.length) return curve[currentLevel];
-  return curve[curve.length - 1] + (currentLevel - curve.length + 1) * 60;
+  const curve = Object.prototype.hasOwnProperty.call(TALENT_COST_CURVES, key)
+    ? TALENT_COST_CURVES[key]
+    : null;
+  if (!curve || curve.length === 0) return 0;
+  const safeLvl =
+    typeof currentLevel === 'number' && Number.isFinite(currentLevel)
+      ? Math.min(10000, Math.max(0, Math.floor(currentLevel)))
+      : 0;
+  if (safeLvl < curve.length) return curve[safeLvl];
+  return curve[curve.length - 1] + (safeLvl - curve.length + 1) * 60;
 }
 
 export interface TalentDisplayMeta {

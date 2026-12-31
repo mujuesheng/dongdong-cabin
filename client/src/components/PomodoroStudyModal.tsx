@@ -1389,6 +1389,7 @@ export function PomodoroStudyModal({
   const [ambientMode, setAmbientMode] = useState<AmbientMode>('off');
   const [coins, setCoins] = useState<number>(() => getTownHoneyCoins());
   const [celebration, setCelebration] = useState<CelebrationInfo | null>(null);
+  const [storageError, setStorageError] = useState<string | null>(null);
   const [newTodoText, setNewTodoText] = useState('');
   const [templateNotice, setTemplateNotice] = useState<string | null>(null);
   const [bgmStatus, setBgmStatus] = useState<WorldBgmStatus>(() => worldBgmEngine.getStatus());
@@ -1452,6 +1453,12 @@ export function PomodoroStudyModal({
     if (persisted === lastPersistedRef.current) return;
     if (savePomodoroState(persisted)) {
       lastPersistedRef.current = persisted;
+      setStorageError(null);
+    } else {
+      soundEngine.playHurt();
+      setStorageError(
+        '本地存档写入失败，当前待办清单或音量修改未能保存，刷新后可能丢失，请检查浏览器存储空间。'
+      );
     }
   }, [persisted]);
 
@@ -1474,6 +1481,7 @@ export function PomodoroStudyModal({
       lastPersistedRef.current = loaded;
       setPersisted(loaded);
       setCelebration(null);
+      setStorageError(null);
       if (slotChangedWhileClosed || secondsLeftRef.current <= 0) {
         const resetSec = completedPresetRef.current.durationSec;
         secondsLeftRef.current = resetSec;
@@ -1481,6 +1489,34 @@ export function PomodoroStudyModal({
         setSecondsLeft(resetSec);
       }
       const onCoinsChanged = () => setCoins(getTownHoneyCoins());
+      const onStorage = (ev: StorageEvent) => {
+        try {
+          if (ev.storageArea !== window.localStorage) return;
+        } catch {
+          return;
+        }
+        if (
+          ev.key === null ||
+          ev.key === STORAGE_KEY ||
+          ev.key === STATS_STORAGE_KEY ||
+          ev.key === 'furry_town_active_slot_v1'
+        ) {
+          const reloaded = loadPomodoroState();
+          persistedRef.current = reloaded;
+          lastPersistedRef.current = reloaded;
+          setPersisted(reloaded);
+          setStorageError(null);
+        }
+        if (
+          ev.key === null ||
+          ev.key === 'dongdong_lying_flat_v1' ||
+          ev.key === 'dongdong_town_meta_v1' ||
+          ev.key === 'dongdong_town_honey_coins_v1' ||
+          ev.key === 'furry_town_active_slot_v1'
+        ) {
+          setCoins(getTownHoneyCoins());
+        }
+      };
       const onSaveSlotChanged = () => {
         lastSlotIdRef.current = getActiveSlotId();
         endAtRef.current = null;
@@ -1496,14 +1532,17 @@ export function PomodoroStudyModal({
         setPersisted(reloaded);
         setCoins(getTownHoneyCoins());
         setCelebration(null);
+        setStorageError(null);
         setTemplateNotice(null);
         setNewTodoText('');
       };
       window.addEventListener('dongdong:coins-changed', onCoinsChanged);
       window.addEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+      window.addEventListener('storage', onStorage);
       return () => {
         window.removeEventListener('dongdong:coins-changed', onCoinsChanged);
         window.removeEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+        window.removeEventListener('storage', onStorage);
       };
     } else {
       if (endAtRef.current !== null && !completedRef.current) {
@@ -1513,6 +1552,7 @@ export function PomodoroStudyModal({
       completedRef.current = false;
       setRunning(false);
       setCelebration(null);
+      setStorageError(null);
       setAmbientMode('off');
       setTemplateNotice(null);
       setNewTodoText('');
@@ -2547,6 +2587,26 @@ export function PomodoroStudyModal({
 
         {/* Main 2-Column Compact Study Body (Zero Vertical Scroll at 1280x610) */}
         <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto bg-[#ebd1a1] p-2.5 text-[var(--px-fg)] md:grid md:grid-cols-12 md:content-start [@media(max-height:480px)]:gap-1.5 [@media(max-height:480px)]:p-1.5">
+          {storageError && (
+            <div
+              role="alert"
+              className="px-card flex items-center gap-2 !bg-[#fee2e2] px-2.5 py-1.5 text-[#7f1d1d] md:col-span-12"
+            >
+              <PixelUiIcon name="settings" size={14} />
+              <span className="min-w-0 flex-1 text-xs font-bold leading-snug">
+                {storageError}
+              </span>
+              <button
+                type="button"
+                onClick={() => setStorageError(null)}
+                className="shrink-0 border border-[var(--px-ink)] bg-[#fecaca] p-0.5 text-[#7f1d1d] hover:brightness-105 cursor-pointer"
+                aria-label="关闭存储警告"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </div>
+          )}
+
           {/* LEFT COLUMN (6 cols): Study Desk Canvas + Pomodoro Timer */}
           <div className="flex shrink-0 flex-col gap-2 md:min-h-0 md:col-span-6">
             {/* Cozy Pixel Study Desk Companion Canvas (340 x 168) */}

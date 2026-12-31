@@ -3482,19 +3482,22 @@ function drawInteractPill(
 ): void {
   const bob = Math.round(Math.sin(now * 0.006) * 2.5);
   ctx.save();
-  ctx.font = 'bold 11px "Microsoft YaHei", "PingFang SC", sans-serif';
-  const textW = Math.ceil(ctx.measureText(text).width);
-  const pillW = Math.max(60, textW + 16);
-  const pillH = 20;
-  const pillX = Math.round(cx - pillW / 2);
-  const pillY = Math.round(topY - 24 + bob);
+  try {
+    ctx.font = 'bold 11px "Microsoft YaHei", "PingFang SC", sans-serif';
+    const textW = Math.ceil(ctx.measureText(text).width);
+    const pillW = Math.max(60, textW + 16);
+    const pillH = 20;
+    const pillX = Math.round(cx - pillW / 2);
+    const pillY = Math.round(topY - 24 + bob);
 
-  bevelRect(ctx, pillX, pillY, pillW, pillH, '#161326', borderColor);
-  ctx.fillStyle = textColor;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(text, cx, pillY + pillH / 2 + 0.5);
-  ctx.restore();
+    bevelRect(ctx, pillX, pillY, pillW, pillH, '#161326', borderColor);
+    ctx.fillStyle = textColor;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, cx, pillY + pillH / 2 + 0.5);
+  } finally {
+    ctx.restore();
+  }
 }
 
 /**
@@ -3532,36 +3535,45 @@ export function drawTreasureChest(
     if (rarity === 'fine') {
       // Subtle vertical shimmer above Fine chest
       ctx.save();
-      ctx.globalAlpha = 0.14 * pulse;
-      ctx.fillStyle = '#38bdf8';
-      ctx.fillRect(cx - 5, cy - 30, 10, 28);
-      ctx.globalAlpha = 0.24 * pulse;
-      ctx.fillStyle = '#e0f2fe';
-      ctx.fillRect(cx - 1, cy - 28, 2, 24);
-      ctx.restore();
+      try {
+        ctx.globalAlpha = 0.14 * pulse;
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(cx - 5, cy - 30, 10, 28);
+        ctx.globalAlpha = 0.24 * pulse;
+        ctx.fillStyle = '#e0f2fe';
+        ctx.fillRect(cx - 1, cy - 28, 2, 24);
+      } finally {
+        ctx.restore();
+      }
     } else if (rarity === 'epic') {
       // 48px purple-tinted light pillar
       ctx.save();
-      ctx.globalAlpha = 0.2 * pulse;
-      ctx.fillStyle = '#c084fc';
-      ctx.fillRect(cx - 8, cy - 48, 16, 48);
-      ctx.globalAlpha = 0.3 * pulse;
-      ctx.fillStyle = '#e9d5ff';
-      ctx.fillRect(cx - 3, cy - 46, 6, 46);
-      ctx.restore();
+      try {
+        ctx.globalAlpha = 0.2 * pulse;
+        ctx.fillStyle = '#c084fc';
+        ctx.fillRect(cx - 8, cy - 48, 16, 48);
+        ctx.globalAlpha = 0.3 * pulse;
+        ctx.fillStyle = '#e9d5ff';
+        ctx.fillRect(cx - 3, cy - 46, 6, 46);
+      } finally {
+        ctx.restore();
+      }
     } else if (rarity === 'legendary') {
       // 72px radiant golden pillar + stepped golden pedestal aura
       ctx.save();
-      ctx.globalAlpha = 0.22 * pulse;
-      ctx.fillStyle = '#facc15';
-      ctx.fillRect(cx - 12, cy - 72, 24, 72);
-      ctx.globalAlpha = 0.34 * pulse;
-      ctx.fillStyle = '#fef08a';
-      ctx.fillRect(cx - 5, cy - 70, 10, 70);
-      ctx.globalAlpha = 0.3 * pulse;
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(cx - 2, cy - 66, 4, 66);
-      ctx.restore();
+      try {
+        ctx.globalAlpha = 0.22 * pulse;
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(cx - 12, cy - 72, 24, 72);
+        ctx.globalAlpha = 0.34 * pulse;
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(cx - 5, cy - 70, 10, 70);
+        ctx.globalAlpha = 0.3 * pulse;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(cx - 2, cy - 66, 4, 66);
+      } finally {
+        ctx.restore();
+      }
       // Stepped golden pedestal aura at base
       rect(ctx, left - 5, cy - 3, w + 10, 4, '#120c18');
       rect(ctx, left - 4, cy - 2, w + 8, 2, '#facc15');
@@ -3569,12 +3581,15 @@ export function drawTreasureChest(
     }
 
     ctx.save();
-    ctx.fillStyle = pal.aura;
-    ctx.globalAlpha = pulse;
-    ctx.beginPath();
-    ctx.arc(cx, top + h * 0.45, rarity === 'legendary' ? 25 : rarity === 'epic' ? 21 : 17, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+    try {
+      ctx.fillStyle = pal.aura;
+      ctx.globalAlpha = pulse;
+      ctx.beginPath();
+      ctx.arc(cx, top + h * 0.45, rarity === 'legendary' ? 25 : rarity === 'epic' ? 21 : 17, 0, Math.PI * 2);
+      ctx.fill();
+    } finally {
+      ctx.restore();
+    }
 
     const moteCount = rarity === 'legendary' ? 6 : rarity === 'epic' ? 4 : rarity === 'fine' ? 2 : 0;
     const rainbow = ['#fef08a', '#38bdf8', '#f472b6', '#4ade80', '#c084fc', '#fb923c'];
@@ -3831,12 +3846,15 @@ export function drawEventShrine(
 
     if (!used) {
       ctx.save();
-      ctx.fillStyle = 'rgba(56, 189, 248, 0.24)';
-      ctx.globalAlpha = pulse;
-      ctx.beginPath();
-      ctx.arc(cx, cy - 24, 28, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      try {
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.24)';
+        ctx.globalAlpha = pulse;
+        ctx.beginPath();
+        ctx.arc(cx, cy - 24, 28, 0, Math.PI * 2);
+        ctx.fill();
+      } finally {
+        ctx.restore();
+      }
     }
 
     // Stepped stone basin
@@ -3873,12 +3891,15 @@ export function drawEventShrine(
 
     if (!used) {
       ctx.save();
-      ctx.fillStyle = 'rgba(251, 146, 60, 0.25)';
-      ctx.globalAlpha = pulse;
-      ctx.beginPath();
-      ctx.arc(cx, cy - 22, 27, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      try {
+        ctx.fillStyle = 'rgba(251, 146, 60, 0.25)';
+        ctx.globalAlpha = pulse;
+        ctx.beginPath();
+        ctx.arc(cx, cy - 22, 27, 0, Math.PI * 2);
+        ctx.fill();
+      } finally {
+        ctx.restore();
+      }
     }
 
     // Glowing Forge Brazier on left
@@ -3920,12 +3941,15 @@ export function drawEventShrine(
 
     if (!used) {
       ctx.save();
-      ctx.fillStyle = 'rgba(244, 63, 94, 0.24)';
-      ctx.globalAlpha = pulse;
-      ctx.beginPath();
-      ctx.arc(cx, cy - 30, 28, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      try {
+        ctx.fillStyle = 'rgba(244, 63, 94, 0.24)';
+        ctx.globalAlpha = pulse;
+        ctx.beginPath();
+        ctx.arc(cx, cy - 30, 28, 0, Math.PI * 2);
+        ctx.fill();
+      } finally {
+        ctx.restore();
+      }
     }
 
     // Stepped obsidian altar plinth
@@ -3970,12 +3994,15 @@ export function drawEventShrine(
 
     // Warm golden-amber camp aura
     ctx.save();
-    ctx.fillStyle = 'rgba(250, 204, 21, 0.2)';
-    ctx.globalAlpha = pulse;
-    ctx.beginPath();
-    ctx.arc(cx, cy - 26, 30, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+    try {
+      ctx.fillStyle = 'rgba(250, 204, 21, 0.2)';
+      ctx.globalAlpha = pulse;
+      ctx.beginPath();
+      ctx.arc(cx, cy - 26, 30, 0, Math.PI * 2);
+      ctx.fill();
+    } finally {
+      ctx.restore();
+    }
 
     // --- Wooden Training Dummy / Target Signpost (right side) ---
     bevelRect(ctx, dx - 6, cy - 5, 12, 5, '#78350f', '#0f172a');
@@ -4063,11 +4090,14 @@ export function drawEventShrine(
     const exBob = Math.round(Math.sin(now * 0.007) * 2.5);
     const exY = cy - 58 + exBob;
     ctx.save();
-    ctx.fillStyle = 'rgba(250, 204, 21, 0.32)';
-    ctx.beginPath();
-    ctx.arc(ix, exY + 5, 8, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+    try {
+      ctx.fillStyle = 'rgba(250, 204, 21, 0.32)';
+      ctx.beginPath();
+      ctx.arc(ix, exY + 5, 8, 0, Math.PI * 2);
+      ctx.fill();
+    } finally {
+      ctx.restore();
+    }
     bevelRect(ctx, ix - 2, exY - 1, 5, 9, '#facc15', '#0f172a');
     rect(ctx, ix - 1, exY, 2, 6, '#fef9c3');
     bevelRect(ctx, ix - 2, exY + 9, 5, 4, '#facc15', '#0f172a');
@@ -4083,12 +4113,15 @@ export function drawEventShrine(
 
     // Warm tavern lantern glow
     ctx.save();
-    ctx.fillStyle = used ? 'rgba(251, 146, 60, 0.12)' : 'rgba(251, 191, 36, 0.24)';
-    ctx.globalAlpha = pulse;
-    ctx.beginPath();
-    ctx.arc(cx, cy - 28, 32 + flicker * 0.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+    try {
+      ctx.fillStyle = used ? 'rgba(251, 146, 60, 0.12)' : 'rgba(251, 191, 36, 0.24)';
+      ctx.globalAlpha = pulse;
+      ctx.beginPath();
+      ctx.arc(cx, cy - 28, 32 + flicker * 0.5, 0, Math.PI * 2);
+      ctx.fill();
+    } finally {
+      ctx.restore();
+    }
 
     // Back wooden bottle shelf + colorful cocktail bottles
     bevelRect(ctx, cx - 23, cy - 48, 46, 28, '#451a03', '#0f172a');
@@ -4166,12 +4199,15 @@ export function drawEventShrine(
 
     // Warm campfire radial glow
     ctx.save();
-    ctx.fillStyle = 'rgba(249, 115, 22, 0.24)';
-    ctx.globalAlpha = pulse;
-    ctx.beginPath();
-    ctx.arc(fx, cy - 12, 24, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+    try {
+      ctx.fillStyle = 'rgba(249, 115, 22, 0.24)';
+      ctx.globalAlpha = pulse;
+      ctx.beginPath();
+      ctx.arc(fx, cy - 12, 24, 0, Math.PI * 2);
+      ctx.fill();
+    } finally {
+      ctx.restore();
+    }
 
     // --- Crackling Pixel Campfire (left) ---
     // Stone ring & crossed charred logs
@@ -4240,11 +4276,14 @@ export function drawEventShrine(
       const coinX = Math.round(mx - coinW / 2);
       const coinY = cy - 55 + coinBob;
       ctx.save();
-      ctx.fillStyle = 'rgba(250, 204, 21, 0.28)';
-      ctx.beginPath();
-      ctx.arc(mx, coinY + 5, 8, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      try {
+        ctx.fillStyle = 'rgba(250, 204, 21, 0.28)';
+        ctx.beginPath();
+        ctx.arc(mx, coinY + 5, 8, 0, Math.PI * 2);
+        ctx.fill();
+      } finally {
+        ctx.restore();
+      }
       bevelRect(ctx, coinX, coinY, coinW, 10, '#facc15', '#78350f');
       if (coinW >= 6) {
         rect(ctx, coinX + 2, coinY + 2, coinW - 4, 6, '#fef08a');
@@ -4258,12 +4297,15 @@ export function drawEventShrine(
 
     if (!used) {
       ctx.save();
-      ctx.fillStyle = 'rgba(244, 114, 182, 0.24)';
-      ctx.globalAlpha = pulse;
-      ctx.beginPath();
-      ctx.arc(cx, cy - 28, 28, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      try {
+        ctx.fillStyle = 'rgba(244, 114, 182, 0.24)';
+        ctx.globalAlpha = pulse;
+        ctx.beginPath();
+        ctx.arc(cx, cy - 28, 28, 0, Math.PI * 2);
+        ctx.fill();
+      } finally {
+        ctx.restore();
+      }
     }
 
     // Lower crimson-red arcade base cabinet

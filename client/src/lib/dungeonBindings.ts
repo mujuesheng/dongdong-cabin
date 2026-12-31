@@ -194,14 +194,15 @@ export function loadSavedBindingPrefs(): DungeonBindingId[] {
   }
 }
 
-export function saveBindingPrefs(bindings: readonly DungeonBindingId[]): void {
-  if (typeof window === 'undefined') return;
+export function saveBindingPrefs(bindings: readonly DungeonBindingId[]): boolean {
+  if (typeof window === 'undefined') return false;
   try {
     const storage = window.localStorage;
-    if (!storage) return;
+    if (!storage) return false;
     storage.setItem(BINDINGS_STORAGE_KEY, JSON.stringify(normalizeBindings(bindings)));
+    return true;
   } catch {
-    // Ignore storage quota errors
+    return false;
   }
 }
 

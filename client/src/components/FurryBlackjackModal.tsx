@@ -16,7 +16,11 @@ import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { StorySpeakerPortrait, resolvePlayerPortraitSpeakerId } from './PixelPortrait';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
-import { isElementTopmostDialog } from '../lib/externalDialogTracker';
+import {
+  isElementOccludedByBlockingDialog,
+  isElementTopmostDialog,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 
 // ============================================================================
 // 1. Types & Constants
@@ -219,12 +223,14 @@ function loadStats(): BlackjackPersistentStats {
   }
 }
 
-function saveStats(stats: BlackjackPersistentStats): void {
+function saveStats(stats: BlackjackPersistentStats): boolean {
   try {
-    if (typeof window === 'undefined' || !window.localStorage) return;
+    if (typeof window === 'undefined' || !window.localStorage) return false;
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(stats));
+    return true;
   } catch {
     // Ignore restricted storage
+    return false;
   }
 }
 
@@ -531,6 +537,8 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
   const backdropDownRef = useRef<boolean>(false);
   const shoeRef = useRef<PlayingCard[]>(createShuffledShoe());
   const timersRef = useRef<number[]>([]);
+  const reshuffleTimerRef = useRef<number | null>(null);
+  const pendingDealerActionRef = useRef<(() => void) | null>(null);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
   const lastDealTsRef = useRef<number>(0);
   const settledAtRef = useRef<number>(0);
@@ -573,6 +581,11 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
   const [sessionNetProfit, setSessionNetProfit] = useState<number>(0);
   const [showRules, setShowRules] = useState<boolean>(false);
   const [confirmExit, setConfirmExit] = useState<boolean>(false);
+  const [isEnvPaused, setIsEnvPaused] = useState<boolean>(false);
+
+  const isPaused = isEnvPaused || confirmExit || showRules;
+  const isPausedRef = useRef<boolean>(isPaused);
+  isPausedRef.current = isPaused;
 
   const playerDisplayName = character.nickname?.trim() || '小镇访客';
 
@@ -583,6 +596,13 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
     timersRef.current = [];
   }, []);
 
+  const clearReshuffleTimer = useCallback(() => {
+    if (reshuffleTimerRef.current !== null) {
+      window.clearTimeout(reshuffleTimerRef.current);
+      reshuffleTimerRef.current = null;
+    }
+  }, []);
+
   const scheduleTimeout = useCallback((fn: () => void, ms: number) => {
     const id = window.setTimeout(() => {
       timersRef.current = timersRef.current.filter((t) => t !== id);
@@ -591,6 +611,33 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
     timersRef.current.push(id);
     return id;
   }, []);
+
+  const scheduleDealerStep = useCallback(
+    (fn: () => void, ms: number) => {
+      pendingDealerActionRef.current = fn;
+      if (isPausedRef.current) return;
+      scheduleTimeout(() => {
+        if (isPausedRef.current) return;
+        if (pendingDealerActionRef.current === fn) {
+          pendingDealerActionRef.current = null;
+        }
+        fn();
+      }, ms);
+    },
+    [scheduleTimeout]
+  );
+
+  const flashReshuffleNotice = useCallback(
+    (ms: number) => {
+      clearReshuffleTimer();
+      setReshuffleFlash(true);
+      reshuffleTimerRef.current = window.setTimeout(() => {
+        reshuffleTimerRef.current = null;
+        setReshuffleFlash(false);
+      }, ms);
+    },
+    [clearReshuffleTimer]
+  );
 
   // Credits Blackjack payout at exact table odds with skipArcadeMultiplier: true
   // so arcade bonus multipliers cannot turn wagered Blackjack into a +EV coin printer.
@@ -614,6 +661,8 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
   const settlePendingRoundSilently = useCallback(
     (isUnmounting: boolean) => {
       clearScheduledTimers();
+      clearReshuffleTimer();
+      pendingDealerActionRef.current = null;
       const pending = roundRef.current;
       const shouldSettle =
         pending.phase === 'dealer_turn' ||
@@ -695,10 +744,11 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
       const netDelta = isPractice ? 0 : actualPayout - totalWager;
 
       let nextStats: BlackjackPersistentStats | null = null;
+      let statsSaved = true;
       if (payoutOk) {
         const prevStats = loadStats();
         const nextStreak = isWin ? prevStats.currentStreak + 1 : isPush ? prevStats.currentStreak : 0;
-        nextStats = {
+        const candidateStats: BlackjackPersistentStats = {
           currentStreak: nextStreak,
           bestStreak: Math.max(prevStats.bestStreak, nextStreak),
           handsWon: prevStats.handsWon + (isWin ? 1 : 0),
@@ -706,7 +756,8 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
           blackjacks: prevStats.blackjacks + (isNaturalBJ ? 1 : 0),
           allTimeNetProfit: prevStats.allTimeNetProfit + netDelta,
         };
-        saveStats(nextStats);
+        statsSaved = saveStats(candidateStats);
+        nextStats = statsSaved ? candidateStats : prevStats;
       }
 
       if (isUnmounting) {
@@ -732,12 +783,15 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
       if (!payoutOk) {
         setDealerMood('sympathy');
         setDealerLine('哎呀，茶馆账本写入失败，上一局派彩未能保存，请检查浏览器存储空间！');
+      } else if (!statsSaved) {
+        setDealerMood('sympathy');
+        setDealerLine('上一局已结算，但战绩存档写入失败，请检查浏览器存储空间！');
       } else {
         setDealerMood('welcome');
         setDealerLine(pickLine(DEALER_LINES.welcome));
       }
     },
-    [clearScheduledTimers, creditBlackjackPayout]
+    [clearScheduledTimers, clearReshuffleTimer, creditBlackjackPayout]
   );
 
   const settlePendingRoundSilentlyRef = useRef(settlePendingRoundSilently);
@@ -773,17 +827,65 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
         setCoins(getTownHoneyCoins());
       }
     };
+    const handleStorage = (ev: StorageEvent) => {
+      if (ev.storageArea !== window.localStorage) return;
+      if (ev.key === null || ev.key === STORAGE_KEY) {
+        setStats(loadStats());
+      }
+      if (ev.key === null || ev.key === 'dongdong_lying_flat_v1') {
+        const syncedCoins = getTownHoneyCoins();
+        setCoins(syncedCoins);
+        setSelectedStake((prev) => (prev > syncedCoins ? (syncedCoins >= 10 ? 10 : 0) : prev));
+      }
+    };
     window.addEventListener('dongdong:coins-changed', handleCoinsChanged);
+    window.addEventListener('storage', handleStorage);
     return () => {
       window.removeEventListener('dongdong:coins-changed', handleCoinsChanged);
+      window.removeEventListener('storage', handleStorage);
       clearScheduledTimers();
+      clearReshuffleTimer();
     };
-  }, [open, clearScheduledTimers, settlePendingRoundSilently]);
+  }, [open, clearScheduledTimers, clearReshuffleTimer, settlePendingRoundSilently]);
+
+  // Track environment pause state (hidden tab, blurred window, or occlusion by another blocking dialog)
+  useEffect(() => {
+    if (!open || typeof document === 'undefined') {
+      setIsEnvPaused(false);
+      return;
+    }
+    let windowBlurred = false;
+    const syncEnvPaused = () => {
+      const occluded = isElementOccludedByBlockingDialog(modalRef.current);
+      setIsEnvPaused(document.hidden || windowBlurred || occluded);
+    };
+    const handleBlur = () => {
+      windowBlurred = true;
+      syncEnvPaused();
+    };
+    const handleFocus = () => {
+      windowBlurred = false;
+      syncEnvPaused();
+    };
+    syncEnvPaused();
+    document.addEventListener('visibilitychange', syncEnvPaused);
+    window.addEventListener('blur', handleBlur);
+    window.addEventListener('focus', handleFocus);
+    const unsubDialogs = subscribeVisibleDialogs(syncEnvPaused);
+    return () => {
+      document.removeEventListener('visibilitychange', syncEnvPaused);
+      window.removeEventListener('blur', handleBlur);
+      window.removeEventListener('focus', handleFocus);
+      unsubDialogs();
+    };
+  }, [open]);
 
   // Reload persistent stats, wallet coins, and reset any stale in-flight round cleanly on save-slot switch
   useEffect(() => {
     const handleSaveSlotChanged = () => {
       clearScheduledTimers();
+      clearReshuffleTimer();
+      pendingDealerActionRef.current = null;
       actionLockedRef.current = false;
       roundRef.current = {
         phase: 'betting',
@@ -816,7 +918,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
     return () => {
       window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
     };
-  }, [clearScheduledTimers]);
+  }, [clearScheduledTimers, clearReshuffleTimer]);
 
   // Draw one card from shoe
   const drawCard = useCallback((): PlayingCard => {
@@ -837,6 +939,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
       dEval: HandEval
     ) => {
       actionLockedRef.current = false;
+      pendingDealerActionRef.current = null;
       settledAtRef.current = performance.now();
       roundRef.current = {
         phase: 'settled',
@@ -876,6 +979,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
       const signedNetDelta = netDelta >= 0 ? `+${netDelta}` : `${netDelta}`;
       setCoins(updatedCoins);
 
+      let statsSaved = true;
       if (payoutOk) {
         if (netDelta !== 0) {
           setSessionNetProfit((prev) => prev + netDelta);
@@ -892,8 +996,8 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
           blackjacks: prev.blackjacks + (isNaturalBJ ? 1 : 0),
           allTimeNetProfit: prev.allTimeNetProfit + netDelta,
         };
-        saveStats(next);
-        setStats(next);
+        statsSaved = saveStats(next);
+        setStats(statsSaved ? next : prev);
       }
 
       // Audio & Dealer reaction + Outcome banner copy
@@ -976,6 +1080,9 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
         setDealerLine('哎呀，茶馆账本写入失败，本局派彩未能入账，请检查浏览器存储空间！');
         icon = 'warning';
         subtitle = '存档写入失败，本局派彩未能入账，请检查浏览器存储空间';
+      } else if (!statsSaved) {
+        setDealerLine('本局派彩已完成，但茶馆战绩存档写入失败，请检查浏览器存储空间！');
+        subtitle = `${subtitle}（存储空间不足，战绩未保存）`;
       }
 
       setOutcome({
@@ -1025,7 +1132,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
           } else if (updatedEval.isBust) {
             setDealerMood('sweating');
           }
-          scheduleTimeout(stepDealer, 420);
+          scheduleDealerStep(stepDealer, 420);
         } else {
           // Compare hands
           if (dEval.isBust) {
@@ -1040,10 +1147,34 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
         }
       };
 
-      scheduleTimeout(stepDealer, 420);
+      scheduleDealerStep(stepDealer, 420);
     },
-    [clearScheduledTimers, drawCard, scheduleTimeout, settleRound]
+    [clearScheduledTimers, drawCard, scheduleDealerStep, settleRound]
   );
+
+  // Pause dealer timers while hidden/blurred/occluded/confirmExit/showRules and resume cleanly on unpause
+  useEffect(() => {
+    if (!open) {
+      pendingDealerActionRef.current = null;
+      return;
+    }
+    if (isPaused) {
+      clearScheduledTimers();
+      return;
+    }
+    if (roundRef.current.phase === 'dealer_turn' && timersRef.current.length === 0) {
+      const pendingFn = pendingDealerActionRef.current;
+      if (pendingFn) {
+        scheduleDealerStep(pendingFn, 420);
+      } else {
+        runDealerTurn(
+          roundRef.current.playerHand,
+          roundRef.current.dealerHand,
+          roundRef.current.activeBet
+        );
+      }
+    }
+  }, [open, isPaused, clearScheduledTimers, scheduleDealerStep, runDealerTurn]);
 
   // Deal a new hand
   const handleDeal = useCallback(() => {
@@ -1089,9 +1220,8 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
       shoeRef.current = createShuffledShoe();
       setShoeRemaining(shoeRef.current.length);
       didReshuffle = true;
-      setReshuffleFlash(true);
+      flashReshuffleNotice(2200);
       soundEngine.playLampSwitch(true);
-      scheduleTimeout(() => setReshuffleFlash(false), 2200);
     }
 
     soundEngine.playClick();
@@ -1132,7 +1262,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
           ? '哇！你起手就是 21 点！快让阿东看看底牌……'
           : '嗯？阿东感觉底牌有点特别，先亮出来看看……'
       );
-      scheduleTimeout(() => {
+      scheduleDealerStep(() => {
         if (pEval.isBlackjack && dEval.isBlackjack) {
           settleRound('push', betToUse, pEval, dEval);
         } else if (pEval.isBlackjack) {
@@ -1161,7 +1291,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
     } else {
       setDealerLine(pickLine(DEALER_LINES.dealNormal));
     }
-  }, [phase, selectedStake, clearScheduledTimers, drawCard, scheduleTimeout, settleRound]);
+  }, [phase, selectedStake, clearScheduledTimers, drawCard, flashReshuffleNotice, scheduleDealerStep, settleRound]);
 
   // Player Hit (H)
   const handleHit = useCallback(() => {
@@ -1196,14 +1326,14 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
       setPhase('dealer_turn');
       setDealerMood('sweating');
       setDealerLine(pickLine(DEALER_LINES.playerHit21));
-      scheduleTimeout(() => {
+      scheduleDealerStep(() => {
         runDealerTurn(nextHand, currentDealerHand, currentBet);
       }, 360);
     } else {
       setDealerMood('thinking');
       setDealerLine(pickLine(DEALER_LINES.playerHitSafe));
     }
-  }, [drawCard, settleRound, scheduleTimeout, runDealerTurn]);
+  }, [drawCard, settleRound, scheduleDealerStep, runDealerTurn]);
 
   // Player Stand (S)
   const handleStand = useCallback(() => {
@@ -1283,17 +1413,17 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
     const dEval = evaluateHand(currentDealerHand);
 
     if (pEval.isBust) {
-      scheduleTimeout(() => {
+      scheduleDealerStep(() => {
         roundRef.current.phase = 'settled';
         roundRef.current.pendingResolution = false;
         settleRound('bust', nextBet, pEval, dEval);
       }, 360);
     } else {
-      scheduleTimeout(() => {
+      scheduleDealerStep(() => {
         runDealerTurn(nextHand, currentDealerHand, nextBet);
       }, 420);
     }
-  }, [drawCard, scheduleTimeout, settleRound, runDealerTurn]);
+  }, [drawCard, scheduleDealerStep, settleRound, runDealerTurn]);
 
   const handleSelectStake = useCallback(
     (amount: number) => {
@@ -1309,12 +1439,11 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
     if (phase === 'player_turn' || phase === 'dealer_turn') return;
     shoeRef.current = createShuffledShoe();
     setShoeRemaining(shoeRef.current.length);
-    setReshuffleFlash(true);
+    flashReshuffleNotice(1800);
     soundEngine.playLampSwitch(true);
     setDealerMood('welcome');
     setDealerLine('牌靴已全新洗牌完毕！312 张牌整整齐齐，随时开局～');
-    scheduleTimeout(() => setReshuffleFlash(false), 1800);
-  }, [phase, scheduleTimeout]);
+  }, [phase, flashReshuffleNotice]);
 
   useEffect(() => {
     if (phase === 'betting' || phase === 'settled') {

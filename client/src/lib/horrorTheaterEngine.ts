@@ -1719,7 +1719,18 @@ export function renderHorrorAtmosphereOverlay(
 ): void {
   const w = options.stageW ?? 640;
   const h = options.stageH ?? 360;
-  const dread = Math.max(0, Math.min(1, options.dreadLevel ?? 0.48));
+  if (
+    !Number.isFinite(w) ||
+    !Number.isFinite(h) ||
+    w <= 0 ||
+    h <= 0 ||
+    (ctx.canvas && (ctx.canvas.width <= 0 || ctx.canvas.height <= 0))
+  ) {
+    return;
+  }
+  const safeTimeSec = Number.isFinite(timeSec) ? Math.max(0, timeSec) : 0;
+  const dreadRaw = options.dreadLevel ?? 0.48;
+  const dread = Number.isFinite(dreadRaw) ? Math.max(0, Math.min(1, dreadRaw)) : 0;
   if (dread <= 0.02) return;
   const reducedMotion = options.reducedMotion ?? isPixelcoreReducedMotion();
 
@@ -1764,8 +1775,8 @@ export function renderHorrorAtmosphereOverlay(
             : '109, 40, 217';
 
     for (let i = 0; i < 5; i++) {
-      const drift = ((timeSec * (11 + i * 3) + i * 140) % (w + 180)) - 90;
-      const bandY = h - 38 - (i % 3) * 14 + Math.sin(timeSec * 0.9 + i) * 3;
+      const drift = ((safeTimeSec * (11 + i * 3) + i * 140) % (w + 180)) - 90;
+      const bandY = h - 38 - (i % 3) * 14 + Math.sin(safeTimeSec * 0.9 + i) * 3;
       ctx.fillStyle = `rgba(${tintRgb}, ${(0.075 * dread).toFixed(3)})`;
       ctx.fillRect(Math.round(drift), Math.round(bandY), 110 + (i % 2) * 35, 10);
       ctx.fillRect(Math.round(drift + 16), Math.round(bandY - 4), 76, 6);
@@ -1773,7 +1784,7 @@ export function renderHorrorAtmosphereOverlay(
 
     // 3. Occasional chilling voltage / lantern micro-flicker (gated under reduced motion)
     if (options.enableFlicker !== false && !reducedMotion) {
-      const cycle = timeSec % 8.4;
+      const cycle = safeTimeSec % 8.4;
       const isFlicker =
         (cycle > 3.1 && cycle < 3.19) ||
         (cycle > 3.24 && cycle < 3.31) ||
@@ -1782,7 +1793,7 @@ export function renderHorrorAtmosphereOverlay(
         ctx.fillStyle = `rgba(4, 2, 10, ${(0.42 * dread).toFixed(3)})`;
         ctx.fillRect(0, 0, w, h);
         // Faint horizontal static glitch tear
-        const tearY = Math.floor(((timeSec * 317) % (h - 24)) + 12);
+        const tearY = Math.floor(((safeTimeSec * 317) % Math.max(1, h - 24)) + 12);
         ctx.fillStyle = `rgba(${tintRgb}, ${(0.24 * dread).toFixed(3)})`;
         ctx.fillRect(0, tearY, w, 2);
       }
@@ -1815,13 +1826,16 @@ export function renderHorrorSceneDetails(
   timeSec: number,
   cfg: HorrorSceneGrimeConfig
 ): void {
-  const alpha = Math.max(0, Math.min(1, cfg.intensity ?? 0.92));
+  if (ctx.canvas && (ctx.canvas.width <= 0 || ctx.canvas.height <= 0)) return;
+  const safeTimeSec = Number.isFinite(timeSec) ? Math.max(0, timeSec) : 0;
+  const intensityRaw = cfg.intensity ?? 0.92;
+  const alpha = Number.isFinite(intensityRaw) ? Math.max(0, Math.min(1, intensityRaw)) : 0;
   if (alpha <= 0.02) return;
 
   ctx.save();
   try {
     ctx.imageSmoothingEnabled = false;
-    ctx.globalAlpha = alpha;
+    ctx.globalAlpha *= alpha;
 
     // 1. Dark dried crimson stains & subtle vertical drips (crisp pixel clusters)
     if (cfg.bloodstains) {
@@ -1897,7 +1911,7 @@ export function renderHorrorSceneDetails(
 
     // 4. Eerie briefly-blinking pair of shadow eyes peering out every ~9 seconds!
     if (cfg.shadowEyes) {
-      const cycle = timeSec % 9.5;
+      const cycle = safeTimeSec % 9.5;
       if (cycle > 4.2 && cycle < 6.4) {
         const blinkClosed = cycle > 5.2 && cycle < 5.36;
         if (!blinkClosed) {

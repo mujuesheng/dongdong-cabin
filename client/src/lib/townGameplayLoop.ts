@@ -1378,11 +1378,13 @@ export function addDishToPantry(
   recipeId: string,
   qty = 1,
   opts?: { recordDailyPillar?: boolean },
-): GameplayLoopState {
+): GameplayLoopState & { persisted: boolean } {
   const safeId = typeof recipeId === 'string' ? recipeId.trim() : '';
   const safeQty = Number.isFinite(qty) ? Math.max(0, Math.floor(qty)) : 0;
   const st = loadGameplayLoopState();
-  if (!safeId || safeQty <= 0 || !getValidRecipeIdSet().has(safeId)) return st;
+  if (!safeId || safeQty <= 0 || !getValidRecipeIdSet().has(safeId)) {
+    return { ...st, persisted: false };
+  }
   const bonus = st.builtProjects.includes('sakura_gazebo') ? 1 : 0;
   const prevCount = Object.prototype.hasOwnProperty.call(st.dishPantry, safeId)
     ? st.dishPantry[safeId]
@@ -1393,7 +1395,8 @@ export function addDishToPantry(
   if (opts?.recordDailyPillar !== false) {
     applyDailyLoopPillarOnState(st, 'cooking');
   }
-  if (saveGameplayLoopState(st) && added > 0) {
+  const persisted = saveGameplayLoopState(st);
+  if (persisted && added > 0) {
     const cookState = loadCookingState();
     saveCookingState({
       ...cookState,
@@ -1403,7 +1406,7 @@ export function addDishToPantry(
       },
     });
   }
-  return st;
+  return { ...st, persisted };
 }
 
 /**

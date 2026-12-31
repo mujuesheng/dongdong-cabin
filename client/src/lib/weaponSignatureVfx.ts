@@ -97,6 +97,7 @@ export function drawShapedParticle(
   const spin = pt.spin ?? 0;
 
   ctx.save();
+  try {
   ctx.globalAlpha = Math.min(1, ratio * 1.15);
 
   switch (shape) {
@@ -857,8 +858,9 @@ export function drawShapedParticle(
       break;
     }
   }
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 // ============================================================================
@@ -917,15 +919,18 @@ function drawMiniPaw(
   core: string
 ): void {
   ctx.save();
-  ctx.translate(px, py);
-  ctx.scale(scale, scale);
-  rect(ctx, -3, 0, 6, 4, color);
-  rect(ctx, -2, -1, 4, 5, color);
-  rect(ctx, -1.5, 0.8, 3, 2, core);
-  rect(ctx, -4.6, -3.6, 2.2, 2.4, color);
-  rect(ctx, -1.1, -5.2, 2.2, 2.5, color);
-  rect(ctx, 2.4, -3.6, 2.2, 2.4, color);
-  ctx.restore();
+  try {
+    ctx.translate(px, py);
+    ctx.scale(scale, scale);
+    rect(ctx, -3, 0, 6, 4, color);
+    rect(ctx, -2, -1, 4, 5, color);
+    rect(ctx, -1.5, 0.8, 3, 2, core);
+    rect(ctx, -4.6, -3.6, 2.2, 2.4, color);
+    rect(ctx, -1.1, -5.2, 2.2, 2.5, color);
+    rect(ctx, 2.4, -3.6, 2.2, 2.4, color);
+  } finally {
+    ctx.restore();
+  }
 }
 
 function drawFourStar(
@@ -980,6 +985,7 @@ export function drawWarriorSlashMotif(
   const core = rainbow ? rainbowAt(rbIdx + 2) : colorCore;
 
   ctx.save();
+  try {
   ctx.translate(x, y);
   ctx.rotate(angle);
   ctx.globalAlpha = Math.min(1, lifeRatio * 1.25);
@@ -996,10 +1002,13 @@ export function drawWarriorSlashMotif(
       }
       const pawA = dir * (-0.35 + progress * 0.85);
       ctx.save();
-      ctx.translate(Math.cos(pawA) * radius * 0.86, Math.sin(pawA) * radius * 0.86);
-      ctx.rotate(pawA + Math.PI * 0.5);
-      drawMiniPaw(ctx, 0, 0, 1.35 * scale, outer, core);
-      ctx.restore();
+      try {
+        ctx.translate(Math.cos(pawA) * radius * 0.86, Math.sin(pawA) * radius * 0.86);
+        ctx.rotate(pawA + Math.PI * 0.5);
+        drawMiniPaw(ctx, 0, 0, 1.35 * scale, outer, core);
+      } finally {
+        ctx.restore();
+      }
       break;
     }
 
@@ -1013,22 +1022,25 @@ export function drawWarriorSlashMotif(
         const lx = Math.cos(a) * dist;
         const ly = Math.sin(a) * dist;
         ctx.save();
-        ctx.translate(lx, ly);
-        ctx.rotate(a + Math.sin(now * 0.015 + i * 2) * 0.45);
-        const lsz = (5 + (i % 2) * 2.5) * scale;
-        ctx.fillStyle = i % 2 === 0 ? outer : core;
-        ctx.beginPath();
-        ctx.moveTo(-lsz, 0);
-        ctx.quadraticCurveTo(0, -lsz * 0.48, lsz, 0);
-        ctx.quadraticCurveTo(0, lsz * 0.48, -lsz, 0);
-        ctx.fill();
-        ctx.strokeStyle = '#ecfccb';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(-lsz * 0.8, 0);
-        ctx.lineTo(lsz * 0.7, 0);
-        ctx.stroke();
-        ctx.restore();
+        try {
+          ctx.translate(lx, ly);
+          ctx.rotate(a + Math.sin(now * 0.015 + i * 2) * 0.45);
+          const lsz = (5 + (i % 2) * 2.5) * scale;
+          ctx.fillStyle = i % 2 === 0 ? outer : core;
+          ctx.beginPath();
+          ctx.moveTo(-lsz, 0);
+          ctx.quadraticCurveTo(0, -lsz * 0.48, lsz, 0);
+          ctx.quadraticCurveTo(0, lsz * 0.48, -lsz, 0);
+          ctx.fill();
+          ctx.strokeStyle = '#ecfccb';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(-lsz * 0.8, 0);
+          ctx.lineTo(lsz * 0.7, 0);
+          ctx.stroke();
+        } finally {
+          ctx.restore();
+        }
       }
       break;
     }
@@ -1220,24 +1232,27 @@ export function drawWarriorSlashMotif(
         const bx = Math.cos(a) * r;
         const by = Math.sin(a) * r;
         ctx.save();
-        ctx.translate(bx, by);
-        ctx.rotate(a + Math.PI * 0.5);
-        const bs = 0.85 * scale;
-        ctx.scale(bs, bs);
-        ctx.fillStyle = outer;
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.lineTo(-7, -2 + flap);
-        ctx.lineTo(-4, 2.5);
-        ctx.lineTo(0, 1.5);
-        ctx.lineTo(4, 2.5);
-        ctx.lineTo(7, -2 + flap);
-        ctx.closePath();
-        ctx.fill();
-        rect(ctx, -1.5, -2, 3, 3.5, '#1f0510');
-        rect(ctx, -1, -1, 1, 1, core);
-        rect(ctx, 0.3, -1, 1, 1, core);
-        ctx.restore();
+        try {
+          ctx.translate(bx, by);
+          ctx.rotate(a + Math.PI * 0.5);
+          const bs = 0.85 * scale;
+          ctx.scale(bs, bs);
+          ctx.fillStyle = outer;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(-7, -2 + flap);
+          ctx.lineTo(-4, 2.5);
+          ctx.lineTo(0, 1.5);
+          ctx.lineTo(4, 2.5);
+          ctx.lineTo(7, -2 + flap);
+          ctx.closePath();
+          ctx.fill();
+          rect(ctx, -1.5, -2, 3, 3.5, '#1f0510');
+          rect(ctx, -1, -1, 1, 1, core);
+          rect(ctx, 0.3, -1, 1, 1, core);
+        } finally {
+          ctx.restore();
+        }
       }
       break;
     }
@@ -1251,20 +1266,23 @@ export function drawWarriorSlashMotif(
         const cy = Math.sin(a) * radius * 0.88;
         const len = (11 + (i === 1 ? 5 : 0)) * scale;
         ctx.save();
-        ctx.translate(cx, cy);
-        ctx.rotate(a);
-        ctx.strokeStyle = outer;
-        ctx.lineWidth = Math.max(2, 2.8 * scale);
-        ctx.beginPath();
-        ctx.moveTo(-len, -len * 0.55);
-        ctx.lineTo(len, len * 0.55);
-        ctx.moveTo(-len, len * 0.55);
-        ctx.lineTo(len, -len * 0.55);
-        ctx.stroke();
-        ctx.strokeStyle = core;
-        ctx.lineWidth = Math.max(1, 1.2 * scale);
-        ctx.stroke();
-        ctx.restore();
+        try {
+          ctx.translate(cx, cy);
+          ctx.rotate(a);
+          ctx.strokeStyle = outer;
+          ctx.lineWidth = Math.max(2, 2.8 * scale);
+          ctx.beginPath();
+          ctx.moveTo(-len, -len * 0.55);
+          ctx.lineTo(len, len * 0.55);
+          ctx.moveTo(-len, len * 0.55);
+          ctx.lineTo(len, -len * 0.55);
+          ctx.stroke();
+          ctx.strokeStyle = core;
+          ctx.lineWidth = Math.max(1, 1.2 * scale);
+          ctx.stroke();
+        } finally {
+          ctx.restore();
+        }
       }
       break;
     }
@@ -1309,18 +1327,21 @@ export function drawWarriorSlashMotif(
         const px = Math.cos(a) * r;
         const py = Math.sin(a) * r;
         ctx.save();
-        ctx.translate(px, py);
-        ctx.rotate(a + now * 0.008 + i);
-        const ps = (3.8 + (i % 2) * 1.6) * scale;
-        ctx.fillStyle = i % 2 === 0 ? outer : core;
-        ctx.beginPath();
-        ctx.moveTo(-ps, 0);
-        ctx.quadraticCurveTo(0, -ps * 0.8, ps, -ps * 0.4);
-        ctx.lineTo(ps * 0.55, 0);
-        ctx.lineTo(ps, ps * 0.4);
-        ctx.quadraticCurveTo(0, ps * 0.8, -ps, 0);
-        ctx.fill();
-        ctx.restore();
+        try {
+          ctx.translate(px, py);
+          ctx.rotate(a + now * 0.008 + i);
+          const ps = (3.8 + (i % 2) * 1.6) * scale;
+          ctx.fillStyle = i % 2 === 0 ? outer : core;
+          ctx.beginPath();
+          ctx.moveTo(-ps, 0);
+          ctx.quadraticCurveTo(0, -ps * 0.8, ps, -ps * 0.4);
+          ctx.lineTo(ps * 0.55, 0);
+          ctx.lineTo(ps, ps * 0.4);
+          ctx.quadraticCurveTo(0, ps * 0.8, -ps, 0);
+          ctx.fill();
+        } finally {
+          ctx.restore();
+        }
       }
       break;
     }
@@ -1390,17 +1411,20 @@ export function drawWarriorSlashMotif(
         const gy = Math.sin(a) * r;
         const gr = 5 * scale;
         ctx.save();
-        ctx.translate(gx, gy);
-        ctx.rotate(a + Math.PI * 0.25);
-        const gx0 = Math.round(-gr * 0.7);
-        const gs = Math.max(4, Math.round(gr * 1.4));
-        ctx.fillStyle = outer;
-        ctx.fillRect(gx0, gx0, gs, 2);
-        ctx.fillRect(gx0, gx0 + gs - 2, gs, 2);
-        ctx.fillRect(gx0, gx0 + 2, 2, Math.max(0, gs - 4));
-        ctx.fillRect(gx0 + gs - 2, gx0 + 2, 2, Math.max(0, gs - 4));
-        rect(ctx, -gr * 0.3, -gr * 0.3, gr * 0.6, gr * 0.6, core);
-        ctx.restore();
+        try {
+          ctx.translate(gx, gy);
+          ctx.rotate(a + Math.PI * 0.25);
+          const gx0 = Math.round(-gr * 0.7);
+          const gs = Math.max(4, Math.round(gr * 1.4));
+          ctx.fillStyle = outer;
+          ctx.fillRect(gx0, gx0, gs, 2);
+          ctx.fillRect(gx0, gx0 + gs - 2, gs, 2);
+          ctx.fillRect(gx0, gx0 + 2, 2, Math.max(0, gs - 4));
+          ctx.fillRect(gx0 + gs - 2, gx0 + 2, 2, Math.max(0, gs - 4));
+          rect(ctx, -gr * 0.3, -gr * 0.3, gr * 0.6, gr * 0.6, core);
+        } finally {
+          ctx.restore();
+        }
       }
       break;
     }
@@ -1419,10 +1443,13 @@ export function drawWarriorSlashMotif(
         const a = -0.58 + i * 0.58;
         const r = radius * 0.9;
         ctx.save();
-        ctx.translate(Math.cos(a) * r, Math.sin(a) * r);
-        ctx.rotate(a + Math.PI * 0.5);
-        drawMiniPaw(ctx, 0, 0, 1.15 * scale, rainbowAt(rbIdx + i * 2), '#ffffff');
-        ctx.restore();
+        try {
+          ctx.translate(Math.cos(a) * r, Math.sin(a) * r);
+          ctx.rotate(a + Math.PI * 0.5);
+          drawMiniPaw(ctx, 0, 0, 1.15 * scale, rainbowAt(rbIdx + i * 2), '#ffffff');
+        } finally {
+          ctx.restore();
+        }
       }
       break;
     }
@@ -1486,18 +1513,21 @@ export function drawWarriorSlashMotif(
         const py = Math.sin(a) * r;
         const ps = 6.5 * scale;
         ctx.save();
-        ctx.translate(px, py);
-        ctx.rotate(a);
-        bevelRect(ctx, -ps * 0.5, -ps * 0.5, ps, ps, '#292524', outer);
-        // Glowing lava crack right across the plate
-        ctx.strokeStyle = core;
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.moveTo(-ps * 0.45, -ps * 0.15);
-        ctx.lineTo(0, ps * 0.18);
-        ctx.lineTo(ps * 0.45, -ps * 0.1);
-        ctx.stroke();
-        ctx.restore();
+        try {
+          ctx.translate(px, py);
+          ctx.rotate(a);
+          bevelRect(ctx, -ps * 0.5, -ps * 0.5, ps, ps, '#292524', outer);
+          // Glowing lava crack right across the plate
+          ctx.strokeStyle = core;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(-ps * 0.45, -ps * 0.15);
+          ctx.lineTo(0, ps * 0.18);
+          ctx.lineTo(ps * 0.45, -ps * 0.1);
+          ctx.stroke();
+        } finally {
+          ctx.restore();
+        }
       }
       break;
     }
@@ -1555,16 +1585,19 @@ export function drawWarriorSlashMotif(
         const a = dir * (-arcHalf * 0.85 + t * arcHalf * 1.7);
         const col = rainbowAt(rbIdx + i);
         ctx.save();
-        ctx.rotate(a);
-        ctx.fillStyle = col;
-        ctx.beginPath();
-        ctx.moveTo(radius * 0.52, -2.2 * scale);
-        ctx.lineTo(radius * 1.08, 0);
-        ctx.lineTo(radius * 0.52, 2.2 * scale);
-        ctx.closePath();
-        ctx.fill();
-        rect(ctx, radius * 0.55, -0.7 * scale, radius * 0.36, 1.4 * scale, '#ffffff');
-        ctx.restore();
+        try {
+          ctx.rotate(a);
+          ctx.fillStyle = col;
+          ctx.beginPath();
+          ctx.moveTo(radius * 0.52, -2.2 * scale);
+          ctx.lineTo(radius * 1.08, 0);
+          ctx.lineTo(radius * 0.52, 2.2 * scale);
+          ctx.closePath();
+          ctx.fill();
+          rect(ctx, radius * 0.55, -0.7 * scale, radius * 0.36, 1.4 * scale, '#ffffff');
+        } finally {
+          ctx.restore();
+        }
       }
       drawFourStar(ctx, radius * 0.96, 0, 8 * scale, outer, '#ffffff');
       break;
@@ -1653,36 +1686,40 @@ export function drawWarriorSlashMotif(
       }
       // Pixel Omega Crown at apex
       ctx.save();
-      ctx.translate(radius * 0.94, 0);
-      ctx.rotate(Math.PI * 0.5);
-      const cs = 1.25 * scale;
-      ctx.scale(cs, cs);
-      bevelRect(ctx, -7, 1, 14, 4, '#facc15', '#78350f');
-      // 3 crown spires
-      ctx.fillStyle = '#fde047';
-      ctx.beginPath();
-      ctx.moveTo(-7, 1);
-      ctx.lineTo(-6, -5);
-      ctx.lineTo(-2.5, 1);
-      ctx.lineTo(0, -7);
-      ctx.lineTo(2.5, 1);
-      ctx.lineTo(6, -5);
-      ctx.lineTo(7, 1);
-      ctx.closePath();
-      ctx.fill();
-      // Rainbow crown jewels
-      rect(ctx, -4.5, 2, 2, 2, rainbowAt(rbIdx));
-      rect(ctx, -1, 2, 2, 2, rainbowAt(rbIdx + 2));
-      rect(ctx, 2.5, 2, 2, 2, rainbowAt(rbIdx + 4));
-      ctx.restore();
+      try {
+        ctx.translate(radius * 0.94, 0);
+        ctx.rotate(Math.PI * 0.5);
+        const cs = 1.25 * scale;
+        ctx.scale(cs, cs);
+        bevelRect(ctx, -7, 1, 14, 4, '#facc15', '#78350f');
+        // 3 crown spires
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.moveTo(-7, 1);
+        ctx.lineTo(-6, -5);
+        ctx.lineTo(-2.5, 1);
+        ctx.lineTo(0, -7);
+        ctx.lineTo(2.5, 1);
+        ctx.lineTo(6, -5);
+        ctx.lineTo(7, 1);
+        ctx.closePath();
+        ctx.fill();
+        // Rainbow crown jewels
+        rect(ctx, -4.5, 2, 2, 2, rainbowAt(rbIdx));
+        rect(ctx, -1, 2, 2, 2, rainbowAt(rbIdx + 2));
+        rect(ctx, 2.5, 2, 2, 2, rainbowAt(rbIdx + 4));
+      } finally {
+        ctx.restore();
+      }
       // Flanking prism stars
       drawFourStar(ctx, Math.cos(-0.62) * radius * 0.92, Math.sin(-0.62) * radius * 0.92, 6 * scale, rainbowAt(rbIdx + 1), '#ffffff');
       drawFourStar(ctx, Math.cos(0.62) * radius * 0.92, Math.sin(0.62) * radius * 0.92, 6 * scale, rainbowAt(rbIdx + 4), '#ffffff');
       break;
     }
   }
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 // ============================================================================
@@ -1731,16 +1768,27 @@ export function drawCastSigilVfx(
   now: number
 ): void {
   if (cs.kind === 'none') return;
-  const ratio = Math.max(0, Math.min(1, cs.life / Math.max(1, cs.maxLife)));
+  if (
+    !Number.isFinite(cs.x) ||
+    !Number.isFinite(cs.y) ||
+    !Number.isFinite(cs.angle) ||
+    !Number.isFinite(cs.life)
+  ) {
+    return;
+  }
+  const safeNow = Number.isFinite(now) ? Math.max(0, now) : 0;
+  const safeMaxLife = Math.max(1, Number.isFinite(cs.maxLife) ? cs.maxLife : 1);
+  const ratio = Math.max(0, Math.min(1, cs.life / safeMaxLife));
   if (ratio <= 0.01) return;
 
   const progress = 1 - ratio;
-  const sc = cs.scale ?? 1;
-  const rbIdx = Math.floor(now / 50);
+  const sc = typeof cs.scale === 'number' && Number.isFinite(cs.scale) && cs.scale > 0 ? cs.scale : 1;
+  const rbIdx = Math.floor(safeNow / 50);
   const outer = cs.rainbow ? rainbowAt(rbIdx) : cs.colorOuter;
   const core = cs.rainbow ? rainbowAt(rbIdx + 2) : cs.colorCore;
 
   ctx.save();
+  try {
   ctx.translate(cs.x, cs.y);
   ctx.rotate(cs.angle);
   ctx.globalAlpha = Math.min(1, ratio * 1.25);
@@ -1753,16 +1801,16 @@ export function drawCastSigilVfx(
       ctx.strokeStyle = outer;
       ctx.lineWidth = 2 * sc;
       ctx.beginPath();
-      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.arc(0, 0, Math.max(0.5, r), 0, Math.PI * 2);
       ctx.stroke();
 
       ctx.strokeStyle = core;
       ctx.lineWidth = 1.2 * sc;
       ctx.beginPath();
-      ctx.arc(0, 0, r * 0.72, 0, Math.PI * 2);
+      ctx.arc(0, 0, Math.max(0.5, r * 0.72), 0, Math.PI * 2);
       ctx.stroke();
 
-      const rot = now * 0.008;
+      const rot = safeNow * 0.008;
       for (let tri = 0; tri < 2; tri++) {
         ctx.beginPath();
         for (let i = 0; i < 3; i++) {
@@ -1782,7 +1830,7 @@ export function drawCastSigilVfx(
       // Twin curved sonic shockwave chevrons expanding forward + string snap flash
       for (let i = 0; i < 2; i++) {
         const push = (4 + progress * 14 + i * 6) * sc;
-        const rad = (9 + progress * 9 + i * 3) * sc;
+        const rad = Math.max(0.5, (9 + progress * 9 + i * 3) * sc);
         ctx.strokeStyle = i === 0 ? core : outer;
         ctx.lineWidth = Math.max(1.2, (2.4 - i * 0.8) * sc);
         ctx.beginPath();
@@ -1829,8 +1877,8 @@ export function drawCastSigilVfx(
       // Three concentric electromagnetic acceleration rings spaced forward along aim axis
       for (let i = 0; i < 3; i++) {
         const dist = (5 + i * 9 + progress * 10) * sc;
-        const ry = (10 - i * 1.8 + progress * 4) * sc;
-        const rx = ry * 0.36;
+        const ry = Math.max(0.5, (10 - i * 1.8 + progress * 4) * sc);
+        const rx = Math.max(0.5, ry * 0.36);
         ctx.strokeStyle = cs.rainbow ? rainbowAt(rbIdx + i * 2) : i === 0 ? core : outer;
         ctx.lineWidth = Math.max(1.3, (2.2 - i * 0.3) * sc);
         ctx.beginPath();
@@ -1853,14 +1901,17 @@ export function drawCastSigilVfx(
       for (let i = 0; i < 6; i++) {
         const a = (i * Math.PI) / 3 + progress * 0.7;
         ctx.save();
-        ctx.rotate(a);
-        ctx.fillStyle = i % 2 === 0 ? outer : core;
-        ctx.beginPath();
-        ctx.moveTo(r * 0.25, 0);
-        ctx.quadraticCurveTo(r * 0.65, -3.5 * sc, r, 0);
-        ctx.quadraticCurveTo(r * 0.65, 3.5 * sc, r * 0.25, 0);
-        ctx.fill();
-        ctx.restore();
+        try {
+          ctx.rotate(a);
+          ctx.fillStyle = i % 2 === 0 ? outer : core;
+          ctx.beginPath();
+          ctx.moveTo(r * 0.25, 0);
+          ctx.quadraticCurveTo(r * 0.65, -3.5 * sc, r, 0);
+          ctx.quadraticCurveTo(r * 0.65, 3.5 * sc, r * 0.25, 0);
+          ctx.fill();
+        } finally {
+          ctx.restore();
+        }
       }
       rect(ctx, -2 * sc, -2 * sc, 4 * sc, 4 * sc, '#fef08a');
       break;
@@ -1900,21 +1951,21 @@ export function drawCastSigilVfx(
       const r = (9 + progress * 10) * sc;
       ctx.fillStyle = '#07020f';
       ctx.beginPath();
-      ctx.ellipse(0, 0, r * 0.55, r * 1.15, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, Math.max(0.5, r * 0.55), Math.max(0.5, r * 1.15), 0, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.strokeStyle = outer;
       ctx.lineWidth = 2.2 * sc;
       ctx.beginPath();
-      ctx.ellipse(0, 0, r * 0.62, r * 1.22, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, Math.max(0.5, r * 0.62), Math.max(0.5, r * 1.22), 0, 0, Math.PI * 2);
       ctx.stroke();
 
       for (let i = 0; i < 3; i++) {
-        const a = now * 0.015 + (i * Math.PI * 2) / 3;
+        const a = safeNow * 0.015 + (i * Math.PI * 2) / 3;
         ctx.strokeStyle = core;
         ctx.lineWidth = 1.2 * sc;
         ctx.beginPath();
-        ctx.arc(0, 0, r * 1.25, a, a + 1.1);
+        ctx.arc(0, 0, Math.max(0.5, r * 1.25), a, a + 1.1);
         ctx.stroke();
       }
       break;
@@ -1926,7 +1977,7 @@ export function drawCastSigilVfx(
       ctx.strokeStyle = outer;
       ctx.lineWidth = 1.8 * sc;
       ctx.beginPath();
-      ctx.arc(0, 0, r * 0.62, 0, Math.PI * 2);
+      ctx.arc(0, 0, Math.max(0.5, r * 0.62), 0, Math.PI * 2);
       ctx.stroke();
 
       for (let i = 0; i < 8; i++) {
@@ -1975,7 +2026,7 @@ export function drawCastSigilVfx(
       ctx.strokeStyle = core;
       ctx.lineWidth = 1.4 * sc;
       ctx.beginPath();
-      ctx.arc(0, 0, (10 + progress * 10) * sc, 0, Math.PI * 2);
+      ctx.arc(0, 0, Math.max(0.5, (10 + progress * 10) * sc), 0, Math.PI * 2);
       ctx.stroke();
       break;
     }
@@ -2012,7 +2063,7 @@ export function drawCastSigilVfx(
       ];
       for (let i = 0; i < bubbles.length; i++) {
         const [bx, by, br] = bubbles[i];
-        const rr = (br + progress * 6) * sc;
+        const rr = Math.max(0.5, (br + progress * 6) * sc);
         const px = (bx + progress * 6) * sc;
         const py = by * (1 + progress * 0.7) * sc;
         ctx.strokeStyle = i === 0 ? core : outer;
@@ -2084,17 +2135,17 @@ export function drawCastSigilVfx(
       ctx.strokeStyle = outer;
       ctx.lineWidth = 2 * sc;
       ctx.beginPath();
-      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.arc(0, 0, Math.max(0.5, r), 0, Math.PI * 2);
       ctx.stroke();
 
       ctx.strokeStyle = core;
       ctx.lineWidth = 1.2 * sc;
       ctx.beginPath();
-      ctx.arc(0, 0, r * 0.68, 0, Math.PI * 2);
+      ctx.arc(0, 0, Math.max(0.5, r * 0.68), 0, Math.PI * 2);
       ctx.stroke();
 
       // 8 rotating covenant rune pips
-      const rot = now * 0.006;
+      const rot = safeNow * 0.006;
       for (let i = 0; i < 8; i++) {
         const a = rot + (i * Math.PI) / 4;
         const px = Math.cos(a) * r * 0.84;
@@ -2165,8 +2216,9 @@ export function drawCastSigilVfx(
       ctx.fillRect(gx, gy, 1, 1);
     }
   }
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 // ============================================================================
@@ -3765,7 +3817,7 @@ export function drawEquippedWeaponRarityAura(
   const tipY = handY + sinA * tipDist;
 
   ctx.save();
-
+  try {
   if (tier === 'legendary') {
     // 4 orbiting & trailing 2x2 golden stardust pixel motes around the held weapon tip
     const orbitR = isSwinging ? 8.5 : 6.2;
@@ -3842,8 +3894,9 @@ export function drawEquippedWeaponRarityAura(
       ctx.fillRect(gx, gy, 1, 1);
     }
   }
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 /**
@@ -3872,7 +3925,7 @@ export function drawSlashRarityEscalation(
   const arcHalf = 1.04;
 
   ctx.save();
-
+  try {
   if (tier === 'legendary') {
     // Layer 1: Outer trailing golden luminous afterimage arc (stepped integer 3x3 / 2x2 pixels)
     const outerSteps = 16;
@@ -3963,6 +4016,7 @@ export function drawSlashRarityEscalation(
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(gx, gy, 1, 1);
   }
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }

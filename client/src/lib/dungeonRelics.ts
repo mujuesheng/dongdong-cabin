@@ -908,11 +908,10 @@ export function markRelicDiscovered(id: DungeonRelicId): DungeonRelicId[] {
   if (typeof window !== 'undefined') {
     try {
       const storage = window.localStorage;
-      if (storage) {
-        storage.setItem(DISCOVERED_RELICS_STORAGE_KEY, JSON.stringify(next));
-      }
+      if (!storage) return current;
+      storage.setItem(DISCOVERED_RELICS_STORAGE_KEY, JSON.stringify(next));
     } catch {
-      // Ignore storage quota / privacy mode errors
+      return current;
     }
   }
   return next;

@@ -1363,6 +1363,12 @@ export function PetCareModal({
     setTrickRefreshTick((n) => n + 1);
 
     if (!result.ok || !result.trick) {
+      if (result.reason === 'save_failed') {
+        soundEngine.playHurt();
+        setDialogue(result.message);
+        showToast('warn', '存档写入失败', result.message);
+        return;
+      }
       soundEngine.playClick();
       setDialogue(result.message);
       showToast(

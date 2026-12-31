@@ -79,10 +79,20 @@ export function drawWeaponImpactBurst(
   fx: WeaponImpactBurst,
   now: number
 ): void {
-  const ratio = Math.max(0, Math.min(1, fx.life / Math.max(1, fx.maxLife)));
+  if (
+    !Number.isFinite(fx.x) ||
+    !Number.isFinite(fx.y) ||
+    !Number.isFinite(fx.angle) ||
+    !Number.isFinite(fx.life)
+  ) {
+    return;
+  }
+  const safeNow = Number.isFinite(now) ? Math.max(0, now) : 0;
+  const safeMaxLife = Math.max(1, Number.isFinite(fx.maxLife) ? fx.maxLife : 1);
+  const ratio = Math.max(0, Math.min(1, fx.life / safeMaxLife));
   if (ratio <= 0.01) return;
   const progress = 1 - ratio;
-  const sc = fx.scale ?? 1;
+  const sc = typeof fx.scale === 'number' && Number.isFinite(fx.scale) && fx.scale > 0 ? fx.scale : 1;
   const c1 = fx.colorOuter;
   const c2 = fx.colorCore;
 
@@ -109,7 +119,7 @@ export function drawWeaponImpactBurst(
       ctx.strokeStyle = c1;
       ctx.lineWidth = 2.2 * ratio;
       ctx.beginPath();
-      ctx.arc(0, 0, r * 0.72, fx.angle - 1.1, fx.angle + 1.1);
+      ctx.arc(0, 0, Math.max(0.5, r * 0.72), fx.angle - 1.1, fx.angle + 1.1);
       ctx.stroke();
       break;
     }
@@ -144,7 +154,7 @@ export function drawWeaponImpactBurst(
       ctx.fillStyle = c1;
       ctx.globalAlpha = ratio * 0.85;
       ctx.beginPath();
-      ctx.arc(0, 0, r * 0.55, 0, Math.PI * 2);
+      ctx.arc(0, 0, Math.max(0.5, r * 0.55), 0, Math.PI * 2);
       ctx.fill();
       for (let i = 0; i < 7; i++) {
         const a = fx.angle + (i * Math.PI * 2) / 7;
@@ -154,7 +164,7 @@ export function drawWeaponImpactBurst(
       ctx.strokeStyle = c2;
       ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.arc(0, 0, r * 0.9, 0, Math.PI * 2);
+      ctx.arc(0, 0, Math.max(0.5, r * 0.9), 0, Math.PI * 2);
       ctx.stroke();
       break;
     }
@@ -192,7 +202,7 @@ export function drawWeaponImpactBurst(
       ctx.strokeStyle = c1;
       ctx.lineWidth = 2.2 * ratio;
       ctx.beginPath();
-      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.arc(0, 0, Math.max(0.5, r), 0, Math.PI * 2);
       ctx.stroke();
       for (let i = 0; i < 6; i++) {
         const a = (i * Math.PI) / 3 + progress * 0.8;
@@ -216,7 +226,7 @@ export function drawWeaponImpactBurst(
         ctx.strokeStyle = ring === 0 ? '#ffffff' : ring === 1 ? c2 : c1;
         ctx.lineWidth = (2.6 - ring * 0.6) * ratio;
         ctx.beginPath();
-        ctx.arc(0, 0, rr, 0, Math.PI * 2);
+        ctx.arc(0, 0, Math.max(0.5, rr), 0, Math.PI * 2);
         ctx.stroke();
       }
       break;
@@ -272,7 +282,7 @@ export function drawWeaponImpactBurst(
       // Sizzling golden pan oil sparks + rising pixel steam curls!
       const r = (9 + progress * 18) * sc;
       for (let i = 0; i < 6; i++) {
-        const a = (i * Math.PI) / 3 + now * 0.005;
+        const a = (i * Math.PI) / 3 + safeNow * 0.005;
         const sx = Math.cos(a) * r;
         const sy = Math.sin(a) * r - progress * 6;
         rect(ctx, sx - 2, sy - 2, 4, 4, i % 2 === 0 ? '#fef08a' : c1);
@@ -305,7 +315,7 @@ export function drawWeaponImpactBurst(
       ctx.strokeStyle = c1;
       ctx.lineWidth = 2.6 * ratio;
       ctx.beginPath();
-      ctx.arc(0, 0, r * 0.52, 0, Math.PI * 2);
+      ctx.arc(0, 0, Math.max(0.5, r * 0.52), 0, Math.PI * 2);
       ctx.stroke();
       break;
     }
@@ -328,7 +338,7 @@ export function drawWeaponImpactBurst(
       // 4 jagged branching high-voltage lightning bolts!
       const r = (12 + progress * 18) * sc;
       for (let b = 0; b < 4; b++) {
-        const a = fx.angle + (b * Math.PI) / 2 + Math.sin(now * 0.04 + b) * 0.3;
+        const a = fx.angle + (b * Math.PI) / 2 + Math.sin(safeNow * 0.04 + b) * 0.3;
         const mx = Math.cos(a) * r * 0.55 + Math.cos(a + 1.57) * 5 * (b % 2 === 0 ? 1 : -1);
         const my = Math.sin(a) * r * 0.55 + Math.sin(a + 1.57) * 5 * (b % 2 === 0 ? 1 : -1);
         ctx.strokeStyle = c1;
@@ -356,7 +366,7 @@ export function drawWeaponImpactBurst(
           ctx.rotate(a + Math.PI * 0.4);
           ctx.fillStyle = i % 2 === 0 ? c1 : c2;
           ctx.beginPath();
-          ctx.ellipse(0, 0, 4.5 * sc, 2.2 * sc, 0, 0, Math.PI * 2);
+          ctx.ellipse(0, 0, Math.max(0.5, 4.5 * sc), Math.max(0.5, 2.2 * sc), 0, 0, Math.PI * 2);
           ctx.fill();
         } finally {
           ctx.restore();
@@ -431,17 +441,17 @@ export function drawWeaponImpactBurst(
       const r = Math.max(3, (22 - progress * 16) * sc);
       ctx.fillStyle = '#09090b';
       ctx.beginPath();
-      ctx.arc(0, 0, r * 0.55, 0, Math.PI * 2);
+      ctx.arc(0, 0, Math.max(0.5, r * 0.55), 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = c1;
       ctx.lineWidth = 2.6 * ratio;
       ctx.beginPath();
-      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.arc(0, 0, Math.max(0.5, r), 0, Math.PI * 2);
       ctx.stroke();
       ctx.strokeStyle = c2;
       ctx.lineWidth = 1.3 * ratio;
       ctx.beginPath();
-      ctx.arc(0, 0, r * 1.32, progress * 3, progress * 3 + Math.PI * 1.2);
+      ctx.arc(0, 0, Math.max(0.5, r * 1.32), progress * 3, progress * 3 + Math.PI * 1.2);
       ctx.stroke();
       break;
     }
@@ -452,7 +462,7 @@ export function drawWeaponImpactBurst(
       ctx.strokeStyle = c1;
       ctx.lineWidth = 2.2 * ratio;
       ctx.beginPath();
-      ctx.arc(0, 0, r * 0.78, 0, Math.PI * 2);
+      ctx.arc(0, 0, Math.max(0.5, r * 0.78), 0, Math.PI * 2);
       ctx.stroke();
       // 4-point radiant cross flare
       ctx.fillStyle = '#ffffff';

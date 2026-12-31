@@ -72,7 +72,7 @@ interface RewardToast {
   icon: PixelUiIconName;
   title: string;
   coins: number;
-  accent: 'gold' | 'violet' | 'emerald';
+  accent: 'gold' | 'violet' | 'emerald' | 'rose';
 }
 
 const GRID_SIZE = 4;
@@ -488,12 +488,14 @@ function loadSaveData(): Furry2048SaveData {
   }
 }
 
-function persistSaveData(data: Furry2048SaveData): void {
+function persistSaveData(data: Furry2048SaveData): boolean {
   try {
-    if (typeof window === 'undefined' || !window.localStorage) return;
+    if (typeof window === 'undefined' || !window.localStorage) return false;
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    return true;
   } catch {
     // Ignore quota/private-mode errors gracefully
+    return false;
   }
 }
 
@@ -693,6 +695,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
   const [gameOver, setGameOver] = useState<boolean>(false);
   const [gameOverPerfCoins, setGameOverPerfCoins] = useState<number>(0);
   const [gameOverCoinsAwarded, setGameOverCoinsAwarded] = useState<number>(0);
+  const [gameOverStorageFailed, setGameOverStorageFailed] = useState<boolean>(false);
   const [showVictoryOverlay, setShowVictoryOverlay] = useState<boolean>(false);
   const [reached2048InRun, setReached2048InRun] = useState<boolean>(false);
   const [reached4096InRun, setReached4096InRun] = useState<boolean>(false);
@@ -772,8 +775,23 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
     const clearPointerStart = () => {
       pointerStartRef.current = null;
     };
+    const onStorage = (ev: StorageEvent) => {
+      if (ev.storageArea !== window.localStorage) return;
+      if (ev.key === null || ev.key === STORAGE_KEY) {
+        const syncedSave = loadSaveData();
+        stateRef.current = {
+          ...stateRef.current,
+          saveData: syncedSave,
+        };
+        setSaveData(syncedSave);
+      }
+      if (ev.key === null || ev.key === 'dongdong_lying_flat_v1') {
+        setHoneyCoins(getTownHoneyCoins());
+      }
+    };
     window.addEventListener('blur', clearPointerStart);
     document.addEventListener('visibilitychange', clearPointerStart);
+    window.addEventListener('storage', onStorage);
     setHoneyCoins(getTownHoneyCoins());
     const freshSave = loadSaveData();
     const initialVals = stateRef.current.tiles.map((t) => t.value);
@@ -787,12 +805,20 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
         highestTile: maxVal,
         discoveredTiers: mergedDiscovered,
       };
-      persistSaveData(updated);
-      stateRef.current = {
-        ...stateRef.current,
-        saveData: updated,
-      };
-      setSaveData(updated);
+      if (persistSaveData(updated)) {
+        stateRef.current = {
+          ...stateRef.current,
+          saveData: updated,
+        };
+        setSaveData(updated);
+      } else {
+        stateRef.current = {
+          ...stateRef.current,
+          saveData: freshSave,
+        };
+        setSaveData(freshSave);
+        pushToast('warning', '存储空间不足，图鉴记录未能保存', 0, 'rose');
+      }
     } else {
       stateRef.current = {
         ...stateRef.current,
@@ -803,10 +829,11 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
     return () => {
       window.removeEventListener('blur', clearPointerStart);
       document.removeEventListener('visibilitychange', clearPointerStart);
+      window.removeEventListener('storage', onStorage);
       pointerStartRef.current = null;
       clearAllTimers();
     };
-  }, [open, clearAllTimers]);
+  }, [open, clearAllTimers, pushToast]);
 
   // Reload fresh slot save + wallet and reset board whenever the active save slot changes
   useEffect(() => {
@@ -847,6 +874,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
       setGameOver(false);
       setGameOverPerfCoins(0);
       setGameOverCoinsAwarded(0);
+      setGameOverStorageFailed(false);
       setShowVictoryOverlay(false);
       setReached2048InRun(false);
       setReached4096InRun(false);
@@ -877,7 +905,8 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
       discoveredTiers: nextDiscovered,
       gamesPlayed: prevSave.gamesPlayed + 1,
     };
-    persistSaveData(nextSave);
+    const savedOk = persistSaveData(nextSave);
+    const effectiveSave = savedOk ? nextSave : prevSave;
 
     // Synchronously update stateRef so a same-tick key press never reads stale pre-restart state
     stateRef.current = {
@@ -894,7 +923,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
       showVictoryOverlay: false,
       reached2048InRun: false,
       reached4096InRun: false,
-      saveData: nextSave,
+      saveData: effectiveSave,
     };
 
     setTiles(freshTiles);
@@ -908,12 +937,16 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
     setGameOver(false);
     setGameOverPerfCoins(0);
     setGameOverCoinsAwarded(0);
+    setGameOverStorageFailed(false);
     setShowVictoryOverlay(false);
     setReached2048InRun(false);
     setReached4096InRun(false);
     setLastScoreGain(null);
-    setSaveData(nextSave);
-  }, [clearAllTimers, createInitialTiles]);
+    setSaveData(effectiveSave);
+    if (!savedOk) {
+      pushToast('warning', '存储空间不足，游玩次数未能保存', 0, 'rose');
+    }
+  }, [clearAllTimers, createInitialTiles, pushToast]);
 
   const handleUndo = useCallback(() => {
     const cur = stateRef.current;
@@ -941,6 +974,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
     setHistory(nextHistory);
     setUndosLeft(nextUndosLeft);
     setGameOver(false);
+    setGameOverStorageFailed(false);
     setShowVictoryOverlay(false);
   }, []);
 
@@ -1091,12 +1125,17 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
         let actualMilestoneCoinsTotal = 0;
         let updatedBalance = getTownHoneyCoins();
         const paidMilestones: number[] = [];
+        let milestoneCreditFailed = false;
         for (const val of newlyClaimedMilestones) {
           const reward = MILESTONE_REWARDS[val];
           if (!reward) continue;
           const credit = tryAddTownHoneyCoins(reward);
           updatedBalance = credit.coins;
-          if (credit.ok && credit.appliedDelta > 0) {
+          if (!credit.ok) {
+            milestoneCreditFailed = true;
+            continue;
+          }
+          if (credit.appliedDelta > 0) {
             paidMilestones.push(val);
             actualMilestoneCoinsTotal += credit.appliedDelta;
             const tier = getTierMeta(val);
@@ -1117,6 +1156,10 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
           setClaimedMilestones((prev) => [...prev, ...paidMilestones]);
           setRunCoinsEarned((prev) => prev + actualMilestoneCoinsTotal);
           soundEngine.playSecretUnlock();
+        }
+        if (milestoneCreditFailed) {
+          soundEngine.playHurt();
+          pushToast('warning', '存储空间不足，里程碑蜜罐币未入账', 0, 'rose');
         }
       } else if (result.mergedValues.length > 0) {
         if (maxMerged >= 128) {
@@ -1142,15 +1185,6 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
         pushToast('crown', '无尽巅峰 · 万兽之王诞生！', 0, 'violet');
         koiRef.current?.victoryShower(0.5, 0.72, 34);
       }
-      // New high-score milestone shower (once per run when crossing previous personal best)
-      if (
-        !newlyWon2048 &&
-        cur.saveData.bestScore > 0 &&
-        cur.score <= cur.saveData.bestScore &&
-        nextScore > cur.saveData.bestScore
-      ) {
-        koiRef.current?.victoryShower(0.5, 0.72, 34);
-      }
 
       // Persist best score & discovered tiers (reload fresh storage before merging to avoid cross-slot overwrite)
       const allSeenValues = [...result.mergedValues, spawnedVal];
@@ -1166,12 +1200,35 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
         gamesPlayed: freshSave.gamesPlayed,
         wins2048: freshSave.wins2048 + (newlyWon2048 ? 1 : 0),
       };
-      persistSaveData(nextSave);
-      stateRef.current = {
-        ...stateRef.current,
-        saveData: nextSave,
-      };
-      setSaveData(nextSave);
+      const saveNeedsWrite =
+        nextSave.bestScore !== freshSave.bestScore ||
+        nextSave.highestTile !== freshSave.highestTile ||
+        nextSave.discoveredTiers.length !== freshSave.discoveredTiers.length ||
+        nextSave.wins2048 !== freshSave.wins2048;
+      const savedBestOk = saveNeedsWrite ? persistSaveData(nextSave) : true;
+      if (savedBestOk) {
+        // New high-score milestone shower (only when best score actually persisted)
+        if (
+          !newlyWon2048 &&
+          freshSave.bestScore > 0 &&
+          cur.score <= freshSave.bestScore &&
+          nextScore > freshSave.bestScore
+        ) {
+          koiRef.current?.victoryShower(0.5, 0.72, 34);
+        }
+        stateRef.current = {
+          ...stateRef.current,
+          saveData: nextSave,
+        };
+        setSaveData(nextSave);
+      } else {
+        stateRef.current = {
+          ...stateRef.current,
+          saveData: freshSave,
+        };
+        setSaveData(freshSave);
+        pushToast('warning', '存储空间不足，最高分与图鉴未能保存', 0, 'rose');
+      }
 
       // Check Game Over (incremental delta above already-awarded performance coins to reward Undo-rescued runs without farming)
       if (isNowGameOver) {
@@ -1183,8 +1240,11 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
           setHoneyCoins(credit.coins);
           if (!credit.ok) {
             setGameOverPerfCoins(0);
-            soundEngine.playSleepChime();
+            setGameOverStorageFailed(true);
+            soundEngine.playHurt();
+            pushToast('warning', '存储空间不足，结算蜜罐币未入账', 0, 'rose');
           } else {
+            setGameOverStorageFailed(false);
             const awardedPerfCoins = credit.appliedDelta;
             const nextAwardedTotal = cur.gameOverCoinsAwarded + awardedPerfCoins;
             stateRef.current = {
@@ -1202,6 +1262,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
             }
           }
         } else {
+          setGameOverStorageFailed(false);
           setGameOverPerfCoins(0);
           soundEngine.playSleepChime();
         }
@@ -1438,11 +1499,13 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
               <div
                 key={toast.id}
                 className={`f2048-toast flex items-center gap-2 border-2 px-3.5 py-1.5 text-xs sm:text-sm font-extrabold shadow-[4px_4px_0_0_#070412] ${
-                  toast.accent === 'violet'
-                    ? 'border-fuchsia-300 bg-violet-950 text-amber-100'
-                    : toast.accent === 'emerald'
-                      ? 'border-emerald-300 bg-emerald-950 text-emerald-100'
-                      : 'border-amber-300 bg-[#2b1538] text-amber-100'
+                  toast.accent === 'rose'
+                    ? 'border-rose-300 bg-rose-950 text-rose-100'
+                    : toast.accent === 'violet'
+                      ? 'border-fuchsia-300 bg-violet-950 text-amber-100'
+                      : toast.accent === 'emerald'
+                        ? 'border-emerald-300 bg-emerald-950 text-emerald-100'
+                        : 'border-amber-300 bg-[#2b1538] text-amber-100'
                 }`}
               >
                 <PixelUiIcon name={toast.icon} size={15} />
@@ -1783,8 +1846,19 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
                         最高 {currentMaxTier.name}
                       </span>
                     </div>
-                    <div className="mt-2.5 border-2 border-emerald-400/70 bg-emerald-950/90 px-3 py-1.5 text-xs font-bold text-emerald-200">
-                      {gameOverPerfCoins > 0 ? (
+                    <div
+                      className={`mt-2.5 border-2 px-3 py-1.5 text-xs font-bold ${
+                        gameOverStorageFailed
+                          ? 'border-rose-400/80 bg-rose-950/90 text-rose-100'
+                          : 'border-emerald-400/70 bg-emerald-950/90 text-emerald-200'
+                      }`}
+                    >
+                      {gameOverStorageFailed ? (
+                        <span className="inline-flex flex-wrap items-center justify-center gap-1">
+                          <PixelUiIcon name="warning" size={13} />
+                          <span>存档写入失败，本局结算蜜罐币未入账，请检查浏览器存储空间！</span>
+                        </span>
+                      ) : gameOverPerfCoins > 0 ? (
                         <span className="inline-flex flex-wrap items-center justify-center gap-1">
                           <PixelUiIcon name="firework" size={13} />
                           <span>表现结算奖励</span>

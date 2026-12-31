@@ -10,6 +10,8 @@
  * - Smooth cubic ease-in-out cinematic cutscene panning with hold & return
  */
 
+import { isPixelcoreReducedMotion } from './pixelcoreLighting2D';
+
 export const VIEW_W = 800;
 export const VIEW_H = 450;
 
@@ -258,6 +260,7 @@ export function addShake(
   dirX?: number,
   dirY?: number
 ): void {
+  if (isPixelcoreReducedMotion()) return;
   if (!Number.isFinite(power) || !Number.isFinite(durationMs) || power <= 0 || durationMs <= 0) {
     return;
   }
@@ -299,17 +302,34 @@ export function startCutscene(
   keyframes: CameraKeyframe[],
   returnMs = 680
 ): void {
-  if (!keyframes || keyframes.length === 0) return;
+  if (!Array.isArray(keyframes) || keyframes.length === 0) return;
 
+  const safeStartX = Number.isFinite(cam.x) ? cam.x : 0;
+  const safeStartY = Number.isFinite(cam.y) ? cam.y : 0;
+  const fallbackWorldX = Number.isFinite(cam.lastPlayerX)
+    ? cam.lastPlayerX
+    : safeStartX + VIEW_W * 0.5;
+  const fallbackWorldY = Number.isFinite(cam.lastPlayerY)
+    ? cam.lastPlayerY
+    : safeStartY + VIEW_H * 0.5;
+
+  cam.x = safeStartX;
+  cam.y = safeStartY;
   cam.cutscene = {
     active: true,
-    keyframes: keyframes.map((kf) => ({ ...kf })),
+    keyframes: keyframes.map((kf) => ({
+      ...kf,
+      x: typeof kf.x === 'number' && Number.isFinite(kf.x) ? kf.x : fallbackWorldX,
+      y: typeof kf.y === 'number' && Number.isFinite(kf.y) ? kf.y : fallbackWorldY,
+      panMs: typeof kf.panMs === 'number' && Number.isFinite(kf.panMs) ? Math.max(0, kf.panMs) : 450,
+      holdMs: typeof kf.holdMs === 'number' && Number.isFinite(kf.holdMs) ? Math.max(0, kf.holdMs) : 0,
+    })),
     index: 0,
     phase: 'pan',
     elapsedMs: 0,
-    startX: cam.x,
-    startY: cam.y,
-    returnMs: Math.max(120, returnMs),
+    startX: safeStartX,
+    startY: safeStartY,
+    returnMs: Number.isFinite(returnMs) ? Math.max(120, returnMs) : 450,
   };
 }
 
@@ -393,7 +413,7 @@ function stepShake(cam: CameraState, dtMs: number, dtSec: number): { sx: number;
   cam.shakeTime += safeDtSec;
   cam.trauma = clamp(cam.trauma - safeDtSec * 1.85, 0, 1);
 
-  if (cam.shakeStrength <= 0) {
+  if (cam.shakeStrength <= 0 || isPixelcoreReducedMotion()) {
     cam.shakes.length = 0;
     cam.trauma = 0;
     cam.shakeOffsetX = 0;

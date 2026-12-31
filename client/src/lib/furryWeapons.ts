@@ -4373,17 +4373,19 @@ export function drawProjectile(ctx: CanvasRenderingContext2D, p: ProjectileEntit
     }
   } else if (p.kind === 'arcane') {
     // Koi-fish 2x rotating faceted arcane rune star-orb with polar orbit flecks!
-    const pulse = 1 + Math.sin(now / 65) * 0.14;
+    const safeNow = Number.isFinite(now) ? Math.max(0, now) : 0;
+    const baseRadius = Number.isFinite(p.radius) && p.radius > 0 ? p.radius : 6;
+    const pulse = 1 + Math.sin(safeNow / 65) * 0.14;
     ctx.save();
     try {
       ctx.fillStyle = rbOuter;
       ctx.globalAlpha = 0.34;
       ctx.beginPath();
-      ctx.arc(0, 0, p.radius * 1.6 * pulse, 0, Math.PI * 2);
+      ctx.arc(0, 0, Math.max(0.5, baseRadius * 1.6 * pulse), 0, Math.PI * 2);
       ctx.fill();
       ctx.globalAlpha = 1;
       ctx.scale(0.5, 0.5);
-      ctx.rotate(now * 0.014);
+      ctx.rotate(safeNow * 0.014);
       rect(ctx, -11, -11, 22, 22, '#0b1120');
       rect(ctx, -9, -9, 18, 18, rbOuter);
       rect(ctx, -13, -3, 26, 6, rbCore);
@@ -5991,20 +5993,28 @@ function getBlackHoleUnitGrad(ctx: CanvasRenderingContext2D): CanvasGradient {
 }
 
 export function drawBlackHole(ctx: CanvasRenderingContext2D, bh: BlackHoleOrb, now: number) {
+  if (!Number.isFinite(bh.x) || !Number.isFinite(bh.y) || !Number.isFinite(bh.life)) {
+    return;
+  }
+  const safeNow = Number.isFinite(now) ? Math.max(0, now) : 0;
   if (
     bh.blackHoleTheme &&
     bh.blackHoleTheme !== 'cosmicVoid' &&
-    drawThemedBlackHole(ctx, bh, bh.blackHoleTheme, now)
+    drawThemedBlackHole(ctx, bh, bh.blackHoleTheme, safeNow)
   ) {
     return;
   }
-  const t = Math.max(0, bh.life / Math.max(1, bh.maxLife));
+  const safeMaxLife = Math.max(1, Number.isFinite(bh.maxLife) ? bh.maxLife : 1);
+  const safeRadius = Number.isFinite(bh.radius) && bh.radius > 0 ? bh.radius : 12;
+  const safeSpin = Number.isFinite(bh.spin) ? bh.spin : 0;
+  const t = Math.max(0, Math.min(1, bh.life / safeMaxLife));
   const fade = Math.min(1, t * 4);
-  const pulse = 0.92 + Math.sin(now / 75) * 0.08;
-  const r = bh.radius * fade * pulse;
-  const rbIdx = Math.floor(now / 70) % RAINBOW_COLORS.length;
+  const pulse = 0.92 + Math.sin(safeNow / 75) * 0.08;
+  const r = Math.max(0, safeRadius * fade * pulse);
+  const rcLen = RAINBOW_COLORS.length;
+  const rbIdx = (((Math.floor(safeNow / 70) % rcLen) + rcLen) % rcLen);
   const ringCol = bh.rainbow ? RAINBOW_COLORS[rbIdx] : bh.colorOuter || '#a855f7';
-  const arcCol2 = bh.rainbow ? RAINBOW_COLORS[(rbIdx + 2) % RAINBOW_COLORS.length] : bh.colorCore || '#38bdf8';
+  const arcCol2 = bh.rainbow ? RAINBOW_COLORS[(rbIdx + 2) % rcLen] : bh.colorCore || '#38bdf8';
 
   ctx.save();
   try {
@@ -6014,7 +6024,7 @@ export function drawBlackHole(ctx: CanvasRenderingContext2D, bh: BlackHoleOrb, n
   ctx.globalAlpha = 0.28 * fade;
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.arc(0, 0, r * 2.1, 0, Math.PI * 2);
+  ctx.arc(0, 0, Math.max(0.5, r * 2.1), 0, Math.PI * 2);
   ctx.stroke();
 
   if (r > 0.01) {
@@ -6033,25 +6043,25 @@ export function drawBlackHole(ctx: CanvasRenderingContext2D, bh: BlackHoleOrb, n
 
   // MEAC Vortex.fx Polar Spiral Accretion Arms swirling into the singularity!
   ctx.globalAlpha = fade;
-  drawMeacPolarVortex(ctx, 0, 0, r * 1.55, ringCol, arcCol2, Boolean(bh.rainbow), fade, now, 5);
+  drawMeacPolarVortex(ctx, 0, 0, Math.max(0.5, r * 1.55), ringCol, arcCol2, Boolean(bh.rainbow), fade, safeNow, 5);
 
-  ctx.rotate(bh.spin);
+  ctx.rotate(safeSpin);
   for (let i = 0; i < 4; i++) {
     const a = (i * Math.PI) / 2;
     ctx.strokeStyle = bh.rainbow
-      ? RAINBOW_COLORS[(rbIdx + i) % RAINBOW_COLORS.length]
+      ? RAINBOW_COLORS[(rbIdx + i) % rcLen]
       : i % 2 === 0
       ? ringCol
       : arcCol2;
     ctx.lineWidth = 2.4;
     ctx.globalAlpha = 0.9 * fade;
     ctx.beginPath();
-    ctx.arc(0, 0, r * 0.88, a, a + 0.95);
+    ctx.arc(0, 0, Math.max(0.5, r * 0.88), a, a + 0.95);
     ctx.stroke();
   }
 
   for (let i = 0; i < 6; i++) {
-    const ang = bh.spin * 1.5 + (i * Math.PI) / 3;
+    const ang = safeSpin * 1.5 + (i * Math.PI) / 3;
     const dist = r * (0.75 + (i % 2) * 0.32);
     rect(
       ctx,
@@ -6066,7 +6076,7 @@ export function drawBlackHole(ctx: CanvasRenderingContext2D, bh: BlackHoleOrb, n
   ctx.globalAlpha = fade;
   ctx.fillStyle = '#09090b';
   ctx.beginPath();
-  ctx.arc(0, 0, r * 0.56, 0, Math.PI * 2);
+  ctx.arc(0, 0, Math.max(0.5, r * 0.56), 0, Math.PI * 2);
   ctx.fill();
 
   ctx.strokeStyle = arcCol2;
@@ -6082,7 +6092,17 @@ export function drawBlackHole(ctx: CanvasRenderingContext2D, bh: BlackHoleOrb, n
 // =============================================================================
 
 export function drawWhipTagVfx(ctx: CanvasRenderingContext2D, w: WhipTagVfx) {
-  const t = Math.max(0, w.life / w.maxLife);
+  if (
+    !Number.isFinite(w.x1) ||
+    !Number.isFinite(w.y1) ||
+    !Number.isFinite(w.x2) ||
+    !Number.isFinite(w.y2) ||
+    !Number.isFinite(w.life)
+  ) {
+    return;
+  }
+  const safeMaxLife = Math.max(1, Number.isFinite(w.maxLife) ? w.maxLife : 1);
+  const t = Math.max(0, Math.min(1, w.life / safeMaxLife));
   ctx.save();
   try {
     ctx.lineCap = 'round';
@@ -6107,7 +6127,7 @@ export function drawWhipTagVfx(ctx: CanvasRenderingContext2D, w: WhipTagVfx) {
     ctx.strokeStyle = w.color;
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(w.x2, w.y2, r + 3, 0, Math.PI * 2);
+    ctx.arc(w.x2, w.y2, Math.max(0.5, r + 3), 0, Math.PI * 2);
     ctx.stroke();
     rect(ctx, w.x2 - r, w.y2 - 1, r * 2, 2, '#ffffff');
     rect(ctx, w.x2 - 1, w.y2 - r, 2, r * 2, '#ffffff');
@@ -6647,13 +6667,24 @@ export function drawWhipLashVfx(
 }
 
 export function drawMuzzleFlash(ctx: CanvasRenderingContext2D, mf: MuzzleFlash) {
-  const t = Math.max(0, mf.life / mf.maxLife);
+  if (
+    !Number.isFinite(mf.x) ||
+    !Number.isFinite(mf.y) ||
+    !Number.isFinite(mf.angle) ||
+    !Number.isFinite(mf.size) ||
+    mf.size <= 0 ||
+    !Number.isFinite(mf.life)
+  ) {
+    return;
+  }
+  const safeMaxLife = Math.max(1, Number.isFinite(mf.maxLife) ? mf.maxLife : 1);
+  const t = Math.max(0, Math.min(1, mf.life / safeMaxLife));
   ctx.save();
   try {
     ctx.globalAlpha = t;
     ctx.translate(Math.round(mf.x), Math.round(mf.y));
     ctx.rotate(mf.angle);
-    const r = mf.size * (0.6 + 0.5 * t);
+    const r = Math.max(0.5, mf.size * (0.6 + 0.5 * t));
     ctx.fillStyle = mf.color;
     ctx.beginPath();
     ctx.arc(0, 0, r, 0, Math.PI * 2);

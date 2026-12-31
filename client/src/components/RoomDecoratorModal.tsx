@@ -251,6 +251,8 @@ export function RoomDecoratorModal({
   const dialogRootRef = useRef<HTMLDivElement | null>(null);
   const modalRef = useRef<HTMLDivElement | null>(null);
   const exitPeekBtnRef = useRef<HTMLButtonElement | null>(null);
+  const peekToggleBtnRef = useRef<HTMLButtonElement | null>(null);
+  const prevPeekPreviewRef = useRef(false);
   const backdropDownRef = useRef(false);
   const [lastRecipeIndex, setLastRecipeIndex] = useState<number | null>(null);
   const [statusToast, setStatusToast] = useState<string | null>(null);
@@ -258,6 +260,9 @@ export function RoomDecoratorModal({
   const [isPeekPreview, setIsPeekPreview] = useState(false);
 
   useEffect(() => {
+    const wasPeekPreview = prevPeekPreviewRef.current;
+    prevPeekPreviewRef.current = isPeekPreview;
+
     const modalEl = modalRef.current as (HTMLDivElement & { inert?: boolean }) | null;
     if (modalEl) {
       modalEl.inert = isPeekPreview;
@@ -270,6 +275,12 @@ export function RoomDecoratorModal({
     if (open && isPeekPreview) {
       const rafId = window.requestAnimationFrame(() => {
         exitPeekBtnRef.current?.focus({ preventScroll: true });
+      });
+      return () => window.cancelAnimationFrame(rafId);
+    }
+    if (open && wasPeekPreview && !isPeekPreview) {
+      const rafId = window.requestAnimationFrame(() => {
+        peekToggleBtnRef.current?.focus({ preventScroll: true });
       });
       return () => window.cancelAnimationFrame(rafId);
     }
@@ -593,6 +604,7 @@ export function RoomDecoratorModal({
 
           <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
             <button
+              ref={peekToggleBtnRef}
               type="button"
               onClick={() => {
                 soundEngine.playClick();

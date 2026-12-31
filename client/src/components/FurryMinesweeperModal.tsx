@@ -215,12 +215,14 @@ function loadBestTimes(): BestTimesRecord {
   }
 }
 
-function saveBestTimes(records: BestTimesRecord): void {
+function saveBestTimes(records: BestTimesRecord): boolean {
   try {
-    if (typeof window === 'undefined' || !window.localStorage) return;
+    if (typeof window === 'undefined' || !window.localStorage) return false;
     window.localStorage.setItem(BEST_TIMES_STORAGE_KEY, JSON.stringify(records));
+    return true;
   } catch {
     // Ignore storage quota or private-browsing errors gracefully
+    return false;
   }
 }
 
@@ -613,12 +615,25 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
     [clearAllTimers]
   );
 
-  // Sync wallet & best records whenever modal opens
+  // Sync wallet & best records whenever modal opens, and refresh across tabs
   useEffect(() => {
     backdropDownRef.current = false;
     if (!open) return;
     setCoins(getTownHoneyCoins());
     setBestTimes(loadBestTimes());
+    const onStorage = (ev: StorageEvent) => {
+      if (ev.storageArea !== window.localStorage) return;
+      if (ev.key === null || ev.key === BEST_TIMES_STORAGE_KEY) {
+        setBestTimes(loadBestTimes());
+      }
+      if (ev.key === null || ev.key === 'dongdong_lying_flat_v1') {
+        setCoins(getTownHoneyCoins());
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+    };
   }, [open]);
 
   // Unconditionally reset board & clock when active save slot changes (even while modal is closed)
@@ -939,11 +954,17 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
       // Persist best clear time from fresh storage BEFORE awarding Honey Coins
       const freshBestTimes = loadBestTimes();
       const prevBest = freshBestTimes[config.id];
+      let bestTimeSaveFailed = false;
       if (prevBest === undefined || finalSec < prevBest) {
         const updatedBest: BestTimesRecord = { ...freshBestTimes, [config.id]: finalSec };
-        setBestTimes(updatedBest);
-        saveBestTimes(updatedBest);
-        setIsNewRecord(true);
+        if (saveBestTimes(updatedBest)) {
+          setBestTimes(updatedBest);
+          setIsNewRecord(true);
+        } else {
+          setBestTimes(freshBestTimes);
+          setIsNewRecord(false);
+          bestTimeSaveFailed = true;
+        }
       } else {
         setBestTimes(freshBestTimes);
         setIsNewRecord(false);
@@ -954,9 +975,16 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
       setCoins(credit.coins);
       if (credit.ok) {
         setLastReward(credit.appliedDelta);
+        if (bestTimeSaveFailed) {
+          showToastTip('存储空间不足，新的最佳纪录未能保存，请检查浏览器存储空间！');
+        }
       } else {
         setLastReward(null);
-        showToastTip('存档写入失败，本局蜜罐币未入账，请检查浏览器存储空间！');
+        showToastTip(
+          bestTimeSaveFailed
+            ? '存档写入失败，最佳纪录与本局蜜罐币均未保存，请检查浏览器存储空间！'
+            : '存档写入失败，本局蜜罐币未入账，请检查浏览器存储空间！'
+        );
       }
 
       setConfetti(generateConfettiBurst(48));

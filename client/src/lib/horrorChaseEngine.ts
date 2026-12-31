@@ -87,7 +87,7 @@ const SIDES: readonly (-1 | 1)[] = [-1, 1];
 const BLOOD_DROP_MAIN_STYLE = 'rgba(136, 19, 55, 0.82)';
 const BLOOD_DROP_HI_STYLE = 'rgba(220, 38, 38, 0.55)';
 const FONT_HUD_BOLD = 'bold 11px "Microsoft YaHei", monospace';
-const FONT_HUD_MICRO = 'bold 9px "Microsoft YaHei", monospace';
+const FONT_HUD_MICRO = 'bold 10px "Microsoft YaHei", monospace';
 
 // Precomputed static RGBA & label tables (STRICT ZERO per-frame string/gradient allocations)
 const DARK_OUTER_STYLES: readonly string[] = Array.from({ length: 16 }, (_, i) => {
@@ -1380,16 +1380,31 @@ export function renderHorrorChaseOverlay(
 ): void {
   // Hide live chase overlay once caught so the in-scene execution takes over cleanly (zero duplicate monster!)
   if (chase.phase === 'idle' || chase.phase === 'caught') return;
+  if (
+    !Number.isFinite(w) ||
+    !Number.isFinite(h) ||
+    !Number.isFinite(t) ||
+    !Number.isFinite(playerX) ||
+    !Number.isFinite(playerY) ||
+    w <= 0 ||
+    h <= 0 ||
+    (ctx.canvas && (ctx.canvas.width <= 0 || ctx.canvas.height <= 0))
+  ) {
+    return;
+  }
 
   const rw = Math.round(w);
   const rh = Math.round(h);
   const pxCenter = Math.round(playerX);
   const pyCenter = Math.round(playerY);
-  const chaseX = Math.round(chase.x);
-  const chaseY = Math.round(chase.y + 14);
+  const chaseX = Number.isFinite(chase.x) ? Math.round(chase.x) : pxCenter;
+  const chaseY = Number.isFinite(chase.y) ? Math.round(chase.y + 14) : pyCenter;
+  const safeProximity = Number.isFinite(chase.proximity)
+    ? Math.max(0, Math.min(1, chase.proximity))
+    : 0;
   const sprinting = opts?.sprinting !== undefined ? opts.sprinting : chase.isSprinting;
   const staminaRaw = opts?.stamina !== undefined ? opts.stamina : chase.stamina;
-  const stamina = staminaRaw < 0 ? 0 : staminaRaw > 1 ? 1 : staminaRaw;
+  const stamina = !Number.isFinite(staminaRaw) ? 0 : staminaRaw < 0 ? 0 : staminaRaw > 1 ? 1 : staminaRaw;
   const reducedMotion = opts?.reducedMotion ?? isPixelcoreReducedMotion();
 
   ctx.save();
@@ -1464,11 +1479,11 @@ export function renderHorrorChaseOverlay(
     // 5. Classic 16-Bit Indie Pixel Horror Stepped Flashlight Aperture (ZERO RadialGradient allocation)
     const flicker =
       !reducedMotion && Math.sin(t * 31.4) * Math.sin(t * 11.7) > 0.72 ? 1 : 0;
-    const innerR = Math.round(Math.max(54, 92 - chase.proximity * 24 - flicker * 16));
-    const outerR = Math.round(Math.max(118, 178 - chase.proximity * 38 - flicker * 24));
+    const innerR = Math.round(Math.max(54, 92 - safeProximity * 24 - flicker * 16));
+    const outerR = Math.round(Math.max(118, 178 - safeProximity * 38 - flicker * 24));
     const darkLevel = Math.min(
       15,
-      Math.max(0, Math.round((chase.proximity * 0.72 + flicker * 0.28) * 15))
+      Math.max(0, Math.round((safeProximity * 0.72 + flicker * 0.28) * 15))
     );
     drawSteppedFlashlightDarkness(
       ctx,
@@ -1484,11 +1499,11 @@ export function renderHorrorChaseOverlay(
 
     // 6. Proximity blood-edge panic pulse (quantized static RGBA LUT, integer edges)
     const pulseNorm = reducedMotion
-      ? (0.18 + chase.proximity * 0.52) * 0.62
-      : (0.18 + chase.proximity * 0.82) *
-        (0.62 + 0.38 * Math.sin(t * (7 + chase.proximity * 10)));
+      ? (0.18 + safeProximity * 0.52) * 0.62
+      : (0.18 + safeProximity * 0.82) *
+        (0.62 + 0.38 * Math.sin(t * (7 + safeProximity * 10)));
     const pulseIdx = Math.min(15, Math.max(0, Math.round(pulseNorm * 15)));
-    const edgeW = 14 + Math.round(chase.proximity * 16);
+    const edgeW = 14 + Math.round(safeProximity * 16);
     ctx.fillStyle = PULSE_RED_STYLES[pulseIdx];
     ctx.fillRect(0, 0, rw, edgeW);
     ctx.fillRect(0, rh - edgeW, rw, edgeW);
@@ -1602,11 +1617,17 @@ export function renderHorrorChaseOverlay(
     }
 
     // 9b. Right half: Danger distance readout + 8-segment proximity bar + threat tier
-    const rawDist = chase.lastDist > 0 ? chase.lastDist : Math.hypot(playerX - chase.x, playerY - chase.y);
+    const fallbackDist = Math.hypot(playerX - chaseX, playerY - chaseY);
+    const rawDist =
+      Number.isFinite(chase.lastDist) && chase.lastDist > 0
+        ? chase.lastDist
+        : Number.isFinite(fallbackDist)
+          ? fallbackDist
+          : 0;
     const meterTenths = Math.min(99, Math.max(0, Math.round((rawDist / 36) * 10)));
     const distLabel = DIST_METER_LABELS[meterTenths];
-    const dangerCritical = chase.proximity > 0.68;
-    const dangerWarn = chase.proximity > 0.38;
+    const dangerCritical = safeProximity > 0.68;
+    const dangerWarn = safeProximity > 0.38;
     const dangerColor = dangerCritical
       ? !reducedMotion && Math.floor(t * 14) % 2 === 0
         ? '#fef2f2'
@@ -1625,7 +1646,7 @@ export function renderHorrorChaseOverlay(
     const dSegCount = 8;
     const dSegW = 7;
     const dSegGap = 2;
-    const dFilled = Math.min(dSegCount, Math.max(1, Math.ceil(chase.proximity * dSegCount)));
+    const dFilled = Math.min(dSegCount, Math.max(1, Math.ceil(safeProximity * dSegCount)));
     ctx.fillStyle = '#020617';
     ctx.fillRect(dBarX - 1, barY - 1, dSegCount * (dSegW + dSegGap), 10);
     for (let i = 0; i < dSegCount; i++) {

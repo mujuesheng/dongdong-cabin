@@ -1,5 +1,6 @@
 import type { BossArenaHazard } from './dungeonBossEngine';
 import type { ActiveEnemy } from './dungeonEnemies';
+import { isPixelcoreReducedMotion } from './pixelcoreLighting2D';
 
 // ============================================================================
 // 《东东的小屋》 Boss Combat Off-Screen Edge Indicators & Lethal Cause Recap
@@ -138,10 +139,21 @@ export function drawBossOffscreenIndicators(
   hazards: readonly BossArenaHazard[],
   now: number
 ): void {
+  if (
+    !Number.isFinite(viewW) ||
+    !Number.isFinite(viewH) ||
+    !Number.isFinite(camX) ||
+    !Number.isFinite(camY)
+  ) {
+    return;
+  }
   const w = Math.round(viewW);
   const h = Math.round(viewH);
   if (w <= 32 || h <= 32) return;
   if (!ctx.canvas || ctx.canvas.width <= 0 || ctx.canvas.height <= 0) return;
+
+  const safeNow = Number.isFinite(now) ? Math.max(0, now) : 0;
+  const reducedMotion = isPixelcoreReducedMotion();
 
   ctx.save();
   try {
@@ -149,8 +161,8 @@ export function drawBossOffscreenIndicators(
     // Guarantee zero shadowBlur
     ctx.shadowBlur = 0;
 
-    const pulseFast = Math.floor(now / 140) % 2 === 0;
-    const bob = Math.round(Math.sin(now * 0.012) * 2);
+    const pulseFast = reducedMotion ? true : Math.floor(safeNow / 140) % 2 === 0;
+    const bob = reducedMotion ? 0 : Math.round(Math.sin(safeNow * 0.012) * 2);
 
     // 1) Off-screen Boss Crimson/Gold Pixel Arrow + Crown Tag
     if (boss && boss.hp > 0) {
@@ -224,7 +236,9 @@ export function drawBossOffscreenIndicators(
       }
       bucket.push(sy);
 
-      const pulseHazard = Math.floor((now + (hz.kind === 'phantom_clone' ? 65 : 0)) / 110) % 2 === 0;
+      const pulseHazard = reducedMotion
+        ? true
+        : Math.floor((safeNow + (hz.kind === 'phantom_clone' ? 65 : 0)) / 110) % 2 === 0;
       const edgeX = side === 'left' ? 6 + (pulseHazard ? 0 : 2) : w - 6 - (pulseHazard ? 0 : 2);
       drawHazardEdgeChevron(ctx, edgeX, sy, side, hz.kind === 'sweeper_wheel', pulseHazard);
     }

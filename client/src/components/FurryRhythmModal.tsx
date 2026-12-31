@@ -27,6 +27,7 @@ import {
   type KoiParticle,
 } from '../lib/koiParticleEngine';
 import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
+import { isPixelcoreReducedMotion } from '../lib/pixelcoreLighting2D';
 import {
   isElementOccludedByBlockingDialog,
   isElementTopmostDialog,
@@ -353,6 +354,7 @@ interface RunResults {
   bonusCoins: number;
   totalCoinsEarned: number;
   creditFailed?: boolean;
+  recordSaveFailed?: boolean;
 }
 
 interface LiveHudSnapshot {
@@ -444,12 +446,14 @@ function loadBestRecords(): BestRecordsMap {
   }
 }
 
-function saveBestRecords(records: BestRecordsMap): void {
+function saveBestRecords(records: BestRecordsMap): boolean {
   try {
-    if (typeof window === 'undefined' || !window.localStorage) return;
+    if (typeof window === 'undefined' || !window.localStorage) return false;
     window.localStorage.setItem(BEST_SCORE_STORAGE_KEY, JSON.stringify(records));
+    return true;
   } catch {
     // Ignore storage quota errors gracefully
+    return false;
   }
 }
 
@@ -471,12 +475,14 @@ function loadAudioOffsetMs(): number {
   }
 }
 
-function saveAudioOffsetMs(offsetMs: number): void {
+function saveAudioOffsetMs(offsetMs: number): boolean {
   try {
-    if (typeof window === 'undefined' || !window.localStorage) return;
+    if (typeof window === 'undefined' || !window.localStorage) return false;
     window.localStorage.setItem(AUDIO_OFFSET_STORAGE_KEY, String(clampAudioOffsetMs(offsetMs)));
+    return true;
   } catch {
     // Ignore storage quota / private mode errors
+    return false;
   }
 }
 
@@ -1474,6 +1480,17 @@ class RhythmAudioController {
     volume: number,
     detuneCents: number
   ): void {
+    if (
+      !Number.isFinite(freq) ||
+      freq <= 0 ||
+      !Number.isFinite(startTime) ||
+      !Number.isFinite(durSec) ||
+      durSec <= 0 ||
+      !Number.isFinite(volume) ||
+      volume <= 0
+    ) {
+      return;
+    }
     if (this.activeVoices >= RhythmAudioController.MAX_VOICES) return;
     let release: (() => void) | null = null;
     try {
@@ -1506,6 +1523,7 @@ class RhythmAudioController {
     drum: NonNullable<ScheduledAudioEvent['drum']>,
     t: number
   ): void {
+    if (!Number.isFinite(t) || t < 0) return;
     let release: (() => void) | null = null;
     try {
       if (drum === 'kick') {
@@ -1788,7 +1806,9 @@ function renderRhythmCanvas(
     rt.beatMs > 0 ? (((rt.songTimeMs % rt.beatMs) + rt.beatMs) % rt.beatMs) / rt.beatMs : 0;
   const beatPulse = Math.pow(1 - beatProgress, 2.4);
 
+  const reducedMotion = isPixelcoreReducedMotion();
   ctx.save();
+  try {
   if (compactStage) {
     ctx.translate(-COMPACT_OFFSET_X, 0);
   }
@@ -1804,10 +1824,14 @@ function renderRhythmCanvas(
   ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
-  // Subtle Fever Mode ambient backdrop pulse
+  // Subtle Fever Mode ambient backdrop pulse (static soft tint under reduced motion)
   if (isFever) {
-    const feverColor = FEVER_RAINBOW[Math.floor(nowMs / 180) % FEVER_RAINBOW.length];
-    ctx.fillStyle = `${feverColor}16`;
+    if (reducedMotion) {
+      ctx.fillStyle = 'rgba(244, 114, 182, 0.08)';
+    } else {
+      const feverColor = FEVER_RAINBOW[Math.floor(nowMs / 180) % FEVER_RAINBOW.length];
+      ctx.fillStyle = `${feverColor}16`;
+    }
     ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
   }
 
@@ -1855,25 +1879,30 @@ function renderRhythmCanvas(
 
   // 6. Floating judgment callout & center combo indicator
   if (rt.combo >= 2 && rt.phase === 'playing') {
-    const popScale = 1 + Math.min(0.24, rt.mascotBounce * 0.22);
+    const popScale = reducedMotion ? 1 : 1 + Math.min(0.24, rt.mascotBounce * 0.22);
     ctx.save();
-    ctx.translate(CANVAS_W / 2, 134);
-    ctx.scale(popScale, popScale);
-    ctx.textAlign = 'center';
-    ctx.font = '900 34px monospace';
-    ctx.fillStyle = '#090b16';
-    ctx.fillText(String(rt.combo), 2, 2);
-    ctx.fillStyle = isFever
-      ? FEVER_RAINBOW[Math.floor(nowMs / 110) % FEVER_RAINBOW.length]
-      : '#fef08a';
-    ctx.fillText(String(rt.combo), 0, 0);
+    try {
+      ctx.translate(CANVAS_W / 2, 134);
+      ctx.scale(popScale, popScale);
+      ctx.textAlign = 'center';
+      ctx.font = '900 34px monospace';
+      ctx.fillStyle = '#090b16';
+      ctx.fillText(String(rt.combo), 2, 2);
+      ctx.fillStyle = isFever
+        ? reducedMotion
+          ? '#f9a8d4'
+          : FEVER_RAINBOW[Math.floor(nowMs / 110) % FEVER_RAINBOW.length]
+        : '#fef08a';
+      ctx.fillText(String(rt.combo), 0, 0);
 
-    ctx.font = 'bold 11px monospace';
-    ctx.fillStyle = '#090b16';
-    ctx.fillText(isFever ? '★ FEVER COMBO ×2 ★' : 'COMBO', 1, 17);
-    ctx.fillStyle = isFever ? '#f9a8d4' : '#cbd5e1';
-    ctx.fillText(isFever ? '★ FEVER COMBO ×2 ★' : 'COMBO', 0, 16);
-    ctx.restore();
+      ctx.font = 'bold 11px monospace';
+      ctx.fillStyle = '#090b16';
+      ctx.fillText(isFever ? '★ FEVER COMBO ×2 ★' : 'COMBO', 1, 17);
+      ctx.fillStyle = isFever ? '#f9a8d4' : '#cbd5e1';
+      ctx.fillText(isFever ? '★ FEVER COMBO ×2 ★' : 'COMBO', 0, 16);
+    } finally {
+      ctx.restore();
+    }
   }
 
   for (const c of rt.callouts) {
@@ -1883,51 +1912,59 @@ function renderRhythmCanvas(
     const pop = progress < 0.18 ? 0.85 + (progress / 0.18) * 0.28 : 1.0;
 
     ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.translate(c.x, c.y + yOff);
-    ctx.scale(pop, pop);
-    ctx.textAlign = 'center';
-    ctx.font = '900 22px monospace';
-    ctx.fillStyle = '#090b16';
-    ctx.fillText(c.text, 2, 2);
-    ctx.fillStyle = c.color;
-    ctx.fillText(c.text, 0, 0);
-    let nextY = 13;
-    if (c.timingText) {
-      ctx.font = 'bold 10px monospace';
+    try {
+      ctx.globalAlpha = alpha;
+      ctx.translate(c.x, c.y + yOff);
+      ctx.scale(pop, pop);
+      ctx.textAlign = 'center';
+      ctx.font = '900 22px monospace';
       ctx.fillStyle = '#090b16';
-      ctx.fillText(c.timingText, 1, nextY + 1);
-      ctx.fillStyle = c.timingColor ?? '#7dd3fc';
-      ctx.fillText(c.timingText, 0, nextY);
-      nextY += 12;
+      ctx.fillText(c.text, 2, 2);
+      ctx.fillStyle = c.color;
+      ctx.fillText(c.text, 0, 0);
+      let nextY = 13;
+      if (c.timingText) {
+        ctx.font = 'bold 10px monospace';
+        ctx.fillStyle = '#090b16';
+        ctx.fillText(c.timingText, 1, nextY + 1);
+        ctx.fillStyle = c.timingColor ?? '#7dd3fc';
+        ctx.fillText(c.timingText, 0, nextY);
+        nextY += 12;
+      }
+      if (c.subText) {
+        ctx.font = 'bold 11px monospace';
+        ctx.fillStyle = '#090b16';
+        ctx.fillText(c.subText, 1, nextY + 1);
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillText(c.subText, 0, nextY);
+      }
+    } finally {
+      ctx.restore();
     }
-    if (c.subText) {
-      ctx.font = 'bold 11px monospace';
-      ctx.fillStyle = '#090b16';
-      ctx.fillText(c.subText, 1, nextY + 1);
-      ctx.fillStyle = '#f8fafc';
-      ctx.fillText(c.subText, 0, nextY);
-    }
-    ctx.restore();
   }
 
   // Lead-in countdown banner when songTimeMs < 0
   if (rt.phase === 'playing' && rt.songTimeMs < 0) {
     const beatsLeft = Math.max(1, Math.ceil(-rt.songTimeMs / rt.beatMs));
     ctx.save();
-    ctx.textAlign = 'center';
-    rect(ctx, CANVAS_W / 2 - 74, 210, 148, 58, 'rgba(9, 13, 28, 0.86)');
-    strokeRectFill(ctx, CANVAS_W / 2 - 74, 210, 148, 58, 2, rt.song.accentHex);
-    ctx.font = 'bold 11px monospace';
-    ctx.fillStyle = '#cbd5e1';
-    ctx.fillText('READY · 准备演奏', CANVAS_W / 2, 230);
-    ctx.font = '900 26px monospace';
-    ctx.fillStyle = '#fef08a';
-    ctx.fillText(beatsLeft <= 1 ? 'GO!' : String(beatsLeft), CANVAS_W / 2, 258);
-    ctx.restore();
+    try {
+      ctx.textAlign = 'center';
+      rect(ctx, CANVAS_W / 2 - 74, 210, 148, 58, 'rgba(9, 13, 28, 0.86)');
+      strokeRectFill(ctx, CANVAS_W / 2 - 74, 210, 148, 58, 2, rt.song.accentHex);
+      ctx.font = 'bold 11px monospace';
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillText('READY · 准备演奏', CANVAS_W / 2, 230);
+      ctx.font = '900 26px monospace';
+      ctx.fillStyle = '#fef08a';
+      ctx.fillText(beatsLeft <= 1 ? 'GO!' : String(beatsLeft), CANVAS_W / 2, 258);
+    } finally {
+      ctx.restore();
+    }
   }
 
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 function drawMascotPanel(
@@ -1965,15 +2002,18 @@ function drawMascotPanel(
     : rt.song.accentHex;
 
   ctx.save();
-  ctx.beginPath();
-  ctx.moveTo(stageCenterX - 18, py + 38);
-  ctx.lineTo(stageCenterX + 18, py + 38);
-  ctx.lineTo(stageCenterX + 68, stageFloorY + 6);
-  ctx.lineTo(stageCenterX - 68, stageFloorY + 6);
-  ctx.closePath();
-  ctx.fillStyle = `${beamColor}${isFever ? '28' : '16'}`;
-  ctx.fill();
-  ctx.restore();
+  try {
+    ctx.beginPath();
+    ctx.moveTo(stageCenterX - 18, py + 38);
+    ctx.lineTo(stageCenterX + 18, py + 38);
+    ctx.lineTo(stageCenterX + 68, stageFloorY + 6);
+    ctx.lineTo(stageCenterX - 68, stageFloorY + 6);
+    ctx.closePath();
+    ctx.fillStyle = `${beamColor}${isFever ? '28' : '16'}`;
+    ctx.fill();
+  } finally {
+    ctx.restore();
+  }
 
   // Pulsing pixel dance floor pad
   const padW = 124;
@@ -2007,59 +2047,62 @@ function drawMascotPanel(
   );
 
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
-  const rhythmFootX = Math.round(stageCenterX + missWobble);
-  const rhythmFootY = Math.round(stageFloorY + 4 - hopY);
-  const rhythmFacing: 'left' | 'right' = flipDir ? 'left' : 'right';
-  const drewNb3Dancer =
-    character.mode !== 'imageSprite' &&
-    (rt.phase === 'playing'
-      ? drawNb3ActionPose(
-          ctx,
-          resolvePlayerNb3ActionId(character),
-          'dance_b',
-          rhythmFootX,
-          rhythmFootY,
-          {
+  try {
+    ctx.imageSmoothingEnabled = false;
+    const rhythmFootX = Math.round(stageCenterX + missWobble);
+    const rhythmFootY = Math.round(stageFloorY + 4 - hopY);
+    const rhythmFacing: 'left' | 'right' = flipDir ? 'left' : 'right';
+    const drewNb3Dancer =
+      character.mode !== 'imageSprite' &&
+      (rt.phase === 'playing'
+        ? drawNb3ActionPose(
+            ctx,
+            resolvePlayerNb3ActionId(character),
+            'dance_b',
+            rhythmFootX,
+            rhythmFootY,
+            {
+              facing: rhythmFacing,
+              scale: 2.35,
+              drawShadow: false,
+              characterConfig: character,
+            }
+          )
+        : drawNb3Sprite(ctx, resolvePlayerNb3SpriteId(character), rhythmFootX, rhythmFootY, {
             facing: rhythmFacing,
+            moving: false,
+            timeMs: nowMs,
             scale: 2.35,
             drawShadow: false,
+            entityKey: 'rhythm_stage_dancer',
             characterConfig: character,
-          }
-        )
-      : drawNb3Sprite(ctx, resolvePlayerNb3SpriteId(character), rhythmFootX, rhythmFootY, {
-          facing: rhythmFacing,
-          moving: false,
-          timeMs: nowMs,
-          scale: 2.35,
-          drawShadow: false,
-          entityKey: 'rhythm_stage_dancer',
-          characterConfig: character,
-        }));
+          }));
 
-  if (!drewNb3Dancer) {
-    const walkPhase =
-      rt.phase === 'playing'
-        ? Math.floor((nowMs / (isFever ? 110 : 170)) % 4)
-        : Math.floor((nowMs / 340) % 2);
-    const sprite = getCharacterSpriteCanvas(character, walkPhase, false);
-    if (sprite.width > 0 && sprite.height > 0) {
-      if (flipDir) {
-        ctx.translate(Math.round(stageCenterX + drawW / 2 + missWobble), Math.round(stageFloorY - drawH + 8 - hopY));
-        ctx.scale(-1, 1);
-        ctx.drawImage(sprite, 0, 0, drawW, drawH);
-      } else {
-        ctx.drawImage(
-          sprite,
-          Math.round(stageCenterX - drawW / 2 + missWobble),
-          Math.round(stageFloorY - drawH + 8 - hopY),
-          drawW,
-          drawH
-        );
+    if (!drewNb3Dancer) {
+      const walkPhase =
+        rt.phase === 'playing'
+          ? Math.floor((nowMs / (isFever ? 110 : 170)) % 4)
+          : Math.floor((nowMs / 340) % 2);
+      const sprite = getCharacterSpriteCanvas(character, walkPhase, false);
+      if (sprite.width > 0 && sprite.height > 0) {
+        if (flipDir) {
+          ctx.translate(Math.round(stageCenterX + drawW / 2 + missWobble), Math.round(stageFloorY - drawH + 8 - hopY));
+          ctx.scale(-1, 1);
+          ctx.drawImage(sprite, 0, 0, drawW, drawH);
+        } else {
+          ctx.drawImage(
+            sprite,
+            Math.round(stageCenterX - drawW / 2 + missWobble),
+            Math.round(stageFloorY - drawH + 8 - hopY),
+            drawW,
+            drawH
+          );
+        }
       }
     }
+  } finally {
+    ctx.restore();
   }
-  ctx.restore();
 
   // Sweat drop on miss or sparkling crown halo in Fever
   if (rt.mascotMissTimer > 0) {
@@ -2078,12 +2121,15 @@ function drawMascotPanel(
   // Floating musical notes around mascot
   for (const mn of rt.mascotNotes) {
     ctx.save();
-    ctx.globalAlpha = Math.max(0, Math.min(1, mn.life / mn.maxLife));
-    ctx.font = 'bold 14px monospace';
-    ctx.fillStyle = mn.color;
-    ctx.textAlign = 'center';
-    ctx.fillText(mn.char, mn.x, mn.y);
-    ctx.restore();
+    try {
+      ctx.globalAlpha = Math.max(0, Math.min(1, mn.life / mn.maxLife));
+      ctx.font = 'bold 14px monospace';
+      ctx.fillStyle = mn.color;
+      ctx.textAlign = 'center';
+      ctx.fillText(mn.char, mn.x, mn.y);
+    } finally {
+      ctx.restore();
+    }
   }
 
   // Character Nameplate
@@ -2145,9 +2191,11 @@ function drawNeonHighway(
 ): void {
   const topHw = highwayBoundsAtY(HW_TOP_Y);
   const botHw = highwayBoundsAtY(HW_BOTTOM_Y);
+  const reducedMotion = isPixelcoreReducedMotion();
 
   // Highway dark trapezoid base
   ctx.save();
+  try {
   ctx.beginPath();
   ctx.moveTo(topHw.left, HW_TOP_Y);
   ctx.lineTo(topHw.right, HW_TOP_Y);
@@ -2174,8 +2222,12 @@ function drawNeonHighway(
     ctx.fillStyle = style.rgbaLane;
     ctx.fill();
 
-    // Active key-press / hit beam flash
-    const flashIntensity = Math.max(rt.laneFlash[lane], rt.laneDown[lane] ? 0.65 : 0);
+    // Active key-press / hit beam flash (calm soft tint under reduced motion)
+    const flashIntensity = reducedMotion
+      ? rt.laneDown[lane]
+        ? 0.28
+        : 0
+      : Math.max(rt.laneFlash[lane], rt.laneDown[lane] ? 0.65 : 0);
     if (flashIntensity > 0.02) {
       const grad = getCachedRhythmGrad(ctx, `lane:${lane}:${style.rgbaFlash}`, () => {
         const g = ctx.createLinearGradient(0, HW_JUDGE_Y, 0, HW_TOP_Y + 80);
@@ -2205,7 +2257,9 @@ function drawNeonHighway(
     const isMeasure = b % 4 === 0;
     const gridColor = isMeasure
       ? isFever
-        ? `${FEVER_RAINBOW[(b / 4 + Math.floor(nowMs / 180)) % FEVER_RAINBOW.length | 0]}66`
+        ? reducedMotion
+          ? 'rgba(244, 114, 182, 0.35)'
+          : `${FEVER_RAINBOW[(b / 4 + Math.floor(nowMs / 180)) % FEVER_RAINBOW.length | 0]}66`
         : 'rgba(148, 163, 184, 0.34)'
       : 'rgba(148, 163, 184, 0.12)';
     rect(ctx, hw.left, y, hw.width, isMeasure ? 2 : 1, gridColor);
@@ -2227,7 +2281,9 @@ function drawNeonHighway(
   const judgeHw = highwayBoundsAtY(HW_JUDGE_Y);
   rect(ctx, judgeHw.left, HW_JUDGE_Y - 12, judgeHw.width, 24, 'rgba(15, 23, 42, 0.88)');
   const barBorder = isFever
-    ? FEVER_RAINBOW[Math.floor(nowMs / 100) % FEVER_RAINBOW.length]
+    ? reducedMotion
+      ? '#f472b6'
+      : FEVER_RAINBOW[Math.floor(nowMs / 100) % FEVER_RAINBOW.length]
     : beatPulse > 0.55
     ? '#f8fafc'
     : '#64748b';
@@ -2239,7 +2295,7 @@ function drawNeonHighway(
     const lane = l as LaneIndex;
     const style = LANES[lane];
     const lb = laneBoundsAtY(lane, HW_JUDGE_Y);
-    const shakeX = rt.laneMissShake[lane] > 0 ? Math.sin(nowMs / 18) * 4 : 0;
+    const shakeX = !reducedMotion && rt.laneMissShake[lane] > 0 ? Math.sin(nowMs / 18) * 4 : 0;
     const pressed = rt.laneDown[lane] || rt.laneFlash[lane] > 0.25;
     const padX = Math.round(lb.x0 + 6 + shakeX);
     const padW = Math.round(lb.w - 12);
@@ -2317,10 +2373,12 @@ function drawNeonHighway(
     }
   }
 
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 
-  // Outer Highway Neon Rails (Rainbow animated in Fever Mode!)
-  if (isFever) {
+  // Outer Highway Neon Rails (Rainbow animated in Fever Mode, static soft pink under reduced motion)
+  if (isFever && !reducedMotion) {
     const segments = 14;
     for (let s = 0; s < segments; s++) {
       const f0 = s / segments;
@@ -2486,7 +2544,7 @@ function drawRightTelemetryPanel(
   strokeRectFill(ctx, eqX, eqY, eqW, eqH, 1, 'rgba(56, 189, 248, 0.28)');
 
   ctx.textAlign = 'center';
-  ctx.font = 'bold 9px monospace';
+  ctx.font = 'bold 10px monospace';
   ctx.fillStyle = '#7dd3fc';
   ctx.fillText('LIVE SYNTH SPECTRUM', cx, eqY + 13);
 
@@ -2760,8 +2818,10 @@ export function FurryRhythmModal({
       // Persist best score per song in localStorage
       const currentBest = loadBestRecords();
       const prev = currentBest[rt.song.id];
-      const isNewBest = rt.score > 0 && (!prev || rt.score > prev.score);
-      if (isNewBest || (prev && (accuracy > prev.accuracy || rt.maxCombo > prev.maxCombo))) {
+      const beatBest = rt.score > 0 && (!prev || rt.score > prev.score);
+      let isNewBest = false;
+      let recordSaveFailed = false;
+      if (beatBest || (prev && (accuracy > prev.accuracy || rt.maxCombo > prev.maxCombo))) {
         const bestAccuracy = Math.max(accuracy, prev?.accuracy ?? 0);
         const nextBest: BestRecordsMap = {
           ...currentBest,
@@ -2772,8 +2832,12 @@ export function FurryRhythmModal({
             maxCombo: Math.max(rt.maxCombo, prev?.maxCombo ?? 0),
           },
         };
-        saveBestRecords(nextBest);
-        setBestRecords(nextBest);
+        if (saveBestRecords(nextBest)) {
+          isNewBest = beatBest;
+          setBestRecords(nextBest);
+        } else {
+          recordSaveFailed = true;
+        }
       }
 
       stopAudioEngine();
@@ -2802,6 +2866,7 @@ export function FurryRhythmModal({
         bonusCoins: creditFailed ? 0 : bonusCoins,
         totalCoinsEarned,
         creditFailed,
+        recordSaveFailed,
       });
       syncHudFromRuntime(rt);
     },
@@ -3329,7 +3394,29 @@ export function FurryRhythmModal({
     runtimeRef.current = previewRt;
     syncHudFromRuntime(previewRt);
 
+    const handleStorage = (ev: StorageEvent) => {
+      if (ev.storageArea !== window.localStorage) return;
+      if (
+        ev.key !== null &&
+        ev.key !== BEST_SCORE_STORAGE_KEY &&
+        ev.key !== AUDIO_OFFSET_STORAGE_KEY &&
+        ev.key !== 'dongdong_lying_flat_v1'
+      ) {
+        return;
+      }
+      setHoneyCoins(getTownHoneyCoins());
+      setBestRecords(loadBestRecords());
+      if (ev.key === null || ev.key === AUDIO_OFFSET_STORAGE_KEY) {
+        const syncedOffset = loadAudioOffsetMs();
+        setAudioOffsetMs(syncedOffset);
+        audioOffsetMsRef.current = syncedOffset;
+        runtimeRef.current.audioOffsetMs = syncedOffset;
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+
     return () => {
+      window.removeEventListener('storage', handleStorage);
       clearAllLaneSources();
       stopAudioEngine();
       releaseRhythmBgmLock();
@@ -4375,6 +4462,10 @@ export function FurryRhythmModal({
                   {results.creditFailed ? (
                     <div className="mt-2 border border-rose-400/60 bg-rose-950/60 px-3 py-1.5 text-center text-[11px] font-bold text-rose-200">
                       × 账本存储写入失败，本局蜜罐币暂未入账，请释放存储空间后重试。
+                    </div>
+                  ) : results.recordSaveFailed ? (
+                    <div className="mt-2 border border-rose-400/60 bg-rose-950/60 px-3 py-1.5 text-center text-[11px] font-bold text-rose-200">
+                      × 本地存储空间不足，本局最佳纪录未能保存，请释放空间后重试。
                     </div>
                   ) : (
                     results.totalCoinsEarned > 0 && (

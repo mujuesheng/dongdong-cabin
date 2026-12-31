@@ -657,7 +657,8 @@ export default defineConfig({
             norm.endsWith('/src/lib/nb3Customization.ts') ||
             norm.endsWith('/src/lib/nb3Actions8fManifest.ts') ||
             norm.endsWith('/src/lib/character.ts') ||
-            norm.endsWith('/src/lib/pixelRenderer.ts')
+            norm.endsWith('/src/lib/pixelRenderer.ts') ||
+            norm.endsWith('/src/lib/pixelcoreLighting2D.ts')
           ) {
             return 'town-sprites';
           }
