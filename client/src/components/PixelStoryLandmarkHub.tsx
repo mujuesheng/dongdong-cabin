@@ -2865,11 +2865,12 @@ export function PixelStoryLandmarkHub({
               soundEngine.playDoorOpen();
               onChangeZone('yard');
             }}
+            aria-label={EDITION.isPureGame ? '返回福瑞小镇' : '返回东东的小屋'}
             title={EDITION.isPureGame ? '返回福瑞小镇' : '返回东东的小屋'}
             className="px-btn shrink-0 max-sm:gap-0.5 max-sm:px-1"
           >
             <PixelUiIcon name="door" size={14} />
-            <span>回小屋</span>
+            <span className="hidden min-[390px]:inline">回小屋</span>
           </button>
 
           <span

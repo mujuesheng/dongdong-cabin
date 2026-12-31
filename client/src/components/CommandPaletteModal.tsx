@@ -1546,6 +1546,7 @@ export function CommandPaletteModal({
               type="button"
               role="tab"
               aria-selected={categoryFilter === 'all'}
+              aria-controls="command-palette-listbox"
               tabIndex={categoryFilter === 'all' ? 0 : -1}
               data-active={categoryFilter === 'all' ? 'true' : undefined}
               onClick={() => {
@@ -1571,6 +1572,7 @@ export function CommandPaletteModal({
                   type="button"
                   role="tab"
                   aria-selected={active}
+                  aria-controls="command-palette-listbox"
                   tabIndex={active ? 0 : -1}
                   data-active={active ? 'true' : undefined}
                   onClick={() => {
@@ -1591,6 +1593,7 @@ export function CommandPaletteModal({
 
         {/* Scrollable command list */}
         <div
+          id="command-palette-listbox"
           role="listbox"
           aria-label="快捷指令列表"
           className="min-h-0 flex-1 overflow-y-auto px-3 py-2.5 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-1.5 text-[var(--px-fg)]"

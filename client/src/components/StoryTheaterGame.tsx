@@ -425,6 +425,8 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
   const climaxSolvedRef = useRef<boolean>(false);
   const modalOpenRef = useRef<boolean>(false);
   const rewardToastTimerRef = useRef<number | null>(null);
+  const windowBlurredRef = useRef<boolean>(false);
+  const [isWindowBlurred, setIsWindowBlurred] = useState<boolean>(false);
 
   showHintsRef.current = showHints;
   climaxSolvedRef.current = climaxSolvedThisRun;
@@ -1068,9 +1070,23 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
               toastText = '蜜罐币存档写入失败，机关首通奖励暂未发放，请稍后重试。';
             } else {
               setSave(nextSave);
+              if (typeof window !== 'undefined') {
+                try {
+                  window.dispatchEvent(new Event('dongdong:achievement-check'));
+                } catch {
+                  // ignore
+                }
+              }
             }
           } else {
             setSave(nextSave);
+            if (typeof window !== 'undefined') {
+              try {
+                window.dispatchEvent(new Event('dongdong:achievement-check'));
+              } catch {
+                // ignore
+              }
+            }
           }
         } else {
           setSave(latestSave);
@@ -1186,6 +1202,13 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         if (saveError) {
           if (!isAudioMuted()) soundEngine.playHurt();
         } else {
+          if (typeof window !== 'undefined') {
+            try {
+              window.dispatchEvent(new Event('dongdong:achievement-check'));
+            } catch {
+              // ignore
+            }
+          }
           if (!isAudioMuted()) {
             horrorAudio.playLockUnlock();
             soundEngine.playSecretUnlock();
@@ -1209,12 +1232,15 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
     book,
     startAct,
   ]);
+  const advanceBeatRef = useRef(advanceBeat);
+  advanceBeatRef.current = advanceBeat;
 
   // ---- Persisted VN Auto-Play Dwell Timer (1x / 1.5x / 2x) ----
   useEffect(() => {
     if (
       !autoPlay ||
       isTabHidden ||
+      isWindowBlurred ||
       !isDialogTopmost ||
       phase !== 'playing' ||
       (actStep !== 'intro' && actStep !== 'post_walk' && actStep !== 'success') ||
@@ -1227,14 +1253,21 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
     const baseDelayMs = Math.min(4600, Math.max(1350, 1100 + fullBeatText.length * 36));
     const delayMs = Math.max(550, Math.round(baseDelayMs / autoSpeed));
     const timer = window.setTimeout(() => {
-      if (document.hidden || isElementOccludedByBlockingDialog(rootRef.current)) return;
-      advanceBeat();
+      if (
+        document.hidden ||
+        windowBlurredRef.current ||
+        isElementOccludedByBlockingDialog(rootRef.current)
+      ) {
+        return;
+      }
+      advanceBeatRef.current();
     }, delayMs);
     return () => window.clearTimeout(timer);
   }, [
     autoPlay,
     autoSpeed,
     isTabHidden,
+    isWindowBlurred,
     isDialogTopmost,
     phase,
     actStep,
@@ -1244,7 +1277,6 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
     fullBeatText.length,
     actIndex,
     beatIndex,
-    advanceBeat,
   ]);
 
   // ---- Handle Dramatic Choice Selection ----
@@ -1305,6 +1337,13 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
           if (saveError) {
             if (!isAudioMuted()) soundEngine.playHurt();
           } else {
+            if (typeof window !== 'undefined') {
+              try {
+                window.dispatchEvent(new Event('dongdong:achievement-check'));
+              } catch {
+                // ignore
+              }
+            }
             if (!isAudioMuted()) soundEngine.playSecretUnlock();
             koiRef.current?.victoryShower(0.5, 0.55, 36);
           }
@@ -1414,12 +1453,20 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
     liveRef.current.walkTarget = null;
   }, [showBacklog, showDeathGallery, showActDrawer, mobileMenuOpen, activeMinigame, isDialogTopmost]);
 
-  // Reveal Death Card smoothly after 1.15s of watching the pixel gag animate
+  // Reveal Death Card smoothly after 1.15s of watching the pixel gag animate (pauses on window blur)
   useEffect(() => {
-    if (phase !== 'death_gag') return;
-    const t = window.setTimeout(() => setDeathCardReady(true), 1150);
+    if (phase !== 'death_gag' || deathCardReady || isWindowBlurred || isTabHidden || !isDialogTopmost) {
+      return;
+    }
+    const gag = liveRef.current.deathGag;
+    const elapsedGagMs = gag ? Math.max(0, (liveRef.current.elapsed - gag.startTime) * 1000) : 0;
+    const remainingMs = Math.max(0, 1150 - elapsedGagMs);
+    const t = window.setTimeout(() => {
+      if (windowBlurredRef.current || document.hidden) return;
+      setDeathCardReady(true);
+    }, remainingMs);
     return () => window.clearTimeout(t);
-  }, [phase]);
+  }, [phase, deathCardReady, isWindowBlurred, isTabHidden, isDialogTopmost]);
 
   // ---- Instant Zero-Frustration Rewind to Current Act Choice ----
   const handleRewindChoice = useCallback(() => {
@@ -1518,27 +1565,6 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
 
   // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / 1-4 / A / L / Fullscreen-first Esc) ----
   useEffect(() => {
-    const hasExternalDialog = () => {
-      const root = rootRef.current;
-      const dialogs = document.querySelectorAll<HTMLElement>('[role="dialog"]');
-      for (let i = 0; i < dialogs.length; i += 1) {
-        const dialog = dialogs[i];
-        if (root && (root.contains(dialog) || dialog.contains(root))) continue;
-        if (
-          dialog.matches('[aria-modal="false"], [data-no-scrim="true"], [data-cameo-dialog="true"]') ||
-          Boolean(dialog.closest('[aria-modal="false"], [data-no-scrim="true"], [data-cameo-dialog="true"]'))
-        ) {
-          continue;
-        }
-        if (dialog.hidden || dialog.getAttribute('aria-hidden') === 'true') continue;
-        const style = window.getComputedStyle(dialog);
-        if (style.display !== 'none' && style.visibility !== 'hidden') {
-          return true;
-        }
-      }
-      return false;
-    };
-
     const onKeyDown = (e: KeyboardEvent) => {
       if (
         e.defaultPrevented ||
@@ -1547,7 +1573,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         e.altKey ||
         e.isComposing ||
         e.keyCode === 229 ||
-        hasExternalDialog()
+        isElementOccludedByBlockingDialog(rootRef.current)
       ) {
         return;
       }
@@ -1666,7 +1692,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
               return;
             }
             e.preventDefault();
-            advanceBeat();
+            advanceBeatRef.current();
           }
         } else if (actStep === 'choice') {
           if (e.repeat) return;
@@ -1692,14 +1718,27 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
       liveRef.current.keys = { up: false, down: false, left: false, right: false };
     };
 
+    const onWindowBlur = () => {
+      windowBlurredRef.current = true;
+      setIsWindowBlurred(true);
+      clearKeys();
+    };
+
+    const onWindowFocus = () => {
+      windowBlurredRef.current = false;
+      setIsWindowBlurred(false);
+    };
+
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
-    window.addEventListener('blur', clearKeys);
+    window.addEventListener('blur', onWindowBlur);
+    window.addEventListener('focus', onWindowFocus);
     document.addEventListener('visibilitychange', clearKeys);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
-      window.removeEventListener('blur', clearKeys);
+      window.removeEventListener('blur', onWindowBlur);
+      window.removeEventListener('focus', onWindowFocus);
       document.removeEventListener('visibilitychange', clearKeys);
     };
   }, [
@@ -1713,7 +1752,6 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
     deathCardReady,
     currentAct,
     actStep,
-    advanceBeat,
     toggleAutoPlay,
     handleWalkInteract,
     handleSelectOption,
@@ -1733,7 +1771,8 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
     const tick = (ts: number) => {
       rafId = 0;
       if (disposed || document.hidden) return;
-      const dt = Math.min(0.05, Math.max(0, (ts - lastTs) / 1000));
+      const rawDt = Math.min(0.05, Math.max(0, (ts - lastTs) / 1000));
+      const dt = windowBlurredRef.current ? 0 : rawDt;
       lastTs = ts;
       const live = liveRef.current;
       live.elapsed += dt;
@@ -1853,7 +1892,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         }
 
         // 2. Player movement during playable walkObjective phase (smooth accel + ease-out arrival)
-        if (activeWalkPlayer && !modalOpenRef.current) {
+        if (activeWalkPlayer && !modalOpenRef.current && dt > 0) {
           const player = activeWalkPlayer;
           let inX = 0;
           let inY = 0;

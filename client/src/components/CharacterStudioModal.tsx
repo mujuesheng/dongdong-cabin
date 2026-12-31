@@ -688,6 +688,7 @@ export function CharacterStudioModal({
   );
   const [lastLoadedSlot, setLastLoadedSlot] = useState<number | null>(null);
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const emptyWardrobeSaveBtnRefs = useRef<Record<number, HTMLButtonElement | null>>({});
   const backdropDownRef = useRef<boolean>(false);
   const avatarThumbRef = useRef<HTMLCanvasElement | null>(null);
   const exportResetTimerRef = useRef<number | null>(null);
@@ -1057,6 +1058,12 @@ export function CharacterStudioModal({
       setLastLoadedSlot((prev) => (prev === slotIdx ? null : prev));
       soundEngine.playClick();
       notify(`已清空造型槽 ${slotIdx + 1}`, 'info');
+      window.requestAnimationFrame(() => {
+        const btn = emptyWardrobeSaveBtnRefs.current[slotIdx];
+        if (btn && btn.isConnected) {
+          btn.focus({ preventScroll: true });
+        }
+      });
     },
     [notify, wardrobeSlots]
   );
@@ -1670,6 +1677,9 @@ export function CharacterStudioModal({
                                 </>
                               ) : (
                                 <button
+                                  ref={(el) => {
+                                    emptyWardrobeSaveBtnRefs.current[idx] = el;
+                                  }}
                                   type="button"
                                   onClick={() => handleSaveWardrobeSlot(idx)}
                                   className="px-btn px-btn-accent w-full !min-h-[24px] !px-2 !py-0.5 !text-[10px] whitespace-nowrap"

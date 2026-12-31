@@ -393,6 +393,7 @@ export function FurryTownTitleScreen({
   const safeFocusedIdxRef = useRef(0);
   const deleteBtnRefs = useRef<Partial<Record<SaveSlotId, HTMLButtonElement | null>>>({});
   const cancelDeleteBtnRefs = useRef<Partial<Record<SaveSlotId, HTMLButtonElement | null>>>({});
+  const emptySlotInputRefs = useRef<Partial<Record<SaveSlotId, HTMLInputElement | null>>>({});
   const prevConfirmDeleteSlotRef = useRef<SaveSlotId | null>(null);
   const restoreDeleteFocusSlotRef = useRef<SaveSlotId | null>(null);
 
@@ -1037,10 +1038,24 @@ export function FurryTownTitleScreen({
       if (!ok) {
         soundEngine.playHurt();
         showToast(`清空 存档 ${slotId} 失败或回退写入受限，请检查存储空间`);
+        window.requestAnimationFrame(() => {
+          if (suspendedRef.current) return;
+          const deleteBtn = deleteBtnRefs.current[slotId];
+          if (deleteBtn && deleteBtn.isConnected && !deleteBtn.disabled) {
+            deleteBtn.focus({ preventScroll: true });
+          }
+        });
         return;
       }
       soundEngine.playClick();
       showToast(`已清空 存档 ${slotId}`);
+      window.requestAnimationFrame(() => {
+        if (suspendedRef.current) return;
+        const inputEl = emptySlotInputRefs.current[slotId];
+        if (inputEl && inputEl.isConnected && !inputEl.disabled) {
+          inputEl.focus({ preventScroll: true });
+        }
+      });
     },
     [refreshSlots, onSaveSlotChanged, showToast]
   );
@@ -1798,7 +1813,11 @@ export function FurryTownTitleScreen({
           </div>
 
           {statusToast && !anyModalOpen && (
-            <div className="stardew-tag px-3 py-1 text-[11px] font-black">
+            <div
+              role="status"
+              aria-live="polite"
+              className="stardew-tag px-3 py-1 text-[11px] font-black"
+            >
               {statusToast}
             </div>
           )}
@@ -1885,7 +1904,11 @@ export function FurryTownTitleScreen({
 
             <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-3.5">
               {statusToast && (
-                <div className="mb-2.5 flex items-center gap-2 border-2 border-[#2a170b] bg-[#fef3c7] px-3 py-1.5 text-xs font-black text-[#3b210e]">
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="mb-2.5 flex items-center gap-2 border-2 border-[#2a170b] bg-[#fef3c7] px-3 py-1.5 text-xs font-black text-[#3b210e]"
+                >
                   <PixelUiIcon name="check" size={14} />
                   <span>{statusToast}</span>
                 </div>
@@ -1998,6 +2021,9 @@ export function FurryTownTitleScreen({
                             </div>
                             <div className="text-xs font-black text-[#5c3618]">空存档槽位</div>
                             <input
+                              ref={(el) => {
+                                emptySlotInputRefs.current[slot.slotId] = el;
+                              }}
                               type="text"
                               maxLength={12}
                               disabled={entering || cloudSyncing || cloudPulling}
@@ -2236,7 +2262,11 @@ export function FurryTownTitleScreen({
 
             <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
               {statusToast && (
-                <div className="flex items-center gap-2 border-2 border-[#2a170b] bg-[#fef3c7] px-2.5 py-1.5 text-[11px] font-black text-[#3b210e]">
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="flex items-center gap-2 border-2 border-[#2a170b] bg-[#fef3c7] px-2.5 py-1.5 text-[11px] font-black text-[#3b210e]"
+                >
                   <PixelUiIcon name="check" size={13} />
                   <span>{statusToast}</span>
                 </div>

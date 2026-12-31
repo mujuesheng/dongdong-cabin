@@ -149,6 +149,7 @@ export function KeybindSettingsModal({
     tone: NoticeTone;
   } | null>(null);
   const modalRef = useRef<HTMLDivElement>(null);
+  const slotRebindBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const backdropDownRef = useRef(false);
   const clickSuppressCleanupRef = useRef<(() => void) | null>(null);
   const latestKeybindsRef = useRef<KeybindMap>(syncedKeybinds);
@@ -499,6 +500,12 @@ export function KeybindSettingsModal({
     commitKeybinds(next);
     playTactileSwitch(false);
     setNotice({ tone: 'info', text: '已清除该备用键位' });
+    window.requestAnimationFrame(() => {
+      const btn = slotRebindBtnRefs.current[`${actionId}-${slotIndex}`];
+      if (btn && btn.isConnected) {
+        btn.focus({ preventScroll: true });
+      }
+    });
   };
 
   const applyPreset = (preset: KeybindMap, message: string) => {
@@ -741,6 +748,9 @@ export function KeybindSettingsModal({
                             </span>
                             <div className="flex min-w-0 items-stretch">
                               <button
+                                ref={(el) => {
+                                  slotRebindBtnRefs.current[`${action.id}-${slotIndex}`] = el;
+                                }}
                                 type="button"
                                 aria-label={`${action.label}${slotIndex === 0 ? '主键位' : '备用键位'}：${formatInputCode(code)}`}
                                 onClick={() => {

@@ -20821,6 +20821,9 @@ export function HollowDungeonGame({
         soundEngine.playClick();
       }}
     >
+      {/* Portrait letterbox touch-none backdrop behind canvas & HUD */}
+      <div aria-hidden="true" className="absolute inset-0 touch-none" />
+
       {/* Fullscreen Zero-Crop 640x360 Pixel Viewport Canvas (100% visible on Desktop, 4:3 Tablets & Wide Phones!) */}
       <div className="world-stage-fullbleed absolute top-1/2 left-1/2 aspect-video w-[min(100vw,calc(100dvh*16/9))] -translate-x-1/2 -translate-y-1/2">
         <canvas
@@ -20909,7 +20912,7 @@ export function HollowDungeonGame({
             top: 'max(0.5rem, env(safe-area-inset-top))',
             left: 'max(0.5rem, env(safe-area-inset-left))',
           }}
-          className={`pointer-events-none fixed z-20 flex max-w-[calc(100%-1rem)] flex-col items-start gap-1.5 [@media(max-height:480px)]:gap-1 ${
+          className={`pointer-events-none fixed ${inspectedWeaponIdx !== null ? 'z-[35]' : 'z-20'} flex max-w-[calc(100%-1rem)] flex-col items-start gap-1.5 [@media(max-height:480px)]:gap-1 ${
             trainingMode
               ? 'sm:max-w-[calc(100%-10.5rem)] [@media(max-height:480px)_and_(max-width:460px)]:!max-w-[calc(100%-8.5rem)] [@media(max-height:480px)_and_(min-width:461px)_and_(max-width:639px)]:!max-w-[calc(100%-10.5rem)] [@media(max-height:480px)_and_(min-width:640px)]:!max-w-[calc(100%-10.5rem)]'
               : isParkourMode
@@ -21441,10 +21444,10 @@ export function HollowDungeonGame({
           {lootToast && (
             <div
               data-loot-toast="true"
-              className={`pointer-events-none max-w-full sm:max-w-[304px] [@media(max-height:480px)]:max-w-[236px] max-sm:fixed max-sm:inset-x-2 max-sm:z-20 max-sm:max-w-[calc(100%-1rem)] ${
+              className={`pointer-events-none max-w-full sm:max-w-[304px] [@media(max-height:480px)]:max-w-[236px] [@media(max-width:639px)_and_(orientation:portrait)]:fixed [@media(max-width:639px)_and_(orientation:portrait)]:inset-x-2 [@media(max-width:639px)_and_(orientation:portrait)]:z-20 [@media(max-width:639px)_and_(orientation:portrait)]:max-w-[calc(100%-1rem)] ${
                 trainingMode
-                  ? 'sm:max-xl:mt-5 max-sm:top-[calc(50dvh+28.125vw+96px)]'
-                  : 'max-sm:top-[calc(50dvh+28.125vw+6px)]'
+                  ? 'sm:max-xl:mt-5 [@media(max-width:639px)_and_(orientation:portrait)]:top-[calc(50dvh+28.125vw+96px)]'
+                  : '[@media(max-width:639px)_and_(orientation:portrait)]:top-[calc(50dvh+28.125vw+6px)]'
               }`}
             >
               <div
@@ -21468,7 +21471,7 @@ export function HollowDungeonGame({
 
       {/* ========== TRAINING RANGE LIVE DPS METER & 504-WEAPON SWITCHER ========== */}
       {selectedClass && trainingMode && (
-        <div className="px-hud-bar fixed z-20 flex-wrap justify-center gap-1.5 px-2.5 py-1.5 sm:top-[76px] xl:top-[52px] sm:right-2 sm:left-auto sm:translate-x-0 sm:max-w-[calc(100%-1rem)] xl:max-w-[calc(100%-33rem)] [@media(max-height:480px)]:!top-[102px] [@media(max-height:480px)]:!max-w-[calc(100%-1rem)] [@media(max-height:480px)]:!gap-1 [@media(max-height:480px)]:!px-2 [@media(max-height:480px)]:!py-1 max-sm:top-auto max-sm:bottom-[calc(50dvh+28.125vw+48px)] max-sm:left-1/2 max-sm:-translate-x-1/2 max-sm:w-max max-sm:max-w-[calc(100%-1rem)] max-sm:gap-1 max-sm:px-2 max-sm:py-1">
+        <div className="px-hud-bar fixed top-[76px] z-20 flex-wrap justify-center gap-1.5 px-2.5 py-1.5 sm:top-[76px] xl:top-[52px] sm:right-[max(0.5rem,var(--safe-right))] sm:left-auto sm:translate-x-0 sm:max-w-[calc(100%-1rem)] xl:max-w-[calc(100%-33rem)] [@media(max-height:480px)]:!top-[calc(102px+var(--safe-top))] [@media(max-height:480px)]:!bottom-auto [@media(max-height:480px)]:!max-w-[calc(100%-1rem)] [@media(max-height:480px)]:!gap-1 [@media(max-height:480px)]:!px-2 [@media(max-height:480px)]:!py-1 [@media(max-width:639px)_and_(orientation:portrait)]:top-auto [@media(max-width:639px)_and_(orientation:portrait)]:bottom-[calc(50dvh+28.125vw+48px)] max-sm:left-1/2 max-sm:-translate-x-1/2 max-sm:w-max max-sm:max-w-[calc(100%-1rem)] max-sm:gap-1 max-sm:px-2 max-sm:py-1">
           <div className="flex max-w-full flex-wrap items-center justify-center gap-1.5 text-[10px]">
             <div className="flex flex-col items-center rounded-[2px] border border-emerald-400/50 bg-[var(--px-badge-bg)] px-2 py-0.5 [@media(max-height:480px)]:px-1.5">
               <span className="text-[11px] font-bold text-emerald-300/90 [@media(max-height:480px)]:text-[10px]">实时秒伤 DPS</span>
@@ -22241,7 +22244,7 @@ export function HollowDungeonGame({
       {selectedClass && bossDefeatBanner && (
         <div
           key={bossDefeatBanner.key}
-          className={`pointer-events-none fixed inset-x-0 top-20 z-30 flex justify-center px-4 sm:top-24 max-sm:top-auto max-sm:bottom-[calc(50dvh+28.125vw+4px)] ${isPixelcoreReducedMotion() ? '' : 'px-boss-phase-banner'}`}
+          className={`pointer-events-none fixed inset-x-0 top-20 z-30 flex justify-center px-4 sm:top-24 [@media(max-width:639px)_and_(orientation:portrait)]:top-auto [@media(max-width:639px)_and_(orientation:portrait)]:bottom-[calc(50dvh+28.125vw+4px)] ${isPixelcoreReducedMotion() ? '' : 'px-boss-phase-banner'}`}
         >
           <div className="relative border-2 border-[#2a170b] bg-[#2a1608]/95 px-6 py-2.5 text-center shadow-[0_5px_0_#09050c,0_0_0_2px_#facc15,inset_0_0_0_1px_#fef08a]">
             <span className="absolute -left-[2px] -top-[2px] h-1.5 w-1.5 bg-[#fef08a]" />
@@ -22306,8 +22309,8 @@ export function HollowDungeonGame({
           <div
             className={`pointer-events-none fixed inset-x-0 z-20 mx-auto max-w-xl px-4 ${
               showTouchGamepad
-                ? 'bottom-14 max-sm:bottom-[calc(50dvh+28.125vw+8px)] max-sm:top-auto max-sm:px-2 [@media(max-height:480px)]:top-auto [@media(max-height:480px)]:bottom-2 [@media(max-height:480px)]:max-w-[calc(100%-340px-env(safe-area-inset-left)-env(safe-area-inset-right))] [@media(max-height:480px)]:px-1'
-                : 'bottom-14'
+                ? 'bottom-[calc(3.5rem+var(--safe-bottom))] [@media(max-width:639px)_and_(orientation:portrait)]:bottom-[calc(50dvh+28.125vw+8px)] [@media(max-width:639px)_and_(orientation:portrait)]:top-auto max-sm:px-2 [@media(max-height:480px)]:top-auto [@media(max-height:480px)]:bottom-[max(0.5rem,var(--safe-bottom))] [@media(max-height:480px)]:max-w-[calc(100%-340px-env(safe-area-inset-left)-env(safe-area-inset-right))] [@media(max-height:480px)]:px-1'
+                : 'bottom-[calc(3.5rem+var(--safe-bottom))]'
             }`}
           >
             <div

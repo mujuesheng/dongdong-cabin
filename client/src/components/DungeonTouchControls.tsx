@@ -1827,11 +1827,12 @@ export function DungeonTouchControls({
           style={{
             top: toolbarAtBottom ? undefined : 'calc(8px + env(safe-area-inset-top, 0px))',
             bottom: toolbarAtBottom ? 'calc(8px + env(safe-area-inset-bottom, 0px))' : undefined,
+            left: 'calc(50% + (env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)) / 2)',
             width: panelCollapsed
               ? 'min(540px, calc(100% - 16px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)))'
               : 'min(600px, calc(100% - 16px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)))',
           }}
-          className={`stardew-wood pointer-events-auto absolute left-1/2 z-20 -translate-x-1/2 max-h-[min(60dvh,490px)] overflow-y-auto sm:max-h-[calc(100%-16px-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] ${
+          className={`stardew-wood pointer-events-auto absolute z-20 -translate-x-1/2 max-h-[min(60dvh,490px)] overflow-y-auto sm:max-h-[calc(100%-16px-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] ${
             panelCollapsed
               ? 'px-2 py-1 sm:px-2.5 sm:py-1.5 [@media(max-height:460px)]:px-2 [@media(max-height:460px)]:py-1'
               : 'p-2 sm:p-3 [@media(max-height:460px)]:p-1.5'
@@ -1879,7 +1880,7 @@ export function DungeonTouchControls({
                     ? '展开完整布局工具面板'
                     : '收起面板以露出更多画面区域自由拖动按键'
                 }
-                className="px-btn !min-h-[30px] !px-2 text-[11px] sm:!min-h-[36px] sm:!px-2.5 [@media(max-height:460px)]:!min-h-[30px] [@media(max-height:460px)]:!px-2"
+                className="px-btn min-h-[36px] !px-2 text-[11px] sm:!min-h-[36px] sm:!px-2.5 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!px-2"
               >
                 {panelCollapsed ? (
                   <ChevronDown className="h-3.5 w-3.5" />
@@ -1895,7 +1896,7 @@ export function DungeonTouchControls({
                   setToolbarAtBottom((v) => !v);
                 }}
                 title="切换工具栏停靠在顶部或底部，避免遮挡目标区域"
-                className="px-btn !min-h-[30px] !px-2 text-[11px] sm:!min-h-[36px] sm:!px-2.5 [@media(max-height:460px)]:!min-h-[30px] [@media(max-height:460px)]:!px-2"
+                className="px-btn min-h-[36px] !px-2 text-[11px] sm:!min-h-[36px] sm:!px-2.5 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!px-2"
               >
                 <Move className="h-3.5 w-3.5" />
                 <span>{toolbarAtBottom ? '移至顶部' : '移至底部'}</span>
@@ -1904,7 +1905,7 @@ export function DungeonTouchControls({
                 <button
                   type="button"
                   onClick={handleSaveLayout}
-                  className="px-touch-pill px-touch-herb !min-h-[30px] !px-2.5 !py-0.5 text-[11px] sm:!min-h-[36px] sm:!px-3 sm:!py-1 [@media(max-height:460px)]:!min-h-[30px] [@media(max-height:460px)]:!px-2.5"
+                  className="px-touch-pill px-touch-herb min-h-[36px] !px-2.5 !py-0.5 text-[11px] sm:!min-h-[36px] sm:!px-3 sm:!py-1 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!px-2.5"
                 >
                   <Check className="h-3.5 w-3.5" />
                   <span>保存布局</span>
@@ -1914,7 +1915,7 @@ export function DungeonTouchControls({
                 type="button"
                 onClick={handleCancelEdit}
                 aria-label="取消并退出布局编辑"
-                className="px-btn px-btn-icon !min-h-[30px] !min-w-[30px] !w-[30px] !h-[30px] sm:!min-h-[36px] sm:!min-w-[36px] sm:!w-[36px] sm:!h-[36px] [@media(max-height:460px)]:!min-h-[30px] [@media(max-height:460px)]:!min-w-[30px] [@media(max-height:460px)]:!w-[30px] [@media(max-height:460px)]:!h-[30px]"
+                className="px-btn px-btn-icon min-h-[36px] min-w-[36px] w-[36px] h-[36px] sm:!min-h-[36px] sm:!min-w-[36px] sm:!w-[36px] sm:!h-[36px] [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!min-w-[28px] [@media(max-height:460px)]:!w-[28px] [@media(max-height:460px)]:!h-[28px]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1941,7 +1942,7 @@ export function DungeonTouchControls({
                       }}
                       aria-pressed={active}
                       data-active={active ? 'true' : undefined}
-                      className={`px-btn shrink-0 !min-h-[30px] !px-2 !py-0.5 text-[11px] sm:shrink sm:!min-h-[36px] sm:!px-2.5 sm:!py-1 [@media(max-height:460px)]:shrink-0 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!px-2 [@media(max-height:460px)]:!py-0.5 ${
+                      className={`px-btn shrink-0 min-h-[36px] !px-2 !py-0.5 text-[11px] sm:shrink sm:!min-h-[36px] sm:!px-2.5 sm:!py-1 [@media(max-height:460px)]:shrink-0 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!px-2 [@media(max-height:460px)]:!py-0.5 ${
                         active ? 'px-btn-accent' : ''
                       }`}
                     >
@@ -1966,7 +1967,7 @@ export function DungeonTouchControls({
                       type="button"
                       aria-label={`缩小${selectedMeta.label}`}
                       onClick={() => updateSelectedScale(selectedSlot.scale - 0.05)}
-                      className="px-btn !min-h-[30px] !min-w-[30px] !px-1.5 !py-0 text-xs sm:!min-h-[36px] sm:!min-w-[36px] sm:!px-2 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!min-w-[28px] [@media(max-height:460px)]:!px-1.5"
+                      className="px-btn min-h-[36px] min-w-[36px] !px-1.5 !py-0 text-xs sm:!min-h-[36px] sm:!min-w-[36px] sm:!px-2 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!min-w-[28px] [@media(max-height:460px)]:!px-1.5"
                     >
                       −
                     </button>
@@ -1984,7 +1985,7 @@ export function DungeonTouchControls({
                       type="button"
                       aria-label={`放大${selectedMeta.label}`}
                       onClick={() => updateSelectedScale(selectedSlot.scale + 0.05)}
-                      className="px-btn !min-h-[30px] !min-w-[30px] !px-1.5 !py-0 text-xs sm:!min-h-[36px] sm:!min-w-[36px] sm:!px-2 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!min-w-[28px] [@media(max-height:460px)]:!px-1.5"
+                      className="px-btn min-h-[36px] min-w-[36px] !px-1.5 !py-0 text-xs sm:!min-h-[36px] sm:!min-w-[36px] sm:!px-2 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!min-w-[28px] [@media(max-height:460px)]:!px-1.5"
                     >
                       +
                     </button>
@@ -1992,7 +1993,7 @@ export function DungeonTouchControls({
                       type="button"
                       onClick={handleResetSingle}
                       title="仅重置当前选中按键的位置与大小"
-                      className="px-btn !min-h-[30px] !px-2 !py-0 text-[11px] sm:!min-h-[36px] sm:!px-2.5 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!px-2"
+                      className="px-btn min-h-[36px] !px-2 !py-0 text-[11px] sm:!min-h-[36px] sm:!px-2.5 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!px-2"
                     >
                       复原
                     </button>
@@ -2037,7 +2038,7 @@ export function DungeonTouchControls({
                         type="button"
                         aria-label="微调左移"
                         onClick={() => nudgeSelectedPos(-0.01, 0)}
-                        className="px-btn !min-h-[30px] !min-w-[30px] !px-1 !py-0 sm:!min-h-[36px] sm:!min-w-[36px] sm:!px-1.5 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!min-w-[28px] [@media(max-height:460px)]:!px-1"
+                        className="px-btn min-h-[36px] min-w-[36px] !px-1 !py-0 sm:!min-h-[36px] sm:!min-w-[36px] sm:!px-1.5 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!min-w-[28px] [@media(max-height:460px)]:!px-1"
                       >
                         <ArrowLeft className="h-3.5 w-3.5" />
                       </button>
@@ -2045,7 +2046,7 @@ export function DungeonTouchControls({
                         type="button"
                         aria-label="微调上移"
                         onClick={() => nudgeSelectedPos(0, -0.01)}
-                        className="px-btn !min-h-[30px] !min-w-[30px] !px-1 !py-0 sm:!min-h-[36px] sm:!min-w-[36px] sm:!px-1.5 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!min-w-[28px] [@media(max-height:460px)]:!px-1"
+                        className="px-btn min-h-[36px] min-w-[36px] !px-1 !py-0 sm:!min-h-[36px] sm:!min-w-[36px] sm:!px-1.5 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!min-w-[28px] [@media(max-height:460px)]:!px-1"
                       >
                         <ArrowUp className="h-3.5 w-3.5" />
                       </button>
@@ -2053,7 +2054,7 @@ export function DungeonTouchControls({
                         type="button"
                         aria-label="微调下移"
                         onClick={() => nudgeSelectedPos(0, 0.01)}
-                        className="px-btn !min-h-[30px] !min-w-[30px] !px-1 !py-0 sm:!min-h-[36px] sm:!min-w-[36px] sm:!px-1.5 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!min-w-[28px] [@media(max-height:460px)]:!px-1"
+                        className="px-btn min-h-[36px] min-w-[36px] !px-1 !py-0 sm:!min-h-[36px] sm:!min-w-[36px] sm:!px-1.5 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!min-w-[28px] [@media(max-height:460px)]:!px-1"
                       >
                         <ArrowDown className="h-3.5 w-3.5" />
                       </button>
@@ -2061,7 +2062,7 @@ export function DungeonTouchControls({
                         type="button"
                         aria-label="微调右移"
                         onClick={() => nudgeSelectedPos(0.01, 0)}
-                        className="px-btn !min-h-[30px] !min-w-[30px] !px-1 !py-0 sm:!min-h-[36px] sm:!min-w-[36px] sm:!px-1.5 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!min-w-[28px] [@media(max-height:460px)]:!px-1"
+                        className="px-btn min-h-[36px] min-w-[36px] !px-1 !py-0 sm:!min-h-[36px] sm:!min-w-[36px] sm:!px-1.5 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!min-w-[28px] [@media(max-height:460px)]:!px-1"
                       >
                         <ArrowRight className="h-3.5 w-3.5" />
                       </button>
@@ -2084,7 +2085,7 @@ export function DungeonTouchControls({
                         aria-pressed={isActive}
                         data-active={isActive ? 'true' : undefined}
                         onClick={() => handleApplyPreset(preset.id)}
-                        className={`px-btn shrink-0 !min-h-[30px] !px-2 !py-0.5 text-[11px] sm:shrink sm:!min-h-[36px] sm:!px-2.5 sm:!py-1 [@media(max-height:460px)]:shrink-0 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!px-2 [@media(max-height:460px)]:!py-0.5 ${
+                        className={`px-btn shrink-0 min-h-[36px] !px-2 !py-0.5 text-[11px] sm:shrink sm:!min-h-[36px] sm:!px-2.5 sm:!py-1 [@media(max-height:460px)]:shrink-0 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!px-2 [@media(max-height:460px)]:!py-0.5 ${
                           isActive ? 'px-btn-accent' : ''
                         }`}
                       >
@@ -2096,7 +2097,7 @@ export function DungeonTouchControls({
                     type="button"
                     title="将当前自定义布局左右水平镜像（左手/右手快速互换）"
                     onClick={handleMirrorHorizontally}
-                    className="px-btn shrink-0 !min-h-[30px] !px-2 !py-0.5 text-[11px] sm:shrink sm:!min-h-[36px] sm:!px-2.5 sm:!py-1 [@media(max-height:460px)]:shrink-0 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!px-2 [@media(max-height:460px)]:!py-0.5"
+                    className="px-btn shrink-0 min-h-[36px] !px-2 !py-0.5 text-[11px] sm:shrink sm:!min-h-[36px] sm:!px-2.5 sm:!py-1 [@media(max-height:460px)]:shrink-0 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!px-2 [@media(max-height:460px)]:!py-0.5"
                   >
                     <ArrowLeftRight className="h-3.5 w-3.5" />
                     <span>左右镜像</span>
@@ -2107,7 +2108,7 @@ export function DungeonTouchControls({
                   <button
                     type="button"
                     onClick={handleResetAll}
-                    className="px-btn !min-h-[30px] !px-2 text-[11px] sm:!min-h-[36px] sm:!px-2.5 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!px-2"
+                    className="px-btn min-h-[36px] !px-2 text-[11px] sm:!min-h-[36px] sm:!px-2.5 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!px-2"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     全部重置
@@ -2115,14 +2116,14 @@ export function DungeonTouchControls({
                   <button
                     type="button"
                     onClick={handleCancelEdit}
-                    className="px-btn !min-h-[30px] !px-2.5 text-[11px] sm:!min-h-[36px] sm:!px-3 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!px-2"
+                    className="px-btn min-h-[36px] !px-2.5 text-[11px] sm:!min-h-[36px] sm:!px-3 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!px-2"
                   >
                     取消
                   </button>
                   <button
                     type="button"
                     onClick={handleSaveLayout}
-                    className="px-touch-pill px-touch-herb !min-h-[30px] !px-3 !py-1 text-[11px] sm:!min-h-[36px] sm:!px-3.5 sm:!py-1.5 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!px-2.5 [@media(max-height:460px)]:!py-0.5"
+                    className="px-touch-pill px-touch-herb min-h-[36px] !px-3 !py-1 text-[11px] sm:!min-h-[36px] sm:!px-3.5 sm:!py-1.5 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!px-2.5 [@media(max-height:460px)]:!py-0.5"
                   >
                     <Check className="h-3.5 w-3.5" />
                     保存布局

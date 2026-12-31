@@ -187,6 +187,7 @@ export function GamePauseModal({
   const modalRef = useRef<HTMLDivElement | null>(null);
   const menuButtonRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const tabButtonRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const skipNextMainAutoFocusRef = useRef(false);
   const deleteTriggerRefs = useRef<Partial<Record<SaveSlotId, HTMLButtonElement | null>>>({});
   const cancelDeleteBtnRef = useRef<HTMLButtonElement | null>(null);
   const emptySlotInputRefs = useRef<Partial<Record<SaveSlotId, HTMLInputElement | null>>>({});
@@ -240,6 +241,7 @@ export function GamePauseModal({
   useEffect(() => {
     if (!open) {
       backdropDownRef.current = false;
+      skipNextMainAutoFocusRef.current = false;
       return;
     }
     openedAtRef.current =
@@ -262,8 +264,19 @@ export function GamePauseModal({
 
   // Focus the primary main-menu button whenever opening or returning to 'main' so Enter/Space immediately resumes
   useEffect(() => {
-    if (!open || view !== 'main') return;
+    if (!open || view !== 'main') {
+      skipNextMainAutoFocusRef.current = false;
+      return;
+    }
     setFocusedIdx(0);
+    if (skipNextMainAutoFocusRef.current) {
+      skipNextMainAutoFocusRef.current = false;
+      return;
+    }
+    const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
+    if (activeEl && tabButtonRefs.current.some((btn) => btn === activeEl)) {
+      return;
+    }
     const focusPrimary = () => {
       const btn = menuButtonRefs.current[0];
       if (btn && btn.isConnected) {
@@ -1015,12 +1028,15 @@ export function GamePauseModal({
             } else if (e.key === 'End') {
               nextIdx = VIEW_TABS.length - 1;
             }
-            if (nextIdx === null) return;
+            if (nextIdx === null || nextIdx === curIdx) return;
             e.preventDefault();
             e.stopPropagation();
             const nextTab = VIEW_TABS[nextIdx];
             if (!nextTab) return;
             soundEngine.playClick();
+            if (nextTab.id === 'main' && view !== 'main') {
+              skipNextMainAutoFocusRef.current = true;
+            }
             setConfirmDeleteSlot(null);
             setView(nextTab.id);
             tabButtonRefs.current[nextIdx]?.focus({ preventScroll: true });
@@ -1032,6 +1048,7 @@ export function GamePauseModal({
             return (
               <button
                 key={tab.id}
+                id={`pause-tab-${tab.id}`}
                 ref={(el) => {
                   tabButtonRefs.current[idx] = el;
                 }}
@@ -1039,6 +1056,7 @@ export function GamePauseModal({
                 role="tab"
                 disabled={cloudSyncing || cloudPulling}
                 aria-selected={active}
+                aria-controls={active ? `pause-panel-${tab.id}` : undefined}
                 tabIndex={active ? 0 : -1}
                 data-pause-tab={tab.id}
                 data-active={active ? 'true' : 'false'}
@@ -1062,7 +1080,11 @@ export function GamePauseModal({
         {/* Scrollable Body */}
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pt-3.5 pb-5 [@media(max-height:480px)]:gap-1.5 [@media(max-height:480px)]:px-3 [@media(max-height:480px)]:py-1.5">
           {toast && (
-            <div className="flex items-center gap-2 border-2 border-[#2a170b] bg-[#fef3c7] px-3 py-1.5 text-xs font-black text-[#3b210e]">
+            <div
+              role="status"
+              aria-live="polite"
+              className="flex items-center gap-2 border-2 border-[#2a170b] bg-[#fef3c7] px-3 py-1.5 text-xs font-black text-[#3b210e]"
+            >
               <PixelUiIcon name="check" size={14} />
               <span>{toast}</span>
             </div>
@@ -1070,7 +1092,12 @@ export function GamePauseModal({
 
           {/* VIEW 1: MAIN MENU */}
           {view === 'main' && (
-            <div className="flex flex-col gap-2 [@media(max-height:480px)]:gap-1">
+            <div
+              role="tabpanel"
+              id="pause-panel-main"
+              aria-labelledby="pause-tab-main"
+              className="flex flex-col gap-2 [@media(max-height:480px)]:gap-1"
+            >
               {mainMenuItems.map((item, idx) => {
                 const focused = idx === focusedIdx;
                 return (
@@ -1115,7 +1142,12 @@ export function GamePauseModal({
 
           {/* VIEW 2: 3-SLOT SAVE SWITCHER */}
           {view === 'slots' && (
-            <div className="flex flex-col gap-2.5 pb-2">
+            <div
+              role="tabpanel"
+              id="pause-panel-slots"
+              aria-labelledby="pause-tab-slots"
+              className="flex flex-col gap-2.5 pb-2"
+            >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <button
                   type="button"
@@ -1345,7 +1377,12 @@ export function GamePauseModal({
 
           {/* VIEW 3: AUDIO / VIDEO / STEAM SETTINGS */}
           {view === 'settings' && (
-            <div className="flex flex-col gap-3">
+            <div
+              role="tabpanel"
+              id="pause-panel-settings"
+              aria-labelledby="pause-tab-settings"
+              className="flex flex-col gap-3"
+            >
               {/* BGM Volume + Mute */}
               <div className="px-card p-3">
                 <div className="flex items-center justify-between gap-2">
@@ -1511,7 +1548,12 @@ export function GamePauseModal({
 
           {/* VIEW 4: KEYBOARD & GAMEPAD CONTROLS */}
           {view === 'controls' && (
-            <div className="flex flex-col gap-3">
+            <div
+              role="tabpanel"
+              id="pause-panel-controls"
+              aria-labelledby="pause-tab-controls"
+              className="flex flex-col gap-3"
+            >
               {/* Town Exploration Table */}
               <div className="px-card p-3">
                 <div className="mb-2 flex items-center justify-between border-b-2 border-[#c79557] pb-1.5">

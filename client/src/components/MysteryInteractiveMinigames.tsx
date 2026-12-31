@@ -1513,6 +1513,7 @@ export const GhostHelmWheelGame: React.FC<MinigameInnerProps> = ({ onSuccess }) 
             if (holdDirRef.current === -1) holdDirRef.current = 0;
           }}
           onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing || e.keyCode === 229 || e.altKey || e.ctrlKey || e.metaKey) return;
             if (e.key === ' ' || e.key === 'Enter') {
               e.preventDefault();
               holdDirRef.current = -1;
@@ -1571,6 +1572,7 @@ export const GhostHelmWheelGame: React.FC<MinigameInnerProps> = ({ onSuccess }) 
             if (holdDirRef.current === 1) holdDirRef.current = 0;
           }}
           onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing || e.keyCode === 229 || e.altKey || e.ctrlKey || e.metaKey) return;
             if (e.key === ' ' || e.key === 'Enter') {
               e.preventDefault();
               holdDirRef.current = 1;
@@ -2616,6 +2618,7 @@ export const LighthouseFresnelGame: React.FC<MinigameInnerProps> = ({ onSuccess 
             onLostPointerCapture={handleHornCancel}
             onBlur={cancelHornHold}
             onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing || e.keyCode === 229 || e.altKey || e.ctrlKey || e.metaKey) return;
               if (e.key === ' ' || e.key === 'Enter') {
                 e.preventDefault();
                 if (!e.repeat) startHornPress();
@@ -4076,7 +4079,7 @@ export const ManorRadioTunerGame: React.FC<MinigameInnerProps> = ({ onSuccess })
                   </g>
                 );
               })()}
-              <text x="0" y="-12" textAnchor="middle" fill="#fde68a" fontSize="8">
+              <text x="0" y="-12" textAnchor="middle" fill="#fde68a" fontSize="10">
                 VU SIGNAL
               </text>
             </g>
@@ -4088,7 +4091,7 @@ export const ManorRadioTunerGame: React.FC<MinigameInnerProps> = ({ onSuccess })
               return (
                 <g key={mhz}>
                   <line x1={x} y1="76" x2={x} y2="90" stroke="#94a3b8" strokeWidth="1.5" />
-                  <text x={x} y="108" textAnchor="middle" fill="#cbd5e1" fontSize="9.5" fontFamily="monospace">
+                  <text x={x} y="108" textAnchor="middle" fill="#cbd5e1" fontSize="10" fontFamily="monospace">
                     {mhz}
                   </text>
                 </g>
@@ -4431,6 +4434,7 @@ export const ManorClockDeductionGame: React.FC<MinigameInnerProps> = ({ onSucces
                   extractHairpin();
                 }}
                 onKeyDown={(e) => {
+                  if (e.nativeEvent.isComposing || e.keyCode === 229 || e.altKey || e.ctrlKey || e.metaKey || e.repeat) return;
                   if (e.key === ' ' || e.key === 'Enter') {
                     e.preventDefault();
                     e.stopPropagation();
@@ -4835,7 +4839,7 @@ export const K404PocketwatchRewindGame: React.FC<MinigameInnerProps> = ({ onSucc
               y={154 + 72 * Math.sin(rad)}
               textAnchor="middle"
               fill={isStained && !isBroken ? '#991b1b' : '#2b1b0e'}
-              fontSize={i % 3 === 0 ? '13' : '9.5'}
+              fontSize={i % 3 === 0 ? '13' : '10'}
               fontWeight="bold"
               fontFamily="serif"
             >
@@ -4856,7 +4860,7 @@ export const K404PocketwatchRewindGame: React.FC<MinigameInnerProps> = ({ onSucc
           strokeDasharray="4 3"
           transform={`rotate(${-rewindProgress * 28} 130 186)`}
         />
-        <text x="130" y="132" textAnchor="middle" fill="#5c3d1e" fontSize="8.5" fontWeight="bold" letterSpacing="1.5">
+        <text x="130" y="132" textAnchor="middle" fill="#5c3d1e" fontSize="10" fontWeight="bold" letterSpacing="1">
           K404 RAILWAY
         </text>
 
@@ -4962,6 +4966,7 @@ export const K404PocketwatchRewindGame: React.FC<MinigameInnerProps> = ({ onSucc
             onLostPointerCapture={stopHoldRewind}
             onBlur={stopHoldRewind}
             onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing || e.keyCode === 229 || e.altKey || e.ctrlKey || e.metaKey) return;
               if (e.key === ' ' || e.key === 'Enter') {
                 e.preventDefault();
                 if (!e.repeat) startHoldRewind();
@@ -5176,14 +5181,14 @@ export const K404LocomotiveBreakerGame: React.FC<MinigameInnerProps> = ({ onSucc
             <text x="180" y="48" textAnchor="middle" fill="#fef3c7" fontSize="11.5" fontWeight="bold" letterSpacing="2">
               K404 午夜专列 · 特等归途客票
             </text>
-            <text x="48" y="74" fill="#451a03" fontSize="9.5" fontWeight="bold">
+            <text x="48" y="74" fill="#451a03" fontSize="10" fontWeight="bold">
               发站：黑雾站台 ──► 终站：破晓黎明
             </text>
-            <text x="312" y="74" textAnchor="end" fill="#991b1b" fontSize="9.5" fontFamily="monospace" fontWeight="bold">
+            <text x="312" y="74" textAnchor="end" fill="#991b1b" fontSize="10" fontFamily="monospace" fontWeight="bold">
               NO. 042300
             </text>
             <line x1="42" y1="86" x2="318" y2="86" stroke="#b45309" strokeWidth="1" strokeDasharray="3 3" />
-            <text x="180" y="100" textAnchor="middle" fill="#78350f" fontSize="8.5">
+            <text x="180" y="100" textAnchor="middle" fill="#78350f" fontSize="10">
               验票星码穿孔区（依次对准 04 · 23 · 00）
             </text>
 
@@ -5385,7 +5390,7 @@ export const K404LocomotiveBreakerGame: React.FC<MinigameInnerProps> = ({ onSucc
                 <line x1="-46" y1="4" x2="-46" y2="-14" stroke="#ef4444" strokeWidth="2.2" />
                 <circle cx="-46" cy="4" r="3" fill="#fde68a" />
               </g>
-              <text x="26" y="-8" textAnchor="middle" fill="#fde68a" fontSize="9.5" fontWeight="bold">
+              <text x="26" y="-8" textAnchor="middle" fill="#fde68a" fontSize="10" fontWeight="bold">
                 锅炉蒸汽推力
               </text>
               <text x="26" y="14" textAnchor="middle" fill={throttle >= 85 ? '#34d399' : '#fbbf24'} fontSize="18" fontFamily="monospace" fontWeight="bold">
@@ -5422,13 +5427,13 @@ export const K404LocomotiveBreakerGame: React.FC<MinigameInnerProps> = ({ onSucc
                     opacity="0.8"
                   />
                   {/* Scale Labels */}
-                  <text x="252" y="42" textAnchor="middle" fill="#fde047" fontSize="9" fontFamily="monospace" fontWeight="bold">
+                  <text x="252" y="42" textAnchor="middle" fill="#fde047" fontSize="10" fontFamily="monospace" fontWeight="bold">
                     100%
                   </text>
-                  <text x="252" y="110" textAnchor="middle" fill="#cbd5e1" fontSize="8.5" fontFamily="monospace">
+                  <text x="252" y="110" textAnchor="middle" fill="#cbd5e1" fontSize="10" fontFamily="monospace">
                     50%
                   </text>
-                  <text x="252" y="180" textAnchor="middle" fill="#94a3b8" fontSize="8.5" fontFamily="monospace">
+                  <text x="252" y="180" textAnchor="middle" fill="#94a3b8" fontSize="10" fontFamily="monospace">
                     0%
                   </text>
 
@@ -5437,7 +5442,7 @@ export const K404LocomotiveBreakerGame: React.FC<MinigameInnerProps> = ({ onSucc
                     <rect x="-36" y="-11" width="72" height="22" rx="8" fill="#d97706" stroke="#fef08a" strokeWidth="2.4" />
                     <line x1="-24" y1="-4" x2="24" y2="-4" stroke="#fef3c7" strokeWidth="1.5" opacity="0.7" />
                     <line x1="-24" y1="4" x2="24" y2="4" stroke="#78350f" strokeWidth="1.5" />
-                    <text x="0" y="3" textAnchor="middle" fill="#231407" fontSize="8.5" fontWeight="bold">
+                    <text x="0" y="3.5" textAnchor="middle" fill="#231407" fontSize="10" fontWeight="bold">
                       ▲ 推进
                     </text>
                   </g>
@@ -5697,7 +5702,7 @@ export const GaokaoOmrDecryptGame: React.FC<MinigameInnerProps> = ({ onSuccess }
 
             {/* 3 Answer Section Boxes */}
             <rect x="28" y="114" width="134" height="88" rx="4" fill="#faf7f0" stroke="#cbd5e1" strokeWidth="1" />
-            <text x="36" y="128" fill="#475569" fontSize="8.5" fontWeight="bold">
+            <text x="36" y="128" fill="#475569" fontSize="10" fontWeight="bold">
               二、数学压轴导数题 (14分)
             </text>
             <line x1="36" y1="142" x2="152" y2="142" stroke="#cbd5e1" strokeWidth="0.8" />
@@ -5705,14 +5710,14 @@ export const GaokaoOmrDecryptGame: React.FC<MinigameInnerProps> = ({ onSuccess }
             <line x1="36" y1="174" x2="152" y2="174" stroke="#cbd5e1" strokeWidth="0.8" />
 
             <rect x="174" y="54" width="154" height="74" rx="4" fill="#faf7f0" stroke="#cbd5e1" strokeWidth="1" />
-            <text x="182" y="68" fill="#475569" fontSize="8.5" fontWeight="bold">
+            <text x="182" y="68" fill="#475569" fontSize="10" fontWeight="bold">
               三、理综电磁压轴大题 (18分)
             </text>
             <line x1="182" y1="84" x2="318" y2="84" stroke="#cbd5e1" strokeWidth="0.8" />
             <line x1="182" y1="100" x2="318" y2="100" stroke="#cbd5e1" strokeWidth="0.8" />
 
             <rect x="174" y="138" width="154" height="64" rx="4" fill="#faf7f0" stroke="#cbd5e1" strokeWidth="1" />
-            <text x="182" y="152" fill="#475569" fontSize="8.5" fontWeight="bold">
+            <text x="182" y="152" fill="#475569" fontSize="10" fontWeight="bold">
               四、语文作文评阅栏 (60分)
             </text>
             <line x1="182" y1="168" x2="318" y2="168" stroke="#cbd5e1" strokeWidth="0.8" />
@@ -5734,7 +5739,7 @@ export const GaokaoOmrDecryptGame: React.FC<MinigameInnerProps> = ({ onSuccess }
                   {found && (
                     <>
                       <circle cx={s.x} cy={s.y} r="17" fill="none" stroke="#7c3aed" strokeWidth="2" strokeDasharray="4 2" />
-                      <text x={s.x} y={s.y + 3} textAnchor="middle" fill="#5b21b6" fontSize="9.5" fontWeight="bold">
+                      <text x={s.x} y={s.y + 3} textAnchor="middle" fill="#5b21b6" fontSize="10" fontWeight="bold">
                         [已检] {s.label}
                       </text>
                     </>
@@ -5750,10 +5755,10 @@ export const GaokaoOmrDecryptGame: React.FC<MinigameInnerProps> = ({ onSuccess }
                 <g key={`uv-${s.id}`}>
                   <ellipse cx={s.x} cy={s.y} rx="28" ry="16" fill="#c084fc" opacity="0.45" />
                   <ellipse cx={s.x} cy={s.y} rx="18" ry="10" fill="#a855f7" opacity="0.78" />
-                  <text x={s.x} y={s.y - 1} textAnchor="middle" fill="#faf5ff" fontSize="9.5" fontWeight="bold">
+                  <text x={s.x} y={s.y - 1} textAnchor="middle" fill="#faf5ff" fontSize="10" fontWeight="bold">
                     {s.label}
                   </text>
-                  <text x={s.x} y={s.y + 11} textAnchor="middle" fill="#e9d5ff" fontSize="7.5">
+                  <text x={s.x} y={s.y + 13} textAnchor="middle" fill="#e9d5ff" fontSize="10">
                     {s.detail}
                   </text>
                 </g>
@@ -5885,7 +5890,7 @@ export const GaokaoOmrDecryptGame: React.FC<MinigameInnerProps> = ({ onSuccess }
                 <text x="180" y="111" textAnchor="middle" fill="#fae8ff" fontSize="16" fontWeight="bold" letterSpacing="3">
                   换分契印
                 </text>
-                <text x="180" y="131" textAnchor="middle" fill="#e9d5ff" fontSize="9.5">
+                <text x="180" y="131" textAnchor="middle" fill="#e9d5ff" fontSize="10">
                   来回滑动抹除伪符 ({Math.round(sealHp)}%)
                 </text>
 
@@ -6299,7 +6304,7 @@ export const ZhenjiaVaultEquityGame: React.FC<MinigameInnerProps> = ({ onSuccess
                         y={134 + 68 * Math.sin(rad)}
                         textAnchor="middle"
                         fill={isTargetTick ? '#fef08a' : '#d6d3d1'}
-                        fontSize="9.5"
+                        fontSize="10"
                         fontFamily="monospace"
                         fontWeight="bold"
                       >
@@ -6337,7 +6342,7 @@ export const ZhenjiaVaultEquityGame: React.FC<MinigameInnerProps> = ({ onSuccess
                 strokeLinecap="round"
               />
             )}
-            <text x="130" y="122" textAnchor="middle" fill="#a8a29e" fontSize="8" letterSpacing="1">
+            <text x="130" y="122" textAnchor="middle" fill="#a8a29e" fontSize="10" letterSpacing="0.5">
               ZHAOSHENG
             </text>
             <text
@@ -6430,7 +6435,7 @@ export const ZhenjiaVaultEquityGame: React.FC<MinigameInnerProps> = ({ onSuccess
             <text x="113" y="64" textAnchor="middle" fill="#34d399" fontSize="13" fontFamily="monospace" fontWeight="bold">
               EQUITY LOCKED: 51.0%
             </text>
-            <text x="113" y="84" textAnchor="middle" fill="#d6d3d1" fontSize="9">
+            <text x="113" y="84" textAnchor="middle" fill="#d6d3d1" fontSize="10">
               原始签名账本 + 董事会加密母盘已就绪
             </text>
 
@@ -6454,10 +6459,10 @@ export const ZhenjiaVaultEquityGame: React.FC<MinigameInnerProps> = ({ onSuccess
                     strokeWidth="1.8"
                   />
                   <circle cx={feed.x + 30} cy="134" r="6" fill={live ? '#ef4444' : '#3f3f46'} />
-                  <text x={feed.x + 30} y="155" textAnchor="middle" fill={live ? '#fecaca' : '#71717a'} fontSize="8.5" fontWeight="bold">
+                  <text x={feed.x + 30} y="155" textAnchor="middle" fill={live ? '#fecaca' : '#71717a'} fontSize="10" fontWeight="bold">
                     {live ? 'ON AIR' : 'STANDBY'}
                   </text>
-                  <text x={feed.x + 30} y="176" textAnchor="middle" fill={live ? '#fef08a' : '#a1a1aa'} fontSize="7.8">
+                  <text x={feed.x + 30} y="176" textAnchor="middle" fill={live ? '#fef08a' : '#a1a1aa'} fontSize="10">
                     {feed.label}
                   </text>
                 </g>
@@ -6466,7 +6471,7 @@ export const ZhenjiaVaultEquityGame: React.FC<MinigameInnerProps> = ({ onSuccess
 
             {/* Right Panel: Heavy Crimson Broadcast Breaker Switch */}
             <rect x="228" y="18" width="116" height="174" rx="10" fill="#1c1112" stroke="#dc2626" strokeWidth="2.2" />
-            <text x="286" y="34" textAnchor="middle" fill="#fca5a5" fontSize="9.5" fontWeight="bold">
+            <text x="286" y="34" textAnchor="middle" fill="#fca5a5" fontSize="10" fontWeight="bold">
               全城大屏同步直播
             </text>
 
@@ -6490,7 +6495,7 @@ export const ZhenjiaVaultEquityGame: React.FC<MinigameInnerProps> = ({ onSuccess
                   {/* Crimson Pull Handle */}
                   <g transform={`translate(286, ${handleY})`}>
                     <rect x="-38" y="-12" width="76" height="24" rx="8" fill="#dc2626" stroke="#fecaca" strokeWidth="2.4" />
-                    <text x="0" y="3.5" textAnchor="middle" fill="#fff1f2" fontSize="9" fontWeight="bold">
+                    <text x="0" y="3.5" textAnchor="middle" fill="#fff1f2" fontSize="10" fontWeight="bold">
                       {breakerPull >= 96 ? '● LIVE' : '▼ 拉下直播'}
                     </text>
                   </g>
@@ -6809,7 +6814,7 @@ export const MoshiBunkerSealGame: React.FC<MinigameInnerProps> = ({ onSuccess })
             />
             {/* Hazard Stripes on Left Edge */}
             <rect x="16" y="18" width="12" height="192" rx="2" fill="#f59e0b" opacity="0.22" />
-            <text x="122" y="28" textAnchor="middle" fill="#94a3b8" fontSize="8.5" fontFamily="monospace" letterSpacing="1.5">
+            <text x="122" y="28" textAnchor="middle" fill="#94a3b8" fontSize="10" fontFamily="monospace" letterSpacing="0.8">
               WULING BLAST DOOR // MK-IV
             </text>
 
@@ -6840,7 +6845,7 @@ export const MoshiBunkerSealGame: React.FC<MinigameInnerProps> = ({ onSuccess })
                     y={bolt.y + 4}
                     textAnchor="middle"
                     fill={locked ? '#d1fae5' : '#6ee7b7'}
-                    fontSize="9"
+                    fontSize="10"
                     fontWeight="bold"
                   >
                     {locked ? '已焊封' : '绿光装甲槽'}
@@ -7200,7 +7205,7 @@ export const ZooMirrorMazeGame: React.FC<MinigameInnerProps> = ({ onSuccess }) =
 
           {/* UV Emitter */}
           <rect x="8" y="48" width="22" height="24" rx="4" fill="#4c1d95" stroke="#c084fc" strokeWidth="2" />
-          <text x="19" y="85" textAnchor="middle" fill="#e9d5ff" fontSize="9">UV光源</text>
+          <text x="19" y="85" textAnchor="middle" fill="#e9d5ff" fontSize="10">UV光源</text>
 
           {/* Target Photoreceptor */}
           <circle cx="250" cy="48" r="15" fill={m3Ok ? '#065f46' : '#1e1b4b'} stroke={m3Ok ? '#34d399' : '#f0abfc'} strokeWidth="2.5" />
@@ -7228,7 +7233,7 @@ export const ZooMirrorMazeGame: React.FC<MinigameInnerProps> = ({ onSuccess }) =
                 <g transform={`rotate(${deg})`}>
                   <rect x="-18" y="-3.5" width="36" height="7" rx="2" fill={locked ? '#6ee7b7' : '#fbbf24'} stroke="#0f172a" strokeWidth="1.5" />
                 </g>
-                <text x="0" y="34" textAnchor="middle" fill="#cbd5e1" fontSize="9">
+                <text x="0" y="34" textAnchor="middle" fill="#cbd5e1" fontSize="10">
                   {mp.label} ({deg}°)
                 </text>
               </g>
@@ -7508,6 +7513,61 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
   onCloseRef.current = onClose;
   onCompleteRef.current = onComplete;
   const { scheduleTimeout, clearAllTimeouts } = useSafeTimeouts();
+  const prevOpenRef = useRef(false);
+  const prevFocusedRef = useRef<HTMLElement | null>(null);
+  const restoreFocusRafRef = useRef<number | null>(null);
+  const isOpen = Boolean(gameId);
+
+  // Capture triggering element focus on open and restore it on close
+  useEffect(() => {
+    if (restoreFocusRafRef.current !== null) {
+      window.cancelAnimationFrame(restoreFocusRafRef.current);
+      restoreFocusRafRef.current = null;
+    }
+    if (!isOpen && prevOpenRef.current) {
+      const target = prevFocusedRef.current;
+      prevFocusedRef.current = null;
+      if (target && target.isConnected) {
+        restoreFocusRafRef.current = window.requestAnimationFrame(() => {
+          restoreFocusRafRef.current = null;
+          if (target.isConnected) {
+            try {
+              target.focus({ preventScroll: true });
+            } catch {
+              target.focus();
+            }
+          }
+        });
+      }
+    } else if (isOpen && !prevOpenRef.current) {
+      if (typeof document !== 'undefined') {
+        const active = document.activeElement;
+        prevFocusedRef.current = active instanceof HTMLElement ? active : null;
+      }
+    }
+    prevOpenRef.current = isOpen;
+  }, [isOpen]);
+
+  // Restore focus safely if MysteryMinigameModal unmounts while open
+  useEffect(() => {
+    return () => {
+      if (restoreFocusRafRef.current !== null) {
+        window.cancelAnimationFrame(restoreFocusRafRef.current);
+        restoreFocusRafRef.current = null;
+      }
+      const wasOpen = prevOpenRef.current;
+      prevOpenRef.current = false;
+      const target = prevFocusedRef.current;
+      prevFocusedRef.current = null;
+      if (wasOpen && target && target.isConnected) {
+        try {
+          target.focus({ preventScroll: true });
+        } catch {
+          target.focus();
+        }
+      }
+    };
+  }, []);
 
   // O(1) per-frame external dialog occlusion tracking (zero 60Hz DOM queries or reflow)
   useEffect(() => {

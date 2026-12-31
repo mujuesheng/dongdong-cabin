@@ -4044,11 +4044,12 @@ export function PixelSeasideTown({
               blurOnMouseClick(e);
               handleReturnToStation(true);
             }}
+            aria-label="乘观景专列回森林车站"
             title="乘观景专列回森林车站"
             className="px-btn shrink-0 max-sm:gap-0.5 max-sm:px-1"
           >
             <PixelUiIcon name="door" size={14} />
-            <span>返回</span>
+            <span className="hidden min-[390px]:inline">返回</span>
           </button>
 
           <span

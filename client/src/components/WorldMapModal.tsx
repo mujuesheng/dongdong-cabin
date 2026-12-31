@@ -5293,6 +5293,7 @@ export function WorldMapModal({
           <nav className="no-scrollbar flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto whitespace-nowrap sm:gap-1" aria-label="地图层级路径">
             <button
               type="button"
+              aria-current={mapLevel === 'country' && !focusedRegionCrumb ? 'location' : undefined}
               onClick={() => goLevel('country')}
               className={`inline-flex shrink-0 items-center gap-1 px-1 py-0.5 sm:px-1.5 ${
                 mapLevel === 'country' && !focusedRegionCrumb
@@ -5308,6 +5309,7 @@ export function WorldMapModal({
                 <ChevronRight className="h-3 w-3 shrink-0 text-amber-400/60" />
                 <button
                   type="button"
+                  aria-current={mapLevel === 'city' && !focusedRegionCrumb ? 'location' : undefined}
                   onClick={() => goLevel('city')}
                   className={`inline-flex shrink-0 items-center gap-1 px-1 py-0.5 sm:px-1.5 ${
                     mapLevel === 'city' && !focusedRegionCrumb
@@ -5325,6 +5327,7 @@ export function WorldMapModal({
                 <ChevronRight className="h-3 w-3 shrink-0 text-amber-400/60" />
                 <button
                   type="button"
+                  aria-current={mapLevel === 'towns' && !focusedRegionCrumb ? 'location' : undefined}
                   onClick={() => goLevel('towns')}
                   className={`inline-flex shrink-0 items-center gap-1 px-1 py-0.5 sm:px-1.5 ${
                     mapLevel === 'towns' && !focusedRegionCrumb
@@ -5340,7 +5343,10 @@ export function WorldMapModal({
             {focusedRegionCrumb ? (
               <>
                 <ChevronRight className="h-3 w-3 shrink-0 text-amber-400/60" />
-                <span className="inline-flex shrink-0 items-center gap-1 border border-slate-300/80 bg-slate-700 px-1 py-0.5 font-black text-slate-100 sm:px-1.5">
+                <span
+                  aria-current="location"
+                  className="inline-flex shrink-0 items-center gap-1 border border-slate-300/80 bg-slate-700 px-1 py-0.5 font-black text-slate-100 sm:px-1.5"
+                >
                   <PixelUiIcon name={focusedRegionCrumb.locked ? 'lock' : 'compass'} size={13} className="hidden max-sm:hidden sm:inline-block [@media(max-height:480px)]:!hidden" />
                   <span>{focusedRegionCrumb.label}</span>
                 </span>
@@ -5350,6 +5356,7 @@ export function WorldMapModal({
                 <ChevronRight className="h-3 w-3 shrink-0 text-amber-400/60" />
                 <button
                   type="button"
+                  aria-current={mapLevel === 'town_interior' ? 'location' : undefined}
                   onClick={() => goLevel('town_interior', effectiveInteriorTown)}
                   className={`inline-flex shrink-0 items-center gap-1 px-1 py-0.5 sm:px-1.5 ${
                     mapLevel === 'town_interior'
@@ -5365,7 +5372,11 @@ export function WorldMapModal({
           </nav>
 
           {/* 4-Tier Scale Switcher Pills (instant crisp 16-bit highlight) */}
-          <div className="hidden shrink-0 items-center gap-1 border border-[#8c5a2b]/70 bg-[#1d120a] p-0.5 sm:flex [@media(max-height:480px)]:!hidden">
+          <div
+            role="group"
+            aria-label="地图层级切换"
+            className="hidden shrink-0 items-center gap-1 border border-[#8c5a2b]/70 bg-[#1d120a] p-0.5 sm:flex [@media(max-height:480px)]:!hidden"
+          >
             {(
               [
                 { id: 'country', label: '国家' },
@@ -5379,6 +5390,7 @@ export function WorldMapModal({
                 <button
                   key={tier.id}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => goLevel(tier.id)}
                   className={`px-2 py-0.5 text-[10.5px] font-black ${
                     active

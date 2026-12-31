@@ -477,6 +477,10 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
   const syncRestoreTriggerBtnRef = useRef<HTMLButtonElement | null>(null);
   const syncRestoreCancelBtnRef = useRef<HTMLButtonElement | null>(null);
   const prevConfirmSyncRestoreRef = useRef<boolean>(false);
+  const pendingJsonCancelBtnRef = useRef<HTMLButtonElement | null>(null);
+  const pendingJsonTriggerRef = useRef<HTMLElement | null>(null);
+  const restorePendingJsonFocusRef = useRef<boolean>(false);
+  const prevPendingJsonRef = useRef<PendingJsonImport | null>(null);
   const fileReadSeqRef = useRef<number>(0);
   const isOpenRef = useRef<boolean>(open);
   isOpenRef.current = open;
@@ -542,6 +546,9 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
       setPasteText('');
       setSyncPasteInput('');
       setShowPasteArea(false);
+      pendingJsonTriggerRef.current = null;
+      restorePendingJsonFocusRef.current = false;
+      prevPendingJsonRef.current = null;
       return;
     }
     refreshScan();
@@ -597,6 +604,8 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
       refreshScan();
       setImportError(null);
       setRestoreResult(null);
+      pendingJsonTriggerRef.current = null;
+      restorePendingJsonFocusRef.current = false;
       setPendingJsonImport(null);
       setSyncExport(null);
       setSyncPreview(null);
@@ -630,6 +639,32 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
     });
     return () => window.cancelAnimationFrame(rafId);
   }, [open, confirmSyncRestore, syncPreview?.ok]);
+
+  // Preserve keyboard focus when opening or cancelling pendingJsonImport confirmation card
+  useEffect(() => {
+    const prev = prevPendingJsonRef.current;
+    prevPendingJsonRef.current = pendingJsonImport;
+    if (!open || prev === pendingJsonImport) return;
+    if (pendingJsonImport) {
+      restorePendingJsonFocusRef.current = false;
+      const rafId = window.requestAnimationFrame(() => {
+        pendingJsonCancelBtnRef.current?.focus({ preventScroll: true });
+      });
+      return () => window.cancelAnimationFrame(rafId);
+    }
+    const shouldRestore = restorePendingJsonFocusRef.current;
+    restorePendingJsonFocusRef.current = false;
+    const trigger = pendingJsonTriggerRef.current;
+    pendingJsonTriggerRef.current = null;
+    if (shouldRestore && trigger) {
+      const rafId = window.requestAnimationFrame(() => {
+        if (trigger.isConnected) {
+          trigger.focus({ preventScroll: true });
+        }
+      });
+      return () => window.cancelAnimationFrame(rafId);
+    }
+  }, [open, pendingJsonImport]);
 
   // Debounced auto-verify when pasting a compact sync code
   useEffect(() => {
@@ -692,6 +727,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
         e.preventDefault();
         e.stopPropagation();
         soundEngine.playClick();
+        restorePendingJsonFocusRef.current = true;
         setPendingJsonImport(null);
         return;
       }
@@ -1220,6 +1256,12 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
       bytes += getUtf8ByteLength(k) + getUtf8ByteLength(v);
     }
 
+    if (typeof document !== 'undefined' && !prevPendingJsonRef.current) {
+      const activeEl = document.activeElement as HTMLElement | null;
+      pendingJsonTriggerRef.current =
+        activeEl && activeEl !== document.body ? activeEl : null;
+    }
+
     soundEngine.playClick();
     setPendingJsonImport({
       rawText,
@@ -1377,9 +1419,11 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
             }}
           >
             <button
+              id="save-backup-tab-json"
               type="button"
               role="tab"
               aria-selected={activeTab === 'json'}
+              aria-controls={activeTab === 'json' ? 'save-backup-panel-json' : undefined}
               tabIndex={activeTab === 'json' ? 0 : -1}
               data-active={activeTab === 'json' ? 'true' : 'false'}
               onClick={() => {
@@ -1393,9 +1437,11 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
             </button>
 
             <button
+              id="save-backup-tab-sync"
               type="button"
               role="tab"
               aria-selected={activeTab === 'sync'}
+              aria-controls={activeTab === 'sync' ? 'save-backup-panel-sync' : undefined}
               tabIndex={activeTab === 'sync' ? 0 : -1}
               data-active={activeTab === 'sync' ? 'true' : 'false'}
               onClick={() => {
@@ -1411,9 +1457,11 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
             </button>
 
             <button
+              id="save-backup-tab-card"
               type="button"
               role="tab"
               aria-selected={activeTab === 'card'}
+              aria-controls={activeTab === 'card' ? 'save-backup-panel-card' : undefined}
               tabIndex={activeTab === 'card' ? 0 : -1}
               data-active={activeTab === 'card' ? 'true' : 'false'}
               onClick={() => {
@@ -1434,7 +1482,11 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
           <div className="relative z-0 min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain p-3 pb-4 sm:space-y-3.5 sm:p-5 [@media(max-height:480px)]:!space-y-1.5 [@media(max-height:480px)]:!p-2 [[data-px-fullscreen=true]_&]:px-6 [[data-px-fullscreen=true]_&]:py-5 [[data-px-fullscreen=true]_&]:space-y-4">
             {/* Restored Banner */}
             {restoreResult && (
-              <div className="border border-[#b7d8c9] bg-[#e6f2ec] p-3.5 text-[#154534]">
+              <div
+                role="status"
+                aria-live="polite"
+                className="border border-[#b7d8c9] bg-[#e6f2ec] p-3.5 text-[#154534]"
+              >
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex items-start gap-2.5">
                     <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center bg-[#1e6b52] text-[#faf6ee]">
@@ -1479,7 +1531,10 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
 
             {/* Validation / IO Error Alert */}
             {importError && (
-              <div className="flex items-start gap-2.5 border border-[#e5b8b3] bg-[#fdf1ef] px-3.5 py-2.5 text-[#8f2626]">
+              <div
+                role="alert"
+                className="flex items-start gap-2.5 border border-[#e5b8b3] bg-[#fdf1ef] px-3.5 py-2.5 text-[#8f2626]"
+              >
                 <PixelUiIcon name="warning" size={16} className="mt-0.5 shrink-0" />
                 <div className="flex-1 text-xs font-medium leading-relaxed">{importError}</div>
                 <button
@@ -1495,7 +1550,11 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
 
             {/* Export Notice */}
             {exportNotice && (
-              <div className="flex items-center gap-2 border border-[#d8be90] bg-[#fdf7ea] px-3.5 py-2.5 text-xs font-medium text-[#6b430d]">
+              <div
+                role="status"
+                aria-live="polite"
+                className="flex items-center gap-2 border border-[#d8be90] bg-[#fdf7ea] px-3.5 py-2.5 text-xs font-medium text-[#6b430d]"
+              >
                 <PixelUiIcon name="check" size={15} className="shrink-0" />
                 <span className="truncate">{exportNotice}</span>
               </div>
@@ -1503,7 +1562,12 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
 
             {/* ==================== Tab 1: Save Health Checkup + Export/Import + Technical Inventory ==================== */}
             {activeTab === 'json' && (
-              <>
+              <div
+                role="tabpanel"
+                id="save-backup-panel-json"
+                aria-labelledby="save-backup-tab-json"
+                className="space-y-2.5 sm:space-y-3.5 [@media(max-height:480px)]:!space-y-1.5 [[data-px-fullscreen=true]_&]:space-y-4"
+              >
                 {/* Save Health Checkup Card */}
                 <section
                   aria-label="存档健康体检"
@@ -1940,9 +2004,11 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
                               <span>{status === 'mismatch' ? '仍要覆盖恢复' : '确认覆盖恢复'}</span>
                             </button>
                             <button
+                              ref={pendingJsonCancelBtnRef}
                               type="button"
                               onClick={() => {
                                 soundEngine.playClick();
+                                restorePendingJsonFocusRef.current = true;
                                 setPendingJsonImport(null);
                               }}
                               className="inline-flex cursor-pointer items-center border border-[#d8cebc] bg-[#fffdf8] px-3 py-1.5 text-xs font-medium text-[#1f1b16] hover:bg-[#f1eadc]"
@@ -1955,12 +2021,17 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
                     );
                   })()}
                 </section>
-              </>
+              </div>
             )}
 
             {/* ==================== Tab 2: 跨设备同步码 ==================== */}
             {activeTab === 'sync' && (
-              <>
+              <div
+                role="tabpanel"
+                id="save-backup-panel-sync"
+                aria-labelledby="save-backup-tab-sync"
+                className="space-y-2.5 sm:space-y-3.5 [@media(max-height:480px)]:!space-y-1.5 [[data-px-fullscreen=true]_&]:space-y-4"
+              >
                 {/* Sync Code Generator */}
                 <section className="space-y-3 border border-[#dfd6c5] bg-[#fffdf8] p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#ebe3d5] pb-2.5">
@@ -2107,14 +2178,21 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
 
                   {/* Verification Result Box */}
                   {syncPreview && !syncPreview.ok && (
-                    <div className="flex items-start gap-2 border border-[#e5b8b3] bg-[#fdf1ef] px-3.5 py-2.5 text-xs font-medium text-[#8f2626]">
+                    <div
+                      role="alert"
+                      className="flex items-start gap-2 border border-[#e5b8b3] bg-[#fdf1ef] px-3.5 py-2.5 text-xs font-medium text-[#8f2626]"
+                    >
                       <PixelUiIcon name="warning" size={15} className="mt-0.5 shrink-0" />
                       <span>{syncPreview.error}</span>
                     </div>
                   )}
 
                   {syncPreview && syncPreview.ok && (
-                    <div className="border border-[#b7d8c9] bg-[#e6f2ec] p-3.5 text-[#154534]">
+                    <div
+                      role="status"
+                      aria-live="polite"
+                      className="border border-[#b7d8c9] bg-[#e6f2ec] p-3.5 text-[#154534]"
+                    >
                       <div className="flex flex-wrap items-center justify-between gap-3">
                         <div className="space-y-0.5">
                           <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-[#154534]">
@@ -2170,12 +2248,17 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
                     </div>
                   )}
                 </section>
-              </>
+              </div>
             )}
 
             {/* ==================== Tab 3: 荣耀名片 PNG ==================== */}
             {activeTab === 'card' && (
-              <section className="space-y-3.5 border border-[#dfd6c5] bg-[#fffdf8] p-4">
+              <section
+                role="tabpanel"
+                id="save-backup-panel-card"
+                aria-labelledby="save-backup-tab-card"
+                className="space-y-3.5 border border-[#dfd6c5] bg-[#fffdf8] p-4"
+              >
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#ebe3d5] pb-2.5">
                   <div className="flex items-center gap-2">
                     <PixelUiIcon name="passport" size={15} />
@@ -2200,7 +2283,10 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
                       style={{ imageRendering: 'pixelated' }}
                     />
                   ) : honorCardError ? (
-                    <div className="flex aspect-video w-full flex-col items-center justify-center gap-2.5 px-4 text-center text-xs font-medium text-[#fecdd3]">
+                    <div
+                      role="alert"
+                      className="flex aspect-video w-full flex-col items-center justify-center gap-2.5 px-4 text-center text-xs font-medium text-[#fecdd3]"
+                    >
                       <span>{honorCardError}</span>
                       <button
                         type="button"
@@ -2280,54 +2366,66 @@ function FragmentRow({ category, badgeClass, expanded, onToggle }: FragmentRowPr
     <>
       <tr
         onClick={hasEntries ? onToggle : undefined}
-        tabIndex={hasEntries ? 0 : undefined}
-        role={hasEntries ? 'button' : undefined}
-        aria-expanded={hasEntries ? expanded : undefined}
-        onKeyDown={
-          hasEntries
-            ? (e) => {
-                if (e.altKey || e.ctrlKey || e.metaKey || e.repeat || e.nativeEvent.isComposing) return;
-                if (e.key === 'Enter' || e.key === ' ' || e.code === 'Space') {
-                  e.preventDefault();
-                  onToggle();
-                }
-              }
-            : undefined
-        }
         className={
           hasEntries
-            ? 'cursor-pointer transition-colors hover:bg-[#f8f3e8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1e6b52]'
+            ? 'cursor-pointer transition-colors hover:bg-[#f8f3e8]'
             : 'opacity-65'
         }
       >
         <td className="px-3 py-2.5">
-          <div className="flex items-center gap-2">
-            <span className="text-[#786c5c]">
-              {hasEntries ? (
-                expanded ? (
+          {hasEntries ? (
+            <button
+              type="button"
+              aria-expanded={expanded}
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggle();
+              }}
+              className="flex w-full cursor-pointer items-center gap-2 bg-transparent p-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1e6b52] focus-visible:ring-offset-1"
+            >
+              <span className="text-[#786c5c]">
+                {expanded ? (
                   <ChevronDown className="h-3.5 w-3.5" />
                 ) : (
                   <ChevronRight className="h-3.5 w-3.5" />
-                )
-              ) : (
-                <span className="inline-block h-3.5 w-3.5" />
-              )}
-            </span>
-            <PixelUiIcon name={category.icon} size={15} />
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-semibold text-[#1f1b16]">{category.title}</span>
-                <span
-                  className={`hidden border px-1.5 py-0.5 text-[11px] font-medium sm:inline-flex ${badgeClass}`}
-                >
-                  {hasEntries ? '展开明细' : '暂无记录'}
+                )}
+              </span>
+              <PixelUiIcon name={category.icon} size={15} />
+              <span className="block min-w-0">
+                <span className="flex flex-wrap items-center gap-2">
+                  <span className="font-semibold text-[#1f1b16]">{category.title}</span>
+                  <span
+                    className={`hidden border px-1.5 py-0.5 text-[11px] font-medium sm:inline-flex ${badgeClass}`}
+                  >
+                    展开明细
+                  </span>
                 </span>
-              </div>
-              <div className="mt-0.5 truncate text-[11px] text-[#6b6052]">
-                {category.subtitle}
+                <span className="mt-0.5 block truncate text-[11px] text-[#6b6052]">
+                  {category.subtitle}
+                </span>
+              </span>
+            </button>
+          ) : (
+            <div className="flex items-center gap-2">
+              <span className="text-[#786c5c]">
+                <span className="inline-block h-3.5 w-3.5" />
+              </span>
+              <PixelUiIcon name={category.icon} size={15} />
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-semibold text-[#1f1b16]">{category.title}</span>
+                  <span
+                    className={`hidden border px-1.5 py-0.5 text-[11px] font-medium sm:inline-flex ${badgeClass}`}
+                  >
+                    暂无记录
+                  </span>
+                </div>
+                <div className="mt-0.5 truncate text-[11px] text-[#6b6052]">
+                  {category.subtitle}
+                </div>
               </div>
             </div>
-          </div>
+          )}
         </td>
         <td className="px-2 py-2.5 text-right font-mono font-semibold text-[#4a4238] tabular-nums">
           {category.entries.length} 项

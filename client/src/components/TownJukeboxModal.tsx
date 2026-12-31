@@ -1927,12 +1927,14 @@ export function TownJukeboxModal({
                   return (
                     <button
                       key={cat.id}
+                      id={`jukebox-tab-${cat.id}`}
                       ref={(el) => {
                         categoryTabRefs.current[idx] = el;
                       }}
                       type="button"
                       role="tab"
                       aria-selected={active}
+                      aria-controls="jukebox-catalog-tabpanel"
                       tabIndex={active ? 0 : -1}
                       data-active={active ? 'true' : 'false'}
                       onClick={() => {
@@ -1978,6 +1980,11 @@ export function TownJukeboxModal({
               </div>
             </div>
 
+            <div
+              role="tabpanel"
+              id="jukebox-catalog-tabpanel"
+              aria-labelledby={`jukebox-tab-${activeCategory}`}
+            >
             {filteredCatalog.length === 0 ? (
               <div className="px-card p-5 flex flex-col items-center justify-center gap-2 text-center">
                 <div className="text-xs font-black text-[var(--px-fg)]">
@@ -2113,6 +2120,7 @@ export function TownJukeboxModal({
                 })}
               </div>
             )}
+            </div>
           </div>
           </div>
         </div>

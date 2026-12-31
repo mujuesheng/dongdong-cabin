@@ -1303,6 +1303,25 @@ export function LyingFlatGame({
     setEditingTouchLayout(true);
   }, [clearTouchMovementKeys]);
 
+  const resetCanvasPointerDrag = useCallback(() => {
+    const ds = dragStateRef.current;
+    const canvas = canvasRef.current;
+    for (const pid of Array.from(ds.activePointers.keys())) {
+      try {
+        if (canvas?.hasPointerCapture?.(pid)) {
+          canvas.releasePointerCapture(pid);
+        }
+      } catch {
+        // Ignore capture release error
+      }
+    }
+    ds.activePointers.clear();
+    ds.primaryPointerId = null;
+    ds.isDragging = false;
+    ds.wasPinching = false;
+    setIsPanningCanvas(false);
+  }, []);
+
   useEffect(() => {
     const handleViewport = () => {
       if (!touchUserOverrodeRef.current) {
@@ -1316,25 +1335,54 @@ export function LyingFlatGame({
       clearTouchMovementKeys();
       clearGamepadMovementKeys();
       simRef.current.keys.clear();
+      resetCanvasPointerDrag();
+    };
+    const handleWindowPointerEnd = (e: PointerEvent) => {
+      const canvas = canvasRef.current;
+      if (canvas && e.target instanceof Node && canvas.contains(e.target)) {
+        return;
+      }
       const ds = dragStateRef.current;
-      ds.activePointers.clear();
-      ds.primaryPointerId = null;
-      ds.isDragging = false;
-      ds.wasPinching = false;
-      setIsPanningCanvas(false);
+      if (!ds.activePointers.has(e.pointerId) && ds.primaryPointerId !== e.pointerId) {
+        return;
+      }
+      ds.activePointers.delete(e.pointerId);
+      try {
+        if (canvas?.hasPointerCapture?.(e.pointerId)) {
+          canvas.releasePointerCapture(e.pointerId);
+        }
+      } catch {
+        // Ignore capture release error
+      }
+      if (ds.activePointers.size === 1) {
+        const [[remId, remPt]] = Array.from(ds.activePointers.entries());
+        ds.primaryPointerId = remId;
+        ds.lastClientX = remPt.clientX;
+        ds.lastClientY = remPt.clientY;
+      } else if (ds.activePointers.size === 0) {
+        ds.primaryPointerId = null;
+        ds.isDragging = false;
+        ds.wasPinching = false;
+        setIsPanningCanvas(false);
+      }
     };
     window.addEventListener('resize', handleViewport);
     window.addEventListener('orientationchange', handleViewport);
     window.addEventListener('blur', handleBlur);
+    window.addEventListener('pointerup', handleWindowPointerEnd, true);
+    window.addEventListener('pointercancel', handleWindowPointerEnd, true);
     return () => {
       window.removeEventListener('resize', handleViewport);
       window.removeEventListener('orientationchange', handleViewport);
       window.removeEventListener('blur', handleBlur);
+      window.removeEventListener('pointerup', handleWindowPointerEnd, true);
+      window.removeEventListener('pointercancel', handleWindowPointerEnd, true);
       kbDirKeysRef.current.clear();
       clearTouchMovementKeys();
       clearGamepadMovementKeys();
+      resetCanvasPointerDrag();
     };
-  }, [clearTouchMovementKeys, clearGamepadMovementKeys]);
+  }, [clearTouchMovementKeys, clearGamepadMovementKeys, resetCanvasPointerDrag]);
 
   useEffect(() => {
     if (!shopOpen) {
@@ -1371,16 +1419,11 @@ export function LyingFlatGame({
         simRef.current.keys.clear();
         clearTouchMovementKeys();
         clearGamepadMovementKeys();
-        const ds = dragStateRef.current;
-        ds.activePointers.clear();
-        ds.primaryPointerId = null;
-        ds.isDragging = false;
-        ds.wasPinching = false;
-        setIsPanningCanvas(false);
+        resetCanvasPointerDrag();
       }
       prevExternalDialog = nextExternalDialog;
     });
-  }, [hasExternalDialog, clearTouchMovementKeys, clearGamepadMovementKeys]);
+  }, [hasExternalDialog, clearTouchMovementKeys, clearGamepadMovementKeys, resetCanvasPointerDrag]);
 
   useVisibilityPause(
     () => {
@@ -1935,12 +1978,7 @@ export function LyingFlatGame({
       clearTouchMovementKeys();
       clearGamepadMovementKeys();
       simRef.current.keys.clear();
-      const ds = dragStateRef.current;
-      ds.activePointers.clear();
-      ds.primaryPointerId = null;
-      ds.isDragging = false;
-      ds.wasPinching = false;
-      setIsPanningCanvas(false);
+      resetCanvasPointerDrag();
       matchRecordedRef.current = false;
       matchEndedAtMsRef.current = 0;
       setHoveredBuildKind(null);
@@ -6041,6 +6079,7 @@ export function LyingFlatGame({
         simRef.current.keys.clear();
         clearTouchMovementKeys();
         clearGamepadMovementKeys();
+        resetCanvasPointerDrag();
         return;
       }
       if (occluded) {
@@ -6048,6 +6087,7 @@ export function LyingFlatGame({
         simRef.current.keys.clear();
         clearTouchMovementKeys();
         clearGamepadMovementKeys();
+        resetCanvasPointerDrag();
         if (!prevOccluded) {
           renderedOccludedFrame = false;
           lastTime = performance.now();
@@ -7651,7 +7691,7 @@ export function LyingFlatGame({
         {/* Live Camera Spectate Switcher + Free Zoom / Re-center Dock */}
         {hud.phase === 'playing' && hud.spectateTargets.length > 0 && (
           <div
-            className={`px-hud-bar !flex-col !items-stretch absolute top-2 left-2 z-20 max-w-[180px] gap-1 p-1.5 sm:top-2.5 sm:left-2.5 sm:max-w-[216px] lg:max-w-[248px] [@media(max-height:480px)]:top-2 [@media(max-height:480px)]:left-2 [@media(max-height:480px)]:max-w-[180px] ${
+            className={`px-hud-bar !flex-col !items-stretch absolute top-2 left-[max(0.5rem,var(--safe-left))] z-20 max-w-[180px] gap-1 p-1.5 sm:top-2.5 sm:left-[max(0.625rem,var(--safe-left))] sm:max-w-[216px] lg:max-w-[248px] [@media(max-height:480px)]:top-2 [@media(max-height:480px)]:left-[max(0.5rem,var(--safe-left))] [@media(max-height:480px)]:max-w-[180px] ${
               hud.selectedKind === 'empty' ? 'max-lg:!hidden [@media(max-height:520px)]:!hidden' : ''
             }`}
           >
@@ -7825,7 +7865,7 @@ export function LyingFlatGame({
         {/* Live Dormitory Global Radar Mini-Map (ALL 3 Modes!) */}
         {hud.phase === 'playing' && hud.radarRooms.length > 0 && (
           <div
-            className={`px-hud-bar !flex-col !items-stretch absolute top-2 right-2 z-20 p-1.5 sm:top-2.5 sm:right-2.5 [@media(max-height:480px)]:!top-2 [@media(max-height:480px)]:!right-2 [@media(max-height:480px)]:!p-1 ${
+            className={`px-hud-bar !flex-col !items-stretch absolute top-2 right-[max(0.5rem,var(--safe-right))] z-20 p-1.5 sm:top-2.5 sm:right-[max(0.625rem,var(--safe-right))] [@media(max-height:480px)]:!top-2 [@media(max-height:480px)]:!right-[max(0.5rem,var(--safe-right))] [@media(max-height:480px)]:!p-1 ${
               hud.selectedKind === 'empty' ? 'max-lg:!hidden [@media(max-height:520px)]:!hidden' : ''
             }`}
           >
@@ -8953,7 +8993,7 @@ export function LyingFlatGame({
                 type="button"
                 disabled={act.disabled}
                 onClick={act.onPress}
-                className={`inline-flex items-center justify-center gap-1 rounded-[2px] border-2 px-2.5 py-1.5 text-[11px] font-black shadow-[0_2px_0_0_var(--px-ink)] active:translate-y-[1px] ${act.accentClass ?? ''}`}
+                className={`inline-flex min-h-[40px] min-w-[44px] touch-none items-center justify-center gap-1 rounded-[2px] border-2 px-2.5 py-1.5 text-[11px] font-black shadow-[0_2px_0_0_var(--px-ink)] active:translate-y-[1px] [@media(max-height:460px)]:min-h-[34px] ${act.accentClass ?? ''}`}
               >
                 <PixelUiIcon name={act.id === 'center' ? 'hall' : 'compass'} size={13} />
                 <span>{act.label}</span>
@@ -8964,7 +9004,7 @@ export function LyingFlatGame({
 
         {/* Lobby Overlay (compact-adaptive on 16:9 stages & mobile landscape screens!) */}
         {hud.phase === 'lobby' && (
-          <div className="absolute inset-0 z-30 flex items-center justify-center overflow-hidden bg-[#06050c]/80 p-1.5 sm:p-2 [@media(max-height:460px)]:p-1">
+          <div className="safe-modal-pad absolute inset-0 z-30 flex items-center justify-center overflow-hidden bg-[#06050c]/80 [@media(max-height:460px)]:pt-[max(0.25rem,var(--safe-top))] [@media(max-height:460px)]:pb-[max(0.25rem,var(--safe-bottom))]">
             <div
               role="dialog"
               aria-modal="true"
@@ -9212,7 +9252,7 @@ export function LyingFlatGame({
 
         {/* Victory / Defeat Overlay */}
         {(hud.phase === 'victory' || hud.phase === 'defeat') && (
-          <div className="absolute inset-0 z-30 flex items-center justify-center overflow-y-auto bg-[#06050c]/80 p-2 sm:p-3">
+          <div className="safe-modal-pad absolute inset-0 z-30 flex items-center justify-center overflow-y-auto bg-[#06050c]/80">
             <div
               role="dialog"
               aria-modal="true"

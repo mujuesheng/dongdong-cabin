@@ -306,6 +306,10 @@ const ClockGearSyncModal: React.FC<GearSyncModalProps> = ({ muted, onSolve, onCl
   const [solved, setSolved] = useState(false);
   const solvedRef = useRef(false);
   const solveTimerRef = useRef<number | null>(null);
+  const mutedRef = useRef(muted);
+  mutedRef.current = muted;
+  const onSolveRef = useRef(onSolve);
+  onSolveRef.current = onSolve;
 
   useEffect(() => {
     return () => {
@@ -315,37 +319,34 @@ const ClockGearSyncModal: React.FC<GearSyncModalProps> = ({ muted, onSolve, onCl
     };
   }, []);
 
-  const rotateRing = useCallback(
-    (idx: 0 | 1 | 2, delta: 1 | -1) => {
-      if (solvedRef.current) return;
-      if (!muted) horrorAudio.playMetalClank();
-      const prev = ringsRef.current;
-      const next: [number, number, number] = [prev[0], prev[1], prev[2]];
-      next[idx] = (next[idx] + delta + 6) % 6;
-      ringsRef.current = next;
-      setRings(next);
-      if (
-        next[0] === GEAR_TARGET[0] &&
-        next[1] === GEAR_TARGET[1] &&
-        next[2] === GEAR_TARGET[2]
-      ) {
-        solvedRef.current = true;
-        setSolved(true);
-        if (!muted) {
-          horrorAudio.playLockUnlock();
-          soundEngine.playSecretUnlock();
-        }
-        if (solveTimerRef.current !== null) {
-          window.clearTimeout(solveTimerRef.current);
-        }
-        solveTimerRef.current = window.setTimeout(() => {
-          solveTimerRef.current = null;
-          onSolve();
-        }, 850);
+  const rotateRing = useCallback((idx: 0 | 1 | 2, delta: 1 | -1) => {
+    if (solvedRef.current) return;
+    if (!mutedRef.current) horrorAudio.playMetalClank();
+    const prev = ringsRef.current;
+    const next: [number, number, number] = [prev[0], prev[1], prev[2]];
+    next[idx] = (next[idx] + delta + 6) % 6;
+    ringsRef.current = next;
+    setRings(next);
+    if (
+      next[0] === GEAR_TARGET[0] &&
+      next[1] === GEAR_TARGET[1] &&
+      next[2] === GEAR_TARGET[2]
+    ) {
+      solvedRef.current = true;
+      setSolved(true);
+      if (!mutedRef.current) {
+        horrorAudio.playLockUnlock();
+        soundEngine.playSecretUnlock();
       }
-    },
-    [muted, onSolve]
-  );
+      if (solveTimerRef.current !== null) {
+        window.clearTimeout(solveTimerRef.current);
+      }
+      solveTimerRef.current = window.setTimeout(() => {
+        solveTimerRef.current = null;
+        onSolveRef.current();
+      }, 850);
+    }
+  }, []);
 
   useEffect(() => {
     if (!solved) return;
@@ -617,6 +618,10 @@ const StarPrismAlignModal: React.FC<StarPrismAlignModalProps> = ({
   const [solved, setSolved] = useState(false);
   const solvedRef = useRef(false);
   const solveTimerRef = useRef<number | null>(null);
+  const mutedRef = useRef(muted);
+  mutedRef.current = muted;
+  const onSolveRef = useRef(onSolve);
+  onSolveRef.current = onSolve;
 
   useEffect(() => {
     return () => {
@@ -626,38 +631,35 @@ const StarPrismAlignModal: React.FC<StarPrismAlignModalProps> = ({
     };
   }, []);
 
-  const rotateMirror = useCallback(
-    (idx: 0 | 1 | 2 | 3) => {
-      if (solvedRef.current) return;
-      if (!muted) horrorAudio.playGlassChime();
-      const prev = anglesRef.current;
-      const next: [number, number, number, number] = [prev[0], prev[1], prev[2], prev[3]];
-      next[idx] = (next[idx] + 1) % 4;
-      anglesRef.current = next;
-      setAngles(next);
-      if (
-        next[0] === PRISM_TARGET[0] &&
-        next[1] === PRISM_TARGET[1] &&
-        next[2] === PRISM_TARGET[2] &&
-        next[3] === PRISM_TARGET[3]
-      ) {
-        solvedRef.current = true;
-        setSolved(true);
-        if (!muted) {
-          soundEngine.playSecretUnlock();
-          horrorAudio.playLockUnlock();
-        }
-        if (solveTimerRef.current !== null) {
-          window.clearTimeout(solveTimerRef.current);
-        }
-        solveTimerRef.current = window.setTimeout(() => {
-          solveTimerRef.current = null;
-          onSolve();
-        }, 900);
+  const rotateMirror = useCallback((idx: 0 | 1 | 2 | 3) => {
+    if (solvedRef.current) return;
+    if (!mutedRef.current) horrorAudio.playGlassChime();
+    const prev = anglesRef.current;
+    const next: [number, number, number, number] = [prev[0], prev[1], prev[2], prev[3]];
+    next[idx] = (next[idx] + 1) % 4;
+    anglesRef.current = next;
+    setAngles(next);
+    if (
+      next[0] === PRISM_TARGET[0] &&
+      next[1] === PRISM_TARGET[1] &&
+      next[2] === PRISM_TARGET[2] &&
+      next[3] === PRISM_TARGET[3]
+    ) {
+      solvedRef.current = true;
+      setSolved(true);
+      if (!mutedRef.current) {
+        soundEngine.playSecretUnlock();
+        horrorAudio.playLockUnlock();
       }
-    },
-    [muted, onSolve]
-  );
+      if (solveTimerRef.current !== null) {
+        window.clearTimeout(solveTimerRef.current);
+      }
+      solveTimerRef.current = window.setTimeout(() => {
+        solveTimerRef.current = null;
+        onSolveRef.current();
+      }, 900);
+    }
+  }, []);
 
   useEffect(() => {
     if (!solved) return;
@@ -806,7 +808,7 @@ const StarPrismAlignModal: React.FC<StarPrismAlignModalProps> = ({
                 <text x="30" y="58" textAnchor="middle" fill="#fef08a" fontSize="11" fontWeight="bold">
                   ✦
                 </text>
-                <text x="30" y="79" textAnchor="middle" fill="#93c5fd" fontSize="9" fontWeight="bold">
+                <text x="30" y="79" textAnchor="middle" fill="#93c5fd" fontSize="10" fontWeight="bold">
                   星源
                 </text>
 
@@ -822,7 +824,7 @@ const StarPrismAlignModal: React.FC<StarPrismAlignModalProps> = ({
                   y="255"
                   textAnchor="middle"
                   fill={beamPoints.crystalLit ? '#fde047' : '#bae6fd'}
-                  fontSize="9.5"
+                  fontSize="10"
                   fontWeight="bold"
                 >
                   {beamPoints.crystalLit ? '晶核已激活!' : '穹顶晶核'}
@@ -871,7 +873,7 @@ const StarPrismAlignModal: React.FC<StarPrismAlignModalProps> = ({
                         y={m.y + 33}
                         textAnchor="middle"
                         fill={aligned ? '#6ee7b7' : '#fde68a'}
-                        fontSize="9"
+                        fontSize="10"
                         fontWeight="bold"
                       >
                         {m.id}号镜 ({angleLabels[angles[idx]]})
@@ -997,6 +999,12 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
   activeBeatsRef.current = activeBeats;
   const beatIndexRef = useRef(beatIndex);
   beatIndexRef.current = beatIndex;
+  const typedCharsRef = useRef(typedChars);
+  typedCharsRef.current = typedChars;
+  const characterRef = useRef(character);
+  characterRef.current = character;
+  const playerDisplayNameRef = useRef(playerDisplayName);
+  playerDisplayNameRef.current = playerDisplayName;
 
   const toastCounterRef = useRef(0);
   const toastTimerRef = useRef<number | null>(null);
@@ -1506,9 +1514,23 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
         setEarnedFirstClearCoins(0);
         pushToast('蜜罐币入账失败，请检查存储空间。', 'info', 3800);
       }
+      if (typeof window !== 'undefined') {
+        try {
+          window.dispatchEvent(new Event('dongdong:achievement-check'));
+        } catch {
+          // ignore
+        }
+      }
       onCleared?.();
     } else {
       setEarnedFirstClearCoins(0);
+      if (typeof window !== 'undefined') {
+        try {
+          window.dispatchEvent(new Event('dongdong:achievement-check'));
+        } catch {
+          // ignore
+        }
+      }
       onCleared?.();
     }
 
@@ -1583,7 +1605,8 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
       finishCutscene();
       return;
     }
-    if (typedChars < cur.text.length) {
+    if (typedCharsRef.current < cur.text.length) {
+      typedCharsRef.current = cur.text.length;
       setTypedChars(cur.text.length);
       return;
     }
@@ -1592,10 +1615,15 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
       finishCutscene();
       return;
     }
+    const nextInitialChars = getInitialTypedChars(activeBeatsRef.current[nextIdx].text.length);
+    typedCharsRef.current = nextInitialChars;
     setBeatIndex(nextIdx);
-    setTypedChars(getInitialTypedChars(activeBeatsRef.current[nextIdx].text.length));
+    setTypedChars(nextInitialChars);
     applyBeatChoreography(activeBeatsRef.current[nextIdx]);
-  }, [applyBeatChoreography, finishCutscene, typedChars]);
+  }, [applyBeatChoreography, finishCutscene]);
+
+  const advanceBeatRef = useRef(advanceBeat);
+  advanceBeatRef.current = advanceBeat;
 
   // ---- Room Navigation & Hotspot Execution ----
   const enterRoom = useCallback(
@@ -1626,6 +1654,9 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
     },
     []
   );
+
+  const enterRoomRef = useRef(enterRoom);
+  enterRoomRef.current = enterRoom;
 
   const startHotspotInteraction = useCallback(
     (hs: ObservatoryHotspotDef) => {
@@ -1684,6 +1715,9 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
     },
     [launchCutscene]
   );
+
+  const startHotspotInteractionRef = useRef(startHotspotInteraction);
+  startHotspotInteractionRef.current = startHotspotInteraction;
 
   const handleMinigameSolved = useCallback(
     (gameId: ObservatoryMinigameId) => {
@@ -1814,7 +1848,7 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
   }, [currentActMeta.cue, pushToast]);
 
   const handleToggleMute = useCallback(() => {
-    const next = !muted;
+    const next = !mutedRef.current;
     mutedRef.current = next;
     setMuted(next);
     if (worldBgmEngine.getStatus().muted !== next) {
@@ -1826,7 +1860,7 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
     } else {
       unlockInstanceAmbient();
     }
-  }, [muted]);
+  }, []);
 
   // ---- Keyboard Controls (Fullscreen-First Escape, Topmost Guard, Zero Repeat Spam) ----
   useEffect(() => {
@@ -1968,7 +2002,7 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
           if ((e.key === ' ' || e.key === 'Enter') && inBtn) return;
           if (e.repeat) return;
           e.preventDefault();
-          advanceBeat();
+          advanceBeatRef.current();
         }
         return;
       }
@@ -1998,7 +2032,7 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
         if (s.nearbyHotspotId) {
           const hs = r.hotspots.find((h) => h.id === s.nearbyHotspotId);
           if (hs) {
-            startHotspotInteraction(hs);
+            startHotspotInteractionRef.current(hs);
             return;
           }
         }
@@ -2050,7 +2084,6 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
   }, [
     activeDeathId,
     activeMinigame,
-    advanceBeat,
     clearAllWalkInputs,
     exitConfirmOpen,
     handleExitObservatory,
@@ -2062,7 +2095,6 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
     syncWalkInputs,
     showBacklog,
     showNotebook,
-    startHotspotInteraction,
     trapConfirm,
     triggerTabooDeath,
   ]);
@@ -2118,11 +2150,11 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
               const fromS = s.pendingExitFromSide;
               s.pendingExitRoom = null;
               s.pendingExitFromSide = null;
-              enterRoom(nextR, { fromSide: fromS });
+              enterRoomRef.current(nextR, { fromSide: fromS });
             } else if (s.pendingHotspotId) {
               const hs = room.hotspots.find((h) => h.id === s.pendingHotspotId);
               s.pendingHotspotId = null;
-              if (hs) startHotspotInteraction(hs);
+              if (hs) startHotspotInteractionRef.current(hs);
             }
           }
         } else {
@@ -2228,10 +2260,10 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
               playerX: s.playerX,
               facing: s.playerFacing,
               walking: s.playerWalking,
-              character,
+              character: characterRef.current,
               playerHopY,
               playerSpeaking: isPlayerSpeaking,
-              playerName: playerDisplayName,
+              playerName: playerDisplayNameRef.current,
               actors: s.actors,
               hotspots:
                 stageModeRef.current === 'explore'
@@ -2315,7 +2347,7 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
       unsubDialogs();
       pauseLoop();
     };
-  }, [character, enterRoom, hasCachedExternalDialog, phase, playerDisplayName, startHotspotInteraction]);
+  }, [hasCachedExternalDialog, phase]);
 
   // ---- Canvas Pointer Controls ----
   const getCanvasCoords = (e: React.MouseEvent<HTMLCanvasElement>) => {

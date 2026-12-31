@@ -484,6 +484,16 @@ const ReelSpliceMinigameModal: React.FC<{
                     onClick={() => handleCardClick(slotIdx)}
                     onKeyDown={(e) => {
                       if (e.target !== e.currentTarget) return;
+                      if (
+                        e.nativeEvent.isComposing ||
+                        e.keyCode === 229 ||
+                        e.altKey ||
+                        e.ctrlKey ||
+                        e.metaKey ||
+                        e.repeat
+                      ) {
+                        return;
+                      }
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
                         handleCardClick(slotIdx);
@@ -930,6 +940,7 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
   const toastCounterRef = useRef(0);
   const toastTimerRef = useRef<number | null>(null);
   const finaleTimerRef = useRef<number | null>(null);
+  const windowBlurredRef = useRef(false);
   const kbLeftKeysRef = useRef<Set<string>>(new Set());
   const kbRightKeysRef = useRef<Set<string>>(new Set());
   const touchLeftPointersRef = useRef<Set<number>>(new Set());
@@ -989,6 +1000,10 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
   const isTypewriterDone = typedChars >= fullBeatText.length;
   const playerDisplayName =
     character.nickname?.trim() || (EDITION.isPureGame ? '福瑞侦探' : '东东侦探');
+  const characterRef = useRef(character);
+  characterRef.current = character;
+  const playerDisplayNameRef = useRef(playerDisplayName);
+  playerDisplayNameRef.current = playerDisplayName;
 
   const reelSpliceDone =
     completedMinigames.includes('cinema_reel_splice') ||
@@ -1393,6 +1408,13 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
     liveRef.current.finaleAnimating = false;
     setPhase('ending');
     if (persisted) {
+      if (typeof window !== 'undefined') {
+        try {
+          window.dispatchEvent(new Event('dongdong:achievement-check'));
+        } catch {
+          // ignore
+        }
+      }
       onCleared?.();
     }
   }, [clearTimers, onCleared, pushToast]);
@@ -1661,6 +1683,8 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
     pushBacklogEntry,
     pushToast,
   ]);
+  const advanceBeatRef = useRef(advanceBeat);
+  advanceBeatRef.current = advanceBeat;
 
   // ---- Auto-record every active dialogue beat into Story Backlog ----
   useEffect(() => {
@@ -1990,7 +2014,7 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
         if ((e.key === ' ' || e.key === 'Enter') && inInteractive) return;
         if (e.key === ' ' || e.key === 'Enter' || e.key === 'e' || e.key === 'E') {
           e.preventDefault();
-          if (!e.repeat) advanceBeat();
+          if (!e.repeat) advanceBeatRef.current();
         }
         return;
       }
@@ -2047,7 +2071,12 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
     };
 
     const onBlur = () => {
+      windowBlurredRef.current = true;
       clearAllWalkInputs();
+    };
+
+    const onFocus = () => {
+      windowBlurredRef.current = false;
     };
 
     const onVisibility = () => {
@@ -2059,17 +2088,18 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', onBlur);
+    window.addEventListener('focus', onFocus);
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
+      window.removeEventListener('focus', onFocus);
       document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [
     activeDeadEnd,
     activeMinigame,
-    advanceBeat,
     clearAllWalkInputs,
     exitConfirmOpen,
     handleConfirmTabooRisk,
@@ -2098,14 +2128,16 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
     const tick = (now: number) => {
       rafId = 0;
       if (disposed || document.hidden || isOccluded) return;
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+      const paused = document.hidden || windowBlurredRef.current || isOccluded;
+      const rawDt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+      const dt = paused ? 0 : rawDt;
       lastTime = now;
       elapsedSec += dt;
       const tSec = elapsedSec;
 
       const s = liveRef.current;
       const room = CINEMA_ROOMS[s.roomId];
-      const occluded = modalOpenRef.current || isOccluded;
+      const occluded = modalOpenRef.current || isOccluded || paused;
 
       // 1. Decay filter flash
       if (s.filterFlashAlpha > 0) {
@@ -2295,8 +2327,8 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
               walking: s.playerWalking,
               playerHopY,
               playerSpeaking: isPlayerSpeaking,
-              playerName: playerDisplayName,
-              character,
+              playerName: playerDisplayNameRef.current,
+              character: characterRef.current,
               actors: s.actors,
               hotspots,
               hoveredHotspotId: s.hoveredHotspotId,
@@ -2366,7 +2398,7 @@ export const MidnightCinemaGame: React.FC<MidnightCinemaGameProps> = ({
       unsubDialogs();
       pauseLoop();
     };
-  }, [character, clearAllWalkInputs, enterRoom, hasCachedExternalDialog, phase, playerDisplayName, triggerHotspotInteraction]);
+  }, [clearAllWalkInputs, enterRoom, hasCachedExternalDialog, phase, triggerHotspotInteraction]);
 
   // ---- Canvas Pointer Hit-Testing ----
   const getCanvasCoords = (e: React.MouseEvent<HTMLCanvasElement>) => {

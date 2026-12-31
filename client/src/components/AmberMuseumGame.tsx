@@ -1021,6 +1021,10 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
   const currentBeat = stageMode === 'cutscene' ? (activeBeats[beatIndex] ?? null) : null;
   const playerDisplayName =
     character.nickname?.trim() || (EDITION.isPureGame ? '福瑞策展员' : '东东策展员');
+  const characterRef = useRef(character);
+  characterRef.current = character;
+  const playerDisplayNameRef = useRef(playerDisplayName);
+  playerDisplayNameRef.current = playerDisplayName;
 
   const sonarDone =
     completedMinigames.includes('amber_sonar_tune') ||
@@ -1367,6 +1371,8 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
     },
     [applyBeatChoreography, pushToast]
   );
+  const enterRoomRef = useRef(enterRoom);
+  enterRoomRef.current = enterRoom;
 
   // ---- Start Run ----
   const startInvestigation = useCallback(
@@ -1455,6 +1461,13 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
       } else {
         setEarnedFirstClearCoins(0);
       }
+      if (typeof window !== 'undefined') {
+        try {
+          window.dispatchEvent(new Event('dongdong:achievement-check'));
+        } catch {
+          // ignore
+        }
+      }
       onCleared?.();
     }
 
@@ -1523,6 +1536,8 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
     },
     [launchCutscene, pushToast]
   );
+  const triggerHotspotRef = useRef(triggerHotspot);
+  triggerHotspotRef.current = triggerHotspot;
 
   // ---- Advance Dialogue Beat ----
   const fullBeatText = currentBeat?.text ?? '';
@@ -1626,6 +1641,8 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
     isTypewriterDone,
     pushToast,
   ]);
+  const advanceBeatRef = useRef(advanceBeat);
+  advanceBeatRef.current = advanceBeat;
 
   // ---- Minigame Completion Handlers ----
   const handleSonarSolved = useCallback(() => {
@@ -1953,7 +1970,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
           if ((e.key === ' ' || e.key === 'Enter') && inBtn) return;
           e.preventDefault();
           if (e.repeat) return;
-          advanceBeat();
+          advanceBeatRef.current();
         }
         return;
       }
@@ -1983,7 +2000,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
         if (s.nearbyHotspotId) {
           const hs = room.hotspots.find((h) => h.id === s.nearbyHotspotId);
           if (hs) {
-            triggerHotspot(hs);
+            triggerHotspotRef.current(hs);
             return;
           }
         }
@@ -2031,7 +2048,6 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
     activeDeathId,
     activeMinigame,
     activeTrap,
-    advanceBeat,
     clearAllWalkInputs,
     exitConfirmOpen,
     handleRetryFromDeath,
@@ -2044,7 +2060,6 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
     showBacklog,
     showNotebook,
     syncWalkInputs,
-    triggerHotspot,
   ]);
 
   // ---- 60FPS Simulation & Canvas Render Loop ----
@@ -2128,7 +2143,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
                 const fromSide = s.pendingExitFromSide;
                 s.pendingExitRoom = null;
                 s.pendingExitFromSide = null;
-                enterRoom(targetRm, { fromSide });
+                enterRoomRef.current(targetRm, { fromSide });
               } else if (s.pendingTrapId) {
                 const trapDef = MUSEUM_TRAPS.find((t) => t.id === s.pendingTrapId);
                 s.pendingTrapId = null;
@@ -2139,7 +2154,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
               } else if (s.pendingHotspotId) {
                 const hs = room.hotspots.find((h) => h.id === s.pendingHotspotId);
                 s.pendingHotspotId = null;
-                if (hs) triggerHotspot(hs);
+                if (hs) triggerHotspotRef.current(hs);
               }
             } else {
               const step = Math.sign(dx) * Math.min(Math.abs(dx), speed * dt);
@@ -2251,12 +2266,12 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
               playerX: s.playerX,
               facing: s.playerFacing,
               walking: s.playerWalking,
-              character,
+              character: characterRef.current,
               playerHopY,
               playerSpeaking:
                 stageModeRef.current === 'cutscene' &&
                 Boolean(activeBeatsRef.current[beatIndexRef.current]?.speakerId === 'player'),
-              playerName: playerDisplayName,
+              playerName: playerDisplayNameRef.current,
               flashlightMode: flashlightRef.current,
               aimX: s.aimX,
               aimY: s.aimY,
@@ -2327,7 +2342,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
       unsubDialogs();
       pauseRaf();
     };
-  }, [character, enterRoom, hasCachedExternalDialog, phase, playerDisplayName, triggerHotspot]);
+  }, [hasCachedExternalDialog, phase]);
 
   // ---- Canvas Pointer Interaction (Live Flashlight Aim + Click-to-Walk/Inspect) ----
   const getLogicalCoords = (

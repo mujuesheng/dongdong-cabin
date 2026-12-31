@@ -737,9 +737,11 @@ export function TownTrophyHallModal({
                 >
               {/* All Tab */}
               <button
+                id="trophy-tab-all"
                 type="button"
                 role="tab"
                 aria-selected={activeTab === 'all'}
+                aria-controls="trophy-hall-tabpanel"
                 tabIndex={activeTab === 'all' ? 0 : -1}
                 onClick={(e) => {
                   handleSelectTab('all');
@@ -767,9 +769,11 @@ export function TownTrophyHallModal({
                 return (
                   <button
                     key={cat.id}
+                    id={`trophy-tab-${cat.id}`}
                     type="button"
                     role="tab"
                     aria-selected={isActive}
+                    aria-controls="trophy-hall-tabpanel"
                     tabIndex={isActive ? 0 : -1}
                     onClick={(e) => {
                       handleSelectTab(cat.id);
@@ -855,7 +859,11 @@ export function TownTrophyHallModal({
           {/* Calm Claim Toast Banner */}
           {toast && (
             <div className="shrink-0 px-4 pt-3 sm:px-5">
-              <div className="flex items-center justify-between gap-2 border border-[#b7d8c9] bg-[#e6f2ec] px-3.5 py-2 text-xs font-semibold text-[#154534]">
+              <div
+                role="status"
+                aria-live="polite"
+                className="flex items-center justify-between gap-2 border border-[#b7d8c9] bg-[#e6f2ec] px-3.5 py-2 text-xs font-semibold text-[#154534]"
+              >
                 <div className="flex items-center gap-2">
                   <PixelUiIcon name="check" size={14} />
                   <span>{toast.text}</span>
@@ -869,7 +877,12 @@ export function TownTrophyHallModal({
           )}
 
           {/* Warm Paper Trophy Cards Grid */}
-          <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto p-4 sm:p-5 [@media(max-height:480px)]:space-y-2 [@media(max-height:480px)]:p-2 [[data-px-fullscreen=true]_&]:space-y-4 [[data-px-fullscreen=true]_&]:p-6">
+          <div
+            role="tabpanel"
+            id="trophy-hall-tabpanel"
+            aria-labelledby={`trophy-tab-${activeTab}`}
+            className="min-h-0 flex-1 space-y-3.5 overflow-y-auto p-4 sm:p-5 [@media(max-height:480px)]:space-y-2 [@media(max-height:480px)]:p-2 [[data-px-fullscreen=true]_&]:space-y-4 [[data-px-fullscreen=true]_&]:p-6"
+          >
             {/* Collapsible Story Relic Pedestals (Default Closed so Achievements are Instant) */}
             <details className="group overflow-hidden border border-[#dfd6c5] bg-[#fffdf8]">
               <summary className="flex cursor-pointer list-none items-center justify-between px-3.5 py-2.5 text-xs font-semibold text-[#1f1b16] hover:bg-[#f8f3e8] [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1.5">

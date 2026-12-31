@@ -245,19 +245,20 @@ function loadStoryBookmarks(): Set<string> {
   }
 }
 
-function saveStoryBookmarks(keys: ReadonlySet<string>): void {
-  if (typeof window === 'undefined') return;
+function saveStoryBookmarks(keys: ReadonlySet<string>): boolean {
+  if (typeof window === 'undefined') return false;
   try {
     const storage = window.localStorage;
-    if (!storage) return;
+    if (!storage) return false;
     const arr = Array.from(keys);
     const trimmed =
       arr.length > MAX_STORED_BOOKMARKS
         ? arr.slice(arr.length - MAX_STORED_BOOKMARKS)
         : arr;
     storage.setItem(STORY_BOOKMARKS_STORAGE_KEY, JSON.stringify(trimmed));
+    return true;
   } catch {
-    // Ignore storage quota or private browsing errors
+    return false;
   }
 }
 
@@ -333,8 +334,11 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
   const [bookmarkedKeys, setBookmarkedKeys] = useState<Set<string>>(() =>
     loadStoryBookmarks(),
   );
+  const [storageError, setStorageError] = useState<string | null>(null);
   const bookmarkedKeysRef = useRef<Set<string>>(bookmarkedKeys);
   bookmarkedKeysRef.current = bookmarkedKeys;
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   const [scrollPos, setScrollPos] = useState<{ atTop: boolean; atBottom: boolean }>({
     atTop: true,
     atBottom: true,
@@ -345,25 +349,74 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
   const chapterAnchorRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const pendingJumpChapterRef = useRef<string | null>(null);
   const prevOpenRef = useRef(false);
+  const prevFocusedRef = useRef<HTMLElement | null>(null);
+  const restoreFocusRafRef = useRef<number | null>(null);
 
   const safeTitle = cleanLabel(title) || '剧情';
   const modalHeading = safeTitle.includes('回放') ? safeTitle : `${safeTitle} · 剧情回放`;
 
-  // Play crisp paper page-turn SFX and re-sync persisted bookmarks whenever the backlog opens
+  // Play crisp paper page-turn SFX, re-sync persisted bookmarks, and manage focus restoration
   useEffect(() => {
+    if (restoreFocusRafRef.current !== null) {
+      window.cancelAnimationFrame(restoreFocusRafRef.current);
+      restoreFocusRafRef.current = null;
+    }
     if (!open) {
       backdropDownRef.current = false;
+      setStorageError(null);
+      if (prevOpenRef.current) {
+        const target = prevFocusedRef.current;
+        prevFocusedRef.current = null;
+        if (target && target.isConnected) {
+          restoreFocusRafRef.current = window.requestAnimationFrame(() => {
+            restoreFocusRafRef.current = null;
+            if (target.isConnected) {
+              try {
+                target.focus({ preventScroll: true });
+              } catch {
+                target.focus();
+              }
+            }
+          });
+        }
+      }
     }
     if (open && !prevOpenRef.current) {
+      if (typeof document !== 'undefined') {
+        const active = document.activeElement;
+        prevFocusedRef.current = active instanceof HTMLElement ? active : null;
+      }
       soundEngine.playPageTurn();
       setBookmarkedKeys(loadStoryBookmarks());
     }
     prevOpenRef.current = open;
   }, [open]);
 
+  // Restore focus safely if the component unmounts while open
+  useEffect(() => {
+    return () => {
+      if (restoreFocusRafRef.current !== null) {
+        window.cancelAnimationFrame(restoreFocusRafRef.current);
+        restoreFocusRafRef.current = null;
+      }
+      const wasOpen = prevOpenRef.current;
+      prevOpenRef.current = false;
+      const target = prevFocusedRef.current;
+      prevFocusedRef.current = null;
+      if (wasOpen && target && target.isConnected) {
+        try {
+          target.focus({ preventScroll: true });
+        } catch {
+          target.focus();
+        }
+      }
+    };
+  }, []);
+
   useEffect(() => {
     const onSaveSlotChanged = () => {
       setBookmarkedKeys(loadStoryBookmarks());
+      setStorageError(null);
       setFilter('all');
       setOnlyBookmarked(false);
       setSelectedChapter('all');
@@ -608,7 +661,7 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
         e.stopPropagation();
         e.stopImmediatePropagation();
         soundEngine.playClick();
-        onClose();
+        onCloseRef.current();
         return;
       }
 
@@ -623,15 +676,16 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
         e.stopPropagation();
         e.stopImmediatePropagation();
         soundEngine.playClick();
-        onClose();
+        onCloseRef.current();
       }
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [open, onClose]);
+  }, [open]);
 
   const toggleBookmark = useCallback((bookmarkKey: string) => {
-    const next = new Set(bookmarkedKeysRef.current);
+    const prevKeys = bookmarkedKeysRef.current;
+    const next = new Set(prevKeys);
     const removing = next.has(bookmarkKey);
     if (removing) {
       next.delete(bookmarkKey);
@@ -639,12 +693,19 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
       next.add(bookmarkKey);
     }
     bookmarkedKeysRef.current = next;
+    if (!saveStoryBookmarks(next)) {
+      bookmarkedKeysRef.current = prevKeys;
+      setBookmarkedKeys(prevKeys);
+      setStorageError('本地存储空间不足或已被禁用，书签未能保存。');
+      soundEngine.playClick();
+      return;
+    }
+    setStorageError(null);
     if (removing) {
       soundEngine.playClick();
     } else {
       soundEngine.playPageTurn();
     }
-    saveStoryBookmarks(next);
     setBookmarkedKeys(next);
   }, []);
 
@@ -1042,6 +1103,23 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
             )}
           </div>
         </div>
+
+        {storageError && (
+          <div
+            role="alert"
+            className="editorial-surface flex shrink-0 items-center justify-between gap-2 border-b border-rose-600/45 bg-rose-100 px-3 py-1.5 text-xs font-bold text-rose-900 sm:px-4"
+          >
+            <span>{storageError}</span>
+            <button
+              type="button"
+              onClick={() => setStorageError(null)}
+              aria-label="关闭存储提示"
+              className="shrink-0 p-0.5 text-rose-800 transition hover:text-rose-950"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
 
         {/* Scrollable Dialogue Timeline (Editorial Warm-Cream Paper) + Floating Quick-Scroll Pill */}
         <div className="editorial-surface relative flex min-h-0 flex-1 flex-col overflow-hidden bg-[#F8F3E8] text-[#1F1B16]">

@@ -1275,9 +1275,11 @@ export function TownPassportModal({
                 return (
                   <button
                     key={item.key}
+                    id={`passport-tab-${item.key}`}
                     type="button"
                     role="tab"
                     aria-selected={isSelected}
+                    aria-controls="passport-tabpanel"
                     tabIndex={isSelected ? 0 : -1}
                     data-active={isSelected ? 'true' : 'false'}
                     onClick={(e) => {
@@ -1334,9 +1336,11 @@ export function TownPassportModal({
                 return (
                   <button
                     key={item.key}
+                    id={`passport-tab-${item.key}`}
                     type="button"
                     role="tab"
                     aria-selected={isSelected}
+                    aria-controls="passport-tabpanel"
                     tabIndex={isSelected ? 0 : -1}
                     data-active={isSelected ? 'true' : 'false'}
                     onClick={(e) => {
@@ -1394,9 +1398,16 @@ export function TownPassportModal({
           </div>
 
           {/* Right Single-Focus Editorial Paper Content Area */}
-          <div className="min-h-0 flex-1 overflow-y-auto bg-[#f8f3e8] p-4 sm:p-5 [[data-px-fullscreen=true]_&]:p-6">
+          <div
+            role="tabpanel"
+            id="passport-tabpanel"
+            aria-labelledby={`passport-tab-${activeTab === 'story' ? storySubTab : activeTab}`}
+            className="min-h-0 flex-1 overflow-y-auto bg-[#f8f3e8] p-4 sm:p-5 [[data-px-fullscreen=true]_&]:p-6"
+          >
           {actionToast && (
             <div
+              role={actionToast.tone === 'warn' ? 'alert' : 'status'}
+              aria-live={actionToast.tone === 'warn' ? 'assertive' : 'polite'}
               className={`mb-3.5 flex items-center gap-2 border border-l-[3px] px-3.5 py-2.5 text-xs font-semibold ${
                 actionToast.tone === 'warn'
                   ? 'border-[#e6c2c2] border-l-[#b83b3b] bg-[#fbeeee] text-[#8f2626]'
@@ -1844,7 +1855,11 @@ export function TownPassportModal({
 
               {/* Equip Confirmation Toast */}
               {equipToast && (
-                <div className="flex items-center gap-1.5 border border-[#b7d6c8] bg-[#e6f2ec] px-3 py-2 text-xs font-semibold text-[#175440]">
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="flex items-center gap-1.5 border border-[#b7d6c8] bg-[#e6f2ec] px-3 py-2 text-xs font-semibold text-[#175440]"
+                >
                   <PixelUiIcon name="sparkle" size={14} />
                   <span>{equipToast}</span>
                 </div>

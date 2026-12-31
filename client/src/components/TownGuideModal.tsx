@@ -1106,12 +1106,14 @@ export function TownGuideModal({
               return (
                 <button
                   key={tab.id}
+                  id={`guide-tab-${tab.id}`}
                   ref={(el) => {
                     tabButtonRefs.current[idx] = el;
                   }}
                   type="button"
                   role="tab"
                   aria-selected={active}
+                  aria-controls={active ? `guide-panel-${tab.id}` : undefined}
                   tabIndex={active ? 0 : -1}
                   data-active={active ? 'true' : 'false'}
                   onClick={(e) => {
@@ -1282,7 +1284,12 @@ export function TownGuideModal({
 
             {/* TAB 1: All Zones Overview & One-Click Teleport */}
             {activeTab === 'zones' && (
-              <div className="space-y-5">
+              <div
+                role="tabpanel"
+                id="guide-panel-zones"
+                aria-labelledby="guide-tab-zones"
+                className="space-y-5"
+              >
                 {/* Quiet Segmented Zone Filter */}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div
@@ -1348,7 +1355,12 @@ export function TownGuideModal({
 
             {/* TAB 2: Signature Features Directory */}
             {activeTab === 'features' && (
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:[[data-px-fullscreen=true]_&]:grid-cols-4 [[data-px-fullscreen=true]_&]:gap-3">
+              <div
+                role="tabpanel"
+                id="guide-panel-features"
+                aria-labelledby="guide-tab-features"
+                className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:[[data-px-fullscreen=true]_&]:grid-cols-4 [[data-px-fullscreen=true]_&]:gap-3"
+              >
                 {FEATURE_CARDS.map((card) => {
                   const zoneLock = !card.modal && card.zone ? getWorldZoneLockInfo(card.zone) : null;
                   const isZoneLocked = Boolean(zoneLock && !zoneLock.unlocked);
@@ -1410,7 +1422,12 @@ export function TownGuideModal({
 
             {/* TAB 3: Controls & Hidden Tips */}
             {activeTab === 'controls' && (
-              <div className="space-y-4">
+              <div
+                role="tabpanel"
+                id="guide-panel-controls"
+                aria-labelledby="guide-tab-controls"
+                className="space-y-4"
+              >
                 <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
                   {/* Overworld / Cabin */}
                   <div className="border border-[#dfd6c5] bg-[#fffdf8] p-3.5">
@@ -1540,7 +1557,12 @@ export function TownGuideModal({
 
             {/* TAB 4: Secrets & Easter Eggs (Crisp Spoiler-Free Cards) */}
             {activeTab === 'secrets' && (
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:[[data-px-fullscreen=true]_&]:grid-cols-3">
+              <div
+                role="tabpanel"
+                id="guide-panel-secrets"
+                aria-labelledby="guide-tab-secrets"
+                className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:[[data-px-fullscreen=true]_&]:grid-cols-3"
+              >
                 <article className="flex flex-col justify-between gap-3 border border-[#dfd6c5] border-l-[3px] border-l-[#8c5a14] bg-[#fffdf8] p-3.5">
                   <div>
                     <h3 className="flex items-center gap-1.5 text-[13.5px] font-bold text-[#1f1b16]">

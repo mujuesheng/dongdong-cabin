@@ -919,6 +919,10 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
   const currentBeat = stageMode === 'cutscene' ? (activeBeats[beatIndex] ?? null) : null;
   const playerDisplayName =
     character.nickname?.trim() || (EDITION.isPureGame ? '福瑞侦探' : '东东侦探');
+  const characterRef = useRef(character);
+  characterRef.current = character;
+  const playerDisplayNameRef = useRef(playerDisplayName);
+  playerDisplayNameRef.current = playerDisplayName;
 
   const brewDone =
     completedMinigames.includes('honey_recipe_brew') ||
@@ -1327,10 +1331,24 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
           4600
         );
       }
+      if (typeof window !== 'undefined') {
+        try {
+          window.dispatchEvent(new Event('dongdong:achievement-check'));
+        } catch {
+          // ignore
+        }
+      }
       onCleared?.();
     } else {
       setSave(updated);
       setEarnedFirstClearCoins(0);
+      if (typeof window !== 'undefined') {
+        try {
+          window.dispatchEvent(new Event('dongdong:achievement-check'));
+        } catch {
+          // ignore
+        }
+      }
       onCleared?.();
     }
 
@@ -1615,6 +1633,8 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
     pushBacklogEntry,
     pushToast,
   ]);
+  const advanceBeatRef = useRef(advanceBeat);
+  advanceBeatRef.current = advanceBeat;
 
   // Auto-record dialogue beats into Story Backlog
   useEffect(() => {
@@ -1952,7 +1972,7 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
         if (e.key === ' ' || e.key === 'Enter' || e.key === 'e' || e.key === 'E') {
           if (e.repeat) return;
           e.preventDefault();
-          advanceBeat();
+          advanceBeatRef.current();
         }
         return;
       }
@@ -2026,7 +2046,6 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
   }, [
     activeDetour,
     activeMinigame,
-    advanceBeat,
     clearAllWalkInputs,
     exitConfirmOpen,
     handleConfirmReturnToLobby,
@@ -2223,10 +2242,10 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
               playerX: s.playerX,
               facing: s.playerFacing,
               walking: s.playerWalking,
-              character,
+              character: characterRef.current,
               playerHopY,
               playerSpeaking: Boolean(beatLive && beatLive.speakerId === 'player'),
-              playerName: playerDisplayName,
+              playerName: playerDisplayNameRef.current,
               actors: visibleActors,
               hotspots,
               hoveredHotspotId: s.hoveredHotspotId,
@@ -2340,7 +2359,7 @@ export const HoneyMillGame: React.FC<HoneyMillGameProps> = ({
       unsubDialogs();
       pauseLoop();
     };
-  }, [character, enterRoom, hasCachedExternalDialog, phase, playerDisplayName, startHotspotCutscene]);
+  }, [enterRoom, hasCachedExternalDialog, phase, startHotspotCutscene]);
 
   // ---- Canvas Pointer Controls ----
   const getCanvasCoords = (e: React.MouseEvent<HTMLCanvasElement>) => {

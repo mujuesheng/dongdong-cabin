@@ -2960,11 +2960,12 @@ export function PixelMapleTown({
               soundEngine.playDoorOpen();
               onReturnStation();
             }}
+            aria-label={EDITION.isPureGame ? '乘车返回森林车站' : '乘车返回东东森林车站'}
             title={EDITION.isPureGame ? '乘车返回森林车站' : '乘车返回东东森林车站'}
             className="px-btn shrink-0 max-sm:gap-0.5 max-sm:px-1"
           >
             <PixelUiIcon name="door" size={14} />
-            <span>返回</span>
+            <span className="hidden min-[390px]:inline">返回</span>
           </button>
 
           <span className="px-plate min-w-0 overflow-hidden max-sm:gap-1 max-sm:px-1">

@@ -669,10 +669,11 @@
   }
   [data-weapon-inspector] {
     position: fixed;
-    left: 8px;
-    top: calc(50dvh + 28.125vw + 4px);
-    max-height: max(74px, calc(50dvh - 28.125vw - 195px));
-    overflow-y: auto;
+    z-index: 35 !important;
+    left: max(8px, var(--safe-left)) !important;
+    top: calc(50dvh + 28.125vw + 58px) !important;
+    max-height: calc(50dvh - 28.125vw - 66px - var(--safe-bottom)) !important;
+    overflow-y: auto !important;
   }
   .dungeon-room-title { top: calc(50dvh - 28.125vw + 6px); bottom: auto; }
 }

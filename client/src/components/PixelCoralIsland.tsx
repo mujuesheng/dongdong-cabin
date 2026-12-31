@@ -3045,11 +3045,12 @@ export function PixelCoralIsland({
               soundEngine.playDoorOpen();
               onReturnSeaside();
             }}
+            aria-label="乘船返回海滨镇"
             title="乘船返回海滨镇"
             className="px-btn shrink-0 max-sm:gap-0.5 max-sm:px-1"
           >
             <PixelUiIcon name="door" size={14} />
-            <span>返回</span>
+            <span className="hidden min-[390px]:inline">返回</span>
           </button>
 
           <span className="px-plate min-w-0 overflow-hidden max-sm:gap-1 max-sm:px-1">
