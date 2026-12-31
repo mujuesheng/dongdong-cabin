@@ -256,6 +256,7 @@ interface HudSnapshot {
   sessionCoins: number;
   tetrisBonusCoins: number;
   settlementCoins: number;
+  coinSaveFailed: boolean;
   isNewBestScore: boolean;
   isNewMaxLines: boolean;
   isNewBestLevel: boolean;
@@ -794,6 +795,7 @@ interface EngineState {
   sessionCoins: number;
   tetrisBonusCoins: number;
   settlementCoins: number;
+  coinSaveFailed: boolean;
   previousBest: number;
   isNewBestScore: boolean;
   isNewMaxLines: boolean;
@@ -905,6 +907,7 @@ export function FurryTetrisModal({
       sessionCoins: 0,
       tetrisBonusCoins: 0,
       settlementCoins: 0,
+      coinSaveFailed: false,
       previousBest: bestRef.current.bestScore,
       isNewBestScore: false,
       isNewMaxLines: false,
@@ -977,6 +980,7 @@ export function FurryTetrisModal({
       sessionCoins: st.sessionCoins,
       tetrisBonusCoins: st.tetrisBonusCoins,
       settlementCoins: st.settlementCoins,
+      coinSaveFailed: st.coinSaveFailed,
       isNewBestScore: st.score > 0 && st.score > st.previousBest,
       isNewMaxLines: st.isNewMaxLines,
       isNewBestLevel: st.isNewBestLevel,
@@ -1145,12 +1149,15 @@ export function FurryTetrisModal({
     []
   );
 
-  const awardHoneyCoins = useCallback((amount: number): number => {
-    if (amount <= 0) return 0;
-    const credit = tryAddTownHoneyCoins(amount);
-    setWalletCoins(credit.coins);
-    return credit.ok ? credit.appliedDelta : 0;
-  }, []);
+  const awardHoneyCoins = useCallback(
+    (amount: number): { ok: boolean; appliedDelta: number } => {
+      if (amount <= 0) return { ok: true, appliedDelta: 0 };
+      const credit = tryAddTownHoneyCoins(amount);
+      setWalletCoins(credit.coins);
+      return { ok: credit.ok, appliedDelta: credit.ok ? credit.appliedDelta : 0 };
+    },
+    []
+  );
 
   const commitBestIfNeeded = useCallback((st: EngineState) => {
     const prev = loadTetrisBest();
@@ -1290,9 +1297,14 @@ export function FurryTetrisModal({
       if (st.lines >= 1) {
         const settle = Math.min(90, Math.floor(st.lines * 2 + st.score / 500));
         if (settle > 0) {
-          const earned = awardHoneyCoins(settle);
-          st.settlementCoins = earned;
-          st.sessionCoins += earned;
+          const res = awardHoneyCoins(settle);
+          if (res.ok) {
+            st.settlementCoins = res.appliedDelta;
+            st.sessionCoins += res.appliedDelta;
+          } else {
+            st.settlementCoins = 0;
+            st.coinSaveFailed = true;
+          }
         }
       }
 
@@ -1457,9 +1469,14 @@ export function FurryTetrisModal({
 
       if (isTetris) {
         st.tetrisCount += 1;
-        const earned = awardHoneyCoins(TETRIS_INSTANT_COINS);
-        st.tetrisBonusCoins += earned;
-        st.sessionCoins += earned;
+        const res = awardHoneyCoins(TETRIS_INSTANT_COINS);
+        const earned = res.ok ? res.appliedDelta : 0;
+        if (res.ok) {
+          st.tetrisBonusCoins += earned;
+          st.sessionCoins += earned;
+        } else {
+          st.coinSaveFailed = true;
+        }
 
         st.shakeTimer = 0.34;
         st.shakeIntensity = 7.5;
@@ -1497,8 +1514,9 @@ export function FurryTetrisModal({
         const bannerTitle = isB2BTetris
           ? `★ B2B FURRY TETRIS!! +${clearScore}`
           : `★ FURRY TETRIS!! +${clearScore}`;
-        const bannerSub =
-          earned > 0
+        const bannerSub = !res.ok
+          ? '账本存储写入失败，蜜罐币暂未入账'
+          : earned > 0
             ? st.combo >= 2
               ? `+${earned} 蜜罐币直发 · ${st.combo}连消 +${comboBonus}`
               : `+${earned} 蜜罐币立即到账!`
@@ -3257,6 +3275,11 @@ export function FurryTetrisModal({
                     {hud.tetrisBonusCoins > 0 && (
                       <div className="text-right text-[10px] text-amber-200/80">
                         (含 TETRIS 直发 +{hud.tetrisBonusCoins} + 结算 +{hud.settlementCoins} 蜜罐币)
+                      </div>
+                    )}
+                    {hud.coinSaveFailed && (
+                      <div className="mt-1 border border-rose-400/70 bg-rose-950/60 px-2 py-1 text-center text-[10px] font-bold text-rose-200">
+                        × 账本存储写入失败，本局蜜罐币暂未入账，请释放存储空间后重试
                       </div>
                     )}
                   </div>

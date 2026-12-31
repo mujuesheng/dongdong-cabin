@@ -283,6 +283,7 @@ interface HudSnapshot {
   buffs: ActiveBuffHud;
   lastRewardCoins: number;
   totalSessionCoins: number;
+  coinSaveFailed: boolean;
   isNewBest: boolean;
 }
 
@@ -990,6 +991,7 @@ export function FurryNeonBreakoutModal({
     buffs: { wide: 0, fire: 0, laser: 0, magnet: 0 },
     lastRewardCoins: 0,
     totalSessionCoins: 0,
+    coinSaveFailed: false,
     isNewBest: false,
   });
 
@@ -1009,6 +1011,7 @@ export function FurryNeonBreakoutModal({
     runStartBestScore: 0,
     isNewBest: false,
     gameOverRewardPaid: false,
+    coinSaveFailed: false,
 
     paddleX: (CANVAS_W - PADDLE_BASE_W) / 2,
     paddleW: PADDLE_BASE_W,
@@ -1179,6 +1182,7 @@ export function FurryNeonBreakoutModal({
         prev.buffs.magnet === magnet &&
         prev.lastRewardCoins === s.lastRewardCoins &&
         prev.totalSessionCoins === s.totalSessionCoins &&
+        prev.coinSaveFailed === s.coinSaveFailed &&
         prev.isNewBest === s.isNewBest
       ) {
         return prev;
@@ -1203,6 +1207,7 @@ export function FurryNeonBreakoutModal({
         },
         lastRewardCoins: s.lastRewardCoins,
         totalSessionCoins: s.totalSessionCoins,
+        coinSaveFailed: s.coinSaveFailed,
         isNewBest: s.isNewBest,
       };
     });
@@ -1265,6 +1270,7 @@ export function FurryNeonBreakoutModal({
       s.stageIndex = stageIdx;
       s.loop = loop;
       s.phase = nextPhase;
+      s.coinSaveFailed = false;
       s.combo = 0;
       s.paddleW = PADDLE_BASE_W;
       s.paddleTargetW = PADDLE_BASE_W;
@@ -1312,6 +1318,7 @@ export function FurryNeonBreakoutModal({
       s.runStartBestScore = bestRef.current.bestScore;
       s.isNewBest = false;
       s.gameOverRewardPaid = false;
+      s.coinSaveFailed = false;
       loadStage(startStageIndex, 0, 'playing');
       playSfx('door');
     },
@@ -1556,6 +1563,7 @@ export function FurryNeonBreakoutModal({
       s.runStartBestScore = freshBest.bestScore;
       s.isNewBest = false;
       s.gameOverRewardPaid = false;
+      s.coinSaveFailed = false;
       clearHeldKeys();
       loadStage(0, 0, 'ready');
     };
@@ -1875,6 +1883,7 @@ export function FurryNeonBreakoutModal({
 
     const handleStageCleared = () => {
       const s = stateRef.current;
+      if (s.phase !== 'playing') return;
       const stageMeta = STAGES[s.stageIndex] ?? STAGES[0];
       const coinReward = clamp(
         stageMeta.clearCoins + s.loop * 10,
@@ -1883,6 +1892,7 @@ export function FurryNeonBreakoutModal({
       );
       const credit = tryAddTownHoneyCoins(coinReward);
       setWalletCoins(credit.coins);
+      s.coinSaveFailed = !credit.ok;
       const awardedCoins = credit.ok ? credit.appliedDelta : 0;
       s.lastRewardCoins = awardedCoins;
       if (awardedCoins > 0) {
@@ -2222,6 +2232,7 @@ export function FurryNeonBreakoutModal({
       if (s.lives <= 0) {
         s.phase = 'gameover';
         s.phaseEnteredAt = performance.now();
+        s.coinSaveFailed = false;
         if (!s.gameOverRewardPaid && (s.bricksBrokenRun >= 10 || s.score >= 600)) {
           s.gameOverRewardPaid = true;
           const consolation = clamp(Math.floor(s.score / 180), 3, 45);
@@ -2229,6 +2240,7 @@ export function FurryNeonBreakoutModal({
           setWalletCoins(credit.coins);
           if (!credit.ok) {
             s.gameOverRewardPaid = false;
+            s.coinSaveFailed = true;
             s.lastRewardCoins = 0;
           } else {
             const awardedCoins = credit.appliedDelta;
@@ -3649,6 +3661,11 @@ export function FurryNeonBreakoutModal({
                       总分 {hud.score}
                     </span>
                   </div>
+                  {hud.coinSaveFailed && (
+                    <div className="px-plate mt-2 inline-flex flex-wrap items-center justify-center gap-1 border-rose-400 px-3 py-1 text-[11px] font-bold text-rose-200">
+                      <span>× 账本存储写入失败，本关蜜罐币暂未入账，请释放存储空间后重试</span>
+                    </div>
+                  )}
                   <button
                     type="button"
                     onClick={(e) => {
@@ -3706,6 +3723,11 @@ export function FurryNeonBreakoutModal({
                       <PixelUiIcon name="honey" size={13} />
                     </strong>
                   </p>
+                  {hud.coinSaveFailed && (
+                    <div className="px-plate mt-2 inline-flex flex-wrap items-center justify-center gap-1 border-rose-400 px-3 py-1 text-[11px] font-bold text-rose-200">
+                      <span>× 账本存储写入失败，本关蜜罐币暂未入账，请释放存储空间后重试</span>
+                    </div>
+                  )}
                   <div className="mt-4 flex flex-wrap justify-center gap-2.5">
                     <button
                       type="button"
@@ -3794,6 +3816,11 @@ export function FurryNeonBreakoutModal({
                       <span>
                         结算奖励 +{hud.lastRewardCoins} 蜜罐币（本局累计 +{hud.totalSessionCoins} 币）
                       </span>
+                    </div>
+                  )}
+                  {hud.coinSaveFailed && (
+                    <div className="px-plate mt-2 inline-flex flex-wrap items-center justify-center gap-1 border-rose-400 px-3 py-1 text-[11px] font-bold text-rose-200">
+                      <span>× 账本存储写入失败，本局蜜罐币暂未入账，请释放存储空间后重试</span>
                     </div>
                   )}
                   <div className="mt-4 flex gap-2.5">

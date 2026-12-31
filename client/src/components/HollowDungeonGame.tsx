@@ -799,6 +799,7 @@ interface SavedRoguelikeRun {
   clearedCombatRooms: Set<string>;
   killedEnemyIds: Set<string>;
   enemyRemainingHp: Record<string, number>;
+  bossFightElapsedByRoom: Record<string, number>;
   brokenDestructibleIds: Set<string>;
   claimedSecretWallRoomIds: Set<string>;
   droppedWeaponsByRoom: Record<string, DroppedWeapon[]>;
@@ -899,6 +900,7 @@ interface PersistedRoguelikeRunV1 {
   clearedCombatRooms: string[];
   killedEnemyIds: string[];
   enemyRemainingHp: Record<string, number>;
+  bossFightElapsedByRoom?: Record<string, number>;
   brokenDestructibleIds: string[];
   claimedSecretWallRoomIds?: string[];
   droppedWeaponsByRoom: Record<string, DroppedWeapon[]>;
@@ -2037,6 +2039,8 @@ function createInitialSim() {
     runElapsedMs: 0,
     bossFightStartedAtMs: 0,
     bossFightElapsedMs: 0,
+    bossFightElapsedByRoom: {} as Record<string, number>,
+    bossFightResumedDamaged: false,
     enemiesDefeated: 0,
     maxCombo: 0,
     totalRoomsVisited: 1,
@@ -4273,6 +4277,7 @@ export function HollowDungeonGame({
       key === 'vitality' &&
       bRules.maxHpCap !== null &&
       !bRules.noHeal &&
+      sim.maxHp >= bRules.maxHpCap &&
       sim.hp >= sim.maxHp
     ) {
       spawnText(sim.px, sim.py - 44, '脆壳之锁：已满血无需回复', '#fb7185', true);
@@ -4355,6 +4360,7 @@ export function HollowDungeonGame({
       spawnText(sim.px, sim.py - 44, `致命直觉！暴击率 +10% & 暴伤提升`, '#facc15', true);
     } else if (key === 'vitality') {
       const bRules = getBindingRules();
+      const prevMaxHp = sim.maxHp;
       const hpCap = bRules.maxHpCap ?? DEFAULT_MAX_HP_CAP;
       sim.maxHp =
         bRules.maxHpCap !== null
@@ -4370,7 +4376,7 @@ export function HollowDungeonGame({
           ? '束缚生效：体魄加血/回血已被封印'
           : bRules.noHeal
             ? '铁壁体魄！最大生命 +1（断泉之锁禁回血）'
-            : bRules.maxHpCap !== null
+            : bRules.maxHpCap !== null && sim.maxHp <= prevMaxHp
               ? '脆壳之锁：血限已锁定，仅回复 2 生命'
               : '铁壁体魄！+1最大生命 & 回复2心',
         '#fb7185',
@@ -4604,10 +4610,29 @@ export function HollowDungeonGame({
 
     // Persist remaining HP of any still-alive enemies in the room we're leaving (so damaged mobs stay damaged!)
     if (sim.roomId && sim.roomId !== nextId) {
+      let prevRoomHasLivingBoss = false;
       for (const prevEn of sim.enemies) {
         if (prevEn.hp > 0) {
           sim.enemyRemainingHp[prevEn.id] = prevEn.hp;
+          if (prevEn.kind === 'boss') prevRoomHasLivingBoss = true;
         }
+      }
+      if (
+        !mapOverride &&
+        prevRoomHasLivingBoss &&
+        !sim.bossFightResumedDamaged &&
+        sim.bossFightElapsedMs > 0
+      ) {
+        const prevBossElapsed = Object.prototype.hasOwnProperty.call(
+          sim.bossFightElapsedByRoom,
+          sim.roomId
+        )
+          ? sim.bossFightElapsedByRoom[sim.roomId]
+          : 0;
+        sim.bossFightElapsedByRoom[sim.roomId] = Math.max(
+          prevBossElapsed,
+          Math.round(sim.bossFightElapsedMs)
+        );
       }
       const prevRoom = !mapOverride ? map.rooms[sim.roomId] : undefined;
       if (
@@ -4816,6 +4841,7 @@ export function HollowDungeonGame({
     // Already-killed individual enemies NEVER respawn on this floor, and surviving enemies keep their remaining HP!
     const bossAlreadyDead = prog.clearedBossRooms.includes(def.id);
     const combatAlreadyCleared = sim.clearedCombatRooms.has(def.id);
+    let bossSpawnedDamaged = false;
     if (combatAlreadyCleared) {
       sim.enemies = [];
     } else {
@@ -4832,6 +4858,9 @@ export function HollowDungeonGame({
         .map((e) => {
           const savedHp = sim.enemyRemainingHp[e.id];
           if (savedHp !== undefined && savedHp > 0 && savedHp < e.maxHp) {
+            if (e.kind === 'boss') {
+              bossSpawnedDamaged = true;
+            }
             if (e.kind === 'boss' && e.bossRuntime) {
               const restoredPhase: 1 | 2 | 3 =
                 savedHp / Math.max(1, e.maxHp) <= 0.25
@@ -4872,11 +4901,16 @@ export function HollowDungeonGame({
       }
     }
 
-    // Track single-boss encounter start time for accurate Hall of Gods bestTimeMs
-    sim.bossFightStartedAtMs = sim.enemies.some((e) => e.kind === 'boss' && e.hp > 0)
-      ? performance.now()
-      : 0;
-    sim.bossFightElapsedMs = 0;
+    // Track single-boss encounter cumulative elapsed time for accurate Hall of Gods bestTimeMs
+    const hasLivingBoss = sim.enemies.some((e) => e.kind === 'boss' && e.hp > 0);
+    const savedBossElapsed =
+      hasLivingBoss &&
+      Object.prototype.hasOwnProperty.call(sim.bossFightElapsedByRoom, def.id)
+        ? Math.max(0, sim.bossFightElapsedByRoom[def.id] ?? 0)
+        : 0;
+    sim.bossFightStartedAtMs = hasLivingBoss ? performance.now() : 0;
+    sim.bossFightElapsedMs = savedBossElapsed;
+    sim.bossFightResumedDamaged = hasLivingBoss && bossSpawnedDamaged && savedBossElapsed <= 0;
 
     // Smoothly crossfade biome-native BGM for this room's mood (explore / combat / treasure / special / boss)!
     syncRoomBgm(map, def, sim.enemies.length, 0.72);
@@ -5073,6 +5107,7 @@ export function HollowDungeonGame({
     sim.perfectDodgeRings = [];
     sim.bossFightStartedAtMs = 0;
     sim.bossFightElapsedMs = 0;
+    sim.bossFightResumedDamaged = false;
     sim.trophyLifted = false;
     if (!inFloorTransitionSwapRef.current) {
       sim.floorTransition = null;
@@ -5149,6 +5184,7 @@ export function HollowDungeonGame({
     sim.clearedCombatRooms.clear();
     sim.killedEnemyIds.clear();
     sim.enemyRemainingHp = {};
+    sim.bossFightElapsedByRoom = {};
     sim.brokenDestructibleIds.clear();
     setRoomsWithUnopenedChest([]);
     const floorBind = getBindingRules();
@@ -5173,9 +5209,30 @@ export function HollowDungeonGame({
     const safePt = findSafeRoomPoint(curRoom, sim.px, sim.py);
 
     // Save current live enemy HPs before snapshotting!
+    let hasLivingBossBeforeParkour = false;
     for (const en of sim.enemies) {
-      if (en.hp > 0) sim.enemyRemainingHp[en.id] = en.hp;
-      else sim.killedEnemyIds.add(en.id);
+      if (en.hp > 0) {
+        sim.enemyRemainingHp[en.id] = en.hp;
+        if (en.kind === 'boss') hasLivingBossBeforeParkour = true;
+      } else {
+        sim.killedEnemyIds.add(en.id);
+      }
+    }
+    if (
+      hasLivingBossBeforeParkour &&
+      !sim.bossFightResumedDamaged &&
+      sim.bossFightElapsedMs > 0
+    ) {
+      const prevElapsed = Object.prototype.hasOwnProperty.call(
+        sim.bossFightElapsedByRoom,
+        curRoom.id
+      )
+        ? sim.bossFightElapsedByRoom[curRoom.id]
+        : 0;
+      sim.bossFightElapsedByRoom[curRoom.id] = Math.max(
+        prevElapsed,
+        Math.round(sim.bossFightElapsedMs)
+      );
     }
 
     const clonedDrops: Record<string, DroppedWeapon[]> = {};
@@ -5220,6 +5277,7 @@ export function HollowDungeonGame({
       clearedCombatRooms: new Set(sim.clearedCombatRooms),
       killedEnemyIds: new Set(sim.killedEnemyIds),
       enemyRemainingHp: { ...sim.enemyRemainingHp },
+      bossFightElapsedByRoom: { ...sim.bossFightElapsedByRoom },
       brokenDestructibleIds: new Set(sim.brokenDestructibleIds),
       claimedSecretWallRoomIds: new Set(sim.claimedSecretWallRoomIds),
       droppedWeaponsByRoom: clonedDrops,
@@ -5280,6 +5338,7 @@ export function HollowDungeonGame({
         sim.clearedCombatRooms.clear();
         sim.killedEnemyIds.clear();
         sim.enemyRemainingHp = {};
+        sim.bossFightElapsedByRoom = {};
         sim.brokenDestructibleIds.clear();
         sim.claimedSecretWallRoomIds.clear();
         setRoomsWithUnopenedChest([]);
@@ -5508,6 +5567,7 @@ export function HollowDungeonGame({
         sim.clearedCombatRooms = new Set(saved.clearedCombatRooms);
         sim.killedEnemyIds = new Set(saved.killedEnemyIds);
         sim.enemyRemainingHp = { ...saved.enemyRemainingHp };
+        sim.bossFightElapsedByRoom = { ...saved.bossFightElapsedByRoom };
         sim.brokenDestructibleIds = new Set(saved.brokenDestructibleIds);
         sim.claimedSecretWallRoomIds = new Set(saved.claimedSecretWallRoomIds);
         sim.droppedWeaponsByRoom = saved.droppedWeaponsByRoom;
@@ -5573,13 +5633,34 @@ export function HollowDungeonGame({
     const enemyHpCopy: Record<string, number> = {
       ...(midRunSnap ? midRunSnap.enemyRemainingHp : sim.enemyRemainingHp),
     };
+    const bossElapsedCopy: Record<string, number> = {
+      ...(midRunSnap ? midRunSnap.bossFightElapsedByRoom : sim.bossFightElapsedByRoom),
+    };
     const killedIdsSet = new Set<string>(
       midRunSnap ? midRunSnap.killedEnemyIds : sim.killedEnemyIds
     );
     if (!midRunSnap) {
+      let livingBossInCurrentRoom = false;
       for (const en of sim.enemies) {
-        if (en.hp > 0) enemyHpCopy[en.id] = en.hp;
-        else killedIdsSet.add(en.id);
+        if (en.hp > 0) {
+          enemyHpCopy[en.id] = en.hp;
+          if (en.kind === 'boss') livingBossInCurrentRoom = true;
+        } else {
+          killedIdsSet.add(en.id);
+        }
+      }
+      if (
+        livingBossInCurrentRoom &&
+        !sim.bossFightResumedDamaged &&
+        sim.bossFightElapsedMs > 0
+      ) {
+        const prevCopyElapsed = Object.prototype.hasOwnProperty.call(bossElapsedCopy, targetRoomId)
+          ? bossElapsedCopy[targetRoomId]
+          : 0;
+        bossElapsedCopy[targetRoomId] = Math.max(
+          prevCopyElapsed,
+          Math.round(sim.bossFightElapsedMs)
+        );
       }
     }
 
@@ -5694,6 +5775,7 @@ export function HollowDungeonGame({
       clearedCombatRooms: clearedArr,
       killedEnemyIds: Array.from(killedIdsSet),
       enemyRemainingHp: enemyHpCopy,
+      bossFightElapsedByRoom: bossElapsedCopy,
       brokenDestructibleIds: Array.from(
         midRunSnap ? midRunSnap.brokenDestructibleIds : sim.brokenDestructibleIds
       ),
@@ -6022,6 +6104,25 @@ export function HollowDungeonGame({
         for (const [eid, rawHp] of Object.entries(persisted.enemyRemainingHp)) {
           if (typeof rawHp === 'number' && Number.isFinite(rawHp) && rawHp > 0) {
             sim.enemyRemainingHp[eid] = rawHp;
+          }
+        }
+      }
+      sim.bossFightElapsedByRoom = {};
+      if (
+        persisted.bossFightElapsedByRoom &&
+        typeof persisted.bossFightElapsedByRoom === 'object' &&
+        !Array.isArray(persisted.bossFightElapsedByRoom)
+      ) {
+        for (const [rid, rawMs] of Object.entries(persisted.bossFightElapsedByRoom)) {
+          if (
+            rid === '__proto__' ||
+            rid === 'constructor' ||
+            rid === 'prototype'
+          ) {
+            continue;
+          }
+          if (typeof rawMs === 'number' && Number.isFinite(rawMs) && rawMs > 0) {
+            sim.bossFightElapsedByRoom[rid] = Math.round(rawMs);
           }
         }
       }
@@ -6358,6 +6459,7 @@ export function HollowDungeonGame({
     sim.clearedCombatRooms.clear();
     sim.killedEnemyIds.clear();
     sim.enemyRemainingHp = {};
+    sim.bossFightElapsedByRoom = {};
     sim.brokenDestructibleIds.clear();
     setRoomsWithUnopenedChest([]);
     clearAllInputs();
@@ -6533,6 +6635,7 @@ export function HollowDungeonGame({
     sim.clearedCombatRooms.clear();
     sim.killedEnemyIds.clear();
     sim.enemyRemainingHp = {};
+    sim.bossFightElapsedByRoom = {};
     sim.brokenDestructibleIds.clear();
     setRoomsWithUnopenedChest([]);
     sim.checkpointRoom = pkMap.startRoomId;
@@ -6599,7 +6702,10 @@ export function HollowDungeonGame({
     const bRules = getBindingRules();
     const vitalitySealed = bRules.isRadiant || (bRules.maxHpCap !== null && bRules.noHeal);
     const vitalityFullHpShell =
-      bRules.maxHpCap !== null && !bRules.noHeal && simRef.current.hp >= simRef.current.maxHp;
+      bRules.maxHpCap !== null &&
+      !bRules.noHeal &&
+      simRef.current.maxHp >= bRules.maxHpCap &&
+      simRef.current.hp >= simRef.current.maxHp;
 
     // 1) Talent 3-Choice: Slot 0 is ALWAYS class-exclusive mastery ('summonMastery') when not yet maxed!
     const curTalents = talentsRef.current;
@@ -6761,6 +6867,7 @@ export function HollowDungeonGame({
     sim.clearedCombatRooms.clear();
     sim.killedEnemyIds.clear();
     sim.enemyRemainingHp = {};
+    sim.bossFightElapsedByRoom = {};
     sim.brokenDestructibleIds.clear();
     setRoomsWithUnopenedChest([]);
     sim.checkpointRoom = arenaRoom.id;
@@ -7010,6 +7117,8 @@ export function HollowDungeonGame({
     bindingsArg?: DungeonBindingId[],
     retry?: DuelSetup
   ) => {
+    hallOfGodsOpenRef.current = false;
+    setHallOfGodsOpen(false);
     if (
       !retry &&
       !hallOfGodsRef.current.active &&
@@ -7042,7 +7151,6 @@ export function HollowDungeonGame({
       }
     }
 
-    setHallOfGodsOpen(false);
     setIsParkourMode(false);
     isParkourModeRef.current = false;
     setTrainingMode(false);
@@ -7154,6 +7262,7 @@ export function HollowDungeonGame({
     sim.clearedCombatRooms.clear();
     sim.killedEnemyIds.clear();
     sim.enemyRemainingHp = {};
+    sim.bossFightElapsedByRoom = {};
     sim.brokenDestructibleIds.clear();
     clearAllInputs();
 
@@ -7385,6 +7494,7 @@ export function HollowDungeonGame({
     sim.clearedCombatRooms.clear();
     sim.killedEnemyIds.clear();
     sim.enemyRemainingHp = {};
+    sim.bossFightElapsedByRoom = {};
     sim.brokenDestructibleIds.clear();
     setRoomsWithUnopenedChest([]);
     sim.checkpointRoom = arenaRoom.id;
@@ -7845,6 +7955,7 @@ export function HollowDungeonGame({
     sim.clearedCombatRooms.clear();
     sim.killedEnemyIds.clear();
     sim.enemyRemainingHp = {};
+    sim.bossFightElapsedByRoom = {};
     sim.brokenDestructibleIds.clear();
     sim.secretWallsByRoom = { [courtyardRoom.id]: null };
     setRoomsWithUnopenedChest([]);
@@ -8775,6 +8886,8 @@ export function HollowDungeonGame({
       const isBackstab =
         !quietHit &&
         !options?.rawExact &&
+        !options?.isDoT &&
+        options?.isDirectPlayerHit !== false &&
         activeHeldQuirk.kind === 'swiftBackstab' &&
         ((sim.px < en.x && en.facing === 1) || (sim.px > en.x && en.facing === -1));
       const rBonus = getRelicBonuses();
@@ -9408,13 +9521,16 @@ export function HollowDungeonGame({
         setFloorProgress(nextProg);
         floorProgressRef.current = nextProg;
 
+        delete sim.bossFightElapsedByRoom[sim.roomId];
         // Record statue light-up in Hall of Gods whenever ANY biome Boss is defeated!
         const hogElapsed = hallOfGodsRef.current.active
           ? Math.max(
               1000,
               Math.round(sim.runElapsedMs > 0 ? sim.runElapsedMs : sim.bossFightElapsedMs)
             )
-          : Math.max(1000, Math.round(sim.bossFightElapsedMs));
+          : sim.bossFightResumedDamaged
+            ? 0
+            : Math.max(1000, Math.round(sim.bossFightElapsedMs));
         const hogResult = recordHallOfGodsClear(
           hallOfGodsRef.current.active ? hallOfGodsRef.current.biomeId : map.biome.id,
           hogElapsed,
@@ -10193,6 +10309,23 @@ export function HollowDungeonGame({
         sim.gold -= hireCost;
       }
 
+      let blacksmithTargetWeaponId: FurryWeaponId | null = null;
+      if (shrine.kind === 'blacksmith' && !getBindingRules().lockStarterWeapon) {
+        const trialSet = new Set(trialWeaponIdsRef.current);
+        const activeWid = inventoryRef.current[activeSlotRef.current] ?? inventoryRef.current[0];
+        if (activeWid && !trialSet.has(activeWid)) {
+          blacksmithTargetWeaponId = activeWid;
+        } else {
+          blacksmithTargetWeaponId =
+            inventoryRef.current.find((id) => !trialSet.has(id)) ?? null;
+        }
+        if (!blacksmithTargetWeaponId) {
+          soundEngine.playClick();
+          spawnText(shrine.x, shrine.y - 46, '试炼临时神器无法锻造，请先切换永久武器', '#fbbf24');
+          return;
+        }
+      }
+
       const nextProg: FloorProgress = {
         ...prog,
         usedEvents: [...prog.usedEvents, shrine.id],
@@ -10372,8 +10505,8 @@ export function HollowDungeonGame({
         if (getBindingRules().lockStarterWeapon) {
           sim.gold += 35;
           spawnText(shrine.x, shrine.y - 46, '锈刃之锁：武器锻造已封印 (+35G)', '#f59e0b');
-        } else {
-          const wid = inventoryRef.current[activeSlotRef.current] ?? inventoryRef.current[0];
+        } else if (blacksmithTargetWeaponId) {
+          const wid = blacksmithTargetWeaponId;
           const curLv = upgradesRef.current[wid] ?? 0;
           const nextLv = curLv + 1;
           const nextUp = { ...upgradesRef.current, [wid]: nextLv };
@@ -13946,13 +14079,16 @@ export function HollowDungeonGame({
                 returnFromParkour(true);
               } else {
                 soundEngine.playSecretUnlock();
-                setPopup({
+                clearAllInputsRef.current();
+                const nextPopup: NonNullable<typeof popup> = {
                   icon: 'trophy',
                   title: '极难绒锋试炼 · 全三关通关！',
                   desc: '你以神级操作征服了绒锋锯齿回廊、苍白尖刺高塔与终极五锯连弹绝境！点击下方按钮即可携本职业传奇神器直接返回肉鸽地牢继续探险！',
                   actionLabel: '携传奇神器返回肉鸽 ▼',
                   onConfirm: () => returnFromParkour(true),
-                });
+                };
+                popupRef.current = nextPopup;
+                setPopup(nextPopup);
               }
             } else if (room.portal.isFinalVictory) {
               // Step through 3-5 Boss Portal -> Enter bespoke 3-6 Victory Hall ("星穹荣耀殿堂")!
@@ -13993,6 +14129,7 @@ export function HollowDungeonGame({
                   sim.clearedCombatRooms.clear();
                   sim.killedEnemyIds.clear();
                   sim.enemyRemainingHp = {};
+                  sim.bossFightElapsedByRoom = {};
                   sim.brokenDestructibleIds.clear();
                   setRoomsWithUnopenedChest([]);
                   sim.checkpointRoom = hallRoom.id;
@@ -16201,6 +16338,11 @@ export function HollowDungeonGame({
             sim.vx = 0;
             sim.vy = -1.5;
             sim.diveSlamActive = false;
+            sim.grapplingHook = null;
+            sim.dashMs = 0;
+            sim.chargeActive = false;
+            sim.chargeMs = 0;
+            sim.chargeMaxedNotified = false;
             sim.perfectDodgeSlowMoMs = 0;
             sim.perfectDodgeCooldownMs = 0;
             sim.perfectDodgeCounterMs = 0;
@@ -16237,6 +16379,11 @@ export function HollowDungeonGame({
           sim.vx = 0;
           sim.vy = -1.5;
           sim.diveSlamActive = false;
+          sim.grapplingHook = null;
+          sim.dashMs = 0;
+          sim.chargeActive = false;
+          sim.chargeMs = 0;
+          sim.chargeMaxedNotified = false;
           spawnRing(sim.px, sim.py - 16, 32, '#38bdf8', 260);
           spawnText(sim.px, sim.py - 42, '返回最近跑酷点', '#7dd3fc');
         } else {
@@ -23439,7 +23586,7 @@ export function HollowDungeonGame({
                   ) : (
                   <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                     {bossPostDraft.talentChoices.map((tKey) => {
-                      const meta = getTalentDisplayMeta(selectedClass, tKey, bRules);
+                      const meta = getTalentDisplayMeta(selectedClass, tKey, bRules, hud.maxHp);
                       const curLv = talents[tKey];
                       const isExclusive = tKey === 'summonMastery';
                       const picked = bossPostDraft.talentPicked === tKey;

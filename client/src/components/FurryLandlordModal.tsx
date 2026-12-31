@@ -18,7 +18,11 @@ import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { StorySpeakerPortrait, resolvePlayerPortraitSpeakerId } from './PixelPortrait';
 import { EDITION } from '../lib/editionConfig';
-import { isElementTopmostDialog } from '../lib/externalDialogTracker';
+import {
+  isElementOccludedByBlockingDialog,
+  isElementTopmostDialog,
+  subscribeVisibleDialogs,
+} from '../lib/externalDialogTracker';
 
 // ============================================================================
 // 1. Types, Constants & Arena Configs
@@ -1668,6 +1672,7 @@ export function FurryLandlordModal({
   const [settlement, setSettlement] = useState<SettlementSummary | null>(null);
   const [turnTransitioning, setTurnTransitioning] = useState<boolean>(false);
   const [confirmExit, setConfirmExit] = useState<boolean>(false);
+  const [isOccluded, setIsOccluded] = useState<boolean>(false);
 
   // Refs for timers, drag selection & stale-callback prevention
   const timersRef = useRef<number[]>([]);
@@ -1962,6 +1967,22 @@ export function FurryLandlordModal({
       window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
     };
   }, [clearTimers]);
+
+  // Track whether another visible dialog occludes this modal so AI timers pause while covered
+  useEffect(() => {
+    if (!open) {
+      setIsOccluded(false);
+      return;
+    }
+    const syncOccluded = () => {
+      setIsOccluded(isElementOccludedByBlockingDialog(modalRef.current));
+    };
+    syncOccluded();
+    const unsubscribe = subscribeVisibleDialogs(syncOccluded);
+    return () => {
+      unsubscribe();
+    };
+  }, [open]);
 
   // Global pointer-up / cancel / blur listener to end drag-select cleanly
   useEffect(() => {
@@ -2470,7 +2491,7 @@ export function FurryLandlordModal({
   // ==========================================================================
 
   useEffect(() => {
-    if (!open || turnTransitioning) return;
+    if (!open || turnTransitioning || confirmExit || showRules || isOccluded) return;
     if (phase !== 'bidding' && phase !== 'playing') return;
     if (currentTurn === 0) return; // Player's turn
 
@@ -2510,6 +2531,9 @@ export function FurryLandlordModal({
   }, [
     open,
     turnTransitioning,
+    confirmExit,
+    showRules,
+    isOccluded,
     phase,
     currentTurn,
     hands,
@@ -2650,7 +2674,12 @@ export function FurryLandlordModal({
 
   const isActivePlayingForfeit = useCallback(() => {
     const m = activeMatchRef.current;
-    return m.phase === 'playing' && m.landlordSeat !== null && !m.settled;
+    return (
+      m.phase === 'playing' &&
+      m.landlordSeat !== null &&
+      !m.settled &&
+      m.pendingWinnerSeat === null
+    );
   }, []);
 
   const confirmExitTargetRef = useRef<'close' | 'lobby'>('close');

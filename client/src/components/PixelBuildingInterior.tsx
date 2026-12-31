@@ -891,6 +891,9 @@ export function PixelBuildingInterior({
       clearGamepadDirs();
       pathQueueRef.current = [];
       pendingHotspotRef.current = null;
+      petBubbleRef.current = null;
+      activeEmoteRef.current = null;
+      vfxRef.current.clear();
       clearPlayerActionRef.current();
       if (toastTimerRef.current !== null) {
         window.clearTimeout(toastTimerRef.current);
@@ -1554,6 +1557,24 @@ export function PixelBuildingInterior({
   const activateHotspotRef = useRef(activateHotspot);
   activateHotspotRef.current = activateHotspot;
 
+  const handleSecondaryAction = useCallback(() => {
+    const act = playerActionRef.current;
+    if (!act || !onTriggerSpecial) return;
+    soundEngine.playSecretUnlock();
+    if (act.propId === 'studentDesk') {
+      onTriggerSpecial('school_story');
+    } else if (act.propId === 'velvetSofa') {
+      onTriggerSpecial('zhaosheng_story');
+    } else if (act.propId === 'radarMonitor') {
+      onTriggerSpecial('fortress_story');
+    }
+  }, [onTriggerSpecial]);
+
+  const handleSecondaryActionRef = useRef(handleSecondaryAction);
+  handleSecondaryActionRef.current = handleSecondaryAction;
+
+  const lastInteractAtRef = useRef<number>(0);
+
   const interactNearest = useCallback((): boolean => {
     if (
       modalOpenRef.current ||
@@ -1563,6 +1584,21 @@ export function PixelBuildingInterior({
       getActiveStoryCutscene().active
     ) {
       return false;
+    }
+    const now = performance.now();
+    if (now - lastInteractAtRef.current < 120) {
+      return false;
+    }
+    if (
+      playerActionRef.current?.durationMs !== undefined ||
+      pendingDialogTimerRef.current !== null
+    ) {
+      return false;
+    }
+    if (playerActionRef.current?.secondaryLabel) {
+      lastInteractAtRef.current = now;
+      handleSecondaryActionRef.current();
+      return true;
     }
     const av = avatarRef.current;
     const spots = effectiveHotspotsRef.current;
@@ -1576,6 +1612,7 @@ export function PixelBuildingInterior({
       }
     }
     if (closest) {
+      lastInteractAtRef.current = now;
       activateHotspotRef.current(closest);
       return true;
     }
@@ -1584,19 +1621,6 @@ export function PixelBuildingInterior({
 
   const interactNearestRef = useRef(interactNearest);
   interactNearestRef.current = interactNearest;
-
-  const handleSecondaryAction = useCallback(() => {
-    const act = playerActionRef.current;
-    if (!act || !onTriggerSpecial) return;
-    soundEngine.playSecretUnlock();
-    if (act.propId === 'studentDesk') {
-      onTriggerSpecial('school_story');
-    } else if (act.propId === 'velvetSofa') {
-      onTriggerSpecial('zhaosheng_story');
-    } else if (act.propId === 'radarMonitor') {
-      onTriggerSpecial('fortress_story');
-    }
-  }, [onTriggerSpecial]);
 
   const isSceneClickBlocked = () =>
     Boolean(

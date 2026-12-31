@@ -318,7 +318,21 @@ export function PixelArcadeHall({
   });
   const needsCameraSnapRef = useRef(true);
   const wasScrollableRef = useRef(false);
-  const lastScrollMetricsRef = useRef({ scrollW: 0, clientW: 0, scrollL: -1 });
+  const lastScrollMetricsRef = useRef({
+    scrollW: 0,
+    clientW: 0,
+    scrollL: 0,
+    maxScroll: 0,
+    measured: false,
+    canPanLeft: false,
+    canPanRight: false,
+    visMin: 0,
+    visMax: ARCADE_W,
+    visClipped: false,
+    lastVisCommitAt: 0,
+    lastScrollMoveAt: 0,
+    visSettleTimer: null as number | null,
+  });
   const pickerBackdropDownRef = useRef(false);
   const moreMenuBackdropDownRef = useRef(false);
 
@@ -527,54 +541,132 @@ export function PixelArcadeHall({
     };
   }, []);
 
-  const syncArcadeViewport = useCallback(() => {
-    const el = stageScrollRef.current;
-    if (!el || el.scrollWidth <= el.clientWidth + 2) {
-      setCanPan((prev) => (prev.left || prev.right ? { left: false, right: false } : prev));
-      setVisWorldX((prev) =>
-        prev.clipped || prev.min !== 0 || prev.max !== ARCADE_W
-          ? { min: 0, max: ARCADE_W, clipped: false }
-          : prev
-      );
+  const measureScrollMetrics = useCallback((scrollEl?: HTMLDivElement | null) => {
+    const el = scrollEl ?? stageScrollRef.current;
+    const m = lastScrollMetricsRef.current;
+    if (!el) {
+      m.scrollW = 0;
+      m.clientW = 0;
+      m.scrollL = 0;
+      m.maxScroll = 0;
+      m.measured = false;
+      return m;
+    }
+    const sw = el.scrollWidth;
+    const cw = el.clientWidth;
+    m.scrollW = sw;
+    m.clientW = cw;
+    m.scrollL = el.scrollLeft;
+    m.maxScroll = Math.max(0, sw - cw);
+    m.measured = sw > 0 && cw > 0;
+    return m;
+  }, []);
+
+  const syncArcadeViewport = useCallback((forceCommit = false) => {
+    const m = lastScrollMetricsRef.current;
+    if (m.scrollW <= m.clientW + 2) {
+      if (m.visSettleTimer !== null) {
+        window.clearTimeout(m.visSettleTimer);
+        m.visSettleTimer = null;
+      }
+      if (m.canPanLeft || m.canPanRight) {
+        m.canPanLeft = false;
+        m.canPanRight = false;
+        setCanPan({ left: false, right: false });
+      }
+      if (m.visClipped || m.visMin !== 0 || m.visMax !== ARCADE_W) {
+        m.visMin = 0;
+        m.visMax = ARCADE_W;
+        m.visClipped = false;
+        m.lastVisCommitAt =
+          typeof performance !== 'undefined' && typeof performance.now === 'function'
+            ? performance.now()
+            : Date.now();
+        setVisWorldX((prev) =>
+          prev.clipped || prev.min !== 0 || prev.max !== ARCADE_W
+            ? { min: 0, max: ARCADE_W, clipped: false }
+            : prev
+        );
+      }
       return;
     }
-    const maxScroll = el.scrollWidth - el.clientWidth;
-    const nextLeft = el.scrollLeft > 12;
-    const nextRight = el.scrollLeft < maxScroll - 12;
-    setCanPan((prev) =>
-      prev.left === nextLeft && prev.right === nextRight
-        ? prev
-        : { left: nextLeft, right: nextRight }
-    );
-    const nextMin = Math.round(((el.scrollLeft / el.scrollWidth) * ARCADE_W) * 2) / 2;
+    const nextLeft = m.scrollL > 12;
+    const nextRight = m.scrollL < m.maxScroll - 12;
+    if (nextLeft !== m.canPanLeft || nextRight !== m.canPanRight) {
+      m.canPanLeft = nextLeft;
+      m.canPanRight = nextRight;
+      setCanPan({ left: nextLeft, right: nextRight });
+    }
+    const nextMin = Math.round(((m.scrollL / m.scrollW) * ARCADE_W) * 2) / 2;
     const nextMax =
-      Math.round((((el.scrollLeft + el.clientWidth) / el.scrollWidth) * ARCADE_W) * 2) / 2;
-    setVisWorldX((prev) =>
-      prev.clipped && prev.min === nextMin && prev.max === nextMax
-        ? prev
-        : { min: nextMin, max: nextMax, clipped: true }
-    );
+      Math.round((((m.scrollL + m.clientW) / m.scrollW) * ARCADE_W) * 2) / 2;
+    if (m.visClipped && m.visMin === nextMin && m.visMax === nextMax) {
+      return;
+    }
+    const now =
+      typeof performance !== 'undefined' && typeof performance.now === 'function'
+        ? performance.now()
+        : Date.now();
+    const clippedFlipped = !m.visClipped;
+    const deltaEnough =
+      Math.abs(nextMin - m.visMin) >= 10 || Math.abs(nextMax - m.visMax) >= 10;
+    const timeReady = now - m.lastVisCommitAt >= 100;
+    if (forceCommit || clippedFlipped || (deltaEnough && timeReady)) {
+      if (m.visSettleTimer !== null) {
+        window.clearTimeout(m.visSettleTimer);
+        m.visSettleTimer = null;
+      }
+      m.visMin = nextMin;
+      m.visMax = nextMax;
+      m.visClipped = true;
+      m.lastVisCommitAt = now;
+      setVisWorldX((prev) =>
+        prev.clipped && prev.min === nextMin && prev.max === nextMax
+          ? prev
+          : { min: nextMin, max: nextMax, clipped: true }
+      );
+    } else {
+      m.lastScrollMoveAt = now;
+      if (m.visSettleTimer === null) {
+        const scheduleSettle = (delayMs: number) => {
+          m.visSettleTimer = window.setTimeout(() => {
+            m.visSettleTimer = null;
+            const tNow =
+              typeof performance !== 'undefined' && typeof performance.now === 'function'
+                ? performance.now()
+                : Date.now();
+            const sinceMove = tNow - m.lastScrollMoveAt;
+            if (sinceMove < 110) {
+              scheduleSettle(Math.max(30, 120 - sinceMove));
+            } else {
+              syncArcadeViewportRef.current(true);
+            }
+          }, delayMs);
+        };
+        scheduleSettle(140);
+      }
+    }
   }, []);
 
   const centerCameraOnPlayer = useCallback(() => {
     const el = stageScrollRef.current;
     if (!el) return;
-    if (el.scrollWidth > el.clientWidth + 2) {
-      const maxScroll = el.scrollWidth - el.clientWidth;
+    const m = measureScrollMetrics(el);
+    if (m.scrollW > m.clientW + 2) {
       const targetLeft = Math.round(
-        (avatarRef.current.x / ARCADE_W) * el.scrollWidth - el.clientWidth / 2
+        (avatarRef.current.x / ARCADE_W) * m.scrollW - m.clientW / 2
       );
-      const clamped = Math.max(0, Math.min(maxScroll, targetLeft));
+      const clamped = Math.max(0, Math.min(m.maxScroll, targetLeft));
       try {
         el.scrollTo({ left: clamped, behavior: 'instant' as ScrollBehavior });
       } catch {
         el.scrollLeft = clamped;
       }
-      if (Math.abs(el.scrollLeft - clamped) > 1) el.scrollLeft = clamped;
+      m.scrollL = clamped;
       wasScrollableRef.current = true;
     }
-    syncArcadeViewport();
-  }, [syncArcadeViewport]);
+    syncArcadeViewport(true);
+  }, [measureScrollMetrics, syncArcadeViewport]);
 
   const syncArcadeViewportRef = useRef(syncArcadeViewport);
   syncArcadeViewportRef.current = syncArcadeViewport;
@@ -583,13 +675,18 @@ export function PixelArcadeHall({
 
   const panBy = useCallback((dir: -1 | 1) => {
     const el = stageScrollRef.current;
-    if (!el || el.scrollWidth <= el.clientWidth) return;
+    if (!el) return;
+    const m = lastScrollMetricsRef.current;
+    if (!m.measured || m.scrollW <= 0 || m.clientW <= 0) {
+      measureScrollMetrics(el);
+    }
+    if (m.scrollW <= m.clientW) return;
     needsCameraSnapRef.current = false;
-    const step = Math.max(160, Math.round(el.clientWidth * 0.65));
+    const step = Math.max(160, Math.round(m.clientW * 0.65));
     el.scrollBy({ left: dir * step, behavior: 'smooth' });
-  }, []);
+  }, [measureScrollMetrics]);
 
-  // Center horizontal panoramic viewport on player + keep canPan & visWorldX synced across resize/scroll
+  // Center horizontal panoramic viewport on player + keep canPan & visWorldX synced across resize/scroll (zero 60Hz DOM layout thrashing)
   useEffect(() => {
     const scrollEl = stageScrollRef.current;
     const canvasEl = canvasRef.current;
@@ -597,17 +694,19 @@ export function PixelArcadeHall({
     const trySnap = (allowClear: boolean) => {
       if (!needsCameraSnapRef.current) return;
       const el = stageScrollRef.current;
-      if (el && el.scrollWidth > el.clientWidth + 2) {
+      const m = measureScrollMetrics(el);
+      if (el && m.scrollW > m.clientW + 2) {
         centerCameraOnPlayer();
         if (allowClear) {
           needsCameraSnapRef.current = false;
         }
       } else {
-        syncArcadeViewport();
+        syncArcadeViewport(true);
       }
     };
     const syncViewport = () => {
-      const isScrollable = Boolean(scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth + 2);
+      const m = measureScrollMetrics(scrollEl);
+      const isScrollable = m.scrollW > m.clientW + 2;
       const becameScrollable = isScrollable && !wasScrollableRef.current;
       wasScrollableRef.current = isScrollable;
       if (isScrollable && (needsCameraSnapRef.current || becameScrollable)) {
@@ -615,10 +714,24 @@ export function PixelArcadeHall({
         needsCameraSnapRef.current = false;
         return;
       }
-      syncArcadeViewport();
+      syncArcadeViewport(true);
+    };
+    const onStageScroll = () => {
+      if (!scrollEl) return;
+      const m = lastScrollMetricsRef.current;
+      if (!m.measured || m.scrollW <= 0 || m.clientW <= 0) {
+        measureScrollMetrics(scrollEl);
+      } else {
+        m.scrollL = scrollEl.scrollLeft;
+      }
+      syncArcadeViewport(false);
     };
     const cancelPendingSnap = () => {
-      if (scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth + 2) {
+      const m = lastScrollMetricsRef.current;
+      if (scrollEl && (!m.measured || m.scrollW <= 0 || m.clientW <= 0)) {
+        measureScrollMetrics(scrollEl);
+      }
+      if (m.scrollW > m.clientW + 2) {
         needsCameraSnapRef.current = false;
       }
     };
@@ -644,7 +757,7 @@ export function PixelArcadeHall({
       if (canvasEl) ro.observe(canvasEl);
     }
     window.addEventListener('resize', syncViewport, { passive: true });
-    scrollEl?.addEventListener('scroll', syncArcadeViewport, { passive: true });
+    scrollEl?.addEventListener('scroll', onStageScroll, { passive: true });
     scrollEl?.addEventListener('pointerdown', cancelPendingSnap, { passive: true });
     scrollEl?.addEventListener('touchstart', cancelPendingSnap, { passive: true });
     return () => {
@@ -653,11 +766,15 @@ export function PixelArcadeHall({
       window.clearTimeout(fallbackTimer);
       ro?.disconnect();
       window.removeEventListener('resize', syncViewport);
-      scrollEl?.removeEventListener('scroll', syncArcadeViewport);
+      scrollEl?.removeEventListener('scroll', onStageScroll);
       scrollEl?.removeEventListener('pointerdown', cancelPendingSnap);
       scrollEl?.removeEventListener('touchstart', cancelPendingSnap);
+      if (lastScrollMetricsRef.current.visSettleTimer !== null) {
+        window.clearTimeout(lastScrollMetricsRef.current.visSettleTimer);
+        lastScrollMetricsRef.current.visSettleTimer = null;
+      }
     };
-  }, [centerCameraOnPlayer, syncArcadeViewport]);
+  }, [centerCameraOnPlayer, measureScrollMetrics, syncArcadeViewport]);
 
   const executeStation = (station: ArcadeStationDef) => {
     setMoreMenuOpen(false);
@@ -1163,48 +1280,48 @@ export function PixelArcadeHall({
         }
       }
 
-      if (av.moving) {
-        const scrollEl = stageScrollRef.current;
-        if (scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth + 2) {
-          needsCameraSnapRef.current = false;
-          const maxScroll = scrollEl.scrollWidth - scrollEl.clientWidth;
-          const targetLeft = Math.max(
-            0,
-            Math.min(maxScroll, (av.x / ARCADE_W) * scrollEl.scrollWidth - scrollEl.clientWidth / 2)
-          );
-          const diff = targetLeft - scrollEl.scrollLeft;
-          if (Math.abs(diff) > 0.5) {
-            const alpha = Math.min(1, 1 - Math.exp(-9 * dt));
-            scrollEl.scrollLeft += diff * alpha;
+      const stageEl = stageScrollRef.current;
+      const m = lastScrollMetricsRef.current;
+      if (stageEl && (!m.measured || m.scrollW <= 0 || m.clientW <= 0)) {
+        const sw = stageEl.scrollWidth;
+        const cw = stageEl.clientWidth;
+        if (sw > 0 && cw > 0) {
+          m.scrollW = sw;
+          m.clientW = cw;
+          m.scrollL = stageEl.scrollLeft;
+          m.maxScroll = Math.max(0, sw - cw);
+          m.measured = true;
+          const isScrollable = sw > cw + 2;
+          const becameScrollable = isScrollable && !wasScrollableRef.current;
+          wasScrollableRef.current = isScrollable;
+          if (isScrollable && (needsCameraSnapRef.current || becameScrollable)) {
+            centerCameraOnPlayerRef.current();
+            needsCameraSnapRef.current = false;
+          } else {
+            syncArcadeViewportRef.current(true);
           }
         }
       }
 
-      const stageEl = stageScrollRef.current;
-      if (stageEl) {
-        const m = lastScrollMetricsRef.current;
-        const curScrollW = stageEl.scrollWidth;
-        const curClientW = stageEl.clientWidth;
-        const curScrollL = stageEl.scrollLeft;
-        const isScrollable = curScrollW > curClientW + 2;
-        const becameScrollable = isScrollable && !wasScrollableRef.current;
-        wasScrollableRef.current = isScrollable;
-        if (isScrollable && (needsCameraSnapRef.current || becameScrollable)) {
-          centerCameraOnPlayerRef.current();
+      if (av.moving) {
+        if (stageEl && m.scrollW > m.clientW + 2) {
           needsCameraSnapRef.current = false;
-          m.scrollW = stageEl.scrollWidth;
-          m.clientW = stageEl.clientWidth;
-          m.scrollL = stageEl.scrollLeft;
-        } else if (
-          Math.abs(curScrollW - m.scrollW) > 2 ||
-          Math.abs(curClientW - m.clientW) > 2 ||
-          Math.abs(curScrollL - m.scrollL) > 2
-        ) {
-          m.scrollW = curScrollW;
-          m.clientW = curClientW;
-          m.scrollL = curScrollL;
-          syncArcadeViewportRef.current();
+          const targetLeft = Math.max(
+            0,
+            Math.min(m.maxScroll, (av.x / ARCADE_W) * m.scrollW - m.clientW / 2)
+          );
+          const diff = targetLeft - m.scrollL;
+          if (Math.abs(diff) > 0.5) {
+            const alpha = Math.min(1, 1 - Math.exp(-9 * dt));
+            const nextScrollL = Math.max(0, Math.min(m.maxScroll, m.scrollL + diff * alpha));
+            stageEl.scrollLeft = nextScrollL;
+            m.scrollL = nextScrollL;
+            syncArcadeViewportRef.current(false);
+          }
         }
+      } else if (stageEl && m.scrollW > m.clientW + 2 && needsCameraSnapRef.current) {
+        centerCameraOnPlayerRef.current();
+        needsCameraSnapRef.current = false;
       }
 
       // Launch pending station only once the player arrives within reach (cancel if blocked far away)
@@ -1485,8 +1602,14 @@ export function PixelArcadeHall({
     pt.x = e.clientX;
     pt.y = e.clientY;
     const ctm = svg.getScreenCTM();
-    if (!ctm) return;
-    const loc = pt.matrixTransform(ctm.inverse());
+    if (!ctm || ctm.a === 0 || ctm.d === 0) return;
+    let inv: ReturnType<typeof ctm.inverse>;
+    try {
+      inv = ctm.inverse();
+    } catch {
+      return;
+    }
+    const loc = pt.matrixTransform(inv);
 
     // Check if user clicked on the roaming pet!
     const petPos = petRef.current;

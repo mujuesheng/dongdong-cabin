@@ -2988,7 +2988,7 @@ export function LyingFlatGame({
           ? Math.max(1, Math.round(sim.elapsedNightSec))
           : Math.max(0, Math.round(sim.elapsedNightSec)),
         hunterLevel: sim.hunter.level,
-        wave: sim.wave,
+        wave: sim.mode === 'endless' ? sim.wave : undefined,
         mode: sim.mode,
       });
       refreshMapMastery();
@@ -3079,7 +3079,9 @@ export function LyingFlatGame({
     targetRoom.doorClosed = false;
     targetRoom.isBreached = true;
     delete sim.roomAttackMs[targetRoom.id];
-    sim.hunter.path = [];
+    if (sim.hunter.state !== 'retreatHeal') {
+      sim.hunter.path = [];
+    }
     const dPos = tileToWorldCenter(targetRoom.doorTx, targetRoom.doorTy);
     const victim = sim.occupants.find((o) => o.id === targetRoom.ownerId);
     lyingFlatBgm.playAlarm();

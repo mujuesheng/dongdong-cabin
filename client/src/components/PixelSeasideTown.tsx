@@ -2794,6 +2794,15 @@ export function PixelSeasideTown({
         if (pathQueueRef.current.length > 0) pathQueueRef.current = [];
         if (pendingHotspotRef.current) pendingHotspotRef.current = null;
         if (pendingCameoRef.current) pendingCameoRef.current = null;
+        clearPendingPanelTimer();
+        if (poolDigTimerRef.current !== null) {
+          window.clearTimeout(poolDigTimerRef.current);
+          poolDigTimerRef.current = null;
+        }
+        if (diggingPoolRef.current !== null) {
+          diggingPoolRef.current = null;
+          setDiggingPool(null);
+        }
         avatarRef.current.moving = false;
         if (rafId) {
           window.cancelAnimationFrame(rafId);

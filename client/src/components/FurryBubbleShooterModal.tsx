@@ -977,6 +977,7 @@ export function FurryBubbleShooterModal({
   const [muted, setMuted] = useState(false);
   const mutedRef = useRef(false);
   const [walletCoins, setWalletCoins] = useState<number>(() => getTownHoneyCoins());
+  const [coinSaveFailed, setCoinSaveFailed] = useState(false);
   const [best, setBest] = useState<BubbleBestRecord>(() => loadBestRecord());
   const bestRef = useRef<BubbleBestRecord>(best);
 
@@ -1139,27 +1140,31 @@ export function FurryBubbleShooterModal({
     setBest(next);
   }, []);
 
-  const grantCoins = useCallback((amount: number) => {
-    const s = stateRef.current;
-    let safe = clamp(Math.round(amount), 0, 90);
-    if (s.mode === 'endless') {
-      const remainingCap = Math.max(0, 90 - s.endlessCoinsEarned);
-      safe = Math.min(safe, remainingCap);
-    }
-    if (safe <= 0) return 0;
-    const credit = tryAddTownHoneyCoins(safe);
-    setWalletCoins(credit.coins);
-    if (!credit.ok) {
-      s.lastRewardCoins = 0;
-      return 0;
-    }
-    if (s.mode === 'endless') {
-      s.endlessCoinsEarned = Math.min(90, s.endlessCoinsEarned + safe);
-    }
-    s.sessionCoins += credit.appliedDelta;
-    s.lastRewardCoins = credit.appliedDelta;
-    return credit.appliedDelta;
-  }, []);
+  const grantCoins = useCallback(
+    (amount: number): { ok: boolean; appliedDelta: number } => {
+      const s = stateRef.current;
+      let safe = clamp(Math.round(amount), 0, 90);
+      if (s.mode === 'endless') {
+        const remainingCap = Math.max(0, 90 - s.endlessCoinsEarned);
+        safe = Math.min(safe, remainingCap);
+      }
+      if (safe <= 0) return { ok: true, appliedDelta: 0 };
+      const credit = tryAddTownHoneyCoins(safe);
+      setWalletCoins(credit.coins);
+      if (!credit.ok) {
+        s.lastRewardCoins = 0;
+        return { ok: false, appliedDelta: 0 };
+      }
+      setCoinSaveFailed(false);
+      if (s.mode === 'endless') {
+        s.endlessCoinsEarned = Math.min(90, s.endlessCoinsEarned + safe);
+      }
+      s.sessionCoins += credit.appliedDelta;
+      s.lastRewardCoins = credit.appliedDelta;
+      return { ok: true, appliedDelta: credit.appliedDelta };
+    },
+    []
+  );
 
   const spawnVfx = useCallback(
     (
@@ -1256,6 +1261,7 @@ export function FurryBubbleShooterModal({
       s.mascotCheer = 0;
 
       if (resetRunStats) {
+        setCoinSaveFailed(false);
         s.score = 0;
         s.previousBest = Math.max(loadBestRecord().bestScore, bestRef.current.bestScore);
         s.combo = 0;
@@ -1457,6 +1463,7 @@ export function FurryBubbleShooterModal({
     const resetToReadyPreview = () => {
       const loadedBest = loadBestRecord();
       setWalletCoins(getTownHoneyCoins());
+      setCoinSaveFailed(false);
       bestRef.current = loadedBest;
       setBest(loadedBest);
       activePointerIdRef.current = null;
@@ -1740,12 +1747,14 @@ export function FurryBubbleShooterModal({
       s.shakeMag = 6;
       playSfx('gameover');
 
-      // Award consolation match Honey Coins (+15..+45) if player scored well and hasn't earned big clear coins yet
-      let reward = 0;
-      if (s.sessionCoins === 0 && s.score >= 300) {
-        reward = clamp(15 + Math.floor(s.score / 900) * 5, 15, 45);
-        const granted = grantCoins(reward);
-        if (granted <= 0) {
+      // Award scaled consolation Honey Coins (+4..+45) only after genuine play (prevents 3s suicide farming)
+      if (s.sessionCoins === 0 && s.score >= 600 && s.poppedTotal >= 12) {
+        const reward = clamp(Math.floor(s.score / 150), 3, 45);
+        const grantRes = grantCoins(reward);
+        if (!grantRes.ok) {
+          s.lastRewardCoins = 0;
+          setCoinSaveFailed(true);
+        } else if (grantRes.appliedDelta <= 0) {
           s.lastRewardCoins = 0;
         }
       } else {
@@ -2086,10 +2095,15 @@ export function FurryBubbleShooterModal({
         const targetMilestones = Math.floor(s.score / 2500);
         if (targetMilestones > s.endlessMilestoneCoinsGiven) {
           const gained = (targetMilestones - s.endlessMilestoneCoinsGiven) * 15;
-          s.endlessMilestoneCoinsGiven = targetMilestones;
-          const actual = grantCoins(gained);
-          if (actual > 0) {
-            spawnLabel(CANNON_X, 220, `★ 里程碑 +${actual} 蜜罐币`, '#fde047', 1.2);
+          const grantRes = grantCoins(gained);
+          if (grantRes.ok) {
+            s.endlessMilestoneCoinsGiven = targetMilestones;
+            if (grantRes.appliedDelta > 0) {
+              spawnLabel(CANNON_X, 220, `★ 里程碑 +${grantRes.appliedDelta} 蜜罐币`, '#fde047', 1.2);
+            }
+          } else {
+            setCoinSaveFailed(true);
+            spawnLabel(CANNON_X, 220, '⚠ 存档写入失败，蜜罐币暂未入账', '#fca5a5', 1.05);
           }
         }
       }
@@ -2121,7 +2135,10 @@ export function FurryBubbleShooterModal({
             15,
             90
           );
-          grantCoins(coinReward);
+          const grantRes = grantCoins(coinReward);
+          if (!grantRes.ok) {
+            setCoinSaveFailed(true);
+          }
           persistProgress(s.score, Math.min(STAGES.length + 1, stage.number + 1));
           s.phase = s.stageIndex === STAGES.length - 1 ? 'victory' : 'stageClear';
           s.phaseEnteredAt = performance.now();
@@ -2130,11 +2147,18 @@ export function FurryBubbleShooterModal({
         } else {
           // Endless all-clear jackpot! Spawn fresh 4-row wave and keep going!
           s.score += 1500;
-          const actual = grantCoins(25);
+          const grantRes = grantCoins(25);
+          if (!grantRes.ok) {
+            setCoinSaveFailed(true);
+          }
           spawnLabel(
             CANNON_X,
             200,
-            actual > 0 ? `✦ 全清奖励 +1500 · +${actual} 蜜罐币` : '✦ 全清奖励 +1500',
+            grantRes.ok && grantRes.appliedDelta > 0
+              ? `✦ 全清奖励 +1500 · +${grantRes.appliedDelta} 蜜罐币`
+              : !grantRes.ok
+                ? '✦ 全清奖励 +1500 · 蜜罐币写入失败'
+                : '✦ 全清奖励 +1500',
             '#fde047',
             1.25
           );
@@ -2926,6 +2950,23 @@ export function FurryBubbleShooterModal({
             </button>
           </div>
         </div>
+
+        {coinSaveFailed && (
+          <div
+            role="alert"
+            className="flex shrink-0 items-center justify-between gap-2 border-b-2 border-[var(--px-ink)] bg-rose-950/90 px-3 py-1 text-[11px] font-bold text-rose-100"
+          >
+            <span>⚠ 浏览器存档写入失败，本局部分蜜罐币奖励暂未入账，请检查存储空间</span>
+            <button
+              type="button"
+              onClick={() => setCoinSaveFailed(false)}
+              aria-label="关闭存储提示"
+              className="shrink-0 text-rose-200 hover:text-white cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
 
         {/* Main Body: 480x520 Canvas + Compact Right HUD */}
         <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-2 sm:flex-row [@media(max-height:480px)_and_(min-width:520px)]:flex-row [@media(max-height:480px)_and_(min-width:520px)]:gap-1.5 [@media(max-height:480px)_and_(min-width:520px)]:p-1.5">

@@ -66,6 +66,7 @@ interface LC100SaveData {
   dailySolvedDate?: string;
   dailySolvedProblemIds?: number[];
   reviewedIds?: number[];
+  assistedProblemIds?: number[];
 }
 
 interface CoinRewardItem {
@@ -279,6 +280,78 @@ const LANG_OPTIONS: ReadonlyArray<{ id: CodeLanguage; label: string; shortLabel:
 const VALID_LC_IDS = new Set<number>(LEETCODE_HOT_100.map((p) => p.id));
 const DANGEROUS_DRAFT_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
+function sanitizeAssistedProblemIds(val: unknown): number[] {
+  if (!Array.isArray(val)) return [];
+  const seen = new Set<number>();
+  const out: number[] = [];
+  for (const item of val) {
+    let id: number | null = null;
+    if (typeof item === 'number' && Number.isInteger(item)) {
+      id = item;
+    } else if (typeof item === 'string' && /^\d+$/.test(item.trim())) {
+      id = Number.parseInt(item.trim(), 10);
+    }
+    if (id !== null && VALID_LC_IDS.has(id) && !seen.has(id)) {
+      seen.add(id);
+      out.push(id);
+    }
+  }
+  return out;
+}
+
+function normalizeCodeForComparison(code: string, language: CodeLanguage): string {
+  if (!code) return '';
+  let stripped = '';
+  let i = 0;
+  const len = code.length;
+  let quote: string | null = null;
+  const isCStyle = language === 'js' || language === 'cpp';
+  const isPython = language === 'py';
+  while (i < len) {
+    const ch = code[i];
+    const next = i + 1 < len ? code[i + 1] : '';
+    if (quote !== null) {
+      stripped += ch;
+      if (ch === '\\' && i + 1 < len) {
+        stripped += next;
+        i += 2;
+        continue;
+      }
+      if (ch === quote) {
+        quote = null;
+      }
+      i += 1;
+      continue;
+    }
+    if (ch === "'" || ch === '"' || (language === 'js' && ch === '`')) {
+      quote = ch;
+      stripped += ch;
+      i += 1;
+      continue;
+    }
+    if (isCStyle && ch === '/' && next === '/') {
+      i += 2;
+      while (i < len && code[i] !== '\n') i += 1;
+      continue;
+    }
+    if (isCStyle && ch === '/' && next === '*') {
+      i += 2;
+      while (i + 1 < len && !(code[i] === '*' && code[i + 1] === '/')) i += 1;
+      i = i + 1 < len ? i + 2 : len;
+      stripped += ' ';
+      continue;
+    }
+    if (isPython && ch === '#') {
+      i += 1;
+      while (i < len && code[i] !== '\n') i += 1;
+      continue;
+    }
+    stripped += ch;
+    i += 1;
+  }
+  return stripped.replace(/\r\n?/g, '\n').replace(/\s+/g, ' ').trim();
+}
+
 function loadSave(): LC100SaveData {
   const empty: LC100SaveData = {
     solvedIds: [],
@@ -289,6 +362,7 @@ function loadSave(): LC100SaveData {
     repeatAcCount: 0,
     dailySolvedProblemIds: [],
     reviewedIds: [],
+    assistedProblemIds: [],
   };
   if (typeof window === 'undefined') return empty;
   try {
@@ -360,6 +434,7 @@ function loadSave(): LC100SaveData {
       dailySolvedDate: sanitizeDateKey(obj.dailySolvedDate) || undefined,
       dailySolvedProblemIds: sanitizeIdList(obj.dailySolvedProblemIds),
       reviewedIds: sanitizeIdList(obj.reviewedIds),
+      assistedProblemIds: sanitizeAssistedProblemIds(obj.assistedProblemIds),
     };
   } catch {
     return empty;
@@ -371,7 +446,11 @@ function persistSave(data: LC100SaveData): boolean {
   try {
     const storage = window.localStorage;
     if (!storage) return false;
-    storage.setItem(STORAGE_KEY, JSON.stringify(data));
+    const sanitized: LC100SaveData = {
+      ...data,
+      assistedProblemIds: sanitizeAssistedProblemIds(data.assistedProblemIds),
+    };
+    storage.setItem(STORAGE_KEY, JSON.stringify(sanitized));
     return true;
   } catch {
     return false;
@@ -417,6 +496,7 @@ export function FurryLeetCode100Modal({
   const [judgeResult, setJudgeResult] = useState<JudgeResult | null>(null);
   const [selectedCaseIdx, setSelectedCaseIdx] = useState(0);
   const [acCoinReward, setAcCoinReward] = useState<CoinRewardBreakdown | null>(null);
+  const [assistedAcNotice, setAssistedAcNotice] = useState<string | null>(null);
   const [reviewCoinReward, setReviewCoinReward] = useState<number | null>(null);
   const [storageError, setStorageError] = useState<string | null>(null);
   const [lastCoachEvent, setLastCoachEvent] = useState<'idle' | 'judge' | 'review'>('idle');
@@ -565,6 +645,7 @@ export function FurryLeetCode100Modal({
       setJudgeResult(null);
       setSelectedCaseIdx(0);
       setAcCoinReward(null);
+      setAssistedAcNotice(null);
       setAiReview(null);
       setReviewCoinReward(null);
       setNonJsNotice(false);
@@ -596,6 +677,7 @@ export function FurryLeetCode100Modal({
         setJudgeResult(null);
         setSelectedCaseIdx(0);
         setAcCoinReward(null);
+        setAssistedAcNotice(null);
         setAiReview(null);
         setReviewCoinReward(null);
         setStorageError(null);
@@ -624,6 +706,7 @@ export function FurryLeetCode100Modal({
       setJudgeResult(null);
       setSelectedCaseIdx(0);
       setAcCoinReward(null);
+      setAssistedAcNotice(null);
       setAiReview(null);
       setReviewCoinReward(null);
       setNonJsNotice(false);
@@ -713,6 +796,7 @@ export function FurryLeetCode100Modal({
       setSolutionLang(next);
       setJudgeResult(null);
       setAcCoinReward(null);
+      setAssistedAcNotice(null);
       setAiReview(null);
       setReviewCoinReward(null);
       setStorageError(null);
@@ -748,6 +832,7 @@ export function FurryLeetCode100Modal({
       setJudgeResult(null);
       setSelectedCaseIdx(0);
       setAcCoinReward(null);
+      setAssistedAcNotice(null);
       setReviewCoinReward(null);
       setStorageError(null);
       setLastCoachEvent('idle');
@@ -800,6 +885,7 @@ export function FurryLeetCode100Modal({
     setJudgeResult(null);
     setAiReview(null);
     setAcCoinReward(null);
+    setAssistedAcNotice(null);
     setReviewCoinReward(null);
     setStorageError(null);
     setLastCoachEvent('idle');
@@ -815,14 +901,30 @@ export function FurryLeetCode100Modal({
     reviewingRef.current = false;
     setRunning(false);
     setReviewing(false);
-    updateCode(currentProblem.solution[language]);
+    const prev = saveRef.current;
+    const key = draftKey(currentProblem.id, language);
+    const prevAssisted = sanitizeAssistedProblemIds(prev.assistedProblemIds);
+    const nextAssisted = prevAssisted.includes(currentProblem.id)
+      ? prevAssisted
+      : [...prevAssisted, currentProblem.id];
+    const nextSave: LC100SaveData = {
+      ...prev,
+      drafts: { ...prev.drafts, [key]: currentProblem.solution[language] },
+      assistedProblemIds: nextAssisted,
+    };
+    saveRef.current = nextSave;
+    if (persistSave(nextSave)) {
+      lastPersistedSaveRef.current = nextSave;
+    }
+    setSave(nextSave);
     setJudgeResult(null);
     setAiReview(null);
     setAcCoinReward(null);
+    setAssistedAcNotice(null);
     setReviewCoinReward(null);
     setStorageError(null);
     setLastCoachEvent('idle');
-  }, [currentProblem, language, updateCode, abortJudge, abortReview]);
+  }, [currentProblem, language, abortJudge, abortReview]);
 
   const handleRunJudge = useCallback(async () => {
     if (runningRef.current || running) return;
@@ -839,6 +941,7 @@ export function FurryLeetCode100Modal({
     setNonJsNotice(false);
     setRunning(true);
     setAcCoinReward(null);
+    setAssistedAcNotice(null);
     setStorageError(null);
     soundEngine.playClick();
 
@@ -864,6 +967,38 @@ export function FurryLeetCode100Modal({
         koiRef.current?.victoryShower(0.5, 0.25, 44, true);
 
         const isFirstAc = !prev.solvedIds.includes(currentProblem.id);
+        const assistedIds = sanitizeAssistedProblemIds(prev.assistedProblemIds);
+        const isSolutionAssisted =
+          assistedIds.includes(currentProblem.id) ||
+          normalizeCodeForComparison(currentCode, language) ===
+            normalizeCodeForComparison(currentProblem.solution[language], language);
+
+        if (isSolutionAssisted) {
+          const nextAssistedIds = assistedIds.includes(currentProblem.id)
+            ? assistedIds
+            : [...assistedIds, currentProblem.id];
+          const nextSave: LC100SaveData = {
+            ...prev,
+            solvedIds: isFirstAc ? [...prev.solvedIds, currentProblem.id] : prev.solvedIds,
+            lastAcProblemId: currentProblem.id,
+            assistedProblemIds: nextAssistedIds,
+          };
+          if (!persistSave(nextSave)) {
+            saveRef.current = prev;
+            lastPersistedSaveRef.current = prev;
+            setSave(prev);
+            setStorageError('本地存档写入失败，本次 AC 记录未能保存，请检查浏览器存储空间');
+          } else {
+            saveRef.current = nextSave;
+            lastPersistedSaveRef.current = nextSave;
+            setSave(nextSave);
+            setAcCoinReward(null);
+            setAssistedAcNotice('参考题解验收通过（学习进度已记录，不发放蜜罐币）');
+            setStorageError(null);
+          }
+          return;
+        }
+
         const keepDailySolved = isSameOrFutureDate(prev.dailySolvedDate, todayKey);
         const prevDailySolvedIds =
           keepDailySolved && Array.isArray(prev.dailySolvedProblemIds)
@@ -1022,8 +1157,23 @@ export function FurryLeetCode100Modal({
 
       const prev = saveRef.current;
       const prevReviewed = prev.reviewedIds ?? [];
+      const normalizedCurrent = normalizeCodeForComparison(currentCode, language);
+      const normalizedStarter = normalizeCodeForComparison(
+        currentProblem.starterCode[language],
+        language,
+      );
+      const normalizedSolution = normalizeCodeForComparison(
+        currentProblem.solution[language],
+        language,
+      );
+      const isAssistedProblem = sanitizeAssistedProblemIds(prev.assistedProblemIds).includes(
+        currentProblem.id,
+      );
       const hasCustomCode =
-        currentCode.trim() !== currentProblem.starterCode[language].trim();
+        normalizedCurrent.length > 0 &&
+        normalizedCurrent !== normalizedStarter &&
+        normalizedCurrent !== normalizedSolution &&
+        !isAssistedProblem;
       if (
         !prevReviewed.includes(currentProblem.id) &&
         review.score >= 40 &&
@@ -1272,6 +1422,12 @@ export function FurryLeetCode100Modal({
     }
     if (judgeResult) {
       if (judgeResult.status === 'AC') {
+        if (assistedAcNotice) {
+          return {
+            text: assistedAcNotice,
+            cls: 'border-[#1e6b52] bg-[#e6f2ec] text-[#175440]',
+          };
+        }
         const ms = Math.max(1, judgeResult.runtimeMs);
         return {
           text: `全部用例通过，耗时 ${ms}ms。${acStreak >= 2 ? `当前已达成 ${acStreak} 连胜。` : '可以继续挑战下一题。'}`,
@@ -2247,6 +2403,12 @@ export function FurryLeetCode100Modal({
                               >
                                 <X className="h-3.5 w-3.5" />
                               </button>
+                            </div>
+                          )}
+
+                          {assistedAcNotice && (
+                            <div className="mt-2 border-t border-[#c4dfd1] pt-2 text-xs font-medium text-[#175440]">
+                              {assistedAcNotice}
                             </div>
                           )}
 

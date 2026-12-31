@@ -230,84 +230,97 @@ export function cloneKeybinds(map: KeybindMap): KeybindMap {
   return out;
 }
 
+function sanitizeKeybindMap(
+  input: unknown,
+  options?: { migrateLegacyUp?: boolean },
+): KeybindMap {
+  const merged = cloneKeybinds(DEFAULT_KEYBINDS);
+
+  if (input && typeof input === 'object' && !Array.isArray(input)) {
+    const record = input as Record<string, unknown>;
+
+    for (const a of DUNGEON_ACTIONS) {
+      const entry = Object.prototype.hasOwnProperty.call(record, a.id)
+        ? record[a.id]
+        : undefined;
+      if (Array.isArray(entry)) {
+        merged[a.id] = [
+          sanitizeStoredInputCode(entry[0]),
+          sanitizeStoredInputCode(entry[1]),
+        ];
+      }
+    }
+
+    // Auto-migrate legacy saved keybinds where 'w' was secondary jump:
+    // Space is now strictly Jump, while W / ArrowUp are dedicated to Up (Peek / Uppercut)!
+    if (
+      options?.migrateLegacyUp &&
+      (!Object.prototype.hasOwnProperty.call(record, 'up') || !record.up)
+    ) {
+      merged.up = ['w', 'arrowup'];
+      if (merged.jump[0] === 'w' || merged.jump[0] === 'arrowup') merged.jump[0] = ' ';
+      if (merged.jump[1] === 'w' || merged.jump[1] === 'arrowup') merged.jump[1] = null;
+    }
+  }
+
+  // Deduplicate across all actions and within [primary, secondary] slots (first-seen wins),
+  // then promote slot 1 to slot 0 if slot 0 is null.
+  const claimed = new Set<InputCode>();
+  for (const a of DUNGEON_ACTIONS) {
+    const slots = merged[a.id];
+    for (let i = 0; i < 2; i++) {
+      const code = slots[i];
+      if (code !== null) {
+        if (claimed.has(code)) {
+          slots[i] = null;
+        } else {
+          claimed.add(code);
+        }
+      }
+    }
+    if (slots[0] === null && slots[1] !== null) {
+      slots[0] = slots[1];
+      slots[1] = null;
+    }
+  }
+
+  // Ensure no action ends up [null, null] by restoring the first non-colliding
+  // default binding from DEFAULT_KEYBINDS (or a safe unclaimed fallback if all defaults are claimed).
+  for (const a of DUNGEON_ACTIONS) {
+    const slots = merged[a.id];
+    if (slots[0] === null && slots[1] === null) {
+      let restored: InputCode | null = null;
+      for (const candidate of DEFAULT_KEYBINDS[a.id]) {
+        if (candidate !== null && !claimed.has(candidate)) {
+          restored = candidate;
+          break;
+        }
+      }
+      if (restored === null) {
+        for (const candidate of FALLBACK_INPUT_CODES) {
+          if (!claimed.has(candidate)) {
+            restored = candidate;
+            break;
+          }
+        }
+      }
+      if (restored !== null) {
+        slots[0] = restored;
+        claimed.add(restored);
+      }
+    }
+  }
+
+  return merged;
+}
+
 export function loadKeybinds(): KeybindMap {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed: unknown = JSON.parse(raw);
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        const record = parsed as Record<string, unknown>;
-        const merged = cloneKeybinds(DEFAULT_KEYBINDS);
-
-        for (const a of DUNGEON_ACTIONS) {
-          const entry = Object.prototype.hasOwnProperty.call(record, a.id)
-            ? record[a.id]
-            : undefined;
-          if (Array.isArray(entry)) {
-            merged[a.id] = [
-              sanitizeStoredInputCode(entry[0]),
-              sanitizeStoredInputCode(entry[1]),
-            ];
-          }
-        }
-
-        // Auto-migrate legacy saved keybinds where 'w' was secondary jump:
-        // Space is now strictly Jump, while W / ArrowUp are dedicated to Up (Peek / Uppercut)!
-        if (!Object.prototype.hasOwnProperty.call(record, 'up') || !record.up) {
-          merged.up = ['w', 'arrowup'];
-          if (merged.jump[0] === 'w' || merged.jump[0] === 'arrowup') merged.jump[0] = ' ';
-          if (merged.jump[1] === 'w' || merged.jump[1] === 'arrowup') merged.jump[1] = null;
-        }
-
-        // Deduplicate across all actions and within [primary, secondary] slots (first-seen wins),
-        // then promote slot 1 to slot 0 if slot 0 is null.
-        const claimed = new Set<InputCode>();
-        for (const a of DUNGEON_ACTIONS) {
-          const slots = merged[a.id];
-          for (let i = 0; i < 2; i++) {
-            const code = slots[i];
-            if (code !== null) {
-              if (claimed.has(code)) {
-                slots[i] = null;
-              } else {
-                claimed.add(code);
-              }
-            }
-          }
-          if (slots[0] === null && slots[1] !== null) {
-            slots[0] = slots[1];
-            slots[1] = null;
-          }
-        }
-
-        // Ensure no action ends up [null, null] by restoring the first non-colliding
-        // default binding from DEFAULT_KEYBINDS (or a safe unclaimed fallback if all defaults are claimed).
-        for (const a of DUNGEON_ACTIONS) {
-          const slots = merged[a.id];
-          if (slots[0] === null && slots[1] === null) {
-            let restored: InputCode | null = null;
-            for (const candidate of DEFAULT_KEYBINDS[a.id]) {
-              if (candidate !== null && !claimed.has(candidate)) {
-                restored = candidate;
-                break;
-              }
-            }
-            if (restored === null) {
-              for (const candidate of FALLBACK_INPUT_CODES) {
-                if (!claimed.has(candidate)) {
-                  restored = candidate;
-                  break;
-                }
-              }
-            }
-            if (restored !== null) {
-              slots[0] = restored;
-              claimed.add(restored);
-            }
-          }
-        }
-
-        return merged;
+        return sanitizeKeybindMap(parsed, { migrateLegacyUp: true });
       }
     }
   } catch {
@@ -317,7 +330,7 @@ export function loadKeybinds(): KeybindMap {
 }
 
 export function saveKeybinds(map: KeybindMap) {
-  const saved = cloneKeybinds(map);
+  const saved = sanitizeKeybindMap(map);
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
   } catch {

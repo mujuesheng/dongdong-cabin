@@ -3218,6 +3218,14 @@ export function PixelOutdoorWorld({
       enteringRef.current = false;
       setEntering(false);
       wasInOnsenWaterRef.current = false;
+      trainPhaseRef.current = 'absent';
+      trainProgressRef.current = null;
+      setTrainPhase('absent');
+      pendingEdgeSpawnRef.current = null;
+      activeEmoteRef.current = null;
+      interactionVfxRef.current.clear();
+      farmPopupsRef.current = [];
+      friendCongratCountRef.current = {};
     };
     window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
     return () => {
@@ -4288,6 +4296,7 @@ export function PixelOutdoorWorld({
       const activeCutscene = getActiveStoryCutscene();
       const colMap = getOutdoorZoneCollision(s.zone, s.builtProjects);
       const overlayLocked =
+        enteringRef.current ||
         s.hasDialogue ||
         s.hasActiveCameo ||
         s.fishing ||
@@ -4583,7 +4592,12 @@ export function PixelOutdoorWorld({
           ? performance.now()
           : Date.now();
       const curIdx = OUTDOOR_ORDER.indexOf(s.zone);
-      if (now > zoneCooldownRef.current) {
+      if (
+        !overlayLocked &&
+        !activeCutscene.active &&
+        !enteringRef.current &&
+        now > zoneCooldownRef.current
+      ) {
         if (av.x <= 18 && curIdx > 0) {
           const nextZone = OUTDOOR_ORDER[curIdx - 1];
           zoneCooldownRef.current = now + 700;
@@ -5316,6 +5330,13 @@ export function PixelOutdoorWorld({
         if (pathQueueRef.current.length > 0) pathQueueRef.current = [];
         if (pendingActionRef.current) pendingActionRef.current = null;
         avatarRef.current.moving = false;
+        if (enteringRef.current) {
+          clearPendingOutdoorTimers();
+          setYardCharmToast(null);
+          setLockHintToast(null);
+          enteringRef.current = false;
+          setEntering(false);
+        }
         if (raf) {
           cancelAnimationFrame(raf);
           raf = 0;
@@ -5343,15 +5364,30 @@ export function PixelOutdoorWorld({
     };
   }, []);
 
+  const clientToSvgPoint = (
+    svg: SVGSVGElement,
+    clientX: number,
+    clientY: number
+  ): { x: number; y: number } | null => {
+    const ctm = svg.getScreenCTM();
+    if (!ctm || ctm.a === 0 || ctm.d === 0) return null;
+    try {
+      const pt = svg.createSVGPoint();
+      pt.x = clientX;
+      pt.y = clientY;
+      const loc = pt.matrixTransform(ctm.inverse());
+      if (!Number.isFinite(loc.x) || !Number.isFinite(loc.y)) return null;
+      return { x: loc.x, y: loc.y };
+    } catch {
+      return null;
+    }
+  };
+
   const handleSkyClick = (e: React.MouseEvent<SVGRectElement>) => {
     const svg = e.currentTarget.ownerSVGElement;
     if (!svg) return;
-    const pt = svg.createSVGPoint();
-    pt.x = e.clientX;
-    pt.y = e.clientY;
-    const ctm = svg.getScreenCTM();
-    if (!ctm) return;
-    const loc = pt.matrixTransform(ctm.inverse());
+    const loc = clientToSvgPoint(svg, e.clientX, e.clientY);
+    if (!loc) return;
     launchFirework(loc.x / 640, loc.y / 360, undefined, !bgmStatus.muted);
   };
 
@@ -5380,12 +5416,8 @@ export function PixelOutdoorWorld({
     clientX: number,
     clientY: number
   ): TownNpcRuntime | null => {
-    const pt = svg.createSVGPoint();
-    pt.x = clientX;
-    pt.y = clientY;
-    const ctm = svg.getScreenCTM();
-    if (!ctm) return null;
-    const loc = pt.matrixTransform(ctm.inverse());
+    const loc = clientToSvgPoint(svg, clientX, clientY);
+    if (!loc) return null;
     return findHitNpcAtWorldPos(loc.x, loc.y);
   };
 
@@ -5637,7 +5669,8 @@ export function PixelOutdoorWorld({
 
   const isSceneClickBlocked = () =>
     Boolean(
-      dialogue ||
+      enteringRef.current ||
+        dialogue ||
         emotePickerOpen ||
         activeCameo ||
         fishingModalOpen ||
@@ -5656,6 +5689,7 @@ export function PixelOutdoorWorld({
       e.stopPropagation();
       e.preventDefault();
       const onlyDialogueOpen =
+        !enteringRef.current &&
         Boolean(dialogue) &&
         !emotePickerOpen &&
         !activeCameo &&
@@ -5687,12 +5721,8 @@ export function PixelOutdoorWorld({
       return;
     }
     // Direct overworld Lore Scroll pickups & golden [!] Main Story ground spots take top priority
-    const ctm = e.currentTarget.getScreenCTM();
-    if (ctm) {
-      const pt = e.currentTarget.createSVGPoint();
-      pt.x = e.clientX;
-      pt.y = e.clientY;
-      const loc = pt.matrixTransform(ctm.inverse());
+    const loc = clientToSvgPoint(e.currentTarget, e.clientX, e.clientY);
+    if (loc) {
       if (!getActiveStoryCutscene().active) {
         // Also support clicking lifted Lore Scrolls whose visual was raised above an NPC nameplate
         const lorePickups = getUncollectedLorePickupsForZone(zone);
@@ -5753,12 +5783,8 @@ export function PixelOutdoorWorld({
     if (isSceneClickBlocked()) return;
     const svg = e.currentTarget.ownerSVGElement;
     if (!svg) return;
-    const pt = svg.createSVGPoint();
-    pt.x = e.clientX;
-    pt.y = e.clientY;
-    const ctm = svg.getScreenCTM();
-    if (!ctm) return;
-    const loc = pt.matrixTransform(ctm.inverse());
+    const loc = clientToSvgPoint(svg, e.clientX, e.clientY);
+    if (!loc) return;
     // Clicking directly on a wandering Town NPC walks over for a physical high-five/wave + hearts + conversation!
     const hitNpc = findHitNpcAtClient(svg, e.clientX, e.clientY);
     if (hitNpc) {

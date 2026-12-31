@@ -290,12 +290,17 @@ export const UNIVERSAL_TALENT_KEYS: readonly TalentKey[] = [
 export function getTalentDisplayMeta(
   classId: FurryClassId,
   key: TalentKey,
-  bindingRules?: TalentBindingRules
+  bindingRules?: TalentBindingRules,
+  currentMaxHp?: number
 ): TalentDisplayMeta {
   if (key === 'summonMastery') return getClassMasteryMeta(classId, bindingRules);
   const base = UNIVERSAL_TALENT_LIST.find((t) => t.key === key) ?? UNIVERSAL_TALENT_LIST[0];
   if (key === 'vitality' && bindingRules) {
-    const isShellOnly = !bindingRules.isRadiant && bindingRules.maxHpCap !== null && !bindingRules.noHeal;
+    const isShellOnly =
+      !bindingRules.isRadiant &&
+      bindingRules.maxHpCap !== null &&
+      !bindingRules.noHeal &&
+      (typeof currentMaxHp !== 'number' || currentMaxHp >= bindingRules.maxHpCap);
     const isNoHealOnly = !bindingRules.isRadiant && bindingRules.maxHpCap === null && bindingRules.noHeal;
     if (isShellOnly) {
       return {
@@ -390,11 +395,15 @@ export function InstructorUpgradeModal({
     bindingRules.isRadiant || (bindingRules.maxHpCap !== null && bindingRules.noHeal);
   const isShellVitalityMode =
     !bindingRules.isRadiant && bindingRules.maxHpCap !== null && !bindingRules.noHeal;
+  const isShellAtHpCap =
+    isShellVitalityMode &&
+    bindingRules.maxHpCap !== null &&
+    typeof maxHp === 'number' &&
+    maxHp >= bindingRules.maxHpCap;
   const isNoHealOnly = bindingRules.noHeal && !isShellVitalityMode && !vitalitySealed;
   const vitalityBlockedByFullHp =
-    isShellVitalityMode &&
+    isShellAtHpCap &&
     typeof currentHp === 'number' &&
-    typeof maxHp === 'number' &&
     maxHp > 0 &&
     currentHp >= maxHp;
 
@@ -524,7 +533,7 @@ export function InstructorUpgradeModal({
     const isMaxed = lv >= maxLv;
     const cost = getTalentCost(item.key, lv);
     const sealed = item.key === 'vitality' && vitalitySealed;
-    const isShellVitality = item.key === 'vitality' && isShellVitalityMode;
+    const isShellVitality = item.key === 'vitality' && isShellAtHpCap;
     const isNoHealOnlyVitality = item.key === 'vitality' && isNoHealOnly;
     const blockedByFullHp = item.key === 'vitality' && vitalityBlockedByFullHp;
     const canAfford = !sealed && !blockedByFullHp && !isMaxed && gold >= cost;

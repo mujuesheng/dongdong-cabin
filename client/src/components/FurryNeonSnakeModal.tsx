@@ -290,6 +290,7 @@ interface HudSnapshot {
   starsEaten: number;
   sessionCoins: number;
   lastEndCoins: number;
+  coinSaveFailed: boolean;
   isNewBestScore: boolean;
   isNewMaxLength: boolean;
   deathReason: string;
@@ -677,6 +678,7 @@ export function FurryNeonSnakeModal({
     starsEaten: 0,
     sessionCoins: 0,
     lastEndCoins: 0,
+    coinSaveFailed: false,
     isNewBestScore: false,
     isNewMaxLength: false,
     deathReason: '',
@@ -706,6 +708,7 @@ export function FurryNeonSnakeModal({
     runHoneyCoins: 0,
     lastEndCoins: 0,
     gameOverRewardPaid: false,
+    coinSaveFailed: false,
     previousBest: 0,
     isNewBestScore: false,
     isNewMaxLength: false,
@@ -816,6 +819,7 @@ export function FurryNeonSnakeModal({
       starsEaten: s.starsEaten,
       sessionCoins: s.sessionCoins,
       lastEndCoins: s.lastEndCoins,
+      coinSaveFailed: s.coinSaveFailed,
       isNewBestScore: s.score > 0 && s.score > s.previousBest,
       isNewMaxLength: s.isNewMaxLength,
       deathReason: s.deathReason,
@@ -1023,6 +1027,7 @@ export function FurryNeonSnakeModal({
       s.runHoneyCoins = 0;
       s.lastEndCoins = 0;
       s.gameOverRewardPaid = false;
+      s.coinSaveFailed = false;
       s.previousBest = bestStoreRef.current[arenaId].bestScore;
       s.isNewBestScore = false;
       s.isNewMaxLength = false;
@@ -1392,7 +1397,6 @@ export function FurryNeonSnakeModal({
       commitBestIfNeeded(s.arenaId, s.score, s.snake.length);
 
       if (!s.gameOverRewardPaid) {
-        s.gameOverRewardPaid = true;
         const scoreCoins =
           s.score > 0
             ? Math.max(
@@ -1403,8 +1407,16 @@ export function FurryNeonSnakeModal({
         const clampedCoins = Math.min(180, scoreCoins);
         if (clampedCoins > 0) {
           const credit = depositCoins(clampedCoins);
-          s.lastEndCoins = credit.ok ? credit.appliedDelta : 0;
+          if (credit.ok) {
+            s.gameOverRewardPaid = true;
+            s.lastEndCoins = credit.appliedDelta;
+          } else {
+            s.gameOverRewardPaid = false;
+            s.lastEndCoins = 0;
+            s.coinSaveFailed = true;
+          }
         } else {
+          s.gameOverRewardPaid = true;
           s.lastEndCoins = 0;
         }
       }
@@ -1640,6 +1652,10 @@ export function FurryNeonSnakeModal({
             if (credit.ok) {
               creditedHoneyCoins = credit.appliedDelta;
               s.runHoneyCoins += honeyCoinGrant;
+            } else {
+              s.coinSaveFailed = true;
+              s.bannerText = '× 账本存储写入失败，蜜罐币暂未入账';
+              s.bannerTimer = 2.4;
             }
           }
           s.shakeTime = 0.14;
@@ -1767,15 +1783,21 @@ export function FurryNeonSnakeModal({
         const effectiveLen = s.snake.length + s.pendingGrowth;
         for (const ms of LENGTH_MILESTONES) {
           if (effectiveLen >= ms.length && !s.milestonesClaimed.has(ms.length)) {
-            s.milestonesClaimed.add(ms.length);
             const bonus = Math.round(ms.baseCoins * arena.coinMult);
             const credit = depositCoins(bonus);
-            if (credit.ok && credit.appliedDelta > 0) {
-              s.bannerText = `★ ${ms.label} 达成！+${credit.appliedDelta} 蜜罐币`;
+            if (credit.ok) {
+              s.milestonesClaimed.add(ms.length);
+              if (credit.appliedDelta > 0) {
+                s.bannerText = `★ ${ms.label} 达成！+${credit.appliedDelta} 蜜罐币`;
+                s.bannerTimer = 2.6;
+                spawnFloater(fxX, fxY - 24, `★ +${credit.appliedDelta} 蜜罐币`, '#34d399', 1.25);
+                emitKoiVictoryShower(s.koiParticles, fxX, fxY, 22);
+                playSfx('milestone');
+              }
+            } else {
+              s.coinSaveFailed = true;
+              s.bannerText = '× 账本存储写入失败，蜜罐币暂未入账';
               s.bannerTimer = 2.6;
-              spawnFloater(fxX, fxY - 24, `★ +${credit.appliedDelta} 蜜罐币`, '#34d399', 1.25);
-              emitKoiVictoryShower(s.koiParticles, fxX, fxY, 22);
-              playSfx('milestone');
             }
           }
         }
@@ -3154,6 +3176,12 @@ export function FurryNeonSnakeModal({
                       <PixelUiIcon name="honey" size={12} />
                       <span>已自动存入小镇蜜罐钱包！</span>
                     </p>
+                  )}
+
+                  {hud.coinSaveFailed && (
+                    <div className="px-plate mt-1.5 [@media(max-height:480px)]:mt-1 inline-flex flex-wrap items-center justify-center gap-1 border-rose-400 px-3 py-1 [@media(max-height:480px)]:py-0.5 text-[11px] font-bold text-rose-200">
+                      <span>× 账本存储写入失败，本局蜜罐币暂未入账，请释放存储空间后重试</span>
+                    </div>
                   )}
 
                   <div className="mt-3 [@media(max-height:480px)]:mt-1.5 flex flex-wrap justify-center gap-2">

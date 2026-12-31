@@ -1522,7 +1522,15 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
   });
   const needsCameraSnapRef = useRef(true);
   const wasScrollableRef = useRef(false);
-  const lastScrollMetricsRef = useRef({ scrollW: 0, clientW: 0, scrollL: -1 });
+  const lastScrollMetricsRef = useRef({
+    scrollW: 0,
+    clientW: 0,
+    scrollL: 0,
+    maxScroll: 0,
+    measured: false,
+    canPanLeft: false,
+    canPanRight: false,
+  });
 
   const hoverPtRef = useRef<{ x: number; y: number } | null>(null);
   const initialSpawn =
@@ -1568,42 +1576,64 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
     }
   }, []);
 
+  const measureScrollMetrics = useCallback((scrollEl?: HTMLDivElement | null) => {
+    const el = scrollEl ?? stageScrollRef.current;
+    const m = lastScrollMetricsRef.current;
+    if (!el) {
+      m.scrollW = 0;
+      m.clientW = 0;
+      m.scrollL = 0;
+      m.maxScroll = 0;
+      m.measured = false;
+      return m;
+    }
+    m.scrollW = el.scrollWidth;
+    m.clientW = el.clientWidth;
+    m.scrollL = el.scrollLeft;
+    m.maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+    m.measured = m.scrollW > 0 && m.clientW > 0;
+    return m;
+  }, []);
+
   const syncStagePan = useCallback(() => {
-    refreshStageRect();
-    const el = stageScrollRef.current;
-    if (!el || el.scrollWidth <= el.clientWidth + 2) {
-      setCanPan((prev) => (prev.left || prev.right ? { left: false, right: false } : prev));
+    const m = lastScrollMetricsRef.current;
+    if (m.scrollW <= m.clientW + 2) {
+      if (m.canPanLeft || m.canPanRight) {
+        m.canPanLeft = false;
+        m.canPanRight = false;
+        setCanPan({ left: false, right: false });
+      }
       return;
     }
-    const maxScroll = el.scrollWidth - el.clientWidth;
-    const nextLeft = el.scrollLeft > 12;
-    const nextRight = el.scrollLeft < maxScroll - 12;
-    setCanPan((prev) =>
-      prev.left === nextLeft && prev.right === nextRight
-        ? prev
-        : { left: nextLeft, right: nextRight }
-    );
-  }, [refreshStageRect]);
+    const nextLeft = m.scrollL > 12;
+    const nextRight = m.scrollL < m.maxScroll - 12;
+    if (nextLeft !== m.canPanLeft || nextRight !== m.canPanRight) {
+      m.canPanLeft = nextLeft;
+      m.canPanRight = nextRight;
+      setCanPan({ left: nextLeft, right: nextRight });
+    }
+  }, []);
 
   const centerCameraOnPlayer = useCallback(() => {
     const el = stageScrollRef.current;
     if (!el) return;
-    if (el.scrollWidth > el.clientWidth + 2) {
-      const maxScroll = el.scrollWidth - el.clientWidth;
+    const m = measureScrollMetrics(el);
+    if (m.scrollW > m.clientW + 2) {
       const targetLeft = Math.round(
-        (liveRef.current.playerX / W) * el.scrollWidth - el.clientWidth / 2
+        (liveRef.current.playerX / W) * m.scrollW - m.clientW / 2
       );
-      const clamped = Math.max(0, Math.min(maxScroll, targetLeft));
+      const clamped = Math.max(0, Math.min(m.maxScroll, targetLeft));
       try {
         el.scrollTo({ left: clamped, behavior: 'instant' as ScrollBehavior });
       } catch {
         el.scrollLeft = clamped;
       }
-      if (Math.abs(el.scrollLeft - clamped) > 1) el.scrollLeft = clamped;
+      m.scrollL = clamped;
       wasScrollableRef.current = true;
     }
+    refreshStageRect();
     syncStagePan();
-  }, [syncStagePan]);
+  }, [measureScrollMetrics, refreshStageRect, syncStagePan]);
 
   const syncStagePanRef = useRef(syncStagePan);
   syncStagePanRef.current = syncStagePan;
@@ -1612,13 +1642,18 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
 
   const panBy = useCallback((dir: -1 | 1) => {
     const el = stageScrollRef.current;
-    if (!el || el.scrollWidth <= el.clientWidth) return;
+    if (!el) return;
+    const m = lastScrollMetricsRef.current;
+    if (!m.measured || m.scrollW <= 0 || m.clientW <= 0) {
+      measureScrollMetrics(el);
+    }
+    if (m.scrollW <= m.clientW) return;
     needsCameraSnapRef.current = false;
-    const step = Math.max(160, Math.round(el.clientWidth * 0.65));
+    const step = Math.max(160, Math.round(m.clientW * 0.65));
     el.scrollBy({ left: dir * step, behavior: 'smooth' });
-  }, []);
+  }, [measureScrollMetrics]);
 
-  // Center panoramic stage horizontally on the player on portrait viewports + keep rect & pan chevrons synced
+  // Center panoramic stage horizontally on the player on portrait viewports + keep rect & pan chevrons synced (zero 60Hz DOM layout thrashing)
   useEffect(() => {
     const canvasEl = canvasRef.current;
     const scrollEl = stageScrollRef.current;
@@ -1626,17 +1661,20 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
     const trySnap = (allowClear: boolean) => {
       if (!needsCameraSnapRef.current) return;
       const el = stageScrollRef.current;
-      if (el && el.scrollWidth > el.clientWidth + 2) {
+      const m = measureScrollMetrics(el);
+      if (el && m.scrollW > m.clientW + 2) {
         centerCameraOnPlayer();
         if (allowClear) {
           needsCameraSnapRef.current = false;
         }
       } else {
+        refreshStageRect(canvasEl);
         syncStagePan();
       }
     };
     const onResizeOrObserve = () => {
-      const isScrollable = Boolean(scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth + 2);
+      const m = measureScrollMetrics(scrollEl);
+      const isScrollable = m.scrollW > m.clientW + 2;
       const becameScrollable = isScrollable && !wasScrollableRef.current;
       wasScrollableRef.current = isScrollable;
       if (isScrollable && (needsCameraSnapRef.current || becameScrollable)) {
@@ -1644,10 +1682,33 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
         needsCameraSnapRef.current = false;
         return;
       }
+      refreshStageRect(canvasEl);
+      syncStagePan();
+    };
+    const onStageScroll = () => {
+      if (!scrollEl) return;
+      const m = lastScrollMetricsRef.current;
+      const prevScrollL = m.scrollL;
+      if (!m.measured || m.scrollW <= 0 || m.clientW <= 0) {
+        measureScrollMetrics(scrollEl);
+        refreshStageRect(canvasEl);
+      } else {
+        const nextScrollL = scrollEl.scrollLeft;
+        m.scrollL = nextScrollL;
+        if (Math.abs(nextScrollL - prevScrollL) > 1.5) {
+          refreshStageRect(canvasEl);
+        } else if (stageSvgRectRef.current.width > 0) {
+          stageSvgRectRef.current.left -= nextScrollL - prevScrollL;
+        }
+      }
       syncStagePan();
     };
     const cancelPendingSnap = () => {
-      if (scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth + 2) {
+      const m = lastScrollMetricsRef.current;
+      if (scrollEl && (!m.measured || m.scrollW <= 0 || m.clientW <= 0)) {
+        measureScrollMetrics(scrollEl);
+      }
+      if (m.scrollW > m.clientW + 2) {
         needsCameraSnapRef.current = false;
       }
     };
@@ -1673,20 +1734,20 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
       if (canvasEl) ro.observe(canvasEl);
     }
     window.addEventListener('resize', onResizeOrObserve, { passive: true });
-    scrollEl?.addEventListener('scroll', syncStagePan, { passive: true });
+    scrollEl?.addEventListener('scroll', onStageScroll, { passive: true });
     scrollEl?.addEventListener('pointerdown', cancelPendingSnap, { passive: true });
     scrollEl?.addEventListener('touchstart', cancelPendingSnap, { passive: true });
     return () => {
       ro?.disconnect();
       window.removeEventListener('resize', onResizeOrObserve);
-      scrollEl?.removeEventListener('scroll', syncStagePan);
+      scrollEl?.removeEventListener('scroll', onStageScroll);
       scrollEl?.removeEventListener('pointerdown', cancelPendingSnap);
       scrollEl?.removeEventListener('touchstart', cancelPendingSnap);
       window.cancelAnimationFrame(raf1);
       if (raf2) window.cancelAnimationFrame(raf2);
       window.clearTimeout(fallbackTimer);
     };
-  }, [centerCameraOnPlayer, syncStagePan]);
+  }, [centerCameraOnPlayer, measureScrollMetrics, refreshStageRect, syncStagePan]);
 
   useEffect(() => {
     const syncZooCleared = () => {
@@ -2108,48 +2169,52 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
         s.walking = false;
       }
 
-      if (s.walking) {
-        const scrollEl = stageScrollRef.current;
-        if (scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth + 2) {
-          needsCameraSnapRef.current = false;
-          const maxScroll = scrollEl.scrollWidth - scrollEl.clientWidth;
-          const targetLeft = Math.max(
-            0,
-            Math.min(maxScroll, (s.playerX / W) * scrollEl.scrollWidth - scrollEl.clientWidth / 2)
-          );
-          const diff = targetLeft - scrollEl.scrollLeft;
-          if (Math.abs(diff) > 0.5) {
-            const alpha = Math.min(1, 1 - Math.exp(-9 * dt));
-            scrollEl.scrollLeft += diff * alpha;
+      const stageEl = stageScrollRef.current;
+      const m = lastScrollMetricsRef.current;
+      if (stageEl && (!m.measured || m.scrollW <= 0 || m.clientW <= 0)) {
+        const sw = stageEl.scrollWidth;
+        const cw = stageEl.clientWidth;
+        if (sw > 0 && cw > 0) {
+          m.scrollW = sw;
+          m.clientW = cw;
+          m.scrollL = stageEl.scrollLeft;
+          m.maxScroll = Math.max(0, sw - cw);
+          m.measured = true;
+          const isScrollable = sw > cw + 2;
+          const becameScrollable = isScrollable && !wasScrollableRef.current;
+          wasScrollableRef.current = isScrollable;
+          if (isScrollable && (needsCameraSnapRef.current || becameScrollable)) {
+            centerCameraOnPlayerRef.current();
+            needsCameraSnapRef.current = false;
+          } else {
+            syncStagePanRef.current();
           }
         }
       }
 
-      const stageEl = stageScrollRef.current;
-      if (stageEl) {
-        const m = lastScrollMetricsRef.current;
-        const curScrollW = stageEl.scrollWidth;
-        const curClientW = stageEl.clientWidth;
-        const curScrollL = stageEl.scrollLeft;
-        const isScrollable = curScrollW > curClientW + 2;
-        const becameScrollable = isScrollable && !wasScrollableRef.current;
-        wasScrollableRef.current = isScrollable;
-        if (isScrollable && (needsCameraSnapRef.current || becameScrollable)) {
-          centerCameraOnPlayerRef.current();
+      if (s.walking) {
+        if (stageEl && m.scrollW > m.clientW + 2) {
           needsCameraSnapRef.current = false;
-          m.scrollW = stageEl.scrollWidth;
-          m.clientW = stageEl.clientWidth;
-          m.scrollL = stageEl.scrollLeft;
-        } else if (
-          Math.abs(curScrollW - m.scrollW) > 2 ||
-          Math.abs(curClientW - m.clientW) > 2 ||
-          Math.abs(curScrollL - m.scrollL) > 2
-        ) {
-          m.scrollW = curScrollW;
-          m.clientW = curClientW;
-          m.scrollL = curScrollL;
-          syncStagePanRef.current();
+          const targetLeft = Math.max(
+            0,
+            Math.min(m.maxScroll, (s.playerX / W) * m.scrollW - m.clientW / 2)
+          );
+          const diff = targetLeft - m.scrollL;
+          if (Math.abs(diff) > 0.5) {
+            const alpha = Math.min(1, 1 - Math.exp(-9 * dt));
+            const prevScrollL = m.scrollL;
+            const nextScrollL = Math.max(0, Math.min(m.maxScroll, prevScrollL + diff * alpha));
+            stageEl.scrollLeft = nextScrollL;
+            m.scrollL = nextScrollL;
+            if (stageSvgRectRef.current.width > 0) {
+              stageSvgRectRef.current.left -= nextScrollL - prevScrollL;
+            }
+            syncStagePanRef.current();
+          }
         }
+      } else if (stageEl && m.scrollW > m.clientW + 2 && needsCameraSnapRef.current) {
+        centerCameraOnPlayerRef.current();
+        needsCameraSnapRef.current = false;
       }
 
       // 2. Smooth 2D collision-safe companion pet follow (Schmitt-trigger hysteresis + speed matching + throttled A*)

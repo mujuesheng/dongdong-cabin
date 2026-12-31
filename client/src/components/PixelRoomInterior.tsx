@@ -1325,14 +1325,25 @@ export function PixelRoomInterior({
         syncPartner();
       }
     };
+    const onSaveSlotChanged = () => {
+      cuicuishaRef.current.active = false;
+      dongdongRef.current.active = false;
+      dongdongFollowMemRef.current.following = false;
+      dongdongFollowMemRef.current.curSpeed = 0;
+      dongdongFollowMemRef.current.path.length = 0;
+      dongdongFollowMemRef.current.repathAtMs = 0;
+      syncPartner();
+    };
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', onVisibilityChange);
     }
+    window.addEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
     return () => {
       window.clearInterval(timer);
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', onVisibilityChange);
       }
+      window.removeEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
     };
   }, [room, skyMode, character.species]);
 
@@ -1418,6 +1429,11 @@ export function PixelRoomInterior({
       setChestShake(false);
       setResting(false);
       clearActiveAction();
+      pendingActionRef.current = null;
+      activeEmoteRef.current = null;
+      interactionVfxRef.current.clear();
+      teaSteamUntilRef.current = 0;
+      teaBonusToastUntilRef.current = 0;
       keysRef.current.clear();
       clearGamepadDirs();
       pathQueueRef.current = [];
@@ -3603,7 +3619,8 @@ export function PixelRoomInterior({
 
   const isSceneClickBlocked = () =>
     Boolean(
-      activeModal ||
+      dialogue ||
+        activeModal ||
         chestModalOpen ||
         journalOpen ||
         observatoryOpen ||
@@ -3617,22 +3634,57 @@ export function PixelRoomInterior({
     ) ||
     getActiveStoryCutscene().active;
 
+  const clientToSvgPoint = (
+    svg: SVGSVGElement,
+    clientX: number,
+    clientY: number
+  ): { x: number; y: number } | null => {
+    const ctm = svg.getScreenCTM();
+    if (!ctm || ctm.a === 0 || ctm.d === 0) return null;
+    try {
+      const pt = svg.createSVGPoint();
+      pt.x = clientX;
+      pt.y = clientY;
+      const loc = pt.matrixTransform(ctm.inverse());
+      if (!Number.isFinite(loc.x) || !Number.isFinite(loc.y)) return null;
+      return { x: loc.x, y: loc.y };
+    } catch {
+      return null;
+    }
+  };
+
   const handleStageSvgClickCapture = (e: React.MouseEvent<SVGSVGElement>) => {
     if (isSceneClickBlocked()) {
       e.stopPropagation();
       e.preventDefault();
+      const onlyDialogueOpen =
+        Boolean(dialogue) &&
+        !activeModal &&
+        !chestModalOpen &&
+        !journalOpen &&
+        !observatoryOpen &&
+        !csDialogOpen &&
+        !ddDialogOpen &&
+        !mobileMenuOpen &&
+        !emotePickerOpen &&
+        document.documentElement.dataset.titleScreenOpen !== 'true' &&
+        !getFreshVisibleDialogs(true).some(
+          (el) =>
+            !el.closest('[data-room-inline-dialog="dialogue"], [data-room-inline-dialog="emote"]')
+        ) &&
+        !getActiveStoryCutscene().active;
+      if (onlyDialogueOpen) {
+        soundEngine.playClick();
+        setDialogue(null);
+      }
       return;
     }
     setEmotePickerOpen(false);
     const targetEl = e.target as Element | null;
     // Explicit clickable floating tag pills always keep top priority
     if (targetEl?.closest?.('[data-indoor-tag="true"]')) return;
-    const ctm = e.currentTarget.getScreenCTM();
-    if (!ctm) return;
-    const pt = e.currentTarget.createSVGPoint();
-    pt.x = e.clientX;
-    pt.y = e.clientY;
-    const loc = pt.matrixTransform(ctm.inverse());
+    const loc = clientToSvgPoint(e.currentTarget, e.clientX, e.clientY);
+    if (!loc) return;
     // Roaming 脆脆鲨 / 东东 / pet ALWAYS win over underlying furniture hitboxes!
     if (tryInteractIndoorActor(loc.x, loc.y)) {
       e.stopPropagation();
@@ -3647,12 +3699,8 @@ export function PixelRoomInterior({
     clearActiveAction();
     const svg = e.currentTarget.ownerSVGElement;
     if (!svg) return;
-    const pt = svg.createSVGPoint();
-    pt.x = e.clientX;
-    pt.y = e.clientY;
-    const ctm = svg.getScreenCTM();
-    if (!ctm) return;
-    const loc = pt.matrixTransform(ctm.inverse());
+    const loc = clientToSvgPoint(svg, e.clientX, e.clientY);
+    if (!loc) return;
 
     if (tryInteractIndoorActor(loc.x, loc.y)) {
       return;

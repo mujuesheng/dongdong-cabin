@@ -3,8 +3,11 @@ import { Search, X } from 'lucide-react';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { PixelArcadeCartridgeIcon, type PixelArcadeIconId } from './PixelArcadeIcons';
 import type { CharacterConfig } from '../lib/character';
-import { getTownHoneyCoins, setActiveArcadeCoinScope } from '../lib/townEconomy';
-import { getActiveFriendPerks, loadGameplayLoopState } from '../lib/townGameplayLoop';
+import {
+  getArcadeCoinMultiplier,
+  getTownHoneyCoins,
+  setActiveArcadeCoinScope,
+} from '../lib/townEconomy';
 import {
   ARCADE_META_UPDATED_EVENT,
   DAILY_ARCADE_CHALLENGE_REWARD,
@@ -783,22 +786,30 @@ export function FurryArcadeHubModal({
     if (!open) return;
     const onMetaUpdated = () => setRecordRev((v) => v + 1);
     const onCoinsChanged = () => setCoins(getTownHoneyCoins());
+    window.addEventListener(ARCADE_META_UPDATED_EVENT, onMetaUpdated);
+    window.addEventListener('dongdong:coins-changed', onCoinsChanged);
+    return () => {
+      window.removeEventListener(ARCADE_META_UPDATED_EVENT, onMetaUpdated);
+      window.removeEventListener('dongdong:coins-changed', onCoinsChanged);
+    };
+  }, [open]);
+
+  useEffect(() => {
     const onSaveSlotChanged = () => {
       setActiveMini(null);
       setClaimFlash(null);
+      setActiveCat('all');
+      setMasteryFilter('all');
+      setSearchQuery('');
       directLaunchRef.current = false;
       setCoins(getTownHoneyCoins());
       setRecordRev((v) => v + 1);
     };
-    window.addEventListener(ARCADE_META_UPDATED_EVENT, onMetaUpdated);
-    window.addEventListener('dongdong:coins-changed', onCoinsChanged);
     window.addEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
     return () => {
-      window.removeEventListener(ARCADE_META_UPDATED_EVENT, onMetaUpdated);
-      window.removeEventListener('dongdong:coins-changed', onCoinsChanged);
       window.removeEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
     };
-  }, [open]);
+  }, []);
 
   useEffect(() => {
     if (!open || activeMini) return;
@@ -986,11 +997,7 @@ export function FurryArcadeHubModal({
 
   if (!open) return null;
 
-  const arcadeBonusPct = (() => {
-    const friendMult = getActiveFriendPerks().arcadeCoinMult;
-    const archMult = loadGameplayLoopState().builtProjects.includes('arcade_neon_arch') ? 1.15 : 1;
-    return Math.round((friendMult * archMult - 1) * 100);
-  })();
+  const arcadeBonusPct = Math.round((getArcadeCoinMultiplier() - 1) * 100);
 
   const refreshCoins = () => setCoins(getTownHoneyCoins());
 
@@ -1093,7 +1100,7 @@ export function FurryArcadeHubModal({
               <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
                 {arcadeBonusPct > 0 && (
                   <span
-                    title="亲友「脆脆鲨」羁绊与「霓虹游艺拱门」正在为全部游艺厅蜜罐币结算提供加成"
+                    title="亲友「脆脆鲨」羁绊、「霓虹游艺拱门」与今日运势签正在为全部游艺厅蜜罐币结算提供加成"
                     className="hidden items-center gap-1 text-[11px] font-bold tabular-nums text-[#fde6a8] md:inline-flex"
                   >
                     结算 +{arcadeBonusPct}%

@@ -341,6 +341,7 @@ interface HudState {
   bestScore: number;
   isNewBest: boolean;
   coinsEarnedRun: number;
+  coinSaveFailed: boolean;
   walletCoins: number;
   zoneToast: string | null;
   eventToast: string | null;
@@ -1320,6 +1321,7 @@ export function FurrySkyRunner3DModal({
       bestScore: best.bestScore,
       isNewBest: false,
       coinsEarnedRun: 0,
+      coinSaveFailed: false,
       walletCoins: getTownHoneyCoins(),
       zoneToast: null,
       eventToast: null,
@@ -1975,6 +1977,7 @@ export function FurrySkyRunner3DModal({
       bestScore: bestInitial.bestScore,
       isNewBest: false,
       coinsEarnedRun: 0,
+      coinSaveFailed: false,
       walletCoins: getTownHoneyCoins(),
       runDeposited: false,
       zoneToast: null as string | null,
@@ -2015,6 +2018,7 @@ export function FurrySkyRunner3DModal({
         bestScore: sim.bestScore,
         isNewBest: sim.isNewBest,
         coinsEarnedRun: sim.coinsEarnedRun,
+        coinSaveFailed: sim.coinSaveFailed,
         walletCoins: sim.walletCoins,
         zoneToast: sim.zoneToast,
         eventToast: sim.eventToast,
@@ -2194,6 +2198,7 @@ export function FurrySkyRunner3DModal({
     }
 
     function triggerGameOver() {
+      if (sim.phase === 'gameover') return;
       sim.phase = 'gameover';
       sim.endedAtPerfMs = performance.now();
       sim.boostActive = false;
@@ -2212,7 +2217,6 @@ export function FurrySkyRunner3DModal({
       sim.isNewBest = isNew;
 
       if (!sim.runDeposited) {
-        sim.runDeposited = true;
         const hasGenuineProgress =
           !(finalDist < 60 && sim.honeyCrystals === 0 && finalScore < 200);
         const distCoins = Math.floor(finalDist / 35);
@@ -2223,9 +2227,13 @@ export function FurrySkyRunner3DModal({
           : 0;
         if (totalCoins > 0) {
           const credit = tryAddTownHoneyCoins(totalCoins);
+          sim.runDeposited = credit.ok;
+          sim.coinSaveFailed = !credit.ok;
           sim.coinsEarnedRun = credit.ok ? credit.appliedDelta : 0;
           sim.walletCoins = credit.coins;
         } else {
+          sim.runDeposited = true;
+          sim.coinSaveFailed = false;
           sim.coinsEarnedRun = 0;
           sim.walletCoins = getTownHoneyCoins();
         }
@@ -2273,6 +2281,7 @@ export function FurrySkyRunner3DModal({
       sim.rowCount = 0;
       sim.isNewBest = false;
       sim.coinsEarnedRun = 0;
+      sim.coinSaveFailed = false;
       sim.runDeposited = false;
       sim.walletCoins = getTownHoneyCoins();
       sim.zoneToast = `Zone 1 · ${ZONES[0].name}`;
@@ -3152,6 +3161,7 @@ export function FurrySkyRunner3DModal({
       sim.rowCount = 0;
       sim.isNewBest = false;
       sim.coinsEarnedRun = 0;
+      sim.coinSaveFailed = false;
       sim.runDeposited = false;
       sim.zoneToast = null;
       sim.zoneToastTimer = 0;
@@ -3699,6 +3709,12 @@ export function FurrySkyRunner3DModal({
                       </div>
                     </div>
                   </div>
+
+                  {hud.coinSaveFailed && (
+                    <div className="px-plate mt-2 inline-flex flex-wrap items-center justify-center gap-1 border-rose-400 px-3 py-1 text-[11px] font-bold text-rose-200">
+                      <span>× 账本存储写入失败，本局蜜罐币暂未入账，请释放存储空间后重试</span>
+                    </div>
+                  )}
 
                   <div className="mt-2 inline-flex flex-wrap items-center justify-center gap-1 text-[11px] text-slate-400">
                     <span>收集</span>

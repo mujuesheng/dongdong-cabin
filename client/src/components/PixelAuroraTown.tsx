@@ -2964,16 +2964,25 @@ export function PixelAuroraTown({
                 }
               }
             }}
-            onClick={(e) => {
-              if (e.target !== e.currentTarget) return;
-              blurFocusedButtonElement();
+            onClickCapture={(e) => {
+              const targetEl = e.target as Element | null;
+              if (targetEl?.closest?.('[data-aurora-tag="true"]')) return;
               if (isSceneClickBlocked()) return;
               const rect = e.currentTarget.getBoundingClientRect();
               if (rect.width <= 0 || rect.height <= 0) return;
               const mx = ((e.clientX - rect.left) / rect.width) * AURORA_W;
               const my = ((e.clientY - rect.top) / rect.height) * AURORA_H;
+              if (tryInteractZoneStoryOrLore('aurora', mx, my)) {
+                blurFocusedButtonElement();
+                e.stopPropagation();
+                e.preventDefault();
+                return;
+              }
               const xy = xiaoyuRef.current;
-              if (xy.active && Math.hypot(mx - xy.x, my - (xy.y - 22)) < 28) {
+              if (xy.active && Math.hypot(mx - xy.x, my - (xy.y - 22)) <= 28) {
+                blurFocusedButtonElement();
+                e.stopPropagation();
+                e.preventDefault();
                 interactWithXiaoYu();
               }
             }}
@@ -3139,6 +3148,7 @@ export function PixelAuroraTown({
               return (
                 <g
                   key={`tag-${sp.id}`}
+                  data-aurora-tag="true"
                   className="cursor-pointer"
                   onMouseEnter={() => setHoveredId(sp.id)}
                   onMouseLeave={() => setHoveredId((prev) => (prev === sp.id ? null : prev))}
@@ -3248,6 +3258,7 @@ export function PixelAuroraTown({
                     : (visWorldX.min + visWorldX.max) / 2;
                 return (
                   <g
+                    data-aurora-tag="true"
                     className="cursor-pointer"
                     onMouseEnter={() => setHoveredId('polarRanger')}
                     onMouseLeave={() => setHoveredId((prev) => (prev === 'polarRanger' ? null : prev))}

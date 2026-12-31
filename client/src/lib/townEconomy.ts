@@ -1206,6 +1206,14 @@ function getArcadeCoinMultiplierDirect(): number {
   return friendMult * archMult * fortuneMult;
 }
 
+/**
+ * Read-only effective Honey Coin multiplier for active Arcade mini-games
+ * (combines 脆脆鲨 friend perk, Neon Arch landmark, and daily `arcade_luck` fortune).
+ */
+export function getArcadeCoinMultiplier(): number {
+  return getArcadeCoinMultiplierDirect();
+}
+
 function getFishingRarityBoostDirect(): number {
   const xp = readFriendBondXpDirect('lingxun');
   const friendBoost = xp >= 260 ? 0.35 : xp >= 80 ? 0.15 : 0;

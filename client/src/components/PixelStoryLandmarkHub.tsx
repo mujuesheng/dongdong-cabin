@@ -954,6 +954,12 @@ export function PixelStoryLandmarkHub({
       }
       setFountainWishPrompt(false);
       clearPlayerActionRef.current();
+      petBubbleRef.current = null;
+      activeEmoteRef.current = null;
+      vfxRef.current.clear();
+      setCarHornCount(0);
+      setGateKnockCount(0);
+      setSolarChecked(false);
       setActiveModal(null);
       setCheckinBanner(null);
       setTheaterOpen(false);
@@ -1321,6 +1327,9 @@ export function PixelStoryLandmarkHub({
     }
   }, [startPlayerAction]);
 
+  const handleSecondaryActionRef = useRef(handleSecondaryAction);
+  handleSecondaryActionRef.current = handleSecondaryAction;
+
   const activateHotspotRef = useRef(activateHotspot);
   activateHotspotRef.current = activateHotspot;
 
@@ -1354,6 +1363,17 @@ export function PixelStoryLandmarkHub({
   const interactNearest = useCallback((): boolean => {
     const now = performance.now();
     if (now - lastInteractAtRef.current < 120) return false;
+    if (
+      playerActionRef.current?.durationMs !== undefined ||
+      pendingModalTimerRef.current !== null
+    ) {
+      return false;
+    }
+    if (playerActionRef.current?.secondaryLabel) {
+      lastInteractAtRef.current = now;
+      handleSecondaryActionRef.current();
+      return true;
+    }
     const av = avatarRef.current;
     const curLandmark = landmarkRef.current;
     const spots = STORY_LANDMARK_HOTSPOTS[curLandmark];
@@ -2066,6 +2086,7 @@ export function PixelStoryLandmarkHub({
         clearGamepadDirs();
         if (pathQueueRef.current.length > 0) pathQueueRef.current = [];
         if (pendingHotspotRef.current) pendingHotspotRef.current = null;
+        clearPendingModalTimer();
         avatarRef.current.moving = false;
         if (rafId) {
           window.cancelAnimationFrame(rafId);
