@@ -10124,6 +10124,8 @@ export function HollowDungeonGame({
         inventoryRef.current[0] ??
         getFurryClassDef(classRef.current).starterWeaponId;
       const activeW = getFurryWeaponDef(activeWid);
+      const activeForgeMult = 1 + (upgradesRef.current[activeW.id] ?? 0) * 0.2;
+      const activeEffDmg = Math.round(activeW.damage * activeForgeMult * 10) / 10;
       const canBatReflect = getWeaponQuirk(activeW).kind === 'batReflect';
       let cleared = 0;
       let reflected = 0;
@@ -10160,7 +10162,7 @@ export function HollowDungeonGame({
               vx: Math.cos(reflAng) * reflSpd,
               vy: Math.sin(reflAng) * reflSpd,
               angle: reflAng,
-              damage: Math.max(4.5, Math.round(activeW.damage * 1.45 * 10) / 10),
+              damage: Math.max(4.5, Math.round(activeEffDmg * 1.45 * 10) / 10),
               radius: 9,
               colorCore: '#ffffff',
               colorOuter: '#facc15',
@@ -16360,7 +16362,7 @@ export function HollowDungeonGame({
             maxDuration: 0.55,
           });
           spawnRing(sim.px, sim.py - 18, phoenixRadius, '#f97316', 360);
-          spawnText(sim.px, sim.py - 48, '炽羽灰烬 · 浴火重生!', '#fde047', true);
+          spawnText(sim.px, sim.py - 48, '凤凰余烬 · 浴火重生!', '#fde047', true);
           return;
         }
 

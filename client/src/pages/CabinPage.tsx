@@ -7,6 +7,7 @@ import { PixelLoadingOverlay } from '../components/PixelLoadingOverlay';
 import { PixelUiIcon } from '../components/PixelUiIcons';
 import { TownAtmosphereOverlay } from '../components/TownAtmosphereOverlay';
 import {
+  disposeInstanceAmbient,
   getActiveInstanceAmbient,
   setInstanceAmbientMuted,
   stopInstanceAmbient,
@@ -19,6 +20,7 @@ import { horrorAudio } from '../lib/horrorTheaterEngine';
 import { disposeHorrorChaseAudio } from '../lib/horrorChaseEngine';
 import { clearCompositedBackdropCache } from '../lib/hdSceneBackdrop';
 import { disposeNb3CustomizationCache } from '../lib/nb3Customization';
+import { disposeNb3SpriteCaches } from '../lib/nb3SpriteEngine';
 import {
   PixelSceneTransition,
   getPixelTransitionKind,
@@ -684,6 +686,7 @@ export function CabinPage() {
       if (next === 'dungeon') {
         clearCompositedBackdropCache();
         disposeNb3CustomizationCache();
+        disposeNb3SpriteCaches();
       }
       const prev = zoneRef.current;
       if (prev !== next) {
@@ -1803,6 +1806,7 @@ export function CabinPage() {
     closeAllTransientModals();
     clearCompositedBackdropCache();
     disposeNb3CustomizationCache();
+    disposeNb3SpriteCaches();
     setShowTitleScreen(true);
   };
 
@@ -1960,8 +1964,10 @@ export function CabinPage() {
       disposePixelcoreLightingResources();
       horrorAudio.dispose();
       disposeHorrorChaseAudio();
+      disposeInstanceAmbient();
       clearCompositedBackdropCache();
       disposeNb3CustomizationCache();
+      disposeNb3SpriteCaches();
     };
   }, []);
 

@@ -72,6 +72,10 @@ function getCachedLighthouseGradient(
   let grad = map.get(key);
   if (!grad) {
     grad = build(ctx);
+    if (map.size >= 24) {
+      const oldest = map.keys().next().value;
+      if (oldest !== undefined) map.delete(oldest);
+    }
     map.set(key, grad);
   }
   return grad;

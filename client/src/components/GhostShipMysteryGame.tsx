@@ -693,6 +693,8 @@ export function GhostShipMysteryGame({
   const [muted, setMuted] = useState(() => worldBgmEngine.getStatus().muted);
   const mutedRef = useRef(muted);
   mutedRef.current = muted;
+  const characterRef = useRef(character);
+  characterRef.current = character;
   const handleToggleMute = useCallback(() => {
     const nextMuted = !mutedRef.current;
     mutedRef.current = nextMuted;
@@ -1204,7 +1206,7 @@ export function GhostShipMysteryGame({
       helmCalibratedRef.current ||
       ACT2_CABIN_CLUE_IDS.every((id) => sessionCluesRef.current.includes(id));
     if (!cabinProofReady) {
-      if (!muted) {
+      if (!mutedRef.current) {
         horrorAudio.playMetalClank();
       }
       pushToast(
@@ -1217,7 +1219,7 @@ export function GhostShipMysteryGame({
 
     // Guard: once already raised / unfurled (>= 0.92), NEVER snap progress back to 0 or repeat close-up zoom!
     if (sailMechanismOpenRef.current || s.sailGoldenTarget || s.sailGoldenUnfurl >= 0.92) {
-      if (!muted) {
+      if (!mutedRef.current) {
         horrorAudio.playMetalClank();
       }
       pushToast('主桅金帆已满胀锁定，舵销早已彻底弹开！','info', 2600);
@@ -1239,13 +1241,13 @@ export function GhostShipMysteryGame({
       shotKey: 'quarterdeck_sail_halyard',
     });
 
-    if (!muted) {
+    if (!mutedRef.current) {
       horrorAudio.playLeverPull();
       horrorAudio.playMetalClank();
     }
     koiRef.current?.burst(312 / SHIP_W, 170 / SHIP_H, '#fbbf24', { count: 28, speed: 145 });
     pushToast('主桅扬帆索已拉起！舵销解锁，三桅幽帆满胀转金！','unlock', 3400);
-  }, [muted, pushToast]);
+  }, [pushToast]);
 
   const triggerCargoBellMechanism = useCallback(() => {
     const s = liveRef.current;
@@ -1256,7 +1258,7 @@ export function GhostShipMysteryGame({
 
     // Strict one-shot latch: once pulled (>= 0.92), NEVER reset progress to 0, NEVER replay pull animation or repeat close-up zoom!
     if (bellMechanismPulledRef.current || s.bellPulled >= 0.92) {
-      if (!muted) {
+      if (!mutedRef.current) {
         horrorAudio.playMetalClank();
       }
       pushToast('铜钟暗索已拉紧锁死，水密底舱的青铜共鸣早已开启！','info', 2400);
@@ -1279,13 +1281,13 @@ export function GhostShipMysteryGame({
       shotKey: 'cargo_bell_cord_pull',
     });
 
-    if (!muted) {
+    if (!mutedRef.current) {
       horrorAudio.playMetalClank();
       horrorAudio.playClockToll();
     }
     koiRef.current?.burst(364 / SHIP_W, 128 / SHIP_H, '#fbbf24', { count: 24, speed: 125 });
     pushToast('铜钟暗索已拉响锁死！青铜声浪激起满舱星光共鸣！','clue', 3000);
-  }, [muted, pushToast]);
+  }, [pushToast]);
 
   const triggerVaultHatchRevealShot = useCallback(
     (s: LiveShipState) => {
@@ -1306,13 +1308,13 @@ export function GhostShipMysteryGame({
         accentHex: '#22d3ee',
         shotKey: 'vault_hatch_reveal',
       });
-      if (!muted) {
+      if (!mutedRef.current) {
         horrorAudio.playLockUnlock();
         horrorAudio.playHeavyStoneSlide(2.2);
       }
       koiRef.current?.burst(522 / SHIP_W, 226 / SHIP_H, '#22d3ee', { count: 30, speed: 140 });
     },
-    [muted]
+    []
   );
 
   // ---- Deck Transition ----
@@ -3069,7 +3071,7 @@ export function GhostShipMysteryGame({
             playerX: s.playerX,
             facing: s.playerFacing,
             walking: s.playerWalking,
-            character,
+            character: characterRef.current,
             playerHopY,
             playerSpeaking: isPlayerSpeaking,
             playerName: playerDisplayName,
@@ -3155,7 +3157,6 @@ export function GhostShipMysteryGame({
       pauseLoop();
     };
   }, [
-    character,
     enterDeck,
     hasCachedExternalDialog,
     phase,

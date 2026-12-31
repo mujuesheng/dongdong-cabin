@@ -444,6 +444,8 @@ export function SnowstormManorGame({
   const [muted, setMuted] = useState(() => worldBgmEngine.getStatus().muted);
   const mutedRef = useRef(muted);
   mutedRef.current = muted;
+  const characterRef = useRef(character);
+  characterRef.current = character;
   const handleToggleMute = useCallback(() => {
     const nextMuted = !mutedRef.current;
     mutedRef.current = nextMuted;
@@ -652,7 +654,7 @@ export function SnowstormManorGame({
 
   const playCueSfx = useCallback(
     (cue?: ManorSfxCue) => {
-      if (muted || !cue) return;
+      if (mutedRef.current || !cue) return;
       switch (cue) {
         case 'door':
           horrorAudio.playWoodDoorCreak();
@@ -673,13 +675,13 @@ export function SnowstormManorGame({
           break;
       }
     },
-    [muted]
+    []
   );
 
   const openNotebook = useCallback(() => {
-    if (!muted) horrorAudio.playPaperRustle();
+    if (!mutedRef.current) horrorAudio.playPaperRustle();
     setShowNotebook(true);
-  }, [muted]);
+  }, []);
 
   const openPoisonWinePrompt = useCallback(() => {
     const s = liveRef.current;
@@ -691,12 +693,12 @@ export function SnowstormManorGame({
     s.pendingMechanism = null;
     s.playerWalking = false;
     s.playerFacing = 'right';
-    if (!muted) {
+    if (!mutedRef.current) {
       horrorAudio.playGlassChime();
       horrorAudio.playTabooWarning();
     }
     setShowWineTrapPrompt(true);
-  }, [muted]);
+  }, []);
 
   const handleDrinkPoisonWine = useCallback(() => {
     if (caskRevealTimerRef.current !== null) {
@@ -714,9 +716,9 @@ export function SnowstormManorGame({
       chapter: MANOR_ROOMS[liveRef.current.roomId].name,
       tag: 'choice',
     });
-    if (!muted) horrorAudio.playGlassChime();
+    if (!mutedRef.current) horrorAudio.playGlassChime();
     setActiveDeathId('manor_poison_wine');
-  }, [muted, playerDisplayName, pushBacklogEntry]);
+  }, [playerDisplayName, pushBacklogEntry]);
 
   const handleDeclinePoisonWine = useCallback(() => {
     setShowWineTrapPrompt(false);
@@ -744,7 +746,7 @@ export function SnowstormManorGame({
     s.pendingExitFromSide = null;
     s.pendingMechanism = null;
     s.playerWalking = false;
-    if (!muted) {
+    if (!mutedRef.current) {
       horrorAudio.playTabooWarning();
     }
     pushBacklogEntry({
@@ -754,7 +756,7 @@ export function SnowstormManorGame({
       tag: 'system',
     });
     setActiveDeathId('manor_chimney_blade');
-  }, [muted, pushBacklogEntry]);
+  }, [pushBacklogEntry]);
 
   // ---- Audio Player Lifecycle (Local BGM with offline fallback) ----
   useEffect(() => {
@@ -848,9 +850,9 @@ export function SnowstormManorGame({
     disposeHorrorChaseAudio();
     bgmPlayerRef.current?.stop(0.18);
     stopInstanceAmbient(0.25);
-    if (!muted) soundEngine.playDoorOpen();
+    if (!mutedRef.current) soundEngine.playDoorOpen();
     onExit();
-  }, [clearTimers, muted, onExit]);
+  }, [clearTimers, onExit]);
 
   // ---- Apply Beat Choreography & Compute Speech Bubble Anchor ----
   const applyBeatChoreography = useCallback(
@@ -972,7 +974,7 @@ export function SnowstormManorGame({
     bookshelfPulledRef.current = true;
     setBookshelfPulled(true);
 
-    if (!muted) {
+    if (!mutedRef.current) {
       horrorAudio.playLeverPull();
       horrorAudio.playHeavyStoneSlide(2.0);
     }
@@ -994,7 +996,7 @@ export function SnowstormManorGame({
       chapter: '雪松书房',
       tag: 'system',
     });
-  }, [muted, pushBacklogEntry, pushToast]);
+  }, [pushBacklogEntry, pushToast]);
 
   const triggerCellarHatchReveal = useCallback(() => {
     const s = liveRef.current;
@@ -1014,7 +1016,7 @@ export function SnowstormManorGame({
     cellarHatchRevealedRef.current = true;
     s.cellarHatchOpen = 0;
     cellarHatchOpenRef.current = 0;
-    if (!muted) {
+    if (!mutedRef.current) {
       horrorAudio.playLockUnlock();
       horrorAudio.playHeavyStoneSlide(2.2);
     }
@@ -1029,7 +1031,7 @@ export function SnowstormManorGame({
       accentHex: '#34d399',
       shotKey: 'manor_cellar_hatch',
     });
-  }, [muted]);
+  }, []);
 
   // ---- Room Transition ----
   const enterRoom = useCallback(
@@ -1105,11 +1107,11 @@ export function SnowstormManorGame({
           3800
         );
       } else if (!opts.silent) {
-        if (!muted) horrorAudio.playWoodDoorCreak();
+        if (!mutedRef.current) horrorAudio.playWoodDoorCreak();
         pushToast(`进入 ${target.fullTitle}`,'info', 2200);
       }
     },
-    [applyBeatChoreography, muted, pushToast, triggerCellarHatchReveal]
+    [applyBeatChoreography, pushToast, triggerCellarHatchReveal]
   );
 
   // ---- Start Story Exploration Run ----
@@ -1320,9 +1322,9 @@ export function SnowstormManorGame({
     s.pendingExitFromSide = null;
     s.pendingMechanism = null;
     s.playerWalking = false;
-    if (!muted) horrorAudio.playButtonPress();
+    if (!mutedRef.current) horrorAudio.playButtonPress();
     setActiveMinigame('manor_rhyme_cipher');
-  }, [muted, pushToast]);
+  }, [pushToast]);
 
   // ---- Handle Tactile Mini-Game Completion ----
   const handleMinigameComplete = useCallback(
@@ -1337,7 +1339,7 @@ export function SnowstormManorGame({
         const firstSolve = !wasAlreadyPersisted && !rhymeCipherSolvedRef.current;
         const { save: persistedSave, persisted } = tryRecordSnowstormManorMinigame(gameId);
         if (!persisted) {
-          if (!muted) soundEngine.playHurt();
+          if (!mutedRef.current) soundEngine.playHurt();
           pushToast(
             '浏览器存储空间不足，童谣密匣进度写入失败，奖励暂未入账，请清理存储空间后重试！',
             'info',
@@ -1353,7 +1355,7 @@ export function SnowstormManorGame({
             setSave(rolledBack);
             setCompletedMinigames(prevCompletedGames);
             completedMinigamesRef.current = prevCompletedGames;
-            if (!muted) soundEngine.playHurt();
+            if (!mutedRef.current) soundEngine.playHurt();
             pushToast(
               '钱包存档写入失败，童谣密匣奖励暂未入账，请清理存储空间后重试！',
               'info',
@@ -1371,7 +1373,7 @@ export function SnowstormManorGame({
         setSave(persistedSave);
         rhymeCipherSolvedRef.current = true;
         setRhymeCipherSolved(true);
-        if (!muted) {
+        if (!mutedRef.current) {
           horrorAudio.playLockUnlock();
         }
         koiRef.current?.burst(0.5, 0.45, '#fbbf24', { count: 28, speed: 130 });
@@ -1449,13 +1451,13 @@ export function SnowstormManorGame({
         launchCutscene(CLOCK_CONFRONTATION_BEATS, 'clock_confrontation', null);
       }
     },
-    [launchCutscene, muted, pushBacklogEntry, pushToast]
+    [launchCutscene, pushBacklogEntry, pushToast]
   );
 
   // ---- Progressive Puzzle Hint Button Handler (5s Strong Wayfinder Pulse + Contextual Toast) ----
   const handleRequestPuzzleHint = useCallback(() => {
     if (phaseRef.current !== 'playing') return;
-    if (!muted) horrorAudio.playButtonPress();
+    if (!mutedRef.current) horrorAudio.playButtonPress();
     hintPulseUntilRef.current = performance.now() + 5000;
 
     if (stageModeRef.current === 'cutscene') {
@@ -1561,7 +1563,7 @@ export function SnowstormManorGame({
         );
         break;
     }
-  }, [muted, pushToast]);
+  }, [pushToast]);
 
   // ---- Trigger Hotspot (Clue Inspection, Suspect Interrogation, or Mini-game!) ----
   const startHotspotCutscene = useCallback(
@@ -1602,7 +1604,7 @@ export function SnowstormManorGame({
       );
 
       // Material-accurate 16+ foley SFX per physical object inspected
-      if (!muted) {
+      if (!mutedRef.current) {
         if (hs.id === 'hs_warm_teacup') {
           horrorAudio.playGlassChime();
         } else if (hs.id === 'hs_study_draft') {
@@ -1655,7 +1657,7 @@ export function SnowstormManorGame({
 
       launchCutscene(hs.beats, 'hotspot', hs);
     },
-    [clearAllWalkInputs, launchCutscene, muted, pushToast]
+    [clearAllWalkInputs, launchCutscene, pushToast]
   );
 
   const triggerCaskMechanism = useCallback(
@@ -1689,7 +1691,7 @@ export function SnowstormManorGame({
       caskPulledRef.current = true;
       setCaskPulled(true);
 
-      if (!muted) {
+      if (!mutedRef.current) {
         horrorAudio.playLeverPull();
         horrorAudio.playHeavyStoneSlide(2.0);
       }
@@ -1748,7 +1750,7 @@ export function SnowstormManorGame({
         }, 2720);
       }
     },
-    [clearAllWalkInputs, hasFreshExternalDialog, muted, pushToast, startDawnFinale, startHotspotCutscene]
+    [clearAllWalkInputs, hasFreshExternalDialog, pushToast, startDawnFinale, startHotspotCutscene]
   );
 
   // Flush any post-cask reveal action that fired while a modal or external dialog was temporarily open
@@ -2381,7 +2383,7 @@ export function SnowstormManorGame({
         e.preventDefault();
         if (e.repeat) return;
         closeHeaderDetails();
-        if (!muted) horrorAudio.playPaperRustle();
+        if (!mutedRef.current) horrorAudio.playPaperRustle();
         setShowNotebook(true);
         return;
       }
@@ -2521,7 +2523,6 @@ export function SnowstormManorGame({
     handleRequestPuzzleHint,
     hasFreshExternalDialog,
     mobileMenuOpen,
-    muted,
     pushToast,
     showBacklog,
     showNotebook,
@@ -2792,7 +2793,7 @@ export function SnowstormManorGame({
             playerX: s.playerX,
             facing: s.playerFacing,
             walking: s.playerWalking,
-            character,
+            character: characterRef.current,
             playerHopY,
             playerSpeaking: isPlayerSpeaking,
             playerName: playerDisplayName,
@@ -3009,7 +3010,6 @@ export function SnowstormManorGame({
       pauseLoop();
     };
   }, [
-    character,
     clearAllWalkInputs,
     enterRoom,
     hasCachedExternalDialog,

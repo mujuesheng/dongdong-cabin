@@ -695,8 +695,9 @@ function getCachedSharedSkyGradient(
       grad.addColorStop(1, '#2d3b6e');
     }
   }
-  if (ctxMap.size >= 32) {
-    ctxMap.clear();
+  if (ctxMap.size >= 24) {
+    const oldest = ctxMap.keys().next().value;
+    if (oldest !== undefined) ctxMap.delete(oldest);
   }
   ctxMap.set(cacheKey, grad);
   return grad;

@@ -559,7 +559,7 @@ export const OBSERVATORY_TESTIMONIES: ObservatoryTestimonyRecord[] = [
     portraitId: 'lingxun',
     bio: '借调来维护高空气流翼片的风系龙少年，熟悉风压表与浮桥索具。',
     testimony:
-      '「零点四分整我听见钟厅传来清脆的金属楔入声，随后天色就像按了暂停键，连云鲸都悬在桥边一动不动！」',
+      '「04:04 整我听见钟厅传来清脆的金属楔入声，随后天色就像按了暂停键，连云鲸都悬在桥边一动不动！」',
   },
   {
     id: 'test_laomu',

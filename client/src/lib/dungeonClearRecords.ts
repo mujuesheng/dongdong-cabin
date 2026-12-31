@@ -225,7 +225,76 @@ export function appendDungeonClearRecord(
     clearedAt: Date.now(),
     runNumber: nextRunNumber,
   };
-  const updated = [record, ...existing].slice(0, MAX_STORED_RECORDS);
+  const combined = [record, ...existing];
+  let updated: DungeonClearRecord[];
+  if (combined.length <= MAX_STORED_RECORDS) {
+    updated = combined;
+  } else {
+    updated = combined.slice(0, MAX_STORED_RECORDS);
+    const overflow = combined.slice(MAX_STORED_RECORDS);
+
+    let maxKeptBindings = 0;
+    let hasKeptRadiant = false;
+    for (const rec of updated) {
+      const rules = resolveBindingRules(rec.bindings ?? []);
+      if (rules.count > maxKeptBindings) maxKeptBindings = rules.count;
+      if (rules.isRadiant) hasKeptRadiant = true;
+    }
+
+    let bestOverflowBinding: DungeonClearRecord | null = null;
+    let bestOverflowBindingCount = maxKeptBindings;
+    let bestOverflowRadiant: DungeonClearRecord | null = null;
+
+    for (const rec of overflow) {
+      const rules = resolveBindingRules(rec.bindings ?? []);
+      if (rules.count > bestOverflowBindingCount) {
+        bestOverflowBindingCount = rules.count;
+        bestOverflowBinding = rec;
+      }
+      if (!hasKeptRadiant && rules.isRadiant && !bestOverflowRadiant) {
+        bestOverflowRadiant = rec;
+      }
+    }
+
+    const toProtect: DungeonClearRecord[] = [];
+    if (bestOverflowBinding) {
+      toProtect.push(bestOverflowBinding);
+      if (resolveBindingRules(bestOverflowBinding.bindings ?? []).isRadiant) {
+        hasKeptRadiant = true;
+      }
+    }
+    if (!hasKeptRadiant && bestOverflowRadiant && bestOverflowRadiant !== bestOverflowBinding) {
+      toProtect.push(bestOverflowRadiant);
+    }
+
+    if (toProtect.length > 0) {
+      const protectedIndices = new Set<number>([0]);
+      if (!bestOverflowBinding && maxKeptBindings > 0) {
+        const bestKeptIdx = updated.findIndex(
+          (rec) => resolveBindingRules(rec.bindings ?? []).count === maxKeptBindings
+        );
+        if (bestKeptIdx >= 0) protectedIndices.add(bestKeptIdx);
+      }
+      const firstKeptRadiantIdx = updated.findIndex(
+        (rec) => resolveBindingRules(rec.bindings ?? []).isRadiant
+      );
+      if (firstKeptRadiantIdx >= 0) {
+        protectedIndices.add(firstKeptRadiantIdx);
+      }
+
+      let replaceCursor = updated.length - 1;
+      for (const promoted of toProtect) {
+        while (replaceCursor > 0 && protectedIndices.has(replaceCursor)) {
+          replaceCursor -= 1;
+        }
+        if (replaceCursor > 0) {
+          updated[replaceCursor] = promoted;
+          protectedIndices.add(replaceCursor);
+          replaceCursor -= 1;
+        }
+      }
+    }
+  }
   let persisted = false;
   if (typeof window !== 'undefined') {
     try {
@@ -237,6 +306,11 @@ export function appendDungeonClearRecord(
     if (persisted) {
       try {
         window.dispatchEvent(new Event('furrytown:main-story-changed'));
+      } catch {
+        // Ignore event dispatch errors in restricted environments
+      }
+      try {
+        window.dispatchEvent(new Event('dongdong:achievement-check'));
       } catch {
         // Ignore event dispatch errors in restricted environments
       }

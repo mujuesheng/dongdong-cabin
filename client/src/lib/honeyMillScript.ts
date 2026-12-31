@@ -236,7 +236,7 @@ export const HONEY_MILL_CLUES: readonly HoneyMillClueRecord[] = [
     index: 3,
     roomId: 'oak_cellar',
     roomLabel: '橡木蜜窖',
-    title: '石槽圆湿印与小橘猫金匙',
+    title: '石槽圆湿印与三花猫金匙',
     summary: '蜜窖最阴凉的泉水石槽留着大口陶罐的圆形湿印，槽边遗落了阿橘的黄金品鉴匙，还勾着几根蓝白围裙绒毛。',
     deductionNote: '阿橘凌晨曾偷偷尝过母液，发现发烫泛酸后立刻摇人抢救——那抹蓝白围裙绒毛正属于拉面掌柜！',
     courtTag: '品鉴金匙与蓝白绒毛',
@@ -298,10 +298,10 @@ export const HONEY_MILL_TESTIMONIES: readonly HoneyMillTestimonyRecord[] = [
     id: 'testimony_aju',
     actorId: 'aju',
     name: '阿橘',
-    role: '小橘猫品鉴师',
+    role: '三花猫品鉴师',
     roomLabel: '橡木蜜窖',
     species: 'fold_cat',
-    bio: '嗅觉冠绝小镇的小橘猫品鉴师，随身别着一枚黄金品鉴匙，能一口尝出十里内每一朵花的香气。',
+    bio: '嗅觉冠绝小镇的三花猫品鉴师，随身别着一枚黄金品鉴匙，能一口尝出十里内每一朵花的香气。',
     testimony: '「喵呜……我只是闻到一股奇怪的焦糖过热味才溜进蜜窖查看，绝对不是我把母液喝光啦！」',
   },
   {
@@ -390,7 +390,7 @@ export const HONEY_MILL_COURT_ROUNDS: readonly HoneyMillCourtRound[] = [
     round: 2,
     witnessId: 'aju',
     witnessName: '阿橘',
-    witnessRole: '小橘猫品鉴师',
+    witnessRole: '三花猫品鉴师',
     statementTitle: '第二轮证言 · 关于凌晨为何潜入工坊与蜜窖',
     statement:
       '「喵呜……好吧我坦白，我确实偷偷进过工坊和蜜窖，但我真没偷喝母液！只是觉得铜锅盖子有点烫手而已，没什么大事吧？」',
@@ -1032,7 +1032,7 @@ export const HONEY_MILL_ROOMS: Readonly<Record<HoneyMillRoomId, HoneyMillRoomDef
       {
         id: 'aju',
         name: '阿橘',
-        roleTitle: '小橘猫品鉴师',
+        roleTitle: '三花猫品鉴师',
         species: 'fold_cat',
         spriteSpecies: 'cat',
         furColor: '#f59e0b',
@@ -1089,7 +1089,7 @@ export const HONEY_MILL_ROOMS: Readonly<Record<HoneyMillRoomId, HoneyMillRoomDef
         w: 38,
         h: 66,
         label: '询问·阿橘',
-        shortHint: '耳朵微抖的小橘猫金牌品鉴师',
+        shortHint: '耳朵微抖的三花猫金牌品鉴师',
         testimonyId: 'testimony_aju',
         beats: [
           {

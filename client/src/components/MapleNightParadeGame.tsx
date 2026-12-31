@@ -517,6 +517,8 @@ export function MapleNightParadeGame({
   const [muted, setMuted] = useState(() => worldBgmEngine.getStatus().muted);
   const mutedRef = useRef(muted);
   mutedRef.current = muted;
+  const characterRef = useRef(character);
+  characterRef.current = character;
   const handleToggleMute = useCallback(() => {
     const nextMuted = !mutedRef.current;
     mutedRef.current = nextMuted;
@@ -727,7 +729,7 @@ export function MapleNightParadeGame({
 
   const playCueSfx = useCallback(
     (cue?: MapleSfxCue) => {
-      if (muted || !cue) return;
+      if (mutedRef.current || !cue) return;
       switch (cue) {
         case 'door':
           horrorAudio.playWoodDoorCreak();
@@ -751,7 +753,7 @@ export function MapleNightParadeGame({
           break;
       }
     },
-    [muted]
+    []
   );
 
   // ---- Audio Player Lifecycle (16+ Haunting Folklore Horror BGM: Ghost Processional) ----
@@ -1001,7 +1003,7 @@ export function MapleNightParadeGame({
         epicenterY,
         bannerTitle: '【里世界降临 · 逢魔血枫夜】',
         bannerSub: '神龛铜铃震碎现世，咒符悬空飘荡，血月映出百鬼真身！',
-        silent: muted,
+        silent: mutedRef.current,
       });
       if (shifted || s.otherworld.active) {
         setOtherworldUnlocked(true);
@@ -1015,7 +1017,7 @@ export function MapleNightParadeGame({
         });
       }
     },
-    [muted, pushBacklogEntry]
+    [pushBacklogEntry]
   );
 
   const resolveMapleOtherworldDawn = useCallback(
@@ -1029,11 +1031,11 @@ export function MapleNightParadeGame({
         epicenterY,
         bannerTitle: '【表世界回归 · 破晓赤枫晴】',
         bannerSub: '血月裂解消散，九十九盏镇魂锚灯归位，赤枫古镇迎来破晓晨光！',
-        silent: muted,
+        silent: mutedRef.current,
       });
       setInOtherworld(false);
     },
-    [muted]
+    []
   );
 
   const handleToggleOtherworldView = useCallback(() => {
@@ -1050,12 +1052,12 @@ export function MapleNightParadeGame({
       bannerSub: nextToOtherworld
         ? '神龛铜铃震碎现世，咒符悬空飘荡，血月映出百鬼真身！'
         : '血雾与悬空咒符缓缓散去，赤枫山道重归静谧夜色。',
-      silent: muted,
+      silent: mutedRef.current,
     });
     if (shifted) {
       setInOtherworld(nextToOtherworld);
     }
-  }, [muted]);
+  }, []);
 
   // ---- Scene Transition ----
   const enterScene = useCallback(
@@ -1134,13 +1136,13 @@ export function MapleNightParadeGame({
       }
 
       if (!opts.silent) {
-        if (!muted) {
+        if (!mutedRef.current) {
           horrorAudio.playWoodDoorCreak();
         }
         pushToast(`步入 ${target.fullTitle}`,'info', 2400);
       }
     },
-    [activateMapleOtherworld, applyBeatChoreography, muted, pushToast]
+    [activateMapleOtherworld, applyBeatChoreography, pushToast]
   );
 
   // ---- Start Story Exploration Run ----
@@ -1368,7 +1370,7 @@ export function MapleNightParadeGame({
 
     // Guard already-activated bronze bell so re-clicking NEVER resets progress back to 0 or repeats close-up!
     if (foxStatueActiveRef.current || s.foxStatueTurned >= 0.92) {
-      if (!muted) {
+      if (!mutedRef.current) {
         horrorAudio.playMetalClank();
       }
       pushToast(
@@ -1381,7 +1383,7 @@ export function MapleNightParadeGame({
 
     setFoxStatueActive(true);
     foxStatueActiveRef.current = true;
-    if (!muted) {
+    if (!mutedRef.current) {
       horrorAudio.playButtonPress();
       horrorAudio.playMetalClank();
     }
@@ -1399,7 +1401,7 @@ export function MapleNightParadeGame({
     });
     activateMapleOtherworld(foxCenterX, foxCenterY);
     pushToast('石狐铜铃震碎现世！逢魔血枫里世界降临，双狐金瞳映出咒符真形！','unlock', 3400);
-  }, [activateMapleOtherworld, muted, pushToast]);
+  }, [activateMapleOtherworld, pushToast]);
 
   // ---- Bonus Folklore Puzzle (`maple_talisman_seal` — 鸟居四象镇魂印) & Progressive Hints ----
   const handleOpenTalismanSeal = useCallback(() => {
@@ -1409,15 +1411,15 @@ export function MapleNightParadeGame({
     s.pendingMechanism = null;
     s.pendingExitScene = null;
     s.pendingExitFromSide = null;
-    if (!muted) {
+    if (!mutedRef.current) {
       soundEngine.playClick();
     }
     cancelCinematicShot(s.cinematicCam);
     setActiveMinigame('maple_talisman_seal');
-  }, [muted]);
+  }, []);
 
   const handleProgressiveHint = useCallback(() => {
-    if (!muted) {
+    if (!mutedRef.current) {
       soundEngine.playClick();
     }
     const obj = getNextMapleObjective(sessionRulesRef.current);
@@ -1442,7 +1444,7 @@ export function MapleNightParadeGame({
     hintTierMapRef.current[obj.id] = nextTier;
     hintPulseUntilRef.current = performance.now() + 7500;
     pushToast(nextTier === 1 ? obj.tier1Hint : obj.tier2Hint, 'info', 5200);
-  }, [muted, pushToast]);
+  }, [pushToast]);
 
   // ---- Handle Tactile Mini-Game Completion (`maple_bamboo_flute`, `maple_lantern_seal`, `maple_talisman_seal`) ----
   const handleMinigameComplete = useCallback(
@@ -1455,7 +1457,7 @@ export function MapleNightParadeGame({
         if (firstSolve) {
           const prevRaw = readTalismanSealRaw();
           if (!saveTalismanSealSolved()) {
-            if (!muted) soundEngine.playHurt();
+            if (!mutedRef.current) soundEngine.playHurt();
             pushToast(
               '存档写入失败，鸟居四象镇魂印奖励暂未入账，请清理存储空间后重试！',
               'info',
@@ -1467,7 +1469,7 @@ export function MapleNightParadeGame({
           const credit = tryAddTownHoneyCoins(30, { skipArcadeMultiplier: true });
           if (!credit.ok) {
             restoreTalismanSealRaw(prevRaw);
-            if (!muted) soundEngine.playHurt();
+            if (!mutedRef.current) soundEngine.playHurt();
             pushToast(
               '钱包存档写入失败，鸟居四象镇魂印奖励暂未入账，请清理存储空间后重试！',
               'info',
@@ -1483,7 +1485,7 @@ export function MapleNightParadeGame({
         setTalismanSealSolved(true);
         talismanSealSolvedRef.current = true;
         talismanRewardClaimedRef.current = true;
-        if (!muted) {
+        if (!mutedRef.current) {
           soundEngine.playSecretUnlock();
         }
         koiRef.current?.burst(0.83, 0.54, '#fde047', { count: 28, speed: 130 });
@@ -1549,7 +1551,7 @@ export function MapleNightParadeGame({
         if (!liveRef.current.otherworld.active) {
           activateMapleOtherworld(526, 204);
         }
-        if (!muted) {
+        if (!mutedRef.current) {
           horrorAudio.playHeavyStoneSlide(2.0);
           horrorAudio.playClockToll();
         }
@@ -1607,7 +1609,6 @@ export function MapleNightParadeGame({
       activateMapleOtherworld,
       altarUnlockPlayed,
       applyBeatChoreography,
-      muted,
       pushBacklogEntry,
       pushToast,
       startMoonlitParadeFinale,
@@ -1626,7 +1627,7 @@ export function MapleNightParadeGame({
       s.pendingExitFromSide = null;
       s.playerWalking = false;
       clearAllWalkInputs();
-      if (!muted) {
+      if (!mutedRef.current) {
         horrorAudio.playTabooWarning();
       }
       setActiveDeathId(deathId);
@@ -1641,7 +1642,7 @@ export function MapleNightParadeGame({
         tag: 'system',
       });
     },
-    [clearAllWalkInputs, muted, pushBacklogEntry]
+    [clearAllWalkInputs, pushBacklogEntry]
   );
 
   const handleMinigameClose = useCallback(() => {
@@ -1677,7 +1678,7 @@ export function MapleNightParadeGame({
       s.playerHopDuration = 0.26;
 
       // Strict material-accurate Foley SFX & animated inspected visual state transitions!
-      if (!muted) {
+      if (!mutedRef.current) {
         if (hs.id === 'hs_wind_chime') {
           horrorAudio.playMetalClank();
         } else if (hs.id === 'hs_amber_tea') {
@@ -1763,7 +1764,7 @@ export function MapleNightParadeGame({
       setStageMode('cutscene');
       applyBeatChoreography(hs.beats[0] ?? null);
     },
-    [applyBeatChoreography, clearAllWalkInputs, muted]
+    [applyBeatChoreography, clearAllWalkInputs]
   );
 
   // ---- Advance Dialogue Beat ----
@@ -2355,7 +2356,6 @@ export function MapleNightParadeGame({
     handleRequestExitConfirm,
     hasFreshExternalDialog,
     mobileMenuOpen,
-    muted,
     showBacklog,
     showNotebook,
     startHotspotCutscene,
@@ -2622,7 +2622,7 @@ export function MapleNightParadeGame({
             playerX: s.playerX,
             facing: s.playerFacing,
             walking: s.playerWalking,
-            character,
+            character: characterRef.current,
             playerHopY,
             playerSpeaking: isPlayerSpeaking,
             playerName: playerDisplayName,
@@ -2723,7 +2723,6 @@ export function MapleNightParadeGame({
       pauseLoop();
     };
   }, [
-    character,
     enterScene,
     handleOpenTalismanSeal,
     handleToggleFoxStatueMechanism,

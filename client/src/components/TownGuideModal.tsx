@@ -374,7 +374,7 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   lighthouse_mystery: {
     badge: '纯剧情推理',
     tagline: '《雾海灯塔 · 守夜人回声》4 层古灯塔探秘',
-    highlights: ['自由攀登 4 层灯塔搜集 5 件关键航海线索', '悬浮气泡福瑞角色剧场演绎，无死亡惩罚轻松推理', '通关点亮星穹菲涅尔棱镜并赢得 +160 蜜罐币'],
+    highlights: ['自由攀登 4 层灯塔搜集 5 件关键航海线索', '悬浮气泡福瑞角色剧场演绎，双禁忌死局收录与无损回溯', '通关点亮星穹菲涅尔棱镜并赢得 +160 蜜罐币'],
     accentBorder: 'border-blue-700/50',
     accentBg: 'bg-blue-100/85',
     accentText: 'text-blue-950',
@@ -390,7 +390,7 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   snowstorm_manor: {
     badge: '经典推理',
     tagline: '《暴风雪山庄 · 雪松古堡密室录》6 房搜证剧场',
-    highlights: ['暴风雪封锁的 6 间古堡密室自由漫步探索与搜证', '访谈 5 位福瑞宾客记录侦探手账，零惩罚纯剧情推理', '揭开极光星晶怀表真相，赢雪庄名侦探勋章与 +200 蜜罐币'],
+    highlights: ['暴风雪封锁的 6 间古堡密室自由漫步探索与搜证', '访谈 5 位福瑞宾客记录侦探手账，含禁忌死局收录与即时回溯', '揭开极光星晶怀表真相，赢雪庄名侦探勋章与 +200 蜜罐币'],
     accentBorder: 'border-violet-700/50',
     accentBg: 'bg-violet-100/85',
     accentText: 'text-violet-950',
@@ -406,7 +406,7 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   maple_parade: {
     badge: '规则怪谈',
     tagline: '《赤枫百鬼夜行 · 红灯笼守则录》5 景民俗探秘',
-    highlights: ['漫步 5 处灯火秋巷搜集 6 条红灯笼守则线索', '悬浮气泡福瑞民俗剧场，零死亡惩罚轻松沉浸推理', '点亮月见主灯护送百灯归队，赢 +180 蜜罐币'],
+    highlights: ['漫步 5 处灯火秋巷搜集 6 条红灯笼守则线索', '悬浮气泡福瑞民俗剧场，双禁忌死局收录与无损回溯', '点亮月见主灯护送百灯归队，赢 +180 蜜罐币'],
     accentBorder: 'border-rose-700/50',
     accentBg: 'bg-rose-100/85',
     accentText: 'text-rose-950',
@@ -414,7 +414,7 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   midnight_zoo: {
     badge: '规则怪谈',
     tagline: '《404 午夜动物园 · 守则怪谈漫游》5 区月夜搜证',
-    highlights: ['自由探索 5 大月光展区，辨析真假《园区游客守则》', '探访神秘幽蓝鲸鱼水族馆与白狮广场，访谈 5 位职员', '揭开午夜试映真相，赢 +200 蜜罐币'],
+    highlights: ['自由探索 5 大月光展区，辨析真假《园区游客守则》', '探访神秘幽蓝鲸鱼水族馆与白狮广场，访谈 5 位职员', '揭开 00:04 封园与天幕放映真相，赢 +200 蜜罐币'],
     accentBorder: 'border-indigo-700/50',
     accentBg: 'bg-indigo-100/85',
     accentText: 'text-indigo-950',
@@ -470,7 +470,7 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   zoo_plaza: {
     badge: '地标广场',
     tagline: '404 午夜动物园 · 宏伟正门广场',
-    highlights: ['宏伟哥特铁艺大门、双石狮雕像与霓虹招牌', '远眺右翼幽蓝蓝鲸玻璃穹顶馆与左侧午夜售票亭', '穿过中央铁门即可踏入《404 午夜动物园》规则怪谈副本'],
+    highlights: ['宏伟哥特铁艺大门、双石狮雕像与霓虹招牌', '远眺右翼幽蓝蓝鲸玻璃穹顶馆与右侧复古售票亭', '穿过中央铁门即可踏入《404 午夜动物园》规则怪谈副本'],
     accentBorder: 'border-sky-700/50',
     accentBg: 'bg-sky-100/85',
     accentText: 'text-sky-950',

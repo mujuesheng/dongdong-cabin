@@ -274,7 +274,7 @@ export const ARC_01_VALLEY: StoryRegionArcDef = {
       locationLabel: '福瑞绒谷 · 像素农场',
       backdrop: 'outdoor_farm.webp',
       synopsis:
-        '农场七年的农事账本出现了违背自然规律的恐怖巧合：连续七年风速为零、降雨量与收成精确到小数点后两位完全一致。麦兜无意间翻出八年前的全镇旧合影，脆脆鲨却在发黄的相纸前彻底沉默了。',
+        '农场七年的农事账本出现了违背自然规律的恐怖巧合：连续七年风速为零、降雨量与收成精确到小数点后一位完全一致。麦兜无意间翻出八年前的全镇旧合影，脆脆鲨却在发黄的相纸前彻底沉默了。',
       objectiveLine: '在像素农场查验七年农事账本与旧合影，并当场拆穿麦兜的遮掩说辞',
       targetZone: 'farm',
       targetNpcIds: ['corgi_farmer', 'collie_herder', 'cuicuisha'],

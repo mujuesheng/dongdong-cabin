@@ -134,10 +134,16 @@ const LEGACY_TAVERN_COMM_DATE_PREFIX = 'dongdong_tavern_comm_';
 const LEGACY_TAVERN_COMM_DATE_RE = /^dongdong_tavern_comm_\d{4}-\d{2}-\d{2}$/;
 
 const sessionClaimedCommissions = new Set<string>();
+const onSaveSlotChangedClearCommissions = () => {
+  sessionClaimedCommissions.clear();
+};
 if (typeof window !== 'undefined') {
-  window.addEventListener('furrytown:save-slot-changed', () => {
-    sessionClaimedCommissions.clear();
-  });
+  window.addEventListener('furrytown:save-slot-changed', onSaveSlotChangedClearCommissions);
+  if (import.meta.hot) {
+    import.meta.hot.dispose(() => {
+      window.removeEventListener('furrytown:save-slot-changed', onSaveSlotChangedClearCommissions);
+    });
+  }
 }
 
 function cleanupLegacyTavernCommKeys(preserveDateKey?: string): void {

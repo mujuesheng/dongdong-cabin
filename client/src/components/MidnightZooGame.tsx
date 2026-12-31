@@ -548,6 +548,8 @@ export function MidnightZooGame({
   const [muted, setMuted] = useState(() => worldBgmEngine.getStatus().muted);
   const mutedRef = useRef(muted);
   mutedRef.current = muted;
+  const characterRef = useRef(character);
+  characterRef.current = character;
   const handleToggleMute = useCallback(() => {
     const nextMuted = !mutedRef.current;
     mutedRef.current = nextMuted;
@@ -727,7 +729,7 @@ export function MidnightZooGame({
 
   const playCueSfx = useCallback(
     (cue?: ZooSfxCue) => {
-      if (muted || !cue) return;
+      if (mutedRef.current || !cue) return;
       switch (cue) {
         case 'door':
           horrorAudio.playWoodDoorCreak();
@@ -748,7 +750,7 @@ export function MidnightZooGame({
           break;
       }
     },
-    [muted]
+    []
   );
 
   // ---- Audio Player Lifecycle (16+ Horror BGM: Ghost Processional) ----
@@ -946,7 +948,7 @@ export function MidnightZooGame({
       }
       const target = ZOO_ZONES[nextZoneId];
       if (target.lockedUntilFiveClues && !staffRoomUnlockedRef.current) {
-        if (!muted) horrorAudio.playMetalClank();
+        if (!mutedRef.current) horrorAudio.playMetalClank();
         pushToast(
           '档案室青铜锁尚未破除！请前往「四区 · 白狮石雕广场」完成紫外线验真并拨开密码锁！',
           'info',
@@ -990,7 +992,7 @@ export function MidnightZooGame({
       applyBeatChoreography(null);
 
       if (!opts.silent) {
-        if (!muted && !escapedChase) {
+        if (!mutedRef.current && !escapedChase) {
           if (nextZoneId === 'staff_archive' || nextZoneId === 'rabbit_deer_lane') {
             horrorAudio.playWoodDoorCreak();
           } else {
@@ -1006,7 +1008,7 @@ export function MidnightZooGame({
         );
       }
     },
-    [applyBeatChoreography, muted, pushToast]
+    [applyBeatChoreography, pushToast]
   );
 
   const handleConfirmReturnToLobby = useCallback(
@@ -1192,7 +1194,7 @@ export function MidnightZooGame({
           (toOtherworld
             ? '玻璃幕墙浮现裂纹，守则渗出红字，不存在的鲸影苏醒……'
             : '天幕金光斩断深渊褶皱，血藻裂纹随朝阳彻底消散！'),
-        silent: muted,
+        silent: mutedRef.current,
       });
       if (toOtherworld) {
         setOtherworldUnlocked(true);
@@ -1205,7 +1207,7 @@ export function MidnightZooGame({
       }
       setOtherworldActive(ow.active);
     },
-    [muted, pushBacklogEntry]
+    [pushBacklogEntry]
   );
 
   const handleToggleOtherworldView = useCallback(() => {
@@ -1402,7 +1404,7 @@ export function MidnightZooGame({
         hs.id === 'hs_aquarium_log' &&
         !sessionCluesRef.current.includes('pinecone_badge')
       ) {
-        if (!muted) horrorAudio.playMetalClank();
+        if (!mutedRef.current) horrorAudio.playMetalClank();
         pushToast('控制台需要二区「银松果权限徽章」才能接入声呐黑匣子！', 'info', 3600);
         return;
       }
@@ -1410,7 +1412,7 @@ export function MidnightZooGame({
         hs.id === 'hs_lion_pedestal_note' &&
         !sessionCluesRef.current.includes('aquarium_log')
       ) {
-        if (!muted) horrorAudio.playMetalClank();
+        if (!mutedRef.current) horrorAudio.playMetalClank();
         pushToast('需要三区海豚馆员蔚蓝交予的「紫外线验真灯」才能照穿黑墨守则！', 'info', 3600);
         return;
       }
@@ -1423,7 +1425,7 @@ export function MidnightZooGame({
       }
 
       // Material-accurate foley SFX when inspecting props
-      if (!muted) {
+      if (!mutedRef.current) {
         if (
           hs.id === 'hs_visitor_rules_board' ||
           hs.id === 'hs_altered_zoo_map' ||
@@ -1472,7 +1474,7 @@ export function MidnightZooGame({
       setStageMode('cutscene');
       applyBeatChoreography(hs.beats[0] ?? null);
     },
-    [applyBeatChoreography, clearAllWalkInputs, muted, pushToast]
+    [applyBeatChoreography, clearAllWalkInputs, pushToast]
   );
 
   // ---- Interactive Physical Environmental Mechanisms (Strictly One-Shot Locked Open!) ----
@@ -1519,7 +1521,7 @@ export function MidnightZooGame({
         bannerTitle: '【里世界降临 · 血藻深渊园】',
         bannerSub: '玻璃幕墙浮现裂纹，守则渗出红字，不存在的鲸影苏醒……',
       });
-      if (!muted) {
+      if (!mutedRef.current) {
         horrorAudio.playLeverPull();
         horrorAudio.playStaticBurst(0.32);
       }
@@ -1528,7 +1530,7 @@ export function MidnightZooGame({
         pushToast('青铜声呐总闸已永久合拢！星光蓝鲸全息数据幕墙展开，血藻里世界降临！','clue', 3600);
       }
     },
-    [muted, pushToast, shiftZooOtherworld]
+    [pushToast, shiftZooOtherworld]
   );
 
   const toggleLionPedestalMechanism = useCallback(
@@ -1574,20 +1576,20 @@ export function MidnightZooGame({
         bannerTitle: '【里世界降临 · 血藻深渊园】',
         bannerSub: '玻璃幕墙浮现裂纹，守则渗出红字，不存在的鲸影苏醒……',
       });
-      if (!muted) {
+      if (!mutedRef.current) {
         horrorAudio.playButtonPress();
         horrorAudio.playHeavyStoneSlide(1.6);
       }
       koiRef.current?.burst(0.45, 0.62, '#38bdf8', { count: 22, speed: 120 });
       pushToast('白狮石爪暗钮已永久锁开！大理石底座暗屉滑出，血藻里世界异象撕裂夜空！','clue', 3600);
     },
-    [muted, pushToast, shiftZooOtherworld]
+    [pushToast, shiftZooOtherworld]
   );
 
   // ---- Progressive 2-Tier Puzzle Hint & Wayfinder Pulse ----
   const handleRequestHint = useCallback(() => {
     if (allSixCluesFound) {
-      if (!muted) soundEngine.playClick();
+      if (!mutedRef.current) soundEngine.playClick();
       pushToast(
         '终极铁证已齐备！点击右下角「天幕破雾黎明终章」即可开启结局！',
         'unlock',
@@ -1607,7 +1609,7 @@ export function MidnightZooGame({
       setShowWayfinder(true);
       showWayfinderRef.current = true;
     }
-    if (!muted) {
+    if (!mutedRef.current) {
       horrorAudio.playGlassChime();
     }
 
@@ -1623,7 +1625,7 @@ export function MidnightZooGame({
     } else {
       pushToast(nextTier === 1 ? obj.tier1Hint : obj.tier2Hint, 'clue', 4600);
     }
-  }, [allSixCluesFound, muted, pushToast, zoneId]);
+  }, [allSixCluesFound, pushToast, zoneId]);
 
   // ---- Interactive Mini-Game Callbacks (zoo_whale_sonar, zoo_uv_keypad & zoo_mirror_maze) ----
   const handleMinigameComplete = useCallback(
@@ -1639,7 +1641,7 @@ export function MidnightZooGame({
         if (firstSolve) {
           const prevRaw = readMirrorMazeRaw();
           if (!saveMirrorMazeSolved()) {
-            if (!muted) soundEngine.playHurt();
+            if (!mutedRef.current) soundEngine.playHurt();
             pushToast(
               '存档写入失败，检票镜廊紫外光路奖励暂未入账，请清理存储空间后重试！',
               'info',
@@ -1651,7 +1653,7 @@ export function MidnightZooGame({
           const credit = tryAddTownHoneyCoins(30, { skipArcadeMultiplier: true });
           if (!credit.ok) {
             restoreMirrorMazeRaw(prevRaw);
-            if (!muted) soundEngine.playHurt();
+            if (!mutedRef.current) soundEngine.playHurt();
             pushToast(
               '钱包存档写入失败，检票镜廊紫外光路奖励暂未入账，请清理存储空间后重试！',
               'info',
@@ -1666,7 +1668,7 @@ export function MidnightZooGame({
         }
         setMirrorMazeSolved(true);
         mirrorMazeSolvedRef.current = true;
-        if (!muted) {
+        if (!mutedRef.current) {
           soundEngine.playSecretUnlock();
         }
         koiRef.current?.burst(0.5, 0.45, '#e879f9', { count: 28, speed: 135 });
@@ -1722,7 +1724,7 @@ export function MidnightZooGame({
         s.sonarBreakerOpen = true;
         sonarBreakerOpenRef.current = true;
         setSonarBreakerOpenUI(true);
-        if (!muted) {
+        if (!mutedRef.current) {
           horrorAudio.playLeverPull();
           horrorAudio.playStaticBurst(0.32);
         }
@@ -1759,7 +1761,7 @@ export function MidnightZooGame({
         s.lionPedestalOpen = true;
         lionPedestalOpenRef.current = true;
         setLionPedestalOpenUI(true);
-        if (!muted) {
+        if (!mutedRef.current) {
           horrorAudio.playLockUnlock();
           if (allOuterNow) {
             horrorAudio.playMetalGateLift(2.1);
@@ -1807,7 +1809,7 @@ export function MidnightZooGame({
         setStageMode('explore');
       }
     },
-    [applyBeatChoreography, muted, pushBacklogEntry, pushToast, shiftZooOtherworld]
+    [applyBeatChoreography, pushBacklogEntry, pushToast, shiftZooOtherworld]
   );
 
   const handleMinigameClose = useCallback(() => {
@@ -1920,7 +1922,7 @@ export function MidnightZooGame({
         setStaffUnlockPlayed(true);
         staffRoomUnlockedRef.current = true;
         if (liveRef.current.zoneId === 'lion_statue_square') {
-          if (!muted) {
+          if (!mutedRef.current) {
             horrorAudio.playLockUnlock();
             horrorAudio.playMetalGateLift(2.1);
           }
@@ -1981,7 +1983,6 @@ export function MidnightZooGame({
     finalizeVictoryEnding,
     fullBeatText.length,
     isTypewriterDone,
-    muted,
     pushBacklogEntry,
     pushToast,
     shiftZooOtherworld,
@@ -2462,7 +2463,6 @@ export function MidnightZooGame({
     handleRequestHint,
     hasFreshExternalDialog,
     mobileMenuOpen,
-    muted,
     pushToast,
     showBacklog,
     showNotebook,
@@ -2745,7 +2745,7 @@ export function MidnightZooGame({
             playerX: s.playerX,
             facing: s.playerFacing,
             walking: s.playerWalking,
-            character,
+            character: characterRef.current,
             playerHopY,
             playerSpeaking: isPlayerSpeaking,
             playerName: playerDisplayName,
@@ -2884,7 +2884,7 @@ export function MidnightZooGame({
       document.removeEventListener('visibilitychange', syncOcclusion);
       pauseLoop();
     };
-  }, [character, clearAllWalkInputs, enterZone, hasCachedExternalDialog, phase, playerDisplayName, pushBacklogEntry, startHotspotCutscene]);
+  }, [clearAllWalkInputs, enterZone, hasCachedExternalDialog, phase, playerDisplayName, pushBacklogEntry, startHotspotCutscene]);
 
   // ---- Canvas Pointer Controls ----
   const getCanvasCoords = (e: React.MouseEvent<HTMLCanvasElement>) => {

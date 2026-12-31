@@ -80,6 +80,7 @@ function formatDurationMMSS(totalSec: number): string {
 
 class DungeonBgmEngine {
   private player: StudioAudioPlayer;
+  private playerDisposed = false;
   private customTrackMap: Record<string, string> = Object.create(null);
 
   private currentBiome: BiomeBackdropStyle | null = null;
@@ -111,13 +112,17 @@ class DungeonBgmEngine {
   constructor() {
     if (typeof window !== 'undefined') {
       this.loadPersistence();
-      this.bindReloadAudioPrefsSync();
+      this.bindGlobalListeners();
     }
 
-    this.player = new StudioAudioPlayer({
+    this.player = this.createStudioPlayer();
+  }
+
+  private createStudioPlayer(): StudioAudioPlayer {
+    return new StudioAudioPlayer({
       volume: this.volume,
       volumeCeiling: 0.85,
-      muted: this.muted,
+      muted: this.isEffectivelyMuted(),
       callbacks: {
         onPlaybackChange: (info) => {
           this.usingOfflineFallback = this.forcedOfflineFallback || info.usingFallback;
@@ -128,6 +133,20 @@ class DungeonBgmEngine {
         },
       },
     });
+  }
+
+  private bindGlobalListeners(): void {
+    this.bindReloadAudioPrefsSync();
+  }
+
+  private ensureActiveResources(): void {
+    if (typeof window !== 'undefined') {
+      this.bindGlobalListeners();
+    }
+    if (this.playerDisposed) {
+      this.player = this.createStudioPlayer();
+      this.playerDisposed = false;
+    }
   }
 
   private loadPersistence(): void {
@@ -196,11 +215,13 @@ class DungeonBgmEngine {
   public reloadPersistence(): void {
     this.loadPersistence();
     const effectiveMuted = this.isEffectivelyMuted();
-    try {
-      this.player.setVolume(this.volume, 0.08);
-      this.player.setMuted(effectiveMuted, 0.14);
-    } catch {
-      // Guard HTML5 audio errors
+    if (!this.playerDisposed) {
+      try {
+        this.player.setVolume(this.volume, 0.08);
+        this.player.setMuted(effectiveMuted, 0.14);
+      } catch {
+        // Guard HTML5 audio errors
+      }
     }
     if (this.isRunning) {
       setInstanceAmbientMuted(this.muted);
@@ -211,6 +232,7 @@ class DungeonBgmEngine {
   }
 
   public subscribe(fn: (info: ActiveBgmStatus) => void): () => void {
+    this.ensureActiveResources();
     this.listeners.add(fn);
     fn(this.getStatus());
     return () => this.listeners.delete(fn);
@@ -463,6 +485,7 @@ class DungeonBgmEngine {
   }
 
   public unlock(): void {
+    this.ensureActiveResources();
     try {
       this.player.unlock();
     } catch {
@@ -726,6 +749,7 @@ class DungeonBgmEngine {
     const studioTrack = STUDIO_DUNGEON_TRACKS[biome]?.[mood];
     if (!studioTrack) return;
 
+    this.ensureActiveResources();
     this.ensureCustomTrackDiscovery();
 
     const key = `${biome}_${mood}`;
@@ -799,6 +823,7 @@ class DungeonBgmEngine {
     this.detachGestureListener();
     this.clearTempoRamp();
     this.stop(0.05);
+    this.playerDisposed = true;
     this.player.dispose(0.05);
     this.listeners.clear();
   }

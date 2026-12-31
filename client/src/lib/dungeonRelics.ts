@@ -913,6 +913,11 @@ export function markRelicDiscovered(id: DungeonRelicId): DungeonRelicId[] {
     } catch {
       return current;
     }
+    try {
+      window.dispatchEvent(new Event('dongdong:achievement-check'));
+    } catch {
+      // Ignore event dispatch errors in restricted environments
+    }
   }
   return next;
 }

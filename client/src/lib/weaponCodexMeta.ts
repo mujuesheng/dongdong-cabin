@@ -99,7 +99,7 @@ const QUIRK_SUMMARIES: Record<Exclude<QuirkKey, 'none'>, string> = {
   batReflect: '全垒打反弹：近战挥击抽打反弹敌方弹幕',
   broomHover: '御帚悬停：移速+10%且冲刺后低重力滑行',
   musicRhythm: '节拍共鸣：每4拍音波消弹并提速+16%',
-  swiftBackstab: '疾风背刺：移速+12%且背刺必触发1.5×暴击',
+  swiftBackstab: '疾风背刺：移速+12%且背刺必触发暴击（1.6×起）',
   sweetSnack: '甜蜜补给：每3杀回14灵魂，每10杀回+1生命',
   heavyPoise: '重武霸体：重击挥舞与下砸获金色霸体抗击退',
   arcaneFlow: '魔能涌流：手持持续缓慢回复灵魂能量',
@@ -518,10 +518,10 @@ function collectComboMatches(
     addCombo('flame_frenzy', '烈焰狂潮', '搭配烈焰系圣物（狂战腰带/凤凰余烬）· 残血斩杀叠加灼烧');
   }
   if (elements.isFrost) {
-    addCombo('frost_shatter', '极寒星盾', '搭配极寒系圣物（霜寒指环/镜面圆盾）· 霜缓控场稳健反击');
+    addCombo('frost_shatter', '极寒星盾', '搭配极寒系圣物（霜冻指环/镜面圆盾）· 霜缓控场稳健反击');
   }
   if (elements.isThunder) {
-    addCombo('storm_chain', '雷霆连锁', '搭配雷霆护符/疾风雷影 · 暴击触发连锁落雷');
+    addCombo('storm_chain', '雷霆连锁', '搭配雷鸣护符/疾风雷影 · 暴击触发连锁落雷');
   }
 
   // 4. High-cadence / multi-hit barrage combo
@@ -531,7 +531,7 @@ function collectComboMatches(
     weapon.behavior === 'meleeFlurry' ||
     (weapon.projectileCount ?? 1) >= 3
   ) {
-    addCombo('gale_barrage', '疾风压制', '搭配幸运四叶草/雷霆护符 · 高频连击急速触发暴击特效');
+    addCombo('gale_barrage', '疾风压制', '搭配四叶幸运草/雷鸣护符 · 高频连击急速触发暴击特效');
   }
 
   // 5. Sustain & lifesteal combo
@@ -540,7 +540,7 @@ function collectComboMatches(
     weapon.behavior === 'meleeLifesteal' ||
     quirkKey === 'sweetSnack'
   ) {
-    addCombo('vampire_sustain', '嗜血续航', '搭配吸血獠牙/蜂蜜补给袋 · 持续回血稳过长线 Boss 战');
+    addCombo('vampire_sustain', '嗜血续航', '搭配吸血獠牙/蜂蜜香囊 · 持续回血稳过长线 Boss 战');
   }
 
   // 6. Aerial pogo / glide combo
@@ -548,7 +548,7 @@ function collectComboMatches(
     weapon.supportsPogo &&
     (weapon.attackStyle === 'melee' || quirkKey === 'umbrellaGlide' || quirkKey === 'broomHover')
   ) {
-    addCombo('aerial_pogo', '空战下劈', '搭配钉刺战靴/羽翼披风 · 强化下劈弹跳伤害与滞空闪避');
+    addCombo('aerial_pogo', '空战下劈', '搭配钉刺战靴/轻羽披风 · 强化下劈弹跳伤害与滞空闪避');
   }
 
   // 7. Linear pierce / rail / prism beam combo
@@ -558,7 +558,7 @@ function collectComboMatches(
     weapon.behavior === 'rangedLaser' ||
     weapon.behavior === 'mageMultiLaser'
   ) {
-    addCombo('pierce_rail_line', '直线穿甲', '搭配玻璃大炮/魔能棱镜 · 走廊直线穿刺压制精英队列');
+    addCombo('pierce_rail_line', '直线穿甲', '搭配玻璃大炮/灵能棱镜 · 走廊直线穿刺压制精英队列');
   }
 
   // 8. Ricochet bounce combo
@@ -578,7 +578,7 @@ function collectComboMatches(
     weapon.behavior === 'meleeZenith' ||
     quirkKey === 'arcaneFlow'
   ) {
-    addCombo('astral_homing', '星穹制导', '搭配星穹秘宝/魔能棱镜 · 专注走位躲弹同时自动锁定输出');
+    addCombo('astral_homing', '星穹制导', '搭配星穹秘宝/灵能棱镜 · 专注走位躲弹同时自动锁定输出');
   }
 
   // 10. Student class cross-discipline combo fallback

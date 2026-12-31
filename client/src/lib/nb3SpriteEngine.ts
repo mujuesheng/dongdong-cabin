@@ -486,6 +486,9 @@ function canRetryCachedSprite(entry: CachedSprite): boolean {
  *      `pet_accessories_256` -> `sheets/pet_accessories_256`.
  */
 export function resolveNb3SpriteRelPath(file: string): string {
+  // The default Dongdong walk and pose sheets are byte-identical to the hoodie versions.
+  if (file === 'player_dongdong') file = 'player_dongdong_hoodie';
+  if (file === 'player_dongdong_actions') file = 'player_dongdong_hoodie_actions';
   if (file === 'pet_accessories_256' || file.startsWith('nb3_')) {
     return `sheets/${file}`;
   }

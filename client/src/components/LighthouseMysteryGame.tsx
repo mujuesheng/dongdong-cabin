@@ -483,6 +483,8 @@ export function LighthouseMysteryGame({
   const [muted, setMuted] = useState(() => worldBgmEngine.getStatus().muted);
   const mutedRef = useRef(muted);
   mutedRef.current = muted;
+  const characterRef = useRef(character);
+  characterRef.current = character;
   const handleToggleMute = useCallback(() => {
     const nextMuted = !mutedRef.current;
     mutedRef.current = nextMuted;
@@ -707,7 +709,7 @@ export function LighthouseMysteryGame({
     const nextTier: 1 | 2 = hintTierRef.current.tier === 0 ? 1 : 2;
     hintTierRef.current = { key: targetKey, tier: nextTier };
 
-    if (!muted) {
+    if (!mutedRef.current) {
       if (nextTier === 1) {
         soundEngine.playClick();
       } else {
@@ -721,11 +723,11 @@ export function LighthouseMysteryGame({
       hintPulseUntilRef.current = performance.now() + 8500;
       pushToast(`精准指引 (2/2)：${obj.tier2Hint}`,'starlight', 5200);
     }
-  }, [muted, pushToast]);
+  }, [pushToast]);
 
   const playCueSfx = useCallback(
     (cue?: LighthouseStoryBeat['sfxCue']) => {
-      if (muted || !cue) return;
+      if (mutedRef.current || !cue) return;
       switch (cue) {
         case 'paper':
           horrorAudio.playPaperRustle();
@@ -750,7 +752,7 @@ export function LighthouseMysteryGame({
           break;
       }
     },
-    [muted]
+    []
   );
 
   // ---- Studio BGM Lifecycle (Local BGM preserved!) ----
@@ -1100,10 +1102,10 @@ export function LighthouseMysteryGame({
       }
       const next = getAdjacentFloorId(liveRef.current.floorId, dir);
       if (!next) return;
-      if (!muted) horrorAudio.playMetalClank();
+      if (!mutedRef.current) horrorAudio.playMetalClank();
       enterFloor(next, dir === 'up' ? 'left' : 'right');
     },
-    [enterFloor, muted]
+    [enterFloor]
   );
 
   const startExploration = useCallback(
@@ -1186,7 +1188,7 @@ export function LighthouseMysteryGame({
     if (finaleTimerRef.current !== null || s.symphonyAnimating) return;
     s.symphonyAnimating = true;
     s.stageCue = 'starlight_symphony';
-    if (!muted) soundEngine.playSecretUnlock();
+    if (!mutedRef.current) soundEngine.playSecretUnlock();
     koiRef.current?.victoryShower(0.5, 0.42, 46);
 
     const prevSave = loadLighthouseMysterySave();
@@ -1251,7 +1253,7 @@ export function LighthouseMysteryGame({
       liveRef.current.symphonyAnimating = false;
       setPhase('ending');
     }, 1500);
-  }, [backlog.pushEntry, muted, onCleared, pushToast]);
+  }, [backlog.pushEntry, onCleared, pushToast]);
 
   // ---- Clue, Mini-Game, NPC & Prism Cutscene Triggers ----
   const startClueCutscene = useCallback(
@@ -1290,7 +1292,7 @@ export function LighthouseMysteryGame({
       s.playerHopTimer = 0.26;
       s.playerHopDuration = 0.26;
 
-      if (!muted) {
+      if (!mutedRef.current) {
         if (clue.id === 'bell_log_book' || clue.id === 'mist_tide_1998') {
           horrorAudio.playPaperRustle();
         } else if (clue.id === 'sea_glass_bottle') {
@@ -1332,7 +1334,7 @@ export function LighthouseMysteryGame({
       setStageMode('cutscene');
       applyBeatChoreography(clue.beats[0] ?? null);
     },
-    [applyBeatChoreography, clearAllWalkInputs, muted]
+    [applyBeatChoreography, clearAllWalkInputs]
   );
 
   const startPrismInteraction = useCallback(() => {
@@ -1371,7 +1373,7 @@ export function LighthouseMysteryGame({
     s.pendingTabooTrap = null;
     s.playerWalking = false;
     s.playerFacing = PRISM_LENS_HOTSPOT.x >= s.playerX ? 'right' : 'left';
-    if (!muted) horrorAudio.playGlassChime();
+    if (!mutedRef.current) horrorAudio.playGlassChime();
 
     const ready = foundCluesRef.current.length >= LIGHTHOUSE_CLUES.length;
     if (!ready) {
@@ -1404,7 +1406,7 @@ export function LighthouseMysteryGame({
     setTypedChars(getInitialTypedChars(LIGHTHOUSE_FINALE_BEATS[0]?.text.length ?? 0));
     setStageMode('cutscene');
     applyBeatChoreography(LIGHTHOUSE_FINALE_BEATS[0]);
-  }, [applyBeatChoreography, clearAllWalkInputs, muted]);
+  }, [applyBeatChoreography, clearAllWalkInputs]);
 
   const startNpcChat = useCallback(
     (actorId: string) => {
@@ -1524,7 +1526,7 @@ export function LighthouseMysteryGame({
     s.playerFacing = 452 >= s.playerX ? 'right' : 'left';
 
     if (!foundCluesRef.current.includes('counterweight_pin')) {
-      if (!muted) horrorAudio.playMetalClank();
+      if (!mutedRef.current) horrorAudio.playMetalClank();
       pushToast(
         '青铜离合闸杆被卡死的配重机括死死别住了——请先点击三楼左侧「卡死的青铜配重机括」完成钟摆稳频校准，青铜离合闸自会应声咬合锁死！',
         'info',
@@ -1537,7 +1539,7 @@ export function LighthouseMysteryGame({
       gearClutchEngagedRef.current ||
       s.gearClutchProgress >= 0.92
     ) {
-      if (!muted) horrorAudio.playMetalClank();
+      if (!mutedRef.current) horrorAudio.playMetalClank();
       pushToast(
         '青铜离合闸杆已永久咬合锁死，百年铜齿正以 60-BPM 稳定飞转。',
         'good',
@@ -1549,7 +1551,7 @@ export function LighthouseMysteryGame({
     s.playerHopTimer = 0.24;
     s.playerHopDuration = 0.24;
 
-    if (!muted) {
+    if (!mutedRef.current) {
       horrorAudio.playLeverPull();
       horrorAudio.playHeavyStoneSlide(1.9);
       horrorAudio.playMetalClank();
@@ -1561,7 +1563,7 @@ export function LighthouseMysteryGame({
       'starlight',
       3800
     );
-  }, [muted, pushToast, triggerClockworkClutchCinematic]);
+  }, [pushToast, triggerClockworkClutchCinematic]);
 
   const handlePullFresnelShutterLever = useCallback(() => {
     if (
@@ -1584,7 +1586,7 @@ export function LighthouseMysteryGame({
     s.playerFacing = 374 >= s.playerX ? 'right' : 'left';
 
     if (!fresnelCompletedRef.current) {
-      if (!muted) horrorAudio.playMetalClank();
+      if (!mutedRef.current) horrorAudio.playMetalClank();
       pushToast(
         foundCluesRef.current.length < LIGHTHOUSE_CLUES.length
           ? '老船长白帆：「光闸锁销连着主棱镜——得先凑齐一至三楼全部案卷铁证，校准菲涅尔三棱镜后才能拉开！」'
@@ -1599,7 +1601,7 @@ export function LighthouseMysteryGame({
       beaconShutterOpenRef.current ||
       s.beaconIgniteProgress >= 0.92
     ) {
-      if (!muted) horrorAudio.playGlassChime();
+      if (!mutedRef.current) horrorAudio.playGlassChime();
       pushToast(
         '菲涅尔青铜光闸已永久敞开，404° 逆光主束正持续刺穿海雾！',
         'good',
@@ -1611,7 +1613,7 @@ export function LighthouseMysteryGame({
     s.playerHopTimer = 0.24;
     s.playerHopDuration = 0.24;
 
-    if (!muted) {
+    if (!mutedRef.current) {
       horrorAudio.playLeverPull();
       horrorAudio.playGlassChime();
     }
@@ -1622,7 +1624,7 @@ export function LighthouseMysteryGame({
       'starlight',
       3800
     );
-  }, [muted, pushToast, triggerFresnelBeaconCinematic]);
+  }, [pushToast, triggerFresnelBeaconCinematic]);
 
   const handleInspectTabooTrap = useCallback(
     (trapId: 'lighthouse_sea_hatch' | 'lighthouse_gear_crush') => {
@@ -1659,7 +1661,7 @@ export function LighthouseMysteryGame({
           });
           setActiveDeathId('lighthouse_sea_hatch');
         } else {
-          if (!muted) horrorAudio.playMetalClank();
+          if (!mutedRef.current) horrorAudio.playMetalClank();
           pushToast(
             '星光主灯已驱散雾潮，迎海泄水铁门已被死死闩牢，不再渗出黑雾。',
             'good',
@@ -1693,7 +1695,7 @@ export function LighthouseMysteryGame({
           });
           setActiveDeathId('lighthouse_gear_crush');
         } else {
-          if (!muted) horrorAudio.playMetalClank();
+          if (!mutedRef.current) horrorAudio.playMetalClank();
           pushToast(
             '青铜安全离合闸已锁定，暗齿槽护板闭合，已安全解除绞杀风险。',
             'good',
@@ -1702,7 +1704,7 @@ export function LighthouseMysteryGame({
         }
       }
     },
-    [backlog.pushEntry, clearAllWalkInputs, muted, pushToast]
+    [backlog.pushEntry, clearAllWalkInputs, pushToast]
   );
 
   const isBlockingExternalDialog = useCallback((dlg: Element) => {
@@ -1808,7 +1810,7 @@ export function LighthouseMysteryGame({
           }
         }
 
-        if (!muted) {
+        if (!mutedRef.current) {
           horrorAudio.playLeverPull();
           horrorAudio.playHeavyStoneSlide(1.9);
           horrorAudio.playMetalClank();
@@ -1863,7 +1865,7 @@ export function LighthouseMysteryGame({
         const playedShot = triggerFresnelBeaconCinematic();
         setFresnelCompleted(true);
         fresnelCompletedRef.current = true;
-        if (!muted) {
+        if (!mutedRef.current) {
           horrorAudio.playLeverPull();
           horrorAudio.playGlassChime();
           soundEngine.playSecretUnlock();
@@ -1922,7 +1924,6 @@ export function LighthouseMysteryGame({
       hasFreshExternalDialog,
       launchClockworkPost,
       launchFinaleCutscene,
-      muted,
       pushToast,
       triggerClockworkClutchCinematic,
       triggerFresnelBeaconCinematic,
@@ -1954,7 +1955,7 @@ export function LighthouseMysteryGame({
       return;
     }
 
-    if (!muted) soundEngine.playClick();
+    if (!mutedRef.current) soundEngine.playClick();
     if (beatIndex + 1 < activeBeats.length) {
       const nextIdx = beatIndex + 1;
       setBeatIndex(nextIdx);
@@ -2058,7 +2059,6 @@ export function LighthouseMysteryGame({
     finalizeStarlightEnding,
     fullBeatText.length,
     isTypewriterDone,
-    muted,
     pushToast,
   ]);
 
@@ -2888,7 +2888,7 @@ export function LighthouseMysteryGame({
             playerHopY,
             playerSpeaking: isPlayerSpeaking,
             playerName: playerDisplayName,
-            character,
+            character: characterRef.current,
             actors: visibleActors,
             clues: renderClues,
             showInteractiveMarkers:
@@ -2985,7 +2985,6 @@ export function LighthouseMysteryGame({
       pauseLoop();
     };
   }, [
-    character,
     handleClimbStairs,
     handleInspectTabooTrap,
     handlePullFresnelShutterLever,

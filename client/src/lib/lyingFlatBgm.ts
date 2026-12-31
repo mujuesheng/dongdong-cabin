@@ -816,13 +816,14 @@ class LyingFlatBgmEngine {
 
   public reloadPersistence(): void {
     this.loadPersistence();
-    this.ensureActiveResources();
     const effectiveMuted = this.isEffectivelyMuted();
-    try {
-      this.studioPlayer.setVolume(this.volume);
-      this.studioPlayer.setMuted(effectiveMuted);
-    } catch {
-      // Guard HTML5 audio errors
+    if (!this.studioPlayerDisposed) {
+      try {
+        this.studioPlayer.setVolume(this.volume);
+        this.studioPlayer.setMuted(effectiveMuted);
+      } catch {
+        // Guard HTML5 audio errors
+      }
     }
     if (this.ctx && this.ctx.state !== 'closed') {
       const now = this.ctx.currentTime;

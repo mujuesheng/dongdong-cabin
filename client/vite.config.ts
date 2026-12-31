@@ -17,7 +17,7 @@ function buildPureGameManifestJson(rawJson: string): string {
   manifest.name = '福瑞小镇 · Furry Town';
   manifest.short_name = '福瑞小镇';
   manifest.description =
-    '治愈系全景像素小镇漫游、25款自研福瑞像素小游戏、空洞肉鸽地牢与六大规则怪谈推理副本。';
+    '治愈系全景像素小镇漫游、25款自研福瑞像素小游戏、空洞肉鸽地牢与十大规则怪谈推理副本。';
   return `${JSON.stringify(manifest, null, 2)}\n`;
 }
 
@@ -73,7 +73,7 @@ function pureGameBrandingHtmlPlugin(): Plugin {
         .replace(/<title>[\s\S]*?<\/title>/i, '<title>福瑞小镇 · Furry Town</title>')
         .replace(
           /(<meta\b[^>]*\bname=["']description["'][^>]*\bcontent=)["'][^"']*["']/i,
-          '$1"福瑞小镇 · Furry Town — 治愈系全景像素小镇漫游、25款自研福瑞像素小游戏、空洞肉鸽地牢与六大规则怪谈推理副本。"'
+          '$1"福瑞小镇 · Furry Town — 治愈系全景像素小镇漫游、25款自研福瑞像素小游戏、空洞肉鸽地牢与十大规则怪谈推理副本。"'
         );
     },
     closeBundle() {

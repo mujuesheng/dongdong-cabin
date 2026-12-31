@@ -248,6 +248,7 @@ interface ActiveAmbienceRig {
 class WorldBgmEngine {
   // Real Studio MP3 Dual-Deck Crossfade Player
   private player: StudioAudioPlayer;
+  private playerDisposed = false;
 
   // Web Audio Ambience Soundscape Bus (Rain / Fireplace / Breeze / Windchime + Night Bed)
   private ctx: AudioContext | null = null;
@@ -304,25 +305,41 @@ class WorldBgmEngine {
 
   constructor() {
     const { loadedLegacyMuted, loadedBgmVolume } = this.loadPersistence();
-    this.player = new StudioAudioPlayer({
+    this.player = this.createStudioPlayer();
+    this.bindGlobalListeners();
+    if (loadedLegacyMuted) {
+      this.syncSubBgmEngines({
+        muted: this.muted,
+        ...(loadedBgmVolume ? { volume: this.volume } : {}),
+      });
+    }
+  }
+
+  private createStudioPlayer(): StudioAudioPlayer {
+    return new StudioAudioPlayer({
       volume: this.getEffectivePlayerVolume(),
       volumeCeiling: 0.78,
-      muted: this.muted,
+      muted: this.isEffectivelyMuted(),
       callbacks: {
         onPlaybackChange: () => {
           this.emit();
         },
       },
     });
+  }
+
+  private bindGlobalListeners(): void {
     this.bindLegacyBgmSync();
     this.bindSubBgmPrefsSync();
     this.bindReloadAudioPrefsSync();
     this.bindVisibilityListener();
-    if (loadedLegacyMuted) {
-      this.syncSubBgmEngines({
-        muted: this.muted,
-        ...(loadedBgmVolume ? { volume: this.volume } : {}),
-      });
+  }
+
+  private ensureActiveResources(): void {
+    this.bindGlobalListeners();
+    if (this.playerDisposed) {
+      this.player = this.createStudioPlayer();
+      this.playerDisposed = false;
     }
   }
 
@@ -347,11 +364,13 @@ class WorldBgmEngine {
     this.ambienceVolume = DEFAULT_AMBIENCE_VOLUME;
     this.playbackMode = 'single';
     const { loadedLegacyMuted, loadedBgmVolume } = this.loadPersistence();
-    try {
-      this.player.setVolume(this.getEffectivePlayerVolume(), 0.08);
-      this.player.setMuted(this.isEffectivelyMuted(), 0.14);
-    } catch {
-      // Guard HTML5 audio errors
+    if (!this.playerDisposed) {
+      try {
+        this.player.setVolume(this.getEffectivePlayerVolume(), 0.08);
+        this.player.setMuted(this.isEffectivelyMuted(), 0.14);
+      } catch {
+        // Guard HTML5 audio errors
+      }
     }
     try {
       setInstanceAmbientExternalMuted(this.shouldExternallyMuteInstanceAmbient());
@@ -851,6 +870,7 @@ class WorldBgmEngine {
   // --------------------------------------------------------------------------
 
   public subscribe(cb: (status: WorldBgmStatus) => void): () => void {
+    this.ensureActiveResources();
     this.listeners.add(cb);
     cb(this.getStatus());
     return () => {
@@ -1395,6 +1415,7 @@ class WorldBgmEngine {
   }
 
   public unlock(): void {
+    this.ensureActiveResources();
     try {
       this.player.unlock();
     } catch {
@@ -1747,6 +1768,7 @@ class WorldBgmEngine {
     cabinDecorTheme?: FurnitureStyleId | null
   ): void {
     if (!isValidBgmZone(zone)) return;
+    this.ensureActiveResources();
     this.mapZone = zone;
 
     if (cabinDecorTheme !== undefined) {
@@ -1784,6 +1806,7 @@ class WorldBgmEngine {
   }
 
   private playEffectiveZone(zone: WorldBgmZone): void {
+    this.ensureActiveResources();
     const { track, playerTrackId } = this.resolveActiveTrack(zone);
     if (!track) return;
 
@@ -1958,6 +1981,7 @@ class WorldBgmEngine {
       window.clearTimeout(this.nightBedStopTimer);
       this.nightBedStopTimer = null;
     }
+    this.playerDisposed = true;
     try {
       this.player.dispose(0);
     } catch {

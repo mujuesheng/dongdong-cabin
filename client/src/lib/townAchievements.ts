@@ -1349,12 +1349,12 @@ export function evaluateAchievementStatus(
       ? Math.max(0, Math.floor(rawProgress))
       : 0;
   const safeTarget = Math.max(1, Math.floor(def.target));
-  const clampedProgress = Math.min(safeTarget, safeProgress);
-  const pct = Math.round((clampedProgress / safeTarget) * 100);
-  const unlocked = safeProgress >= safeTarget;
   const claimed = claimedSet
     ? claimedSet.has(def.id)
     : loadClaimedAchievements().includes(def.id);
+  const clampedProgress = claimed ? safeTarget : Math.min(safeTarget, safeProgress);
+  const pct = Math.round((clampedProgress / safeTarget) * 100);
+  const unlocked = claimed || safeProgress >= safeTarget;
 
   return {
     def,
