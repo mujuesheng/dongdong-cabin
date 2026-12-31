@@ -216,10 +216,28 @@ export function renderMixedLatexToHtml(text: string): { html: string; errors: st
   };
 
   while (i < n) {
-    // Escaped dollar \$ (only when preceded by an odd number of backslashes)
-    if (text[i] === '\\' && i + 1 < n && text[i + 1] === '$' && isEscapedDollar(text, i + 1)) {
-      proseBuf += '$';
-      i += 2;
+    // Handle backslash runs immediately preceding `$`:
+    // odd count (`\$`, `\\\$`) escapes the `$` as literal prose;
+    // even count (`\\$`) emits literal backslashes and lets `$` start math on the next iteration.
+    if (text[i] === '\\') {
+      let bsEnd = i;
+      while (bsEnd < n && text[bsEnd] === '\\') bsEnd++;
+      if (bsEnd < n && text[bsEnd] === '$') {
+        const bsCount = bsEnd - i;
+        const literalBs = Math.floor(bsCount / 2);
+        if (literalBs > 0) {
+          proseBuf += '\\'.repeat(literalBs);
+        }
+        if (bsCount % 2 === 1) {
+          proseBuf += '$';
+          i = bsEnd + 1;
+        } else {
+          i = bsEnd;
+        }
+        continue;
+      }
+      proseBuf += text.slice(i, bsEnd);
+      i = bsEnd;
       continue;
     }
 
@@ -493,6 +511,10 @@ function normalizeLatexInput(raw: string): string {
     .replace(/\\operatorname\{([a-zA-Z]+)\}/g, '\\$1')
     .replace(/\\(?:text|mbox|mathrm)\{\s*const\.?\s*\}/gi, ' C ')
     .replace(/\\(?:text|mbox)\{\s*([eC])\s*\}/g, ' $1 ')
+    .replace(/\\(?:text|mbox)\{\s*([a-zA-Z]+)\s*\}/g, (match, fn: string) => {
+      const lower = fn.toLowerCase();
+      return KNOWN_FUNCTIONS.has(lower) ? ` \\${lower} ` : match;
+    })
     .replace(/\\mathrm\{([a-zA-Z]+)\}/g, '$1')
     .replace(/\\left\s*\|/g, ' «ABS_L» ')
     .replace(/\\right\s*\|/g, ' «ABS_R» ')
@@ -1306,19 +1328,178 @@ function extractBalancedGroup(src: string, openIdx: number): string | null {
 const DOMAIN_QUALIFIER_PREDICATE_RE =
   /(?:[<>≠≤≥∈]|\\(?:neq|ne|le|leq|leqslant|ge|geq|geqslant|lt|gt|in|notin|to|rightarrow)\b|!=|>=|<=|其中|当|where\b|for\b|(?:任意)?常数|\bconst\b)/i;
 
-const TRAILING_QUALIFIER_SEP_RE =
-  /(?:\s*(?:\\qquad|\\quad|\\enspace|\\[,;:!]|[,;，；]|\\(?:text|mbox)\{\s*[,;，；]\s*\}))+\s*$/g;
+function isWhitespaceChar(ch: string): boolean {
+  return ch === ' ' || ch === '\t' || ch === '\n' || ch === '\r' || ch === '\f' || ch === '\v' || ch === '\u00a0';
+}
+
+function stripTrailingLatexCommand(s: string, cmd: string): string {
+  let end = s.length;
+  while (end > 0 && isWhitespaceChar(s[end - 1])) end--;
+  if (end >= cmd.length && s.slice(end - cmd.length, end) === cmd) {
+    return s.slice(0, end - cmd.length);
+  }
+  return s;
+}
+
+function stripTrailingQualifierSep(s: string): string {
+  let end = s.length;
+  while (end > 0) {
+    while (end > 0 && isWhitespaceChar(s[end - 1])) end--;
+    if (end === 0) break;
+    const ch = s[end - 1];
+    if (
+      end >= 2 &&
+      s[end - 2] === '\\' &&
+      (ch === ',' || ch === ';' || ch === ':' || ch === '!')
+    ) {
+      // Only strip as a LaTeX spacing command when preceded by an odd number of backslashes
+      let bs = 0;
+      let p = end - 2;
+      while (p >= 0 && s[p] === '\\') {
+        bs++;
+        p--;
+      }
+      if (bs % 2 === 1) {
+        end -= 2;
+        continue;
+      }
+    }
+    if (ch === ',' || ch === ';' || ch === '，' || ch === '；') {
+      end--;
+      continue;
+    }
+    if (end >= 6 && s.slice(end - 6, end) === '\\qquad') {
+      end -= 6;
+      continue;
+    }
+    if (end >= 5 && s.slice(end - 5, end) === '\\quad') {
+      end -= 5;
+      continue;
+    }
+    if (end >= 8 && s.slice(end - 8, end) === '\\enspace') {
+      end -= 8;
+      continue;
+    }
+    if (ch === '}') {
+      let p = end - 2;
+      while (p >= 0 && isWhitespaceChar(s[p])) p--;
+      if (p >= 0 && (s[p] === ',' || s[p] === ';' || s[p] === '，' || s[p] === '；')) {
+        p--;
+        while (p >= 0 && isWhitespaceChar(s[p])) p--;
+        if (p >= 5 && s[p] === '{') {
+          const cmd = s.slice(p - 5, p);
+          if (cmd === '\\text' || cmd === '\\mbox') {
+            end = p - 5;
+            continue;
+          }
+        }
+      }
+    }
+    break;
+  }
+  return s.slice(0, end).trim();
+}
+
+/**
+ * Linear-time O(N) scan finding the rightmost `\text{ (` / `\mbox{ (` (or `（`)
+ * before `limit` that has a closing `}` strictly before `limit`.
+ */
+function findLastTextOpenParenGroup(
+  s: string,
+  limit: number
+): { cmdStart: number; openParen: number; closeBrace: number } | null {
+  let lastMatch: { cmdStart: number; openParen: number; closeBrace: number } | null = null;
+  let cachedCloseBrace = -1;
+  let i = 0;
+  while (i + 6 <= limit) {
+    if (
+      s[i] === '\\' &&
+      (s.startsWith('\\text{', i) || s.startsWith('\\mbox{', i))
+    ) {
+      let j = i + 6;
+      while (j < limit && isWhitespaceChar(s[j])) j++;
+      if (j < limit && (s[j] === '(' || s[j] === '（')) {
+        if (cachedCloseBrace < j + 1) {
+          cachedCloseBrace = s.indexOf('}', j + 1);
+        }
+        if (cachedCloseBrace === -1 || cachedCloseBrace >= limit) {
+          break;
+        }
+        lastMatch = { cmdStart: i, openParen: j, closeBrace: cachedCloseBrace };
+        i = j + 1;
+        continue;
+      }
+      i = j;
+      continue;
+    }
+    i++;
+  }
+  return lastMatch;
+}
+
+/**
+ * Linear-time O(N) scan finding the first top-level qualifier separator at or after `startFrom`.
+ */
+function findFirstQualifierSep(
+  s: string,
+  startFrom: number
+): { sepStart: number; sepEnd: number } | null {
+  let i = startFrom;
+  const n = s.length;
+  while (i < n) {
+    const ch = s[i];
+    if (ch === ',' || ch === ';' || ch === '，' || ch === '；') {
+      return { sepStart: i, sepEnd: i + 1 };
+    }
+    if (ch === '\\') {
+      let j = i + 1;
+      while (j < n && /[a-zA-Z]/.test(s[j])) j++;
+      if (j === i + 1) {
+        // Escaped single symbol like \, or \; or \\
+        i += 2;
+        continue;
+      }
+      const cmdLower = s.slice(i + 1, j).toLowerCase();
+      if (
+        (cmdLower === 'qquad' || cmdLower === 'quad' || cmdLower === 'enspace') &&
+        (j === n || !/[a-zA-Z0-9_]/.test(s[j]))
+      ) {
+        return { sepStart: i, sepEnd: j };
+      }
+      if ((cmdLower === 'text' || cmdLower === 'mbox') && j < n && s[j] === '{') {
+        let p = j + 1;
+        while (p < n && isWhitespaceChar(s[p])) p++;
+        if (p < n && (s[p] === ',' || s[p] === ';' || s[p] === '，' || s[p] === '；')) {
+          let q = p + 1;
+          while (q < n && isWhitespaceChar(s[q])) q++;
+          if (q < n && s[q] === '}') {
+            return { sepStart: i, sepEnd: q + 1 };
+          }
+        }
+        i = p;
+        continue;
+      }
+      i = j;
+      continue;
+    }
+    i++;
+  }
+  return null;
+}
 
 function stripTrailingDomainQualifier(expr: string): string {
   let current = expr.trim();
-  while (current) {
+  let iterations = 0;
+  while (current && iterations++ < 16) {
     let stripped = false;
-    const closeChar = current[current.length - 1];
+    const len = current.length;
+    const closeChar = current[len - 1];
+
     if (closeChar === ')' || closeChar === '）') {
       const openChar = closeChar === ')' ? '(' : '（';
       let depth = 0;
       let openIdx = -1;
-      for (let i = current.length - 1; i >= 0; i--) {
+      for (let i = len - 1; i >= 0; i--) {
         if (current[i] === closeChar) depth++;
         else if (current[i] === openChar) {
           depth--;
@@ -1329,11 +1510,12 @@ function stripTrailingDomainQualifier(expr: string): string {
         }
       }
       if (openIdx > 0) {
-        const rawInner = current.slice(openIdx + 1, current.length - 1);
-        const inner = rawInner.replace(/\\right\s*$/, '').trim();
+        const rawInner = current.slice(openIdx + 1, len - 1);
+        const inner = stripTrailingLatexCommand(rawInner, '\\right').trim();
         if (DOMAIN_QUALIFIER_PREDICATE_RE.test(inner)) {
-          let before = current.slice(0, openIdx).replace(/\\left\s*$/, '');
-          before = before.replace(TRAILING_QUALIFIER_SEP_RE, '').trim();
+          const before = stripTrailingQualifierSep(
+            stripTrailingLatexCommand(current.slice(0, openIdx), '\\left')
+          );
           if (before) {
             current = before;
             stripped = true;
@@ -1341,13 +1523,14 @@ function stripTrailingDomainQualifier(expr: string): string {
         }
       }
       if (!stripped) {
-        // Mixed \text{（}...） or \text{(}...） qualifier
-        const mixedMatch = current.match(
-          /^(.*)\s*\\(?:text|mbox)\{\s*[（(]([^}]*)\}([\s\S]*?)[）)]\s*$/
-        );
-        if (mixedMatch) {
-          const inner = `${mixedMatch[2]}${mixedMatch[3]}`.trim();
-          const before = mixedMatch[1].replace(TRAILING_QUALIFIER_SEP_RE, '').trim();
+        // Mixed \text{（}...） or \text{(}...） qualifier (linear-time scan)
+        const mixed = findLastTextOpenParenGroup(current, len - 1);
+        if (mixed) {
+          const inner = (
+            current.slice(mixed.openParen + 1, mixed.closeBrace) +
+            current.slice(mixed.closeBrace + 1, len - 1)
+          ).trim();
+          const before = stripTrailingQualifierSep(current.slice(0, mixed.cmdStart));
           if (before && DOMAIN_QUALIFIER_PREDICATE_RE.test(inner)) {
             current = before;
             stripped = true;
@@ -1357,38 +1540,60 @@ function stripTrailingDomainQualifier(expr: string): string {
     }
     if (stripped) continue;
 
-    // \text{（...）} or \text{(...)} single-group trailing qualifier
-    const textParenMatch = current.match(
-      /^(.*)\s*\\(?:text|mbox)\{\s*[（(]([^}]*)[）)]\s*\}$/
-    );
-    if (textParenMatch) {
-      const before = textParenMatch[1].replace(TRAILING_QUALIFIER_SEP_RE, '').trim();
-      const inner = textParenMatch[2].trim();
-      if (before && DOMAIN_QUALIFIER_PREDICATE_RE.test(inner)) {
-        current = before;
-        continue;
+    // \text{（...）} single-group OR \text{（}...\text{...）} split-group trailing qualifier
+    if (closeChar === '}') {
+      let closeParenPos = len - 2;
+      while (closeParenPos >= 0 && isWhitespaceChar(current[closeParenPos])) closeParenPos--;
+      if (
+        closeParenPos >= 0 &&
+        (current[closeParenPos] === ')' || current[closeParenPos] === '）')
+      ) {
+        let openBrace = closeParenPos - 1;
+        while (openBrace >= 0 && current[openBrace] !== '{' && current[openBrace] !== '}') {
+          openBrace--;
+        }
+        if (openBrace >= 5 && current[openBrace] === '{') {
+          const tailCmd = current.slice(openBrace - 5, openBrace);
+          if (tailCmd === '\\text' || tailCmd === '\\mbox') {
+            const tailCmdStart = openBrace - 5;
+            const tailRaw = current.slice(openBrace + 1, closeParenPos);
+            const tailTrimmedStart = tailRaw.trimStart();
+
+            // Single-group: \text{（...）} or \text{(...)}
+            if (tailTrimmedStart.startsWith('(') || tailTrimmedStart.startsWith('（')) {
+              const before = stripTrailingQualifierSep(current.slice(0, tailCmdStart));
+              const inner = tailTrimmedStart.slice(1).trim();
+              if (before && DOMAIN_QUALIFIER_PREDICATE_RE.test(inner)) {
+                current = before;
+                continue;
+              }
+            }
+
+            // Split-group: \text{（}...\text{...）} (e.g. \text{（}C\text{为常数）})
+            const splitHead = findLastTextOpenParenGroup(current, tailCmdStart);
+            if (splitHead) {
+              const before = stripTrailingQualifierSep(current.slice(0, splitHead.cmdStart));
+              const inner = (
+                current.slice(splitHead.openParen + 1, splitHead.closeBrace) +
+                current.slice(splitHead.closeBrace + 1, tailCmdStart) +
+                tailRaw
+              ).trim();
+              if (before && DOMAIN_QUALIFIER_PREDICATE_RE.test(inner)) {
+                current = before;
+                continue;
+              }
+            }
+          }
+        }
       }
     }
 
-    // \text{（}...\text{...）} split-group trailing qualifier (e.g. \text{（}C\text{为常数）})
-    const splitTextParenMatch = current.match(
-      /^(.*)\s*\\(?:text|mbox)\{\s*[（(]([^}]*)\}([\s\S]*?)\\(?:text|mbox)\{([^}]*)[）)]\s*\}$/
-    );
-    if (splitTextParenMatch) {
-      const before = splitTextParenMatch[1].replace(TRAILING_QUALIFIER_SEP_RE, '').trim();
-      const inner = `${splitTextParenMatch[2]}${splitTextParenMatch[3]}${splitTextParenMatch[4]}`.trim();
-      if (before && DOMAIN_QUALIFIER_PREDICATE_RE.test(inner)) {
-        current = before;
-        continue;
-      }
-    }
-
-    const sepMatch = current.match(
-      /^(.*?)(?:\s*(?:\\qquad\b|\\quad\b|\\enspace\b|\\(?:text|mbox)\{\s*[,;，；]\s*\}|[,;，；]))\s*([^()]+)$/i
-    );
-    if (sepMatch) {
-      const head = sepMatch[1].trim();
-      const tail = sepMatch[2].trim();
+    // Separator-delimited trailing qualifier (tail must contain no `(` or `)`)
+    const tailStartMin = Math.max(current.lastIndexOf('('), current.lastIndexOf(')')) + 1;
+    const sep = findFirstQualifierSep(current, tailStartMin);
+    if (sep) {
+      const head = current.slice(0, sep.sepStart).trim();
+      const tail = current.slice(sep.sepEnd).trim();
       const looksLikeEquationOrLimit = /(?:=|≈|\\(?:lim|approx|equiv|Rightarrow|implies)\b)/i.test(
         tail
       );
@@ -1636,6 +1841,15 @@ function extractMathSegments(src: string): Array<{ expr: string; display: boolea
   return segments;
 }
 
+const STANDALONE_CONSTANT_TOKEN_RE =
+  /^(?:\\(?:mathrm|text|mbox)\{\s*(?:[Cc](?:_\{?[0-9]+\}?)?|const\.?)\s*\}|[Cc](?:_\{?[0-9]+\}?)?|const\.?)$/i;
+
+function isStandaloneConstantToken(raw: string): boolean {
+  const s = unwrapOuterParens(raw.trim());
+  if (!s) return false;
+  return STANDALONE_CONSTANT_TOKEN_RE.test(s);
+}
+
 /**
  * Extracts the student's final candidate mathematical expression from multi-line LaTeX.
  */
@@ -1671,23 +1885,29 @@ export function extractCandidateAnswer(submission: string): string {
     const hasLaterMathBlock = extractMathSegments(trimmed.slice(matchEnd)).length > 0;
     if (!hasLaterMathBlock) {
       const lastLine = lastMatch[1].trim();
-      // Prefer the last unescaped $...$ block inside that line if present
+      // Iterate backwards over $...$ blocks so trailing prose qualifiers like `其中 $C$ 为任意常数`
+      // or `($C \in \mathbb{R}$)` / `($|x| < 1$)` are skipped in favor of the actual answer expression.
       const mathBlocks = extractMathSegments(lastLine);
-      const candidateRaw =
-        mathBlocks.length > 0 ? mathBlocks[mathBlocks.length - 1].expr : lastLine;
-      const strippedRaw = stripTrailingDomainQualifier(
-        stripTrailingPunctuation(stripLatexEnvironments(candidateRaw))
-      );
-      const rel = findLastTopLevelRelation(strippedRaw);
-      const rhs = rel ? strippedRaw.slice(rel.end) : strippedRaw;
-      const cleaned = stripTrailingDomainQualifier(stripTrailingPunctuation(rhs));
-      if (cleaned && parseLatexMathAst(stripConstantC(cleaned, []).cleaned)) {
-        return cleaned;
+      const lineCandidates =
+        mathBlocks.length > 0 ? mathBlocks.map((seg) => seg.expr) : [lastLine];
+      for (let i = lineCandidates.length - 1; i >= 0; i--) {
+        const strippedRaw = stripTrailingDomainQualifier(
+          stripTrailingPunctuation(stripLatexEnvironments(lineCandidates[i]))
+        );
+        if (!strippedRaw) continue;
+        const rel = findLastTopLevelRelation(strippedRaw);
+        const rhs = rel && rel.end < strippedRaw.length ? strippedRaw.slice(rel.end) : strippedRaw;
+        const cleaned = stripTrailingDomainQualifier(stripTrailingPunctuation(rhs));
+        if (!cleaned || isStandaloneConstantToken(cleaned)) continue;
+        const strippedC = stripConstantC(cleaned, []).cleaned;
+        if (strippedC && parseLatexMathAst(strippedC)) {
+          return cleaned;
+        }
       }
     }
   }
 
-  // Priority 3: inspect the last math block / row first, then fall back to earlier relation rows
+  // Priority 3: scan math blocks / rows backwards, skipping trailing qualifiers and standalone constant tokens
   const allMathBlocks = extractMathSegments(trimmed).flatMap((seg) => {
     if (seg.display) {
       const cleanedBlock = seg.expr.replace(LATEX_ENV_RE, ' ').trim();
@@ -1709,28 +1929,36 @@ export function extractCandidateAnswer(submission: string): string {
           .filter(Boolean);
 
   if (searchPool.length > 0) {
-    const lastSeg = stripTrailingDomainQualifier(stripTrailingPunctuation(searchPool[searchPool.length - 1]));
-    const lastRel = findLastTopLevelRelation(lastSeg);
-    if (lastRel && lastRel.end < lastSeg.length) {
-      const rhs = stripTrailingDomainQualifier(stripTrailingPunctuation(lastSeg.slice(lastRel.end)));
-      if (rhs) return rhs;
-    } else {
-      if (lastSeg && parseLatexMathAst(lastSeg)) {
-        return lastSeg;
-      }
-    }
-
-    for (let i = searchPool.length - 2; i >= 0; i--) {
+    let fallbackRelRhs = '';
+    for (let i = searchPool.length - 1; i >= 0; i--) {
       const seg = stripTrailingDomainQualifier(stripTrailingPunctuation(searchPool[i]));
+      if (!seg) continue;
       const rel = findLastTopLevelRelation(seg);
       if (rel && rel.end < seg.length) {
         const rhs = stripTrailingDomainQualifier(stripTrailingPunctuation(seg.slice(rel.end)));
-        if (rhs) return rhs;
+        if (rhs) {
+          if (!fallbackRelRhs) fallbackRelRhs = rhs;
+          if (!isStandaloneConstantToken(rhs)) {
+            const strippedRhs = stripConstantC(rhs, []).cleaned;
+            if (strippedRhs && parseLatexMathAst(strippedRhs)) {
+              return rhs;
+            }
+          }
+        }
+        continue;
+      }
+      if (!isStandaloneConstantToken(seg)) {
+        const strippedSeg = stripConstantC(seg, []).cleaned;
+        if (strippedSeg && parseLatexMathAst(strippedSeg)) {
+          return seg;
+        }
       }
     }
 
+    if (fallbackRelRhs) return fallbackRelRhs;
+
     // Priority 4: last math block or last non-empty line
-    return lastSeg;
+    return stripTrailingDomainQualifier(stripTrailingPunctuation(searchPool[searchPool.length - 1]));
   }
   return stripTrailingDomainQualifier(stripTrailingPunctuation(stripLatexEnvironments(trimmed)));
 }

@@ -992,6 +992,13 @@ export function giveFriendGift(
   } catch {
     // ignore storage/loop errors
   }
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+    try {
+      window.dispatchEvent(new Event('dongdong:achievement-check'));
+    } catch {
+      // ignore post-write event dispatch errors
+    }
+  }
 
   const nextLevelInfo = computeLevelFromXp(nextXp);
   const leveledUp = nextLevelInfo.level > prevLevelInfo.level;

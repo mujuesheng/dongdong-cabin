@@ -1145,6 +1145,12 @@ export function PetCareModal({
   const handleCanvasPat = () => {
     const result = recordPetPlayInteraction();
     setBondState(result.state);
+    if (result && 'ok' in result && result.ok === false) {
+      soundEngine.playHurt();
+      setDialogue(result.reactionLine);
+      showToast('warn', '存档写入失败', '请清理存储空间后重试');
+      return;
+    }
     setDialogue(`${pet.name}${result.reactionLine}`);
     bumpSessionStreak();
     const now = performance.now();

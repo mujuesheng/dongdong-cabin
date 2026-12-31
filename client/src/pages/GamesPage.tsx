@@ -68,8 +68,8 @@ export function GamesPage() {
     }
     if (!mountedRef.current || seq !== copySeqRef.current) return;
     if (!copied) {
+      const textarea = document.createElement('textarea');
       try {
-        const textarea = document.createElement('textarea');
         textarea.value = game.account_id;
         textarea.setAttribute('readonly', '');
         textarea.style.position = 'fixed';
@@ -78,9 +78,12 @@ export function GamesPage() {
         document.body.appendChild(textarea);
         textarea.select();
         copied = document.execCommand('copy');
-        document.body.removeChild(textarea);
       } catch {
         copied = false;
+      } finally {
+        if (textarea.parentNode) {
+          textarea.parentNode.removeChild(textarea);
+        }
       }
     }
     if (!mountedRef.current || seq !== copySeqRef.current) return;

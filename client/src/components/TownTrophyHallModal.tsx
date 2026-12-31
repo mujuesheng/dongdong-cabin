@@ -234,7 +234,6 @@ export function TownTrophyHallModal({
     window.addEventListener('dongdong:photo-album-changed', onSync);
     window.addEventListener('dongdong:pet-bond-changed', onSync);
     window.addEventListener('dongdong:story-theater-changed', onSync);
-    window.addEventListener('furrytown:save-slot-changed', onSync);
     return () => {
       window.removeEventListener('storage', onSync);
       window.removeEventListener('dongdong:coins-changed', onSync);
@@ -244,10 +243,26 @@ export function TownTrophyHallModal({
       window.removeEventListener('dongdong:photo-album-changed', onSync);
       window.removeEventListener('dongdong:pet-bond-changed', onSync);
       window.removeEventListener('dongdong:story-theater-changed', onSync);
-      window.removeEventListener('furrytown:save-slot-changed', onSync);
       clearTransientTimers();
     };
   }, [open, refreshLiveData, clearTransientTimers]);
+
+  // Reset transient state, filters, and reload live data unconditionally on save-slot switches
+  useEffect(() => {
+    const onSaveSlotChanged = () => {
+      clearTransientTimers();
+      backdropDownRef.current = false;
+      setToast(null);
+      setRecentClaimIds([]);
+      setActiveTab('all');
+      setStatusFilter('all');
+      refreshLiveData();
+    };
+    window.addEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+    return () => {
+      window.removeEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+    };
+  }, [clearTransientTimers, refreshLiveData]);
 
   // Track horizontal overflow on category tablist for edge fades & chevrons
   useEffect(() => {

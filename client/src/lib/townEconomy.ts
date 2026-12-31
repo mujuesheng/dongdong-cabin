@@ -986,8 +986,11 @@ export function loadTownMeta(): TownMetaState {
       gachaSpins: toSafeNonNegInt(obj.gachaSpins, 0),
       lastGachaSpinDate: isValidCalendarDateKey(obj.lastGachaSpinDate) ? obj.lastGachaSpinDate : '',
       dailyGachaSpins: toSafeNonNegInt(obj.dailyGachaSpins, 0),
-      gachaPityEpic: toSafeNonNegInt(obj.gachaPityEpic, 0),
-      gachaPityLegendary: toSafeNonNegInt(obj.gachaPityLegendary, 0),
+      gachaPityEpic: Math.min(GACHA_PITY_EPIC_THRESHOLD, toSafeNonNegInt(obj.gachaPityEpic, 0)),
+      gachaPityLegendary: Math.min(
+        GACHA_PITY_LEGENDARY_THRESHOLD,
+        toSafeNonNegInt(obj.gachaPityLegendary, 0)
+      ),
     };
   } catch {
     return createEmpty();
@@ -1018,8 +1021,11 @@ export function saveTownMeta(meta: TownMetaState): boolean {
       gachaSpins: toSafeNonNegInt(meta.gachaSpins, 0),
       lastGachaSpinDate: isValidCalendarDateKey(meta.lastGachaSpinDate) ? meta.lastGachaSpinDate : '',
       dailyGachaSpins: toSafeNonNegInt(meta.dailyGachaSpins, 0),
-      gachaPityEpic: toSafeNonNegInt(meta.gachaPityEpic, 0),
-      gachaPityLegendary: toSafeNonNegInt(meta.gachaPityLegendary, 0),
+      gachaPityEpic: Math.min(GACHA_PITY_EPIC_THRESHOLD, toSafeNonNegInt(meta.gachaPityEpic, 0)),
+      gachaPityLegendary: Math.min(
+        GACHA_PITY_LEGENDARY_THRESHOLD,
+        toSafeNonNegInt(meta.gachaPityLegendary, 0)
+      ),
     };
     window.localStorage.setItem(TOWN_META_STORAGE_KEY, JSON.stringify(sanitized));
     return true;
@@ -1755,6 +1761,13 @@ export function recordFishCatch(
   } catch {
     // ignore storage/loop errors
   }
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+    try {
+      window.dispatchEvent(new Event('dongdong:achievement-check'));
+    } catch {
+      // ignore post-write event dispatch errors
+    }
+  }
 
   return {
     ok: true,
@@ -2009,6 +2022,13 @@ export function recordStarDiscovery(starId: string): StarDiscoveryResult {
     recordDailyLoopPillar('explore');
   } catch {
     // ignore storage/loop errors
+  }
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+    try {
+      window.dispatchEvent(new Event('dongdong:achievement-check'));
+    } catch {
+      // ignore post-write event dispatch errors
+    }
   }
 
   return {
@@ -2316,6 +2336,13 @@ export function recordHotSpringSoak(rewardCoins = 8): HotSpringSoakResult {
       usedToday: reward.usedToday,
       dailyLimit: reward.dailyLimit,
     };
+  }
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+    try {
+      window.dispatchEvent(new Event('dongdong:achievement-check'));
+    } catch {
+      // ignore post-write event dispatch errors
+    }
   }
   return {
     ok: true,

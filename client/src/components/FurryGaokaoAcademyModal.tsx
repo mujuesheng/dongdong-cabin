@@ -611,6 +611,8 @@ export function FurryGaokaoAcademyModal({
     },
     [commitRewardedSave],
   );
+  const settlePendingBossKillRef = useRef(settlePendingBossKill);
+  settlePendingBossKillRef.current = settlePendingBossKill;
 
   const handleRequestClose = useCallback(() => {
     settlePendingBossKill(false);
@@ -766,6 +768,7 @@ export function FurryGaokaoAcademyModal({
 
   useEffect(() => {
     return () => {
+      settlePendingBossKillRef.current(false);
       if (toastTimerRef.current !== null) {
         window.clearTimeout(toastTimerRef.current);
         toastTimerRef.current = null;
@@ -1961,6 +1964,15 @@ export function FurryGaokaoAcademyModal({
                 const nextId = modeTabIds[nextIdx];
                 if (!nextId) return;
                 soundEngine.playClick();
+                if (nextId !== 'study' && settlePendingBossKill(false)) {
+                  initChapterBattle(
+                    selectedSubjectId,
+                    selectedChapterId,
+                    new Set(saveRef.current.masteredQuestionIds),
+                    difficultyFilter,
+                    deckFilterMode,
+                  );
+                }
                 setActiveTab(nextId);
                 setChapterDrawerOpen(false);
                 setQuizCheatCardOpen(false);
@@ -1999,6 +2011,15 @@ export function FurryGaokaoAcademyModal({
                     data-active={active ? 'true' : undefined}
                     onClick={() => {
                       soundEngine.playClick();
+                      if (tab.id !== 'study' && settlePendingBossKill(false)) {
+                        initChapterBattle(
+                          selectedSubjectId,
+                          selectedChapterId,
+                          new Set(saveRef.current.masteredQuestionIds),
+                          difficultyFilter,
+                          deckFilterMode,
+                        );
+                      }
                       setActiveTab(tab.id);
                       setChapterDrawerOpen(false);
                       setQuizCheatCardOpen(false);

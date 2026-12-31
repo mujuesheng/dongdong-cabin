@@ -419,14 +419,19 @@ export function saveEquippedTitleId(titleId: string): PassportTitleId {
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
       window.localStorage.setItem(EQUIPPED_TITLE_STORAGE_KEY, resolvedId);
-      window.dispatchEvent(
-        new CustomEvent('dongdong:equipped-title-changed', {
-          detail: { titleId: resolvedId },
-        })
-      );
+      try {
+        window.dispatchEvent(
+          new CustomEvent('dongdong:equipped-title-changed', {
+            detail: { titleId: resolvedId },
+          })
+        );
+      } catch {
+        // Ignore post-write event dispatch errors.
+      }
     }
   } catch {
-    // Ignore storage quota or private-mode errors gracefully.
+    // Storage quota or private-mode error: report the actually persisted title.
+    return loadEquippedTitleId();
   }
 
   return resolvedId;

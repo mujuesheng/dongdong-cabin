@@ -618,6 +618,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const phaseRef = useRef<KitchenPhase>('idle');
   const lockedGradeRef = useRef<CookGrade | null>(null);
+  const closeAfterSaveFailRef = useRef<boolean>(false);
   const recipeRef = useRef<CookingRecipeDef>(COOKING_RECIPES[0]);
   const usedFreshFishRef = useRef<boolean>(false);
   const usedFreshCropRef = useRef<boolean>(false);
@@ -776,6 +777,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
       // Synchronously clear active cook refs BEFORE React unmounts/remounts on slot switch
       // so unmount cleanup NEVER writes outgoing Slot 1's refund or dish into incoming Slot 2.
       backdropDownRef.current = false;
+      closeAfterSaveFailRef.current = false;
       phaseRef.current = 'idle';
       lockedGradeRef.current = null;
       usedFreshFishRef.current = false;
@@ -809,6 +811,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
       toastTimerRef.current = null;
     }
     setToast(null);
+    closeAfterSaveFailRef.current = false;
     phaseRef.current = 'idle';
     lockedGradeRef.current = null;
     setPhase('idle');
@@ -999,8 +1002,8 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
   }, [spawnKitchenBurst]);
 
   const handleResolveDish = useCallback(
-    (action: CookAction) => {
-      if (phaseRef.current !== 'cooked' || !lockedGradeRef.current) return;
+    (action: CookAction): boolean => {
+      if (phaseRef.current !== 'cooked' || !lockedGradeRef.current) return false;
       const grade = lockedGradeRef.current;
       const recipe = recipeRef.current;
       const origFish = usedFreshFishRef.current;
@@ -1030,7 +1033,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
         paidIngredientCostRef.current = paidIngredientCost;
         soundEngine.playHurt();
         showToast('warn', '存档写入失败', '存档写入失败，请清理存储空间后重试～');
-        return;
+        return false;
       }
 
       const nextMastery = recordDishCooked(recipe.id, masteryStars);
@@ -1112,6 +1115,8 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
           `${stripKitchenEmojis(outcome.petReactionLine ?? '')}（小费 +${outcome.tastingTipCoins} 蜜罐币）${levelUpPart}${titleTag}`
         );
       }
+      closeAfterSaveFailRef.current = false;
+      return true;
     },
     [showToast, spawnKitchenBurst]
   );
@@ -1123,6 +1128,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
       // Synchronously clear phase & ingredient refs BEFORE refunding to block double-refunds
       phaseRef.current = 'idle';
       lockedGradeRef.current = null;
+      closeAfterSaveFailRef.current = false;
       usedFreshFishRef.current = false;
       usedFreshCropRef.current = false;
       paidIngredientCostRef.current = 0;
@@ -1145,12 +1151,31 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
       setLockedGrade(null);
     } else if (phaseRef.current === 'cooked') {
       // Never refund after grade reveal; auto-resolve cooked dish cleanly into pantry before closing
-      handleResolveDish('pantry');
+      if (!handleResolveDish('pantry')) {
+        if (!closeAfterSaveFailRef.current) {
+          closeAfterSaveFailRef.current = true;
+          showToast(
+            'warn',
+            '存档写入失败',
+            '浏览器存储已满或受限；请清理空间后重试，或再次点击关闭以放弃本次装盘并退出。'
+          );
+          return;
+        }
+        // Second close attempt: escape hatch so modal is never softlocked under permanent storage failure
+        closeAfterSaveFailRef.current = false;
+        phaseRef.current = 'idle';
+        lockedGradeRef.current = null;
+        usedFreshFishRef.current = false;
+        usedFreshCropRef.current = false;
+        paidIngredientCostRef.current = 0;
+        setPhase('idle');
+        setLockedGrade(null);
+      }
     }
     setGiftingRecipeId(null);
     soundEngine.playClick();
     onClose();
-  }, [handleResolveDish, onClose]);
+  }, [handleResolveDish, onClose, showToast]);
 
   const handleEquipPantryDish = useCallback(
     (recipeId: string) => {

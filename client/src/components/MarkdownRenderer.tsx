@@ -42,7 +42,8 @@ export function sanitizeMarkdownUrl(url: string, key?: string): string {
 export interface TocHeading {
   id: string;
   text: string;
-  level: number;
+  level: 1 | 2 | 3;
+  line?: number;
 }
 
 function cleanHeadingMarkdown(raw: string): string {
@@ -78,10 +79,12 @@ export function extractHeadings(markdown: string): TocHeading[] {
   const lines = markdown.split(/\r?\n/);
   const headings: TocHeading[] = [];
   const used = new Map<string, number>();
+  const claimed = new Set<string>();
   let fenceChar: '`' | '~' | null = null;
   let fenceLen = 0;
 
-  for (const line of lines) {
+  for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
+    const line = lines[lineIdx];
     if (fenceChar === null) {
       const openMatch = /^\s*(`{3,}|~{3,})(.*)$/.exec(line);
       if (openMatch) {
@@ -105,17 +108,57 @@ export function extractHeadings(markdown: string): TocHeading[] {
 
     const match = /^(#{1,3})\s+(.+)$/.exec(line.trim());
     if (match) {
-      const level = match[1].length;
+      const level = match[1].length as 1 | 2 | 3;
       const text = cleanHeadingMarkdown(match[2]);
       if (!text) continue;
       const base = slugifyHeading(text) || `section-${headings.length + 1}`;
-      const count = used.get(base) || 0;
+      let count = used.get(base) || 0;
+      let id = count === 0 ? base : `${base}-${count}`;
+      while (claimed.has(id)) {
+        count += 1;
+        id = `${base}-${count}`;
+      }
       used.set(base, count + 1);
-      const id = count === 0 ? base : `${base}-${count}`;
-      headings.push({ id, text, level });
+      claimed.add(id);
+      headings.push({ id, text, level, line: lineIdx + 1 });
     }
   }
   return headings;
+}
+
+function extractKatexAnnotation(node: React.ReactNode): string {
+  if (Array.isArray(node)) return node.map(extractKatexAnnotation).join('');
+  if (React.isValidElement(node)) {
+    const props = node.props as { children?: React.ReactNode };
+    if (node.type === 'annotation') {
+      return getNodeText(props.children);
+    }
+    return extractKatexAnnotation(props.children);
+  }
+  return '';
+}
+
+export function getHeadingNodeText(node: React.ReactNode): string {
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node)) return node.map(getHeadingNodeText).join('');
+  if (React.isValidElement(node)) {
+    const props = node.props as {
+      children?: React.ReactNode;
+      className?: string;
+      alt?: string;
+    };
+    const cls = typeof props.className === 'string' ? props.className : '';
+    if (cls.includes('katex-html')) return '';
+    if (cls.includes('katex-mathml')) {
+      const tex = extractKatexAnnotation(props.children).trim();
+      return tex ? cleanHeadingMarkdown(`$${tex}$`) : '';
+    }
+    if (node.type === 'img') {
+      return typeof props.alt === 'string' ? props.alt : '';
+    }
+    return getHeadingNodeText(props.children);
+  }
+  return '';
 }
 
 function getNodeText(node: React.ReactNode): string {
@@ -226,40 +269,53 @@ export function MarkdownRenderer({ content, onImageClick }: MarkdownRendererProp
   }, [content]);
 
   const assignedIds = new WeakMap<object, string>();
+  const claimedIds = new Set<string>(headingIds.map((h) => h.id));
+  const fallbackUsed = new Map<string, number>();
   let headingCursor = 0;
   const nextHeadingId = (
     level: number,
     children: React.ReactNode,
-    node?: object
+    node?: { position?: { start?: { line?: number } } }
   ): string | undefined => {
     if (node && assignedIds.has(node)) {
       return assignedIds.get(node)!;
     }
-    const text = getNodeText(children).trim();
-    const normalized = slugifyHeading(text);
+    const startLine = node?.position?.start?.line;
     let id: string | undefined;
-    for (let i = headingCursor; i < headingIds.length; i++) {
-      if (
-        headingIds[i].level === level &&
-        (headingIds[i].text === text ||
-          (normalized !== '' && slugifyHeading(headingIds[i].text) === normalized))
-      ) {
-        headingCursor = i + 1;
-        id = headingIds[i].id;
-        break;
-      }
-    }
-    if (id === undefined) {
+    if (typeof startLine === 'number') {
       for (let i = headingCursor; i < headingIds.length; i++) {
-        if (headingIds[i].level === level) {
+        if (headingIds[i].level === level && headingIds[i].line === startLine) {
           headingCursor = i + 1;
           id = headingIds[i].id;
           break;
         }
       }
     }
+    const text = getHeadingNodeText(children).trim();
+    const normalized = slugifyHeading(text);
     if (id === undefined) {
-      id = normalized || undefined;
+      for (let i = headingCursor; i < headingIds.length; i++) {
+        if (
+          headingIds[i].level === level &&
+          (headingIds[i].text === text ||
+            (normalized !== '' && slugifyHeading(headingIds[i].text) === normalized))
+        ) {
+          headingCursor = i + 1;
+          id = headingIds[i].id;
+          break;
+        }
+      }
+    }
+    if (id === undefined && normalized) {
+      let count = fallbackUsed.get(normalized) || 0;
+      let candidate = count === 0 ? normalized : `${normalized}-${count}`;
+      while (claimedIds.has(candidate)) {
+        count += 1;
+        candidate = `${normalized}-${count}`;
+      }
+      fallbackUsed.set(normalized, count + 1);
+      claimedIds.add(candidate);
+      id = candidate;
     }
     if (node && id !== undefined) {
       assignedIds.set(node, id);

@@ -770,12 +770,13 @@ export function performPetCareAction(
  * Increments `playsCount` and lifts mood to `'happy'` (or keeps `'ecstatic'`).
  */
 export function recordPetPlayInteraction(): {
+  ok: boolean;
   state: PetBondState;
   reactionLine: string;
 } {
   const current = loadPetBondState();
   const today = getTodayDateKey();
-  const nextState = savePetBondState({
+  const res = trySavePetBondState({
     ...current,
     playsCount: current.playsCount + 1,
     lastCareDate: preserveFuturePetDate(current.lastCareDate, today),
@@ -788,9 +789,12 @@ export function recordPetPlayInteraction(): {
     '用小脑袋轻轻顶了顶你的手心，超喜欢和你贴贴！',
   ] as const;
 
+  const reactionLine = res.ok ? pickRandom(playLines) : '宠物互动存档写入失败，请稍后重试。';
+
   return {
-    state: nextState,
-    reactionLine: pickRandom(playLines),
+    ok: res.ok,
+    state: res.ok ? res.state : current,
+    reactionLine,
   };
 }
 

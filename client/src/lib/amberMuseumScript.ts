@@ -1405,3 +1405,18 @@ export function computeMuseumAct(
   if (rulesDone) return 2;
   return 1;
 }
+
+export function resolveMuseumTargetRoom(
+  clues: readonly string[],
+  minigames: readonly string[]
+): MuseumRoomId {
+  const act = computeMuseumAct(clues, minigames);
+  if (
+    act === 2 &&
+    clues.includes('clue_crystal_fracture') &&
+    !clues.includes('clue_counterfeit_plaque')
+  ) {
+    return 'amber_gallery';
+  }
+  return MUSEUM_ACTS[act].targetRoom;
+}

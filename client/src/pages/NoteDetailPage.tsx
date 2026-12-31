@@ -30,90 +30,17 @@ import { useApp } from '../context/AppContext';
 import type { NoteDetail, NoteSummary, ResourceItem } from '../types';
 import { ResourceCard } from '../components/ResourceCard';
 import { PreviewModal } from '../components/PreviewModal';
-import { sanitizeMarkdownUrl } from '../components/MarkdownRenderer';
-
-interface TocHeading {
-  id: string;
-  text: string;
-  level: 1 | 2 | 3;
-}
+import {
+  extractHeadings,
+  getHeadingNodeText,
+  sanitizeMarkdownUrl,
+  slugifyHeading,
+  type TocHeading,
+} from '../components/MarkdownRenderer';
 
 interface ReadingStats {
   totalCount: number;
   minutes: number;
-}
-
-function cleanHeadingMarkdown(raw: string): string {
-  return raw
-    .replace(/\s+#*$/, '')
-    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-    .replace(/\$([^$]+)\$/g, (_, m: string) =>
-      m
-        .replace(/\\to\b|\\rightarrow\b/g, '→')
-        .replace(/\\times\b/g, '×')
-        .replace(/\\cdot\b/g, '·')
-        .replace(/\\text\{([^}]*)\}/g, '$1')
-        .replace(/\\[a-zA-Z]+/g, '')
-        .replace(/[{}]/g, '')
-        .trim()
-    )
-    .replace(/[*_`~]/g, '')
-    .trim();
-}
-
-function slugifyHeading(text: string): string {
-  return text
-    .toLowerCase()
-    .trim()
-    .replace(/[^\u4e00-\u9fa5a-z0-9\s-]/g, '')
-    .replace(/\s+/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '');
-}
-
-function extractHeadings(markdown: string): TocHeading[] {
-  const lines = markdown.split(/\r?\n/);
-  const headings: TocHeading[] = [];
-  const used = new Map<string, number>();
-  let fenceChar: '`' | '~' | null = null;
-  let fenceLen = 0;
-
-  for (const line of lines) {
-    if (fenceChar === null) {
-      const openMatch = /^\s*(`{3,}|~{3,})(.*)$/.exec(line);
-      if (openMatch) {
-        const marker = openMatch[1];
-        const char = marker[0] as '`' | '~';
-        const info = openMatch[2] || '';
-        if (char !== '`' || !info.includes('`')) {
-          fenceChar = char;
-          fenceLen = marker.length;
-          continue;
-        }
-      }
-    } else {
-      const closeMatch = /^\s*(`{3,}|~{3,})\s*$/.exec(line);
-      if (closeMatch && closeMatch[1][0] === fenceChar && closeMatch[1].length >= fenceLen) {
-        fenceChar = null;
-        fenceLen = 0;
-      }
-      continue;
-    }
-
-    const match = /^(#{1,3})\s+(.+)$/.exec(line.trim());
-    if (match) {
-      const level = match[1].length as 1 | 2 | 3;
-      const text = cleanHeadingMarkdown(match[2]);
-      if (!text) continue;
-      const base = slugifyHeading(text) || `section-${headings.length + 1}`;
-      const count = used.get(base) || 0;
-      used.set(base, count + 1);
-      const id = count === 0 ? base : `${base}-${count}`;
-      headings.push({ id, text, level });
-    }
-  }
-  return headings;
 }
 
 function computeReadingStats(markdown: string): ReadingStats {
@@ -283,40 +210,53 @@ const StudyMarkdownRenderer = React.memo(function StudyMarkdownRenderer({
   }, [content]);
 
   const assignedIds = new WeakMap<object, string>();
+  const claimedIds = new Set<string>(headings.map((h) => h.id));
+  const fallbackUsed = new Map<string, number>();
   let headingCursor = 0;
   const nextHeadingId = (
     level: 1 | 2 | 3,
     children: React.ReactNode,
-    node?: object
+    node?: { position?: { start?: { line?: number } } }
   ): string | undefined => {
     if (node && assignedIds.has(node)) {
       return assignedIds.get(node)!;
     }
-    const text = getNodeText(children).trim();
-    const normalized = slugifyHeading(text);
+    const startLine = node?.position?.start?.line;
     let id: string | undefined;
-    for (let i = headingCursor; i < headings.length; i++) {
-      if (
-        headings[i].level === level &&
-        (headings[i].text === text ||
-          (normalized !== '' && slugifyHeading(headings[i].text) === normalized))
-      ) {
-        headingCursor = i + 1;
-        id = headings[i].id;
-        break;
-      }
-    }
-    if (id === undefined) {
+    if (typeof startLine === 'number') {
       for (let i = headingCursor; i < headings.length; i++) {
-        if (headings[i].level === level) {
+        if (headings[i].level === level && headings[i].line === startLine) {
           headingCursor = i + 1;
           id = headings[i].id;
           break;
         }
       }
     }
+    const text = getHeadingNodeText(children).trim();
+    const normalized = slugifyHeading(text);
     if (id === undefined) {
-      id = normalized || undefined;
+      for (let i = headingCursor; i < headings.length; i++) {
+        if (
+          headings[i].level === level &&
+          (headings[i].text === text ||
+            (normalized !== '' && slugifyHeading(headings[i].text) === normalized))
+        ) {
+          headingCursor = i + 1;
+          id = headings[i].id;
+          break;
+        }
+      }
+    }
+    if (id === undefined && normalized) {
+      let count = fallbackUsed.get(normalized) || 0;
+      let candidate = count === 0 ? normalized : `${normalized}-${count}`;
+      while (claimedIds.has(candidate)) {
+        count += 1;
+        candidate = `${normalized}-${count}`;
+      }
+      fallbackUsed.set(normalized, count + 1);
+      claimedIds.add(candidate);
+      id = candidate;
     }
     if (node && id !== undefined) {
       assignedIds.set(node, id);
@@ -439,11 +379,13 @@ export function NoteDetailPage() {
   const drawerPrevFocusRef = useRef<HTMLElement | null>(null);
   const backdropDownRef = useRef<boolean>(false);
   const mountedRef = useRef(true);
+  const copySeqRef = useRef(0);
 
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      copySeqRef.current += 1;
     };
   }, []);
 
@@ -709,6 +651,7 @@ export function NoteDetailPage() {
   }, []);
 
   const handleCopyLink = async () => {
+    const seq = ++copySeqRef.current;
     const url = window.location.href;
     let copied = false;
     if (navigator.clipboard?.writeText) {
@@ -719,10 +662,10 @@ export function NoteDetailPage() {
         copied = false;
       }
     }
-    if (!mountedRef.current) return;
+    if (!mountedRef.current || seq !== copySeqRef.current) return;
     if (!copied) {
+      const textarea = document.createElement('textarea');
       try {
-        const textarea = document.createElement('textarea');
         textarea.value = url;
         textarea.setAttribute('readonly', '');
         textarea.style.position = 'fixed';
@@ -731,12 +674,15 @@ export function NoteDetailPage() {
         document.body.appendChild(textarea);
         textarea.select();
         copied = document.execCommand('copy');
-        document.body.removeChild(textarea);
       } catch {
         copied = false;
+      } finally {
+        if (textarea.parentNode) {
+          textarea.parentNode.removeChild(textarea);
+        }
       }
     }
-    if (!mountedRef.current) return;
+    if (!mountedRef.current || seq !== copySeqRef.current) return;
     if (copied) {
       notify('已复制笔记分享链接');
     } else {

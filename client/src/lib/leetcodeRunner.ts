@@ -94,10 +94,18 @@ const _TypeError = TypeError;
 const _Set = Set;
 const _SetAdd = _uncurry(Set.prototype.add);
 const _SetHas = _uncurry(Set.prototype.has);
+const _SetDelete = _uncurry(Set.prototype.delete);
+const _SetForEach = _uncurry(Set.prototype.forEach);
+const _SetSizeGet = Object.getOwnPropertyDescriptor(Set.prototype, 'size')?.get;
 const _Map = Map;
 const _MapSet = _uncurry(Map.prototype.set);
 const _MapHas = _uncurry(Map.prototype.has);
 const _MapGet = _uncurry(Map.prototype.get);
+const _MapForEach = _uncurry(Map.prototype.forEach);
+const _MapSizeGet = Object.getOwnPropertyDescriptor(Map.prototype, 'size')?.get;
+const _DateGetTime = _uncurry(Date.prototype.getTime);
+const _RegExpSourceGet = Object.getOwnPropertyDescriptor(RegExp.prototype, 'source')?.get;
+const _RegExpFlagsGet = Object.getOwnPropertyDescriptor(RegExp.prototype, 'flags')?.get;
 const _FuncApply = _uncurry(Function.prototype.apply);
 const _FuncCall = _uncurry(Function.prototype.call);
 const _ReflectConstruct = Reflect.construct;
@@ -325,6 +333,127 @@ function deepEqual(a, b, tol = 0, depth = 0) {
     }
     return true;
   }
+  const tryBrand = (fn, v) => {
+    try {
+      fn(v);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const tagA = _ObjToString(a);
+  const tagB = _ObjToString(b);
+  if (tagA !== tagB) return false;
+  if (tagA === '[object Date]') {
+    const isDateA = tryBrand(_DateGetTime, a);
+    const isDateB = tryBrand(_DateGetTime, b);
+    if (isDateA !== isDateB) return false;
+    if (isDateA) {
+      return _ObjectIs(_DateGetTime(a), _DateGetTime(b));
+    }
+  }
+  if (tagA === '[object RegExp]') {
+    const isReA = _RegExpSourceGet ? tryBrand((x) => _FuncCall(_RegExpSourceGet, x), a) : false;
+    const isReB = _RegExpSourceGet ? tryBrand((x) => _FuncCall(_RegExpSourceGet, x), b) : false;
+    if (isReA !== isReB) return false;
+    if (isReA) {
+      const srcA = _FuncCall(_RegExpSourceGet, a);
+      const srcB = _FuncCall(_RegExpSourceGet, b);
+      const flgA = _RegExpFlagsGet ? _FuncCall(_RegExpFlagsGet, a) : a.flags;
+      const flgB = _RegExpFlagsGet ? _FuncCall(_RegExpFlagsGet, b) : b.flags;
+      return srcA === srcB && flgA === flgB;
+    }
+  }
+  if (tagA === '[object Set]') {
+    const isSetA = _SetSizeGet ? tryBrand((x) => _FuncCall(_SetSizeGet, x), a) : false;
+    const isSetB = _SetSizeGet ? tryBrand((x) => _FuncCall(_SetSizeGet, x), b) : false;
+    if (isSetA !== isSetB) return false;
+    if (isSetA) {
+      const sizeA = _FuncCall(_SetSizeGet, a);
+      const sizeB = _FuncCall(_SetSizeGet, b);
+      if (sizeA !== sizeB) return false;
+      const unmatchedA = [];
+      let mismatch = false;
+      _SetForEach(a, (va) => {
+        if (mismatch) return;
+        if (tol === 0 && (va === null || typeof va !== 'object')) {
+          if (!_SetHas(b, va)) mismatch = true;
+        } else {
+          _ArrayPush(unmatchedA, va);
+        }
+      });
+      if (mismatch) return false;
+      if (unmatchedA.length === 0) return true;
+      const poolB = [];
+      _SetForEach(b, (vb) => {
+        if (tol > 0 || (vb !== null && typeof vb === 'object')) {
+          _ArrayPush(poolB, vb);
+        }
+      });
+      if (unmatchedA.length !== poolB.length) return false;
+      const used = [];
+      for (let i = 0; i < unmatchedA.length; i++) {
+        let found = false;
+        for (let j = 0; j < poolB.length; j++) {
+          if (!used[j] && deepEqual(unmatchedA[i], poolB[j], tol, depth + 1)) {
+            used[j] = true;
+            found = true;
+            break;
+          }
+        }
+        if (!found) return false;
+      }
+      return true;
+    }
+  }
+  if (tagA === '[object Map]') {
+    const isMapA = _MapSizeGet ? tryBrand((x) => _FuncCall(_MapSizeGet, x), a) : false;
+    const isMapB = _MapSizeGet ? tryBrand((x) => _FuncCall(_MapSizeGet, x), b) : false;
+    if (isMapA !== isMapB) return false;
+    if (isMapA) {
+      const sizeA = _FuncCall(_MapSizeGet, a);
+      const sizeB = _FuncCall(_MapSizeGet, b);
+      if (sizeA !== sizeB) return false;
+      const unmatchedA = [];
+      let mismatch = false;
+      _MapForEach(a, (va, ka) => {
+        if (mismatch) return;
+        if (tol === 0 && (ka === null || typeof ka !== 'object')) {
+          if (!_MapHas(b, ka) || !deepEqual(va, _MapGet(b, ka), tol, depth + 1)) {
+            mismatch = true;
+          }
+        } else {
+          _ArrayPush(unmatchedA, [ka, va]);
+        }
+      });
+      if (mismatch) return false;
+      if (unmatchedA.length === 0) return true;
+      const poolB = [];
+      _MapForEach(b, (vb, kb) => {
+        if (tol > 0 || (kb !== null && typeof kb === 'object')) {
+          _ArrayPush(poolB, [kb, vb]);
+        }
+      });
+      if (unmatchedA.length !== poolB.length) return false;
+      const used = [];
+      for (let i = 0; i < unmatchedA.length; i++) {
+        let found = false;
+        for (let j = 0; j < poolB.length; j++) {
+          if (
+            !used[j] &&
+            deepEqual(unmatchedA[i][0], poolB[j][0], tol, depth + 1) &&
+            deepEqual(unmatchedA[i][1], poolB[j][1], tol, depth + 1)
+          ) {
+            used[j] = true;
+            found = true;
+            break;
+          }
+        }
+        if (!found) return false;
+      }
+      return true;
+    }
+  }
   const ka = _ObjectKeys(a);
   const kb = _ObjectKeys(b);
   if (ka.length !== kb.length) return false;
@@ -336,14 +465,97 @@ function deepEqual(a, b, tol = 0, depth = 0) {
   return true;
 }
 
+function canonicalSerialize(v, seen = new _Set(), depth = 0) {
+  if (depth > 64) return '[MaxDepth]';
+  if (v === null) return 'null';
+  if (v === undefined) return 'undefined';
+  const t = typeof v;
+  if (t === 'boolean') return v ? 'true' : 'false';
+  if (t === 'number') return _ObjectIs(v, -0) ? '0' : _String(v);
+  if (t === 'bigint') return _String(v) + 'n';
+  if (t === 'string') return _JSONStringify(v);
+  if (t !== 'object') return _String(v);
+  if (_SetHas(seen, v)) return '[Circular]';
+  _SetAdd(seen, v);
+  try {
+    if (_ArrayIsArray(v)) {
+      const parts = [];
+      for (let i = 0; i < v.length; i++) {
+        _ArrayPush(parts, _hasOwn(v, i) ? canonicalSerialize(v[i], seen, depth + 1) : '<empty>');
+      }
+      return '[' + _ArrayJoin(parts, ',') + ']';
+    }
+    const tag = _ObjToString(v);
+    if (tag === '[object Date]') {
+      try {
+        const ms = _DateGetTime(v);
+        return 'Date(' + (_NumberIsNaN(ms) ? 'NaN' : _String(ms)) + ')';
+      } catch {
+        // Proxy or spoofed Symbol.toStringTag — fall through to plain-object serialization
+      }
+    }
+    if (tag === '[object RegExp]' && _RegExpSourceGet) {
+      try {
+        const src = _FuncCall(_RegExpSourceGet, v);
+        const flg = _RegExpFlagsGet ? _FuncCall(_RegExpFlagsGet, v) : '';
+        return 'RegExp(' + _JSONStringify(src) + ',' + _JSONStringify(flg) + ')';
+      } catch {
+        // Fall through
+      }
+    }
+    if (tag === '[object Set]' && _SetSizeGet) {
+      try {
+        _FuncCall(_SetSizeGet, v);
+        const items = [];
+        _SetForEach(v, (item) => {
+          _ArrayPush(items, canonicalSerialize(item, seen, depth + 1));
+        });
+        _ArraySort(items, (x, y) => (x < y ? -1 : x > y ? 1 : 0));
+        return 'Set(' + _ArrayJoin(items, ',') + ')';
+      } catch {
+        // Fall through
+      }
+    }
+    if (tag === '[object Map]' && _MapSizeGet) {
+      try {
+        _FuncCall(_MapSizeGet, v);
+        const entries = [];
+        _MapForEach(v, (val, key) => {
+          _ArrayPush(
+            entries,
+            canonicalSerialize(key, seen, depth + 1) + '=>' + canonicalSerialize(val, seen, depth + 1)
+          );
+        });
+        _ArraySort(entries, (x, y) => (x < y ? -1 : x > y ? 1 : 0));
+        return 'Map(' + _ArrayJoin(entries, ',') + ')';
+      } catch {
+        // Fall through
+      }
+    }
+    const keys = _ArraySort(_ObjectKeys(v), (x, y) => (x < y ? -1 : x > y ? 1 : 0));
+    const parts = [];
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      _ArrayPush(parts, _JSONStringify(k) + ':' + canonicalSerialize(v[k], seen, depth + 1));
+    }
+    return (tag === '[object Object]' ? '' : tag) + '{' + _ArrayJoin(parts, ',') + '}';
+  } finally {
+    _SetDelete(seen, v);
+  }
+}
+
 function canonicalSort1D(arr) {
   if (!_ArrayIsArray(arr)) return arr;
-  const copy = _ArraySlice(arr);
-  return _ArraySort(copy, (x, y) => {
-    const sx = safeStringify(x);
-    const sy = safeStringify(y);
-    return sx < sy ? -1 : sx > sy ? 1 : 0;
-  });
+  const keyed = [];
+  for (let i = 0; i < arr.length; i++) {
+    _ArrayPush(keyed, { item: arr[i], key: canonicalSerialize(arr[i]) });
+  }
+  _ArraySort(keyed, (x, y) => (x.key < y.key ? -1 : x.key > y.key ? 1 : 0));
+  const out = [];
+  for (let i = 0; i < keyed.length; i++) {
+    _ArrayPush(out, keyed[i].item);
+  }
+  return out;
 }
 
 function canonicalSort2D(arr, sortInner) {

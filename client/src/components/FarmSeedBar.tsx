@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, X } from 'lucide-react';
-import { FARM_CROPS } from '../lib/townEconomy';
+import { FARM_CROPS, getTownHoneyCoins } from '../lib/townEconomy';
 import {
   SPRINKLER_COST,
   computeCropAlmanacMetrics,
@@ -9,6 +9,7 @@ import {
   getCropBatchDurationMs,
   getFarmGrowthSummary,
   harvestAllMaturePlots,
+  loadFarmSave,
   normalizeFarmCropId,
   plantAllEmptyPlots,
   waterAllFarmPlots,
@@ -155,6 +156,8 @@ export function FarmSeedBar({
       setTownSeason(loadTownSeason());
     };
     const onSlotChanged = () => {
+      setLocalFarmState(loadFarmSave());
+      setNowTick(Date.now());
       setFreshCropStock(getFreshCropStock());
       setTownSeason(loadTownSeason());
       if (toastTimerRef.current !== null) {
@@ -258,7 +261,9 @@ export function FarmSeedBar({
         onSelectSeed(normalizeFarmCropId(nextState.selectedSeedId));
       }
       if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('dongdong:coins-changed'));
+        window.dispatchEvent(
+          new CustomEvent('dongdong:coins-changed', { detail: getTownHoneyCoins() })
+        );
       }
     },
     [onFarmStateChange, onSelectSeed]

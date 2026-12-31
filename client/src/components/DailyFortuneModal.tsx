@@ -1463,6 +1463,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rafRef = useRef<number | null>(null);
   const shakeTimerRef = useRef<number | null>(null);
+  const isShakingRef = useRef<boolean>(false);
   const rattleTimersRef = useRef<number[]>([]);
   const noticeTimerRef = useRef<number | null>(null);
 
@@ -1632,6 +1633,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
   );
 
   const clearAllTimers = useCallback(() => {
+    isShakingRef.current = false;
     if (shakeTimerRef.current !== null) {
       window.clearTimeout(shakeTimerRef.current);
       shakeTimerRef.current = null;
@@ -1717,6 +1719,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
   useEffect(() => {
     const onSaveSlotChanged = () => {
       backdropDownRef.current = false;
+      isShakingRef.current = false;
       clearAllTimers();
       // Discard in-memory animation handle without crediting the outgoing slot's spin
       // into the incoming slot; the outgoing slot's snapshot already preserved
@@ -2022,7 +2025,8 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
 
   // Draw Today's Free Fortune Slip
   const handleDrawDailyFortune = useCallback(() => {
-    if (isShaking || hasDrawnToday) return;
+    if (isShakingRef.current || isShaking || hasDrawnToday) return;
+    isShakingRef.current = true;
     if (shakeTimerRef.current !== null) {
       window.clearTimeout(shakeTimerRef.current);
       shakeTimerRef.current = null;
@@ -2051,6 +2055,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
       const current = loadDailyFortuneState();
       if (isDateAtOrAfter(current.lastFreeDate, today)) {
         setFortuneState(current);
+        isShakingRef.current = false;
         setIsShaking(false);
         shakeTimerRef.current = null;
         return;
@@ -2078,6 +2083,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
       if (!persisted) {
         soundEngine.playHurt();
         showNotice('本地存档写入失败（空间已满或无痕受限），本次签到未保存，请清理空间后重试。');
+        isShakingRef.current = false;
         setIsShaking(false);
         shakeTimerRef.current = null;
         return;
@@ -2090,6 +2096,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
         setHoneyCoins(credit.coins);
         soundEngine.playHurt();
         showNotice('钱包存档写入失败（空间已满或无痕受限），已回滚本次签到，请清理存储空间后重试。');
+        isShakingRef.current = false;
         setIsShaking(false);
         shakeTimerRef.current = null;
         return;
@@ -2102,8 +2109,9 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
       setCheckInRewardFlash({
         base: BASE_CHECKIN_REWARD,
         bonus: streakBonus,
-        total: totalReward,
+        total: credit.appliedDelta,
       });
+      isShakingRef.current = false;
       setIsShaking(false);
       soundEngine.playSecretUnlock();
       shakeTimerRef.current = null;

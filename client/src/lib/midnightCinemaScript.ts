@@ -319,7 +319,7 @@ export const CINEMA_TESTIMONIES: readonly CinemaTestimonyRecord[] = [
     roomLabel: '二楼 · 硝酸暗房剪辑室',
     species: 'snow_fox',
     bio: '颈间挂着放大镜的机敏剪辑狐，擅长在红灯暗房里接驳百年老胶卷。',
-    testimony: '「暗房左边的硝酸灯箱已经过热，千万别徒手碰！请切到黑白默片滤镜，在冷光拼帧台把五帧乱序胶片排回正序。」',
+    testimony: '「暗房右侧的硝酸灯箱已经过热，千万别徒手碰！请切到黑白默片滤镜，在冷光拼帧台把五帧乱序胶片排回正序。」',
   },
   {
     id: 'testimony_mozhua',
@@ -626,6 +626,7 @@ export function computeCinemaAct(
     minigames.includes('cinema_prism_sync') || clues.includes('clue_prism_shutter');
   if (spliceDone && prismDone) return 5;
   if (spliceDone) return 4;
+  if (prismDone) return 3;
   if (clues.includes('clue_popcorn_reel') && clues.includes('clue_storybook_script')) return 3;
   if (clues.includes('clue_torn_ticket')) return 2;
   return 1;

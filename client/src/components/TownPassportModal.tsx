@@ -1037,9 +1037,12 @@ export function TownPassportModal({
           setEquipToast(null);
           toastTimerRef.current = null;
         }, 2600);
+      } else {
+        soundEngine.playHurt();
+        flashActionToast('存档写入失败，请清理存储空间后重试', 'warn');
       }
     },
-    [profile.equippedTitle.id, refreshProfile]
+    [profile.equippedTitle.id, refreshProfile, flashActionToast]
   );
 
   if (!open) return null;

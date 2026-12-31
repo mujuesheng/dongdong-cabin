@@ -1359,6 +1359,13 @@ export function recordCookOutcome(
     }
     recordDailyLoopPillar('cooking');
     recordMasteryIfEnabled();
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      try {
+        window.dispatchEvent(new Event('dongdong:achievement-check'));
+      } catch {
+        // ignore post-write event dispatch errors
+      }
+    }
     const nextChefTitle = getChefTitle(nextState.totalCooked);
     const chefTitleUpgraded = nextChefTitle.title !== prevChefTitle.title;
     const dailySellRemaining = Math.max(0, DAILY_COOK_SELL_PROFIT_LIMIT - nextUsedToday);
@@ -1422,6 +1429,13 @@ export function recordCookOutcome(
     }
     recordDailyLoopPillar('cooking');
     recordMasteryIfEnabled();
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      try {
+        window.dispatchEvent(new Event('dongdong:achievement-check'));
+      } catch {
+        // ignore post-write event dispatch errors
+      }
+    }
     const nextChefTitle = getChefTitle(nextState.totalCooked);
     const chefTitleUpgraded = nextChefTitle.title !== prevChefTitle.title;
 

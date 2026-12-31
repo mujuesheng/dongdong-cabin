@@ -1985,13 +1985,15 @@ export function AquariumModal({
           );
         }
       } else {
-        pelletsTowardsNextRef.current = nextTowards;
-        setPelletsTowardsNext(nextTowards);
-        saveDailyFeedRecord({
+        const saved = saveDailyFeedRecord({
           date: activeDate,
           rewardsClaimed: dailyRewardsRef.current,
           pelletsTowardsNext: nextTowards,
         });
+        if (saved) {
+          pelletsTowardsNextRef.current = nextTowards;
+          setPelletsTowardsNext(nextTowards);
+        }
       }
     }
   }, [showToast]);

@@ -605,6 +605,10 @@ function ensureLivingCacheInvalidationListeners(): void {
   window.addEventListener('dongdong:snowstorm-manor-changed', invalidate);
   window.addEventListener('dongdong:midnight-zoo-changed', invalidate);
   window.addEventListener('dongdong:anomaly-train-changed', invalidate);
+  window.addEventListener('dongdong:cloud-observatory-changed', invalidate);
+  window.addEventListener('dongdong:amber-museum-changed', invalidate);
+  window.addEventListener('dongdong:midnight-cinema-changed', invalidate);
+  window.addEventListener('dongdong:honey-mill-changed', invalidate);
 }
 
 export function bumpLivingWorldMood(): void {

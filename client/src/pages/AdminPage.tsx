@@ -41,6 +41,7 @@ export function AdminPage() {
   const [staticErr, setStaticErr] = useState<string | null>(null);
 
   const [tab, setTab] = useState<AdminTab>('cheats');
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const [notes, setNotes] = useState<NoteSummary[]>([]);
   const [resources, setResources] = useState<ResourceItem[]>([]);
   const [games, setGames] = useState<GameItem[]>([]);
@@ -803,15 +804,37 @@ export function AdminPage() {
 
       {/* Tabs */}
       <div role="tablist" aria-label="后台管理分类" className="mt-6 flex flex-wrap gap-2">
-        {tabs.map((t) => {
+        {tabs.map((t, index) => {
           const Icon = t.icon;
           return (
             <button
               key={t.id}
+              ref={(el) => {
+                tabRefs.current[index] = el;
+              }}
               type="button"
               role="tab"
               aria-selected={tab === t.id}
+              tabIndex={tab === t.id ? 0 : -1}
               onClick={() => setTab(t.id)}
+              onKeyDown={(e) => {
+                if (e.altKey || e.ctrlKey || e.metaKey) return;
+                let nextIndex: number | null = null;
+                if (e.key === 'ArrowRight') {
+                  nextIndex = (index + 1) % tabs.length;
+                } else if (e.key === 'ArrowLeft') {
+                  nextIndex = (index - 1 + tabs.length) % tabs.length;
+                } else if (e.key === 'Home') {
+                  nextIndex = 0;
+                } else if (e.key === 'End') {
+                  nextIndex = tabs.length - 1;
+                }
+                if (nextIndex !== null) {
+                  e.preventDefault();
+                  setTab(tabs[nextIndex].id);
+                  tabRefs.current[nextIndex]?.focus();
+                }
+              }}
               className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition-colors ${
                 tab === t.id
                   ? 'pixel-btn bg-amber-400 text-amber-950'

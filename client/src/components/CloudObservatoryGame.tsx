@@ -151,6 +151,16 @@ function pickBestObservatoryHotspot(
   return best ? { hotspot: best.hotspot, rect: best.rect } : null;
 }
 
+function resolveDoorDirection(
+  current: ObservatoryRoomId,
+  target: ObservatoryRoomId
+): 'left' | 'right' | null {
+  const curIdx = OBSERVATORY_ROOM_ORDER.indexOf(current);
+  const tgtIdx = OBSERVATORY_ROOM_ORDER.indexOf(target);
+  if (curIdx < 0 || tgtIdx < 0 || curIdx === tgtIdx) return null;
+  return tgtIdx > curIdx ? 'right' : 'left';
+}
+
 export interface CloudObservatoryGameProps {
   character: CharacterConfig;
   onExit: () => void;
@@ -1240,6 +1250,7 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
   // ---- Signature Mechanic: Live Day / Starlight Sky Dial Toggle ----
   const handleToggleSkyMode = useCallback(
     (forced?: ObservatorySkyMode) => {
+      if (finaleTimerRef.current !== null || liveRef.current.dawnAnimating) return;
       const next: ObservatorySkyMode =
         forced ?? (skyModeRef.current === 'day' ? 'starlight' : 'day');
       if (next === skyModeRef.current) return;
@@ -2165,10 +2176,17 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
 
             const gSynced = completedMinigamesRef.current.includes('clock_gear_sync');
             const pAligned = completedMinigamesRef.current.includes('star_prism_align');
+            const actNum = computeObservatoryAct(
+              sessionCluesRef.current,
+              completedMinigamesRef.current
+            );
+            const recDir = resolveDoorDirection(s.roomId, OBSERVATORY_ACTS[actNum].targetRoom);
             const doors: ObservatoryDoorIndicator[] = room.exits.map((ex) => ({
               side: ex.side,
               label: ex.label,
-              highlight: ex.targetRoom === 'star_terrace' && gSynced && pAligned,
+              highlight:
+                recDir === ex.side ||
+                (ex.targetRoom === 'star_terrace' && gSynced && pAligned),
             }));
 
             const renderState: ObservatoryRenderState = {
@@ -2865,9 +2883,10 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
           {/* Signature Live Sky Dial Toggle */}
           <button
             type="button"
+            disabled={stageMode === 'cutscene' || liveRef.current.dawnAnimating}
             onClick={() => handleToggleSkyMode()}
             title="拨动昼夜天球仪：切换白昼云海与星夜观测 (快捷键 T)"
-            className={`px-btn shrink-0 !min-h-[28px] !px-2.5 font-black ${
+            className={`px-btn shrink-0 !min-h-[28px] !px-2.5 font-black disabled:opacity-60 ${
               skyMode === 'starlight'
                 ? '!border-sky-400 !bg-indigo-950 !text-sky-200'
                 : '!border-amber-400 !bg-amber-900/80 !text-amber-100'
@@ -2981,8 +3000,9 @@ export const CloudObservatoryGame: React.FC<CloudObservatoryGameProps> = ({
             {/* Compact Live Sky Dial Toggle */}
             <button
               type="button"
+              disabled={stageMode === 'cutscene' || liveRef.current.dawnAnimating}
               onClick={() => handleToggleSkyMode()}
-              className={`px-btn !min-h-[28px] !px-2 !py-0.5 !text-[10px] font-black ${
+              className={`px-btn !min-h-[28px] !px-2 !py-0.5 !text-[10px] font-black disabled:opacity-60 ${
                 skyMode === 'starlight'
                   ? '!border-sky-400 !bg-indigo-950/95 !text-sky-200'
                   : '!border-amber-400 !bg-amber-900/95 !text-amber-100'

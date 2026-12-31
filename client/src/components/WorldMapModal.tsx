@@ -1033,17 +1033,34 @@ export function WorldMapModal({
       setFocusedRegionCrumb(null);
       syncStorage();
     };
+    const storySyncEvents = [
+      MAIN_STORY_CHANGED_EVENT,
+      'dongdong:story-theater-changed',
+      'dongdong:achievement-check',
+      'dongdong:lighthouse-mystery-changed',
+      'dongdong:ghost-ship-changed',
+      'dongdong:maple-parade-changed',
+      'dongdong:snowstorm-manor-changed',
+      'dongdong:midnight-zoo-changed',
+      'dongdong:anomaly-train-changed',
+      'dongdong:cloud-observatory-changed',
+      'dongdong:amber-museum-changed',
+      'dongdong:midnight-cinema-changed',
+      'dongdong:honey-mill-changed',
+    ] as const;
     const radarTimer = window.setInterval(syncRadar, 20000);
     window.addEventListener('dongdong:season-changed', sync);
-    window.addEventListener(MAIN_STORY_CHANGED_EVENT, syncStory);
-    window.addEventListener('dongdong:story-theater-changed', syncStory);
+    for (const evt of storySyncEvents) {
+      window.addEventListener(evt, syncStory);
+    }
     window.addEventListener('storage', syncStorage);
     window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
     return () => {
       window.clearInterval(radarTimer);
       window.removeEventListener('dongdong:season-changed', sync);
-      window.removeEventListener(MAIN_STORY_CHANGED_EVENT, syncStory);
-      window.removeEventListener('dongdong:story-theater-changed', syncStory);
+      for (const evt of storySyncEvents) {
+        window.removeEventListener(evt, syncStory);
+      }
       window.removeEventListener('storage', syncStorage);
       window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
     };

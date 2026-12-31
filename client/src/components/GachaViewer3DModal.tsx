@@ -2146,22 +2146,34 @@ export function GachaViewer3DModal({
     const onCoinsChanged = () => {
       setHoneyCoins(getTownHoneyCoins());
     };
-    const onSaveSlotChanged = () => {
-      clearSetBonusToastTimer();
-      setTownMeta(loadTownMeta());
-      setHoneyCoins(getTownHoneyCoins());
-      setStudioId(loadSavedLightingPreset());
-      setSetBonusToast(null);
-    };
     window.addEventListener('storage', onStorage);
     window.addEventListener('dongdong:coins-changed', onCoinsChanged);
-    window.addEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
     return () => {
       window.removeEventListener('storage', onStorage);
       window.removeEventListener('dongdong:coins-changed', onCoinsChanged);
-      window.removeEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
     };
   }, [open, initialItemId]);
+
+  useEffect(() => {
+    const onSaveSlotChanged = () => {
+      if (setBonusToastTimerRef.current !== null) {
+        window.clearTimeout(setBonusToastTimerRef.current);
+        setBonusToastTimerRef.current = null;
+      }
+      backdropDownRef.current = false;
+      setTownMeta(loadTownMeta());
+      setHoneyCoins(getTownHoneyCoins());
+      setStudioId(loadSavedLightingPreset());
+      setSelectedId('avatar');
+      setRarityFilter('all');
+      setOwnedOnly(false);
+      setSetBonusToast(null);
+    };
+    window.addEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+    return () => {
+      window.removeEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+    };
+  }, []);
 
   useEffect(() => {
     return () => {

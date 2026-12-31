@@ -81,6 +81,7 @@ import {
   recordAmberMuseumDeath,
   recordAmberMuseumMinigame,
   recordAmberMuseumTestimony,
+  resolveMuseumTargetRoom,
   saveAmberMuseumSave,
   type AmberMuseumSave,
   type FlashlightMode,
@@ -1402,7 +1403,7 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
 
       const isResume = !resetProgress && (initClues.length > 0 || initMinigames.length > 0);
       const startRoomId: MuseumRoomId = isResume
-        ? MUSEUM_ACTS[computeMuseumAct(initClues, initMinigames)].targetRoom
+        ? resolveMuseumTargetRoom(initClues, initMinigames)
         : 'sub_platform';
 
       liveRef.current = createRoomLiveState(MUSEUM_ROOMS[startRoomId]);
@@ -2194,7 +2195,10 @@ export const AmberMuseumGame: React.FC<AmberMuseumGameProps> = ({
         if (ctx) {
           ctx.save();
           try {
-            const actRoom = MUSEUM_ACTS[computeMuseumAct(sessionCluesRef.current, completedMinigamesRef.current)].targetRoom;
+            const actRoom = resolveMuseumTargetRoom(
+              sessionCluesRef.current,
+              completedMinigamesRef.current
+            );
             const recDir = getRoomDirection(s.roomId, actRoom);
             const doors: MuseumDoorIndicator[] = room.exits.map((ex) => ({
               side: ex.side,

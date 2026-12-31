@@ -1141,7 +1141,7 @@ export function SnowstormManorGame({
           initialMinigames.includes('manor_radio_tuner') ||
           initialMinigames.includes('manor_clock_deduction'));
       const isCaskOpen = initialClues.includes('clue_hollow_cask');
-      const isRhymeSolved = loaded.completedMinigames.includes('manor_rhyme_cipher');
+      const isRhymeSolved = initialMinigames.includes('manor_rhyme_cipher');
       rhymeCipherSolvedRef.current = isRhymeSolved;
       setRhymeCipherSolved(isRhymeSolved);
       hintPulseUntilRef.current = 0;

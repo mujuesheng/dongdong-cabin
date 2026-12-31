@@ -20,6 +20,7 @@ import {
 import {
   addFreshCropStock,
   getActiveFriendPerks,
+  getFreshCropStock,
   loadGameplayLoopState,
   recordDailyLoopPillar,
 } from './townGameplayLoop';
@@ -107,6 +108,7 @@ export interface AutoFarmTickResult {
   netCoinsDelta: number;
   coinsTotal: number;
   offlineSettled: boolean;
+  freshCropsAdded?: number;
   events: AutoFarmEvent[];
 }
 
@@ -627,6 +629,28 @@ function isCropInSeason(cropId: string, season?: string): boolean {
   return Boolean(CROP_SEASON_BONUSES[canonicalId]?.[seasonKey]);
 }
 
+function getLingxunStarCropBoost(): number {
+  try {
+    const lingxun = getActiveFriendPerks().details.find(
+      (d) => d.perk.friendId === 'lingxun'
+    );
+    if (!lingxun) return 0;
+    return lingxun.tier === 2 ? 0.35 : lingxun.tier === 1 ? 0.15 : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function dispatchFarmAchievementCheck(): void {
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+    try {
+      window.dispatchEvent(new Event('dongdong:achievement-check'));
+    } catch {
+      // ignore post-write event dispatch errors
+    }
+  }
+}
+
 function rollStarQualityCrop(plot: FarmPlotState, hasSprinkler: boolean): boolean {
   const watered = Boolean(plot.wasWatered || plot.manualBoostedStage !== undefined);
   const inSeason = isCropInSeason(plot.cropId);
@@ -636,9 +660,14 @@ function rollStarQualityCrop(plot: FarmPlotState, hasSprinkler: boolean): boolea
   } catch {
     petLuck = 0;
   }
+  const lingxunBoost = getLingxunStarCropBoost();
   const starChance = Math.min(
     0.95,
-    0.2 + (watered || hasSprinkler ? 0.12 : 0) + (inSeason ? 0.08 : 0) + petLuck * 0.5
+    0.2 +
+      (watered || hasSprinkler ? 0.12 : 0) +
+      (inSeason ? 0.08 : 0) +
+      petLuck * 0.5 +
+      lingxunBoost
   );
   return Math.random() < starChance;
 }
@@ -759,7 +788,7 @@ export function interactFarmPlot(idx: number): FarmPlotInteractResult {
   const isStarQuality = rollStarQualityCrop(plot, current.hasSprinkler);
   const finalSellCoins = isStarQuality ? Math.round(baseCoins * 1.5) : baseCoins;
   const bonusCoins = Math.max(0, finalSellCoins - crop.sellCoins);
-  const freshCropsAdded = isStarQuality ? 2 : 1;
+  const freshCropsPlanned = isStarQuality ? 2 : 1;
 
   // Predict post-harvest balance so we can persist the reset plot BEFORE granting coins/crops
   const coinsBefore = getTownHoneyCoins();
@@ -848,7 +877,10 @@ export function interactFarmPlot(idx: number): FarmPlotInteractResult {
     }
     coinsTotal = walletRes.coins;
   }
-  addFreshCropStock(freshCropsAdded);
+  const freshBefore = getFreshCropStock();
+  const freshAfter = addFreshCropStock(freshCropsPlanned);
+  const actualFreshCropsAdded = Math.max(0, freshAfter - freshBefore);
+  dispatchFarmAchievementCheck();
 
   return {
     action: 'harvested',
@@ -865,7 +897,7 @@ export function interactFarmPlot(idx: number): FarmPlotInteractResult {
     netCoins: coinsEarned - seedCostSpent,
     coinsTotal,
     isStarQuality,
-    freshCropsAdded,
+    freshCropsAdded: actualFreshCropsAdded,
   };
 }
 
@@ -900,7 +932,7 @@ export function harvestAllMaturePlots(now: number = Date.now()): BatchHarvestFar
   let harvestedCount = 0;
   let starCount = 0;
   let totalCoins = 0;
-  let freshCropsAdded = 0;
+  let freshCropsPlanned = 0;
   let simCoins = getTownHoneyCoins();
   const pendingHarvests: Array<{ cropId: string; bonusCoins: number; seedCostSpent: number }> = [];
 
@@ -916,7 +948,7 @@ export function harvestAllMaturePlots(now: number = Date.now()): BatchHarvestFar
 
     harvestedCount += 1;
     if (isStarQuality) starCount += 1;
-    freshCropsAdded += isStarQuality ? 2 : 1;
+    freshCropsPlanned += isStarQuality ? 2 : 1;
     simCoins += expectedCoins;
 
     let replantedCrop: FarmCropDef;
@@ -1007,18 +1039,23 @@ export function harvestAllMaturePlots(now: number = Date.now()): BatchHarvestFar
     }
   }
 
-  if (freshCropsAdded > 0) {
-    addFreshCropStock(freshCropsAdded);
+  let freshCropsAdded = 0;
+  if (freshCropsPlanned > 0) {
+    const before = getFreshCropStock();
+    const after = addFreshCropStock(freshCropsPlanned);
+    freshCropsAdded = Math.max(0, after - before);
   }
+  dispatchFarmAchievementCheck();
 
   const coinSummary =
     totalSeedCostSpent > 0
       ? `售得 +${totalCoins} 蜜罐币（补种 -${totalSeedCostSpent}，净 ${netCoins >= 0 ? '+' : ''}${netCoins} 币）`
       : `获得 +${totalCoins} 蜜罐币`;
+  const freshCropSuffix = freshCropsAdded > 0 ? `、鲜菜食材 +${freshCropsAdded}` : '';
   const message =
     starCount > 0
-      ? `一键丰收 ${harvestedCount} 块作物（含 ${starCount} 份 ◆ 星辉品质），${coinSummary}、鲜菜食材 +${freshCropsAdded}！`
-      : `一键丰收 ${harvestedCount} 块作物，${coinSummary}、鲜菜食材 +${freshCropsAdded}！`;
+      ? `一键丰收 ${harvestedCount} 块作物（含 ${starCount} 份 ◆ 星辉品质），${coinSummary}${freshCropSuffix}！`
+      : `一键丰收 ${harvestedCount} 块作物，${coinSummary}${freshCropSuffix}！`;
 
   return {
     ok: true,
@@ -1595,8 +1632,12 @@ export function tickAutoFarm(nowMs: number = Date.now()): AutoFarmTickResult {
     finalCoins = walletRes.coins;
   }
 
+  let freshCropsAdded = 0;
   if (harvestedCount > 0) {
-    addFreshCropStock(harvestedCount);
+    const before = getFreshCropStock();
+    const after = addFreshCropStock(harvestedCount);
+    freshCropsAdded = Math.max(0, after - before);
+    dispatchFarmAchievementCheck();
   }
 
   return {
@@ -1608,6 +1649,7 @@ export function tickAutoFarm(nowMs: number = Date.now()): AutoFarmTickResult {
     netCoinsDelta,
     coinsTotal: finalCoins,
     offlineSettled: offlineSettled && harvestedCount > 0,
+    freshCropsAdded,
     events,
   };
 }

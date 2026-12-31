@@ -268,8 +268,8 @@ export const FRIEND_PASSIVE_PERKS: readonly FriendPassivePerkDef[] = [
     friendId: 'lingxun',
     friendName: '凌巽',
     perkTitle: '极光垂钓直觉',
-    lv3Summary: '钓鱼稀有度提升 +15%',
-    lv5Summary: '钓鱼稀有度提升 +35%',
+    lv3Summary: '稀有鱼与星辉作物概率 +15%',
+    lv5Summary: '稀有鱼与星辉作物概率 +35%',
     favoriteRecipeKeywords: ['koi', 'sashimi', 'seaside', '鱼', '海'],
     favoriteDishLabel: '海滨刺身 / 锦鲤料理',
   },
@@ -1361,7 +1361,7 @@ export function addFreshCropStock(amount: number): number {
   if (safeQty <= 0) return current;
   st.freshCropStock = Math.min(999, current + safeQty);
   applyDailyLoopPillarOnState(st, 'flower');
-  saveGameplayLoopState(st);
+  if (!saveGameplayLoopState(st)) return current;
   return st.freshCropStock;
 }
 
